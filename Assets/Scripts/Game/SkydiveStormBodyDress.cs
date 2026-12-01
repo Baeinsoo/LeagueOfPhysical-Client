@@ -6,19 +6,26 @@ namespace LOP
 {
     /// <summary>
     /// 태풍의 눈 큰 물체(<see cref="StormBodyVolume"/>)·먹구름·소의 그림 모양을 짓는 순수 도우미.
-    /// 그림은 판정 조각 안에 넣는다 — 조각마다 판정과 같은 자리·회전의 그림 노드를 만들고 그 안쪽에만 도형을 둔다.
-    /// 예외는 지붕 하나: 판정은 사각뿔에 내접한 상자 셋이라 뿔 그림이 더 크다(처마는 몸통 둘레 1m까지).
+    /// 판정은 그림보다 크지 않다 — 조각마다 판정과 같은 자리·회전의 그림 노드를 만들고, 치명 조각(통나무·나무·집·상자)은
+    /// 판정 도형의 표면이 그림 안에 들어오게(오차 <see cref="HitTolerance"/>) 그린다. 웃음 장애물(먹구름·소)은 그림이 판정 반지름까지 닿는다.
+    /// 지붕은 판정이 사각뿔에 내접한 상자 셋이라 뿔 그림이 더 크다(처마는 몸통 둘레 1m까지).
     /// </summary>
     internal static class SkydiveStormBodyDress
     {
         internal const int Window = 0x37436b, Trim = 0x6b4b36, Ring = 0xd9b37a, Fence = 0xcaa577, Rug = 0x9b4f8f;
         internal const int Leaf2 = 0x6cb85a, Dirt = 0x8a6242, CowWhite = 0xfaf7f0, CowSpot = 0x2b2b2b, CowPink = 0xf2a3b3;
 
+        /// <summary>판정 표면이 그림 밖으로 나가도 되는 오차(m). 시험이 이 값으로 잰다.</summary>
+        internal const float HitTolerance = 0.15f;
+
+        /// <summary>벽을 판정 면보다 들여 그리는 두께(m) — 오차 안.</summary>
+        private const float Inset = 0.1f;
+
         /// <summary>처마가 몸통 바깥으로 나올 수 있는 한도(m).</summary>
         internal const float EaveReach = 1.0f;
 
-        // StormBodyLayout.AddHouse가 쌓는 지붕 상자의 첫 단: 뿔 높이의 0.22, 뿔 바닥 폭의 0.78배.
-        internal const float RoofFirstHeightFraction = 0.22f, RoofFirstWidthFraction = 0.78f;
+        private static float RoofFirstHeightFraction => StormBodyLayout.RoofFirstHeightFraction;
+        private static float RoofFirstWidthFraction => StormBodyLayout.RoofFirstWidthFraction;
 
         internal static Color ToColor(int rgb) =>
             new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
@@ -64,13 +71,13 @@ namespace LOP
                 case StormBodyPartKind.Barn:
                 {
                     float w = size.x, h = size.y, d = size.z;
-                    //  벽은 앞뒤로 0.2m 들여 그리고, 창·문이 그 두께만큼 판정 면까지 나온다.
-                    Cube(node, "Wall", new Vector3(0f, 0f, -0.1f), new Vector3(w, h, d - 0.2f), color, mat);
+                    //  벽은 앞쪽을 Inset만큼 들여 그리고, 창·문이 그 두께만큼 판정 면까지 나온다.
+                    Cube(node, "Wall", new Vector3(0f, 0f, -Inset * 0.5f), new Vector3(w, h, d - Inset), color, mat);
                     for (int sx = -1; sx <= 1; sx += 2)
                     {
-                        Cube(node, "Window", new Vector3(sx * w * 0.22f, h * 0.05f, d * 0.5f - 0.1f), new Vector3(w * 0.18f, h * 0.3f, 0.2f), Window, mat);
+                        Cube(node, "Window", new Vector3(sx * w * 0.22f, h * 0.05f, d * 0.5f - Inset * 0.5f), new Vector3(w * 0.18f, h * 0.3f, Inset), Window, mat);
                     }
-                    Cube(node, "Door", new Vector3(0f, -h * 0.275f, d * 0.5f - 0.1f), new Vector3(w * 0.16f, h * 0.45f, 0.2f), Trim, mat);
+                    Cube(node, "Door", new Vector3(0f, -h * 0.275f, d * 0.5f - Inset * 0.5f), new Vector3(w * 0.16f, h * 0.45f, Inset), Trim, mat);
                     break;
                 }
                 case StormBodyPartKind.Roof:
@@ -84,38 +91,40 @@ namespace LOP
                     Cube(node, "Chimney", Vector3.zero, size, color, mat);
                     break;
                 case StormBodyPartKind.Hay:
-                    Cylinder(node, "Hay", Vector3.zero, Quaternion.Euler(0f, 0f, 90f), Mathf.Min(size.y, size.z) * 0.97f, size.x * 0.97f, color, mat);
+                    //  판정이 상자라 네모난 짚단으로 그린다(둥글게 깎으면 모서리가 그림 밖).
+                    Cube(node, "Hay", Vector3.zero, size, color, mat);
+                    Cube(node, "Band", Vector3.zero, new Vector3(size.x * 0.12f, size.y + 0.1f, size.z + 0.1f), Trim, mat);
                     break;
                 case StormBodyPartKind.BoatHull:
                     Cube(node, "Hull", new Vector3(0f, -0.25f, 0f), new Vector3(size.x, size.y - 0.5f, size.z), color, mat);
-                    Cube(node, "Deck", new Vector3(0f, size.y * 0.5f - 0.25f, 0f), new Vector3(size.x * 0.95f, 0.5f, size.z * 0.9f), Fence, mat);
+                    Cube(node, "Deck", new Vector3(0f, size.y * 0.5f - 0.25f, 0f), new Vector3(size.x, 0.5f, size.z), Fence, mat);
                     break;
                 case StormBodyPartKind.BoatCabin:
-                    Cube(node, "Cabin", new Vector3(0f, 0f, -0.1f), new Vector3(size.x, size.y, size.z - 0.2f), color, mat);
-                    Cube(node, "Window", new Vector3(0f, size.y * 0.1f, size.z * 0.5f - 0.1f), new Vector3(size.x * 0.6f, size.y * 0.3f, 0.2f), Window, mat);
+                    Cube(node, "Cabin", new Vector3(0f, 0f, -Inset * 0.5f), new Vector3(size.x, size.y, size.z - Inset), color, mat);
+                    Cube(node, "Window", new Vector3(0f, size.y * 0.1f, size.z * 0.5f - Inset * 0.5f), new Vector3(size.x * 0.6f, size.y * 0.3f, Inset), Window, mat);
                     break;
                 case StormBodyPartKind.Wall:
                     BuildWall(node, size, color, mat);
                     break;
                 case StormBodyPartKind.RoofPiece:
                 {
-                    float body = size.y * 0.66f, ridge = size.y - body;
-                    Cube(node, "Tiles", new Vector3(0f, -size.y * 0.5f + body * 0.5f, 0f), new Vector3(size.x, body, size.z), color, mat);
-                    Cube(node, "Ridge", new Vector3(0f, size.y * 0.5f - ridge * 0.5f, 0f), new Vector3(size.x, ridge, 1.2f), Trim, mat);
+                    //  기와는 판정 상자를 그대로 덮고, 용마루는 그 위에 얹는다.
+                    Cube(node, "Tiles", Vector3.zero, size, color, mat);
+                    Cube(node, "Ridge", new Vector3(0f, size.y * 0.5f + 0.3f, 0f), new Vector3(size.x, 0.6f, 1.2f), Trim, mat);
                     break;
                 }
                 case StormBodyPartKind.Floor:
-                    Cube(node, "Boards", new Vector3(0f, -0.1f, 0f), new Vector3(size.x, size.y - 0.2f, size.z), color, mat);
+                    Cube(node, "Boards", new Vector3(0f, -Inset * 0.5f, 0f), new Vector3(size.x, size.y - Inset, size.z), color, mat);
                     Cube(node, "Rug", new Vector3(0f, size.y * 0.5f - 0.1f, 0f), new Vector3(size.x * 0.6f, 0.2f, size.z * 0.45f), Rug, mat);
                     break;
                 case StormBodyPartKind.Sofa:
                 {
-                    float seat = size.y * 0.53f;
-                    Cube(node, "Seat", new Vector3(0f, -size.y * 0.5f + seat * 0.5f, 0f), new Vector3(size.x, seat, size.z), color, mat);
-                    Cube(node, "Back", new Vector3(0f, 0f, -size.z * 0.5f + 0.5f), new Vector3(size.x, size.y, 1f), color, mat);
+                    //  판정은 앉는 자리 덩이뿐 — 그 덩이를 그대로 덮고, 등받이·팔걸이는 그 위로 솟는다.
+                    Cube(node, "Seat", Vector3.zero, size, color, mat);
+                    Cube(node, "Back", new Vector3(0f, size.y * 0.5f + 0.9f, -size.z * 0.5f + 0.5f), new Vector3(size.x, 1.8f, 1f), color, mat);
                     for (int sx = -1; sx <= 1; sx += 2)
                     {
-                        Cube(node, "Arm", new Vector3(sx * (size.x * 0.5f - 0.5f), -size.y * 0.1f, 0f), new Vector3(1f, size.y * 0.8f, size.z), color, mat);
+                        Cube(node, "Arm", new Vector3(sx * (size.x * 0.5f - 0.5f), size.y * 0.5f + 0.4f, 0f), new Vector3(1f, 0.8f, size.z), color, mat);
                     }
                     break;
                 }
@@ -135,7 +144,7 @@ namespace LOP
         // 위쪽 테두리는 판정 상자 맨 윗 0.6m, 벽 몸통은 그 아래. 창은 긴 쪽 앞뒤 면에 일정 간격으로.
         private static void BuildWall(Transform node, Vector3 size, int color, Func<int, Material> mat)
         {
-            const float cap = 0.6f, inset = 0.2f, spacing = 28f;
+            const float cap = 0.6f, inset = Inset, spacing = 28f;
             bool alongX = size.x >= size.z;
             float length = alongX ? size.x : size.z, thick = alongX ? size.z : size.x;
             float bodyH = size.y - cap;
@@ -155,38 +164,39 @@ namespace LOP
             }
         }
 
-        // 길쭉한 통나무: 로컬 Y가 길이 방향. 판정 캡슐의 끝은 반구라, 원기둥은 곧은 구간(전체 길이 − 지름)까지만 그려야 모서리가 캡슐 밖으로 나가지 않는다.
+        // 길쭉한 통나무: 로컬 Y가 길이 방향. 판정 캡슐과 같게 곧은 원기둥(전체 길이 − 지름) 양 끝에 반구를 붙인다.
         private static void BuildTrunk(Transform node, float radius, float height, int color, Func<int, Material> mat)
         {
             float len = Mathf.Max(0.1f, height - radius * 2f);
-            Cylinder(node, "Bark", Vector3.zero, Quaternion.identity, radius * 1.96f, len, color, mat);
+            Cylinder(node, "Bark", Vector3.zero, Quaternion.identity, radius * 2f, len, color, mat);
             for (int e = -1; e <= 1; e += 2)
             {
-                Cylinder(node, "RingFace", new Vector3(0f, e * len * 0.5f, 0f), Quaternion.identity, radius * 1.7f, 0.04f, Ring, mat);
+                Ball(node, "EndCap", new Vector3(0f, e * len * 0.5f, 0f), Vector3.one * (radius * 2f), color, mat);
             }
         }
 
-        // 잎 덩이 다섯 + 가운데 하나. 덩이 반지름 + 중심 거리가 판정 구 반지름 안.
+        // 판정 구와 같은 크기의 잎 덩이 하나 + 그 위로 살짝 솟는 잎 덩이 다섯.
         private static void BuildCrown(Transform node, float radius, int color, Func<int, Material> mat)
         {
-            Ball(node, "Leaf", Vector3.zero, Vector3.one * (radius * 1.3f), color, mat);
+            Ball(node, "Leaf", Vector3.zero, Vector3.one * (radius * 2f), color, mat);
             for (int k = 0; k < 5; k++)
             {
                 float a = k * Mathf.PI * 2f / 5f + 0.4f;
-                var at = new Vector3(Mathf.Cos(a) * radius * 0.5f, ((k % 2) - 0.5f) * radius * 0.3f, Mathf.Sin(a) * radius * 0.5f);
-                Ball(node, "Leaf", at, Vector3.one * (radius * 0.95f), k % 2 == 0 ? Leaf2 : color, mat);
+                var at = new Vector3(Mathf.Cos(a) * radius * 0.6f, ((k % 2) - 0.5f) * radius * 0.3f, Mathf.Sin(a) * radius * 0.6f);
+                Ball(node, "Leaf", at, Vector3.one * (radius * 0.9f), k % 2 == 0 ? Leaf2 : color, mat);
             }
         }
 
+        // 흙 공은 판정 구와 같은 크기, 가는 뿌리는 그 바깥으로 삐져나온다.
         private static void BuildRootBall(Transform node, float radius, int color, Func<int, Material> mat)
         {
-            Ball(node, "Earth", Vector3.zero, Vector3.one * (radius * 1.5f), color, mat);
+            Ball(node, "Earth", Vector3.zero, Vector3.one * (radius * 2f), color, mat);
             for (int k = 0; k < 7; k++)
             {
                 float a = k * Mathf.PI * 2f / 7f;
                 float tilt = ((k * 37) % 5 - 2) * 0.18f;
                 Vector3 dir = new Vector3(Mathf.Cos(a), tilt, Mathf.Sin(a)).normalized;
-                float from = radius * 0.55f, to = radius * 0.97f;
+                float from = radius * 0.9f, to = radius * 1.25f;
                 Quaternion q = Quaternion.FromToRotation(Vector3.up, dir);
                 Cylinder(node, "Root", dir * ((from + to) * 0.5f), q, radius * 0.12f, to - from, 0x4d3624, mat);
             }
@@ -226,35 +236,43 @@ namespace LOP
         // ---------------- 먹구름 ----------------
 
         /// <summary>
-        /// 먹구름 덩이: 구 6~10개를 판정 반지름의 0.9 안에 흩어 둔다(납작하게 y 0.75). 크기가 제각각이라 구름마다 모양이 다르다.
+        /// 먹구름 덩이: 구 6~10개가 판정 반지름까지 닿는다(맨 위 덩이가 꼭대기를 채운다). 납작하게 누르지 않는다.
         /// </summary>
         internal static void BuildCloudPuffs(Transform node, float hitRadius, int seed, Func<int, Material> mat)
         {
             const int dark = 0x3c4152, lighter = 0x4c5266;
             var rng = new System.Random(seed * 17 + 3);
-            float limit = hitRadius * 0.9f;
             int count = 6 + rng.Next(5);
             for (int k = 0; k < count; k++)
             {
-                float pr = limit * (k == 0 ? 0.5f : 0.22f + (float)rng.NextDouble() * 0.2f);
-                float reach = limit - pr;
-                float a = (float)(rng.NextDouble() * Math.PI * 2);
-                float rr = k == 0 ? 0f : (float)rng.NextDouble() * reach * 0.95f;
-                float y = (float)(rng.NextDouble() - 0.5) * 0.4f * reach;
-                var puff = Ball(node, "Puff", new Vector3(Mathf.Cos(a) * rr, y, Mathf.Sin(a) * rr), new Vector3(pr * 2f, pr * 2f * 0.75f, pr * 2f), k % 3 == 2 ? lighter : dark, mat);
-                puff.transform.localRotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+                float pr = hitRadius * (k == 0 ? 0.55f : 0.25f + (float)rng.NextDouble() * 0.2f);
+                float reach = hitRadius - pr;
+                Vector3 at;
+                if (k == 1) at = new Vector3(0f, reach, 0f);
+                else if (k == 2) at = new Vector3(0f, -reach, 0f);
+                else if (k == 0) at = Vector3.zero;
+                else
+                {
+                    //  구 안 아무 데나, 덩이 바깥이 판정 반지름을 넘지 않게.
+                    Vector3 dir = new Vector3((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f).normalized;
+                    at = dir * reach * (0.5f + (float)rng.NextDouble() * 0.5f);
+                }
+                Ball(node, "Puff", at, Vector3.one * (pr * 2f), k % 3 == 2 ? lighter : dark, mat);
             }
         }
 
         // ---------------- 소 ----------------
 
         /// <summary>
-        /// 웹 시안의 소(흰 몸통·검은 점·머리·분홍 코·다리 넷)를 판정 구(반지름 <see cref="CowRun.Radius"/>) 안에 들어가게 줄여 짓는다.
+        /// 웹 시안의 소(흰 몸통·검은 점·머리·분홍 코·다리 넷). 몸이 판정 구(<see cref="CowRun.Radius"/>)까지 닿게 지어 "보이는 소 = 맞는 소"에 가깝다.
         /// 반환 노드가 "Body" 자식을 갖고, 구르는 건 Body만 돌린다.
         /// </summary>
+        /// <summary>소 모델 배율. 다리 끝~등 높이가 판정 구 반지름(2.4m)에 닿는 크기.</summary>
+        internal const float CowScale = 0.85f;
+
         internal static Transform BuildCow(Transform parent, Func<int, Material> mat)
         {
-            const float s = 0.65f;
+            const float s = CowScale;
             var root = new GameObject("Cow");
             root.AddComponent<SkydiveStormDecor>();
             root.transform.SetParent(parent, false);

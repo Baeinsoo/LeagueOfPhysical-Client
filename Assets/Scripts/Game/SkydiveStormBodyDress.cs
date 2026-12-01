@@ -236,28 +236,27 @@ namespace LOP
         // ---------------- 먹구름 ----------------
 
         /// <summary>
-        /// 먹구름 덩이: 구 6~10개가 판정 반지름까지 닿는다(맨 위 덩이가 꼭대기를 채운다). 납작하게 누르지 않는다.
+        /// 먹구름 덩이: 가운데 큰 덩이 하나, 위·아래·옆 여섯 방향과 모서리 여덟 방향에 하나씩, 모두 15개.
+        /// 바깥 덩이는 판정 반지름 안쪽에 딱 붙어, 어느 방향에서 닿아도 구름이 그려져 있다(납작하게 누르지 않는다).
         /// </summary>
         internal static void BuildCloudPuffs(Transform node, float hitRadius, int seed, Func<int, Material> mat)
         {
             const int dark = 0x3c4152, lighter = 0x4c5266;
             var rng = new System.Random(seed * 17 + 3);
-            int count = 6 + rng.Next(5);
-            for (int k = 0; k < count; k++)
+            var dirs = new List<Vector3>
             {
-                float pr = hitRadius * (k == 0 ? 0.55f : 0.25f + (float)rng.NextDouble() * 0.2f);
-                float reach = hitRadius - pr;
-                Vector3 at;
-                if (k == 1) at = new Vector3(0f, reach, 0f);
-                else if (k == 2) at = new Vector3(0f, -reach, 0f);
-                else if (k == 0) at = Vector3.zero;
-                else
-                {
-                    //  구 안 아무 데나, 덩이 바깥이 판정 반지름을 넘지 않게.
-                    Vector3 dir = new Vector3((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f).normalized;
-                    at = dir * reach * (0.5f + (float)rng.NextDouble() * 0.5f);
-                }
-                Ball(node, "Puff", at, Vector3.one * (pr * 2f), k % 3 == 2 ? lighter : dark, mat);
+                Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back,
+            };
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2)
+                    for (int sz = -1; sz <= 1; sz += 2)
+                        dirs.Add(new Vector3(sx, sy, sz).normalized);
+
+            for (int k = -1; k < dirs.Count; k++)
+            {
+                float pr = hitRadius * (k < 0 ? 0.55f : 0.25f + (float)rng.NextDouble() * 0.2f);
+                Vector3 at = k < 0 ? Vector3.zero : dirs[k] * (hitRadius - pr);
+                Ball(node, "Puff", at, Vector3.one * (pr * 2f), (k + 1) % 3 == 2 ? lighter : dark, mat);
             }
         }
 
@@ -280,20 +279,20 @@ namespace LOP
             body.SetParent(root.transform, false);
             body.localScale = Vector3.one * s;
 
-            Cube(body, "Torso", Vector3.zero, new Vector3(5.2f, 3f, 2.8f), CowWhite, mat);
+            Cube(body, "Torso", Vector3.zero, new Vector3(4.4f, 3f, 2.8f), CowWhite, mat);
             var rng = new System.Random(11);
             for (int k = 0; k < 4; k++)
             {
-                Cube(body, "Spot", new Vector3(((float)rng.NextDouble() - 0.5f) * 3.4f, 1.52f, ((float)rng.NextDouble() - 0.5f) * 1.6f),
+                Cube(body, "Spot", new Vector3(((float)rng.NextDouble() - 0.5f) * 2.6f, 1.52f, ((float)rng.NextDouble() - 0.5f) * 1.6f),
                      new Vector3(1.4f + (float)rng.NextDouble(), 0.1f, 1.2f + (float)rng.NextDouble()), CowSpot, mat);
             }
-            Cube(body, "Head", new Vector3(3.2f, 0.7f, 0f), new Vector3(1.8f, 1.8f, 1.8f), CowWhite, mat);
-            Cube(body, "Nose", new Vector3(4.2f, 0.4f, 0f), new Vector3(0.5f, 0.9f, 1.4f), CowPink, mat);
+            Cube(body, "Head", new Vector3(2.4f, 0.5f, 0f), new Vector3(1.3f, 1.3f, 1.3f), CowWhite, mat);
+            Cube(body, "Nose", new Vector3(2.95f, 0.3f, 0f), new Vector3(0.5f, 0.8f, 1.2f), CowPink, mat);
             for (int sx = -1; sx <= 1; sx += 2)
             {
                 for (int sz = -1; sz <= 1; sz += 2)
                 {
-                    Cube(body, "Leg", new Vector3(sx * 1.8f, -2f, sz * 0.9f), new Vector3(0.6f, 1.6f, 0.6f), CowWhite, mat);
+                    Cube(body, "Leg", new Vector3(sx * 1.4f, -2f, sz * 0.8f), new Vector3(0.6f, 1.6f, 0.6f), CowWhite, mat);
                 }
             }
             return root.transform;

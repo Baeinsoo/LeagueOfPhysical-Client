@@ -109,5 +109,24 @@ namespace LOP.Tests
                 Assert.IsNull(t.GetComponent<Collider>());
             }
         }
+
+        [Test]
+        public void 볼륨_찾기는_초당_한_번만_하고_늦게_온_볼륨도_받는다()
+        {
+            int finds = 0;
+            var late = MakeVolume(new Vector3(0f, 14f, 0f));
+            WindVolumeVisualizer[] result = new WindVolumeVisualizer[0];
+            var scan = new SkydiveStormWindView.VolumeScan(() => { finds++; return result; });
+
+            Assert.AreEqual(0, scan.Get(100.0).Length);
+            //  한 초 안에는 몇 번을 불러도 다시 찾지 않는다(같은 배열을 돌려준다).
+            for (int i = 1; i <= 120; i++) scan.Get(100.0 + i / 120.0 * 0.9);
+            Assert.AreEqual(1, finds);
+
+            result = new[] { late };
+            Assert.AreEqual(0, scan.Get(100.5).Length, "아직 한 초가 안 지났다");
+            Assert.AreEqual(1, scan.Get(101.01).Length, "늦게 온 볼륨을 받는다");
+            Assert.AreEqual(2, finds);
+        }
     }
 }

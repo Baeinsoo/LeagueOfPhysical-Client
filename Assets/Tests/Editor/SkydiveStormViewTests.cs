@@ -69,6 +69,14 @@ namespace LOP.Tests
                     case "Sphere":
                         if (new Vector3(lp.x * sc.x, lp.y * sc.y, lp.z * sc.z).magnitude <= sc.x * 0.5f + tol) return true;
                         break;
+                    case "StormPyramid":
+                    {
+                        //  바닥 1×1(y=0)·꼭짓점 y=1인 뿔: 높이 y에서 반폭은 0.5×(1−y).
+                        float half = 0.5f * (1f - lp.y);
+                        if (lp.y >= -tol / sc.y && lp.y <= 1f + tol / sc.y
+                            && Mathf.Abs(lp.x) <= half + tol / sc.x && Mathf.Abs(lp.z) <= half + tol / sc.z) return true;
+                        break;
+                    }
                     case "Cylinder":
                         if (new Vector2(lp.x * sc.x, lp.z * sc.z).magnitude <= sc.x * 0.5f + tol && Mathf.Abs(lp.y * sc.y) <= sc.y + tol) return true;
                         break;
@@ -77,43 +85,36 @@ namespace LOP.Tests
             return false;
         }
 
-        // 판정 도형 표면 위의 점들(조각 로컬).
-        private static IEnumerable<Vector3> HitSurface(StormBodyPart part)
+        // 진짜 콜라이더 표면 위의 점들(월드). 도형 규칙을 시험이 다시 짜지 않고 콜라이더에게 가장 가까운 점을 물어 얻는다.
+        private static IEnumerable<Vector3> SurfacePoints(Collider c)
         {
-            switch (part.Shape)
+            Bounds b = c.bounds;
+            float far = b.extents.magnitude * 2f + 1f;
+            foreach (Vector3 d in SphereDirections()) yield return c.ClosestPoint(b.center + d * far);
+            if (c is BoxCollider bc)
             {
-                case StormBodyShape.Box:
-                {
-                    Vector3 h = part.Size * 0.5f;
-                    for (int ix = -2; ix <= 2; ix++)
-                        for (int iy = -2; iy <= 2; iy++)
-                            for (int iz = -2; iz <= 2; iz++)
-                            {
-                                if (Mathf.Abs(ix) < 2 && Mathf.Abs(iy) < 2 && Mathf.Abs(iz) < 2) continue;
-                                yield return new Vector3(ix * 0.5f * h.x, iy * 0.5f * h.y, iz * 0.5f * h.z);
-                            }
-                    break;
-                }
-                case StormBodyShape.Sphere:
-                    foreach (Vector3 d in SphereDirections()) yield return d * part.Size.x;
-                    break;
-                case StormBodyShape.Capsule:
-                {
-                    float r = part.Size.x, reach = part.Size.y * 0.5f - r;
-                    for (int k = 0; k <= 8; k++)
-                    {
-                        float y = Mathf.Lerp(-reach, reach, k / 8f);
-                        for (int a = 0; a < 12; a++)
+                //  모서리·모서리 가운뎃점·면 가운뎃점을 콜라이더 자기 크기로 직접.
+                Vector3 h = bc.size * 0.5f;
+                for (int ix = -1; ix <= 1; ix++)
+                    for (int iy = -1; iy <= 1; iy++)
+                        for (int iz = -1; iz <= 1; iz++)
                         {
-                            float ang = a * Mathf.PI * 2f / 12f;
-                            yield return new Vector3(Mathf.Cos(ang) * r, y, Mathf.Sin(ang) * r);
+                            if (ix == 0 && iy == 0 && iz == 0) continue;
+                            yield return bc.transform.TransformPoint(bc.center + new Vector3(ix * h.x, iy * h.y, iz * h.z));
                         }
-                    }
-                    foreach (Vector3 d in SphereDirections())
+            }
+            else if (c is CapsuleCollider cc)
+            {
+                Assert.AreEqual(1, cc.direction, "캡슐 축이 Y가 아니다");
+                float reach = Mathf.Max(0f, cc.height * 0.5f - cc.radius);
+                for (int k = 0; k <= 8; k++)
+                {
+                    float y = Mathf.Lerp(-reach, reach, k / 8f);
+                    for (int a = 0; a < 12; a++)
                     {
-                        yield return new Vector3(0f, Mathf.Sign(d.y) * reach, 0f) + d * r;
+                        float ang = a * Mathf.PI * 2f / 12f;
+                        yield return cc.transform.TransformPoint(cc.center + new Vector3(Mathf.Cos(ang) * cc.radius, y, Mathf.Sin(ang) * cc.radius));
                     }
-                    break;
                 }
             }
         }
@@ -131,73 +132,163 @@ namespace LOP.Tests
             }
         }
 
+        private sealed class FakeOldObstacle : MonoBehaviour, IPosedObstacle
+        {
+            public void Pose(double tick) { }
+        }
+
+        // 공용 짓기(StormBodyRebuilder)로 진짜 물체를 세우고, 물체마다 콜라이더가 붙은 노드를 돌려준다.
+        private List<Transform> BuildRealBodies(IReadOnlyList<StormBodySpec> specs)
+        {
+            var holder = Make("RealBodies");
+            var field = new ObstacleField();
+            var old = new GameObject("Disc_old");
+            old.transform.SetParent(holder.transform, false);
+            old.AddComponent<FakeOldObstacle>();
+            field.Add(old.GetComponent<FakeOldObstacle>());
+            Assert.IsTrue(StormBodyRebuilder.EnsureBuilt(field, null, StormHazardLayout.TyphoonEyeMapId, holder.transform));
+            Physics.SyncTransforms();
+            Transform root = holder.transform.Find("StormBodies");
+            Assert.IsNotNull(root);
+            Assert.AreEqual(specs.Count, root.childCount, "짓는 물체 수");
+            var list = new List<Transform>();
+            foreach (Transform t in root) list.Add(t);
+            return list;
+        }
+
         [Test]
         public void 판정_표면은_그림_안에_있다()
         {
             var specs = StormBodyLayout.ForMap(StormHazardLayout.TyphoonEyeMapId);
             Assert.That(specs.Count, Is.GreaterThan(0));
-            var drawn = new HashSet<StormBodyPartKind>();
+            List<Transform> real = BuildRealBodies(specs);
+            var sampledPerKind = new Dictionary<StormBodyPartKind, int>();
             var wanted = new HashSet<StormBodyPartKind>();
-            int sampled = 0;
+            int islands = 0;
 
-            foreach (var spec in specs)
+            for (int s = 0; s < specs.Count; s++)
             {
+                StormBodySpec spec = specs[s];
+                Transform volume = real[s];
                 var body = Make(spec.Name);
                 Transform[] nodes = SkydiveStormBodyDress.DressParts(body.transform, spec.Parts, _ => null);
+                int child = 0;
                 for (int i = 0; i < spec.Parts.Count; i++)
                 {
                     StormBodyPart part = spec.Parts[i];
-                    if (part.Kind == StormBodyPartKind.IslandSlab) continue;
-                    bool secondaryRoof = part.Kind == StormBodyPartKind.Roof && i > 0 && spec.Parts[i - 1].Kind == StormBodyPartKind.Roof;
-                    if (secondaryRoof)
+                    if (part.Shape == StormBodyShape.None) continue;
+                    Collider col = volume.GetChild(child++).GetComponent<Collider>();
+                    Assert.IsNotNull(col, $"{spec.Name} {part.Kind} 콜라이더");
+
+                    if (part.Kind == StormBodyPartKind.IslandSlab)
                     {
-                        Assert.IsNull(nodes[i], $"{spec.Name} 지붕은 집마다 뿔 하나만");
+                        //  땅덩이는 콜라이더 메시를 그대로 그린다 — 같은 메시이므로 판정 = 그림.
+                        var mc = (MeshCollider)col;
+                        Transform island = SkydiveStormBodyDress.DressIsland(body.transform, mc.sharedMesh, spec.Island.Value, 0x7cc265, _ => null);
+                        Assert.AreSame(mc.sharedMesh, island.GetComponent<MeshFilter>().sharedMesh, $"{spec.Name} 땅덩이 그림 메시");
+                        islands++;
                         continue;
                     }
-                    wanted.Add(part.Kind);
-                    Assert.IsNotNull(nodes[i], $"{spec.Name} {part.Kind} 그림이 없다");
-                    drawn.Add(part.Kind);
 
-                    if (part.Kind == StormBodyPartKind.Roof)
+                    bool secondaryRoof = part.Kind == StormBodyPartKind.Roof && i > 0 && spec.Parts[i - 1].Kind == StormBodyPartKind.Roof;
+                    int drawIndex = i;
+                    while (part.Kind == StormBodyPartKind.Roof && drawIndex > 0 && spec.Parts[drawIndex - 1].Kind == StormBodyPartKind.Roof) drawIndex--;
+                    if (secondaryRoof) Assert.IsNull(nodes[i], $"{spec.Name} 지붕은 집마다 뿔 하나만");
+                    wanted.Add(part.Kind);
+                    Transform node = nodes[drawIndex];
+                    Assert.IsNotNull(node, $"{spec.Name} {part.Kind} 그림이 없다");
+
+                    if (part.Kind == StormBodyPartKind.Roof && !secondaryRoof)
                     {
-                        // 지붕 판정은 뿔 안의 상자 — 그림(뿔)이 더 크다. 처마는 바로 아래 몸통 발자국에서 1m까지만.
-                        Bounds b = LocalBounds(nodes[i]);
+                        Bounds b = LocalBounds(node);
                         StormBodyPart wall = spec.Parts[i - 1];
                         Assert.That(b.max.x, Is.LessThanOrEqualTo(wall.Size.x * 0.5f + SkydiveStormBodyDress.EaveReach + Eps), spec.Name + " 지붕 x");
                         Assert.That(b.min.x, Is.GreaterThanOrEqualTo(-wall.Size.x * 0.5f - SkydiveStormBodyDress.EaveReach - Eps), spec.Name + " 지붕 -x");
                         Assert.That(b.max.z, Is.LessThanOrEqualTo(wall.Size.z * 0.5f + SkydiveStormBodyDress.EaveReach + Eps), spec.Name + " 지붕 z");
                         Assert.That(b.min.z, Is.GreaterThanOrEqualTo(-wall.Size.z * 0.5f - SkydiveStormBodyDress.EaveReach - Eps), spec.Name + " 지붕 -z");
-                        continue;
                     }
-                    foreach (Vector3 p in HitSurface(part))
+
+                    foreach (Vector3 world in SurfacePoints(col))
                     {
-                        sampled++;
-                        Assert.IsTrue(Covers(nodes[i], p, SkydiveStormBodyDress.HitTolerance), $"{spec.Name} {part.Kind} 판정 표면 {p}가 그림 밖");
+                        sampledPerKind.TryGetValue(part.Kind, out int n);
+                        sampledPerKind[part.Kind] = n + 1;
+                        Vector3 p = node.InverseTransformPoint(volume.InverseTransformPoint(world));
+                        Assert.IsTrue(Covers(node, p, SkydiveStormBodyDress.HitTolerance), $"{spec.Name} {part.Kind} 판정 표면 {p}가 그림 밖");
                     }
                 }
             }
 
-            //  양성 대조: 배치표에 나오는 조각 종류가 전부 실제로 그려졌고, 표본이 실제로 쌓였다.
-            Assert.That(drawn, Is.EquivalentTo(wanted));
-            Assert.That(drawn, Does.Contain(StormBodyPartKind.Roof));
-            Assert.That(drawn, Does.Contain(StormBodyPartKind.Crown));
-            Assert.That(drawn, Does.Contain(StormBodyPartKind.Log));
-            Assert.That(sampled, Is.GreaterThan(1000));
+            //  양성 대조: 판정이 있는 조각 종류마다 표본이 실제로 쌓였다(한 종류가 통째로 빠져도 다른 종류가 채워 주지 못하게).
+            foreach (StormBodyPartKind kind in wanted)
+            {
+                Assert.That(sampledPerKind.TryGetValue(kind, out int count) ? count : 0, Is.GreaterThanOrEqualTo(20), $"{kind} 표본");
+            }
+            Assert.That(wanted, Does.Contain(StormBodyPartKind.Roof));
+            Assert.That(wanted, Does.Contain(StormBodyPartKind.Crown));
+            Assert.That(wanted, Does.Contain(StormBodyPartKind.Log));
+            Assert.That(islands, Is.GreaterThan(0), "땅덩이를 하나도 못 봤다");
         }
 
         [Test]
         public void 판정_표면_검사는_작게_그린_그림을_잡아낸다()
         {
-            //  음성 대조: 판정보다 작은 구를 그리면 Covers가 거짓이어야 한다.
+            //  음성 대조: 판정(반지름 5)보다 작은 구(반지름 4)를 그리면 Covers가 거짓이어야 한다.
             var body = Make("Neg");
-            var part = new StormBodyPart(StormBodyPartKind.Crown, StormBodyShape.Sphere, Vector3.zero, new Vector3(5f, 0f, 0f), Quaternion.identity, 0);
+            var hit = body.AddComponent<SphereCollider>();
+            hit.radius = 5f;
             var node = new GameObject("n").transform;
             node.SetParent(body.transform, false);
             var ball = CardRushDraw.Primitive(PrimitiveType.Sphere, "Ball", node, null);
             ball.transform.localScale = Vector3.one * 8f;
-            int outside = 0;
-            foreach (Vector3 p in HitSurface(part)) if (!Covers(node, p, SkydiveStormBodyDress.HitTolerance)) outside++;
+            Physics.SyncTransforms();
+            int outside = 0, inside = 0;
+            foreach (Vector3 w in SurfacePoints(hit))
+            {
+                if (Covers(node, node.InverseTransformPoint(w), SkydiveStormBodyDress.HitTolerance)) inside++; else outside++;
+            }
             Assert.That(outside, Is.GreaterThan(0));
+            Assert.That(inside, Is.EqualTo(0), "반지름 1이 모자란 구가 표면을 덮을 수는 없다");
+        }
+
+        [Test]
+        public void 지붕_판정_상자_셋은_모두_뿔_안에_있다()
+        {
+            //  뿔을 좁게 줄이면 둘째·셋째 상자가 그림 밖으로 삐져나와야 한다(음성 대조까지).
+            foreach (var spec in StormBodyLayout.ForMap(StormHazardLayout.TyphoonEyeMapId))
+            {
+                for (int i = 0; i + 2 < spec.Parts.Count; i++)
+                {
+                    if (spec.Parts[i].Kind != StormBodyPartKind.Roof || spec.Parts[i + 1].Kind != StormBodyPartKind.Roof) continue;
+                    if (i > 0 && spec.Parts[i - 1].Kind == StormBodyPartKind.Roof) continue;
+                    var body = Make("Roof");
+                    var node = new GameObject("n").transform;
+                    node.SetParent(body.transform, false);
+                    node.localPosition = spec.Parts[i].Center;
+                    node.localRotation = spec.Parts[i].Rotation;
+                    SkydiveStormBodyDress.BuildPart(node, spec.Parts[i], _ => null);
+
+                    int boxes = 0, outsideAtTop = 0;
+                    for (int k = i; k < spec.Parts.Count && spec.Parts[k].Kind == StormBodyPartKind.Roof; k++)
+                    {
+                        boxes++;
+                        StormBodyPart box = spec.Parts[k];
+                        for (int c = 0; c < 8; c++)
+                        {
+                            Vector3 corner = Vector3.Scale(box.Size * 0.5f, new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1));
+                            Vector3 inBody = box.Center + box.Rotation * corner;
+                            Vector3 p = node.InverseTransformPoint(body.transform.TransformPoint(inBody));
+                            Assert.IsTrue(Covers(node, p, SkydiveStormBodyDress.HitTolerance), $"{spec.Name} 지붕 {k - i}번 상자 꼭짓점 {c}가 뿔 밖");
+                            //  뿔 폭을 0.8배로 줄이면 위쪽 상자 꼭짓점이 밖으로 나가는지.
+                            Vector3 squeezed = new Vector3(p.x / 0.8f, p.y, p.z / 0.8f);
+                            if (k > i && !Covers(node, squeezed, SkydiveStormBodyDress.HitTolerance)) outsideAtTop++;
+                        }
+                    }
+                    Assert.AreEqual(3, boxes, "지붕 상자 수");
+                    Assert.That(outsideAtTop, Is.GreaterThan(0), "좁힌 뿔을 못 잡는다");
+                    return;
+                }
+            }
+            Assert.Fail("지붕이 없다");
         }
 
         [Test]
@@ -224,7 +315,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 먹구름_덩이는_판정_반지름까지_닿고_넘지_않는다()
+        public void 먹구름_덩이는_판정_반지름까지_모든_방향으로_닿고_넘지_않는다()
         {
             foreach (float radius in new[] { 7f, 9.5f, 14f })
             {
@@ -232,33 +323,47 @@ namespace LOP.Tests
                 {
                     var node = Make("Cloud");
                     SkydiveStormBodyDress.BuildCloudPuffs(node.transform, radius, seed, _ => null);
-                    Assert.That(node.transform.childCount, Is.InRange(6, 10));
-                    float top = float.NegativeInfinity, bottom = float.PositiveInfinity;
+                    Assert.That(node.transform.childCount, Is.EqualTo(15));
                     foreach (Transform puff in node.transform)
                     {
                         float reach = puff.localPosition.magnitude + puff.localScale.x * 0.5f;
                         Assert.That(reach, Is.LessThanOrEqualTo(radius + Eps), $"r={radius} seed={seed}");
-                        top = Mathf.Max(top, puff.localPosition.y + puff.localScale.y * 0.5f);
-                        bottom = Mathf.Min(bottom, puff.localPosition.y - puff.localScale.y * 0.5f);
                     }
-                    //  위에서 오는 몸이 닿기 전에 구름이 보이도록 꼭대기가 판정 반지름까지 닿는다.
-                    Assert.That(top, Is.GreaterThanOrEqualTo(radius - SkydiveStormBodyDress.HitTolerance), $"꼭대기 r={radius} seed={seed}");
-                    Assert.That(bottom, Is.LessThanOrEqualTo(-radius + SkydiveStormBodyDress.HitTolerance), $"바닥 r={radius} seed={seed}");
+                    //  어느 방향에서 와도 구름이 판정 반지름 근처까지 그려져 있다 — 덩이가 방향별로 가장 멀리 닿는 거리(지지 함수).
+                    foreach (Vector3 d in SphereDirections())
+                    {
+                        float support = float.NegativeInfinity;
+                        foreach (Transform puff in node.transform)
+                        {
+                            support = Mathf.Max(support, Vector3.Dot(puff.localPosition, d) + puff.localScale.x * 0.5f);
+                        }
+                        Assert.That(support, Is.GreaterThanOrEqualTo(radius * 0.85f), $"방향 {d} r={radius} seed={seed}");
+                    }
+                    //  축 여섯 방향은 판정 반지름에 정확히 닿는다.
+                    foreach (Vector3 d in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+                    {
+                        float support = float.NegativeInfinity;
+                        foreach (Transform puff in node.transform)
+                        {
+                            support = Mathf.Max(support, Vector3.Dot(puff.localPosition, d) + puff.localScale.x * 0.5f);
+                        }
+                        Assert.That(support, Is.GreaterThanOrEqualTo(radius - SkydiveStormBodyDress.HitTolerance), $"축 {d} r={radius} seed={seed}");
+                    }
                 }
             }
         }
 
         [Test]
-        public void 소는_판정_반지름까지_닿는다()
+        public void 소는_판정_반지름까지_닿되_크게_넘지_않는다()
         {
             var parent = Make("Cows");
             Transform cow = SkydiveStormBodyDress.BuildCow(parent.transform, _ => null);
             Bounds b = LocalBounds(cow);
             Assert.That(b.size.x, Is.GreaterThan(1f), "소가 그려졌다");
-            //  구르며 어느 방향으로 돌아도 그림의 가장 먼 점이 판정 반지름 이상, 위아래 한쪽은 반지름에 닿는다.
             float far = 0f;
             foreach (Vector3 v in LocalVertices(cow)) far = Mathf.Max(far, v.magnitude);
             Assert.That(far, Is.GreaterThanOrEqualTo(CowRun.Radius), "가장 먼 점");
+            Assert.That(far, Is.LessThanOrEqualTo(CowRun.Radius + 0.6f), "가장 먼 점이 판정보다 너무 크다");
             float vertical = Mathf.Max(Mathf.Abs(b.min.y), Mathf.Abs(b.max.y));
             Assert.That(vertical, Is.GreaterThanOrEqualTo(CowRun.Radius - SkydiveStormBodyDress.HitTolerance), "높이");
         }

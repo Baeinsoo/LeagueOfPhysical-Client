@@ -10,6 +10,8 @@ namespace LOP.UI
 
         private VisualElement ruleBox;
         private Label ruleText;
+        private VisualElement lurePic;
+        private int shownLurePic = -2;
         private Label roundText;
         private Label prepTitle;
         private VisualElement prepBox;
@@ -36,6 +38,7 @@ namespace LOP.UI
             base.OnOpen();
             ruleBox = Root.Q<VisualElement>("rule-box");
             ruleText = Root.Q<Label>("rule-text");
+            lurePic = Root.Q<VisualElement>("lure-pic");
             roundText = Root.Q<Label>("round-text");
             prepBox = Root.Q<VisualElement>("prep-box");
             prepTitle = Root.Q<Label>("prep-title");
@@ -56,6 +59,13 @@ namespace LOP.UI
             if (!on) return;
 
             if (ruleText.text != viewModel.RuleText) ruleText.text = viewModel.RuleText;
+            if (lurePic != null && viewModel.LurePic != shownLurePic)
+            {
+                shownLurePic = viewModel.LurePic;
+                var tex = TriGrabCritters.LoadTexture(shownLurePic);
+                lurePic.style.display = tex != null ? DisplayStyle.Flex : DisplayStyle.None;
+                lurePic.style.backgroundImage = tex != null ? new StyleBackground(tex) : new StyleBackground(StyleKeyword.None);
+            }
             if (roundText.text != viewModel.RoundText) roundText.text = viewModel.RoundText;
 
             float left = viewModel.TimeFraction;

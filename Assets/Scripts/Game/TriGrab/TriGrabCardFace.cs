@@ -3,9 +3,31 @@ using UnityEngine.UIElements;
 
 namespace LOP
 {
+    /// <summary>카드 그림 일곱(0~3 동물, 4~6 잡동사니)의 파일 이름과 불러오기. 그림 번호 순서가 파일 순서다.</summary>
+    public static class TriGrabCritters
+    {
+        public static readonly string[] Files = { "Cat", "Dog", "Pig", "Frog", "Banana", "Sock", "Toilet" };
+
+        /// <summary>번호가 범위 밖이면 null.</summary>
+        public static string ResourcePath(int pic)
+            => pic >= 0 && pic < Files.Length ? "TriGrab/Critters/" + Files[pic] : null;
+
+        public static Texture2D LoadTexture(int pic)
+        {
+            var path = ResourcePath(pic);
+            return path == null ? null : Resources.Load<Texture2D>(path);
+        }
+
+        public static GameObject LoadModel(int pic)
+        {
+            var path = ResourcePath(pic);
+            return path == null ? null : Resources.Load<GameObject>(path);
+        }
+    }
+
     /// <summary>
     /// 동전 카드 한 장의 면(월드 공간 UI 패널 — 이름표와 같은 방식이라 한글이 그대로 나온다).
-    /// 지름 1.2 m 동그라미 안에 색 이름 글자를 글씨 색으로, 바탕은 진한 색. 결과 페이즈엔 정답 카드 테두리를 초록으로.
+    /// 지름 1.2 m 동그라미 안에 위쪽엔 그림, 아래엔 글자(색 이름 또는 동물 이름)를 글씨 색으로, 바탕은 진한 색. 결과 페이즈엔 정답 카드 테두리를 초록으로.
     /// </summary>
     public sealed class TriGrabCardFace
     {
@@ -22,8 +44,9 @@ namespace LOP
         private readonly GameObject go;
         private readonly VisualElement card;
         private readonly Label word;
+        private readonly VisualElement pic;
         private readonly VisualElement flash;
-        private int shownWord = -1, shownInk = -1, shownFill = -1;
+        private int shownWord = -1, shownInk = -1, shownFill = -1, shownPic = -1, shownWordType = -1;
         private bool shown = true;
 
         private TriGrabCardFace(GameObject go, VisualElement root)
@@ -31,10 +54,19 @@ namespace LOP
             this.go = go;
             card = root.Q<VisualElement>("card");
             word = root.Q<Label>("word");
+            pic = root.Q<VisualElement>("pic");
             flash = root.Q<VisualElement>("flash");
         }
 
         public GameObject GameObject => go;
+
+        /// <summary>얼굴 글자. 색 이름 글자면 색 이름, 동물 이름 글자면 동물 이름(그림 이름과 같은 말).</summary>
+        public static string WordText(LOP.TriGrab.TriGrabWordType type, int word)
+        {
+            if (type != LOP.TriGrab.TriGrabWordType.Animal) return TriGrabPalette.ColorName(word);
+            var names = LOP.TriGrab.TriGrabCards.PicNames;
+            return names[((word % LOP.TriGrab.TriGrabCards.Animals) + LOP.TriGrab.TriGrabCards.Animals) % LOP.TriGrab.TriGrabCards.Animals];
+        }
 
         /// <summary>리소스가 없으면 null(카드 면만 안 보인다 — 게임은 계속된다).</summary>
         public static TriGrabCardFace Create(string name, Transform parent)
@@ -69,12 +101,19 @@ namespace LOP
             go.transform.SetPositionAndRotation(at, facing);
             go.transform.localScale = Vector3.one * (diameter / PanelMeters);
 
-            if (c.Word != shownWord || c.Ink != shownInk)
+            if (c.Word != shownWord || c.Ink != shownInk || (int)c.WordType != shownWordType)
             {
                 shownWord = c.Word;
                 shownInk = c.Ink;
-                word.text = TriGrabPalette.ColorName(c.Word);
+                shownWordType = (int)c.WordType;
+                word.text = WordText(c.WordType, c.Word);
                 word.style.color = TriGrabPalette.Ink(c.Ink);
+            }
+            if (c.Pic != shownPic && pic != null)
+            {
+                shownPic = c.Pic;
+                var tex = TriGrabCritters.LoadTexture(c.Pic);
+                pic.style.backgroundImage = tex != null ? new StyleBackground(tex) : new StyleBackground(StyleKeyword.None);
             }
             if (c.Fill != shownFill)
             {

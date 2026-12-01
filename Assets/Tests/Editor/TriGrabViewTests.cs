@@ -302,23 +302,58 @@ namespace LOP.Tests
         // ── 주문·연출 글 ──
 
         [Test]
-        public void 원판_주문은_종류_목표_꼬리로_목표는_미끼_색()
+        public void 원판_주문은_종류_목표_꼬리로_색_목표만_미끼_색()
         {
             var ink = new TG.TriGrabRule(TG.TriGrabRuleType.Ink, 2, 0);
             Assert.AreEqual("글씨 색이", TriGrabOverlayView.RuleKind(ink));
             Assert.AreEqual("파랑", TriGrabOverlayView.RuleTarget(ink));
-            Assert.AreEqual("인 카드를 잡아라", TriGrabOverlayView.RuleSuffix(ink));
+            Assert.AreEqual("인 카드", TriGrabOverlayView.RuleSuffix(ink));
             Assert.AreEqual(TriGrabPalette.Ink(0), TriGrabOverlayView.RuleTargetColor(ink), "파랑을 빨강 글씨로 — 속임");
 
             var word = new TG.TriGrabRule(TG.TriGrabRuleType.Word, 3, 1);
             Assert.AreEqual("쓰인 말이", TriGrabOverlayView.RuleKind(word));
             Assert.AreEqual("초록", TriGrabOverlayView.RuleTarget(word));
+            Assert.AreEqual("「초록」", TriGrabOverlayView.RuleTargetText(word));
+
+            var wordAnimal = new TG.TriGrabRule(TG.TriGrabRuleType.Word, 2, TG.TriGrabWordType.Animal, 1, 0);
+            Assert.AreEqual("「돼지」", TriGrabOverlayView.RuleTargetText(wordAnimal));
+            Assert.AreEqual(Color.white, TriGrabOverlayView.RuleTargetColor(wordAnimal), "동물 이름은 칠하지 않는다");
+
+            var pic = new TG.TriGrabRule(TG.TriGrabRuleType.Pic, 1, TG.TriGrabWordType.Animal, 0, 3);
+            Assert.AreEqual("그림이", TriGrabOverlayView.RuleKind(pic));
+            Assert.AreEqual("강아지", TriGrabOverlayView.RuleTarget(pic));
 
             var match = new TG.TriGrabRule(TG.TriGrabRuleType.Match, 0, 1);
-            Assert.AreEqual("글자와 글씨 색이", TriGrabOverlayView.RuleKind(match));
+            Assert.AreEqual("그림과 글자가", TriGrabOverlayView.RuleKind(match));
             Assert.AreEqual("같은", TriGrabOverlayView.RuleTarget(match));
-            Assert.AreEqual("카드를 잡아라", TriGrabOverlayView.RuleSuffix(match));
+            Assert.AreEqual("카드", TriGrabOverlayView.RuleSuffix(match));
             Assert.AreEqual(Color.white, TriGrabOverlayView.RuleTargetColor(match));
+        }
+
+        [Test]
+        public void 얼굴_글자는_색_이름_또는_동물_이름()
+        {
+            Assert.AreEqual("파랑", TriGrabCardFace.WordText(TG.TriGrabWordType.Color, 2));
+            Assert.AreEqual("개구리", TriGrabCardFace.WordText(TG.TriGrabWordType.Animal, 3));
+            Assert.AreEqual("고양이", TriGrabCardFace.WordText(TG.TriGrabWordType.Animal, 0));
+        }
+
+        [Test]
+        public void 그림_번호는_파일_이름_순서()
+        {
+            Assert.AreEqual("TriGrab/Critters/Cat", TriGrabCritters.ResourcePath(0));
+            Assert.AreEqual("TriGrab/Critters/Toilet", TriGrabCritters.ResourcePath(6));
+            Assert.IsNull(TriGrabCritters.ResourcePath(7));
+            Assert.IsNull(TriGrabCritters.ResourcePath(-1));
+        }
+
+        [Test]
+        public void 삼디는_켰을_때만_카드마다_모델_번호를_준다()
+        {
+            Assert.AreEqual(2, TriGrabCardsView.ModelIndexFor(true, 2), "켜면 그림 번호의 모델");
+            Assert.AreEqual(-1, TriGrabCardsView.ModelIndexFor(false, 2), "끄면 동전");
+            Assert.AreEqual(-1, TriGrabCardsView.ModelIndexFor(true, 9), "그림 번호가 이상하면 동전");
+            Assert.IsFalse(TriGrabCardsView.Use3D, "기본은 끔");
         }
 
         [Test]

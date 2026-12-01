@@ -71,7 +71,7 @@ namespace LOP.Tests
             state.TryGetCard(6, out var free);
             Assert.IsTrue(TriGrabCardsView.TryCardPosition(free, state, track, myHook, "me", 107.0, 120.0, out var q, out bool freeCarried));
             Assert.IsFalse(freeCarried);
-            Assert.AreEqual(new Vector2(1f, 1f), q, "원판 위 카드는 자리 기록");
+            Assert.Less(Vector2.Distance(new Vector2(1f, 1f), q), 1e-4f, "원판 위 카드는 자리 기록");
         }
 
         static TriGrabRingHookWire CarryHook(long turnTick) => new TriGrabRingHookWire
@@ -95,7 +95,7 @@ namespace LOP.Tests
 
             Assert.IsTrue(TriGrabCardsView.TryCardPosition(card, state, track, myHook, "me", 107.0, 130.0, out var before, out bool carriedBefore));
             Assert.IsFalse(carriedBefore, "그리는 시각엔 아직 손이 닿기 전 — 손끝으로 순간이동하지 않는다");
-            Assert.AreEqual(new Vector2(1f, 1f), before);
+            Assert.Less(Vector2.Distance(new Vector2(1f, 1f), before), 1e-4f);
 
             Assert.IsTrue(TriGrabCardsView.TryCardPosition(card, state, track, myHook, "me", 112.0, 130.0, out var after, out bool carriedAfter));
             Assert.IsTrue(carriedAfter);

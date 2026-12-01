@@ -92,7 +92,7 @@ namespace LOP
     }
 
     /// <summary>
-    /// 원판(판 윗면)과 동전 카드. 카드 정체는 상태, 자리는 <see cref="TriGrabCardTrack"/>이 대형 식으로 계산한다(원격 몸과 같은 시각).
+    /// 원판(판 윗면)과 동전 카드. 카드 정체는 상태, 자리는 <see cref="TriGrabCardTrack"/>이 대형 식으로 계산한다(내 몸과 같은 시각).
     /// 끌려가는 카드는 그 손끝에 붙는다(내 손이면 앞서 그린 손끝). 새 카드는 위에서 떨어지며 커진다(PopK).
     /// </summary>
     public class TriGrabCardsView : IStartable, IDisposable
@@ -208,7 +208,10 @@ namespace LOP
                     return true;
                 }
             }
-            return track.TryGet(c.Id, remoteTick, out pos);
+            //  판 위 카드는 내 몸과 같은 시각으로 그린다 — 서버는 내가 쏜 틱의 카드 자리로 재므로 화면 = 판정이어야 한다.
+            //  남이 끌고 있는 카드만 남의 손(원격 시각)이 닿기 전까지 원격 시각에 둔다.
+            bool carriedByOther = c.CarriedBy != null ? c.CarriedBy != myId : hook != null && hook.Owner != myId;
+            return track.TryGet(c.Id, carriedByOther ? remoteTick : localTick, out pos);
         }
 
         public void Start()
@@ -305,8 +308,9 @@ namespace LOP
             var camera = Camera.main;
             if (double.IsNaN(remote) || double.IsNaN(local) || camera == null || root == null) return;
 
-            var phase = state.PhaseAt((long)Math.Floor(remote));
-            bool live = phase == TG.TriGrabPhase.Live;
+            var phase = state.PhaseAt((long)Math.Floor(local));
+            //  카드는 준비(Prep) 때 깔리므로 솟는 연출도 그때 보인다.
+            bool live = phase == TG.TriGrabPhase.Live || phase == TG.TriGrabPhase.Prep;
             bool resolved = phase == TG.TriGrabPhase.Resolved;
             string me = playerContext.entityId;
             var facing = camera.transform.rotation;
@@ -315,10 +319,10 @@ namespace LOP
             foreach (var c in state.Cards)
             {
                 //  정체는 신뢰 소식이라 그리는 시각보다 먼저 올 수 있다 — 생긴 틱 전엔 그리지 않는다.
-                if (remote < c.BornTick) continue;
+                if (local < c.BornTick) continue;
                 if (!TryCardPosition(c, state, track, myHook, me, remote, local, out var p, out bool carried)) continue;
                 var coin = coins.Get(c.Id, out _);
-                Pop(c, remote, live && !carried, out float scale, out float lift);
+                Pop(c, local, live && !carried, out float scale, out float lift);
                 float y = carried ? TriGrabHookView.HookHeight - 0.1f : PlateTop + lift;
 
                 int modelIndex = ModelIndexFor(Use3D, c.Pic);
@@ -348,12 +352,12 @@ namespace LOP
                     model.transform.localScale = Vector3.one * fit;
                     float signSize = r * 2f * scale * 0.8f;
                     var signAt = feet + rot * Vector3.up * (coin.ModelHeight[modelIndex] * fit + signSize * 0.5f);
-                    float popSign = live ? 1f - Mathf.Clamp01((float)((remote - c.BornTick) / TG.TriGrabConfig.PopTicks)) : 0f;
+                    float popSign = live ? 1f - Mathf.Clamp01((float)((local - c.BornTick) / TG.TriGrabConfig.PopTicks)) : 0f;
                     coin.Face?.Show(c, signAt, facing, signSize, resolved && c.Ok, resolved && !c.Ok, popSign);
                     continue;
                 }
 
-                float pop = live ? 1f - Mathf.Clamp01((float)((remote - c.BornTick) / TG.TriGrabConfig.PopTicks)) : 0f;
+                float pop = live ? 1f - Mathf.Clamp01((float)((local - c.BornTick) / TG.TriGrabConfig.PopTicks)) : 0f;
                 coin.Face?.Show(c, new Vector3(p.x, y + CoinThickness * scale + 0.005f, p.y), facing,
                                 r * 2f * scale, resolved && c.Ok, resolved && !c.Ok, pop);
             }

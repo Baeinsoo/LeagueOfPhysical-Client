@@ -79,7 +79,8 @@ namespace LOP
                 c.Resolve<ObstacleField>(),
                 c.Resolve<CatchTargetField>(),
                 c.Resolve<StormHazardField>(),
-                c.Resolve<StormHazardSystem>()), Lifetime.Singleton)
+                c.Resolve<StormHazardSystem>(),
+                lasers: c.Resolve<LaserField>()), Lifetime.Singleton)
                 .As<GameFramework.World.IWorld>().AsSelf();
 
             //  레이저를 그린다. 판정과 같은 식에 같은 틱을 넣으므로 그림과 판정이 어긋나지 않는다.

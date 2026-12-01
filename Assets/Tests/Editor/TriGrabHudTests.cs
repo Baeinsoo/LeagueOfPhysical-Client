@@ -37,13 +37,32 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 주문_띠는_목표만_미끼_색으로_칠한다()
+        public void 주문_띠_네_가지_글()
         {
             var ink = new TG.TriGrabRule(TG.TriGrabRuleType.Ink, 0, 2);
-            Assert.AreEqual($"글씨 색이 <color={TriGrabPalette.InkHtml(2)}>빨강</color>인 카드를 잡아라",
-                LOP.UI.TriGrabHudViewModel.RuleRichText(ink));
+            Assert.AreEqual($"글씨 색이 <color={TriGrabPalette.InkHtml(2)}>빨강</color>인 카드", LOP.UI.TriGrabHudViewModel.RuleRichText(ink));
+            var word = new TG.TriGrabRule(TG.TriGrabRuleType.Word, 1, TG.TriGrabWordType.Animal, 0, 0);
+            Assert.AreEqual("쓰인 말이 「강아지」인 카드", LOP.UI.TriGrabHudViewModel.RuleRichText(word));
+            var pic = new TG.TriGrabRule(TG.TriGrabRuleType.Pic, 3, TG.TriGrabWordType.Animal, 0, 1);
+            Assert.AreEqual("그림이 개구리인 카드", LOP.UI.TriGrabHudViewModel.RuleRichText(pic));
             var match = new TG.TriGrabRule(TG.TriGrabRuleType.Match, 0, 1);
-            Assert.AreEqual("글자와 글씨 색이 같은 카드를 잡아라", LOP.UI.TriGrabHudViewModel.RuleRichText(match));
+            Assert.AreEqual("그림과 글자가 같은 카드", LOP.UI.TriGrabHudViewModel.RuleRichText(match));
+        }
+
+        [Test]
+        public void 미끼_그림은_그림_주문일_때만()
+        {
+            var state = new TriGrabClientState();
+            var m = TriGrabClientStateTests.Msg(1);
+            m.RuleType = (int)TG.TriGrabRuleType.Pic;
+            m.RuleValue = 1;
+            m.RuleLurePic = 3;
+            state.Apply(m);
+            Assert.AreEqual(3, LOP.UI.TriGrabHudViewModel.LurePicFor(state));
+            var m2 = TriGrabClientStateTests.Msg(2);
+            m2.RuleType = (int)TG.TriGrabRuleType.Ink;
+            state.Apply(m2);
+            Assert.AreEqual(-1, LOP.UI.TriGrabHudViewModel.LurePicFor(state));
         }
 
         [Test]

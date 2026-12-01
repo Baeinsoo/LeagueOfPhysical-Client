@@ -48,23 +48,28 @@ namespace LOP
             => rule.Type == TG.TriGrabRuleType.Ink ? "글씨 색이"
              : rule.Type == TG.TriGrabRuleType.Word ? "쓰인 말이"
              : rule.Type == TG.TriGrabRuleType.Pic ? "그림이"
-             : "글자와 글씨 색이";
+             : "그림과 글자가";
 
-        /// <summary>목표 글. 색 규칙이면 색 이름, 같은 카드 규칙이면 "같은".</summary>
+        /// <summary>목표 낱말. 색 규칙이면 색 이름, 동물이면 동물 이름, 같은 카드 규칙이면 "같은".</summary>
         public static string RuleTarget(TG.TriGrabRule rule)
             => rule.Type == TG.TriGrabRuleType.Match ? "같은"
              : rule.Type == TG.TriGrabRuleType.Pic || rule.WordType == TG.TriGrabWordType.Animal ? PicName(rule.Value)
              : TriGrabPalette.ColorName(rule.Value);
 
-        //  임시: 카드 얼굴 그리기(Task 9) 전까지 그림 이름만 글로 보인다.
+        /// <summary>화면에 쓰는 목표 글 — "쓰인 말" 규칙은 낱말 그대로임을 알리려고 「」로 감싼다.</summary>
+        public static string RuleTargetText(TG.TriGrabRule rule)
+            => rule.Type == TG.TriGrabRuleType.Word ? "「" + RuleTarget(rule) + "」" : RuleTarget(rule);
+
         private static string PicName(int pic)
             => pic >= 0 && pic < TG.TriGrabCards.PicNames.Length ? TG.TriGrabCards.PicNames[pic] : "?";
 
-        public static string RuleSuffix(TG.TriGrabRule rule) => rule.Type == TG.TriGrabRuleType.Match ? "카드를 잡아라" : "인 카드를 잡아라";
+        public static string RuleSuffix(TG.TriGrabRule rule) => rule.Type == TG.TriGrabRuleType.Match ? "카드" : "인 카드";
 
-        /// <summary>목표 글 색 — 색 이름은 미끼 색으로 칠한다(속임). 같은 카드 규칙은 흰색.</summary>
+        /// <summary>목표 글 색 — 색 이름은 미끼 색으로 칠한다(속임). 동물 이름·같은 카드 규칙은 흰색.</summary>
         public static Color RuleTargetColor(TG.TriGrabRule rule)
-            => rule.Type == TG.TriGrabRuleType.Match ? Color.white : TriGrabPalette.Ink(rule.Lure);
+            => rule.Type == TG.TriGrabRuleType.Ink
+               || (rule.Type == TG.TriGrabRuleType.Word && rule.WordType == TG.TriGrabWordType.Color)
+                ? TriGrabPalette.Ink(rule.Lure) : Color.white;
 
         /// <summary>연출 글과 색. 띄우지 않을 연출(남의 빗나감)이면 null.</summary>
         public static string FxText(in TriGrabFxEvent e, string myId, out Color color)
@@ -127,7 +132,7 @@ namespace LOP
             var rule = state.Rule;
             float y = TriGrabCardsView.PlateTop + 0.5f;
             kindLabel?.Show(RuleKind(rule), new Vector3(0f, y, 2f), Color.white, 1f, 0.9f, camera);
-            targetLabel?.Show(RuleTarget(rule), new Vector3(0f, y, 0f), RuleTargetColor(rule), 1f, 1.8f, camera);
+            targetLabel?.Show(RuleTargetText(rule), new Vector3(0f, y, 0f), RuleTargetColor(rule), 1f, 1.8f, camera);
             suffixLabel?.Show(RuleSuffix(rule), new Vector3(0f, y, -2f), new Color(1f, 1f, 1f, 0.8f), 0.8f, 0.65f, camera);
         }
 

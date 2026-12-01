@@ -106,8 +106,24 @@ namespace LOP
         private static readonly Color RimColor = new Color(1f, 0.62f, 0.11f);
         private static readonly Color CoinBaseColor = new Color(0.05f, 0.04f, 0.09f);
 
+        /// <summary>
+        /// 3D 동물 외형을 쓸까(기본 끔). 켜면 동전 대신 동물 모델이 서고, 머리 위 팻말이 동전 얼굴이다.
+        /// </summary>
+        public static bool Use3D;
+
+        /// <summary>몸을 카메라 쪽으로 눕히는 비율(시안 pivot.rotation.x = -pitch × 0.92).</summary>
+        public const float LayBackRatio = 0.92f;
+
+        /// <summary>이 카드에 세울 모델의 그림 번호. 3D가 꺼졌거나 번호가 범위 밖이면 -1(동전으로 그린다).</summary>
+        public static int ModelIndexFor(bool use3D, int pic)
+            => use3D && TriGrabCritters.ResourcePath(pic) != null ? pic : -1;
+
         private sealed class Coin
         {
+            public readonly GameObject[] Models = new GameObject[TriGrabCritters.Files.Length];
+            //  모델 크기를 카드 크기에 맞추려고 처음 세울 때 잰 값(그림마다 다르다).
+            public readonly float[] ModelSize = new float[TriGrabCritters.Files.Length];
+            public readonly float[] ModelHeight = new float[TriGrabCritters.Files.Length];
             public GameObject Root;
             public Transform Base;
             public Renderer BaseRenderer;
@@ -248,6 +264,38 @@ namespace LOP
         {
             if (coin.Base != null) coin.Base.gameObject.SetActive(false);
             coin.Face?.Hide();
+            HideModels(coin, -1);
+        }
+
+        private static void HideModels(Coin coin, int keep)
+        {
+            for (int i = 0; i < coin.Models.Length; i++)
+            {
+                var m = coin.Models[i];
+                if (m != null && i != keep && m.activeSelf) m.SetActive(false);
+            }
+        }
+
+        //  리소스가 없으면 null(그 카드는 모델 없이 얼굴만 — 게임은 계속된다).
+        private GameObject ModelOf(Coin coin, int index)
+        {
+            var model = coin.Models[index];
+            if (model != null) return model;
+            var prefab = TriGrabCritters.LoadModel(index);
+            if (prefab == null) return null;
+            model = UnityEngine.Object.Instantiate(prefab, coin.Root.transform, false);
+            model.name = "Critter" + index;
+            Bounds bounds = default;
+            bool any = false;
+            foreach (var rend in model.GetComponentsInChildren<Renderer>())
+            {
+                if (!any) { bounds = rend.bounds; any = true; }
+                else bounds.Encapsulate(rend.bounds);
+            }
+            coin.ModelSize[index] = any ? Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z, 0.0001f) : 1f;
+            coin.ModelHeight[index] = any ? Mathf.Max(bounds.size.y, 0.0001f) : 1f;
+            coin.Models[index] = model;
+            return model;
         }
 
         private void Place()
@@ -273,11 +321,37 @@ namespace LOP
                 Pop(c, remote, live && !carried, out float scale, out float lift);
                 float y = carried ? TriGrabHookView.HookHeight - 0.1f : PlateTop + lift;
 
-                coin.Base.gameObject.SetActive(!(resolved && !c.Ok));
+                int modelIndex = ModelIndexFor(Use3D, c.Pic);
+                var model = modelIndex >= 0 ? ModelOf(coin, modelIndex) : null;
+                bool critter = model != null;
+                HideModels(coin, critter ? modelIndex : -1);
+
+                coin.Base.gameObject.SetActive(!critter && !(resolved && !c.Ok));
                 coin.Base.position = new Vector3(p.x, y + CoinThickness * 0.5f * scale, p.y);
                 float baseDiameter = (r + 0.045f) * 2f * scale * (resolved && c.Ok ? 1.12f : 1f);
                 coin.Base.localScale = new Vector3(baseDiameter, CoinThickness * 0.5f * scale, baseDiameter);
                 CardRushDraw.Tint(coin.BaseRenderer, block, resolved && c.Ok ? TriGrabPalette.Correct : CoinBaseColor, 1f);
+
+                if (critter)
+                {
+                    bool show = !(resolved && !c.Ok);
+                    if (model.activeSelf != show) model.SetActive(show);
+                    //  몸 크기 = 카드 지름. 머리가 카메라 쪽으로 기울도록 눕히고, 팻말은 그 머리 위에 띄운다.
+                    float fit = r * 2f * scale / coin.ModelSize[modelIndex];
+                    var groundForward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
+                    if (groundForward.sqrMagnitude < 1e-4f) groundForward = Vector3.forward;
+                    float pitch = camera.transform.eulerAngles.x;
+                    var rot = Quaternion.AngleAxis(-pitch * LayBackRatio, camera.transform.right)
+                              * Quaternion.LookRotation(-groundForward.normalized, Vector3.up);
+                    var feet = new Vector3(p.x, y, p.y);
+                    model.transform.SetPositionAndRotation(feet, rot);
+                    model.transform.localScale = Vector3.one * fit;
+                    float signSize = r * 2f * scale * 0.8f;
+                    var signAt = feet + rot * Vector3.up * (coin.ModelHeight[modelIndex] * fit + signSize * 0.5f);
+                    float popSign = live ? 1f - Mathf.Clamp01((float)((remote - c.BornTick) / TG.TriGrabConfig.PopTicks)) : 0f;
+                    coin.Face?.Show(c, signAt, facing, signSize, resolved && c.Ok, resolved && !c.Ok, popSign);
+                    continue;
+                }
 
                 float pop = live ? 1f - Mathf.Clamp01((float)((remote - c.BornTick) / TG.TriGrabConfig.PopTicks)) : 0f;
                 coin.Face?.Show(c, new Vector3(p.x, y + CoinThickness * scale + 0.005f, p.y), facing,

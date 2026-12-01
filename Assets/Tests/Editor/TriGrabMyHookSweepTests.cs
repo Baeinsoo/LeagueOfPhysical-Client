@@ -25,7 +25,7 @@ namespace LOP.Tests
         // yaw 90 = +x 쪽.
         private static TriGrabMyHook FireEast(TriGrabClientState state, TriGrabCardTrack track)
         {
-            var mine = new TriGrabMyHook(state, track, () => Remote);
+            var mine = new TriGrabMyHook(state);
             mine.Fire("me", Vector2.zero, 90f, FireTick);
             return mine;
         }
@@ -77,7 +77,7 @@ namespace LOP.Tests
             var state = new TriGrabClientState();
             var m = TriGrabClientStateTests.Msg(1, TG.TriGrabPhase.Live, phaseEnd: 100000, formStart: 150);
             m.Cards.Add(TriGrabClientStateTests.Placed(new TriGrabRingCardWire { Id = 5, Ok = true, BornTick = 0 }, 3f, 0f));
-            //  원격 시각 150엔 다 솟아 서 있다.
+            //  쏜 시각(200)엔 다 솟아 서 있다.
             m.Moles.Add(new TriGrabRingMoleWire { Id = 1, X = 2f, Z = 0f, SpawnTick = 120, StandTicks = 90, BonkTick = -1 });
             state.Apply(m);
             var mine = FireEast(state, new TriGrabCardTrack(state));
@@ -90,7 +90,7 @@ namespace LOP.Tests
         public void 끌려가는_카드와_막_나타나는_카드는_잡지_않는다()
         {
             var state = LiveState(TriGrabClientStateTests.Placed(new TriGrabRingCardWire { Id = 5, Ok = true, BornTick = 0, CarriedBy = "b" }, 3f, 0f),
-                                  TriGrabClientStateTests.Placed(new TriGrabRingCardWire { Id = 6, Ok = true, BornTick = 149 }, 5f, 0f));
+                                  TriGrabClientStateTests.Placed(new TriGrabRingCardWire { Id = 6, Ok = true, BornTick = 205 }, 5f, 0f));
             var mine = FireEast(state, new TriGrabCardTrack(state));
             var h = mine.Current("me", FireTick + 30);
             Assert.AreNotEqual(TG.TriGrabHookEnd.Card, h.End, "끌려가는 카드·덜 나타난 카드(PopK < 0.5)는 통과");

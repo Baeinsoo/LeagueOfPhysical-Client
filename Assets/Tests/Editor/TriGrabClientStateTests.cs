@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 using TG = LOP.TriGrab;
 
 namespace LOP.Tests
@@ -6,7 +7,7 @@ namespace LOP.Tests
     /// <summary>원형 판 상태 받기 — 와이어를 Shared 타입으로 옮기고, 낡은 판본·되풀이된 연출은 버린다.</summary>
     public class TriGrabClientStateTests
     {
-        public static TriGrabRingStateToC Msg(int version, TG.TriGrabPhase phase = TG.TriGrabPhase.Live, long phaseEnd = 600)
+        public static TriGrabRingStateToC Msg(int version, TG.TriGrabPhase phase = TG.TriGrabPhase.Live, long phaseEnd = 600, long formStart = 0)
         {
             return new TriGrabRingStateToC
             {
@@ -21,7 +22,98 @@ namespace LOP.Tests
                 LiveStartTick = 200,
                 Quota = 6,
                 OkSpawned = 2,
+                SeatCount = 1,
+                FormOmega = 0f,
+                RoundStartTick = formStart,
             };
+        }
+
+        /// <summary>
+        /// 대형 식에서 "대형이 돌기 시작한 틱(formStart)에 (x, z)"에 오는 카드로 만든다.
+        /// 한 자리(SeatCount 1, 구역 0)에서 구역 0은 (SeatRadius − 앞, −옆)에 놓이고 위상 0이면 시작 틱엔 앞으로 LoopRadius만큼 더 나가 있다.
+        /// </summary>
+        public static TriGrabRingCardWire Placed(TriGrabRingCardWire w, float x, float z)
+        {
+            w.Sector = 0;
+            w.Phase = 0f;
+            w.Lf = TG.TriGrabConfig.SeatRadius - TG.TriGrabConfig.LoopRadius - x;
+            w.Ll = -z;
+            return w;
+        }
+
+        [Test]
+        public void ClientCardPos_EqualsSharedFormula()
+        {
+            var state = new TriGrabClientState();
+            var m = Msg(1, formStart: 90);
+            m.SeatCount = 4;
+            m.FormOmega = 0.15f;
+            m.Cards.Add(new TriGrabRingCardWire { Id = 1, Sector = 2, Lf = 3.1f, Ll = -0.8f, Phase = 2.7f });
+            m.Cards.Add(new TriGrabRingCardWire { Id = 2, Sector = 3, Lf = 2.2f, Ll = 1.1f, Phase = 4.4f });
+            Assert.IsTrue(state.Apply(m));
+
+            foreach (double tick in new[] { 90.0, 117.0, 130.5 })
+            {
+                foreach (int id in new[] { 1, 2 })
+                {
+                    state.TryGetCard(id, out var card);
+                    var expected = TG.TriGrabFormation.Pos(
+                        new TG.TriGrabCard { Sector = card.Sector, Lf = card.Lf, Ll = card.Ll, Phase = card.Phase }, 4, 0.15f, 90, tick);
+                    Assert.IsTrue(new TriGrabCardTrack(state).TryGet(id, tick, out var got));
+                    Assert.AreEqual(expected.X, got.x, 1e-5f, $"id {id} tick {tick}");
+                    Assert.AreEqual(expected.Y, got.y, 1e-5f, $"id {id} tick {tick}");
+                }
+            }
+            state.TryGetCard(1, out var a);
+            state.CardPosAt(a, 90.0, out var p0);
+            state.CardPosAt(a, 130.0, out var p1);
+            Assert.Greater(Vector2.Distance(p0, p1), 0.1f, "시각이 달라지면 자리도 달라진다(고정 값이 아니라 식이다)");
+        }
+
+        [Test]
+        public void StaleVersion_Ignored_KeepsCurrentTemplate()
+        {
+            var state = new TriGrabClientState();
+            var fresh = Msg(5, formStart: 100);
+            fresh.SeatCount = 4;
+            fresh.FormOmega = 0.2f;
+            fresh.Cards.Add(new TriGrabRingCardWire { Id = 1, Sector = 1, Lf = 3f, Ll = 0.5f, Phase = 1f, Pic = 2 });
+            Assert.IsTrue(state.Apply(fresh));
+            state.TryGetCard(1, out var before);
+            state.CardPosAt(before, 120.0, out var posBefore);
+
+            var old = Msg(4, formStart: 10);
+            old.SeatCount = 3;
+            old.FormOmega = -0.5f;
+            old.Cards.Add(new TriGrabRingCardWire { Id = 1, Sector = 0, Lf = 9f, Ll = 9f, Phase = 0f, Pic = 5 });
+            Assert.IsFalse(state.Apply(old), "더 낡은 판본은 받지 않는다");
+            Assert.IsFalse(state.Apply(Msg(5)), "같은 판본도 받지 않는다");
+
+            Assert.AreEqual(4, state.SeatCount);
+            Assert.AreEqual(0.2f, state.FormOmega);
+            Assert.AreEqual(100, state.RoundStartTick);
+            state.TryGetCard(1, out var after);
+            Assert.AreEqual(2, after.Pic);
+            state.CardPosAt(after, 120.0, out var posAfter);
+            Assert.AreEqual(posBefore, posAfter);
+        }
+
+        [Test]
+        public void ClientState_ParsesNewFields()
+        {
+            var state = new TriGrabClientState();
+            var m = Msg(1);
+            m.RuleType = (int)TG.TriGrabRuleType.Pic;
+            m.RuleValue = 2;
+            m.RuleWordType = (int)TG.TriGrabWordType.Animal;
+            m.RuleLurePic = 3;
+            m.Cards.Add(new TriGrabRingCardWire { Id = 1, Pic = 6, WordType = (int)TG.TriGrabWordType.Animal, Sector = 2, Lf = 1.5f, Ll = -1f, Phase = 3f });
+            state.Apply(m);
+            Assert.AreEqual(TG.TriGrabRuleType.Pic, state.Rule.Type);
+            Assert.AreEqual(TG.TriGrabWordType.Animal, state.Rule.WordType);
+            Assert.AreEqual(3, state.Rule.LurePic);
+            state.TryGetCard(1, out var c);
+            Assert.AreEqual((6, TG.TriGrabWordType.Animal, 2, 1.5f, -1f, 3f), (c.Pic, c.WordType, c.Sector, c.Lf, c.Ll, c.Phase));
         }
 
         [Test]

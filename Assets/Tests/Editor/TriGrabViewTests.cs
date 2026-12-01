@@ -50,9 +50,9 @@ namespace LOP.Tests
         public void 끌려가는_카드는_주인_손끝에_붙는다()
         {
             var state = new TriGrabClientState();
-            var m = TriGrabClientStateTests.Msg(1);
+            var m = TriGrabClientStateTests.Msg(1, formStart: 107);
             m.Cards.Add(new TriGrabRingCardWire { Id = 5, CarriedBy = "b" });
-            m.Cards.Add(new TriGrabRingCardWire { Id = 6 });
+            m.Cards.Add(TriGrabClientStateTests.Placed(new TriGrabRingCardWire { Id = 6 }, 1f, 1f));
             m.Hooks.Add(new TriGrabRingHookWire
             {
                 OwnerId = "b", FireTick = 100, OriginX = 8f, OriginZ = 0f, DirX = -1f, DirZ = 0f,
@@ -61,7 +61,6 @@ namespace LOP.Tests
             });
             state.Apply(m);
             var track = new TriGrabCardTrack(state);
-            track.Push(104, new[] { 5, 6 }, new[] { 0f, 1f }, new[] { 0f, 1f });
             var myHook = new TriGrabMyHook(state);
 
             state.TryGetCard(5, out var carried);
@@ -86,12 +85,11 @@ namespace LOP.Tests
         public void 잡히기_전_시각엔_카드가_제자리_잡힌_틱부터_손끝을_따라간다()
         {
             var state = new TriGrabClientState();
-            var m = TriGrabClientStateTests.Msg(1);
-            m.Cards.Add(new TriGrabRingCardWire { Id = 5, CarriedBy = "b" });
+            var m = TriGrabClientStateTests.Msg(1, formStart: 107);
+            m.Cards.Add(TriGrabClientStateTests.Placed(new TriGrabRingCardWire { Id = 5, CarriedBy = "b" }, 1f, 1f));
             m.Hooks.Add(CarryHook(110));
             state.Apply(m);
             var track = new TriGrabCardTrack(state);
-            track.Push(104, new[] { 5 }, new[] { 1f }, new[] { 1f });
             var myHook = new TriGrabMyHook(state);
             state.TryGetCard(5, out var card);
 
@@ -114,7 +112,6 @@ namespace LOP.Tests
             state.Apply(m);
             var hook = state.HookOf("b");
             var track = new TriGrabCardTrack(state);
-            track.Push(104, new[] { 5 }, new[] { 1f }, new[] { 1f });
             var myHook = new TriGrabMyHook(state);
 
             //  손이 몸에 닿아 점수가 났다 — 손은 지워지고 카드는 Gone, 정답 연출이 그 틱(118)을 알린다.
@@ -141,7 +138,6 @@ namespace LOP.Tests
             state.Apply(m);
             long end = TriGrabHookPath.EndTick(state.HookOf("b"));
             var track = new TriGrabCardTrack(state);
-            track.Push(104, new[] { 5 }, new[] { 1f }, new[] { 1f });
             var myHook = new TriGrabMyHook(state);
             var done = TriGrabClientStateTests.Msg(2);
             done.Cards.Add(new TriGrabRingCardWire { Id = 5, Gone = true });

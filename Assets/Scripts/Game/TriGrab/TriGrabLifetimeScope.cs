@@ -42,7 +42,6 @@ namespace LOP
             builder.Register<TriGrabMyHook>(Lifetime.Singleton);
             builder.Register<TriGrabAim>(Lifetime.Singleton);
             builder.RegisterEntryPoint<TriGrabStateHandler>();
-            builder.RegisterEntryPoint<TriGrabCardsHandler>();
 
             builder.RegisterEntryPoint<TriGrabCameraFit>().AsSelf();
             builder.RegisterEntryPoint<TriGrabCardsView>().AsSelf();

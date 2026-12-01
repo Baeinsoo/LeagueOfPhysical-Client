@@ -85,7 +85,6 @@ namespace LOP.Tests
             builder.RegisterInstance(new AppearanceColorPalette(md));
             builder.RegisterInstance<MessagePipe.ISubscriber<LOP.Event.Entity.EntityCreated>>(new FakeSubscriber<LOP.Event.Entity.EntityCreated>());
             builder.RegisterInstance<MessagePipe.ISubscriber<TriGrabRingStateToC>>(new FakeSubscriber<TriGrabRingStateToC>());
-            builder.RegisterInstance<MessagePipe.ISubscriber<TriGrabCardsToC>>(new FakeSubscriber<TriGrabCardsToC>());
             builder.RegisterInstance<MessagePipe.ISubscriber<LeaveMatchToC>>(new FakeSubscriber<LeaveMatchToC>());
             builder.RegisterInstance(new AppStateMachine(null, null));
             builder.Register<MatchStartState>(Lifetime.Singleton);

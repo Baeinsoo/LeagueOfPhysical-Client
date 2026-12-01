@@ -47,11 +47,18 @@ namespace LOP
         public static string RuleKind(TG.TriGrabRule rule)
             => rule.Type == TG.TriGrabRuleType.Ink ? "글씨 색이"
              : rule.Type == TG.TriGrabRuleType.Word ? "쓰인 말이"
+             : rule.Type == TG.TriGrabRuleType.Pic ? "그림이"
              : "글자와 글씨 색이";
 
         /// <summary>목표 글. 색 규칙이면 색 이름, 같은 카드 규칙이면 "같은".</summary>
         public static string RuleTarget(TG.TriGrabRule rule)
-            => rule.Type == TG.TriGrabRuleType.Match ? "같은" : TriGrabPalette.ColorName(rule.Value);
+            => rule.Type == TG.TriGrabRuleType.Match ? "같은"
+             : rule.Type == TG.TriGrabRuleType.Pic || rule.WordType == TG.TriGrabWordType.Animal ? PicName(rule.Value)
+             : TriGrabPalette.ColorName(rule.Value);
+
+        //  임시: 카드 얼굴 그리기(Task 9) 전까지 그림 이름만 글로 보인다.
+        private static string PicName(int pic)
+            => pic >= 0 && pic < TG.TriGrabCards.PicNames.Length ? TG.TriGrabCards.PicNames[pic] : "?";
 
         public static string RuleSuffix(TG.TriGrabRule rule) => rule.Type == TG.TriGrabRuleType.Match ? "카드를 잡아라" : "인 카드를 잡아라";
 

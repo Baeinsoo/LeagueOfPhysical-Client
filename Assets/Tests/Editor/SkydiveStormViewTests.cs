@@ -44,6 +44,36 @@ namespace LOP.Tests
             return b;
         }
 
+        // 노드 로컬 기준 모든 꼭짓점(조각 메시의 실제 점).
+        private static IEnumerable<Vector3> LocalVertices(Transform node)
+        {
+            foreach (var mf in node.GetComponentsInChildren<MeshFilter>())
+            {
+                Matrix4x4 m = node.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                foreach (Vector3 v in mf.sharedMesh.vertices) yield return m.MultiplyPoint3x4(v);
+            }
+        }
+
+        // 캡슐은 축(로컬 Y, ±(h/2−r)) 선분과의 거리, 구는 중심과의 거리가 반지름 이하여야 한다.
+        private static float FarthestOutside(Transform node, in StormBodyPart part)
+        {
+            float worst = float.NegativeInfinity;
+            foreach (Vector3 v in LocalVertices(node))
+            {
+                if (part.Shape == StormBodyShape.Capsule)
+                {
+                    float r = part.Size.x, reach = part.Size.y * 0.5f - r;
+                    var onAxis = new Vector3(0f, Mathf.Clamp(v.y, -reach, reach), 0f);
+                    worst = Mathf.Max(worst, (v - onAxis).magnitude - r);
+                }
+                else
+                {
+                    worst = Mathf.Max(worst, v.magnitude - part.Size.x);
+                }
+            }
+            return worst;
+        }
+
         private static Vector3 HitHalf(in StormBodyPart part)
         {
             switch (part.Shape)
@@ -93,6 +123,11 @@ namespace LOP.Tests
                         Assert.That(b.min.y, Is.GreaterThanOrEqualTo(-half.y - Eps), spec.Name + " 지붕 바닥");
                         continue;
                     }
+                    if (part.Shape == StormBodyShape.Capsule || part.Shape == StormBodyShape.Sphere)
+                    {
+                        Assert.That(FarthestOutside(nodes[i], part), Is.LessThanOrEqualTo(Eps), $"{spec.Name} {part.Kind} 캡슐·구 밖");
+                        continue;
+                    }
                     Assert.That(b.max.x, Is.LessThanOrEqualTo(half.x + Eps), $"{spec.Name} {part.Kind} +x");
                     Assert.That(b.min.x, Is.GreaterThanOrEqualTo(-half.x - Eps), $"{spec.Name} {part.Kind} -x");
                     Assert.That(b.max.y, Is.LessThanOrEqualTo(half.y + Eps), $"{spec.Name} {part.Kind} +y");
@@ -107,6 +142,29 @@ namespace LOP.Tests
             Assert.That(drawn, Does.Contain(StormBodyPartKind.Roof));
             Assert.That(drawn, Does.Contain(StormBodyPartKind.Crown));
             Assert.That(drawn, Does.Contain(StormBodyPartKind.Log));
+        }
+
+        [Test]
+        public void 흙뿌리_원뿔은_땅_위에만_매달린다()
+        {
+            int cones = 0;
+            foreach (var spec in StormBodyLayout.ForMap(StormHazardLayout.TyphoonEyeMapId))
+            {
+                if (!spec.Island.HasValue) continue;
+                var body = Make(spec.Name);
+                var mesh = new Mesh();
+                Transform node = SkydiveStormBodyDress.DressIsland(body.transform, mesh, spec.Island.Value, 0x7cc265, _ => null);
+                Object.DestroyImmediate(mesh);
+                foreach (Transform cone in node)
+                {
+                    cones++;
+                    float x = cone.localPosition.x, z = cone.localPosition.z, r = cone.localScale.x * 0.5f;
+                    Assert.IsTrue(StormIsland.IsSolid(spec.Island.Value, x + r, z) && StormIsland.IsSolid(spec.Island.Value, x - r, z)
+                        && StormIsland.IsSolid(spec.Island.Value, x, z + r) && StormIsland.IsSolid(spec.Island.Value, x, z - r), $"{spec.Name} 원뿔이 틈 위에");
+                    Assert.That(cone.localPosition.y, Is.LessThan(0f));
+                }
+            }
+            Assert.That(cones, Is.GreaterThan(0));
         }
 
         [Test]

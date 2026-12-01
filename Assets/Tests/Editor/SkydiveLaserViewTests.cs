@@ -41,15 +41,21 @@ public class SkydiveLaserViewTests
         var field = new LaserField();
         field.Add(Blinking());
         var view = new SkydiveLaserView(null, field, null, null);
-        view.EnsureBeams(field.All);
-        Assert.Greater(view.BeamCount, 0);
-        view.SetAllBeamsEnabledForTest(true);
-        Assert.IsTrue(view.AnyBeamEnabled);
+        try
+        {
+            view.EnsureBeams(field.All);
+            Assert.Greater(view.BeamCount, 0);
+            view.SetAllBeamsEnabledForTest(true);
+            Assert.IsTrue(view.AnyBeamEnabled);
 
-        field.Clear();
-        view.LateTick();
+            field.Clear();
+            view.LateTick();
 
-        Assert.IsFalse(view.AnyBeamEnabled);
-        view.Dispose();
+            Assert.IsFalse(view.AnyBeamEnabled);
+        }
+        finally
+        {
+            view.Dispose();
+        }
     }
 }

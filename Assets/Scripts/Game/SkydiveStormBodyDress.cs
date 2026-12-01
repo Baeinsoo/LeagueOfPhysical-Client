@@ -155,10 +155,10 @@ namespace LOP
             }
         }
 
-        // 길쭉한 통나무: 로컬 Y가 길이 방향. 끝의 둥근 덮개 쪽을 반지름의 절반만큼 비워 그림이 판정 캡슐 밖으로 나가지 않게 한다.
+        // 길쭉한 통나무: 로컬 Y가 길이 방향. 판정 캡슐의 끝은 반구라, 원기둥은 곧은 구간(전체 길이 − 지름)까지만 그려야 모서리가 캡슐 밖으로 나가지 않는다.
         private static void BuildTrunk(Transform node, float radius, float height, int color, Func<int, Material> mat)
         {
-            float len = Mathf.Max(0.1f, height - radius);
+            float len = Mathf.Max(0.1f, height - radius * 2f);
             Cylinder(node, "Bark", Vector3.zero, Quaternion.identity, radius * 1.96f, len, color, mat);
             for (int e = -1; e <= 1; e += 2)
             {

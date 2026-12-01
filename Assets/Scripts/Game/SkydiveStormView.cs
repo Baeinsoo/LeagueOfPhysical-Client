@@ -766,17 +766,22 @@ namespace LOP
 
         private void DressStormBody(StormBodyVolume volume)
         {
-            if (dressed.Add(volume.gameObject.GetInstanceID()) == false) return;
-            SkydiveStormBodyDress.DressParts(volume.transform, volume.Parts, BodyMaterial);
+            int id = volume.gameObject.GetInstanceID();
+            if (dressed.Contains(id)) return;
+            StormBodyMeshOwner owner = null;
             if (volume.Island.HasValue)
             {
-                var owner = volume.GetComponentInChildren<StormBodyMeshOwner>(true);
-                if (owner != null && owner.Mesh != null)
-                {
-                    int top = 0x7cc265;
-                    foreach (var part in volume.Parts) if (part.Kind == StormBodyPartKind.IslandSlab) top = part.Color;
-                    SkydiveStormBodyDress.DressIsland(volume.transform, owner.Mesh, volume.Island.Value, top, BodyMaterial);
-                }
+                owner = volume.GetComponentInChildren<StormBodyMeshOwner>(true);
+                //  땅덩이 메시가 아직 없으면 표시하지 않고 다음 프레임에 다시 시도한다.
+                if (owner == null || owner.Mesh == null) return;
+            }
+            dressed.Add(id);
+            SkydiveStormBodyDress.DressParts(volume.transform, volume.Parts, BodyMaterial);
+            if (owner != null)
+            {
+                int top = 0x7cc265;
+                foreach (var part in volume.Parts) if (part.Kind == StormBodyPartKind.IslandSlab) top = part.Color;
+                SkydiveStormBodyDress.DressIsland(volume.transform, owner.Mesh, volume.Island.Value, top, BodyMaterial);
             }
         }
 

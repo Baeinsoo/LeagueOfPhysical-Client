@@ -33,4 +33,29 @@ public class SkydiveLaserViewTests
 
         Assert.IsFalse(SkydiveLaserView.WillLightWithin(always, tick: 0, ahead: 10));
     }
+
+    //  태풍의 눈에서 레이저 목록이 비워지면, 이미 만든 빔이 화면에 남으면 안 된다.
+    [Test]
+    public void 레이저_목록이_비면_빔이_숨는다()
+    {
+        var field = new LaserField();
+        field.Add(Blinking());
+        var view = new SkydiveLaserView(null, field, null, null);
+        try
+        {
+            view.EnsureBeams(field.All);
+            Assert.Greater(view.BeamCount, 0);
+            view.SetAllBeamsEnabledForTest(true);
+            Assert.IsTrue(view.AnyBeamEnabled);
+
+            field.Clear();
+            view.LateTick();
+
+            Assert.IsFalse(view.AnyBeamEnabled);
+        }
+        finally
+        {
+            view.Dispose();
+        }
+    }
 }

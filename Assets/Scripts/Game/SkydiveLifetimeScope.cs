@@ -79,7 +79,8 @@ namespace LOP
                 c.Resolve<ObstacleField>(),
                 c.Resolve<CatchTargetField>(),
                 c.Resolve<StormHazardField>(),
-                c.Resolve<StormHazardSystem>()), Lifetime.Singleton)
+                c.Resolve<StormHazardSystem>(),
+                lasers: c.Resolve<LaserField>()), Lifetime.Singleton)
                 .As<GameFramework.World.IWorld>().AsSelf();
 
             //  레이저를 그린다. 판정과 같은 식에 같은 틱을 넣으므로 그림과 판정이 어긋나지 않는다.
@@ -110,6 +111,7 @@ namespace LOP
             builder.RegisterEntryPoint<SkydiveLightningView>().AsSelf();
             //  몸개그 장애물 그림·몸 연출·큰 지형물 잔해 옷(시제품).
             builder.RegisterEntryPoint<SkydiveStormView>().AsSelf();
+            builder.RegisterEntryPoint<SkydiveStormWindView>().AsSelf();
             builder.Register<LOP.UI.SkydivePadViewModel>(Lifetime.Transient);
             builder.Register<LOP.UI.SkydivePadView>(Lifetime.Transient);
         }
@@ -121,7 +123,7 @@ namespace LOP
                 () => container.Resolve<LOP.UI.SkydivePadView>()));
         }
 
-        private static int CurrentMapId(IRoomDataStore roomDataStore)
+        internal static int CurrentMapId(IRoomDataStore roomDataStore)
         {
             var rounds = roomDataStore.match?.rounds;
             if (rounds == null || rounds.Length == 0)

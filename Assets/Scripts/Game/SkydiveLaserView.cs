@@ -75,9 +75,14 @@ namespace LOP
         public void LateTick()
         {
             IReadOnlyList<Laser> lasers = laserField.All;
-            if (lasers.Count == 0 || runner?.tickUpdater == null)
+            if (lasers.Count == 0)
             {
-                return;   // 맵이 아직 안 올라왔거나 러너가 아직 안 물렸다
+                HideBeams();   // 목록이 비워진 맵(태풍의 눈)에서 이미 만든 빔이 남지 않게
+                return;
+            }
+            if (runner?.tickUpdater == null)
+            {
+                return;   // 러너가 아직 안 물렸다
             }
 
             EnsureBeams(lasers);
@@ -167,7 +172,39 @@ namespace LOP
             return false;
         }
 
-        private void EnsureBeams(IReadOnlyList<Laser> lasers)
+        private void HideBeams()
+        {
+            for (int i = 0; i < renderers.Count; i++)
+            {
+                renderers[i].enabled = false;
+                coreRenderers[i].enabled = false;
+            }
+        }
+
+        public int BeamCount => beams.Count;
+
+        public bool AnyBeamEnabled
+        {
+            get
+            {
+                for (int i = 0; i < renderers.Count; i++)
+                {
+                    if (renderers[i].enabled || coreRenderers[i].enabled) return true;
+                }
+                return false;
+            }
+        }
+
+        public void SetAllBeamsEnabledForTest(bool on)
+        {
+            for (int i = 0; i < renderers.Count; i++)
+            {
+                renderers[i].enabled = on;
+                coreRenderers[i].enabled = on;
+            }
+        }
+
+        public void EnsureBeams(IReadOnlyList<Laser> lasers)
         {
             if (beams.Count == lasers.Count)
             {
@@ -217,7 +254,7 @@ namespace LOP
             var collider = go.GetComponent<Collider>();
             if (collider != null)
             {
-                UnityEngine.Object.Destroy(collider);
+                DestroyObject(collider);
             }
 
             var renderer = go.GetComponent<MeshRenderer>();
@@ -236,6 +273,13 @@ namespace LOP
             Shader.SetGlobalVector(FadeOriginId, Vector4.zero);   // 다른 모드로 가도 남으면 그쪽 레이저가 엉뚱하게 옅어진다
         }
 
+        //  에디트 모드 시험에서는 Destroy가 막혀 있다.
+        private static void DestroyObject(UnityEngine.Object o)
+        {
+            if (UnityEngine.Application.isPlaying) UnityEngine.Object.Destroy(o);
+            else UnityEngine.Object.DestroyImmediate(o);
+        }
+
         private void DestroyBeams()
         {
             beams.Clear();
@@ -244,7 +288,7 @@ namespace LOP
             coreRenderers.Clear();
             if (root != null)
             {
-                UnityEngine.Object.Destroy(root);
+                DestroyObject(root);
                 root = null;
             }
         }

@@ -126,6 +126,11 @@ namespace LOP.EditorTools
         {
             new WindSpec("Side_1250", new Vector3(0f, 1250f, 0f), Radius, 60f, new Vector3(18f, 0f, 0f)),   // 옆바람 — 틈에서 밀어내거나 실어 준다
             new WindSpec("Up_960", new Vector3(35f, 960f, 0f), 18f, 120f, new Vector3(0f, 60f, 0f)),         // 상승 기류 — 날개 아래서 기다리기
+            //  어려운 관문 바로 위 옆바람(12-02). 패러세일은 바람에 금방 실려(0.2초) 틈 앞에서 밀려나고,
+            //  빠르게 떨어지는 몸은 1초도 안 머물러 덜 밀린다 — 펴는 것이 공짜 탈출구가 되지 않게.
+            //  12 m/s는 패러세일 최고 수평 속도(14)보다 약해 버티면 제자리를 지킬 수 있다.
+            new WindSpec("Side_800", new Vector3(0f, 800f, 0f), Radius, 50f, new Vector3(-12f, 0f, 0f)),    // 엇갈려 도는 두 원판(760·740) 위
+            new WindSpec("Side_440", new Vector3(0f, 440f, 0f), Radius, 40f, new Vector3(0f, 0f, 12f)),     // 닫히는 문(380) 위
         };
 
         // ---- 다시 떨어지기·체크포인트 ----

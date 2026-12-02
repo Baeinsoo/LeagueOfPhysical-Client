@@ -1,5 +1,7 @@
+/* 패널 뿌리가 크기를 안 주므로 동전 판 크기를 못 박는다 — 안 그러면 그림 칸이 높이 0으로 눌린다. */
 .card {
-    flex-grow: 1;
+    width: 120px; height: 120px;
+    flex-shrink: 0;
     justify-content: center; align-items: center;
     background-color: rgb(59, 52, 86);
     border-radius: 60px;
@@ -7,7 +9,7 @@
 }
 /* 굵은 글씨. 바탕과 글씨 색이 비슷해도 읽히게 어두운 테두리를 두른다(시안과 같다). */
 .word {
-    font-size: 28px;
+    font-size: 34px;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
     -unity-text-align: middle-center;
     -unity-text-outline-width: 3px;
@@ -15,7 +17,8 @@
     padding: 0; margin: 0;
 }
 .pic {
-    width: 62px; height: 62px;
+    width: 64px; height: 64px;
+    flex-shrink: 0;
     -unity-background-scale-mode: scale-to-fit;
 }
 .flash {

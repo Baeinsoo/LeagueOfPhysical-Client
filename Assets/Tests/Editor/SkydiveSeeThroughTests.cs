@@ -114,4 +114,24 @@ public class SkydiveSeeThroughTests
         StringAssert.Contains("_LOPSeeThroughOn", source);
         StringAssert.Contains("_LOPSeeThroughY", source);
     }
+
+    [Test]
+    public void 캐릭터_몸_재질은_비치기에서_빠진다()
+    {
+        //  셰이더는 정점 영역으로 칠하는 재질(_UseRegions)을 캐릭터 몸으로 보고 비우지 않는다.
+        //  캐릭터 툰 재질이 이 표시를 잃으면 남의 몸·내 몸이 점으로 지워진다.
+        string source = System.IO.File.ReadAllText("Assets/Shaders/LOP/LOPToon.shader");
+        StringAssert.Contains("_LOPSeeThroughOn < 0.5 || _UseRegions > 0.5h", source);
+
+        var toon = Shader.Find("LOP/Toon");
+        int checkedCount = 0;
+        foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:Material", new[] { "Assets/Characters", "Assets/Art/Characters" }))
+        {
+            var m = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+            if (m == null || m.shader != toon) continue;
+            Assert.That(m.GetFloat("_UseRegions"), Is.EqualTo(1f), m.name);
+            checkedCount++;
+        }
+        Assert.That(checkedCount, Is.GreaterThanOrEqualTo(3), "치비·RodinA 몸·얼굴");
+    }
 }

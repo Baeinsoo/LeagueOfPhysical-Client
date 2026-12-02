@@ -23,6 +23,7 @@ namespace LOP
 
         private readonly CameraController cameraController;
         private float fittedAspect = -1f;
+        private bool arenaFitted;
 
         public TriGrabCameraFit(CameraController cameraController)
         {
@@ -31,6 +32,8 @@ namespace LOP
 
         public void Tick()
         {
+            //  서버와 같은 자리로 바깥 벽을 옮긴다 — 내 몸 예측 이동이 이 벽에 부딪힌다.
+            if (!arenaFitted) arenaFitted = LOP.TriGrab.TriGrabArenaFit.Apply();
             var camera = cameraController != null ? cameraController.MainCamera : null;
             if (camera == null || Mathf.Approximately(camera.aspect, fittedAspect)) return;
             fittedAspect = camera.aspect;

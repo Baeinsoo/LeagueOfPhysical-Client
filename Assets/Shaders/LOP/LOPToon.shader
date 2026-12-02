@@ -103,6 +103,23 @@ Shader "LOP/Toon"
             return 1.0h - shade * side;
         }
 
+        //  비치기(스카이다이브): 내 몸보다 위 — 이미 지나간 것 — 을 점 무늬로 비워 내려다보는 시야를 안 가리게 한다.
+        //  재질 값이 아니라 전역 값이다(SkydiveSeeThrough가 매 프레임 준다) — 켜지 않은 모드에선 0이라 그대로 그린다.
+        //  재질 버퍼 밖에 두어야 SRP 배처가 깨지지 않는다.
+        float _LOPSeeThroughOn;
+        float _LOPSeeThroughY;
+
+        //  몸 위 2.5 m(머리 위)부터 6 m에 걸쳐 점점 비워 80%까지. 4×4 점 무늬라 정렬 없는 불투명 그대로 그린다.
+        void LOPSeeThroughClip(float3 positionWS, float4 positionCS)
+        {
+            if (_LOPSeeThroughOn < 0.5) return;
+            half hide = saturate((positionWS.y - _LOPSeeThroughY - 2.5) / 6.0) * 0.8h;
+            if (hide <= 0.0h) return;
+            uint2 p = uint2(positionCS.xy) & 3u;
+            static const half bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+            clip((bayer[p.y * 4u + p.x] + 0.5h) / 16.0h - hide);
+        }
+
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
         ENDHLSL
@@ -148,6 +165,7 @@ Shader "LOP/Toon"
 
             half4 frag(Varyings i) : SV_Target
             {
+                LOPSeeThroughClip(i.positionWS, i.positionCS);
                 half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
                 albedo *= _UseRegions > 0.5h ? LOPRegionColor(i.region) : half3(1.0h, 1.0h, 1.0h);
                 half3 n = normalize(i.normalWS);
@@ -174,11 +192,12 @@ Shader "LOP/Toon"
             #pragma multi_compile_fog
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
-            struct Varyings { float4 positionCS : SV_POSITION; half fog : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; half fog : TEXCOORD0; float3 positionWS : TEXCOORD1; };
 
             Varyings vert(Attributes i)
             {
                 Varyings o;
+                o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
                 float4 cs = TransformObjectToHClip(i.positionOS.xyz);
                 float3 nWS = TransformObjectToWorldNormal(i.normalOS);
                 float2 nCS = mul((float3x3)GetWorldToHClipMatrix(), nWS).xy;
@@ -191,6 +210,7 @@ Shader "LOP/Toon"
 
             half4 frag(Varyings i) : SV_Target
             {
+                LOPSeeThroughClip(i.positionWS, i.positionCS);
                 return half4(MixFog(_OutlineColor.rgb, i.fog), 1.0h);
             }
             ENDHLSL
@@ -248,8 +268,16 @@ Shader "LOP/Toon"
             #pragma vertex vert
             #pragma fragment frag
             struct Attributes { float4 positionOS : POSITION; };
-            float4 vert(Attributes i) : SV_POSITION { return TransformObjectToHClip(i.positionOS.xyz); }
-            half frag() : SV_Target { return 0; }
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
+            Varyings vert(Attributes i)
+            {
+                Varyings o;
+                o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
+                o.positionCS = TransformObjectToHClip(i.positionOS.xyz);
+                return o;
+            }
+            //  깊이도 색과 같은 점을 비워야 한다 — 안 그러면 비운 자리 뒤가 깊이에 막혀 구멍으로 보인다.
+            half frag(Varyings i) : SV_Target { LOPSeeThroughClip(i.positionWS, i.positionCS); return 0; }
             ENDHLSL
         }
     }

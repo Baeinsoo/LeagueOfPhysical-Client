@@ -112,6 +112,7 @@ namespace LOP
             //  몸개그 장애물 그림·몸 연출·큰 지형물 잔해 옷(시제품).
             builder.RegisterEntryPoint<SkydiveStormView>().AsSelf();
             builder.RegisterEntryPoint<SkydiveStormWindView>().AsSelf();
+            builder.RegisterEntryPoint<SkydiveSeeThrough>().AsSelf();
             builder.Register<LOP.UI.SkydivePadViewModel>(Lifetime.Transient);
             builder.Register<LOP.UI.SkydivePadView>(Lifetime.Transient);
         }

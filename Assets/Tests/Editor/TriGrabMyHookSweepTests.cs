@@ -41,9 +41,12 @@ namespace LOP.Tests
             Assert.AreEqual(TG.TriGrabHookState.Back, h.State, "첫 닿음에서 돌아섰다");
             Assert.AreEqual(TG.TriGrabHookEnd.Card, h.End);
             Assert.AreEqual(5, h.CardId);
+            //  카드는 대형 식으로 움직이므로, 손이 닿은 틱의 카드 자리(가운데)를 넘어 뻗지 않으면 된다.
+            state.TryGetCard(5, out var hit);
+            Assert.IsTrue(state.CardPosAt(hit, h.TurnTick, out var hitPos));
             for (long t = FireTick; t < FireTick + 60; t++)
             {
-                Assert.LessOrEqual(TriGrabHookPath.LengthAt(h, t), 3f, "카드를 지나쳐 뻗지 않는다(틱 " + t + ")");
+                Assert.LessOrEqual(TriGrabHookPath.LengthAt(h, t), hitPos.x + 1e-3f, "카드를 지나쳐 뻗지 않는다(틱 " + t + ")");
             }
             Assert.Less(TriGrabHookPath.EndTick(h), FireTick + 15, "사거리 끝까지 갔다 오지 않는다");
         }
@@ -65,7 +68,8 @@ namespace LOP.Tests
             state.TryGetCard(6, out var other);
             Assert.IsTrue(TriGrabCardsView.TryCardPosition(other, state, track, mine, "me", Remote, local, out var otherPos, out bool otherCarried));
             Assert.IsFalse(otherCarried, "안 닿은 카드는 판 위(양성 대조)");
-            Assert.Less(Vector2.Distance(new Vector2(0f, 3f), otherPos), 1e-4f);
+            Assert.IsTrue(state.CardPosAt(other, local, out var otherAtLocal));
+            Assert.Less(Vector2.Distance(otherAtLocal, otherPos), 1e-4f, "판 위 카드는 내 몸 시각의 식 자리");
 
             Assert.IsFalse(TriGrabCardsView.TryCardPosition(card, state, track, mine, "me", Remote, TriGrabHookPath.EndTick(h) + 1, out _, out _),
                            "몸에 닿은 뒤엔 서버 소식 전에도 판에 다시 나타나지 않는다");

@@ -71,7 +71,9 @@ namespace LOP.Tests
             state.TryGetCard(6, out var free);
             Assert.IsTrue(TriGrabCardsView.TryCardPosition(free, state, track, myHook, "me", 107.0, 120.0, out var q, out bool freeCarried));
             Assert.IsFalse(freeCarried);
-            Assert.Less(Vector2.Distance(new Vector2(1f, 1f), q), 1e-4f, "원판 위 카드는 자리 기록");
+            Assert.IsTrue(state.CardPosAt(free, 120.0, out var freeAtLocal));
+            Assert.Less(Vector2.Distance(freeAtLocal, q), 1e-4f, "원판 위 카드는 내 몸 시각(120)의 식 자리");
+            Assert.Greater(Vector2.Distance(new Vector2(1f, 1f), q), 0.05f, "원격 시각(107) 자리가 아니다(음성 대조)");
         }
 
         static TriGrabRingHookWire CarryHook(long turnTick) => new TriGrabRingHookWire

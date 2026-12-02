@@ -110,9 +110,11 @@ Shader "LOP/Toon"
         float _LOPSeeThroughY;
 
         //  몸 위 2.5 m(머리 위)부터 6 m에 걸쳐 점점 비워 80%까지. 4×4 점 무늬라 정렬 없는 불투명 그대로 그린다.
+        //  캐릭터 몸(정점 영역으로 칠하는 재질)은 비우지 않는다 — 남의 몸은 보간이라 실제보다 위에 그려지고,
+        //  내 몸도 다이브로 기울면 머리·발이 기준보다 올라가 지워진다. 그림자 패스는 비우지 않는다(그림자는 그대로).
         void LOPSeeThroughClip(float3 positionWS, float4 positionCS)
         {
-            if (_LOPSeeThroughOn < 0.5) return;
+            if (_LOPSeeThroughOn < 0.5 || _UseRegions > 0.5h) return;
             half hide = saturate((positionWS.y - _LOPSeeThroughY - 2.5) / 6.0) * 0.8h;
             if (hide <= 0.0h) return;
             uint2 p = uint2(positionCS.xy) & 3u;

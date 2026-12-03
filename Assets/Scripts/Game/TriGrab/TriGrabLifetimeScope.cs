@@ -25,7 +25,19 @@ namespace LOP
             builder.RegisterComponent(cameraController);
 
             // DodgeLifetimeScope와 같은 월드 배선 — 보정 핸들러가 구체 LOPWorld를 직접 본다.
-            builder.Register<LOPWorld>(Lifetime.Singleton).As<GameFramework.World.IWorld>().AsSelf();
+            builder.Register<LOPWorld>(c => new LOPWorld(
+                c.Resolve<GameFramework.World.EntityRegistry>(),
+                c.Resolve<GameFramework.World.WorldEventBuffer>(),
+                c.Resolve<MovementSystem>(),
+                c.Resolve<AbilitySystem>(),
+                c.Resolve<StatusEffectSystem>(),
+                c.Resolve<AbilityEffectExecutor>(),
+                //  몸끼리는 서로 지나간다 — 이동 sweep은 맵(Default)만 보고, 몸끼리 밀어내기도 하지 않는다.
+                //  좁은 길에서 내 예측은 남의 몸을 과거 자리(보간)로 보고 서버는 지금 자리로 봐서, 몸에 막혔다 풀릴 때마다
+                //  되감기로 1 m 넘게 튀었다(12-03 판 실측). 서버와 같은 설정이어야 한다.
+                new KinematicMoveSystem(c.Resolve<GameFramework.Physics.ICollisionQuery>(), UnityEngine.LayerMask.GetMask("Default")),
+                new MotionBridge(UnityEngine.LayerMask.GetMask("Default"), 0, 1f),
+                c.Resolve<AbilityActivator>()), Lifetime.Singleton).As<GameFramework.World.IWorld>().AsSelf();
             builder.Register<IServerCorrectionHandler, LOPServerCorrectionHandler>(Lifetime.Singleton);
             builder.Register<CharacterCreator>(Lifetime.Singleton);
             builder.Register<ICharacterCreator>(c => new TriGrabCharacterCreator(

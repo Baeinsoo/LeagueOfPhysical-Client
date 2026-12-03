@@ -315,7 +315,8 @@ namespace LOP
                 Band("LaneLine" + k, r - LaneLineWidth / 2f, r + LaneLineWidth / 2f, 0.015f, LaneLineColor);
             }
             Band("Edge", wall, wall + 0.5f, 0.012f, EdgeColor);
-            Band("Fence", field, fence, 0.4f, EdgeColor);
+            //  울타리 띠는 바닥 높이로 그린다 — 0.4(콜라이더 윗면)에 그리면 가장자리 카드의 이름표가 그 밑에 묻혔다.
+            Band("Fence", field, fence, 0.013f, EdgeColor);
             Band("Field", 0f, field, PlateTop - 0.01f, FieldColor);
             Band("FieldRim", field - 0.09f, field, PlateTop - 0.005f, LaneLineColor);
         }

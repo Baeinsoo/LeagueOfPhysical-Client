@@ -444,6 +444,24 @@ namespace LOP.Tests
             }
         }
 
+        // 이름표 글씨: 폭은 동물 폭(패널 120px) 그대로, 세 글자가 안쪽 폭을 거의 꽉 채운다(12-03 사람 판: 글자가 눈에 안 들어온다).
+        // 글자 폭 몫 0.76 = 판 스크린샷에서 잰 값(39px에서 "고양이" 잉크 폭 73px ÷ 패널 배율 0.82 ÷ 3글자 ÷ 39).
+        [Test]
+        public void 이름표_세_글자가_안쪽_폭을_꽉_채운다()
+        {
+            string uss = System.IO.File.ReadAllText("Assets/Resources/UI/TriGrabCard.uss");
+            var word = System.Text.RegularExpressions.Regex.Match(uss, @"\.card\.tag > \.word \{[^}]*font-size:\s*(\d+)px");
+            var tag = System.Text.RegularExpressions.Regex.Match(uss, @"\.card\.tag \{[^}]*height:\s*(\d+)px");
+            Assert.IsTrue(word.Success && tag.Success);
+            float font = float.Parse(word.Groups[1].Value), height = float.Parse(tag.Groups[1].Value);
+            float inner = TriGrabCardFace.PanelPixels.x - 2f * TriGrabCardFace.TagBorder;
+            float threeChars = 3f * 0.76f * font;
+            Assert.LessOrEqual(threeChars, inner, "세 글자가 이름표 밖으로 넘치지 않는다");
+            Assert.GreaterOrEqual(threeChars, 0.9f * inner, "세 글자가 안쪽 폭의 90% 이상");
+            Assert.That(height - 2f * TriGrabCardFace.TagBorder, Is.InRange(font * 0.95f, font * 1.25f), "이름표 높이는 글씨에 맞춘다");
+            Assert.AreEqual(TriGrabCardsView.CritterScale, TriGrabCardsView.CritterSignScale, "이름표 폭 = 동물 폭");
+        }
+
         [Test]
         public void 깡총은_그림만_들썩이고_카드마다_박자가_다르다()
         {

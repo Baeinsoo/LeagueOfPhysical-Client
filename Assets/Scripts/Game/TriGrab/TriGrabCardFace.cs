@@ -35,6 +35,8 @@ namespace LOP
         private const string UxmlResource = "UI/TriGrabCard";
         /// <summary>그림 없는 이름표 모양(옆으로 긴 알약) — TriGrabCard.uss.</summary>
         public const string TagClass = "tag";
+        /// <summary>이름표 테두리 굵기(px). USS의 .card.tag와 같다.</summary>
+        public const float TagBorder = 3f;
         /// <summary>패널 크기(px). 패널 설정이 1 m = 100 px라 지름 1.2 m.</summary>
         public static readonly Vector2 PanelPixels = new Vector2(120f, 120f);
         /// <summary>배율 1일 때 지름(m).</summary>
@@ -137,7 +139,8 @@ namespace LOP
 
             //  이름표는 판 위에서 또렷이 떠 보이게 불투명한 흰 테두리.
             var border = okGlow ? TriGrabPalette.Correct : new Color(1f, 1f, 1f, showPicShown ? 0.5f : 1f);
-            float width = okGlow ? (showPicShown ? 12f : 7f) : 5f;
+            //  이름표는 테두리를 얇게 — 안쪽 폭을 글씨에 준다.
+            float width = showPicShown ? (okGlow ? 12f : 5f) : (okGlow ? 5f : TagBorder);
             if (tail != null)
             {
                 tail.style.borderRightColor = border;

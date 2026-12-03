@@ -28,24 +28,28 @@
     border-radius: 60px; background-color: rgb(255, 255, 255); opacity: 0;
 }
 .tail { display: none; }
-/* 3D 동물 머리 위 이름표 — 패널 위쪽 절반에 옆으로 긴 알약, 아래로 꼬리가 머리를 가리킨다(패널 가운데 = 꼬리 끝). */
+/* 3D 동물 머리 위 이름표 — 패널 위쪽 절반에 옆으로 긴 알약, 아래로 꼬리가 머리를 가리킨다(패널 가운데 = 꼬리 끝).
+   폭은 동물 폭(패널 120px) 그대로, 세 글자("고양이")가 안쪽 폭을 꽉 채우게 글씨를 키우고 높이를 글씨에 맞춘다(12-03 사람 판).
+   테두리 굵기는 코드(TriGrabCardFace)가 3px로 준다. */
 .card.tag {
-    height: 46px;
-    border-radius: 23px;
-    border-width: 5px;
+    height: 54px;
+    border-radius: 27px;
+    border-width: 3px;
     overflow: visible;
 }
 .card.tag > .tail {
     display: flex;
-    position: absolute; left: 51px; bottom: -10px;
+    position: absolute; left: 50px; bottom: -10px;
     width: 14px; height: 14px;
     rotate: 45deg;
-    border-right-width: 5px; border-bottom-width: 5px;
+    border-right-width: 3px; border-bottom-width: 3px;
 }
 .card.tag > .word {
-    font-size: 32px;
-    -unity-text-outline-width: 4px;
+    font-size: 47px;
+    letter-spacing: -1px;
+    white-space: nowrap;
+    -unity-text-outline-width: 3px;
 }
 .card.tag > .flash {
-    border-radius: 23px;
+    border-radius: 27px;
 }

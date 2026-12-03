@@ -1,6 +1,8 @@
-/* 패널 뿌리가 크기를 안 주므로 동전 판 크기를 못 박는다 — 안 그러면 그림 칸이 높이 0으로 눌린다. */
+/* 패널 뿌리가 크기를 안 주므로 동전 판 크기를 못 박는다 — 안 그러면 그림 칸이 높이 0으로 눌린다.
+   공용 테마 Theme.uss의 .card(여백 48px)가 같이 걸리므로 여백을 0으로 되돌린다 — 안 그러면 이름표가 106px 아래로 안 줄어든다. */
 .card {
     width: 120px; height: 120px;
+    padding: 0;
     flex-shrink: 0;
     justify-content: center; align-items: center;
     background-color: rgb(59, 52, 86);
@@ -24,4 +26,26 @@
 .flash {
     position: absolute; left: 0; right: 0; top: 0; bottom: 0;
     border-radius: 60px; background-color: rgb(255, 255, 255); opacity: 0;
+}
+.tail { display: none; }
+/* 3D 동물 머리 위 이름표 — 패널 위쪽 절반에 옆으로 긴 알약, 아래로 꼬리가 머리를 가리킨다(패널 가운데 = 꼬리 끝). */
+.card.tag {
+    height: 46px;
+    border-radius: 23px;
+    border-width: 5px;
+    overflow: visible;
+}
+.card.tag > .tail {
+    display: flex;
+    position: absolute; left: 51px; bottom: -10px;
+    width: 14px; height: 14px;
+    rotate: 45deg;
+    border-right-width: 5px; border-bottom-width: 5px;
+}
+.card.tag > .word {
+    font-size: 32px;
+    -unity-text-outline-width: 4px;
+}
+.card.tag > .flash {
+    border-radius: 23px;
 }

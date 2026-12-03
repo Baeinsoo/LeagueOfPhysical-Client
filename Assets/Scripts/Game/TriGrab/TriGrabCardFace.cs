@@ -33,6 +33,8 @@ namespace LOP
     {
         private const string PanelSettingsResource = "UI/WorldSpaceNameplatePanelSettings";
         private const string UxmlResource = "UI/TriGrabCard";
+        /// <summary>그림 없는 이름표 모양(옆으로 긴 알약) — TriGrabCard.uss.</summary>
+        public const string TagClass = "tag";
         /// <summary>패널 크기(px). 패널 설정이 1 m = 100 px라 지름 1.2 m.</summary>
         public static readonly Vector2 PanelPixels = new Vector2(120f, 120f);
         /// <summary>배율 1일 때 지름(m).</summary>
@@ -46,8 +48,10 @@ namespace LOP
         private readonly Label word;
         private readonly VisualElement pic;
         private readonly VisualElement flash;
+        private readonly VisualElement tail;
         private int shownWord = -1, shownInk = -1, shownFill = -1, shownPic = -1, shownWordType = -1;
         private bool shown = true;
+        private bool showPicShown = true;
 
         private TriGrabCardFace(GameObject go, VisualElement root)
         {
@@ -56,6 +60,7 @@ namespace LOP
             word = root.Q<Label>("word");
             pic = root.Q<VisualElement>("pic");
             flash = root.Q<VisualElement>("flash");
+            tail = root.Q<VisualElement>("tail");
         }
 
         public GameObject GameObject => go;
@@ -93,11 +98,19 @@ namespace LOP
         /// <summary>
         /// 면을 그 자리에 그린다. <paramref name="okGlow"/>면 초록 테두리(결과 페이즈의 정답), <paramref name="dim"/>이면 흐리게
         /// (결과 페이즈의 틀린 카드), <paramref name="pop01"/>은 새 카드 번쩍임(1 → 0).
+        /// <paramref name="showPic"/>을 끄면 그림 없이 글자만 — 3D 동물 위 이름표는 동물 모형이 그림을 대신한다.
         /// </summary>
-        public void Show(LOP.TriGrab.TriGrabCard c, Vector3 at, Quaternion facing, float diameter, bool okGlow, bool dim, float pop01)
+        public void Show(LOP.TriGrab.TriGrabCard c, Vector3 at, Quaternion facing, float diameter, bool okGlow, bool dim, float pop01,
+                         bool showPic = true)
         {
             if (go == null) return;
             SetShown(true);
+            if (pic != null && showPicShown != showPic)
+            {
+                showPicShown = showPic;
+                pic.style.display = showPic ? DisplayStyle.Flex : DisplayStyle.None;
+                card.EnableInClassList(TagClass, !showPic);
+            }
             go.transform.SetPositionAndRotation(at, facing);
             go.transform.localScale = Vector3.one * (diameter / PanelMeters);
 
@@ -119,10 +132,17 @@ namespace LOP
             {
                 shownFill = c.Fill;
                 card.style.backgroundColor = TriGrabPalette.Fill(c.Fill);
+                if (tail != null) tail.style.backgroundColor = TriGrabPalette.Fill(c.Fill);
             }
 
-            var border = okGlow ? TriGrabPalette.Correct : new Color(1f, 1f, 1f, 0.5f);
-            float width = okGlow ? 12f : 5f;
+            //  이름표는 판 위에서 또렷이 떠 보이게 불투명한 흰 테두리.
+            var border = okGlow ? TriGrabPalette.Correct : new Color(1f, 1f, 1f, showPicShown ? 0.5f : 1f);
+            float width = okGlow ? (showPicShown ? 12f : 7f) : 5f;
+            if (tail != null)
+            {
+                tail.style.borderRightColor = border;
+                tail.style.borderBottomColor = border;
+            }
             card.style.borderTopColor = border;
             card.style.borderBottomColor = border;
             card.style.borderLeftColor = border;

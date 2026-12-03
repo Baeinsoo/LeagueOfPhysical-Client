@@ -355,7 +355,7 @@ namespace LOP.Tests
             Assert.AreEqual(2, TriGrabCardsView.ModelIndexFor(true, 2), "켜면 그림 번호의 모델");
             Assert.AreEqual(-1, TriGrabCardsView.ModelIndexFor(false, 2), "끄면 동전");
             Assert.AreEqual(-1, TriGrabCardsView.ModelIndexFor(true, 9), "그림 번호가 이상하면 동전");
-            Assert.IsFalse(TriGrabCardsView.Use3D, "기본은 끔");
+            Assert.IsTrue(TriGrabCardsView.Use3D, "기본은 켬(트랙 설계)");
         }
 
         [Test]
@@ -404,9 +404,10 @@ namespace LOP.Tests
 
         // ── 카메라 ──
 
-        [TestCase(16f / 9f)]
-        [TestCase(9f / 19.5f)]
-        public void Camera_TopDownFitsArena(float aspect)
+        [TestCase(2532f / 1170f)]
+        [TestCase(1920f / 1080f)]
+        [TestCase(4f / 3f)]
+        public void Camera_TopDown_트랙_전체가_화면에_든다(float aspect)
         {
             var go = new GameObject("trigrab-camera-fit");
             try
@@ -418,10 +419,21 @@ namespace LOP.Tests
                 go.transform.position = TriGrabCameraFit.FitPosition(camera);
                 Assert.IsTrue(TriGrabCameraFit.Fits(camera));
                 Assert.AreEqual(0f, go.transform.position.x, 1e-3f);
-                Assert.AreEqual(0f, go.transform.position.z, 1e-3f, "경기장 가운데 바로 위");
+                Assert.AreEqual(0f, go.transform.position.z, 1e-3f, "트랙 가운데 바로 위");
                 Assert.Less(Vector3.Distance(Vector3.down, go.transform.forward), 1e-4f, "바로 아래를 본다");
                 Assert.Less(Vector3.Distance(Vector3.forward, go.transform.up), 1e-4f, "화면 위 = 월드 +z");
-                Assert.AreEqual(TG.TriGrabConfig.ArenaOuterRadius, TriGrabCameraFit.ArenaRadius);
+                Assert.AreEqual(TG.TriGrabTrack.WallInner, TriGrabCameraFit.ArenaRadius);
+                //  트랙 네 끝(바깥 벽 안쪽 면)이 모두 화면 안이다.
+                float x = TG.TriGrabTrack.HalfLength + TG.TriGrabTrack.WallInner, z = TG.TriGrabTrack.WallInner;
+                foreach (var p in new[] { new Vector3(x, 0, 0), new Vector3(-x, 0, 0), new Vector3(0, 0, z), new Vector3(0, 0, -z) })
+                {
+                    var v = camera.WorldToViewportPoint(p);
+                    Assert.That(v.x, Is.InRange(0f, 1f), p.ToString());
+                    Assert.That(v.y, Is.InRange(0f, 1f - TriGrabCameraFit.TopReserve), p.ToString());
+                }
+                //  가로로 긴 트랙이 가로 화면을 채운다(양옆이 많이 비지 않는다).
+                Assert.Less(camera.WorldToViewportPoint(new Vector3(x, 0, 0)).x, 1f - TriGrabCameraFit.SideMargin + 1e-3f);
+                Assert.Greater(Mathf.Max(camera.WorldToViewportPoint(new Vector3(x, 0, 0)).x, 1f - camera.WorldToViewportPoint(new Vector3(0, 0, z)).y), 0.85f, "어느 한 방향은 화면에 딱 맞는다");
                 //  딱 맞는 거리다 — 조금만 당기면 넘친다(너무 멀리 두지 않았다).
                 go.transform.position *= 0.95f;
                 Assert.IsFalse(TriGrabCameraFit.Fits(camera));
@@ -431,55 +443,63 @@ namespace LOP.Tests
                 Object.DestroyImmediate(go);
             }
         }
-        //  동전 하나(지름 2 × CoinRadius)가 화면 높이에서 차지하는 몫 — 시선에 가로로 놓고 잰다.
-        private static float CoinScreenShare(Camera camera, Vector3 at)
+
+        [Test]
+        public void 깡총은_그림만_들썩이고_카드마다_박자가_다르다()
         {
-            var side = camera.transform.right * TG.TriGrabConfig.CoinRadius;
-            var a = camera.WorldToViewportPoint(at - side);
-            var b = camera.WorldToViewportPoint(at + side);
-            return Mathf.Abs(b.x - a.x) * camera.aspect;
+            float maxA = 0f;
+            bool differ = false;
+            for (int i = 0; i < 200; i++)
+            {
+                double t = i * 0.05;
+                float a = TriGrabCardsView.Hop(0.3f, t), b = TriGrabCardsView.Hop(4.7f, t);
+                Assert.That(a, Is.InRange(0f, TriGrabCardsView.HopHeight + 1e-5f));
+                Assert.That(b, Is.InRange(0f, TriGrabCardsView.HopHeight + 1e-5f));
+                maxA = Mathf.Max(maxA, a);
+                if (Mathf.Abs(a - b) > 0.02f) differ = true;
+            }
+            Assert.Greater(maxA, TriGrabCardsView.HopHeight * 0.9f, "실제로 들썩인다");
+            Assert.IsTrue(differ, "카드마다 박자가 다르다");
+
+            //  판정 자리는 대형 식 그대로 — 그리는 자리(바닥)는 깡총과 상관없다.
+            var state = new TriGrabClientState();
+            var m = TriGrabClientStateTests.Msg(1, formStart: 100);
+            m.Cards.Add(TriGrabClientStateTests.Placed(new TriGrabRingCardWire { Id = 1 }, 2f, -1f));
+            state.Apply(m);
+            var track = new TriGrabCardTrack(state);
+            Assert.IsTrue(track.TryGet(1, 100.0, out var p));
+            Assert.AreEqual(2f, p.x, 1e-4f);
+            Assert.AreEqual(-1f, p.y, 1e-4f);
         }
 
-        [TestCase(16f / 9f, 30f)]
-        [TestCase(16f / 9f, -120f)]
-        [TestCase(20f / 9f, 30f)]
-        public void Camera_BehindSeat_FitsArena_MySeatAtBottom_NearCoinsBigger(float aspect, float seatYaw)
+        [Test]
+        public void 트랙_띠_메시는_위를_보고_트랙_식_안에_있다()
         {
-            var go = new GameObject("trigrab-camera-tilt");
+            var mesh = TriGrabCardsView.BandMesh(TG.TriGrabTrack.FenceOuter, TG.TriGrabTrack.WallInner, 0.01f);
             try
             {
-                var camera = go.AddComponent<Camera>();
-                camera.fieldOfView = 40f;
-                camera.aspect = aspect;
-                go.transform.rotation = TriGrabCameraFit.TopDown;
-                go.transform.position = TriGrabCameraFit.FitPosition(camera);
-                float topDownCoin = CoinScreenShare(camera, Vector3.zero);
-
-                go.transform.rotation = TriGrabCameraFit.BehindSeat(seatYaw);
-                go.transform.position = TriGrabCameraFit.FitPosition(camera);
-                Assert.IsTrue(TriGrabCameraFit.Fits(camera));
-
-                var seatDir = Quaternion.Euler(0f, seatYaw, 0f) * Vector3.forward;
-                var seat = camera.WorldToViewportPoint(seatDir * TG.TriGrabTrack.Seat);
-                var across = camera.WorldToViewportPoint(-seatDir * TG.TriGrabTrack.Seat);
-                Assert.AreEqual(0.5f, seat.x, 0.02f, "내 자리는 화면 가운데 아래");
-                Assert.Less(seat.y, 0.25f);
-                Assert.Greater(across.y, 0.6f, "건너편은 위");
-
-                float nearCoin = CoinScreenShare(camera, seatDir * TG.TriGrabConfig.CardWallRadius);
-                float farCoin = CoinScreenShare(camera, -seatDir * TG.TriGrabConfig.CardWallRadius);
-                Assert.Greater(nearCoin, topDownCoin * 1.3f, $"가까운 동전 {nearCoin:F4} vs 위에서 {topDownCoin:F4}");
-                Assert.Greater(farCoin, topDownCoin * 0.8f, $"먼 동전 {farCoin:F4}");
-
-                //  딱 맞는 거리다 — 조금 당기면 넘친다.
-                go.transform.position += go.transform.forward * 1f;
-                Assert.IsFalse(TriGrabCameraFit.Fits(camera));
+                var v = mesh.vertices;
+                var t = mesh.triangles;
+                Assert.Greater(t.Length, 3 * 4 * TriGrabCardsView.ArcSteps);
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    var n = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]);
+                    Assert.Greater(n.y, 0f, "위에서 보인다");
+                }
+                foreach (var p in v)
+                {
+                    float d = TG.TriGrabTrack.SpineDistance(new System.Numerics.Vector2(p.x, p.z));
+                    Assert.That(d, Is.InRange(TG.TriGrabTrack.FenceOuter - 1e-3f, TG.TriGrabTrack.WallInner + 1e-3f));
+                }
+                Assert.AreEqual(TG.TriGrabTrack.HalfLength + TG.TriGrabTrack.WallInner, mesh.bounds.max.x, 1e-3f);
+                Assert.AreEqual(TG.TriGrabTrack.WallInner, mesh.bounds.max.z, 1e-3f);
             }
             finally
             {
-                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(mesh);
             }
         }
+
         [TestCase(90f, 0f)]
         [TestCase(45f, 30f)]
         [TestCase(45f, -120f)]
@@ -501,6 +521,25 @@ namespace LOP.Tests
                 Object.DestroyImmediate(go);
             }
         }
+        [Test]
+        public void Critter_바로_위_카메라에선_누워서_얼굴이_위_머리는_화면_위()
+        {
+            var go = new GameObject("trigrab-critter-top");
+            try
+            {
+                var camera = go.AddComponent<Camera>();
+                go.transform.rotation = TriGrabCameraFit.TopDown;
+                var rot = TriGrabCardsView.CritterRotation(camera);
+                Assert.Greater(Vector3.Dot(rot * Vector3.forward, Vector3.up), 0.95f, "얼굴이 카메라(위)를 본다");
+                Assert.Greater(Vector3.Dot(rot * Vector3.up, go.transform.up), 0.95f, "머리는 화면 위쪽");
+                Assert.Greater((rot * Vector3.up).y, 0f, "누워도 머리는 바닥 위");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [TestCase(45f, 30f)]
         [TestCase(45f, -120f)]
         [TestCase(60f, 0f)]

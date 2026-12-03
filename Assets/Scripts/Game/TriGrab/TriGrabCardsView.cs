@@ -92,7 +92,7 @@ namespace LOP
     }
 
     /// <summary>
-    /// 원판(판 윗면)과 동전 카드. 카드 정체는 상태, 자리는 <see cref="TriGrabCardTrack"/>이 대형 식으로 계산한다(내 몸과 같은 시각).
+    /// 트랙 겉모습(길·잔디)과 동전 카드. 카드 정체는 상태, 자리는 <see cref="TriGrabCardTrack"/>이 대형 식으로 계산한다(내 몸과 같은 시각).
     /// 끌려가는 카드는 그 손끝에 붙는다(내 손이면 앞서 그린 손끝). 새 카드는 위에서 떨어지며 커진다(PopK).
     /// </summary>
     public class TriGrabCardsView : IStartable, IDisposable
@@ -102,14 +102,24 @@ namespace LOP
         public const float CoinThickness = 0.12f;
         /// <summary>새 카드가 떨어지기 시작하는 높이(m) — 시안 14.</summary>
         public const float PopDrop = 1.4f;
-        private static readonly Color PlateColor = new Color(0.16f, 0.14f, 0.25f);
-        private static readonly Color RimColor = new Color(1f, 0.62f, 0.11f);
+        //  육상 트랙 색(시안 V33b init3d): 붉은 갈색 길, 흰 레인 선, 잔디 필드, 흰 테두리.
+        public static readonly Color TrackColor = Hex(0xa8482f);
+        public static readonly Color LaneLineColor = Hex(0xf4efe3);
+        public static readonly Color EdgeColor = Hex(0xefe6d2);
+        public static readonly Color FieldColor = Hex(0x2f6b3f);
+        /// <summary>길 안 레인 선 수(길을 넷으로 나누는 세 줄 — 시안).</summary>
+        public const int LaneLines = 3;
+        public const float LaneLineWidth = 0.05f;
+        /// <summary>반원 하나를 그리는 조각 수.</summary>
+        public const int ArcSteps = 36;
+        /// <summary>깡총 높이(m) — 시안 4.2 × 0.0577.</summary>
+        public const float HopHeight = 4.2f * TG.TriGrabConfig.FormationScale;
         private static readonly Color CoinBaseColor = new Color(0.05f, 0.04f, 0.09f);
 
         /// <summary>
-        /// 3D 동물 외형을 쓸까(기본 끔). 켜면 동전 대신 동물 모델이 서고, 머리 위 팻말이 동전 얼굴이다.
+        /// 3D 동물 외형을 쓸까(기본 켬 — 12-03 트랙 설계). 켜면 동전 대신 동물 모델이 서고, 머리 위 팻말이 동전 얼굴이다.
         /// </summary>
-        public static bool Use3D;
+        public static bool Use3D = true;
 
         /// <summary>
         /// 3D 동물 몸 크기 = 카드 지름 × 이 배율. 비스듬한 카메라에선 동전 지름만 하면 팻말 뒤에 묻혀 안 보인다(12-03 사용자 결정).
@@ -149,7 +159,9 @@ namespace LOP
 
         private TriGrabPool<Coin> coins;
         private GameObject root;
-        private Material plateMaterial, rimMaterial, baseMaterial;
+        private Material baseMaterial;
+        private readonly List<Material> trackMaterials = new List<Material>();
+        private readonly List<Mesh> trackMeshes = new List<Mesh>();
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private KnockbackLateUpdateDriver driver;
 
@@ -227,36 +239,99 @@ namespace LOP
         public void Start()
         {
             root = new GameObject("TriGrabCards");
-            plateMaterial = CardRushDraw.Opaque("TriGrab_Plate", PlateColor);
-            rimMaterial = CardRushDraw.Opaque("TriGrab_Rim", RimColor);
             baseMaterial = CardRushDraw.Opaque("TriGrab_CoinBase", CoinBaseColor);
-            BuildPlate();
+            BuildTrack();
             coins = new TriGrabPool<Coin>(MakeCoin, HideCoin);
             driver = KnockbackLateUpdateDriver.Create("TriGrabCardsDriver", Place);
         }
 
-        //  맵 받침(반지름 4.6)은 울타리 안쪽(5.5)보다 작아, 카드가 받침 밖에 있으면 판 밖처럼 보인다 — 울타리까지 판을 덮는다.
-        private void BuildPlate()
+        static Color Hex(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+
+        /// <summary>
+        /// 판(그릴 때) 위 깡총 높이 — 카드마다 박자가 다르다(시안 syncCards). 그림만 들썩이고 판정 자리는 대형 식 그대로다.
+        /// </summary>
+        public static float Hop(float phase, double seconds)
         {
-            float r = TG.TriGrabConfig.FieldRadius;
-            var plate = CardRushDraw.Primitive(PrimitiveType.Cylinder, "Plate", root.transform, plateMaterial);
-            plate.transform.localScale = new Vector3(r * 2f, 0.02f, r * 2f);
-            plate.transform.localPosition = new Vector3(0f, PlateTop - 0.02f, 0f);
-            var rim = new GameObject("Rim");
-            rim.transform.SetParent(root.transform, false);
-            var line = rim.AddComponent<LineRenderer>();
-            const int n = 72;
-            line.positionCount = n;
-            line.loop = true;
-            line.useWorldSpace = true;
-            line.widthMultiplier = 0.18f;
-            line.sharedMaterial = rimMaterial;
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            for (int i = 0; i < n; i++)
+            double beat = phase - Math.Floor(phase);
+            return Mathf.Abs((float)Math.Sin(seconds * (2.4 + beat * 1.8) + phase * 3.0)) * HopHeight;
+        }
+
+        /// <summary>
+        /// 트랙 가운데 선분에서 거리 rIn~rOut인 띠를 높이 y에 까는 메시(rIn = 0이면 꽉 찬 트랙 모양). 위에서 보이게 면이 위를 본다.
+        /// </summary>
+        public static Mesh BandMesh(float rIn, float rOut, float y)
+        {
+            var samples = new List<double>();
+            double h = TG.TriGrabTrack.HalfLength, arc = Math.PI * TG.TriGrabTrack.Seat;
+            //  곧은 쪽은 양 끝만, 둥근 끝은 ArcSteps 조각. s 순서는 TriGrabTrack.Point와 같다.
+            samples.Add(0);
+            samples.Add(h);
+            for (int i = 1; i <= ArcSteps; i++) samples.Add(h + arc * i / ArcSteps);
+            samples.Add(3 * h + arc);
+            for (int i = 1; i <= ArcSteps; i++) samples.Add(3 * h + arc + arc * i / ArcSteps);
+            samples.Add(TG.TriGrabTrack.Perimeter);
+            var verts = new Vector3[samples.Count * 2];
+            for (int i = 0; i < samples.Count; i++)
             {
-                float a = i * Mathf.PI * 2f / n;
-                line.SetPosition(i, new Vector3(Mathf.Cos(a) * (r - 0.09f), PlateTop + 0.005f, Mathf.Sin(a) * (r - 0.09f)));
+                var a = TG.TriGrabTrack.Point(samples[i], rIn);
+                var b = TG.TriGrabTrack.Point(samples[i], rOut);
+                verts[i * 2] = new Vector3(a.X, y, a.Y);
+                verts[i * 2 + 1] = new Vector3(b.X, y, b.Y);
             }
+            var tris = new List<int>();
+            for (int i = 0; i + 1 < samples.Count; i++)
+            {
+                int a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+                AddUp(verts, tris, a, b, c);
+                AddUp(verts, tris, b, d, c);
+            }
+            var normals = new Vector3[verts.Length];
+            for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.up;
+            var mesh = new Mesh { name = "TriGrabBand" };
+            mesh.vertices = verts;
+            mesh.normals = normals;
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        //  유니티는 시계 방향(위에서 볼 때)이 앞면이다 — 면이 위를 보게 차례를 맞춘다.
+        static void AddUp(Vector3[] v, List<int> tris, int a, int b, int c)
+        {
+            var n = Vector3.Cross(v[b] - v[a], v[c] - v[a]);
+            if (n.sqrMagnitude < 1e-12f) return;
+            if (n.y > 0f) { tris.Add(a); tris.Add(b); tris.Add(c); }
+            else { tris.Add(a); tris.Add(c); tris.Add(b); }
+        }
+
+        //  맵의 둥근 판 그림은 TriGrabArenaFit이 끈다 — 육상 트랙 겉모습을 코드로 그린다(시안 V33b).
+        private void BuildTrack()
+        {
+            float fence = TG.TriGrabTrack.FenceOuter, wall = TG.TriGrabTrack.WallInner, field = TG.TriGrabTrack.Field;
+            Band("Road", fence, wall, 0.01f, TrackColor);
+            for (int k = 1; k <= LaneLines; k++)
+            {
+                float r = fence + (wall - fence) * k / (LaneLines + 1);
+                Band("LaneLine" + k, r - LaneLineWidth / 2f, r + LaneLineWidth / 2f, 0.015f, LaneLineColor);
+            }
+            Band("Edge", wall, wall + 0.5f, 0.012f, EdgeColor);
+            Band("Fence", field, fence, 0.4f, EdgeColor);
+            Band("Field", 0f, field, PlateTop - 0.01f, FieldColor);
+            Band("FieldRim", field - 0.09f, field, PlateTop - 0.005f, LaneLineColor);
+        }
+
+        private void Band(string name, float rIn, float rOut, float y, Color color)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(root.transform, false);
+            var mesh = BandMesh(rIn, rOut, y);
+            trackMeshes.Add(mesh);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            var m = CardRushDraw.Opaque("TriGrab_" + name, color);
+            trackMaterials.Add(m);
+            mr.sharedMaterial = m;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         private Coin MakeCoin()
@@ -361,7 +436,8 @@ namespace LOP
                 if (!TryCardPosition(c, state, track, myHook, me, remote, local, out var p, out bool carried)) continue;
                 var coin = coins.Get(c.Id, out _);
                 Pop(c, local, live && !carried, out float scale, out float lift);
-                float y = carried ? TriGrabHookView.HookHeight - 0.1f : PlateTop + lift;
+                float hop = carried ? 0f : Hop(c.Phase, local * TG.TriGrabConfig.TickSeconds);
+                float y = carried ? TriGrabHookView.HookHeight - 0.1f : PlateTop + lift + hop;
 
                 int modelIndex = ModelIndexFor(Use3D, c.Pic);
                 var model = modelIndex >= 0 ? ModelOf(coin, modelIndex) : null;
@@ -402,7 +478,12 @@ namespace LOP
         {
             if (driver != null) UnityEngine.Object.Destroy(driver.gameObject);
             if (root != null) UnityEngine.Object.Destroy(root);
-            foreach (var m in new[] { plateMaterial, rimMaterial, baseMaterial })
+            if (baseMaterial != null) UnityEngine.Object.Destroy(baseMaterial);
+            foreach (var m in trackMaterials)
+            {
+                if (m != null) UnityEngine.Object.Destroy(m);
+            }
+            foreach (var m in trackMeshes)
             {
                 if (m != null) UnityEngine.Object.Destroy(m);
             }

@@ -30,15 +30,16 @@ namespace LOP.Tests
 
         /// <summary>
         /// 대형 식에서 "대형이 돌기 시작한 틱(formStart)에 (x, z)"에 오는 카드로 만든다.
-        /// 한 자리(SeatCount 1, 구역 0)에서 구역 0은 트랙 아래 곧은 쪽(옆, Seat − 앞)에 놓이고
-        /// 위상 0이면 시작 틱엔 앞으로 LoopRadius만큼 더 나가 있다. x는 곧은 쪽 안(|x| &lt; HalfLength)이어야 한다.
+        /// 한 자리(SeatCount 1)의 자리는 반 칸 = 둘레 절반, 트랙 위쪽(−z) 곧은 쪽 가운데다. 그 길에서 옆으로 가면 x가 줄고,
+        /// 구역 0 카드는 (−옆, −(Seat − 앞))에 놓인다. 위상 0이면 시작 틱엔 앞으로 LoopRadius만큼 더 나가 있다.
+        /// x는 곧은 쪽 안(|x| &lt; HalfLength)이어야 한다.
         /// </summary>
         public static TriGrabRingCardWire Placed(TriGrabRingCardWire w, float x, float z)
         {
             w.Sector = 0;
             w.Phase = 0f;
-            w.Lf = TG.TriGrabTrack.Seat - TG.TriGrabConfig.LoopRadius - z;
-            w.Ll = x;
+            w.Lf = TG.TriGrabTrack.Seat - TG.TriGrabConfig.LoopRadius + z;
+            w.Ll = -x;
             return w;
         }
 

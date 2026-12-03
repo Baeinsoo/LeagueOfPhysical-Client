@@ -4,15 +4,14 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 내 자리 뒤 위에서 경기장 가운데를 비스듬히 내려다보는 고정 카메라. 내 자리가 늘 화면 아래에 온다.
-    /// 둥근 경기장이 옆으로 납작한 타원으로 보여 가로 화면을 덜 낭비하고, 내 쪽 동전이 크게 보인다(12-03 사용자 결정 —
-    /// 바로 위에서 보면 동그라미를 화면 높이에 맞춰야 해 양옆이 빈다). 스틱·조준은 화면 기준이라 카메라를 따라 돈다.
-    /// 내 몸이 보이기 전에는 바로 위에서 본다. 화면비에 맞춰 경기장 원(바깥 벽 윗면까지)이 위 주문 띠 아래로 다 들어오는 가장 가까운 자리에 둔다.
+    /// 트랙 판 전체를 바로 위에서 내려다보는 고정 카메라(화면 위 = 월드 +z). 내 자리를 따라 돌지 않는다 —
+    /// 트랙은 가로로 길어 가로 화면을 채운다(12-03 트랙 설계, 그 전의 "내 자리 뒤 45°"는 되돌렸다).
+    /// 화면비에 맞춰 트랙(바깥 벽 윗면까지)이 위 주문 띠 아래로 다 들어오는 가장 가까운 높이에 둔다.
     /// </summary>
     public class TriGrabCameraFit : ITickable
     {
-        /// <summary>담아야 할 경기장 반지름(m) — 바깥 벽 안쪽 면.</summary>
-        public const float ArenaRadius = LOP.TriGrab.TriGrabConfig.ArenaOuterRadius;
+        /// <summary>담아야 할 트랙 반지름(m, 가운데 선분에서) — 바깥 벽 안쪽 면.</summary>
+        public const float ArenaRadius = LOP.TriGrab.TriGrabTrack.WallInner;
         public const float WallHeight = 1.2f;
         /// <summary>화면 위쪽 이만큼(뷰포트 몫)은 주문 띠 자리라 비운다.</summary>
         public const float TopReserve = 0.12f;
@@ -20,62 +19,32 @@ namespace LOP
         private const float MinDistance = 8f;
         private const float MaxDistance = 150f;
 
-        /// <summary>내려다보는 각(도, 수평에서). 90이면 바로 위.</summary>
-        public const float Pitch = 45f;
-
         /// <summary>바로 위에서, 화면 위가 +z.</summary>
         public static readonly Quaternion TopDown = Quaternion.Euler(90f, 0f, 0f);
 
         private readonly CameraController cameraController;
-        private readonly IPlayerContext playerContext;
-        private readonly GameFramework.World.EntityRegistry entityRegistry;
         private float fittedAspect = -1f;
         private bool arenaFitted;
-        private float? seatYaw;
 
-        public TriGrabCameraFit(CameraController cameraController, IPlayerContext playerContext,
-                                GameFramework.World.EntityRegistry entityRegistry)
+        public TriGrabCameraFit(CameraController cameraController)
         {
             this.cameraController = cameraController;
-            this.playerContext = playerContext;
-            this.entityRegistry = entityRegistry;
         }
-
-        /// <summary>내 자리(경기장 가운데에서 본 yaw, 도) 뒤 위에서 가운데를 보는 회전.</summary>
-        public static Quaternion BehindSeat(float seatYawDegrees) => Quaternion.Euler(Pitch, seatYawDegrees + 180f, 0f);
 
         public void Tick()
         {
-            //  서버와 같은 자리로 바깥 벽을 옮긴다 — 내 몸 예측 이동이 이 벽에 부딪힌다.
+            //  서버와 같은 트랙 벽을 짓는다 — 내 몸 예측 이동이 이 벽에 부딪힌다.
             if (!arenaFitted) arenaFitted = LOP.TriGrab.TriGrabArenaFit.Apply();
-            //  판 동안 한 번만 정한다 — 로봇이 길을 돌아도 화면은 돌지 않는다(대형이 이미 돈다).
-            if (seatYaw == null && TryGetMySeatYaw(out float yaw))
-            {
-                seatYaw = yaw;
-                fittedAspect = -1f;
-            }
             var camera = cameraController != null ? cameraController.MainCamera : null;
             if (camera == null || Mathf.Approximately(camera.aspect, fittedAspect)) return;
             fittedAspect = camera.aspect;
-            camera.transform.rotation = seatYaw.HasValue ? BehindSeat(seatYaw.Value) : TopDown;
+            camera.transform.rotation = TopDown;
             camera.transform.position = FitPosition(camera);
         }
 
-        private bool TryGetMySeatYaw(out float yaw)
-        {
-            yaw = 0f;
-            string id = playerContext?.entityId;
-            var body = string.IsNullOrEmpty(id) || entityRegistry == null ? null : entityRegistry.Get(id);
-            if (body == null) return false;
-            var p = GameFramework.World.EntityMotionExtensions.GetPosition(body);
-            if (p.x * p.x + p.z * p.z < 1f) return false;
-            yaw = Mathf.Atan2(p.x, p.z) * Mathf.Rad2Deg;
-            return true;
-        }
-
         /// <summary>
-        /// 지금 각도·화면비에서 경기장이 다 들어오는 가장 가까운 자리. 비스듬히 보면 가까운 쪽이 커져 원이 화면 가운데에서
-        /// 밀리므로, 바라보는 점을 바닥 앞뒤로 옮겨 보며 가장 가까이 붙는 점을 고른다.
+        /// 지금 각도·화면비에서 트랙이 다 들어오는 가장 가까운 자리. 비스듬히 보면 가까운 쪽이 커져 판이 화면 가운데에서
+        /// 밀리므로, 바라보는 점을 바닥 앞뒤로 옮겨 보며 가장 가까이 붙는 점을 고른다(바로 위에서 보면 가운데 하나).
         /// </summary>
         public static Vector3 FitPosition(Camera camera)
         {
@@ -106,14 +75,14 @@ namespace LOP
             return best;
         }
 
-        /// <summary>경기장 원의 바닥·벽 윗면 점들이 모두 화면 안(위 띠 자리 빼고)에 있나.</summary>
+        /// <summary>트랙 바깥 테두리의 바닥·벽 윗면 점들이 모두 화면 안(위 띠 자리 빼고)에 있나.</summary>
         public static bool Fits(Camera camera)
         {
-            const int samples = 32;
+            const int samples = 64;
             for (int i = 0; i < samples; i++)
             {
-                float a = i * Mathf.PI * 2f / samples;
-                var ground = new Vector3(Mathf.Cos(a) * ArenaRadius, 0f, Mathf.Sin(a) * ArenaRadius);
+                var p = LOP.TriGrab.TriGrabTrack.Point(i * LOP.TriGrab.TriGrabTrack.Perimeter / samples, ArenaRadius);
+                var ground = new Vector3(p.X, 0f, p.Y);
                 if (!Inside(camera.WorldToViewportPoint(ground))) return false;
                 if (!Inside(camera.WorldToViewportPoint(ground + Vector3.up * WallHeight))) return false;
             }

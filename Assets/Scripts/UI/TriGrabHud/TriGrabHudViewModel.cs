@@ -47,8 +47,10 @@ namespace LOP.UI
         public string RuleText { get; private set; } = "";
         public int LurePic { get; private set; } = -1;
         public string RoundText { get; private set; } = "";
-        /// <summary>준비 중 가운데 큰 글("라운드 N / 10"). 아니면 빈 글.</summary>
+        /// <summary>준비 중 가운데 큰 주문 위 작은 줄("라운드 N / 10"). 아니면 빈 글.</summary>
         public string PrepTitle { get; private set; } = "";
+        /// <summary>준비가 얼마나 지났나(0~1). 준비가 아니면 음수 — 가운데 큰 주문을 숨긴다.</summary>
+        public float AskProgress { get; private set; } = -1f;
         public string ToastText { get; private set; } = "";
         /// <summary>판 끝 순위 줄. 아니면 빈 글.</summary>
         public string ToastSub { get; private set; } = "";
@@ -68,6 +70,7 @@ namespace LOP.UI
             LurePic = LurePicFor(state);
             RoundText = RoundLine(state.Round, state.TotalRounds, phase, state.RemainingOk);
             PrepTitle = phase == TG.TriGrabPhase.Prep ? RoundLabel(state.Round, state.TotalRounds) : "";
+            AskProgress = state.Round >= 1 ? PrepProgress(phase, state.Phase, renderTick, state.PhaseEndTick) : -1f;
             TimeFraction = TimeLeft(phase, renderTick, state.PhaseEndTick);
 
             ToastText = Toast(phase, state.Round, TopNames());
@@ -127,6 +130,35 @@ namespace LOP.UI
             string label = RoundLabel(round, totalRounds);
             if (label.Length == 0) return "";
             return phase == TG.TriGrabPhase.Live ? $"{label} · 정답 {remainingOk}장 남음" : label;
+        }
+
+        /// <summary>
+        /// 준비 진행(0~1). 그리는 시각이 준비가 아니면 -1. 소식은 이미 잡기로 넘어갔는데 그리는 시각이 아직 준비면
+        /// 준비 끝 틱을 모르므로 1(사라지는 중)로 둔다.
+        /// </summary>
+        public static float PrepProgress(TG.TriGrabPhase renderPhase, TG.TriGrabPhase statePhase, double renderTick, long phaseEndTick)
+        {
+            if (renderPhase != TG.TriGrabPhase.Prep) return -1f;
+            if (statePhase != TG.TriGrabPhase.Prep) return 1f;
+            return Mathf.Clamp01(1f - (float)((phaseEndTick - renderTick) / TG.TriGrabConfig.AskTicks));
+        }
+
+        /// <summary>
+        /// 가운데 큰 주문의 자세. 처음 0.15에 튀어나오며(0.6 → 1.1) 0.25까지 1로 자리 잡고, 0.8부터 위 띠 쪽으로 작아지며 사라진다.
+        /// rise는 0(가운데) → 1(위 띠 자리).
+        /// </summary>
+        public static (float scale, float opacity, float rise) AskPose(float progress)
+        {
+            float p = Mathf.Clamp01(progress);
+            if (p < 0.15f)
+            {
+                float t = p / 0.15f;
+                return (Mathf.Lerp(0.6f, 1.1f, 1f - (1f - t) * (1f - t)), Mathf.Clamp01(t * 2f), 0f);
+            }
+            if (p < 0.25f) return (Mathf.Lerp(1.1f, 1f, (p - 0.15f) / 0.1f), 1f, 0f);
+            if (p < 0.8f) return (1f, 1f, 0f);
+            float k = (p - 0.8f) / 0.2f;
+            return (Mathf.Lerp(1f, 0.45f, k * k), 1f - k * k, k * k);
         }
 
         /// <summary>남은 시간 비율. 준비 중은 가득, 잡기 중엔 시간 상한(8초)까지 줄고, 그 밖엔 숨긴다(-1).</summary>

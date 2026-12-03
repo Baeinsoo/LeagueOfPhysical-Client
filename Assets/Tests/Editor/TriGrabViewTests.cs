@@ -431,5 +431,97 @@ namespace LOP.Tests
                 Object.DestroyImmediate(go);
             }
         }
+        //  동전 하나(지름 2 × CoinRadius)가 화면 높이에서 차지하는 몫 — 시선에 가로로 놓고 잰다.
+        private static float CoinScreenShare(Camera camera, Vector3 at)
+        {
+            var side = camera.transform.right * TG.TriGrabConfig.CoinRadius;
+            var a = camera.WorldToViewportPoint(at - side);
+            var b = camera.WorldToViewportPoint(at + side);
+            return Mathf.Abs(b.x - a.x) * camera.aspect;
+        }
+
+        [TestCase(16f / 9f, 30f)]
+        [TestCase(16f / 9f, -120f)]
+        [TestCase(20f / 9f, 30f)]
+        public void Camera_BehindSeat_FitsArena_MySeatAtBottom_NearCoinsBigger(float aspect, float seatYaw)
+        {
+            var go = new GameObject("trigrab-camera-tilt");
+            try
+            {
+                var camera = go.AddComponent<Camera>();
+                camera.fieldOfView = 40f;
+                camera.aspect = aspect;
+                go.transform.rotation = TriGrabCameraFit.TopDown;
+                go.transform.position = TriGrabCameraFit.FitPosition(camera);
+                float topDownCoin = CoinScreenShare(camera, Vector3.zero);
+
+                go.transform.rotation = TriGrabCameraFit.BehindSeat(seatYaw);
+                go.transform.position = TriGrabCameraFit.FitPosition(camera);
+                Assert.IsTrue(TriGrabCameraFit.Fits(camera));
+
+                var seatDir = Quaternion.Euler(0f, seatYaw, 0f) * Vector3.forward;
+                var seat = camera.WorldToViewportPoint(seatDir * TG.TriGrabConfig.SeatRadius);
+                var across = camera.WorldToViewportPoint(-seatDir * TG.TriGrabConfig.SeatRadius);
+                Assert.AreEqual(0.5f, seat.x, 0.02f, "내 자리는 화면 가운데 아래");
+                Assert.Less(seat.y, 0.25f);
+                Assert.Greater(across.y, 0.6f, "건너편은 위");
+
+                float nearCoin = CoinScreenShare(camera, seatDir * TG.TriGrabConfig.CardWallRadius);
+                float farCoin = CoinScreenShare(camera, -seatDir * TG.TriGrabConfig.CardWallRadius);
+                Assert.Greater(nearCoin, topDownCoin * 1.3f, $"가까운 동전 {nearCoin:F4} vs 위에서 {topDownCoin:F4}");
+                Assert.Greater(farCoin, topDownCoin * 0.8f, $"먼 동전 {farCoin:F4}");
+
+                //  딱 맞는 거리다 — 조금 당기면 넘친다.
+                go.transform.position += go.transform.forward * 1f;
+                Assert.IsFalse(TriGrabCameraFit.Fits(camera));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+        [TestCase(90f, 0f)]
+        [TestCase(45f, 30f)]
+        [TestCase(45f, -120f)]
+        public void CoinFace_LiesFlat_TextUpIsScreenUp(float pitch, float yaw)
+        {
+            var go = new GameObject("trigrab-face-facing");
+            try
+            {
+                var camera = go.AddComponent<Camera>();
+                go.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+                var f = TriGrabCardsView.CoinFaceFacing(camera);
+                Assert.Less(Vector3.Distance(Vector3.down, f * Vector3.forward), 1e-4f, "윗면에 눕는다");
+                var screenUp = Vector3.ProjectOnPlane(go.transform.up, go.transform.forward);
+                Assert.Greater(Vector3.Dot(f * Vector3.up, screenUp), 0.5f, "글자 위쪽 = 화면 위");
+                if (pitch >= 89f) Assert.Less(Vector3.Distance(go.transform.rotation * Vector3.up, f * Vector3.up), 1e-3f, "바로 위 카메라에선 전과 같다");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+        [TestCase(45f, 30f)]
+        [TestCase(45f, -120f)]
+        [TestCase(60f, 0f)]
+        public void Critter_FacesCamera_HeadLeansAway(float pitch, float yaw)
+        {
+            var go = new GameObject("trigrab-critter-pose");
+            try
+            {
+                var camera = go.AddComponent<Camera>();
+                go.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+                var rot = TriGrabCardsView.CritterRotation(camera);
+                var toCamera = -go.transform.forward;
+                Assert.Greater(Vector3.Dot(rot * Vector3.forward, toCamera), 0.95f, "얼굴이 카메라를 본다");
+                var groundAway = Vector3.ProjectOnPlane(go.transform.forward, Vector3.up).normalized;
+                Assert.Greater(Vector3.Dot(rot * Vector3.up, groundAway), 0.3f, "머리는 카메라 반대쪽으로 젖힌다");
+                Assert.Greater((rot * Vector3.up).y, 0f, "누워도 머리는 바닥 위");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }

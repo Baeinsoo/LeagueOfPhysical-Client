@@ -27,6 +27,31 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 가운데_주문은_준비_동안만_진행을_센다()
+        {
+            long end = 1000;
+            Assert.AreEqual(0f, LOP.UI.TriGrabHudViewModel.PrepProgress(TG.TriGrabPhase.Prep, TG.TriGrabPhase.Prep, end - TG.TriGrabConfig.AskTicks, end), 1e-5f);
+            Assert.AreEqual(0.5f, LOP.UI.TriGrabHudViewModel.PrepProgress(TG.TriGrabPhase.Prep, TG.TriGrabPhase.Prep, end - TG.TriGrabConfig.AskTicks / 2, end), 1e-5f);
+            Assert.AreEqual(1f, LOP.UI.TriGrabHudViewModel.PrepProgress(TG.TriGrabPhase.Prep, TG.TriGrabPhase.Live, 0, 0), "소식이 앞서 잡기로 넘어갔으면 사라지는 중");
+            Assert.Less(LOP.UI.TriGrabHudViewModel.PrepProgress(TG.TriGrabPhase.Live, TG.TriGrabPhase.Live, end, end), 0f, "잡기 땐 숨긴다");
+        }
+
+        [Test]
+        public void 가운데_주문은_튀어나와_머물다_위로_작아지며_사라진다()
+        {
+            var start = LOP.UI.TriGrabHudViewModel.AskPose(0f);
+            var pop = LOP.UI.TriGrabHudViewModel.AskPose(0.15f);
+            var hold = LOP.UI.TriGrabHudViewModel.AskPose(0.5f);
+            var gone = LOP.UI.TriGrabHudViewModel.AskPose(1f);
+            Assert.Less(start.scale, hold.scale, "작게 시작");
+            Assert.Greater(pop.scale, hold.scale, "튀어나올 때 한 번 커진다");
+            Assert.AreEqual((1f, 1f, 0f), hold, "가운데서 그대로 읽힌다");
+            Assert.AreEqual(0f, gone.opacity, 1e-5f);
+            Assert.AreEqual(1f, gone.rise, 1e-5f, "위 띠 자리까지 올라간다");
+            Assert.Less(gone.scale, hold.scale);
+        }
+
+        [Test]
         public void 시간_막대는_준비_가득_잡기_8초에_걸쳐_줄고_그_밖엔_숨긴다()
         {
             Assert.AreEqual(1f, LOP.UI.TriGrabHudViewModel.TimeLeft(TG.TriGrabPhase.Prep, 100, 155));

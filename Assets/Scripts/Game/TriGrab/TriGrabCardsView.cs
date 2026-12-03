@@ -111,6 +111,16 @@ namespace LOP
         /// </summary>
         public static bool Use3D;
 
+        /// <summary>
+        /// 3D 동물 몸 크기 = 카드 지름 × 이 배율. 비스듬한 카메라에선 동전 지름만 하면 팻말 뒤에 묻혀 안 보인다(12-03 사용자 결정).
+        /// 잡히는 크기(판정)는 동전 그대로다 — 그림만 크다.
+        /// </summary>
+        public const float CritterScale = 1.5f;
+        /// <summary>
+        /// 3D 동물 머리 위 이름표 폭 = 카드 지름 × 이 배율 — 동물 폭과 같다. 글자가 잘 읽히게(12-03 사용자).
+        /// </summary>
+        public const float CritterSignScale = CritterScale;
+
         /// <summary>몸을 카메라 쪽으로 눕히는 비율(시안 pivot.rotation.x = -pitch × 0.92).</summary>
         public const float LayBackRatio = 0.92f;
 
@@ -301,6 +311,33 @@ namespace LOP
             return model;
         }
 
+        /// <summary>
+        /// 동전 면은 동전 윗면에 눕힌다 — 글자 위쪽이 화면 위(먼 쪽)를 향하게. 카메라를 마주 보게 세우면 비스듬한 카메라에서
+        /// 면의 아래 절반이 동전 몸통·바닥에 묻힌다.
+        /// </summary>
+        public static Quaternion CoinFaceFacing(Camera camera)
+        {
+            var ground = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
+            if (ground.sqrMagnitude < 1e-4f) ground = Vector3.ProjectOnPlane(camera.transform.up, Vector3.up);
+            if (ground.sqrMagnitude < 1e-4f) ground = Vector3.forward;
+            return Quaternion.LookRotation(Vector3.down, ground.normalized);
+        }
+
+        /// <summary>
+        /// 3D 동물의 자세 — 얼굴이 카메라를 보고, 머리는 카메라 반대쪽으로 젖힌다(얼굴이 위를 향해 카메라에 보인다).
+        /// 반대로 젖히면 정수리가 카메라를 보고 머리 위 이름표가 얼굴을 덮는다(12-03 화면에서 겪음).
+        /// </summary>
+        public static Quaternion CritterRotation(Camera camera)
+        {
+            var groundForward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
+            if (groundForward.sqrMagnitude < 1e-4f) groundForward = Vector3.ProjectOnPlane(camera.transform.up, Vector3.up);
+            if (groundForward.sqrMagnitude < 1e-4f) groundForward = Vector3.forward;
+            groundForward.Normalize();
+            float pitch = Vector3.Angle(groundForward, camera.transform.forward);
+            var side = Vector3.Cross(Vector3.up, groundForward);
+            return Quaternion.AngleAxis(pitch * LayBackRatio, side) * Quaternion.LookRotation(-groundForward, Vector3.up);
+        }
+
         private void Place()
         {
             double remote = TriGrabRenderTicks.Remote(renderClock);
@@ -314,6 +351,7 @@ namespace LOP
             bool resolved = phase == TG.TriGrabPhase.Resolved;
             string me = playerContext.entityId;
             var facing = camera.transform.rotation;
+            var flat = CoinFaceFacing(camera);
             float r = TG.TriGrabConfig.CoinRadius;
 
             foreach (var c in state.Cards)
@@ -341,25 +379,21 @@ namespace LOP
                     bool show = !(resolved && !c.Ok);
                     if (model.activeSelf != show) model.SetActive(show);
                     //  몸 크기 = 카드 지름. 머리가 카메라 쪽으로 기울도록 눕히고, 팻말은 그 머리 위에 띄운다.
-                    float fit = r * 2f * scale / coin.ModelSize[modelIndex];
-                    var groundForward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
-                    if (groundForward.sqrMagnitude < 1e-4f) groundForward = Vector3.forward;
-                    float pitch = camera.transform.eulerAngles.x;
-                    var rot = Quaternion.AngleAxis(-pitch * LayBackRatio, camera.transform.right)
-                              * Quaternion.LookRotation(-groundForward.normalized, Vector3.up);
+                    float fit = r * 2f * scale * CritterScale / coin.ModelSize[modelIndex];
+                    var rot = CritterRotation(camera);
                     var feet = new Vector3(p.x, y, p.y);
                     model.transform.SetPositionAndRotation(feet, rot);
                     model.transform.localScale = Vector3.one * fit;
-                    float signSize = r * 2f * scale * 0.8f;
-                    var signAt = feet + rot * Vector3.up * (coin.ModelHeight[modelIndex] * fit + signSize * 0.5f);
+                    float signSize = r * 2f * scale * CritterSignScale;
+                    var signAt = feet + rot * Vector3.up * (coin.ModelHeight[modelIndex] * fit + signSize * 0.04f);
                     float popSign = live ? 1f - Mathf.Clamp01((float)((local - c.BornTick) / TG.TriGrabConfig.PopTicks)) : 0f;
-                    coin.Face?.Show(c, signAt, facing, signSize, resolved && c.Ok, resolved && !c.Ok, popSign);
+                    coin.Face?.Show(c, signAt, facing, signSize, resolved && c.Ok, resolved && !c.Ok, popSign, showPic: false);
                     continue;
                 }
 
                 float pop = live ? 1f - Mathf.Clamp01((float)((local - c.BornTick) / TG.TriGrabConfig.PopTicks)) : 0f;
-                coin.Face?.Show(c, new Vector3(p.x, y + CoinThickness * scale + 0.005f, p.y), facing,
-                                r * 2f * scale, resolved && c.Ok, resolved && !c.Ok, pop);
+                coin.Face?.Show(c, new Vector3(p.x, y + CoinThickness * scale + 0.005f, p.y), flat,
+                                r * 2f * scale, resolved && c.Ok, resolved && !c.Ok, pop, showPic: true);
             }
             coins.EndFrame();
         }

@@ -460,8 +460,8 @@ namespace LOP.Tests
                 Assert.IsTrue(TriGrabCameraFit.Fits(camera));
 
                 var seatDir = Quaternion.Euler(0f, seatYaw, 0f) * Vector3.forward;
-                var seat = camera.WorldToViewportPoint(seatDir * TG.TriGrabConfig.SeatRadius);
-                var across = camera.WorldToViewportPoint(-seatDir * TG.TriGrabConfig.SeatRadius);
+                var seat = camera.WorldToViewportPoint(seatDir * TG.TriGrabTrack.Seat);
+                var across = camera.WorldToViewportPoint(-seatDir * TG.TriGrabTrack.Seat);
                 Assert.AreEqual(0.5f, seat.x, 0.02f, "내 자리는 화면 가운데 아래");
                 Assert.Less(seat.y, 0.25f);
                 Assert.Greater(across.y, 0.6f, "건너편은 위");

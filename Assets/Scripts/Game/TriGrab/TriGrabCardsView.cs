@@ -238,7 +238,7 @@ namespace LOP
         //  맵 받침(반지름 4.6)은 울타리 안쪽(5.5)보다 작아, 카드가 받침 밖에 있으면 판 밖처럼 보인다 — 울타리까지 판을 덮는다.
         private void BuildPlate()
         {
-            float r = TG.TriGrabConfig.DiscRadius;
+            float r = TG.TriGrabConfig.FieldRadius;
             var plate = CardRushDraw.Primitive(PrimitiveType.Cylinder, "Plate", root.transform, plateMaterial);
             plate.transform.localScale = new Vector3(r * 2f, 0.02f, r * 2f);
             plate.transform.localPosition = new Vector3(0f, PlateTop - 0.02f, 0f);

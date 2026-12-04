@@ -16,6 +16,10 @@ namespace LOP
         public const float Gap = 0.02f;
         public const int MaxVisible = 5;
         public const float DropSeconds = 0.12f;
+        /// <summary>앞면 판(얇은 상자)의 가운데 z와 두께. 벽돌 몸 앞면에서 살짝 띄운다.</summary>
+        public const float FrontZ = BrickD * 0.5f + 0.002f, FrontThickness = 0.01f;
+        /// <summary>앞면 글자 패널의 z. 앞면 판 겉면보다 앞이어야 판에 가려지지 않는다.</summary>
+        public const float FaceZ = BrickD * 0.5f + 0.015f;
 
         /// <summary>화면 오른쪽 방향으로 <paramref name="screenRight"/> 만큼을 탑 틀 x로.</summary>
         public static float LateralX(float screenRight) => -screenRight;

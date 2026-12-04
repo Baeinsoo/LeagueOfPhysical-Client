@@ -255,8 +255,8 @@ namespace LOP
             slot.Root.transform.SetParent(parent, false);
             slot.Body = CardRushDraw.Box("Body", slot.Root.transform, Vector3.zero,
                 new Vector3(BrickWallLayout.BrickW, BrickWallLayout.BrickH, BrickWallLayout.BrickD), sideMat).GetComponent<Renderer>();
-            slot.Quad = CardRushDraw.Box("Front", slot.Root.transform, new Vector3(0f, 0f, BrickWallLayout.BrickD * 0.5f + 0.002f),
-                new Vector3(BrickWallLayout.BrickW - 0.08f, BrickWallLayout.BrickH - 0.08f, 0.01f), faceMat).GetComponent<Renderer>();
+            slot.Quad = CardRushDraw.Box("Front", slot.Root.transform, new Vector3(0f, 0f, BrickWallLayout.FrontZ),
+                new Vector3(BrickWallLayout.BrickW - 0.08f, BrickWallLayout.BrickH - 0.08f, BrickWallLayout.FrontThickness), faceMat).GetComponent<Renderer>();
             return slot;
         }
 
@@ -292,7 +292,7 @@ namespace LOP
             {
                 slot.Face = BrickWallFace.Create("Face", slot.Root.transform);
                 if (slot.Face == null) return;
-                slot.Face.Transform.localPosition = new Vector3(0f, 0f, BrickWallLayout.BrickD * 0.5f + 0.006f);
+                slot.Face.Transform.localPosition = new Vector3(0f, 0f, BrickWallLayout.FaceZ);
                 slot.Face.Transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             }
             if (c.Junk)

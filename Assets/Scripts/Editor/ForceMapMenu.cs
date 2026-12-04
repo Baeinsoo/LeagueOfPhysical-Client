@@ -11,7 +11,11 @@ namespace LOP.EditorTools
         public static void Catapult() => EditorPrefs.SetInt(Key, 13);
 
         [MenuItem("LOP/Debug/다음 매치 맵 강제/벽 허물기(24)")]
-        public static void BrickWall() => EditorPrefs.SetInt(Key, 24);
+        public static void BrickWall()
+        {
+            EditorPrefs.SetInt(Key, 24);
+            UnityEngine.Debug.LogWarning("[Debug] 클라 맵만 24로 바뀐다. 서버 픽스처(ConfigureRoomComponent)도 mapId 24·gameModeId 14여야 한다 — 아니면 벽 허물기 상태가 안 온다");
+        }
 
         [MenuItem("LOP/Debug/다음 매치 맵 강제/끄기")]
         public static void Off() => EditorPrefs.DeleteKey(Key);

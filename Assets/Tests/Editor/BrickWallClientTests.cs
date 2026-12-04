@@ -108,6 +108,32 @@ namespace LOP.Tests
             Assert.AreEqual(2, state.Me.Idx);
         }
 
+        // 클라가 잠깐 멈춰 쓸기가 서버에 늦게 닿는 경우: 그 사이 서버 상태의 틱(110)은 쓸기 틱(104)보다 크지만
+        // 서버는 아직 그 입력을 못 봤다(InputTick 100). 깬 벽돌이 되돌아오면 안 된다. 서버가 늦게라도 받아 쓴 틱으로
+        // 처리하면 그다음 상태와 예측이 그대로 맞는다.
+        [Test]
+        public void Predict_LateArrivingSwipe_StaysUntilServerSeesIt()
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = ServerMatch(out var s);
+            s.InputTick = 99;
+            state.Apply(BrickWallWire.ToWire(m, 100));
+
+            int a0 = state.Me.Current.Answer;
+            state.PredictSwipe(a0, 104);
+            Assert.AreEqual(1, state.Me.Idx);
+
+            s.InputTick = 100;
+            state.Apply(BrickWallWire.ToWire(m, 110));
+            Assert.AreEqual(1, state.Me.Idx, "서버가 아직 못 본 쓸기는 다시 얹는다");
+
+            m.TrySwipe("me", a0, 104);
+            s.InputTick = 112;
+            state.Apply(BrickWallWire.ToWire(m, 112));
+            Assert.AreEqual(1, state.Me.Idx, "서버가 받아 처리한 뒤엔 중복 없이 1");
+            Assert.AreEqual(104, state.Me.LastTick, "쓴 틱 그대로 - 망치를 두 번 휘두르지 않는다");
+        }
+
         [Test]
         public void Predict_ServerJunkInserted_FixedAtNextState()
         {

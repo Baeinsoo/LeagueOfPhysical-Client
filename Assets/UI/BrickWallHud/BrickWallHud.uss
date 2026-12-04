@@ -1,0 +1,85 @@
+.brick-hud-root {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+}
+
+.band {
+    position: absolute; top: 14px; left: 50%; width: 400px; margin-left: -200px; height: 54px;
+    border-radius: 14px; background-color: rgba(32, 27, 48, 0.8);
+    align-items: center; justify-content: center;
+}
+.band--flash { background-color: rgba(255, 210, 63, 0.7); }
+.band-text {
+    color: rgb(255, 255, 255); font-size: 30px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-outline-width: 3px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+    -unity-text-align: middle-center; white-space: nowrap;
+}
+
+.end-text {
+    position: absolute; top: 76px; left: 0; right: 0;
+    color: rgb(255, 107, 107); font-size: 22px; -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+}
+
+/* 왼쪽 위 — 나가기 버튼(108, 8, 높이 44)·디버그 손잡이(8, 8) 아래. */
+.stats { position: absolute; left: 14px; top: 60px; align-items: flex-start; }
+.remaining-text {
+    color: rgb(255, 255, 255); font-size: 46px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-outline-width: 3px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+}
+.stat-caption { color: rgb(165, 156, 196); font-size: 15px; }
+.streak-text { color: rgb(255, 210, 63); font-size: 16px; }
+.time-text { color: rgb(141, 130, 181); font-size: 15px; }
+
+.panel {
+    position: absolute; width: 170px; height: 86px; border-radius: 18px;
+    background-color: rgba(32, 27, 48, 0.9);
+    border-width: 3px; border-color: rgb(74, 63, 110);
+    align-items: center; justify-content: center;
+}
+.panel--flash { border-color: rgb(255, 210, 63); }
+.panel-arrow { position: absolute; top: 28px; font-size: 22px; color: rgb(141, 130, 181); }
+.panel-arrow--left { left: 8px; }
+.panel-arrow--right { right: 8px; }
+.panel-word {
+    font-size: 42px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-outline-width: 3px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+    -unity-text-align: middle-center; white-space: nowrap;
+}
+.panel-word--junk { font-size: 26px; -unity-text-outline-width: 0; }
+
+.stun-text {
+    position: absolute; width: 240px; margin-left: -120px; display: none;
+    color: rgb(255, 107, 107); font-size: 40px; -unity-font-style: bold; -unity-text-align: middle-center;
+    -unity-text-outline-width: 3px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+}
+.why-text {
+    position: absolute; width: 480px; margin-left: -240px; display: none;
+    color: rgb(255, 255, 255); font-size: 22px; -unity-font-style: bold; -unity-text-align: middle-center;
+    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+}
+
+.tags, .flights { position: absolute; left: 0; top: 0; }
+.tag {
+    position: absolute; padding: 3px 10px; border-radius: 10px;
+    background-color: rgba(20, 16, 30, 0.75); border-width: 2px;
+    color: rgb(255, 255, 255); font-size: 16px; white-space: nowrap;
+    translate: -50% -50%;
+}
+.flight { position: absolute; width: 36px; height: 36px; -unity-background-scale-mode: scale-to-fit; translate: -50% -50%; }
+
+.notice-text {
+    position: absolute; top: 150px; left: 0; right: 0;
+    font-size: 24px; -unity-font-style: bold; -unity-text-align: middle-center;
+    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+}
+
+.leave-button {
+    position: absolute; left: 108px; top: 8px; height: 44px; padding: 0 16px;
+    font-size: 20px; color: white; background-color: rgba(0, 0, 0, 0.45);
+    border-radius: 22px; border-width: 0;
+}

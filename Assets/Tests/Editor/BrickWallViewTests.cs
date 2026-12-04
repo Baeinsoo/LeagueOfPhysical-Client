@@ -1,0 +1,165 @@
+using LOP.TriGrab.Brick;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace LOP.Tests
+{
+    /// <summary>벽 허물기 3D 그림의 순수 식 — 탑 높이, 망치 자세, 카메라, 쓸기 알림.</summary>
+    public class BrickWallViewTests
+    {
+        [TestCase(0, 0)]
+        [TestCase(1, 1)]
+        [TestCase(5, 5)]
+        [TestCase(40, 5)]
+        public void 보이는_벽돌은_남은_수와_다섯_중_작은_쪽(int remaining, int expected)
+        {
+            Assert.AreEqual(expected, BrickWallLayout.VisibleCount(remaining));
+        }
+
+        [Test]
+        public void 탑_높이는_받침대_위에_벽돌을_쌓은_만큼()
+        {
+            Assert.AreEqual(BrickWallLayout.PedestalH, BrickWallLayout.TowerTopY(0), 1e-5f);
+            Assert.AreEqual(0.95f + 0.45f, BrickWallLayout.TowerTopY(1), 1e-5f);
+            Assert.AreEqual(0.95f + 0.45f + 0.02f + 0.45f, BrickWallLayout.TowerTopY(2), 1e-5f);
+            Assert.AreEqual(BrickWallLayout.PedestalH + 0.225f, BrickWallLayout.BrickCenterY(0), 1e-5f);
+            Assert.Greater(BrickWallLayout.BrickCenterY(1), BrickWallLayout.BrickCenterY(0));
+        }
+
+        [Test]
+        public void 내려앉기는_한_칸에서_시작해_0_12초에_0()
+        {
+            Assert.AreEqual(BrickWallLayout.BrickH + BrickWallLayout.Gap, BrickWallLayout.DropOffset(0f), 1e-5f);
+            Assert.Less(BrickWallLayout.DropOffset(0.06f), BrickWallLayout.DropOffset(0.02f));
+            Assert.Greater(BrickWallLayout.DropOffset(0.06f), 0f);
+            Assert.AreEqual(0f, BrickWallLayout.DropOffset(0.12f), 1e-5f);
+            Assert.AreEqual(0f, BrickWallLayout.DropOffset(5f), 1e-5f);
+        }
+
+        [TestCase(0, -1, true)]
+        [TestCase(1, -1, false)]
+        [TestCase(2, 1, true)]
+        [TestCase(3, 1, false)]
+        public void 맞힐_자리는_쓴_쪽_반대편_모서리(int dir, int screenSide, bool lowerCorner)
+        {
+            var hit = BrickWallHammerPose.HitPoint(dir);
+            float centerY = BrickWallLayout.BrickCenterY(0);
+            //  오른쪽으로 쓸면(+1) 화면 왼쪽 가장자리를 친다. 화면 오른쪽은 틀 -x.
+            Assert.AreEqual(screenSide == 1 ? 1 : -1, Mathf.Sign(hit.x), "쓴 쪽의 반대편 모서리");
+            Assert.LessOrEqual(Mathf.Abs(hit.x), BrickWallLayout.BrickW * 0.5f, "벽돌 폭 안");
+            Assert.AreEqual(lowerCorner, hit.y < centerY, "위쪽 답은 아래 모서리, 아래쪽 답은 위 모서리");
+            Assert.GreaterOrEqual(hit.y, BrickWallLayout.PedestalH);
+            Assert.LessOrEqual(hit.y, BrickWallLayout.PedestalH + BrickWallLayout.BrickH);
+        }
+
+        [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)]
+        public void 맞는_순간_망치_끝이_맞힐_자리를_향한다(int dir)
+        {
+            var pivot = BrickWallHammerPose.DefaultPivot;
+            var q = BrickWallHammerPose.Rotation(dir, true, true, 0.1f, pivot);
+            var toHit = (BrickWallHammerPose.HitPoint(dir) - pivot).normalized;
+            Assert.Greater(Vector3.Dot(q * Vector3.up, toHit), 0.999f);
+            //  손잡이 끝(머리)이 맞힐 자리에서 머리 크기 안쪽으로 닿는다
+            var head = pivot + q * Vector3.up * BrickWallHammerPose.HandleLength;
+            Assert.Less(Vector3.Distance(head, BrickWallHammerPose.HitPoint(dir)), 0.35f);
+        }
+
+        [Test]
+        public void 틀리면_튕겨_정수리_쪽_맞으면_들어_올림_쪽으로_돌아온다()
+        {
+            var pivot = BrickWallHammerPose.DefaultPivot;
+            var miss = BrickWallHammerPose.Rotation(2, false, true, 0.3f, pivot) * Vector3.up;
+            Assert.Greater(Vector3.Dot(miss, BrickWallHammerPose.BonkDirection(2)), 0.999f);
+            var back = BrickWallHammerPose.Rotation(2, true, true, 1f, pivot) * Vector3.up;
+            Assert.Greater(Vector3.Dot(back, BrickWallHammerPose.WindDirection(2)), Vector3.Dot(back, BrickWallHammerPose.HitDirection(2, pivot)),
+                "맞은 뒤엔 맞힐 자리보다 들어 올림에 가깝다");
+            var idle = BrickWallHammerPose.Rotation(2, true, false, 0f, pivot) * Vector3.up;
+            Assert.Less(Vector3.Dot(idle, BrickWallHammerPose.HitDirection(2, pivot)), 0.999f, "휘두르기 전엔 맞힐 자리를 겨누지 않는다");
+        }
+
+        [TestCase(0, 4)]
+        [TestCase(1, 4)]
+        [TestCase(2, 4)]
+        [TestCase(3, 8)]
+        public void 카메라는_내_탑_앞면을_화면_가운데_근처에_둔다(int seat, int n)
+        {
+            var go = new GameObject("TestCam");
+            try
+            {
+                var cam = go.AddComponent<Camera>();
+                cam.fieldOfView = BrickWallCameraPose.FieldOfView;
+                cam.aspect = 2532f / 1170f;
+                BrickWallCameraPose.Place(seat, n, 0f, out var pos, out var rot);
+                cam.transform.SetPositionAndRotation(pos, rot);
+                var v = cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(seat, n));
+                Assert.Greater(v.z, 0f);
+                Assert.That(v.x, Is.InRange(0.4f, 0.6f), "가로 가운데");
+                Assert.That(v.y, Is.InRange(0.4f, 0.65f), "세로 가운데 근처");
+                //  다섯 번째 벽돌은 시안처럼 화면 위로 걸친다. 넷째까지는 보여야 한다.
+                var top = cam.WorldToViewportPoint(BrickWallLayout.TowerTopWorld(seat, n, 4));
+                Assert.Less(top.y, 1f, "넷째 벽돌 꼭대기까지 화면 안");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void 흔들림은_0_35초에_걸쳐_사라진다()
+        {
+            Assert.AreEqual(1f, BrickWallCameraPose.Shake(0f), 1e-5f);
+            Assert.AreEqual(0f, BrickWallCameraPose.Shake(0.35f), 1e-5f);
+            Assert.AreEqual(0f, BrickWallCameraPose.Shake(3f), 1e-5f);
+        }
+
+        private static BrickPlayer Player(long lastTick, int idx, bool ok)
+        {
+            var m = new BrickMatch(7, 40);
+            var p = m.AddPlayer("a");
+            p.Idx = idx;
+            p.LastTick = lastTick;
+            p.LastDir = 2;
+            p.LastOk = ok;
+            return p;
+        }
+
+        [Test]
+        public void 처음_본_선수의_쓸기는_알리지_않고_새_틱만_한_번씩_알린다()
+        {
+            var tracker = new BrickSwingTracker();
+            var p = Player(10, 3, true);
+            Assert.IsFalse(tracker.Detect(p, out _), "처음 본 선수");
+            Assert.IsFalse(tracker.Detect(p, out _), "같은 틱");
+
+            p.LastTick = 12;
+            p.Idx = 4;
+            Assert.IsTrue(tracker.Detect(p, out var swing));
+            Assert.IsTrue(swing.Broke, "맞아서 칸이 줄었다");
+            Assert.AreEqual(2, swing.Dir);
+            Assert.IsFalse(tracker.Detect(p, out _), "같은 쓸기를 두 번 알리지 않는다");
+
+            p.LastTick = 11;   // 보정으로 틱이 뒤로 갔다
+            Assert.IsFalse(tracker.Detect(p, out _));
+            p.LastTick = 12;
+            Assert.IsFalse(tracker.Detect(p, out _), "뒤로 갔다 돌아온 같은 쓸기도 새로 알리지 않는다");
+        }
+
+        [Test]
+        public void 틀린_쓸기와_방해_벽돌_첫_방은_깨짐이_아니다()
+        {
+            var tracker = new BrickSwingTracker();
+            var p = Player(10, 3, true);
+            tracker.Detect(p, out _);
+            p.LastTick = 14;
+            p.LastOk = false;
+            Assert.IsTrue(tracker.Detect(p, out var miss));
+            Assert.IsFalse(miss.Ok);
+            Assert.IsFalse(miss.Broke);
+            p.LastTick = 16;
+            p.LastOk = true;   // 칸이 안 줄었다 = 방해 벽돌 첫 방
+            Assert.IsTrue(tracker.Detect(p, out var junkHit));
+            Assert.IsFalse(junkHit.Broke);
+        }
+    }
+}

@@ -1,0 +1,35 @@
+.elevator-pad-root {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+}
+
+/* 위쪽 HUD를 가리지 않게 왼쪽 아래만 받는다. 들기 버튼(오른쪽 아래)과 겹치지 않는다. */
+.elevator-stick-zone { position: absolute; left: 0; width: 60%; bottom: 0; height: 60%; }
+
+.joystick-bg {
+    position: absolute; width: 160px; height: 160px;
+    border-radius: 80px; background-color: rgba(255, 255, 255, 0.12);
+}
+.joystick-handle {
+    position: absolute; width: 64px; height: 64px;
+    border-radius: 32px; background-color: rgba(255, 255, 255, 0.45);
+}
+
+.grab-button {
+    position: absolute; right: 48px; bottom: 56px; width: 140px; height: 140px;
+    border-radius: 70px; border-width: 4px; border-color: rgb(255, 245, 210);
+    background-color: rgba(255, 204, 51, 0.9); color: rgb(40, 30, 5);
+    font-size: 30px; -unity-font-style: bold; -unity-text-align: middle-center;
+}
+/* 집을 짐이 가까이 없을 때 */
+.grab-button.dim {
+    background-color: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.55);
+    color: rgb(255, 255, 255);
+}
+
+/* 왼쪽 위. 디버그 손잡이(왼쪽 위 8px, 88x44)를 피해 그 오른쪽. */
+.leave-button {
+    position: absolute; left: 108px; top: 8px; height: 44px; padding: 0 16px;
+    font-size: 20px; color: white; background-color: rgba(0, 0, 0, 0.45);
+    border-radius: 22px; border-width: 0;
+}

@@ -1,4 +1,6 @@
 using LOP.UI;
+using MessagePipe;
+using Mirror;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -8,7 +10,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 엘리베이터 정원 초과(클라) 뼈대 — 월드·보정·몸 생성기·동기화 정책만 등록한다. 상태 수신·경기장·조작판 VM, 3D 그림(복도·칸·짐·연출·카메라)까지(HUD는 뒤 태스크).
+    /// 엘리베이터 정원 초과(클라) 뼈대 — 월드·보정·몸 생성기·동기화 정책만 등록한다. 상태 수신·경기장·조작판 VM, 3D 그림(복도·칸·짐·연출·카메라), 조작판·HUD·나가기까지.
     /// </summary>
     public class ElevatorLifetimeScope : GameLifetimeScope
     {
@@ -34,6 +36,18 @@ namespace LOP
             builder.RegisterEntryPoint<ElevatorMovementFilter>().AsSelf();
             builder.Register<ElevatorPadViewModel>(Lifetime.Transient);
 
+            builder.RegisterEntryPoint<ElevatorHudCoordinator>().AsSelf();
+            builder.Register<ElevatorPadView>(Lifetime.Transient);
+            builder.Register<ElevatorHudViewModel>(Lifetime.Transient);
+            builder.Register<ElevatorHudView>(Lifetime.Transient);
+            builder.Register<IRaceStartLook, PlainRaceStartLook>(Lifetime.Singleton);
+            builder.Register<RaceStartViewModel>(Lifetime.Transient);
+            builder.Register<RaceStartView>(Lifetime.Transient);
+            builder.Register<LeaveMatchConfirmViewModel>(Lifetime.Transient);
+            builder.Register<LeaveMatchConfirmView>(Lifetime.Transient);
+            builder.Register(c => new MatchLeaveRequester(c.Resolve<ISubscriber<LeaveMatchToC>>(),
+                message => NetworkClient.Send(new CustomMirrorMessage { payload = message })), Lifetime.Singleton);
+
             builder.Register<ElevatorBodyLookup>(Lifetime.Singleton);
             builder.RegisterEntryPoint<ElevatorCameraFit>().AsSelf();
             builder.RegisterEntryPoint<ElevatorHallView>().AsSelf();
@@ -48,6 +62,10 @@ namespace LOP
         protected override void RegisterViewFactories(
             IObjectResolver container, IWindowManager windowManager, List<IDisposable> sink)
         {
+            sink.Add(windowManager.RegisterViewFactory<ElevatorPadView>(() => container.Resolve<ElevatorPadView>()));
+            sink.Add(windowManager.RegisterViewFactory<ElevatorHudView>(() => container.Resolve<ElevatorHudView>()));
+            sink.Add(windowManager.RegisterViewFactory<RaceStartView>(() => container.Resolve<RaceStartView>()));
+            sink.Add(windowManager.RegisterViewFactory<LeaveMatchConfirmView>(() => container.Resolve<LeaveMatchConfirmView>()));
         }
     }
 }

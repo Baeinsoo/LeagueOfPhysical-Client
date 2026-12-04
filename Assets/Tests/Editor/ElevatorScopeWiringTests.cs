@@ -109,6 +109,11 @@ namespace LOP.Tests
             Assert.IsNotNull(container.Resolve(typeof(ElevatorArenaBuilder)));
             Assert.IsNotNull(container.Resolve(typeof(ElevatorMovementFilter)), "틱에서 잠금·무게를 거르는 쪽");
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.ElevatorPadViewModel)));
+            Assert.IsNotNull(container.Resolve(typeof(LOP.UI.ElevatorPadView)), "조작판 창");
+            Assert.IsNotNull(container.Resolve(typeof(LOP.UI.ElevatorHudView)), "HUD 창");
+            Assert.IsNotNull(container.Resolve(typeof(LOP.UI.RaceStartView)), "카운트다운 창");
+            Assert.IsNotNull(container.Resolve(typeof(LOP.UI.LeaveMatchConfirmView)), "나가기 확인 창");
+            Assert.IsNotNull(container.Resolve(typeof(ElevatorHudCoordinator)), "창 여는 쪽");
         }
 
         //  GameplayInstaller에서 이 모드의 월드·몸 생성기·보정·조작판이 쓰는 것만 같은 모양으로 넣는다.

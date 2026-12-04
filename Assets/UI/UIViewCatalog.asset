@@ -139,3 +139,9 @@ MonoBehaviour:
   - viewName: TriGrabHudView
     uxml: {fileID: 9197481963319205126, guid: 071405be1d6b346be8dc762cfc46a5e2, type: 3}
     uss: {fileID: 7433441132597879392, guid: 57227c1b9c11b4d5787b119e99157666, type: 3}
+  - viewName: ElevatorPadView
+    uxml: {fileID: 9197481963319205126, guid: 1cee3100705264d38b67f7c3ba9df3a2, type: 3}
+    uss: {fileID: 7433441132597879392, guid: df4f7764838a24845ae098aa5f110147, type: 3}
+  - viewName: ElevatorHudView
+    uxml: {fileID: 9197481963319205126, guid: 9ba20c3ea7a5d40eba4a62abb77e8bd5, type: 3}
+    uss: {fileID: 7433441132597879392, guid: 5889a5000e62e4111aed09683a749740, type: 3}

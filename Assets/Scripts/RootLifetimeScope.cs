@@ -54,6 +54,7 @@ namespace LOP
             builder.RegisterOrderedMessageBroker<KnockbackStateToC>();
             builder.RegisterOrderedMessageBroker<TriGrabRingStateToC>();
             builder.RegisterOrderedMessageBroker<TriGrabCardsToC>();
+            builder.RegisterOrderedMessageBroker<ElevatorStateToC>();
             builder.RegisterOrderedMessageBroker<PlayerPresenceToC>();
             builder.RegisterOrderedMessageBroker<LeaveMatchToC>();
             builder.RegisterOrderedMessageBroker<MatchEndedToC>();

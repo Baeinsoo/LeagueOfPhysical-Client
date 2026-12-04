@@ -8,7 +8,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 엘리베이터 정원 초과(클라) 뼈대 — 월드·보정·몸 생성기·동기화 정책만 등록한다. 화면·상태 수신은 뒤 태스크가 더한다.
+    /// 엘리베이터 정원 초과(클라) 뼈대 — 월드·보정·몸 생성기·동기화 정책만 등록한다. 상태 수신·경기장·조작판 VM까지(화면은 뒤 태스크).
     /// </summary>
     public class ElevatorLifetimeScope : GameLifetimeScope
     {
@@ -27,6 +27,11 @@ namespace LOP
             builder.Register<CharacterCreator>(Lifetime.Singleton);
             builder.Register<ICharacterCreator>(c => new ElevatorCharacterCreator(
                 c.Resolve<CharacterCreator>(), c.Resolve<GameFramework.World.EntityRegistry>()), Lifetime.Singleton);
+
+            builder.Register<ElevatorClientState>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<ElevatorStateHandler>();
+            builder.RegisterEntryPoint<ElevatorArenaBuilder>().AsSelf();
+            builder.Register<ElevatorPadViewModel>(Lifetime.Transient);
 
             builder.Register<IEntitySyncPolicy>(c =>
                 new OwnerPredictedSyncPolicy(() => c.Resolve<IGameDataStore>().userEntityId), Lifetime.Singleton);

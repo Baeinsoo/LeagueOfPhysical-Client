@@ -29,6 +29,8 @@ namespace LOP.UI
         private Vector2 pointerStart;
         private bool pointerFired;
         private bool disposed;
+        private bool panelsShown;
+        private readonly List<int> flightPics = new List<int>();
 
         public BrickWallHudView(BrickWallHudViewModel viewModel)
         {
@@ -80,7 +82,8 @@ namespace LOP.UI
             if (key >= 0) viewModel.Swipe(key);
 
             bool on = viewModel.Received;
-            root.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            Show(root, on);
+            panelsShown = false;
             if (!on) return;
 
             float w = root.layout.width, h = root.layout.height;
@@ -93,24 +96,46 @@ namespace LOP.UI
             RefreshBand();
             RefreshStats();
             RefreshPanels(haveBrick, brick, w, h);
-            RefreshStun(haveBrick, brick);
+            RefreshStun(haveBrick, brick, h);
             RefreshTags(panel);
             RefreshFlights(panel);
             RefreshNotice();
         }
 
+        private static void Show(VisualElement e, bool on)
+        {
+            var want = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (e.style.display != want) e.style.display = want;
+        }
+
+        private static void SetPos(VisualElement e, float x, float y)
+        {
+            if (!Mathf.Approximately(e.style.left.value.value, x)) e.style.left = x;
+            if (!Mathf.Approximately(e.style.top.value.value, y)) e.style.top = y;
+        }
+
+        private static void SetColor(Label label, Color c)
+        {
+            if (label.style.color.value != c) label.style.color = c;
+        }
+
+        private void SetScale(VisualElement e, float scale)
+        {
+            if (!Mathf.Approximately(e.style.scale.value.value.x, scale)) e.style.scale = new Scale(new Vector3(scale, scale, 1f));
+        }
+
         private void RefreshBand()
         {
-            bandText.text = viewModel.Band;
-            band.style.display = viewModel.Band.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            band.EnableInClassList("band--flash", viewModel.Flash > 0f);
-            float scale = 1f + viewModel.Flash * 0.15f;
-            bandText.style.scale = new Scale(new Vector3(scale, scale, 1f));
+            if (bandText.text != viewModel.Band) bandText.text = viewModel.Band;
+            Show(band, viewModel.Band.Length > 0);
+            bool flash = viewModel.Flash > 0f;
+            if (band.ClassListContains("band--flash") != flash) band.EnableInClassList("band--flash", flash);
+            SetScale(bandText, 1f + Mathf.Round(viewModel.Flash * 20f) / 20f * 0.15f);
         }
 
         private void RefreshStats()
         {
-            remainingText.text = viewModel.RemainingText;
+            if (remainingText.text != viewModel.RemainingText) remainingText.text = viewModel.RemainingText;
             SetText(streakText, viewModel.StreakText);
             SetText(timeText, viewModel.TimeText);
             SetText(endText, viewModel.EndText);
@@ -119,48 +144,44 @@ namespace LOP.UI
         private static void SetText(Label label, string text)
         {
             if (label.text != text) label.text = text;
-            label.style.display = text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Show(label, text.Length > 0);
         }
 
         private void RefreshPanels(bool haveBrick, Vector2 brick, float w, float h)
         {
             var specs = viewModel.Panels;
             bool show = specs != null && haveBrick;
-            if (show)
-            {
-                var centers = BrickWallHudViewModel.PanelCenters(brick, w, h);
-                for (int i = 0; i < 4; i++) panelCenters[i] = centers[i];
-            }
+            panelsShown = show;
+            if (show) BrickWallHudViewModel.PanelCenters(brick, w, h, panelCenters);
+            bool flash = viewModel.Flash > 0f;
+            float scale = 1f + Mathf.Round(viewModel.Flash * 20f) / 20f * 0.15f;
             for (int i = 0; i < 4; i++)
             {
-                panelBoxes[i].style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                Show(panelBoxes[i], show);
                 if (!show) continue;
                 var spec = specs[i];
-                panelBoxes[i].style.left = panelCenters[i].x - 85f;
-                panelBoxes[i].style.top = panelCenters[i].y - 43f;
-                float scale = 1f + viewModel.Flash * 0.15f;
-                panelBoxes[i].style.scale = new Scale(new Vector3(scale, scale, 1f));
-                panelBoxes[i].EnableInClassList("panel--flash", viewModel.Flash > 0f);
+                SetPos(panelBoxes[i], panelCenters[i].x - 85f, panelCenters[i].y - 43f);
+                SetScale(panelBoxes[i], scale);
+                if (panelBoxes[i].ClassListContains("panel--flash") != flash) panelBoxes[i].EnableInClassList("panel--flash", flash);
                 if (panelWords[i].text != spec.Text) panelWords[i].text = spec.Text;
-                panelWords[i].style.color = spec.TextColor;
-                panelWords[i].EnableInClassList("panel-word--junk", spec.Junk);
+                SetColor(panelWords[i], spec.TextColor);
+                if (panelWords[i].ClassListContains("panel-word--junk") != spec.Junk) panelWords[i].EnableInClassList("panel-word--junk", spec.Junk);
             }
         }
 
-        private void RefreshStun(bool haveBrick, Vector2 brick)
+        //  "기절!"은 내 맨 아래 벽돌 위, 함정 줄은 판 아래.
+        private void RefreshStun(bool haveBrick, Vector2 brick, float h)
         {
             bool stun = viewModel.Stunned && haveBrick;
-            stunText.style.display = stun ? DisplayStyle.Flex : DisplayStyle.None;
+            Show(stunText, stun);
             bool why = stun && viewModel.Why.Length > 0;
-            whyText.style.display = why ? DisplayStyle.Flex : DisplayStyle.None;
+            Show(whyText, why);
             if (!stun) return;
-            stunText.style.left = brick.x;
-            stunText.style.top = brick.y - 90f;
+            SetPos(stunText, brick.x, brick.y - 0.17f * h);
             if (why)
             {
                 if (whyText.text != viewModel.Why) whyText.text = viewModel.Why;
-                whyText.style.left = brick.x;
-                whyText.style.top = brick.y + 90f;
+                SetPos(whyText, brick.x, brick.y + BrickWallHudViewModel.PanelOffsetBottom * h + 80f);
             }
         }
 
@@ -178,20 +199,20 @@ namespace LOP.UI
                     tagLabels.Add(l);
                 }
                 var label = tagLabels[i];
-                bool visible = camera != null && viewModel.TryTowerTop(tags[i].EntityId, out var world)
-                               && ToPanel(panel, camera, world, out var at);
-                label.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+                Vector2 at = default;
+                bool visible = camera != null && viewModel.TryTowerTop(tags[i].EntityId, out var world) && ToPanel(panel, camera, world, out at);
+                Show(label, visible);
                 if (!visible) continue;
-                viewModel.TryTowerTop(tags[i].EntityId, out world);
-                ToPanel(panel, camera, world, out at);
-                label.style.left = at.x;
-                label.style.top = at.y;
+                SetPos(label, at.x, at.y);
                 if (label.text != tags[i].Text) label.text = tags[i].Text;
                 var c = tags[i].Border;
-                label.style.borderTopColor = c; label.style.borderBottomColor = c;
-                label.style.borderLeftColor = c; label.style.borderRightColor = c;
+                if (label.style.borderTopColor.value != c)
+                {
+                    label.style.borderTopColor = c; label.style.borderBottomColor = c;
+                    label.style.borderLeftColor = c; label.style.borderRightColor = c;
+                }
             }
-            for (int i = tags.Count; i < tagLabels.Count; i++) tagLabels[i].style.display = DisplayStyle.None;
+            for (int i = tags.Count; i < tagLabels.Count; i++) Show(tagLabels[i], false);
         }
 
         private void RefreshFlights(IPanel panel)
@@ -206,23 +227,26 @@ namespace LOP.UI
                     e.AddToClassList("flight");
                     flightsLayer.Add(e);
                     flightIcons.Add(e);
+                    flightPics.Add(-1);
                 }
                 var f = flights[i];
                 var icon = flightIcons[i];
+                Vector2 pa = default, pb = default;
                 bool visible = camera != null && viewModel.TryTowerTop(f.From, out var a) && viewModel.TryTowerTop(f.To, out var b)
-                               && ToPanel(panel, camera, a, out var pa) && ToPanel(panel, camera, b, out var pb);
-                icon.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+                               && ToPanel(panel, camera, a, out pa) && ToPanel(panel, camera, b, out pb);
+                Show(icon, visible);
                 if (!visible) continue;
-                viewModel.TryTowerTop(f.From, out a); viewModel.TryTowerTop(f.To, out b);
-                ToPanel(panel, camera, a, out pa); ToPanel(panel, camera, b, out pb);
                 var p = Vector2.Lerp(pa, pb, f.K);
                 p.y -= Mathf.Sin(f.K * Mathf.PI) * 140f;
-                icon.style.left = p.x;
-                icon.style.top = p.y;
-                var tex = TriGrabCritters.LoadTexture(4 + f.Emoji);
-                icon.style.backgroundImage = tex != null ? new StyleBackground(tex) : new StyleBackground(StyleKeyword.None);
+                SetPos(icon, p.x, p.y);
+                if (flightPics[i] != f.Emoji)
+                {
+                    flightPics[i] = f.Emoji;
+                    var tex = TriGrabCritters.LoadTexture(4 + f.Emoji);
+                    icon.style.backgroundImage = tex != null ? new StyleBackground(tex) : new StyleBackground(StyleKeyword.None);
+                }
             }
-            for (int i = flights.Count; i < flightIcons.Count; i++) flightIcons[i].style.display = DisplayStyle.None;
+            for (int i = flights.Count; i < flightIcons.Count; i++) Show(flightIcons[i], false);
         }
 
         private static bool ToPanel(IPanel panel, Camera camera, Vector3 world, out Vector2 at)
@@ -236,16 +260,19 @@ namespace LOP.UI
         private void RefreshNotice()
         {
             string text = viewModel.Notice;
-            noticeText.style.display = text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Show(noticeText, text.Length > 0);
             if (text.Length == 0) return;
             if (noticeText.text != text) noticeText.text = text;
             var c = viewModel.NoticeColor;
-            noticeText.style.color = new Color(c.r, c.g, c.b, viewModel.NoticeAlpha);
+            SetColor(noticeText, new Color(c.r, c.g, c.b, Mathf.Round(viewModel.NoticeAlpha * 20f) / 20f));
         }
+
+        /// <summary>쓸기 영역(뿌리) 자신이 눌렸을 때만 받는다 — 나가기 버튼 같은 자식 누름을 가로채 캡처하면 버튼이 안 눌린다.</summary>
+        public static bool AcceptsPointerDown(IEventHandler target, VisualElement root) => ReferenceEquals(target, root);
 
         private void OnDown(PointerDownEvent evt)
         {
-            if (pointerId != -1) return;
+            if (pointerId != -1 || !AcceptsPointerDown(evt.target, root)) return;
             pointerId = evt.pointerId;
             pointerStart = evt.position;
             pointerFired = false;
@@ -264,18 +291,13 @@ namespace LOP.UI
         private void OnUp(PointerUpEvent evt)
         {
             if (evt.pointerId != pointerId) return;
-            var delta = (Vector2)evt.position - pointerStart;
             bool fired = pointerFired;
             root.ReleasePointer(evt.pointerId);
             pointerId = -1;
             if (fired) return;
-            if (delta.magnitude > BrickWallHudViewModel.TapMaxDistance)
-            {
-                viewModel.Swipe(BrickWallSwipeInput.DirOf(new Vector2(delta.x, -delta.y)));
-                return;
-            }
-            int panel = BrickWallHudViewModel.PanelAt(panelCenters, evt.position);
-            if (panel >= 0 && viewModel.Panels != null) viewModel.Swipe(panel);
+            //  4% 못 미친 끌기는 쓸기가 아니라 탭이다 — 손이 조금 밀린 것이 엉뚱한 쓸기가 되면 기절한다.
+            int panel = BrickWallHudViewModel.PanelAt(panelCenters, evt.position, panelsShown);
+            if (panel >= 0) viewModel.Swipe(panel);
         }
 
         protected override void Dispose(bool disposing)

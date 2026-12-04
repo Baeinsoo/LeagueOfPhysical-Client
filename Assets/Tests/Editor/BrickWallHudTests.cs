@@ -132,5 +132,45 @@ namespace LOP.Tests
             Assert.AreEqual("선두 나 12", BrickWallHudViewModel.TagText("나", 12, false, true));
             Assert.AreEqual("다 30", BrickWallHudViewModel.TagText("다", 30, false, false));
         }
+
+        [Test]
+        public void 쓸기_영역은_자기_자신이_눌렸을_때만_받는다_나가기_버튼은_가로채지_않는다()
+        {
+            var root = new UnityEngine.UIElements.VisualElement();
+            var leave = new UnityEngine.UIElements.Button();
+            var inner = new UnityEngine.UIElements.VisualElement();
+            leave.Add(inner);
+            root.Add(leave);
+            Assert.IsTrue(BrickWallHudView.AcceptsPointerDown(root, root));
+            Assert.IsFalse(BrickWallHudView.AcceptsPointerDown(leave, root), "버튼 누름은 버튼이 받는다");
+            Assert.IsFalse(BrickWallHudView.AcceptsPointerDown(inner, root), "버튼 안쪽도");
+        }
+
+        [Test]
+        public void 쓸기_못_미친_끌기는_탭이라_판_위면_그_판_방향이고_드리프트_방향이_아니다()
+        {
+            var c = BrickWallHudViewModel.PanelCenters(new Vector2(500f, 300f), 1000f, 600f);
+            //  20 px 끌림(옛 12 px 기준이면 쓸기) — 폭 1000의 4% = 40에 못 미친다.
+            var drift = new Vector2(30f, -25f);
+            Assert.AreEqual(-1, BrickWallHudViewModel.SwipeDir(drift, 1000f), "쓸기 아님");
+            Assert.AreEqual(1, BrickWallHudViewModel.PanelAt(c, c[1] + drift * 0.3f), "판 위에서 뗐으니 그 판");
+        }
+
+        [Test]
+        public void 판이_안_그려졌으면_낡은_자리로_탭을_받지_않는다()
+        {
+            var c = BrickWallHudViewModel.PanelCenters(new Vector2(500f, 300f), 1000f, 600f);
+            Assert.AreEqual(2, BrickWallHudViewModel.PanelAt(c, c[2], true), "양성 대조");
+            Assert.AreEqual(-1, BrickWallHudViewModel.PanelAt(c, c[2], false));
+        }
+
+        [Test]
+        public void 판_버퍼_채우기는_같은_배치면_같은_글()
+        {
+            var m = Match(out var me);
+            var a = BrickWallHudViewModel.PanelsFor(m, me);
+            var b = BrickWallHudViewModel.PanelsFor(m, me);
+            for (int i = 0; i < 4; i++) { Assert.AreEqual(a[i].Text, b[i].Text); Assert.AreEqual(a[i].TextColor, b[i].TextColor); }
+        }
     }
 }

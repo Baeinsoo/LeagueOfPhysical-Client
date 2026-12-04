@@ -68,8 +68,8 @@ namespace LOP
         {
             if (Match == null || Me == null || Match.Phase != BrickPhase.Live) return;
             if (Match.EndTick >= 0 && tick >= Match.EndTick) return;
+            if (BrickMatch.ApplySwipe(Me, dir, tick) == BrickSwipeResult.Ignored) return;
             localSwipes.Add((tick, dir));
-            BrickMatch.ApplySwipe(Me, dir, tick);
             Changed?.Invoke();
         }
     }

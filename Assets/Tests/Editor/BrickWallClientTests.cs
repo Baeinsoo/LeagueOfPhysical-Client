@@ -167,5 +167,113 @@ namespace LOP.Tests
             input.Release();
             Assert.AreEqual(0, count, "버린 쓸기가 되살아나지 않는다");
         }
+
+        private sealed class FakeRoomStore : IRoomDataStore
+        {
+            public Room room { get; set; }
+            public Match match { get; set; }
+            public void Clear() { }
+        }
+
+        private static FakeRoomStore StoreWithMap(int mapId) => new FakeRoomStore
+        {
+            match = new Match { rounds = new[] { new MatchRound { index = 0, mapId = mapId } } },
+        };
+
+        [Test]
+        public void MapIdOf_ReadsCurrentRound()
+        {
+            Assert.AreEqual(24, TriGrabLifetimeScope.MapIdOf(StoreWithMap(24)));
+            Assert.AreEqual(23, TriGrabLifetimeScope.MapIdOf(StoreWithMap(23)));
+        }
+
+        [Test]
+        public void MapIdOf_NoRounds_LogsErrorAndReturnsZero()
+        {
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("맵을 알 수 없다"));
+            Assert.AreEqual(0, TriGrabLifetimeScope.MapIdOf(new FakeRoomStore { match = new Match { rounds = new MatchRound[0] } }));
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("맵을 알 수 없다"));
+            Assert.AreEqual(0, TriGrabLifetimeScope.MapIdOf(null));
+        }
+
+        [Test]
+        public void PredictSwipe_Ignored_NotRecorded()
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = ServerMatch(out _);
+            state.Apply(BrickWallWire.ToWire(m, 5));
+            int wrong = (state.Me.Current.Answer + 1) % 4;
+            state.PredictSwipe(wrong, 10);                       // 틀림 → 기절(40틱까지)
+            int idx = state.Me.Idx;
+            state.PredictSwipe(state.Me.Current.Answer, 12);     // 기절 중 → 무시
+            Assert.AreEqual(idx, state.Me.Idx);
+            //  서버가 기절 쓸기만 본 상태: 무시된 12틱 쓸기가 되살아나 진행하면 안 된다
+            m.TrySwipe("me", wrong, 10);
+            state.Apply(BrickWallWire.ToWire(m, 11));
+            Assert.AreEqual(idx, state.Me.Idx);
+        }
+
+        private static (BrickWallPredictSystem sys, BrickWallClientState state, GameFramework.World.EntityRegistry reg,
+            PlayerContext ctx, List<float> fired, System.Func<long> tickRef) MakeSystem(long[] tick)
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = ServerMatch(out _);
+            state.Apply(BrickWallWire.ToWire(m, 5));
+            var reg = new GameFramework.World.EntityRegistry();
+            var ctx = new PlayerContext { entityId = "me" };
+            var fired = new List<float>();
+            var input = new BrickWallSwipeInput(() => tick[0], y => fired.Add(y), state.CanSwipe);
+            return (new BrickWallPredictSystem(state, input, ctx, reg), state, reg, ctx, fired, () => tick[0]);
+        }
+
+        private static void AddBody(GameFramework.World.EntityRegistry reg, bool fire, float yaw)
+        {
+            var e = new GameFramework.World.Entity("me");
+            var buf = new InputBuffer { Current = new InputCommand { Fire = fire, AimYaw = yaw } };
+            e.Add(buf);
+            reg.Add(e);
+        }
+
+        [Test]
+        public void PredictSystem_FireWithYaw270_PredictsDir3AtTick()
+        {
+            var tick = new long[] { 10 };
+            var (sys, state, reg, _, _, _) = MakeSystem(tick);
+            AddBody(reg, true, 270f);
+            int expected = state.Me.Current.Answer;
+            sys.Tick(10, 0.02f);
+            Assert.AreEqual(1, state.Me.Hits + state.Me.Miss, "쓸기가 반영됐다");
+            Assert.AreEqual(3, state.Me.LastDir);
+            Assert.AreEqual(10, state.Me.LastTick);
+            Assert.AreEqual(expected == 3, state.Me.LastOk);
+        }
+
+        [Test]
+        public void PredictSystem_NoFire_NoPrediction_AndMissingEntityDoesNotThrow()
+        {
+            var tick = new long[] { 10 };
+            var (sys, state, reg, ctx, _, _) = MakeSystem(tick);
+            Assert.DoesNotThrow(() => sys.Tick(10, 0.02f), "몸이 아직 없다");
+            AddBody(reg, false, 270f);
+            sys.Tick(10, 0.02f);
+            Assert.AreEqual(-1, state.Me.LastDir);
+            ctx.entityId = null;
+            Assert.DoesNotThrow(() => sys.Tick(11, 0.02f));
+        }
+
+        [Test]
+        public void PredictSystem_ReleasesSwipeQueue()
+        {
+            var tick = new long[] { 10 };
+            var (sys, state, reg, _, fired, _) = MakeSystem(tick);
+            var input = (BrickWallSwipeInput)typeof(BrickWallPredictSystem)
+                .GetField("swipeInput", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(sys);
+            input.Swipe(1);
+            input.Swipe(2);
+            Assert.AreEqual(1, fired.Count);
+            tick[0] = 11;                    // 다음 입력 틱
+            sys.Tick(10, 0.02f);             // 틱 끝에서 큐를 비운다
+            Assert.AreEqual(new[] { 90f, 180f }, fired.ToArray());
+        }
     }
 }

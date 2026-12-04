@@ -84,15 +84,24 @@ namespace LOP
                     resolvedMapId = mapIdOverride;
                     if (resolvedMapId == 0)
                     {
-                        var match = Parent?.Container.Resolve<IRoomDataStore>()?.match;
-                        if (match?.rounds != null && match.rounds.Length > 0)
-                        {
-                            resolvedMapId = match.rounds[MatchSceneResolver.CurrentRoundIndex(match.rounds.Length)].mapId;
-                        }
+                        //  부모가 없는 건 단독 구성(시험)뿐이다 — 방 안에서는 늘 Room이 부모다.
+                        resolvedMapId = Parent == null ? 0 : MapIdOf(Parent.Container.Resolve<IRoomDataStore>());
                     }
                 }
                 return resolvedMapId == BrickWallSeats.BrickWallMapId;
             }
+        }
+
+        /// <summary>방 데이터에서 이번 판 맵 id. 읽을 수 없으면 0(원판으로 간다) — 조용히 넘기지 않고 에러를 남긴다.</summary>
+        public static int MapIdOf(IRoomDataStore store)
+        {
+            var match = store?.match;
+            if (match?.rounds == null || match.rounds.Length == 0)
+            {
+                Debug.LogError("[TriGrab] 방 데이터에 매치 라운드가 없어 맵을 알 수 없다 — 원판으로 연다");
+                return 0;
+            }
+            return match.rounds[MatchSceneResolver.CurrentRoundIndex(match.rounds.Length)].mapId;
         }
 
         private void ConfigureBrickWall(IContainerBuilder builder)

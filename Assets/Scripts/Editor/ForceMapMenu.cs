@@ -10,6 +10,9 @@ namespace LOP.EditorTools
         [MenuItem("LOP/Debug/다음 매치 맵 강제/투석기 사냥(13)")]
         public static void Catapult() => EditorPrefs.SetInt(Key, 13);
 
+        [MenuItem("LOP/Debug/다음 매치 맵 강제/벽 허물기(24)")]
+        public static void BrickWall() => EditorPrefs.SetInt(Key, 24);
+
         [MenuItem("LOP/Debug/다음 매치 맵 강제/끄기")]
         public static void Off() => EditorPrefs.DeleteKey(Key);
     }

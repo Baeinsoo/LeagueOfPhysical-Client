@@ -17,6 +17,10 @@ namespace LOP
     {
         [SerializeField] private CameraController cameraController;
 
+        //  테스트가 맵을 정해 줄 때만 쓴다. 0이면 방 데이터(IRoomDataStore)에서 읽는다.
+        [SerializeField, HideInInspector] private int mapIdOverride;
+        private int resolvedMapId = -1;
+
         // 이 모드는 점수다 — 체력 바는 헷갈린다.
         protected override bool ShowHealthBars => false;
 
@@ -49,6 +53,73 @@ namespace LOP
             // 외삽 대상이 없어 값은 안 쓰이지만 EntityBinder의 생성자 의존이라 등록은 필요하다.
             builder.Register<IExtrapolationAcceleration, ZeroExtrapolationAcceleration>(Lifetime.Singleton);
 
+            if (IsBrickWallMap)
+            {
+                ConfigureBrickWall(builder);
+            }
+            else
+            {
+                ConfigureRing(builder);
+            }
+
+            builder.Register<IRaceStartLook, PlainRaceStartLook>(Lifetime.Singleton);
+            builder.Register<RaceStartViewModel>(Lifetime.Transient);
+            builder.Register<RaceStartView>(Lifetime.Transient);
+            builder.Register<LeaveMatchConfirmViewModel>(Lifetime.Transient);
+            builder.Register<LeaveMatchConfirmView>(Lifetime.Transient);
+            builder.Register(c => new MatchLeaveRequester(c.Resolve<ISubscriber<LeaveMatchToC>>(),
+                message => NetworkClient.Send(new CustomMirrorMessage { payload = message })), Lifetime.Singleton);
+        }
+
+        /// <summary>
+        /// 맵 24(벽 허물기)인가. 컨테이너를 만들기 전이라 부모(Room) 컨테이너에서 방 데이터를 직접 읽는다.
+        /// 읽을 수 없으면 원판(23) — 기존 판이 바뀌지 않게 하는 쪽으로 기운다.
+        /// </summary>
+        private bool IsBrickWallMap
+        {
+            get
+            {
+                if (resolvedMapId < 0)
+                {
+                    resolvedMapId = mapIdOverride;
+                    if (resolvedMapId == 0)
+                    {
+                        var match = Parent?.Container.Resolve<IRoomDataStore>()?.match;
+                        if (match?.rounds != null && match.rounds.Length > 0)
+                        {
+                            resolvedMapId = match.rounds[MatchSceneResolver.CurrentRoundIndex(match.rounds.Length)].mapId;
+                        }
+                    }
+                }
+                return resolvedMapId == BrickWallSeats.BrickWallMapId;
+            }
+        }
+
+        private void ConfigureBrickWall(IContainerBuilder builder)
+        {
+            builder.Register<BrickWallClientState>(Lifetime.Singleton);
+            builder.Register(c =>
+            {
+                var input = c.Resolve<PlayerInputManager>();
+                var state = c.Resolve<BrickWallClientState>();
+                return new BrickWallSwipeInput(() => input.NextInputTick, yaw => input.SetFire(yaw), state.CanSwipe);
+            }, Lifetime.Singleton);
+            builder.Register<BrickWallPredictSystem>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<BrickWallStateHandler>();
+
+            //  틱 끝에 문다 — 내 쓸기가 이번 틱 입력 버퍼에 들어간 뒤에 읽는다(ProcessInput은 그보다 앞).
+            builder.RegisterBuildCallback(container =>
+                container.Resolve<GameFramework.Runner.IRunner>()
+                    .RegisterSystem<LOP.Event.LOPRunner.Update.End>(container.Resolve<BrickWallPredictSystem>()));
+
+            //  Task 6 (3D 그림): 여기에 BrickWallTowersView·BrickWallHammerView·BrickWallCameraRig를
+            //    builder.RegisterEntryPoint<...>().AsSelf() 로 등록한다.
+            //  Task 7 (HUD): BrickWallHudCoordinator는 RegisterEntryPoint, BrickWallHudViewModel/View는 Transient로 등록하고
+            //    RegisterViewFactories의 brick 분기에 View 팩토리를 더한다. 쓸기는 container의 BrickWallSwipeInput.Swipe(dir).
+        }
+
+        private void ConfigureRing(IContainerBuilder builder)
+        {
             builder.Register<TriGrabClientState>(Lifetime.Singleton);
             builder.Register<TriGrabCardTrack>(Lifetime.Singleton);
             builder.Register<TriGrabMyHook>(Lifetime.Singleton);
@@ -67,21 +138,16 @@ namespace LOP
             builder.Register<TriGrabPadView>(Lifetime.Transient);
             builder.Register<TriGrabHudViewModel>(Lifetime.Transient);
             builder.Register<TriGrabHudView>(Lifetime.Transient);
-
-            builder.Register<IRaceStartLook, PlainRaceStartLook>(Lifetime.Singleton);
-            builder.Register<RaceStartViewModel>(Lifetime.Transient);
-            builder.Register<RaceStartView>(Lifetime.Transient);
-            builder.Register<LeaveMatchConfirmViewModel>(Lifetime.Transient);
-            builder.Register<LeaveMatchConfirmView>(Lifetime.Transient);
-            builder.Register(c => new MatchLeaveRequester(c.Resolve<ISubscriber<LeaveMatchToC>>(),
-                message => NetworkClient.Send(new CustomMirrorMessage { payload = message })), Lifetime.Singleton);
         }
 
         protected override void RegisterViewFactories(
             IObjectResolver container, IWindowManager windowManager, List<IDisposable> sink)
         {
-            sink.Add(windowManager.RegisterViewFactory<TriGrabPadView>(() => container.Resolve<TriGrabPadView>()));
-            sink.Add(windowManager.RegisterViewFactory<TriGrabHudView>(() => container.Resolve<TriGrabHudView>()));
+            if (!IsBrickWallMap)
+            {
+                sink.Add(windowManager.RegisterViewFactory<TriGrabPadView>(() => container.Resolve<TriGrabPadView>()));
+                sink.Add(windowManager.RegisterViewFactory<TriGrabHudView>(() => container.Resolve<TriGrabHudView>()));
+            }
             sink.Add(windowManager.RegisterViewFactory<RaceStartView>(() => container.Resolve<RaceStartView>()));
             sink.Add(windowManager.RegisterViewFactory<LeaveMatchConfirmView>(() => container.Resolve<LeaveMatchConfirmView>()));
         }

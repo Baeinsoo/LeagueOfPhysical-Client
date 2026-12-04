@@ -11,8 +11,8 @@ namespace LOP.UI
         private Label timeLeft;
         private Label carryText;
         private VisualElement scoreBoard;
-        private readonly List<(VisualElement row, Label name, Label score)> rowElements =
-            new List<(VisualElement, Label, Label)>();
+        private readonly List<(VisualElement row, VisualElement chip, Label name, Label score)> rowElements =
+            new List<(VisualElement, VisualElement, Label, Label)>();
         private IVisualElementScheduledItem tick;
         private bool urgentShown;
         private bool disposed;
@@ -59,14 +59,17 @@ namespace LOP.UI
             {
                 var row = new VisualElement { pickingMode = PickingMode.Ignore };
                 row.AddToClassList("score-row");
+                var chip = new VisualElement { pickingMode = PickingMode.Ignore };
+                chip.AddToClassList("score-chip");
                 var name = new Label { pickingMode = PickingMode.Ignore };
                 name.AddToClassList("score-name");
                 var score = new Label { pickingMode = PickingMode.Ignore };
                 score.AddToClassList("score-value");
+                row.Add(chip);
                 row.Add(name);
                 row.Add(score);
                 scoreBoard.Add(row);
-                rowElements.Add((row, name, score));
+                rowElements.Add((row, chip, name, score));
             }
             string me = viewModel.MyId;
             for (int i = 0; i < rowElements.Count; i++)
@@ -75,6 +78,7 @@ namespace LOP.UI
                 bool on = i < rows.Count;
                 e.row.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!on) continue;
+                e.chip.style.backgroundColor = ElevatorHudViewModel.SeatColor(rows[i].seat);
                 e.name.text = rows[i].name;
                 e.score.text = rows[i].score.ToString();
                 e.row.EnableInClassList("score-row--mine", rows[i].entityId == me);

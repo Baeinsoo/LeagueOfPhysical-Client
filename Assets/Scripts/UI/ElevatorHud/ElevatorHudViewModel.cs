@@ -22,6 +22,8 @@ namespace LOP.UI
         private int rowsVersion = int.MinValue;
         private bool rowsUsedFallback;
         private int rowsRetryFrames;
+        private int rowsRetries;
+        private const int MaxNameRetries = 3;
         private readonly List<(string entityId, string name, int score, int seat)> rows =
             new List<(string, string, int, int)>();
 
@@ -61,11 +63,13 @@ namespace LOP.UI
             return list;
         }
 
+        /// <summary>점수판 좌석 색 — 삼색 그랩과 같은 8색 표(좌석 번호로).</summary>
+        public static UnityEngine.Color SeatColor(int seat) => TriGrabPalette.Seat(seat);
+
         /// <summary>"들고 있음: 5층 · 3kg". 짐이 없으면 빈 글.</summary>
         public static string CarryText(LOP.Elevator.ElevatorBox box) =>
             box == null ? "" : $"들고 있음: {box.Floor}층 · {box.Weight}kg";
 
-        public bool Received => state.State.Version >= 0;
         public bool Urgent { get; private set; }
         public string TimeText => timeText;
         public string CarryLabel { get; private set; } = "";
@@ -108,8 +112,14 @@ namespace LOP.UI
 
             // 이름은 몸의 룩에서 오므로 늦게 풀릴 수 있다 — 못 푼 줄이 있으면 가끔 다시 짠다.
             RowsChanged = false;
-            if (rowsUsedFallback && ++rowsRetryFrames < 60 && rowsVersion == s.Version) return;
-            if (rowsVersion == s.Version && !rowsUsedFallback) return;
+            bool sameVersion = rowsVersion == s.Version;
+            if (sameVersion)
+            {
+                if (!rowsUsedFallback || rowsRetries >= MaxNameRetries) return;
+                if (++rowsRetryFrames < 60) return;
+                rowsRetries++;
+            }
+            else rowsRetries = 0;
             rowsVersion = s.Version;
             rowsRetryFrames = 0;
             rowsUsedFallback = false;

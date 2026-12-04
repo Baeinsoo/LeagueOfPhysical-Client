@@ -17,8 +17,9 @@
     padding: 6px 10px; border-radius: 5px;
     background-color: rgba(10, 10, 14, 0.7);
 }
-.score-row { flex-direction: row; justify-content: space-between; }
-.score-name { color: rgb(220, 224, 232); font-size: 20px; margin-right: 12px; }
+.score-row { flex-direction: row; align-items: center; }
+.score-chip { width: 14px; height: 14px; border-radius: 7px; margin-right: 8px; }
+.score-name { flex-grow: 1; color: rgb(220, 224, 232); font-size: 20px; margin-right: 12px; }
 .score-value { color: rgb(255, 255, 255); font-size: 20px; -unity-font-style: bold; }
 .score-row--mine .score-name, .score-row--mine .score-value { color: rgb(255, 224, 130); }
 

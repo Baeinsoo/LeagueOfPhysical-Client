@@ -209,7 +209,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void PadView_LeaveButton_ReceivesClick_WithStickZoneCaptureInPlace()
+        public void PadView_Structure_LeaveAndGrabAreOutsideStickZone_AndLeaveClickFires()
         {
             var rig = BuildPad();
             var stick = rig.Root.Q("elevator-stick-zone");
@@ -224,7 +224,7 @@ namespace LOP.Tests
             Assert.AreEqual(Visibility.Visible, bg.resolvedStyle.visibility, "양성 대조 — 스틱 면을 누르면 스틱이 뜬다");
             Press(leave);
             Submit(leave);
-            Assert.AreEqual(1, rig.Leaves, "스틱 캡처 중에도 나가기 클릭은 그대로 전달된다");
+            Assert.AreEqual(1, rig.Leaves, "나가기 클릭은 콜백까지 간다(캡처 시뮬은 아니고 구조 시험 — 버튼이 스틱 면 밖이라 캡처 대상이 아니다)");
             rig.View.Dispose();
         }
 
@@ -268,6 +268,149 @@ namespace LOP.Tests
             var catalog = AssetDatabase.LoadAssetAtPath<LOP.UI.UIViewCatalog>("Assets/UI/UIViewCatalog.asset");
             Assert.IsTrue(catalog.TryGet(nameof(LOP.UI.ElevatorPadView), out var pad) && pad.uxml != null && pad.uss != null);
             Assert.IsTrue(catalog.TryGet(nameof(LOP.UI.ElevatorHudView), out var h) && h.uxml != null && h.uss != null);
+        }
+
+        // ── 좌석 색·이름 재시도 상한 ──
+
+        [Test]
+        public void SeatColor_MapsEightSeatsToDistinctColors()
+        {
+            var seen = new HashSet<Color>();
+            for (int seat = 0; seat < 8; seat++) seen.Add(LOP.UI.ElevatorHudViewModel.SeatColor(seat));
+            Assert.AreEqual(8, seen.Count, "여덟 자리가 서로 다른 색");
+            Assert.AreEqual(LOP.UI.ElevatorHudViewModel.SeatColor(0), LOP.UI.ElevatorHudViewModel.SeatColor(8), "넘치면 돌아간다");
+        }
+
+        [Test]
+        public void HudView_RowChipUsesSeatColor()
+        {
+            var clock = new FakeTickUpdater { tick = 100, elapsedTime = 100 * 0.02 + 0.02 };
+            var context = new PlayerContext { entityId = "me", session = new FakeSession() };
+            var state = new ElevatorClientState();
+            var msg = new ElevatorStateToC { Version = 1, Phase = 1, StartTick = 0, EndTick = 4000, Capacity = 7 };
+            msg.Players.Add(new ElevatorPlayerWire { EntityId = "a", Seat = 0, Score = 1, CarriedBoxId = -1 });
+            msg.Players.Add(new ElevatorPlayerWire { EntityId = "b", Seat = 2, Score = 5, CarriedBoxId = -1 });
+            state.Apply(msg);
+            var vm = new LOP.UI.ElevatorHudViewModel(state, context, new GameFramework.World.EntityRegistry(), new FakeRunner { tickUpdater = clock });
+            var root = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/ElevatorHud/ElevatorHud.uxml").Instantiate();
+            var view = new LOP.UI.ElevatorHudView(vm);
+            view.Initialize(root);
+            view.OnOpen();
+            view.Refresh();
+            var board = root.Q("score-board");
+            Assert.AreEqual(LOP.UI.ElevatorHudViewModel.SeatColor(2), board[0].Q(className: "score-chip").resolvedStyle.backgroundColor, "1등(좌석 2) 줄의 칩");
+            Assert.AreEqual(LOP.UI.ElevatorHudViewModel.SeatColor(0), board[1].Q(className: "score-chip").resolvedStyle.backgroundColor);
+            view.Dispose();
+        }
+
+        [Test]
+        public void NameFallbackRetry_StopsAfterAFewTries()
+        {
+            var clock = new FakeTickUpdater { tick = 100, elapsedTime = 2.02 };
+            var context = new PlayerContext { entityId = "me", session = new FakeSession() };
+            var state = new ElevatorClientState();
+            var msg = new ElevatorStateToC { Version = 1, Phase = 1, StartTick = 0, EndTick = 4000, Capacity = 7 };
+            msg.Players.Add(new ElevatorPlayerWire { EntityId = "ghost", Seat = 0, Score = 0, CarriedBoxId = -1 });
+            state.Apply(msg);
+            var vm = new LOP.UI.ElevatorHudViewModel(state, context, new GameFramework.World.EntityRegistry(), new FakeRunner { tickUpdater = clock });
+            int rebuilds = 0;
+            for (int frame = 0; frame < 60 * 20; frame++)
+            {
+                vm.Tick();
+                if (vm.RowsChanged) rebuilds++;
+            }
+            Assert.AreEqual("1P", vm.Rows[0].name, "못 푼 이름은 자리 번호로");
+            Assert.AreEqual(1 + 3, rebuilds, "처음 한 번 + 재시도 3회, 그 뒤엔 멈춘다");
+            state.Apply(new ElevatorStateToC { Version = 2, Phase = 1, StartTick = 0, EndTick = 4000, Capacity = 7 });
+            vm.Tick();
+            Assert.IsTrue(vm.RowsChanged, "새 판본이 오면 다시 짠다(양성 대조)");
+        }
+
+        // ── 코디네이터 ──
+
+        private sealed class RecordingWindows : LOP.UI.IWindowManager
+        {
+            public readonly List<Type> Opened = new List<Type>();
+            public readonly List<LOP.UI.ElevatorPadView> Pads = new List<LOP.UI.ElevatorPadView>();
+            public Cysharp.Threading.Tasks.UniTaskCompletionSource<bool> Modal;
+            public int Modals;
+
+            public T Open<T>() where T : LOP.UI.UIView
+            {
+                Opened.Add(typeof(T));
+                var view = (T)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(T));
+                if (view is LOP.UI.ElevatorPadView pad) Pads.Add(pad);
+                return view;
+            }
+
+            public IDisposable RegisterViewFactory<T>(Func<T> factory) where T : LOP.UI.UIView => null;
+            public void Close(LOP.UI.UIView view) { }
+            public bool Back() => false;
+
+            public Cysharp.Threading.Tasks.UniTask<TResult> OpenModalAsync<TView, TResult>()
+                where TView : LOP.UI.UIView, LOP.UI.IResultView<TResult>
+            {
+                Modals++;
+                Modal = new Cysharp.Threading.Tasks.UniTaskCompletionSource<bool>();
+                return (Cysharp.Threading.Tasks.UniTask<TResult>)(object)Modal.Task;
+            }
+        }
+
+        private sealed class Subscriber<T> : MessagePipe.ISubscriber<T>
+        {
+            private readonly List<MessagePipe.IMessageHandler<T>> handlers = new List<MessagePipe.IMessageHandler<T>>();
+            public IDisposable Subscribe(MessagePipe.IMessageHandler<T> handler, params MessagePipe.MessageHandlerFilter<T>[] filters)
+            {
+                handlers.Add(handler);
+                return new Noop();
+            }
+            public void Publish(T message) { foreach (var h in handlers) h.Handle(message); }
+            private sealed class Noop : IDisposable { public void Dispose() { } }
+        }
+
+        private sealed class DataStore : IGameDataStore
+        {
+            public GameInfo gameInfo { get; set; }
+            public string userEntityId { get; set; }
+            public string formerEntityId { get; set; }
+            public void Clear() { }
+        }
+
+        private static Action LeaveCallback(LOP.UI.ElevatorPadView pad) =>
+            (Action)typeof(LOP.UI.ElevatorPadView).GetField("_onLeave", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(pad);
+
+        [Test]
+        public void Coordinator_OpensOnceOnMyEntity_IgnoresOthers_LeaveResetsAfterCancel()
+        {
+            var windows = new RecordingWindows();
+            var created = new Subscriber<LOP.Event.Entity.EntityCreated>();
+            var coordinator = new ElevatorHudCoordinator(new DataStore { userEntityId = "me" }, windows, created,
+                new AppStateMachine(null, null), new MatchLeaveRequester(new Subscriber<LeaveMatchToC>(), _ => { }));
+            ((VContainer.Unity.IInitializable)coordinator).Initialize();
+            try
+            {
+                created.Publish(new LOP.Event.Entity.EntityCreated("someone"));
+                Assert.AreEqual(0, windows.Opened.Count, "남의 몸에는 열지 않는다");
+
+                created.Publish(new LOP.Event.Entity.EntityCreated("me"));
+                CollectionAssert.AreEqual(new[] { typeof(LOP.UI.ElevatorPadView), typeof(LOP.UI.ElevatorHudView),
+                    typeof(LOP.UI.DebugHudView), typeof(LOP.UI.RaceStartView) }, windows.Opened, "조작판이 맨 아래, 그 위에 HUD");
+                created.Publish(new LOP.Event.Entity.EntityCreated("me"));
+                Assert.AreEqual(4, windows.Opened.Count, "한 번만 연다");
+
+                var leave = LeaveCallback(windows.Pads[0]);
+                Assert.IsNotNull(leave, "나가기 콜백이 걸려 있다");
+                leave();
+                leave();
+                Assert.AreEqual(1, windows.Modals, "확인 중엔 다시 묻지 않는다");
+                windows.Modal.TrySetResult(false);
+                leave();
+                Assert.AreEqual(2, windows.Modals, "취소하면 다시 물을 수 있다");
+            }
+            finally
+            {
+                coordinator.Dispose();
+            }
         }
 
         // ── HUD 뷰 ──

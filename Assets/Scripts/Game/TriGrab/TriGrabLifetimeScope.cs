@@ -24,6 +24,9 @@ namespace LOP
         // 이 모드는 점수다 — 체력 바는 헷갈린다.
         protected override bool ShowHealthBars => false;
 
+        //  벽 허물기는 남의 이름·남은 수를 탑 위 이름표가 보이고, 내 이름표는 내 탑 가운데를 가린다.
+        protected override bool ShowNameplates => !IsBrickWallMap;
+
         protected override void ConfigureGame(IContainerBuilder builder)
         {
             builder.RegisterComponent(cameraController);

@@ -11,7 +11,7 @@ namespace LOP
     public static class BrickWallLayout
     {
         public const float BrickW = 1.2f, BrickH = 0.45f, BrickD = 0.6f;
-        public const float PedestalH = 0.95f;
+        public const float PedestalH = 1.6f;
         public static readonly Vector3 PedestalSize = new Vector3(1.35f, PedestalH, 0.75f);
         public const float Gap = 0.02f;
         public const int MaxVisible = 5;
@@ -57,8 +57,8 @@ namespace LOP
     /// <summary>망치 자세(탑 틀 기준). 몸 쪽(+z)에서 탑을 향해 휘두른다.</summary>
     public static class BrickWallHammerPose
     {
-        public const float HandleLength = 0.75f;
-        public const float HandHeight = 0.7f;
+        public const float HandleLength = 0.95f;
+        public const float HandHeight = 1.1f;
         /// <summary>손잡이 뿌리(손)가 몸에서 탑 쪽으로 이만큼 나와 있다.</summary>
         public const float HandForward = 0.225f;
         public const float SwingHitSeconds = 0.07f;
@@ -125,10 +125,10 @@ namespace LOP
     public static class BrickWallCameraPose
     {
         public const float FieldOfView = 36f;
-        public const float Back = 4.9f;
-        public const float Height = 3.6f;
+        public const float Back = 5.4f;
+        public const float Height = 3.8f;
         public const float LookInward = 1.6f;
-        public const float LookHeight = 0.6f;
+        public const float LookHeight = 0.9f;
         public const float ShakeSeconds = 0.35f;
         public const float ShakeAmplitude = 0.09f;
 

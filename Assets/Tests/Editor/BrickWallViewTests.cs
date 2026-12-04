@@ -9,6 +9,8 @@ namespace LOP.Tests
     /// <summary>벽 허물기 3D 그림의 순수 식 — 탑 높이, 망치 자세, 카메라, 쓸기 알림.</summary>
     public class BrickWallViewTests
     {
+        private const float BrickWallTests_ChibiHeadTop = 1.4f;
+
         [TestCase(0, 0)]
         [TestCase(1, 1)]
         [TestCase(5, 5)]
@@ -22,8 +24,8 @@ namespace LOP.Tests
         public void 탑_높이는_받침대_위에_벽돌을_쌓은_만큼()
         {
             Assert.AreEqual(BrickWallLayout.PedestalH, BrickWallLayout.TowerTopY(0), 1e-5f);
-            Assert.AreEqual(0.95f + 0.45f, BrickWallLayout.TowerTopY(1), 1e-5f);
-            Assert.AreEqual(0.95f + 0.45f + 0.02f + 0.45f, BrickWallLayout.TowerTopY(2), 1e-5f);
+            Assert.AreEqual(BrickWallLayout.PedestalH + 0.45f, BrickWallLayout.TowerTopY(1), 1e-5f);
+            Assert.AreEqual(BrickWallLayout.PedestalH + 0.45f + 0.02f + 0.45f, BrickWallLayout.TowerTopY(2), 1e-5f);
             Assert.AreEqual(BrickWallLayout.PedestalH + 0.225f, BrickWallLayout.BrickCenterY(0), 1e-5f);
             Assert.Greater(BrickWallLayout.BrickCenterY(1), BrickWallLayout.BrickCenterY(0));
         }
@@ -96,10 +98,23 @@ namespace LOP.Tests
                 var v = cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(seat, n));
                 Assert.Greater(v.z, 0f);
                 Assert.That(v.x, Is.InRange(0.4f, 0.6f), "가로 가운데");
-                Assert.That(v.y, Is.InRange(0.4f, 0.65f), "세로 가운데 근처");
-                //  다섯 번째 벽돌은 시안처럼 화면 위로 걸친다. 넷째까지는 보여야 한다.
-                var top = cam.WorldToViewportPoint(BrickWallLayout.TowerTopWorld(seat, n, 4));
-                Assert.Less(top.y, 1f, "넷째 벽돌 꼭대기까지 화면 안");
+                Assert.That(v.y, Is.InRange(0.5f, 0.58f), "맨 아래 벽돌은 화면 높이의 50~58%");
+                //  받침대가 높아져 넷째·다섯째 벽돌은 위로 걸친다. 셋째까지는 보여야 한다.
+                var top = cam.WorldToViewportPoint(BrickWallLayout.TowerTopWorld(seat, n, 3));
+                Assert.Less(top.y, 1f, "셋째 벽돌 꼭대기까지 화면 안");
+                //  내 몸 머리(치비 약 1.4 m)가 맨 아래 벽돌 아래 모서리보다 화면에서 아래에 있다 — 글자를 안 가린다.
+                var head = cam.WorldToViewportPoint(BrickWallSeats.BodyPos(seat, n) + Vector3.up * BrickWallTests_ChibiHeadTop);
+                var brickBottom = cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(seat, n) + Vector3.down * (BrickWallLayout.BrickH * 0.5f));
+                Assert.Less(head.y, brickBottom.y, "머리가 벽돌 글자를 가리지 않는다");
+                var feet = cam.WorldToViewportPoint(BrickWallSeats.BodyPos(seat, n));
+                Assert.Greater(feet.y, -0.05f, "발이 화면 아래로 많이 잘리지 않는다");
+                //  양옆 선수(탑 둘레 옆자리)가 화면 안에 보인다.
+                int left = (seat + 1) % n, right = (seat + n - 1) % n;
+                foreach (int other in new[] { left, right })
+                {
+                    var o = cam.WorldToViewportPoint(BrickWallSeats.BodyPos(other, n));
+                    if (n == 4) Assert.That(o.x, Is.InRange(0f, 1f), "옆 선수 보임");
+                }
             }
             finally
             {

@@ -6,7 +6,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 내 자리 뒤 위(탑에서 바깥 4.9 m, 높이 3.6 m)에서 원 가운데 쪽 아래를 본다. 틀리게 쓸면 0.35초 흔들린다.
+    /// 내 자리 뒤 위(탑에서 바깥 5.4 m, 높이 3.8 m)에서 원 가운데 쪽 아래를 본다. 틀리게 쓸면 0.35초 흔들린다.
     /// 이 장면의 카메라 컨트롤러는 대상을 따라가지 않으므로(씬 설정) 이 클래스가 자리를 직접 정한다.
     /// </summary>
     public class BrickWallCameraRig : IStartable, IDisposable

@@ -16,9 +16,9 @@ namespace LOP
         private const float FlyDelay = 0.08f, FlyLife = 1.1f, Gravity = 9f;
         private const int DebrisCount = 10;
 
-        private static readonly Color PedestalColor = Hex("#3a3058");
-        private static readonly Color SideColor = Hex("#2b2440");
-        private static readonly Color EmptyFaceColor = Hex("#3d3359");
+        private static readonly Color PedestalColor = Hex("#4a3f6e");
+        private static readonly Color SideColor = Hex("#8274b8");
+        private static readonly Color EmptyFaceColor = Hex("#5b4f86");
         private static readonly Color BottomBackground = Hex("#16121f");
         private static readonly Color BottomBorder = Hex("#c9b8ff");
         private static readonly Color JunkSide = Hex("#4a3620");

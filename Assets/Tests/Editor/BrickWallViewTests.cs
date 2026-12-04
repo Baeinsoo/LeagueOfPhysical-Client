@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using LOP.TriGrab;
 using LOP.TriGrab.Brick;
 using NUnit.Framework;
 using UnityEngine;
@@ -160,6 +162,84 @@ namespace LOP.Tests
             p.LastOk = true;   // 칸이 안 줄었다 = 방해 벽돌 첫 방
             Assert.IsTrue(tracker.Detect(p, out var junkHit));
             Assert.IsFalse(junkHit.Broke);
+        }
+
+        [Test]
+        public void 조각은_두_번_깨져도_처음_만든_상자를_다시_쓴다()
+        {
+            var root = new GameObject("ShardRoot");
+            var mat = CardRushDraw.Opaque("t", Color.white);
+            try
+            {
+                var pool = new BrickWallShardPool(root.transform, mat);
+                var first = new List<Transform>();
+                for (int i = 0; i < 10; i++) first.Add(pool.Take(Vector3.zero, Color.red));
+                Assert.AreEqual(10, pool.Made);
+                foreach (var t in first) pool.Release(t);
+                Assert.AreEqual(10, pool.Free);
+                for (int i = 0; i < 10; i++)
+                {
+                    var t = pool.Take(Vector3.one, Color.blue);
+                    Assert.IsTrue(first.Contains(t), "숨겨 둔 것을 다시 쓴다");
+                    Assert.IsTrue(t.gameObject.activeSelf);
+                }
+                Assert.AreEqual(10, pool.Made, "새로 만들지 않는다");
+                Assert.AreEqual(0, pool.Free);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(mat);
+            }
+        }
+
+        private sealed class Store : IGameDataStore
+        {
+            public GameInfo gameInfo { get; set; }
+            public string userEntityId { get; set; } = "me";
+            public string formerEntityId { get; set; }
+            public void Clear() { }
+        }
+
+        private static int StarCount()
+        {
+            int n = 0;
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (t.name == "Star") n++;
+            }
+            return n;
+        }
+
+        [Test]
+        public void 나간_선수의_별은_같이_지워진다()
+        {
+            var state = new BrickWallClientState(new Store());
+            var two = new BrickMatch(42, 40);
+            two.AddPlayer("me");
+            two.AddPlayer("other");
+            two.Start(0);
+            state.Apply(BrickWallWire.ToWire(two, 1));
+            var view = new BrickWallHammerView(state, null, null, new ActorRegistry());
+            int before = StarCount();
+            try
+            {
+                view.Start();
+                view.Refresh();
+                Assert.AreEqual(before + 6, StarCount(), "선수 둘 × 별 셋");
+
+                var one = new BrickMatch(42, 40);
+                one.AddPlayer("me");
+                one.Start(0);
+                state.Apply(BrickWallWire.ToWire(one, 2));
+                view.Refresh();
+                Assert.AreEqual(before + 3, StarCount(), "나간 선수의 별 셋이 사라진다");
+            }
+            finally
+            {
+                view.Dispose();
+            }
+            Assert.AreEqual(before, StarCount(), "Dispose 뒤엔 하나도 안 남는다");
         }
     }
 }

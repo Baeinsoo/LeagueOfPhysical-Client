@@ -26,7 +26,6 @@ namespace LOP
             public Transform Model;
             public Vector3 ModelPos;
             public Quaternion ModelRot;
-            public GameObject ModelOwner;
         }
 
         private readonly BrickWallClientState state;
@@ -57,10 +56,11 @@ namespace LOP
             capMat = CardRushDraw.Opaque("BrickWall_HammerCap", Hex("#d9e0ee"));
             starMat = CardRushDraw.Opaque("BrickWall_Star", TriGrabPalette.Star);
             worldRoot = new GameObject("BrickWallHammers");
-            driver = KnockbackLateUpdateDriver.Create("BrickWallHammerDriver", Place);
+            driver = KnockbackLateUpdateDriver.Create("BrickWallHammerDriver", Refresh);
         }
 
-        private void Place()
+        /// <summary>한 프레임 그리기(LateUpdate가 부른다 — 시험에서도 직접 부른다).</summary>
+        public void Refresh()
         {
             if (state.Match == null) return;
             int n = state.Match.Players.Count;
@@ -110,7 +110,7 @@ namespace LOP
             foreach (var id in gone)
             {
                 RestoreBody(hammers[id]);
-                UnityEngine.Object.Destroy(hammers[id].Root);
+                Kill(hammers[id].Root);
                 hammers.Remove(id);
                 tracker.Forget(id);
             }
@@ -135,17 +135,15 @@ namespace LOP
         private void PoseBody(Hammer h, GameObject visual, bool stunned, float now, float since)
         {
             if (visual == null) return;
-            if (h.ModelOwner != visual)
+            if (h.Model == null || !h.Model.IsChildOf(visual.transform))
             {
                 RestoreBody(h);
+                //  치비 모델이 아직 안 붙었으면 다음 프레임에 다시 찾는다.
                 var model = visual.transform.Find(ChibiRig.ModelChildName);
-                h.ModelOwner = visual;
+                if (model == null) return;
                 h.Model = model;
-                if (model != null)
-                {
-                    h.ModelPos = model.localPosition;
-                    h.ModelRot = model.localRotation;
-                }
+                h.ModelPos = model.localPosition;
+                h.ModelRot = model.localRotation;
             }
             if (h.Model == null) return;
             float twist = h.Swung ? BrickWallHammerPose.Twist(since) : 0f;
@@ -180,11 +178,18 @@ namespace LOP
             var stars = new Transform[StarCount];
             for (int i = 0; i < StarCount; i++)
             {
-                var star = CardRushDraw.Box("Star", worldRoot.transform, Vector3.zero, Vector3.one * 0.14f, starMat);
+                var star = CardRushDraw.Box("Star", root.transform, Vector3.zero, Vector3.one * 0.14f, starMat);
                 star.SetActive(false);
                 stars[i] = star.transform;
             }
             return new Hammer { Root = root, Stars = stars };
+        }
+
+        //  재생 중이 아니면(시험) Destroy가 먹지 않아 바로 지운다.
+        private static void Kill(UnityEngine.Object o)
+        {
+            if (UnityEngine.Application.isPlaying) UnityEngine.Object.Destroy(o);
+            else UnityEngine.Object.DestroyImmediate(o);
         }
 
         private static Color Hex(string hex)
@@ -195,13 +200,13 @@ namespace LOP
 
         public void Dispose()
         {
-            if (driver != null) UnityEngine.Object.Destroy(driver.gameObject);
+            if (driver != null) Kill(driver.gameObject);
             foreach (var h in hammers.Values) RestoreBody(h);
             hammers.Clear();
-            if (worldRoot != null) UnityEngine.Object.Destroy(worldRoot);
+            if (worldRoot != null) Kill(worldRoot);
             foreach (var m in new[] { handleMat, headMat, capMat, starMat })
             {
-                if (m != null) UnityEngine.Object.Destroy(m);
+                if (m != null) Kill(m);
             }
         }
     }

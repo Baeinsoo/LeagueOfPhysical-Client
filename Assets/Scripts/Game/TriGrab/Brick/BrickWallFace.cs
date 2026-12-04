@@ -51,7 +51,13 @@ namespace LOP
             document.worldSpaceSize = PanelPixels;
             go.SetActive(true);
             var root = document.rootVisualElement;
-            return root?.Q<VisualElement>("face") == null ? null : new BrickWallFace(go, root);
+            if (root?.Q<VisualElement>("face") == null)
+            {
+                if (UnityEngine.Application.isPlaying) Object.Destroy(go);
+                else Object.DestroyImmediate(go);
+                return null;
+            }
+            return new BrickWallFace(go, root);
         }
 
         /// <summary><paramref name="picture"/>가 null이면 글자만(방해 벽돌이 아니다).</summary>

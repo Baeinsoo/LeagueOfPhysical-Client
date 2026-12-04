@@ -42,7 +42,7 @@ namespace LOP
             camera.transform.SetPositionAndRotation(position, rotation);
         }
 
-        /// <summary>내 맨 아래 벽돌 앞면이 지금 화면 어디인가(픽셀, 왼쪽 아래 원점). 상태·카메라가 없으면 false. 보기 판 자리 잡기용.</summary>
+        /// <summary>내 맨 아래 벽돌 앞면이 지금 화면 어디인가. 카메라 화면 픽셀(원점 왼쪽 아래) — UI Toolkit 패널 좌표(원점 왼쪽 위)가 아니다. 상태·카메라가 없으면 false. 보기 판 자리 잡기용.</summary>
         public bool TryMyBottomBrickScreen(out Vector2 screenPixels)
         {
             screenPixels = default;

@@ -199,10 +199,57 @@ namespace LOP
             into.Clear();
             if (state?.Match == null) return;
             string me = state.MyEntityId;
-            foreach (var p in state.Match.Players)
+            var all = state.Match.Players;
+            for (int i = 0; i < all.Count; i++)
             {
+                var p = all[i];
                 into.Add(p.EntityId == me && state.Me != null ? state.Me : p);
             }
+        }
+    }
+}
+
+namespace LOP
+{
+    /// <summary>깨진 벽돌 조각 상자 풀. 상자·재질은 하나를 같이 쓰고 색만 몸마다 바꾼다.</summary>
+    public sealed class BrickWallShardPool
+    {
+        private readonly Transform parent;
+        private readonly Material material;
+        private readonly Stack<Transform> free = new Stack<Transform>();
+        private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+
+        public BrickWallShardPool(Transform parent, Material material)
+        {
+            this.parent = parent;
+            this.material = material;
+        }
+
+        public int Made { get; private set; }
+        public int Free => free.Count;
+
+        public Transform Take(Vector3 at, Color color)
+        {
+            Transform t;
+            if (free.Count > 0)
+            {
+                t = free.Pop();
+                t.gameObject.SetActive(true);
+            }
+            else
+            {
+                t = CardRushDraw.Box("Debris", parent, Vector3.zero, Vector3.one * 0.08f, material).transform;
+                Made++;
+            }
+            t.position = at;
+            CardRushDraw.Tint(t.GetComponent<Renderer>(), block, color, 1f);
+            return t;
+        }
+
+        public void Release(Transform t)
+        {
+            t.gameObject.SetActive(false);
+            free.Push(t);
         }
     }
 }

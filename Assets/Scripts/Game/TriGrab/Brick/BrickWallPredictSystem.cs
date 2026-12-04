@@ -24,6 +24,10 @@ namespace LOP
 
         public void Tick(long tick, float deltaTime)
         {
+            if (state.ShouldWarnNoState(tick))
+            {
+                UnityEngine.Debug.LogError("[BrickWall] 출발한 지 5초가 지나도록 BrickWallStateToC를 못 받았다 — 서버 맵이 24(벽 허물기)가 아닌 듯하다(서버 ConfigureRoomComponent 픽스처의 mapId·gameModeId 확인)");
+            }
             if (playerContext.entityId == null) return;
             var entity = entityRegistry.Get(playerContext.entityId);
             var command = entity?.Get<InputBuffer>()?.Current;

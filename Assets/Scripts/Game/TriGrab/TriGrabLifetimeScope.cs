@@ -109,7 +109,9 @@ namespace LOP
 
         private void ConfigureBrickWall(IContainerBuilder builder)
         {
-            builder.Register<BrickWallClientState>(Lifetime.Singleton);
+            //  판이 열리는 때는 서버 Live 상태가 아니라 월드의 출발 틱으로 안다(왕복 시간만큼 먼저 안다).
+            builder.Register(c => new BrickWallClientState(c.Resolve<IGameDataStore>(),
+                () => c.Resolve<GameFramework.World.IWorld>().GameplayStartTick), Lifetime.Singleton);
             builder.Register(c =>
             {
                 var input = c.Resolve<PlayerInputManager>();

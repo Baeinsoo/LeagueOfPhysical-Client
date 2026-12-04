@@ -108,6 +108,14 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 글자_패널은_앞면_판_겉면보다_앞에_있다()
+        {
+            //  안쪽이면 판에 가려 글자가 안 보인다(12-04 판: 테두리만 보이고 글자가 빠졌다).
+            float frontOuter = BrickWallLayout.FrontZ + BrickWallLayout.FrontThickness * 0.5f;
+            Assert.That(BrickWallLayout.FaceZ, Is.GreaterThan(frontOuter + 0.003f));
+        }
+
+        [Test]
         public void 흔들림은_0_35초에_걸쳐_사라진다()
         {
             Assert.AreEqual(1f, BrickWallCameraPose.Shake(0f), 1e-5f);

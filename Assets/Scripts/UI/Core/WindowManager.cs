@@ -49,6 +49,29 @@ namespace LOP.UI
             }
         }
 
+        /// <summary>떨어진 밴드를 원래 순서(z-order)로 뿌리에 다시 붙인다. 밴드 안에 열린 창은 그대로 따라온다.</summary>
+        public static void AttachBands(VisualElement root, IReadOnlyList<VisualElement> bandsInOrder)
+        {
+            root.style.flexGrow = 1;
+            for (int i = 0; i < bandsInOrder.Count; i++)
+            {
+                var band = bandsInOrder[i];
+                if (band.parent == root) continue;
+                root.Insert(System.Math.Min(i, root.childCount), band);
+            }
+        }
+
+        // 에디터 재생 중 UI 에셋이 다시 들어오면(동적 폰트에 새 글자가 붙어 TextCore가 폰트 에셋을 다시 가져오면
+        // 그 폰트를 쓰는 USS까지 함께) UIDocument가 화면을 새로 지으며 코드로 붙인 밴드를 떼어 낸다. 이때 같은
+        // GameObject의 컴포넌트를 껐다 켜 주므로 여기서 다시 붙인다 — 안 그러면 그 뒤에 연 창(결과판)이 안 보인다.
+        private void OnEnable()
+        {
+            if (_bands.Count == 0) return;
+            var ordered = new List<VisualElement>();
+            foreach (UILayer layer in Enum.GetValues(typeof(UILayer))) ordered.Add(_bands[layer]);
+            AttachBands(document.rootVisualElement, ordered);
+        }
+
         public T Open<T>() where T : UIView
         {
             // 자식 스코프가 기여한 팩토리가 있으면 그걸로(= 자식 resolver) 생성, 없으면 자기(root) resolver.

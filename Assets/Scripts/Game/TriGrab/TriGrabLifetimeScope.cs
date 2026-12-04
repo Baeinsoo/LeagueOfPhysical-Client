@@ -112,8 +112,9 @@ namespace LOP
                 container.Resolve<GameFramework.Runner.IRunner>()
                     .RegisterSystem<LOP.Event.LOPRunner.Update.End>(container.Resolve<BrickWallPredictSystem>()));
 
-            //  Task 6 (3D 그림): 여기에 BrickWallTowersView·BrickWallHammerView·BrickWallCameraRig를
-            //    builder.RegisterEntryPoint<...>().AsSelf() 로 등록한다.
+            builder.RegisterEntryPoint<BrickWallTowersView>().AsSelf();
+            builder.RegisterEntryPoint<BrickWallHammerView>().AsSelf();
+            builder.RegisterEntryPoint<BrickWallCameraRig>().AsSelf();
             //  Task 7 (HUD): BrickWallHudCoordinator는 RegisterEntryPoint, BrickWallHudViewModel/View는 Transient로 등록하고
             //    RegisterViewFactories의 brick 분기에 View 팩토리를 더한다. 쓸기는 container의 BrickWallSwipeInput.Swipe(dir).
         }

@@ -97,6 +97,17 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void LastCycle_ThatWouldCloseAfterMatchEnd_DoorStaysShut_SignSaysComingSoon()
+        {
+            // 1호기 주기 7(4200~4600)은 판이 끝난 뒤에 닫히므로 열리지 않는다 — 문도 표시판도 "열림"을 보이지 않는다.
+            Assert.AreEqual(0f, ElevatorHallView.DoorOpenness(0, 4250, 0), 1e-4f);
+            Assert.AreEqual(1f, ElevatorHallView.DoorOpenness(1, 4100, 0), 1e-4f, "2호기 마지막 열림(3900~4300)은 그대로");
+            var look = ElevatorHallView.Decide(0, Car(5, 0), 10, true, 0, 4250);
+            Assert.AreEqual("곧 도착", look.Main);
+            Assert.IsNull(look.Countdown);
+        }
+
+        [Test]
         public void DoorOpenness_NeverShowsOpenWhileColliderCloses()
         {
             // 열린 그림은 콜라이더가 닫혀 있는 틱(운행 구간)에는 절대 나오면 안 된다.

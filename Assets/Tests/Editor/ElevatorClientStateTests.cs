@@ -38,9 +38,12 @@ namespace LOP.Tests
             int changes = 0;
             using var sub = state.Changed.Subscribe(_ => changes++);
             Assert.IsTrue(state.Apply(Msg(5, 100)));
-            Assert.IsFalse(state.Apply(Msg(5, 999)), "재전송");
-            Assert.IsFalse(state.Apply(Msg(3, 999)), "낡은 판본");
-            Assert.AreEqual(100, state.ServerTick);
+            var before = state.State;
+            Assert.IsFalse(state.Apply(Msg(5, 999)), "재전송은 상태를 다시 쓰지 않는다");
+            Assert.AreSame(before, state.State);
+            Assert.AreEqual(999, state.ServerTick, "재전송이어도 서버 틱은 신선하게 갱신한다");
+            Assert.IsFalse(state.Apply(Msg(3, 1500)), "낡은 판본");
+            Assert.AreEqual(999, state.ServerTick, "낡은 판본은 틱도 무시");
             Assert.AreEqual(1, changes);
         }
 

@@ -4,7 +4,7 @@ namespace LOP
 {
     /// <summary>
     /// 서버가 보낸 엘리베이터 판 상태(클라). 클라는 판정하지 않고 읽기만 한다.
-    /// 같은 상태가 25틱마다 다시 오므로 판본이 오르지 않은 것은 버린다.
+    /// 같은 상태가 25틱마다 다시 오므로 판본이 오르지 않은 것은 상태를 다시 쓰지 않고 서버 틱만 갱신한다.
     /// </summary>
     public sealed class ElevatorClientState
     {
@@ -17,13 +17,19 @@ namespace LOP
         }
 
         public LOP.Elevator.ElevatorMatchState State { get; private set; }
-        /// <summary>마지막으로 상태가 바뀐 메시지가 실려 온 서버 틱(재전송은 무시하므로 "지금"이 아니다).</summary>
+        /// <summary>가장 최근에 받은 메시지(재전송 포함)에 실려 온 서버 틱.</summary>
         public long ServerTick { get; private set; }
         public Observable<Unit> Changed => changed;
 
         public bool Apply(ElevatorStateToC message)
         {
-            if (message == null || message.Version <= State.Version) return false;
+            if (message == null || message.Version < State.Version) return false;
+            if (message.Version == State.Version)
+            {
+                // 같은 판본의 재전송: 상태는 그대로, 서버 시간만 최신으로(HUD·예측이 낡은 시각을 쓰지 않게).
+                if (message.Tick > ServerTick) ServerTick = message.Tick;
+                return false;
+            }
             State = LOP.Elevator.ElevatorWire.FromWire(message);
             ServerTick = message.Tick;
             changed.OnNext(Unit.Default);

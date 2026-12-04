@@ -114,8 +114,9 @@ namespace LOP
         private void Place()
         {
             if (root == null) return;
-            TrackMe();
+            //  Observe가 먼저 — 닫힘 사건이 "닫히기 전 내가 칸에 있었나"를 읽은 뒤에야 지금 자리로 덮어쓴다.
             Observe(state.State);
+            TrackMe();
             FlushPending();
             float now = Time.unscaledTime;
             foreach (var pop in pops)

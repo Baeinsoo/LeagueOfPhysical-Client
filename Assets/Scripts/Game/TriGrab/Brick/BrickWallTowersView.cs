@@ -66,6 +66,7 @@ namespace LOP
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private Material pedestalMat, sideMat, faceMat, junkSideMat, junkFaceMat, debrisMat;
         private GameObject worldRoot;
+        private BrickWallShardPool shards;
         private KnockbackLateUpdateDriver driver;
         private uint noise = 1234567u;
 
@@ -75,6 +76,9 @@ namespace LOP
         }
 
         /// <summary>선수 탑 꼭대기 위 월드 자리(이름표용). 아직 상태를 못 받았으면 false.</summary>
+        /// <summary>만들어 둔 조각 상자 수(시험용).</summary>
+        public int ShardsMade => shards?.Made ?? 0;
+
         public bool TryTowerTop(string entityId, out Vector3 world)
         {
             world = default;
@@ -94,10 +98,12 @@ namespace LOP
             junkFaceMat = CardRushDraw.Opaque("BrickWall_JunkFace", JunkBackground);
             debrisMat = CardRushDraw.Opaque("BrickWall_Debris", Color.white);
             worldRoot = new GameObject("BrickWallTowers");
-            driver = KnockbackLateUpdateDriver.Create("BrickWallTowersDriver", Place);
+            shards = new BrickWallShardPool(worldRoot.transform, debrisMat);
+            driver = KnockbackLateUpdateDriver.Create("BrickWallTowersDriver", Refresh);
         }
 
-        private void Place()
+        /// <summary>한 프레임 그리기(LateUpdate가 부른다 — 시험에서도 직접 부른다).</summary>
+        public void Refresh()
         {
             float now = Time.time, dt = Time.deltaTime;
             StepFlyers(dt);
@@ -187,12 +193,11 @@ namespace LOP
             var color = swing.BrokenJunk ? JunkDebris : TriGrabPalette.Ink(swing.BrokenInk);
             for (int i = 0; i < DebrisCount; i++)
             {
-                var cube = CardRushDraw.Box("Debris", worldRoot.transform, hit, Vector3.one * 0.08f, debrisMat);
-                CardRushDraw.Tint(cube.GetComponent<Renderer>(), block, color, 1f);
+                var cube = shards.Take(hit, color);
                 float r = (Noise() + 1f) * 0.5f;
                 pieces.Add(new Piece
                 {
-                    T = cube.transform,
+                    T = cube,
                     Velocity = frame.TransformDirection(new Vector3(BrickWallLayout.LateralX(side * (0.5f + r * 2f)), (up ? 1f : -0.25f) + (Noise() + 1f) * 0.75f, (Noise() + 0.2f) * 0.75f)),
                     Delay = FlyDelay, Life = 0.25f + (Noise() + 1f) * 0.2f,
                 });
@@ -229,7 +234,7 @@ namespace LOP
                 q.T.position += q.Velocity * dt;
                 if (q.Age > q.Life)
                 {
-                    UnityEngine.Object.Destroy(q.T.gameObject);
+                    shards.Release(q.T);
                     pieces.RemoveAt(i);
                 }
             }

@@ -1,0 +1,77 @@
+using Cysharp.Threading.Tasks;
+using GameFramework;
+using LOP.Event.Entity;
+using LOP.UI;
+using MessagePipe;
+using System;
+using System.Threading;
+using UnityEngine;
+
+namespace LOP
+{
+    /// <summary>
+    /// 내 몸이 생기면 벽 허물기 HUD·카운트다운·디버그 HUD를 연다. HUD의 [나가기]는 확인을 받고 서버가 로비 위치를
+    /// 비운 뒤 로비로 간다(원판 <see cref="TriGrabHudCoordinator"/>와 같은 흐름).
+    /// </summary>
+    public class BrickWallHudCoordinator : MessageHandlerBase
+    {
+        private static readonly TimeSpan LeaveReplyTimeout = TimeSpan.FromSeconds(3);
+
+        private readonly IGameDataStore gameDataStore;
+        private readonly IWindowManager windowManager;
+        private readonly ISubscriber<EntityCreated> entityCreatedSubscriber;
+        private readonly AppStateMachine appStateMachine;
+        private readonly MatchLeaveRequester leaveRequester;
+        private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
+        private bool opened;
+        private bool leaving;
+
+        public BrickWallHudCoordinator(IGameDataStore gameDataStore, IWindowManager windowManager,
+            ISubscriber<EntityCreated> entityCreatedSubscriber, AppStateMachine appStateMachine,
+            MatchLeaveRequester leaveRequester)
+        {
+            this.gameDataStore = gameDataStore;
+            this.windowManager = windowManager;
+            this.entityCreatedSubscriber = entityCreatedSubscriber;
+            this.appStateMachine = appStateMachine;
+            this.leaveRequester = leaveRequester;
+        }
+
+        protected override void Subscribe() => Track(entityCreatedSubscriber.Subscribe(OnEntityCreated));
+
+        public override void Dispose()
+        {
+            lifetime.Cancel();
+            base.Dispose();
+        }
+
+        private void OnEntityCreated(EntityCreated entityCreated)
+        {
+            if (opened || entityCreated.entityId != gameDataStore.userEntityId) return;
+            var hud = windowManager.Open<BrickWallHudView>();
+            hud?.SetLeaveCallback(() => AskAndLeaveAsync().Forget());
+            windowManager.Open<DebugHudView>();
+            windowManager.Open<RaceStartView>();
+            opened = true;
+        }
+
+        private async UniTaskVoid AskAndLeaveAsync()
+        {
+            if (leaving) return;
+            leaving = true;
+            bool leave = await windowManager.OpenModalAsync<LeaveMatchConfirmView, bool>();
+            if (leave == false)
+            {
+                leaving = false;
+                return;
+            }
+            bool released = await leaveRequester.RequestAsync(LeaveReplyTimeout, lifetime.Token);
+            if (lifetime.IsCancellationRequested) return;
+            if (released == false)
+            {
+                Debug.LogWarning("[LeaveMatch] 서버가 로비 위치를 비우지 못했다(거절·시간 초과) — 그래도 나간다.");
+            }
+            appStateMachine.Fire(AppEvent.MatchLeft);
+        }
+    }
+}

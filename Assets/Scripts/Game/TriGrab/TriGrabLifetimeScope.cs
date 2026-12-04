@@ -124,8 +124,9 @@ namespace LOP
             builder.RegisterEntryPoint<BrickWallTowersView>().AsSelf();
             builder.RegisterEntryPoint<BrickWallHammerView>().AsSelf();
             builder.RegisterEntryPoint<BrickWallCameraRig>().AsSelf();
-            //  Task 7 (HUD): BrickWallHudCoordinator는 RegisterEntryPoint, BrickWallHudViewModel/View는 Transient로 등록하고
-            //    RegisterViewFactories의 brick 분기에 View 팩토리를 더한다. 쓸기는 container의 BrickWallSwipeInput.Swipe(dir).
+            builder.RegisterEntryPoint<BrickWallHudCoordinator>();
+            builder.Register<BrickWallHudViewModel>(Lifetime.Transient);
+            builder.Register<BrickWallHudView>(Lifetime.Transient);
         }
 
         private void ConfigureRing(IContainerBuilder builder)
@@ -157,6 +158,10 @@ namespace LOP
             {
                 sink.Add(windowManager.RegisterViewFactory<TriGrabPadView>(() => container.Resolve<TriGrabPadView>()));
                 sink.Add(windowManager.RegisterViewFactory<TriGrabHudView>(() => container.Resolve<TriGrabHudView>()));
+            }
+            else
+            {
+                sink.Add(windowManager.RegisterViewFactory<BrickWallHudView>(() => container.Resolve<BrickWallHudView>()));
             }
             sink.Add(windowManager.RegisterViewFactory<RaceStartView>(() => container.Resolve<RaceStartView>()));
             sink.Add(windowManager.RegisterViewFactory<LeaveMatchConfirmView>(() => container.Resolve<LeaveMatchConfirmView>()));

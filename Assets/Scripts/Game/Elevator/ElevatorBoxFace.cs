@@ -67,6 +67,10 @@ namespace LOP
             }
         }
 
+        public string FloorText => floor.text;
+        public string KgText => kg.text;
+        public bool Visible => shown;
+
         public void Hide() => SetShown(false);
 
         private void SetShown(bool on)

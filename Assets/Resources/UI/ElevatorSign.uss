@@ -12,7 +12,8 @@
     border-width: 0;
 }
 .elevator-sign-main {
-    font-size: 54px;
+    font-size: 46px;
+    white-space: nowrap;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
     -unity-text-align: middle-center;
     -unity-text-outline-width: 3px;
@@ -21,7 +22,8 @@
     padding: 0; margin: 0;
 }
 .elevator-sign-sub {
-    font-size: 34px;
+    font-size: 30px;
+    white-space: nowrap;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
     -unity-text-align: middle-center;
     -unity-text-outline-width: 2px;

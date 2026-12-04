@@ -121,9 +121,9 @@ namespace LOP.Tests
                 Assert.IsTrue(view.Built);
                 var root = GameObject.Find("ElevatorHall");
                 Assert.IsNotNull(root);
-                Assert.IsNotNull(root.transform.Find("DoorA0"));
-                Assert.IsNotNull(root.transform.Find("DoorB1"));
-                Assert.IsNotNull(root.transform.Find("CarBack1"));
+                Assert.IsNotNull(root.transform.Find("Car0/DoorA0"));
+                Assert.IsNotNull(root.transform.Find("Car1/DoorB1"));
+                Assert.IsNotNull(root.transform.Find("Car1/CarBack1"));
                 Assert.GreaterOrEqual(root.GetComponentsInChildren<Renderer>().Length, 30);
                 Assert.AreEqual(0, root.GetComponentsInChildren<Collider>().Length, "그림은 PhysX에 끼지 않는다");
             }

@@ -5,14 +5,14 @@ namespace LOP
 {
     /// <summary>
     /// 월드 공간 글 패널(이름표와 같은 방식이라 한글이 그대로 나온다). 칸 표시판과 떠오르는 글("삐—", "+N")이 함께 쓴다.
-    /// 패널 설정이 1 m = 100 px라 480×130 px = 4.8×1.3 m(배율 1).
+    /// 패널 설정이 1 m = 100 px라 640×110 px = 6.4×1.1 m(배율 1).
     /// </summary>
     public sealed class ElevatorSignFace
     {
         private const string PanelSettingsResource = "UI/WorldSpaceNameplatePanelSettings";
         private const string UxmlResource = "UI/ElevatorSign";
-        public static readonly Vector2 PanelPixels = new Vector2(480f, 130f);
-        public const float PanelMeters = 4.8f;
+        public static readonly Vector2 PanelPixels = new Vector2(640f, 110f);
+        public const float PanelMeters = 6.4f;
 
         public static readonly Color NormalColor = new Color(0.486f, 0.988f, 0.604f);
         public static readonly Color WarnColor = new Color(1f, 0.831f, 0.231f);

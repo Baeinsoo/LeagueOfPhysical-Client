@@ -6,25 +6,29 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 엔티티 id로 그려진 몸의 트랜스폼을 찾는다. 몸은 늦게 생길 수 있어 못 찾은 id는 0.25초마다 다시 훑는다(프레임마다 훑지 않는다).
+    /// 엔티티 id로 그려진 몸의 트랜스폼을 찾는다(짐 그림과 연출이 하나를 같이 쓴다).
+    /// 몸은 늦게 생길 수 있어 못 찾으면 훑는 간격을 0.25초에서 2초까지 늘려 가며 다시 훑는다 — 없는 id를 위해 계속 훑지 않는다.
     /// </summary>
-    public sealed class ElevatorBodyLookup
+    public class ElevatorBodyLookup
     {
-        private const float RescanSeconds = 0.25f;
+        private const float MinBackoff = 0.25f, MaxBackoff = 2f;
         private readonly Dictionary<string, Transform> found = new Dictionary<string, Transform>();
         private float nextScan;
+        private float backoff = MinBackoff;
 
-        public Transform Find(string entityId)
+        public virtual Transform Find(string entityId)
         {
             if (string.IsNullOrEmpty(entityId)) return null;
             if (found.TryGetValue(entityId, out var t) && t != null) return t;
             if (Time.unscaledTime < nextScan) return null;
-            nextScan = Time.unscaledTime + RescanSeconds;
             foreach (var view in UnityEngine.Object.FindObjectsByType<LOPEntityView>(FindObjectsSortMode.None))
             {
                 found[view.entityId] = view.visualGameObject != null ? view.visualGameObject.transform : view.transform;
             }
-            return found.TryGetValue(entityId, out t) && t != null ? t : null;
+            bool ok = found.TryGetValue(entityId, out t) && t != null;
+            backoff = ok ? MinBackoff : Mathf.Min(MaxBackoff, backoff * 2f);
+            nextScan = Time.unscaledTime + backoff;
+            return ok ? t : null;
         }
     }
 
@@ -48,16 +52,27 @@ namespace LOP
         public static float BoxSize(int kg) => 0.45f + 0.07f * kg;
 
         private readonly ElevatorClientState state;
-        private readonly ElevatorBodyLookup bodies = new ElevatorBodyLookup();
+        private readonly ElevatorBodyLookup bodies;
         private TriGrabPool<BoxArt> pool;
         private GameObject root;
         private Material material;
         private KnockbackLateUpdateDriver driver;
 
-        public ElevatorBoxView(ElevatorClientState state)
+        public ElevatorBoxView(ElevatorClientState state, ElevatorBodyLookup bodies)
         {
             this.state = state;
+            this.bodies = bodies;
         }
+
+        /// <summary>시험용 — 지금 쓰이는 라벨들과 지금까지 만든 상자 수.</summary>
+        public IEnumerable<ElevatorBoxFace> ActiveFaces()
+        {
+            if (pool == null) yield break;
+            foreach (var art in pool.All) if (art.Face != null) yield return art.Face;
+        }
+
+        public int MadeBoxes => pool?.Made ?? 0;
+
 
         public void Tick()
         {
@@ -76,19 +91,20 @@ namespace LOP
             return new BoxArt { Root = go, Cube = cube.GetComponent<Renderer>(), Face = ElevatorBoxFace.Create("Label", go.transform) };
         }
 
+        // 루트를 끄지 않는다 — UIDocument가 달린 자식을 껐다 켜면 화면 트리가 새로 지어져 잡아 둔 라벨이 끊긴다.
         private static void Hide(BoxArt art)
         {
-            if (art.Root != null) art.Root.SetActive(false);
+            if (art.Cube != null) art.Cube.enabled = false;
             art.Face?.Hide();
         }
 
-        private void Place()
+        public void Place()
         {
             if (root == null) return;
             foreach (var box in state.State.Boxes)
             {
                 var art = pool.Get(box.Id, out _);
-                if (!art.Root.activeSelf) art.Root.SetActive(true);
+                if (!art.Cube.enabled) art.Cube.enabled = true;
                 float size = BoxSize(box.Weight);
                 var center = new Vector3(box.Pos.X, size * 0.5f, box.Pos.Y);
                 if (box.Held)

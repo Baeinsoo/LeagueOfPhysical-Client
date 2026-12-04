@@ -8,15 +8,19 @@ namespace LOP
 {
     /// <summary>
     /// 연출. 칸의 닫힌 틱(LastCloseTick)이나 사람의 득점 틱(LastGainTick)이 바뀌면 한 번씩 터뜨린다.
-    /// 정원 초과면 "삐— 정원 초과!"와 카메라 흔들림·삑 소리, 득점이면 머리 위 "+N", 틀린 층 짐을 들고 탄 사람은 "N층 짐인데…".
-    /// 글은 미리 만든 몇 개를 돌려 쓴다(사건마다 새로 만들지 않는다). 첫 상태는 바탕으로만 삼아 접속 직후 옛 사건을 되풀이하지 않는다.
+    /// 정원 초과면 칸 위 "삐— 정원 초과!"와 그 칸 흔들림·삑 소리, 그 칸에 내가 타고 있었으면 내 화면도 작게 흔든다.
+    /// 득점이면 득점한 사람 머리 위 "+N", 틀린 층 짐을 들고 탄 사람은 "N층 짐인데…".
+    /// 글은 미리 만든 몇 개를 돌려 쓴다. 첫 상태는 바탕으로만 삼아 접속 직후 옛 사건을 되풀이하지 않는다.
+    /// 몸을 아직 못 찾은 사람의 글은 잠깐(1.5초) 두었다가 찾으면 띄운다.
     /// </summary>
     public sealed class ElevatorFxView : ITickable, IDisposable
     {
         public const int PopCount = 8;
         public const float PopSeconds = 1.4f;
         public const float ShakeSeconds = 0.4f;
-        public const float ShakeAmplitude = 0.25f;
+        /// <summary>내가 튕겨 나갈 때 카메라 흔들림(m) — 작게.</summary>
+        public const float MyShakeAmplitude = 0.1f;
+        private const float PendingSeconds = 1.5f;
         private static readonly Color GainColor = new Color(1f, 0.86f, 0.3f);
         private static readonly Color MissColor = new Color(0.72f, 0.74f, 0.78f);
 
@@ -31,25 +35,55 @@ namespace LOP
             public float Scale;
         }
 
+        private struct Pending
+        {
+            public string EntityId;
+            public string Text;
+            public Color Color;
+            public float Scale;
+            public float Expire;
+        }
+
         private readonly ElevatorClientState state;
         private readonly ElevatorCameraFit cameraFit;
-        private readonly ElevatorBodyLookup bodies = new ElevatorBodyLookup();
+        private readonly ElevatorHallView hall;
+        private readonly ElevatorBodyLookup bodies;
+        private readonly IPlayerContext playerContext;
         private readonly Pop[] pops = new Pop[PopCount];
+        private readonly List<Pending> pending = new List<Pending>();
         private readonly long[] lastClose = { long.MinValue, long.MinValue };
+        private readonly bool[] myWasInCar = new bool[2];
         private readonly Dictionary<string, long> lastGain = new Dictionary<string, long>();
         private int seenVersion = -2;
         private bool baselined;
         private float shakeStart = -10f;
+        private float shakeAmplitude;
         private int nextPop;
         private GameObject root;
         private AudioSource audio;
         private AudioClip beep, ding;
         private KnockbackLateUpdateDriver driver;
 
-        public ElevatorFxView(ElevatorClientState state, ElevatorCameraFit cameraFit)
+        public ElevatorFxView(ElevatorClientState state, ElevatorCameraFit cameraFit, ElevatorHallView hall,
+                              ElevatorBodyLookup bodies, IPlayerContext playerContext)
         {
             this.state = state;
             this.cameraFit = cameraFit;
+            this.hall = hall;
+            this.bodies = bodies;
+            this.playerContext = playerContext;
+            for (int i = 0; i < pops.Length; i++) pops[i] = new Pop();
+        }
+
+        /// <summary>내 카메라 흔들림 크기(0이면 안 흔든다). 시험용으로 읽는다.</summary>
+        public float MyShake => shakeAmplitude;
+
+        public List<string> ActivePopTexts()
+        {
+            var list = new List<string>();
+            foreach (var p in pops) if (p.Active) list.Add(p.Text);
+            foreach (var p in pending) list.Add(p.Text);
+            return list;
         }
 
         public void Tick()
@@ -60,8 +94,6 @@ namespace LOP
                 audio = root.AddComponent<AudioSource>();
                 audio.playOnAwake = false;
                 audio.spatialBlend = 0f;
-                for (int i = 0; i < pops.Length; i++)
-                    pops[i] = new Pop { Face = ElevatorSignFace.Create("Pop" + i, root.transform, true) };
                 driver = KnockbackLateUpdateDriver.Create("ElevatorFxDriver", Place);
             }
             ApplyShake();
@@ -70,19 +102,21 @@ namespace LOP
         private void ApplyShake()
         {
             float age = Time.unscaledTime - shakeStart;
-            if (age >= ShakeSeconds)
+            if (age >= ShakeSeconds || shakeAmplitude <= 0f)
             {
                 if (cameraFit.Shake != Vector3.zero) cameraFit.Shake = Vector3.zero;
                 return;
             }
             float k = 1f - age / ShakeSeconds;
-            cameraFit.Shake = new Vector3(Mathf.Sin(age * 70f), Mathf.Cos(age * 83f) * 0.6f, 0f) * (ShakeAmplitude * k);
+            cameraFit.Shake = new Vector3(Mathf.Sin(age * 70f), Mathf.Cos(age * 83f) * 0.6f, 0f) * (shakeAmplitude * k);
         }
 
         private void Place()
         {
             if (root == null) return;
-            Detect();
+            TrackMe();
+            Observe(state.State);
+            FlushPending();
             float now = Time.unscaledTime;
             foreach (var pop in pops)
             {
@@ -94,14 +128,28 @@ namespace LOP
                     pop.Face?.Hide();
                     continue;
                 }
+                if (pop.Face == null) pop.Face = ElevatorSignFace.Create("Pop", root.transform, true);
                 float k = age / PopSeconds;
                 pop.Face?.ShowPop(pop.At + Vector3.up * (age * 0.9f), ElevatorCameraFit.View, pop.Scale, pop.Text, pop.Color, 1f - k * k);
             }
         }
 
-        private void Detect()
+        // 칸이 닫히는 순간엔 이미 튕겨 나갔을 수 있어, 닫히기 전 프레임에 내가 어느 칸에 있었는지를 늘 기억해 둔다.
+        private void TrackMe()
         {
-            var s = state.State;
+            var body = bodies.Find(playerContext.entityId);
+            if (body == null) return;
+            NoteMyPosition(new System.Numerics.Vector2(body.position.x, body.position.z));
+        }
+
+        public void NoteMyPosition(System.Numerics.Vector2 pos)
+        {
+            for (int i = 0; i < myWasInCar.Length; i++) myWasInCar[i] = E.ElevatorLayout.InCar(i, pos);
+        }
+
+        /// <summary>새 상태를 보고 바뀐 사건만 터뜨린다(판본이 오를 때만 본다).</summary>
+        public void Observe(E.ElevatorMatchState s)
+        {
             if (s.Version < 0 || s.Version == seenVersion) return;
             seenVersion = s.Version;
 
@@ -123,14 +171,11 @@ namespace LOP
 
             foreach (var p in s.Players.Values)
             {
-                lastGain.TryGetValue(p.EntityId, out long seen);
-                if (!lastGain.ContainsKey(p.EntityId)) seen = long.MinValue;
+                long seen = lastGain.TryGetValue(p.EntityId, out long v) ? v : long.MinValue;
                 if (p.LastGainTick == seen) continue;
                 lastGain[p.EntityId] = p.LastGainTick;
                 if (p.LastGain <= 0) continue;
-                var body = bodies.Find(p.EntityId);
-                if (body == null) continue;
-                Spawn(body.position + Vector3.up * (ElevatorBoxView.CarryHeight + 0.9f), "+" + p.LastGain, GainColor, 0.8f);
+                SpawnAbove(p.EntityId, "+" + p.LastGain, GainColor, 0.9f);
                 Tone(ding ??= ElevatorTones.Ding());
             }
         }
@@ -140,8 +185,13 @@ namespace LOP
             var rect = E.ElevatorLayout.Car(index);
             if (car.LastResult == E.ElevatorCloseResult.Overload)
             {
-                Spawn(new Vector3(rect.CenterX, 1.8f, 5.2f), "삐— 정원 초과!", ElevatorSignFace.OverColor, 1f);
-                shakeStart = Time.unscaledTime;
+                Spawn(new Vector3(rect.CenterX, 1.8f, 5.2f), "삐— 정원 초과!", ElevatorSignFace.OverColor, 1.2f);
+                hall.ShakeCar(index, Time.unscaledTime);
+                if (myWasInCar[index])
+                {
+                    shakeStart = Time.unscaledTime;
+                    shakeAmplitude = MyShakeAmplitude;
+                }
                 Tone(beep ??= ElevatorTones.Beep());
                 return;
             }
@@ -155,7 +205,27 @@ namespace LOP
                 if (body == null) continue;
                 var pos = new System.Numerics.Vector2(body.position.x, body.position.z);
                 if (!E.ElevatorLayout.InCar(index, pos)) continue;
-                Spawn(body.position + Vector3.up * (ElevatorBoxView.CarryHeight + 0.9f), box.Floor + "층 짐인데…", MissColor, 0.7f);
+                Spawn(Above(body), box.Floor + "층 짐인데…", MissColor, 0.85f);
+            }
+        }
+
+        private static Vector3 Above(Transform body) => body.position + Vector3.up * (ElevatorBoxView.CarryHeight + 0.9f);
+
+        private void SpawnAbove(string entityId, string text, Color color, float scale)
+        {
+            var body = bodies.Find(entityId);
+            if (body != null) { Spawn(Above(body), text, color, scale); return; }
+            pending.Add(new Pending { EntityId = entityId, Text = text, Color = color, Scale = scale, Expire = Time.unscaledTime + PendingSeconds });
+        }
+
+        private void FlushPending()
+        {
+            for (int i = pending.Count - 1; i >= 0; i--)
+            {
+                var p = pending[i];
+                var body = bodies.Find(p.EntityId);
+                if (body != null) Spawn(Above(body), p.Text, p.Color, p.Scale);
+                if (body != null || Time.unscaledTime > p.Expire) pending.RemoveAt(i);
             }
         }
 

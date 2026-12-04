@@ -12,8 +12,6 @@ namespace LOP.UI
     public class BrickWallHudViewModel : System.IDisposable
     {
         public const float SwipeThresholdOfWidth = 0.04f;
-        /// <summary>끌기가 이만큼(px)보다 짧으면 탭으로 본다.</summary>
-        public const float TapMaxDistance = 12f;
         public const float PanelOffsetX = 0.285f;
         public const float PanelOffsetTop = -0.12f;
         public const float PanelOffsetBottom = 0.05f;
@@ -62,9 +60,24 @@ namespace LOP.UI
         private readonly List<BrickPlayer> players = new List<BrickPlayer>();
         private readonly List<Tag> tags = new List<Tag>();
         private readonly List<Flight> flights = new List<Flight>();
-        private readonly HashSet<string> inFlight = new HashSet<string>();
-        private readonly HashSet<string> nowFlying = new HashSet<string>();
+        private readonly struct FlightKey : System.IEquatable<FlightKey>
+        {
+            public readonly string From, To;
+            public readonly long LandTick;
+            public FlightKey(string from, string to, long landTick) { From = from; To = to; LandTick = landTick; }
+            public bool Equals(FlightKey o) => From == o.From && To == o.To && LandTick == o.LandTick;
+        }
+
+        private struct TagCache { public int Remaining; public bool Done, Leading; public string Text; }
+
+        private static readonly string[] SeatFallback = { "1P", "2P", "3P", "4P", "5P", "6P", "7P", "8P", "9P" };
+        private List<FlightKey> prevFlights = new List<FlightKey>();
+        private List<FlightKey> curFlights = new List<FlightKey>();
+        private readonly Dictionary<string, TagCache> tagCache = new Dictionary<string, TagCache>();
+        private readonly PanelSpec[] panelBuffer = new PanelSpec[4];
+        private int panelKey = -1;
         private PanelSpec[] panels;
+        private int shownRemaining = int.MinValue, shownStreak = int.MinValue, shownTimeTenths = int.MinValue, shownEndTenths = int.MinValue;
         private int lastLayout = -1;
         private bool wasLive;
         private float flashUntil = -1f;
@@ -128,7 +141,7 @@ namespace LOP.UI
             bool live = match.Phase == BrickPhase.Live;
 
             var cell = me != null ? NextRuleCell(match, me) : null;
-            panels = me != null ? PanelsFor(match, me) : null;
+            panels = me != null ? RefreshPanels(match, me) : null;
             if (cell != null)
             {
                 if (live && (!wasLive || cell.Layout != lastLayout)) flashUntil = now + FlashSeconds;
@@ -138,10 +151,15 @@ namespace LOP.UI
             Flash = Mathf.Clamp01((flashUntil - now) / FlashSeconds);
 
             Band = match.Phase == BrickPhase.Over ? "" : live ? BandText : BandReadyText;
-            RemainingText = me != null ? me.Remaining.ToString() : "";
-            StreakText = me != null && me.Streak > 0 ? $"연속 {me.Streak}/{BrickConfig.JunkEvery}" : "";
-            TimeText = live && match.StartTick >= 0 ? $"{System.Math.Max(0d, (local - match.StartTick) * BrickConfig.TickSeconds):0.0}초" : "";
-            EndText = live && match.EndTick >= 0 ? $"끝까지 {System.Math.Max(0d, (match.EndTick - local) * BrickConfig.TickSeconds):0.0}" : "";
+            int remaining = me != null ? me.Remaining : -1;
+            if (remaining != shownRemaining) { shownRemaining = remaining; RemainingText = remaining >= 0 ? remaining.ToString() : ""; }
+            int streak = me != null && me.Streak > 0 ? me.Streak : 0;
+            if (streak != shownStreak) { shownStreak = streak; StreakText = streak > 0 ? $"연속 {streak}/{BrickConfig.JunkEvery}" : ""; }
+            //  글은 0.1초 단위로만 바뀌니, 같은 단위면 글을 다시 만들지 않는다.
+            int timeTenths = live && match.StartTick >= 0 ? (int)(System.Math.Max(0d, (local - match.StartTick) * BrickConfig.TickSeconds) * 10d) : -1;
+            if (timeTenths != shownTimeTenths) { shownTimeTenths = timeTenths; TimeText = timeTenths >= 0 ? $"{timeTenths / 10}.{timeTenths % 10}초" : ""; }
+            int endTenths = live && match.EndTick >= 0 ? (int)(System.Math.Max(0d, (match.EndTick - local) * BrickConfig.TickSeconds) * 10d) : -1;
+            if (endTenths != shownEndTenths) { shownEndTenths = endTenths; EndText = endTenths >= 0 ? $"끝까지 {endTenths / 10}.{endTenths % 10}" : ""; }
 
             Stunned = me != null && me.StunUntilTick > tick && !me.Done;
             Why = Stunned ? WhyLine(me.Current) : "";
@@ -153,8 +171,10 @@ namespace LOP.UI
 
         private string NameOf(string id)
         {
+            string name = entityRegistry?.Get(id)?.Get<PlayerLook>()?.DisplayName;
+            if (!string.IsNullOrEmpty(name)) return name;
             int seat = state.Match?.Get(id)?.Seat ?? -1;
-            return PlayerNames.For(entityRegistry, id, $"{seat + 1}P");
+            return seat >= 0 && seat < SeatFallback.Length ? SeatFallback[seat] : "?";
         }
 
         private void BuildTags(BrickMatch match, bool live)
@@ -166,32 +186,41 @@ namespace LOP.UI
             foreach (var p in players)
             {
                 if (p.EntityId == state.MyEntityId) continue;
-                tags.Add(new Tag(p.EntityId, TagText(NameOf(p.EntityId), p.Remaining, p.Done, live && p.Remaining == lead),
-                    TriGrabPalette.Seat(p.Seat)));
+                bool leading = live && p.Remaining == lead;
+                string text = null;
+                if (tagCache.TryGetValue(p.EntityId, out var c) && c.Remaining == p.Remaining && c.Done == p.Done && c.Leading == leading)
+                {
+                    //  이름은 늦게 올 수 있어 같은 값이어도 이름이 바뀌었는지 본다.
+                    string name = NameOf(p.EntityId);
+                    if (c.Text.Contains(name)) text = c.Text;
+                }
+                if (text == null)
+                {
+                    text = TagText(NameOf(p.EntityId), p.Remaining, p.Done, leading);
+                    tagCache[p.EntityId] = new TagCache { Remaining = p.Remaining, Done = p.Done, Leading = leading, Text = text };
+                }
+                tags.Add(new Tag(p.EntityId, text, TriGrabPalette.Seat(p.Seat)));
             }
         }
 
         private void BuildFlights(BrickMatch match, double local, float now)
         {
             flights.Clear();
-            nowFlying.Clear();
+            curFlights.Clear();
             foreach (var inc in match.Incoming)
             {
-                string key = $"{inc.From}>{inc.To}@{inc.LandTick}";
-                nowFlying.Add(key);
-                inFlight.Add(key);
+                curFlights.Add(new FlightKey(inc.From, inc.To, inc.LandTick));
                 if (double.IsNaN(local)) continue;
                 float k = Mathf.Clamp01((float)((local - (inc.LandTick - BrickConfig.JunkFlightTicks)) / BrickConfig.JunkFlightTicks));
                 flights.Add(new Flight(inc.From, inc.To, inc.Emoji, k));
             }
             //  내게 오던 방해 벽돌이 사라졌다 = 도착.
-            inFlight.RemoveWhere(key =>
+            foreach (var key in prevFlights)
             {
-                if (nowFlying.Contains(key)) return false;
-                var parts = key.Split('>', '@');
-                if (parts[1] == state.MyEntityId) Say($"{NameOf(parts[0])}의 방해 벽돌!", SeatColor(parts[0]), now);
-                return true;
-            });
+                if (curFlights.Contains(key)) continue;
+                if (key.To == state.MyEntityId) Say($"{NameOf(key.From)}의 방해 벽돌!", SeatColor(key.From), now);
+            }
+            (prevFlights, curFlights) = (curFlights, prevFlights);
         }
 
         private void ObserveEnd(BrickMatch match, float now)
@@ -222,6 +251,21 @@ namespace LOP.UI
             noticeUntil = now + NoticeSeconds;
         }
 
+        private PanelSpec[] RefreshPanels(BrickMatch match, BrickPlayer me)
+        {
+            var cell = NextRuleCell(match, me);
+            if (cell == null || cell.Layout < 0 || cell.Layout >= match.Sequence.Layouts.Count) { panelKey = -1; return null; }
+            var p = match.Sequence.Layouts[cell.Layout];
+            bool junk = me.Current != null && me.Current.Junk;
+            int key = (junk ? 256 : 0) | p[0] | (p[1] << 2) | (p[2] << 4) | (p[3] << 6);
+            if (key != panelKey)
+            {
+                panelKey = key;
+                FillPanels(panelBuffer, p, junk);
+            }
+            return panelBuffer;
+        }
+
         public static string JunkName(int emoji) => JunkNames[((emoji % JunkNames.Length) + JunkNames.Length) % JunkNames.Length];
 
         /// <summary>판 글자를 정할 벽돌 — 내 줄에서 지금 칸부터 첫 일반 벽돌. 다 방해 벽돌이면 판 순서의 마지막 칸.</summary>
@@ -237,16 +281,19 @@ namespace LOP.UI
         {
             var cell = NextRuleCell(match, me);
             if (cell == null || cell.Layout < 0 || cell.Layout >= match.Sequence.Layouts.Count) return null;
-            var p = match.Sequence.Layouts[cell.Layout];
-            bool junk = me.Current != null && me.Current.Junk;
             var res = new PanelSpec[4];
+            FillPanels(res, match.Sequence.Layouts[cell.Layout], me.Current != null && me.Current.Junk);
+            return res;
+        }
+
+        private static void FillPanels(PanelSpec[] into, int[] p, bool junk)
+        {
             for (int i = 0; i < 4; i++)
             {
-                res[i] = junk
+                into[i] = junk
                     ? new PanelSpec(JunkText, JunkColor, true)
                     : new PanelSpec(TriGrabPalette.ColorName(p[i]), TriGrabPalette.Ink(p[3 - i]), false);
             }
-            return res;
         }
 
         public static readonly Color JunkColor = new Color(1f, 0.851f, 0.627f);
@@ -269,14 +316,23 @@ namespace LOP.UI
         /// <summary>내 맨 아래 벽돌 중심(패널 좌표) 양옆의 판 넷 자리.</summary>
         public static Vector2[] PanelCenters(Vector2 brick, float width, float height)
         {
-            float l = brick.x - PanelOffsetX * width, r = brick.x + PanelOffsetX * width;
-            float top = brick.y + PanelOffsetTop * height, bottom = brick.y + PanelOffsetBottom * height;
-            return new[] { new Vector2(l, top), new Vector2(l, bottom), new Vector2(r, top), new Vector2(r, bottom) };
+            var res = new Vector2[4];
+            PanelCenters(brick, width, height, res);
+            return res;
         }
 
-        /// <summary>짧게 눌러 뗀 자리가 판 안이면 그 판 번호, 아니면 -1.</summary>
-        public static int PanelAt(IReadOnlyList<Vector2> centers, Vector2 point)
+        public static void PanelCenters(Vector2 brick, float width, float height, Vector2[] into)
         {
+            float l = brick.x - PanelOffsetX * width, r = brick.x + PanelOffsetX * width;
+            float top = brick.y + PanelOffsetTop * height, bottom = brick.y + PanelOffsetBottom * height;
+            into[0] = new Vector2(l, top); into[1] = new Vector2(l, bottom);
+            into[2] = new Vector2(r, top); into[3] = new Vector2(r, bottom);
+        }
+
+        /// <summary>짧게 눌러 뗀 자리가 판 안이면 그 판 번호, 아니면 -1. 판이 안 그려져 있으면(<paramref name="shown"/> false) 자리가 낡았으니 늘 -1.</summary>
+        public static int PanelAt(IReadOnlyList<Vector2> centers, Vector2 point, bool shown = true)
+        {
+            if (!shown) return -1;
             for (int i = 0; i < centers.Count; i++)
             {
                 if (Mathf.Abs(point.x - centers[i].x) < PanelHalfWidth && Mathf.Abs(point.y - centers[i].y) < PanelHalfHeight) return i;

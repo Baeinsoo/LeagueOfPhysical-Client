@@ -1,0 +1,8 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="ElevatorSign.uss" />
+    <!-- 엘리베이터 칸 뒷벽 표시판(월드 공간 패널). 위 줄은 층·남은 무게/운행 글, 아래 줄은 문 닫힘 초. -->
+    <ui:VisualElement name="sign" class="elevator-sign">
+        <ui:Label name="main" class="elevator-sign-main" text="" />
+        <ui:Label name="sub" class="elevator-sign-sub" text="" />
+    </ui:VisualElement>
+</ui:UXML>

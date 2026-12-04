@@ -1,0 +1,8 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="ElevatorBox.uss" />
+    <!-- 짐 상자 라벨(월드 공간 패널). 위 줄 목적 층, 아래 줄 무게. -->
+    <ui:VisualElement name="box" class="elevator-box">
+        <ui:Label name="floor" class="elevator-box-floor" text="" />
+        <ui:Label name="kg" class="elevator-box-kg" text="" />
+    </ui:VisualElement>
+</ui:UXML>

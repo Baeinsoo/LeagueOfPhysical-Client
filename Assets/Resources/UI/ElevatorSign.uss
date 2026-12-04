@@ -1,0 +1,31 @@
+/* 자기 클래스를 쓴다 — 테마의 .card 같은 공용 클래스는 안쪽 여백을 얹는다. */
+.elevator-sign {
+    flex-grow: 1;
+    justify-content: center; align-items: center;
+    padding: 0; margin: 0;
+    background-color: rgb(17, 17, 17);
+    border-radius: 18px;
+    border-width: 4px; border-color: rgba(255, 255, 255, 0.35);
+}
+.elevator-sign.pop {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+.elevator-sign-main {
+    font-size: 54px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 3px;
+    -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+    color: rgb(124, 252, 154);
+    padding: 0; margin: 0;
+}
+.elevator-sign-sub {
+    font-size: 34px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+    color: rgb(220, 224, 232);
+    padding: 0; margin: 0;
+}

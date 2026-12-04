@@ -4,7 +4,7 @@ namespace LOP.UI
 {
     /// <summary>
     /// 엘리베이터 조작판 판단 — 이동 스틱 + 들기/놓기 버튼. 짐 무게만큼 느리게, 비틀·닫힌 칸 안에서는 선다.
-    /// 서버 게이트도 같은 틱에 같은 규칙으로 자르기만 하므로(이중으로 줄지 않는다) 클라는 미리 같은 만큼 줄여 보낸다.
+    /// 실제 잠금·무게 판단은 입력 틱마다 ElevatorMovementFilter가 한다(서버 게이트와 같은 틱·같은 규칙). 여기 MoveLocked는 표시용이다.
     /// </summary>
     public class ElevatorPadViewModel : System.IDisposable
     {
@@ -33,6 +33,8 @@ namespace LOP.UI
             var clamped = LOP.Elevator.ElevatorRules.ClampMove(new System.Numerics.Vector2(worldMove.x, worldMove.y), carriedKg);
             return new Vector2(clamped.X, clamped.Y);
         }
+
+        private bool warnedNoCamera;
 
         private string MyId => playerContext.entityId;
 
@@ -79,9 +81,14 @@ namespace LOP.UI
         public void Move(Vector2 stick)
         {
             var camera = cameraController != null ? cameraController.MainCamera : null;
-            var world = camera != null ? DodgePadViewModel.CameraRelative(stick, camera) : Vector2.zero;
-            var send = MoveFor(world, MoveLocked, state.CarriedWeight(MyId));
-            input.SetMovement(send.x, send.y);
+            if (camera == null && !warnedNoCamera && stick != Vector2.zero)
+            {
+                warnedNoCamera = true;
+                Debug.LogWarning("[ElevatorPad] 카메라가 없어 이동 입력을 0으로 보낸다.");
+            }
+            var direction = camera != null ? DodgePadViewModel.CameraRelative(stick, camera) : Vector2.zero;
+            // 잠금·무게는 입력이 실리는 틱에서 ElevatorMovementFilter가 판단한다.
+            input.SetMovement(direction.x, direction.y);
         }
 
         /// <summary>데스크톱 WASD·화살표. 스틱을 잡고 있지 않을 때만 부른다.</summary>

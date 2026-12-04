@@ -31,6 +31,7 @@ namespace LOP
             builder.Register<ElevatorClientState>(Lifetime.Singleton);
             builder.RegisterEntryPoint<ElevatorStateHandler>();
             builder.RegisterEntryPoint<ElevatorArenaBuilder>().AsSelf();
+            builder.RegisterEntryPoint<ElevatorMovementFilter>().AsSelf();
             builder.Register<ElevatorPadViewModel>(Lifetime.Transient);
 
             builder.RegisterEntryPoint<ElevatorCameraFit>().AsSelf();

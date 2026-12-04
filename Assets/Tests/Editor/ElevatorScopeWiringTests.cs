@@ -107,6 +107,7 @@ namespace LOP.Tests
                 "월드와 경기장 짓는 쪽이 같은 문");
             Assert.AreSame(container.Resolve(typeof(ElevatorClientState)), container.Resolve(typeof(ElevatorClientState)));
             Assert.IsNotNull(container.Resolve(typeof(ElevatorArenaBuilder)));
+            Assert.IsNotNull(container.Resolve(typeof(ElevatorMovementFilter)), "틱에서 잠금·무게를 거르는 쪽");
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.ElevatorPadViewModel)));
         }
 

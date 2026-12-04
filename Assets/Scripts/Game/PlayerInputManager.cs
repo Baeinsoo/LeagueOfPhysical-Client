@@ -52,6 +52,9 @@ namespace LOP
             return sequenceNumber++;
         }
 
+        /// <summary>(입력 틱, 눌린 이동) → 실제로 보낼 이동. null이면 걸러내지 않는다.</summary>
+        public System.Func<long, UnityEngine.Vector2, UnityEngine.Vector2> MovementFilter { get; set; }
+
         public void SetSequenceNumber(long sequenceNumber)
         {
             this.sequenceNumber = sequenceNumber;
@@ -114,6 +117,13 @@ namespace LOP
             {
                 command.Horizontal = 0f;
                 command.Vertical = 0f;
+            }
+            // 모드가 이 틱의 이동을 더 걸러야 하면(예: 엘리베이터의 잠금·짐 무게) 그 틱 번호로 판단한다 — 프레임에 틱이 둘 돌아도 틱마다 맞다.
+            if (MovementFilter != null)
+            {
+                var filtered = MovementFilter(tick, new UnityEngine.Vector2(command.Horizontal, command.Vertical));
+                command.Horizontal = filtered.x;
+                command.Vertical = filtered.y;
             }
             command.SequenceNumber = GenerateSequenceNumber();
 

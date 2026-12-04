@@ -17,6 +17,7 @@ namespace LOP
         }
 
         public LOP.Elevator.ElevatorMatchState State { get; private set; }
+        /// <summary>마지막으로 상태가 바뀐 메시지가 실려 온 서버 틱(재전송은 무시하므로 "지금"이 아니다).</summary>
         public long ServerTick { get; private set; }
         public Observable<Unit> Changed => changed;
 

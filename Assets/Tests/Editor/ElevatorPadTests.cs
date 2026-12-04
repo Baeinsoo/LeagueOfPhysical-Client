@@ -64,6 +64,7 @@ namespace LOP.Tests
             public ElevatorClientState State;
             public StubWorld World;
             public LOP.UI.ElevatorPadViewModel Vm;
+            public ElevatorMovementFilter Filter;
         }
 
         private readonly List<GameObject> spawned = new List<GameObject>();
@@ -105,7 +106,8 @@ namespace LOP.Tests
 
             var world = new StubWorld(registry) { GameplayStartTick = 0 };
             var vm = new LOP.UI.ElevatorPadViewModel(input, controller, state, context, registry, world);
-            return new Rig { Input = input, Buffer = buffer, Clock = clock, State = state, World = world, Vm = vm };
+            var filter = new ElevatorMovementFilter(input, state, context, registry, world);
+            return new Rig { Input = input, Buffer = buffer, Clock = clock, State = state, World = world, Vm = vm, Filter = filter };
         }
 
         private static void Hold(Rig rig, int boxId, int weight)
@@ -190,17 +192,59 @@ namespace LOP.Tests
             Assert.IsFalse(hall.Vm.MoveLocked, "복도는 닫힘 구간에도 걷는다");
         }
 
+        // 잠금·무게는 입력이 실리는 틱에서 판단한다 — 뷰는 날 스틱만 넣는다.
+        private static ElevatorMovementFilter Attach(Rig rig, long gameplayStart = 0)
+        {
+            var filter = rig.Filter;
+            rig.Input.MovementFilter = filter.Filter;
+            return filter;
+        }
+
         [Test]
-        public void Move_SendsClampedAndLockedInput()
+        public void Filter_CarryingFiveKg_SendsClamped()
+        {
+            var rig = Build(0f, 0f, 100);
+            Attach(rig);
+            Hold(rig, 4, 5);
+            rig.Vm.Move(new Vector2(0f, 1f));
+            Assert.AreEqual(0.6f, Step(rig).Vertical, 1e-3f, "5 kg를 들면 0.6");
+        }
+
+        [Test]
+        public void Filter_NoFilter_PassesRawStick()
         {
             var rig = Build(0f, 0f, 100);
             Hold(rig, 4, 5);
             rig.Vm.Move(new Vector2(0f, 1f));
-            Assert.AreEqual(0.6f, Step(rig).Vertical, 1e-3f, "5 kg를 들면 0.6");
+            Assert.AreEqual(1f, Step(rig).Vertical, 1e-3f, "필터가 없으면 다른 모드처럼 그대로");
+        }
 
-            var locked = Build(-5.3f, 5.5f, 450);
-            locked.Vm.Move(new Vector2(0f, 1f));
-            Assert.AreEqual(0f, Step(locked).Vertical, "닫힌 칸 안에서는 선다");
+        [Test]
+        public void Filter_SecondTickLocked_SecondCommandZero()
+        {
+            // 닫힘은 틱 400부터. 한 프레임에 틱 399·400이 이어 돌아도 400의 이동은 0이어야 한다(스틱은 그대로 쥐고 있다).
+            var rig = Build(-5.3f, 5.5f, 399);
+            Attach(rig);
+            rig.Vm.Move(new Vector2(0f, 1f));
+            var first = Step(rig);
+            var second = Step(rig);
+            Assert.AreEqual(1f, first.Vertical, 1e-3f, "399는 열려 있다");
+            Assert.AreEqual(0f, second.Vertical, "400은 닫힘 — 같은 프레임이어도 0");
+        }
+
+        [Test]
+        public void Filter_Frozen_Zero()
+        {
+            var rig = Build(0f, 0f, 100);
+            Attach(rig);
+            rig.Vm.Move(new Vector2(0f, 1f));
+            Assert.AreEqual(1f, Step(rig).Vertical, 1e-3f, "양성 대조 — 비틀 전");
+            var m = new ElevatorStateToC { Version = 2, Phase = 1, StartTick = 0, Capacity = 7 };
+            m.Players.Add(new ElevatorPlayerWire { EntityId = "me", CarriedBoxId = -1, FreezeUntilTick = 130 });
+            rig.State.Apply(m);
+            Assert.AreEqual(0f, Step(rig).Vertical, "비틀 중");
+            rig.Clock.tick = 130;
+            Assert.AreEqual(1f, Step(rig).Vertical, 1e-3f, "비틀이 끝난 틱");
         }
 
         [Test]

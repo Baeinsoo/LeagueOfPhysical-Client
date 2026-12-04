@@ -1,0 +1,334 @@
+{
+  "name": "tri-grab-brickwall-smoke",
+  "description": "벽 허물기(삼색 그랩 맵 24) 한 판 스모크(로컬 서버 에디터 + 봇 3). 로비까지 띄운 뒤 InMatch를 기다린다 — 진입은 시나리오 밖 eval(서버 픽스처 모드 14·맵 24, 클라 강제 키 LOP.Debug.ForceGameModeId 14·ForceMapId 24). GO 뒤 화면 가운데에서 네 대각선으로 쓸기 12번(맞음·틀림 섞임) → 판 중간 → 결과(등수) → 확인 → 로비. 맞음·틀림·기절 판정은 숫자로(BrickWallClientState.Me/Match, 서버 BrickMatch) 시나리오 밖에서 본다.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 360
+    },
+    {
+      "op": "ui_wait",
+      "name": "play-button",
+      "clickable": true,
+      "timeout_s": 120
+    }
+  ],
+  "loop": [
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 600
+    },
+    {
+      "op": "log",
+      "message": "판 씬 진입 — 카운트다운 'GO'를 기다린다(봇 셋이 채워져 4인 판)"
+    },
+    {
+      "op": "ui_wait",
+      "name": "race-start-text",
+      "text_contains": "GO",
+      "timeout_s": 120,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.5
+    },
+    {
+      "op": "screenshot",
+      "as": "live-start"
+    },
+    {
+      "op": "log",
+      "message": "에디터에서는 자동화 단계(스크린샷 등)가 메인 스레드를 잠깐(약 0.1~0.3초) 멈춘다. 로컬은 입력이 서버보다 1~6틱만 앞서 가서, 그 직후 쓸기는 서버에 늦게 닿아 버려지고 화면에서 되돌아갈 수 있다(12-04 측정: 첫 쓸기가 자주 그랬다). 0.8초 쉬고 쓴다 — 판정은 숫자로 한다"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.8
+    },
+    {
+      "op": "log",
+      "message": "쓸기 — 네 방향을 돌아가며 0.7초 간격으로 12번(맞음·틀림이 섞인다: 틀리면 '기절!' 0.6초, 그동안 쓸기는 버려진다). 숫자 판정은 시나리오 밖 eval(BrickWallClientState·서버 BrickMatch)"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.35,
+      "to_y": 0.35,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "screenshot",
+      "as": "swipe-01"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.35,
+      "to_y": 0.65,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.65,
+      "to_y": 0.35,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.65,
+      "to_y": 0.65,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "screenshot",
+      "as": "swipe-04"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.35,
+      "to_y": 0.35,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.35,
+      "to_y": 0.65,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.65,
+      "to_y": 0.35,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "screenshot",
+      "as": "swipe-07"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.65,
+      "to_y": 0.65,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.35,
+      "to_y": 0.35,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.35,
+      "to_y": 0.65,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.65,
+      "to_y": 0.35,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.5,
+      "to_x": 0.65,
+      "to_y": 0.65,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.05
+    },
+    {
+      "op": "screenshot",
+      "as": "swipe-12"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "log",
+      "message": "봇이 40개를 다 깨고 10초 뒤(또는 3분 상한) 판이 끝난다 — 결과 화면"
+    },
+    {
+      "op": "wait",
+      "seconds": 15
+    },
+    {
+      "op": "screenshot",
+      "as": "mid-match"
+    },
+    {
+      "op": "wait_state",
+      "state": "PostMatch",
+      "scene": "Result",
+      "timeout_s": 240
+    },
+    {
+      "op": "wait",
+      "seconds": 2.0
+    },
+    {
+      "op": "screenshot",
+      "as": "result"
+    },
+    {
+      "op": "ui_click",
+      "name": "confirm-button",
+      "timeout_s": 30
+    },
+    {
+      "op": "wait_state",
+      "state": "FrontEnd",
+      "timeout_s": 120
+    },
+    {
+      "op": "wait",
+      "seconds": 2.0
+    },
+    {
+      "op": "screenshot",
+      "as": "back-to-lobby"
+    }
+  ],
+  "teardown": [
+    {
+      "op": "play_exit"
+    }
+  ]
+}

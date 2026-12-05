@@ -303,13 +303,17 @@ namespace LOP.Tests
 
         // ---------------------------------------------------------------- 이 판 전용 조명·후처리
 
-        private static (GameObject go, Camera cam, Light sun) Rig(LightShadows shadows, float strength, bool post)
+        private static (GameObject go, Camera cam, Light sun) Rig(LightShadows shadows, float strength, bool post, int mask = 1, bool camData = true)
         {
             var go = new GameObject("StageRig");
             var cam = go.AddComponent<Camera>();
-            var data = cam.GetUniversalAdditionalCameraData();
-            data.renderPostProcessing = post;
-            data.renderShadows = true;
+            if (camData)
+            {
+                var data = cam.GetUniversalAdditionalCameraData();
+                data.renderPostProcessing = post;
+                data.renderShadows = true;
+                data.volumeLayerMask = mask;
+            }
             var lightGo = new GameObject("Sun");
             lightGo.transform.SetParent(go.transform);
             var sun = lightGo.AddComponent<Light>();
@@ -327,6 +331,15 @@ namespace LOP.Tests
             return n;
         }
 
+        //  코드로 만든 볼륨 프로파일(장면 밖 객체라 볼륨 개수로는 안 보인다).
+        private static int StageProfiles()
+        {
+            int n = 0;
+            foreach (var p in Resources.FindObjectsOfTypeAll<VolumeProfile>())
+                if (p != null && p.name == "BrickWallStage") n++;
+            return n;
+        }
+
         [Test]
         public void 이_판_조명은_그림자_블룸_비네팅을_켜고_스코프가_사라지면_처음대로()
         {
@@ -335,8 +348,12 @@ namespace LOP.Tests
             try
             {
                 Assert.AreEqual(0, StageVolumes());
+                Assert.AreEqual(0, StageProfiles());
                 lighting.Apply(cam, sun, true);
                 var data = cam.GetUniversalAdditionalCameraData();
+                Assert.AreEqual(1 << BrickWallStageLighting.VolumeLayer, data.volumeLayerMask.value, "후처리가 꺼져 있던 카메라는 이 판 볼륨 층만 본다");
+                Assert.AreEqual(BrickWallStageLighting.VolumeLayer, lighting.Volume.gameObject.layer);
+                Assert.AreEqual(1, StageProfiles());
                 Assert.AreNotEqual(LightShadows.None, sun.shadows, "해 그림자를 켠다");
                 Assert.AreEqual(BrickWallStageLighting.ShadowStrength, sun.shadowStrength, 1e-5f);
                 Assert.IsTrue(data.renderPostProcessing, "카메라 후처리를 켠다");
@@ -345,7 +362,7 @@ namespace LOP.Tests
                 var volume = lighting.Volume;
                 Assert.IsTrue(volume.isGlobal);
                 Assert.IsTrue(volume.sharedProfile.TryGet<Bloom>(out var bloom));
-                Assert.Greater(bloom.threshold.value, 1.1f, "문턱이 높아 보통 그림(얼굴판 글자)은 번지지 않는다");
+                Assert.AreEqual(BrickWallStageLighting.BloomThresholdFor(BrickWallStageLighting.IsHdr(cam)), bloom.threshold.value, 1e-5f, "HDR 여부에 맞는 문턱");
                 Assert.LessOrEqual(bloom.intensity.value, 0.5f, "블룸은 약하게");
                 Assert.IsTrue(volume.sharedProfile.TryGet<Vignette>(out var vignette));
                 Assert.LessOrEqual(vignette.intensity.value, 0.25f, "비네팅은 약하게");
@@ -355,7 +372,9 @@ namespace LOP.Tests
                 Assert.AreEqual(0.6f, sun.shadowStrength, 1e-5f);
                 Assert.IsFalse(data.renderPostProcessing, "카메라 후처리 되돌림");
                 Assert.IsTrue(data.renderShadows);
+                Assert.AreEqual(1, data.volumeLayerMask.value, "볼륨 마스크 되돌림");
                 Assert.AreEqual(0, StageVolumes(), "볼륨이 남지 않는다");
+                Assert.AreEqual(0, StageProfiles(), "프로파일이 남지 않는다");
                 Assert.IsNull(lighting.Volume);
             }
             finally
@@ -379,6 +398,8 @@ namespace LOP.Tests
                 Assert.IsFalse(data.renderPostProcessing, "후처리를 켜지 않는다");
                 Assert.IsNull(lighting.Volume);
                 Assert.AreEqual(0, StageVolumes(), "볼륨 없음");
+                Assert.AreEqual(0, StageProfiles(), "프로파일 없음");
+                Assert.AreEqual(1, data.volumeLayerMask.value, "마스크도 그대로");
                 lighting.Dispose();
                 Assert.AreEqual(LightShadows.Soft, sun.shadows, "원래 그림자로");
                 Assert.IsTrue(data.renderShadows);
@@ -386,6 +407,113 @@ namespace LOP.Tests
             finally
             {
                 lighting.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void 블룸_문턱은_HDR이면_1보다_높고_HDR이_아니면_거의_흰색만_넘는다()
+        {
+            Assert.Greater(BrickWallStageLighting.BloomThresholdFor(true), 1.1f, "HDR: 1 이하 보통 그림(얼굴판 글자)은 안 번진다");
+            float ldr = BrickWallStageLighting.BloomThresholdFor(false);
+            Assert.Less(ldr, 1f, "HDR이 아니면 색이 1에서 잘린다 — 1보다 낮아야 켜진다");
+            Assert.GreaterOrEqual(ldr, 0.95f, "거의 흰색만");
+        }
+
+        [Test]
+        public void 후처리가_이미_켜진_카메라는_원래_보던_볼륨에_이_판_볼륨만_더하고_해제하면_되돌린다()
+        {
+            int mask = 1 | (1 << 4);
+            var (go, cam, sun) = Rig(LightShadows.Soft, 1f, true, mask);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                lighting.Apply(cam, sun, true);
+                var data = cam.GetUniversalAdditionalCameraData();
+                Assert.AreEqual(mask | (1 << BrickWallStageLighting.VolumeLayer), data.volumeLayerMask.value);
+                Assert.IsTrue(data.renderPostProcessing);
+                lighting.Dispose();
+                Assert.AreEqual(mask, data.volumeLayerMask.value, "마스크 되돌림");
+                Assert.IsTrue(data.renderPostProcessing, "원래 켜져 있었으니 그대로");
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void 카메라_부가_정보를_새로_붙였으면_해제할_때_뗀다()
+        {
+            var (go, cam, sun) = Rig(LightShadows.Soft, 1f, false, 1, camData: false);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                Assert.IsFalse(cam.TryGetComponent<UniversalAdditionalCameraData>(out _));
+                lighting.Apply(cam, sun, true);
+                Assert.IsTrue(cam.TryGetComponent<UniversalAdditionalCameraData>(out _), "양성: 켤 때 붙었다");
+                lighting.Dispose();
+                Assert.IsFalse(cam.TryGetComponent<UniversalAdditionalCameraData>(out _), "우리가 붙인 것은 뗀다");
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void 카메라를_못_찾으면_해도_안_바꾸고_해제_뒤의_다시_찾기는_아무것도_켜지_않는다()
+        {
+            bool had = PlayerPrefs.HasKey(BrickWallStageLighting.HighFxKey);
+            int was = PlayerPrefs.GetInt(BrickWallStageLighting.HighFxKey, 1);
+            var (go, cam, sun) = Rig(LightShadows.None, 0.6f, false);
+            var lighting = new BrickWallStageLighting();
+            bool cameraReady = false;
+            lighting.CameraSource = () => cameraReady ? cam : null;
+            lighting.SunSource = () => sun;
+            try
+            {
+                BrickWallStageLighting.HighFx = true;
+                var data = cam.GetUniversalAdditionalCameraData();
+                lighting.Start();
+                Assert.AreEqual(LightShadows.None, sun.shadows, "카메라가 없으면 해 그림자도 켜지 않는다(반쯤 켜짐 없음)");
+                Assert.AreEqual(0, StageVolumes());
+                lighting.RetryFind();
+                Assert.AreEqual(LightShadows.None, sun.shadows);
+
+                //  양성 대조: 카메라가 생기면 다시 찾기가 켠다.
+                cameraReady = true;
+                lighting.RetryFind();
+                Assert.AreNotEqual(LightShadows.None, sun.shadows, "양성: 카메라가 생기자 켰다");
+                Assert.AreEqual(1, StageVolumes());
+                lighting.Dispose();
+                Assert.AreEqual(LightShadows.None, sun.shadows);
+
+                //  해제한 뒤 같은 프레임에 예약돼 있던 다시 찾기가 돌아도 아무것도 켜지 않는다.
+                var late = new BrickWallStageLighting();
+                cameraReady = false;
+                late.CameraSource = () => cameraReady ? cam : null;
+                late.SunSource = () => sun;
+                late.Start();
+                late.Dispose();
+                cameraReady = true;
+                late.RetryFind();
+                Assert.AreEqual(LightShadows.None, sun.shadows, "해제 뒤 다시 켜지 않는다");
+                Assert.IsFalse(data.renderPostProcessing, "해제 뒤 후처리 안 켠다");
+                Assert.AreEqual(0, StageVolumes(), "해제 뒤 볼륨 없음");
+                Assert.AreEqual(0, StageProfiles(), "해제 뒤 프로파일 없음");
+                late.Apply(cam, sun, true);
+                Assert.AreEqual(0, StageVolumes(), "해제 뒤 직접 켜기도 무시");
+            }
+            finally
+            {
+                lighting.Dispose();
+                foreach (var d in Object.FindObjectsByType<KnockbackLateUpdateDriver>(FindObjectsSortMode.None))
+                    if (d.name == "BrickWallStageLightingDriver") Object.DestroyImmediate(d.gameObject);
+                if (had) PlayerPrefs.SetInt(BrickWallStageLighting.HighFxKey, was);
+                else PlayerPrefs.DeleteKey(BrickWallStageLighting.HighFxKey);
                 Object.DestroyImmediate(go);
             }
         }

@@ -251,7 +251,7 @@ namespace LOP.Tests
         public void CanSwipe_WaitingState_OpensAtClientGameplayStartTick()
         {
             long start = 10;
-            var state = new BrickWallClientState(new FakeStore(), () => start);
+            var state = new BrickWallClientState(new FakeStore(), () => start - BrickConfig.IntroTicks);
             var m = WaitingMatch(out _);
             state.Apply(BrickWallWire.ToWire(m, 3));
             Assert.AreEqual(BrickPhase.Waiting, state.Match.Phase);
@@ -264,7 +264,7 @@ namespace LOP.Tests
         {
             long tick = 10;
             var fired = new List<float>();
-            var state = new BrickWallClientState(new FakeStore(), () => 10);
+            var state = new BrickWallClientState(new FakeStore(), () => 10 - BrickConfig.IntroTicks);
             var m = WaitingMatch(out _);
             state.Apply(BrickWallWire.ToWire(m, 3));
             var input = new BrickWallSwipeInput(() => tick, y => fired.Add(y), state.CanSwipe);
@@ -282,9 +282,19 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void PredictSwipe_BeforeStartTick_IsIgnored()
+        public void CanSwipe_WaitsForIntro_AfterGameplayStartTick()
         {
             var state = new BrickWallClientState(new FakeStore(), () => 10);
+            state.Apply(BrickWallWire.ToWire(WaitingMatch(out _), 3));
+            Assert.IsFalse(state.CanSwipe(10), "출발 틱엔 아직 입장 연출 중");
+            Assert.IsFalse(state.CanSwipe(10 + BrickConfig.IntroTicks - 1));
+            Assert.IsTrue(state.CanSwipe(10 + BrickConfig.IntroTicks), "서버가 판을 여는 틱부터");
+        }
+
+        [Test]
+        public void PredictSwipe_BeforeStartTick_IsIgnored()
+        {
+            var state = new BrickWallClientState(new FakeStore(), () => 10 - BrickConfig.IntroTicks);
             state.Apply(BrickWallWire.ToWire(WaitingMatch(out _), 3));
             state.PredictSwipe(state.Me.Current.Answer, 9);
             Assert.AreEqual(0, state.Me.Idx);
@@ -293,7 +303,7 @@ namespace LOP.Tests
         [Test]
         public void CanSwipe_FalseAfterOver_AndAtCap_AndNoPredictionThere()
         {
-            var state = new BrickWallClientState(new FakeStore(), () => 0);
+            var state = new BrickWallClientState(new FakeStore(), () => 0 - BrickConfig.IntroTicks);
             var m = ServerMatch(out _);
             state.Apply(BrickWallWire.ToWire(m, 5));
             Assert.IsTrue(state.CanSwipe(BrickConfig.MatchCapTicks - 1), "양성 대조 - 상한 직전");
@@ -311,7 +321,7 @@ namespace LOP.Tests
         [Test]
         public void Apply_Over_DoesNotReplayUnconfirmedSwipes()
         {
-            var state = new BrickWallClientState(new FakeStore(), () => 0);
+            var state = new BrickWallClientState(new FakeStore(), () => 0 - BrickConfig.IntroTicks);
             var m = ServerMatch(out _);
             state.Apply(BrickWallWire.ToWire(m, 5));
             state.PredictSwipe(state.Me.Current.Answer, 8990);
@@ -324,7 +334,7 @@ namespace LOP.Tests
         [Test]
         public void PredictSwipe_IncomingJunkToMe_LandsInServerOrder()
         {
-            var state = new BrickWallClientState(new FakeStore(), () => 0);
+            var state = new BrickWallClientState(new FakeStore(), () => 0 - BrickConfig.IntroTicks);
             var m = ServerMatch(out var s);
             m.Incoming.Add(new BrickIncoming { From = "other", To = "me", Emoji = 0, LandTick = 100 });
             state.Apply(BrickWallWire.ToWire(m, 50));
@@ -347,11 +357,11 @@ namespace LOP.Tests
         [Test]
         public void ShouldWarnNoState_OnlyOnce_AfterFiveSecondsPastStart_WithoutAnyState()
         {
-            var state = new BrickWallClientState(new FakeStore(), () => 100);
+            var state = new BrickWallClientState(new FakeStore(), () => 100 - BrickConfig.IntroTicks);
             Assert.IsFalse(state.ShouldWarnNoState(100 + 249));
             Assert.IsTrue(state.ShouldWarnNoState(100 + 250));
             Assert.IsFalse(state.ShouldWarnNoState(100 + 251), "한 번만");
-            var got = new BrickWallClientState(new FakeStore(), () => 100);
+            var got = new BrickWallClientState(new FakeStore(), () => 100 - BrickConfig.IntroTicks);
             got.Apply(BrickWallWire.ToWire(WaitingMatch(out _), 3));
             Assert.IsFalse(got.ShouldWarnNoState(100 + 1000), "상태를 받았으면 경고 없음");
         }

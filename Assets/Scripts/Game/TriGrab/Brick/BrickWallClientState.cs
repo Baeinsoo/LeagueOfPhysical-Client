@@ -28,7 +28,7 @@ namespace LOP
             this.gameplayStartTick = gameplayStartTick;
         }
 
-        private long StartTick => gameplayStartTick != null ? gameplayStartTick()
+        private long StartTick => gameplayStartTick != null ? BrickConfig.MatchStartTick(gameplayStartTick())
             : (Match != null && Match.StartTick >= 0 ? Match.StartTick : long.MaxValue);
 
         /// <summary>서버 상태 그대로(남의 선수 포함).</summary>
@@ -70,7 +70,7 @@ namespace LOP
         }
 
         /// <summary>
-        /// 이 틱에 쓸어도 서버가 받아 줄까 — 서버·예측과 같은 판단. 서버는 출발 틱(GameplayStartTick)에 판을 열고
+        /// 이 틱에 쓸어도 서버가 받아 줄까 — 서버·예측과 같은 판단. 서버는 출발 틱 + 입장 연출(MatchStartTick)에 판을 열고
         /// 상한·끝 틱에 닫는다. 서버 Live 상태는 왕복 시간 뒤에야 오므로 단계가 아니라 틱으로 가른다.
         /// </summary>
         public bool CanSwipe(long tick)

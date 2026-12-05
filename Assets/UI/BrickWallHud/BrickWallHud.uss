@@ -170,3 +170,16 @@
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
     -unity-text-outline-width: 2px; -unity-text-outline-color: rgb(13, 11, 22);
 }
+
+.vignette {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    opacity: 0;
+}
+
+/* 추월 알림: 순위표 아래 가운데. 자리·크기·기울기는 코드가 잡는다. */
+.overtake-text {
+    position: absolute; right: 18px; width: 160px; top: 0;
+    font-size: 30px; -unity-font-style: bold; -unity-text-align: middle-center;
+    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+}

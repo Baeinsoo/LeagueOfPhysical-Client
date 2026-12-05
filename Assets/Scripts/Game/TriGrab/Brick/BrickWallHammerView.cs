@@ -12,6 +12,8 @@ namespace LOP
     /// 틀리면 망치가 튕겨 아래로 돌아 나와 자기 머리를 치고(<see cref="BrickWallHammerPose"/>), 머리 위로 별·새가 돈다(<see cref="BrickWallStunFx"/>).
     /// 기절한 몸은 비틀거리고, 망치에 맞는 순간 납작해졌다 튄다.
     /// 몸은 치는 쪽으로 기울고 비틀며, 다 허물면 망치를 흔들며 뛴다. 몸의 실제 자리는 건드리지 않고 모델만 움직인다.
+    /// 생기(시안 v6): 콤보 5 이상 맞힘마다 깡충(10 이상은 더 높이). 판 중 누가 다 허물면 아직 못 끝낸 선수들이 1.2초 그쪽을 쳐다보고,
+    /// 판이 끝나면 다른 선수 모두 1등 탑을 3초 쳐다본다(고개는 ±1.3 라디안 안). 다시 휘두르면 바로 제 탑으로 돌아온다.
     /// </summary>
     public class BrickWallHammerView : IStartable, IDisposable
     {
@@ -28,6 +30,10 @@ namespace LOP
             public float StunEndTime = -100f;
             public bool WasDone;
             public float DoneTime = -100f;
+            public int Combo;
+            public int LookSeat = -1;
+            public float LookStart, LookDuration;
+            public float LookYaw;
             public Transform Model;
             public Vector3 ModelPos, ModelScale;
             public Quaternion ModelRot;
@@ -43,6 +49,8 @@ namespace LOP
         private readonly HashSet<string> alive = new HashSet<string>();
         private readonly List<string> gone = new List<string>();
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+        private BrickPhase? lastPhase;
+        private uint noise = 13579u;
         private BrickWallLook.HammerKit kit;
         private BrickWallStunFx stunFx;
         private GameObject worldRoot;
@@ -58,6 +66,9 @@ namespace LOP
 
         /// <summary>선수의 망치 뿌리(시험용). 없으면 null.</summary>
         public Transform HammerOf(string entityId) => hammers.TryGetValue(entityId, out var h) ? h.Root.transform : null;
+
+        /// <summary>선수 몸이 지금 고개를 돌린 각도(라디안, 시험용). 없으면 0.</summary>
+        public float LookYawOf(string entityId) => hammers.TryGetValue(entityId, out var h) ? h.LookYaw : 0f;
 
         /// <summary>기절 별·새(시험용).</summary>
         public BrickWallStunFx Stun => stunFx;
@@ -90,11 +101,24 @@ namespace LOP
             string me = state.MyEntityId;
             BrickWallViewPlayers.Collect(state, players);
 
+            //  판 끝을 본 순간: 다른 선수 모두 1등 탑을 쳐다본다(끝난 뒤 들어오면 없음).
+            var phase = state.Match.Phase;
+            if (phase == BrickPhase.Over && lastPhase == BrickPhase.Live)
+            {
+                int first = BrickWallAlive.FinaleSeat(players);
+                if (first >= 0)
+                    foreach (var p in players)
+                        if (p.Seat != first && hammers.TryGetValue(p.EntityId, out var o))
+                            Look(o, first, now + 0.1f + Rand() * 0.25f, BrickWallAlive.LookFinaleSeconds);
+            }
+            lastPhase = phase;
+
             alive.Clear();
             foreach (var p in players)
             {
                 alive.Add(p.EntityId);
-                if (!hammers.TryGetValue(p.EntityId, out var h))
+                bool known = hammers.TryGetValue(p.EntityId, out var h);
+                if (!known)
                 {
                     h = Build(TriGrabPalette.Seat(p.Seat));
                     hammers[p.EntityId] = h;
@@ -105,6 +129,15 @@ namespace LOP
                     h.Dir = ((swing.Dir % 4) + 4) % 4;
                     h.Ok = swing.Ok;
                     h.StartTime = now;
+                    h.Combo = p.Streak;
+                    h.LookSeat = -1;   //  치면 고개를 돌려 제 탑을 본다
+                }
+                //  판 중 남이 다 허문 순간(처음 본 선수는 빼고): 아직 못 끝낸 다른 선수들이 그쪽을 쳐다본다.
+                if (known && p.Done && !h.WasDone && phase == BrickPhase.Live)
+                {
+                    foreach (var o in players)
+                        if (o.EntityId != p.EntityId && !o.Done && hammers.TryGetValue(o.EntityId, out var oh))
+                            Look(oh, p.Seat, now + 0.15f + Rand() * 0.2f, BrickWallAlive.LookFinishSeconds);
                 }
 
                 var frame = BrickWallLayout.FrameRotation(p.Seat, n);
@@ -135,6 +168,10 @@ namespace LOP
                 var bodyWorld = visual != null ? visual.transform.position : BrickWallSeats.BodyPos(p.Seat, n);
                 stunFx.Set(p.EntityId, p.EntityId == me, stunned, bodyWorld, frame, now);
                 var lean = frame * new Vector3((pose.Pivot.x - BrickWallHammerPose.Pivot(bodyInFrame).x) * 0.5f, 0f, 0f);
+                h.LookYaw = !stunned && h.LookSeat >= 0 && h.LookSeat < n
+                    ? BrickWallAlive.LookYaw(p.Seat, h.LookSeat, n) * BrickWallAlive.LookWeight(now - h.LookStart, h.LookDuration)
+                    : 0f;
+                if (h.LookSeat >= 0 && now - h.LookStart > h.LookDuration) h.LookSeat = -1;
                 PoseBody(h, visual, stunned, now, since, lean);
             }
 
@@ -168,10 +205,10 @@ namespace LOP
             float vt = BrickWallHammerPose.VisualTime(since);
             float twist = h.Swung && !h.WasDone ? BrickWallHammerPose.Twist(vt) : 0f;
             int side = BrickWallHammerPose.Side(h.Dir);
-            float yaw = BrickWallLayout.LateralX(side) * 0.35f * twist * Mathf.Rad2Deg;
+            float yaw = BrickWallLayout.LateralX(side) * 0.35f * twist * Mathf.Rad2Deg + h.LookYaw * Mathf.Rad2Deg;
             float roll = stunned ? BrickWallHammerPose.StunRoll(now - h.StunStartTime, now) * Mathf.Rad2Deg : BrickWallLayout.LateralX(side) * 0.12f * twist * Mathf.Rad2Deg;
             float bob = h.WasDone ? BrickWallHammerPose.FinishJump(now - h.DoneTime)
-                : h.Swung && !stunned ? BrickWallHammerPose.Bob(since) : 0f;
+                : h.Swung && !stunned ? BrickWallHammerPose.Bob(since) + BrickWallAlive.ComboHop(h.Combo, h.Ok, since) : 0f;
             //  닿는 순간 몸이 살짝 눌린다(0.1초). 기절하면 자기 망치에 맞는 순간 납작해졌다 출렁인다.
             float sy = stunned ? BrickWallHammerPose.StunSquash(since) : 1f, sx = 2f - sy;
             if (h.Swung && !stunned && !h.WasDone && vt >= BrickWallHammerPose.HitSeconds && vt < BrickWallHammerPose.HitSeconds + 0.1f)
@@ -185,6 +222,19 @@ namespace LOP
             h.Model.localRotation = h.ModelRot * Quaternion.Euler(0f, yaw, roll);
             h.Model.localPosition = h.ModelPos + (parent != null ? parent.InverseTransformVector(offset) : offset);
             h.Model.localScale = Vector3.Scale(h.ModelScale, new Vector3(sx, sy, sx));
+        }
+
+        private static void Look(Hammer h, int seat, float start, float duration)
+        {
+            h.LookSeat = seat;
+            h.LookStart = start;
+            h.LookDuration = duration;
+        }
+
+        private float Rand()
+        {
+            noise = noise * 1664525u + 1013904223u;
+            return ((noise >> 8) & 0xFFFF) / 65536f;
         }
 
         private static void RestoreBody(Hammer h)

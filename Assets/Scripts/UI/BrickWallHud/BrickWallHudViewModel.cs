@@ -7,7 +7,7 @@ namespace LOP.UI
 {
     /// <summary>
     /// 벽 허물기 HUD의 값. 판 넷(글자·글씨 색), 위 띠, 남은 수·시간, 끝까지 남은 초, 기절 글, 남의 이름표, 알림 한 줄,
-    /// 선수 입장(제목·아래 이름표 — 입장 중엔 판·HUD·이름표를 숨긴다).
+    /// 선수 입장(제목·아래 이름표 — 입장 중엔 판·HUD·이름표를 숨긴다), 생기(막판 "마지막 3개!"·가장자리 어둠, 추월 알림·순위표 줄 미끄러짐).
     /// 값은 매 프레임 상태에서 읽고, 화면 좌표 바꾸기는 View가 한다.
     /// </summary>
     public class BrickWallHudViewModel : System.IDisposable
@@ -76,10 +76,12 @@ namespace LOP.UI
             public readonly int Seat, Rank, Remaining;
             public readonly float Progress;
             public readonly bool Done, Stunned, Mine;
-            public RankRow(string entityId, string name, int seat, int rank, int remaining, float progress, bool done, bool stunned, bool mine)
+            /// <summary>줄이 아직 덜 미끄러진 거리(줄 단위, 그릴 자리 − 제자리). 0이면 제자리.</summary>
+            public readonly float Slide;
+            public RankRow(string entityId, string name, int seat, int rank, int remaining, float progress, bool done, bool stunned, bool mine, float slide = 0f)
             {
                 EntityId = entityId; Name = name; Seat = seat; Rank = rank; Remaining = remaining; Progress = progress;
-                Done = done; Stunned = stunned; Mine = mine;
+                Done = done; Stunned = stunned; Mine = mine; Slide = slide;
             }
         }
 
@@ -96,6 +98,11 @@ namespace LOP.UI
         private readonly List<IntroChip> introChips = new List<IntroChip>();
         private readonly List<RankRow> rankRows = new List<RankRow>();
         private readonly List<BrickPlayer> rankPlayers = new List<BrickPlayer>();
+        private readonly BrickWallAliveFx alive;
+        private readonly BrickOvertakeTracker overtake = new BrickOvertakeTracker();
+        private readonly BrickRankSlide rankSlide = new BrickRankSlide();
+        private float overtakeAt = -100f, lastTickAt = -1f;
+        private bool overtakeUp, saidLastThree;
 
         private struct TagCache { public int Remaining; public bool Done, Leading; public string Text; }
 
@@ -129,9 +136,10 @@ namespace LOP.UI
         public BrickWallHudViewModel(BrickWallClientState state, GameFramework.Runner.IRunner runner,
             GameFramework.World.EntityRegistry entityRegistry, BrickWallSwipeInput swipeInput,
             BrickWallTowersView towers, BrickWallCameraRig rig, CameraController cameraController, MatchStartState startState,
-            IBrickWallSound sound = null)
+            IBrickWallSound sound = null, BrickWallAliveFx alive = null)
         {
             this.sound = sound;
+            this.alive = alive;
             this.startState = startState;
             if (towers != null) towers.Fx += OnFx;
             this.state = state;
@@ -196,6 +204,22 @@ namespace LOP.UI
         public int Bolts => bolts;
         public int MaxCombo => maxCombo;
         public Camera Camera => cameraController != null ? cameraController.MainCamera : null;
+        /// <summary>판이 끝났다 — 판 넷·쓸기 안내를 거둔다(끝 카메라가 1등 탑으로 간다).</summary>
+        public bool Over { get; private set; }
+        /// <summary>막판 가장자리 어둠 진하기(0~1). 가장자리 띠에만 칠한다(<see cref="BrickWallAlive.VignetteWeight"/>).</summary>
+        public float VignetteAlpha { get; private set; }
+        /// <summary>추월 알림 글("추월!"·"추월당함"). 없으면 빈 글.</summary>
+        public string OvertakeText { get; private set; } = "";
+        public bool OvertakeUp => overtakeUp;
+        /// <summary>추월 알림이 뜬 뒤 몇 초.</summary>
+        public float OvertakeAge { get; private set; } = 99f;
+        /// <summary>순위표 내 줄 번쩍임(0~1, 0.8초에 사라짐). 추월이면 초록, 당하면 빨강.</summary>
+        public float RankFlash { get; private set; }
+
+        /// <summary>추월 알림 길이(초): 추월 0.9, 추월당함 0.7.</summary>
+        public static float OvertakeSeconds(bool up) => up ? 0.9f : 0.7f;
+        public static readonly Color OvertakeUpColor = new Color(0.239f, 0.863f, 0.518f);
+        public static readonly Color OvertakeDownColor = new Color(1f, 0.541f, 0.541f);
 
         public bool TryMyBottomBrickScreen(out Vector2 cameraPixels)
         {
@@ -267,6 +291,9 @@ namespace LOP.UI
             WhyCell = Stunned && Why.Length > 0 ? me.Current : null;
 
             this.now = now;
+            Over = match.Phase == BrickPhase.Over;
+            float tension = alive != null && live ? alive.Tension : 0f;
+            VignetteAlpha = alive != null && live ? BrickWallAlive.VignetteAlpha(tension, alive.SinceBeat(now)) : 0f;
             RefreshIntro(local);
             RefreshHudValues(match, me, live, local, now);
 
@@ -297,6 +324,12 @@ namespace LOP.UI
                     }
                     if (IsBolt(Time.time, readyAt)) { bolts++; boltUntil = Time.time + BoltShowSeconds; sound?.PlayBolt(); }
                     readyAt = Time.time;
+                    if (state.Me != null && state.Match != null
+                        && BrickWallAlive.ShouldSayLastThree(saidLastThree, state.Me.Remaining, state.Match.Phase == BrickPhase.Live))
+                    {
+                        saidLastThree = true;
+                        Say(BrickWallAlive.LastThreeText, BrickWallAlive.LastThreeColor, Time.time);
+                    }
                     break;
                 case BrickWallFxKind.Crack:
                     break;
@@ -357,9 +390,25 @@ namespace LOP.UI
             bool counting = frame.Kind == CountdownKind.Number;
             HintVisible = me != null && ShowHint(counting, live, me.Hits + me.Miss, me.Done, firstActionDeadline < 0f ? 0f : HintSeconds - (firstActionDeadline - now));
 
-            BuildRanks(match, live);
+            float dt = lastTickAt < 0f ? 0f : Mathf.Max(0f, now - lastTickAt);
+            lastTickAt = now;
+            BuildRanks(match, live, dt);
             IsFirst = rankRows.Count > 0 && rankRows[0].Mine;
             RankText = MyRank > 0 ? MyRank + "등" : "";
+
+            //  추월: 판 시작 1초 뒤부터, 내 등수가 실제로 바뀐 순간만(순위표와 같은 순서).
+            long open = state.OpenTick;
+            double sinceStart = open == long.MaxValue || double.IsNaN(local) ? -1d : (local - open) * BrickConfig.TickSeconds;
+            int turn = overtake.Update(MyRank, live, sinceStart, me == null || me.Done);
+            if (turn != 0)
+            {
+                overtakeUp = turn > 0;
+                overtakeAt = now;
+                sound?.PlayRank(overtakeUp);
+            }
+            OvertakeAge = now - overtakeAt;
+            OvertakeText = OvertakeAge >= 0f && OvertakeAge < OvertakeSeconds(overtakeUp) ? (overtakeUp ? BrickWallAlive.OvertakeUpText : BrickWallAlive.OvertakeDownText) : "";
+            RankFlash = OvertakeAge >= 0f && OvertakeAge < BrickWallAlive.RankFlashSeconds ? 1f - OvertakeAge / BrickWallAlive.RankFlashSeconds : 0f;
         }
 
         public int MyRank { get; private set; }
@@ -404,7 +453,7 @@ namespace LOP.UI
             }
         }
 
-        private void BuildRanks(BrickMatch match, bool live)
+        private void BuildRanks(BrickMatch match, bool live, float dt)
         {
             rankRows.Clear();
             MyRank = 0;
@@ -417,7 +466,7 @@ namespace LOP.UI
                 bool mine = p.EntityId == state.MyEntityId;
                 if (mine) MyRank = i + 1;
                 rankRows.Add(new RankRow(p.EntityId, NameOf(p.EntityId), p.Seat, i + 1, p.Remaining,
-                    Progress(p.Idx, p.Queue.Count), p.Done, p.StunUntilTick > tick && !p.Done, mine));
+                    Progress(p.Idx, p.Queue.Count), p.Done, p.StunUntilTick > tick && !p.Done, mine, rankSlide.Step(p.EntityId, i, dt)));
             }
         }
 

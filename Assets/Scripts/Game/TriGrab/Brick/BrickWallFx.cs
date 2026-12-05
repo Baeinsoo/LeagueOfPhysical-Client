@@ -259,6 +259,32 @@ namespace LOP
         public const float TowerDustSize = 0.75f, TowerDustOut = 0.25f;
         private static readonly Color TowerDust = new Color(0.851f, 0.784f, 0.706f);
 
+        /// <summary>
+        /// 콤보 10 이상 깨짐: 망치 머리 자리에서 작은 불씨가 바깥·위로 오른다(시안 puff — 크기·속도는 반, 번쩍임 없이 작게).
+        /// 옆면 바깥(망치 자리)에서 시작해 바깥으로만 가므로 얼굴판에 걸치지 않는다.
+        /// </summary>
+        public void Ember(Vector3 towerPos, Quaternion frame, int dir, bool purple, bool mine)
+        {
+            int sg = BrickWallHammerPose.Side(dir);
+            var hit = BrickWallHammerPose.HitPoint(dir) + Vector3.up * 0.05f;
+            var tint = purple ? EmberPurple : EmberOrange;
+            int n = mine ? 3 : 1;
+            float size = mine ? 0.35f : 0.25f;
+            for (int i = 0; i < n; i++)
+            {
+                var at = hit + new Vector3(BrickWallLayout.LateralX(-sg * Rand() * 0.075f), (Rand() - 0.5f) * 0.15f, (Rand() - 0.5f) * 0.15f);
+                var v = new Vector3(BrickWallLayout.LateralX(-sg * 0.3f * (0.5f + Rand())), 0.7f + Rand() * 0.6f, (Rand() - 0.3f) * 0.6f);
+                var p = Spawn(Kind.Puff, towerPos + frame * at, frame * v, Vector3.zero, 0.32f + Rand() * 0.15f, BrickWallHammerPose.HitSeconds);
+                p.Size = size;
+                p.Tint = tint;
+                CardRushDraw.Tint(p.R, block, tint, 0.8f);
+                p.T.localScale = Vector3.one * size * 0.5f;
+            }
+        }
+
+        private static readonly Color EmberOrange = new Color(1f, 0.541f, 0.239f);
+        private static readonly Color EmberPurple = new Color(0.78f, 0.49f, 1f);
+
         /// <summary>완주 색종이: 내 자리 위로 터져 천천히 내려온다(남의 것은 적게).</summary>
         public void Confetti(Vector3 towerPos, Quaternion frame, bool mine)
         {
@@ -459,7 +485,7 @@ namespace LOP
         }
 
         /// <summary>면마다 꺾인 정이십면체(지름 2) — 시안의 IcosahedronGeometry(1, 0).</summary>
-        private static Mesh IcosahedronMesh()
+        internal static Mesh IcosahedronMesh()
         {
             float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
             var v = new[]

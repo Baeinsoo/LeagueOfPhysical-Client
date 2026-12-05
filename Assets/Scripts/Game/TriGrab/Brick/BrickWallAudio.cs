@@ -13,6 +13,8 @@ namespace LOP
     {
         Hit, Crack, Junk, Clang, Boing, ClangFar, Thud, ThudFar, Beep, Go, Fast, Finish,
         Combo0, Combo1, Combo2, Combo3, Combo4, Combo5, Combo6,
+        //  생기 연출 — 뒤에 붙여 앞 소리들의 잡음 씨앗(번호)이 바뀌지 않게 한다.
+        Heart, RankUp, RankDown, Crowd,
     }
 
     /// <summary>HUD가 소리 자리를 부르는 창구(콤보 단계·번개·카운트다운은 HUD 값이 알고 있다).</summary>
@@ -22,6 +24,12 @@ namespace LOP
         void PlayBolt();
         void PlayCountBeat();
         void PlayGo();
+        /// <summary>추월(true)·추월당함(false).</summary>
+        void PlayRank(bool up);
+        /// <summary>막판 심장 박자.</summary>
+        void PlayHeart();
+        /// <summary>관중 환호(입장 시작·판 끝).</summary>
+        void PlayCrowd();
     }
 
     /// <summary>
@@ -136,6 +144,22 @@ namespace LOP
                         parts[i] = Part.Tone(392f * Mathf.Pow(2f, steps[i] / 12f), 0.24f, Wave.Triangle, 0.1f, i * 0.09f);
                     return parts;
                 }
+                case BrickWallSfx.Heart:
+                    //  쿵-쿵 두 번(낮은 사인 미끄럼) + 짧은 딸깍.
+                    return new[]
+                    {
+                        Part.Tone(72f, 0.11f, Wave.Sine, 0.45f, 0f, 48f / 72f),
+                        Part.Tone(66f, 0.13f, Wave.Sine, 0.32f, 0.15f, 44f / 66f),
+                        Part.Noise(0.04f, 0.06f, 1900f, 1.5f, 0.02f),
+                        Part.Noise(0.04f, 0.05f, 2100f, 1.5f, 0.17f),
+                    };
+                case BrickWallSfx.RankUp:
+                    return new[] { Part.Tone(660f, 0.09f, Wave.Triangle, 0.08f, 0f, 1.5f), Part.Tone(990f, 0.12f, Wave.Triangle, 0.08f, 0.07f, 1320f / 990f) };
+                case BrickWallSfx.RankDown:
+                    return new[] { Part.Tone(420f, 0.16f, Wave.Triangle, 0.05f, 0f, 300f / 420f) };
+                case BrickWallSfx.Crowd:
+                    //  시안은 띠 거르기 가운데를 900→1400으로 올린다 — 여기 잡음은 미끄럼이 없어 가운데 값으로 둔다.
+                    return new[] { Part.Noise(1.4f, 0.16f, 1100f, 0.7f), Part.Noise(1.1f, 0.06f, 2200f, 1f, 0.1f) };
                 default:
                 {
                     //  콤보 화음: 단계마다 온음씩 오르는 으뜸음 위에 장화음 + 옥타브를 0.05초씩 굴린다.
@@ -197,6 +221,9 @@ namespace LOP
         public void PlayBolt() => Play(BrickWallSfx.Fast);
         public void PlayCountBeat() => Play(BrickWallSfx.Beep);
         public void PlayGo() => Play(BrickWallSfx.Go);
+        public void PlayRank(bool up) => Play(up ? BrickWallSfx.RankUp : BrickWallSfx.RankDown);
+        public void PlayHeart() => Play(BrickWallSfx.Heart);
+        public void PlayCrowd() => Play(BrickWallSfx.Crowd);
 
         private void EnsureSource()
         {

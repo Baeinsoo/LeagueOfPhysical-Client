@@ -10,6 +10,7 @@ namespace LOP
     /// 벽 허물기 경기장 장식(시안 v5): 나무 코트 바닥, 가운데 우승컵 받침, 계단식 관중석과 들썩이는 관중, 깃발 줄.
     /// 맵 23(원판)과 같은 맵 씬을 쓰므로 씬이 아니라 이 뷰가 만들고, 원판용 울타리·벽 그림은 숨긴다(콜라이더는 그대로).
     /// 내 자리 쪽(카메라 쪽)은 관중·깃발을 비워 내 탑을 가리지 않는다. 판정·위치에는 아무 영향이 없다.
+    /// 관중은 둘레를 부채꼴로 나눠 묶는다 — 막판 박수(<see cref="Clap"/>)와 파도(<see cref="StartWave"/>)가 자리마다 다르게 들썩이게.
     /// </summary>
     public class BrickWallArenaDecor : IStartable, IDisposable
     {
@@ -18,7 +19,8 @@ namespace LOP
         /// <summary>카메라 쪽을 비우는 반각(라디안, 내 자리 방향 기준) — 시안 값 그대로.</summary>
         public const float CrowdGap = 0.55f, PoleGap = 1.3f, StringGap = 1.45f;
 
-        private const int CrowdGroups = 12;
+        /// <summary>관중 묶음 수 = 둘레를 나눈 부채꼴 수. 파도(폭 약 0.24 라디안)가 묶음 하나보다 넓게.</summary>
+        private const int CrowdGroups = 30;
         private const float StandStep = 0.75f, StandRise = 0.35f, CrowdSpacing = 0.39f;
         private const int Poles = 10, PennantsPerString = 9;
         private const float PoleHeight = 3.2f, StringSag = 0.55f;
@@ -32,6 +34,7 @@ namespace LOP
         private readonly BrickWallClientState state;
         private readonly List<Transform> groups = new List<Transform>();
         private readonly List<float> phases = new List<float>();
+        private readonly List<float> angles = new List<float>();
         private readonly List<Mesh> meshes = new List<Mesh>();
         private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         private readonly List<Renderer> hidden = new List<Renderer>();
@@ -42,6 +45,7 @@ namespace LOP
         private int builtFor = -1, facingSeat = -1;
         private float excite, nextSearch, startTime;
         private bool dressingDone;
+        private float waveStart = -100f, waveOrigin, waveDuration;
 
         public BrickWallArenaDecor(BrickWallClientState state)
         {
@@ -56,6 +60,33 @@ namespace LOP
 
         /// <summary>관중을 들썩이게 한다(완주 등). 시간이 지나면 가라앉는다.</summary>
         public void Cheer(float amount) => excite = Mathf.Min(1.5f, excite + amount);
+
+        /// <summary>들썩임을 적어도 이만큼으로(막판 심장 박자 0.55, 남이 막판 0.3, 판 끝 1.5 — 시안).</summary>
+        public void CheerAtLeast(float amount) => excite = Mathf.Max(excite, Mathf.Min(1.5f, amount));
+
+        /// <summary>막판 박수 높이(m) — 생기 연출이 매 프레임 넣는다(<see cref="BrickWallAlive.Clap"/>).</summary>
+        public float Clap { get; set; }
+
+        /// <summary>관중 파도: 자리 <paramref name="seat"/> 쪽 관중석에서 양쪽으로 퍼지며 돈다(<see cref="BrickWallAlive.WaveLift"/>). 새 파도가 앞 파도를 갈아 끼운다.</summary>
+        public void StartWave(int seat, int n, float duration, float now)
+        {
+            if (n <= 0) return;
+            //  장식 뿌리는 내 자리 쪽을 +z로 돌려 두었다 — 자리 각도에서 내 자리 각도를 빼면 뿌리 안 각도.
+            int me = facingSeat >= 0 ? facingSeat : 0;
+            waveOrigin = Wrap((seat - me) * 2f * Mathf.PI / n);
+            waveStart = now;
+            waveDuration = duration;
+        }
+
+        /// <summary>묶음 <paramref name="g"/>(부채꼴)의 지금 들썩 높이(m, 시험용 — 쉼 들썩·환호 빼고 박수·파도만).</summary>
+        public float LiftOf(int g, float now)
+            => g < 0 || g >= angles.Count ? 0f : Clap + BrickWallAlive.WaveLift(angles[g], waveOrigin, now - waveStart, waveDuration);
+
+        /// <summary>관중 묶음 수(시험용).</summary>
+        public int GroupCount => groups.Count;
+
+        /// <summary>묶음의 가운데 각도(장식 뿌리 안, 시험용).</summary>
+        public float GroupAngle(int g) => angles[g];
 
         public void Start()
         {
@@ -136,7 +167,7 @@ namespace LOP
                     float a = i / (float)cnt * Mathf.PI * 2f + k * 0.2f;
                     if (Mathf.Abs(Wrap(a)) < CrowdGap) continue;
                     float scale = 0.85f + Rand(ref seed) * 0.3f;
-                    int g = count % CrowdGroups;
+                    int g = SectorOf(Wrap(a));
                     BrickWallLook.AddSpectator(bodies[g], heads[g], new Vector3(Mathf.Sin(a) * r, CourtY + StandRise * (k + 1), Mathf.Cos(a) * r), scale);
                     count++;
                 }
@@ -144,15 +175,20 @@ namespace LOP
             CrowdCount = count;
             for (int g = 0; g < CrowdGroups; g++)
             {
+                if (bodies[g].Count == 0) continue;
                 var group = CardRushDraw.Node("Crowd" + g, t).transform;
                 groups.Add(group);
                 phases.Add(Rand(ref seed) * Mathf.PI * 2f);
+                angles.Add(-Mathf.PI + (g + 0.5f) * 2f * Mathf.PI / CrowdGroups);
                 BrickWallLook.MeshObject("Bodies", group, Own(bodies[g].Build("BrickWall_CrowdBodies")), Toon(CrowdPalette[g % CrowdPalette.Length], null, false), Vector3.zero, Quaternion.identity, Vector3.one);
                 var skin = BrickWallLook.Hex("#e8d5c4") * (0.75f + 0.25f * (g % 4) / 3f);
                 skin.a = 1f;
                 BrickWallLook.MeshObject("Heads", group, Own(heads[g].Build("BrickWall_CrowdHeads")), Toon("#" + ColorUtility.ToHtmlStringRGB(skin), null, false), Vector3.zero, Quaternion.identity, Vector3.one);
             }
         }
+
+        /// <summary>뿌리 안 각도(-π~π) → 부채꼴 번호.</summary>
+        private static int SectorOf(float a) => Mathf.Clamp(Mathf.FloorToInt((a + Mathf.PI) / (2f * Mathf.PI) * CrowdGroups), 0, CrowdGroups - 1);
 
         private void BuildFlags(Transform t, float rt)
         {
@@ -191,7 +227,7 @@ namespace LOP
             for (int g = 0; g < groups.Count; g++)
             {
                 float ph = phases[g];
-                float jump = 0.02f * Mathf.Sin(now * 3f + ph) + ex * 0.15f * Mathf.Abs(Mathf.Sin(now * 11f + ph));
+                float jump = 0.02f * Mathf.Sin(now * 3f + ph) + ex * 0.15f * Mathf.Abs(Mathf.Sin(now * 11f + ph)) + LiftOf(g, now);
                 groups[g].localPosition = new Vector3(0f, jump, 0f);
             }
         }
@@ -255,6 +291,7 @@ namespace LOP
             meshes.Clear();
             groups.Clear();
             phases.Clear();
+            angles.Clear();
             CrowdCount = 0;
         }
 

@@ -2,6 +2,8 @@
     <Style src="BrickWallHud.uss" />
     <!-- 화면 전체가 쓸기 영역. 안의 글자·판은 입력을 받지 않고(Ignore) 포인터가 이 뿌리로 온다. -->
     <ui:VisualElement name="brick-hud-root" class="brick-hud-root">
+        <!-- 막판 가장자리 어둠: 화면 가장자리 띠에만 칠한다(얼굴판·판 넷은 안 덮는다). 맨 뒤에 둔다. -->
+        <ui:VisualElement name="vignette" class="vignette" picking-mode="Ignore" />
         <ui:VisualElement name="hint" class="hint" picking-mode="Ignore" />
         <ui:VisualElement name="band" class="band" picking-mode="Ignore">
             <ui:Label name="band-text" class="band-text" text="" picking-mode="Ignore" />
@@ -42,6 +44,7 @@
             <ui:Label class="stat-caption" text="순위" picking-mode="Ignore" />
             <ui:VisualElement name="rank-rows" picking-mode="Ignore" />
         </ui:VisualElement>
+        <ui:Label name="overtake-text" class="overtake-text" text="" picking-mode="Ignore" />
         <!-- 판 넷: 0 왼위, 1 왼아래, 2 오른위, 3 오른아래. 자리는 코드가 내 맨 아래 벽돌 기준으로 잡는다. -->
         <ui:VisualElement name="panel-0" class="panel" picking-mode="Ignore"><ui:VisualElement class="panel-shine" picking-mode="Ignore" /><ui:Label name="panel-arrow-0" class="panel-arrow panel-arrow--left" text="↖" picking-mode="Ignore" /><ui:Label name="panel-word-0" class="panel-word" text="" picking-mode="Ignore" /></ui:VisualElement>
         <ui:VisualElement name="panel-1" class="panel" picking-mode="Ignore"><ui:VisualElement class="panel-shine" picking-mode="Ignore" /><ui:Label name="panel-arrow-1" class="panel-arrow panel-arrow--left panel-arrow--low" text="↙" picking-mode="Ignore" /><ui:Label name="panel-word-1" class="panel-word" text="" picking-mode="Ignore" /></ui:VisualElement>

@@ -285,6 +285,7 @@ namespace LOP
                     tower.Slots.RemoveAt(0);
                 }
                 fx.Break(towerPos, frame, swing.Dir, swing.BrokenJunk, TriGrabPalette.Ink(swing.BrokenInk), mine);
+                if (!swing.BrokenJunk && p.Streak >= BrickWallAlive.EmberCombo) fx.Ember(towerPos, frame, swing.Dir, p.Streak >= BrickWallAlive.EmberPurpleCombo, mine);
                 Emit(e, BrickWallFxKind.Break);
                 if (mine && !swing.BrokenJunk) MyPop(HitWords[NoiseIndex(HitWords.Length)], HitWordColor, popSide, now);
             }

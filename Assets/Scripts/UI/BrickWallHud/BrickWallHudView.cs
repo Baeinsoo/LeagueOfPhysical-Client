@@ -8,6 +8,8 @@ namespace LOP.UI
     /// <summary>
     /// 벽 허물기 HUD 화면. 화면 전체가 쓸기 영역이다(끌면 그 방향, 짧게 누르면 눌린 판의 방향). 판 넷은 내 맨 아래 벽돌 양옆에 붙는다.
     /// 선수 입장 중엔 판 넷·HUD 상자·이름표를 숨기고 위 제목과 아래 선수 이름표만 그린다.
+    /// 막판엔 화면 가장자리 띠만 심장 박자로 붉게 어두워지고, 추월하면 순위표 아래 "추월!"·"추월당함"과 내 줄 번쩍임, 순위표 줄은 바뀐 자리로 미끄러진다.
+    /// 판이 끝나면 판 넷·쓸기 안내를 거둔다(카메라가 1등 탑으로 간다).
     /// 값은 ViewModel이 계산하고, 이 뷰는 그리기와 화면 좌표 바꾸기만 한다.
     /// </summary>
     public class BrickWallHudView : UIView
@@ -19,7 +21,9 @@ namespace LOP.UI
         private Label bandText;
         private Label endText, remainingText, timeText, stunText, noticeText, bandBadge, countText;
         private Label totalText, rankText, comboText, maxComboText, boltText, tierLine;
-        private Label whyWord, whyInk, introTitle, introSub;
+        private Label whyWord, whyInk, introTitle, introSub, overtakeText;
+        private VisualElement vignette;
+        private Texture2D vignetteTex;
         private VisualElement endPill, progressFill, whyCard, whyDot, hint, rankRowsLayer;
         private VisualElement stats, comboBox, rankBox, intro, introChipsLayer;
         private readonly List<IntroChipUi> introChipUis = new List<IntroChipUi>();
@@ -98,6 +102,13 @@ namespace LOP.UI
             stunText = Root.Q<Label>("stun-text");
             noticeText = Root.Q<Label>("notice-text");
             tagsLayer = Root.Q<VisualElement>("tags");
+            vignette = Root.Q<VisualElement>("vignette");
+            overtakeText = Root.Q<Label>("overtake-text");
+            if (vignette != null)
+            {
+                vignetteTex = VignetteTexture();
+                vignette.style.backgroundImage = new StyleBackground(vignetteTex);
+            }
             for (int i = 0; i < 4; i++)
             {
                 panelBoxes[i] = Root.Q<VisualElement>($"panel-{i}");
@@ -147,10 +158,12 @@ namespace LOP.UI
             RefreshStats();
             RefreshCombo();
             RefreshRanks();
-            RefreshPanels(haveBrick, brick, w, h);
-            RefreshStun(haveBrick, brick, h);
+            bool playing = haveBrick && !viewModel.Over;
+            RefreshPanels(playing, brick, w, h);
+            RefreshStun(playing, brick, h);
             RefreshCountdown(haveBrick, brick, h);
-            RefreshHint(haveBrick, brick);
+            RefreshHint(playing, brick);
+            RefreshAlive(game);
             if (game) RefreshTags(panel);
             RefreshNotice();
         }
@@ -175,6 +188,46 @@ namespace LOP.UI
         private void SetScale(VisualElement e, float scale)
         {
             if (!Mathf.Approximately(e.style.scale.value.value.x, scale)) e.style.scale = new Scale(new Vector3(scale, scale, 1f));
+        }
+
+        private void RefreshAlive(bool game)
+        {
+            if (vignette != null) SetOpacity(vignette, game ? viewModel.VignetteAlpha : 0f);
+            if (overtakeText == null) return;
+            string text = game ? viewModel.OvertakeText : "";
+            Show(overtakeText, text.Length > 0);
+            if (text.Length == 0) return;
+            bool up = viewModel.OvertakeUp;
+            if (overtakeText.text != text) overtakeText.text = text;
+            //  시안 pop: 0.4배 → 1.2배로 튀었다 1배, 끝 35%에 사라지며 위로 뜬다(추월 14, 당함 6 px).
+            float k = Mathf.Clamp01(viewModel.OvertakeAge / BrickWallHudViewModel.OvertakeSeconds(up));
+            float scale = k < 0.15f ? 0.4f + k / 0.15f * 0.8f : k < 0.3f ? 1.2f - (k - 0.15f) / 0.15f * 0.2f : 1f;
+            float alpha = k > 0.65f ? 1f - (k - 0.65f) / 0.35f : 1f;
+            var c = up ? BrickWallHudViewModel.OvertakeUpColor : BrickWallHudViewModel.OvertakeDownColor;
+            SetColor(overtakeText, c);
+            float size = up ? 30f : 20f;
+            if (!Mathf.Approximately(overtakeText.style.fontSize.value.value, size)) overtakeText.style.fontSize = size;
+            float top = (rankBox != null ? rankBox.layout.yMax : 100f) + 14f - (up ? 14f : 6f) * k;
+            if (!Mathf.Approximately(overtakeText.style.top.value.value, top)) overtakeText.style.top = top;
+            SetScale(overtakeText, Mathf.Round(scale * 40f) / 40f);
+            SetOpacity(overtakeText, alpha);
+            float rot = (up ? -0.08f : 0.05f) * Mathf.Rad2Deg;
+            if (!Mathf.Approximately(overtakeText.style.rotate.value.angle.value, rot)) overtakeText.style.rotate = new Rotate(new Angle(rot, AngleUnit.Degree));
+        }
+
+        /// <summary>가장자리 어둠 그림: 막판 색, 알파 = 가장자리 띠 무늬(<see cref="BrickWallAlive.VignetteWeight"/>). 진하기는 요소 투명도로.</summary>
+        private static Texture2D VignetteTexture()
+        {
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "BrickWall_Vignette", hideFlags = HideFlags.DontSave, wrapMode = TextureWrapMode.Clamp };
+            var c = BrickWallAlive.VignetteColor;
+            var px = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                    px[y * size + x] = new Color(c.r, c.g, c.b, BrickWallAlive.VignetteWeight(new Vector2((x + 0.5f) / size, (y + 0.5f) / size)));
+            tex.SetPixels(px);
+            tex.Apply();
+            return tex;
         }
 
         private void RefreshIntro()
@@ -284,6 +337,16 @@ namespace LOP.UI
                 SetText(ui.Num, BrickWallHudViewModel.Num(r.Rank));
                 if (ui.Num.ClassListContains("rank-num--first") != (i == 0)) ui.Num.EnableInClassList("rank-num--first", i == 0);
                 if (ui.Row.ClassListContains("rank-row--me") != r.Mine) ui.Row.EnableInClassList("rank-row--me", r.Mine);
+                //  바뀐 자리로 미끄러져 간다(줄 높이 22).
+                float slide = Mathf.Round(r.Slide * 22f * 2f) / 2f;
+                if (!Mathf.Approximately(ui.Row.style.translate.value.y.value, slide)) ui.Row.style.translate = new Translate(0f, slide);
+                float flash = r.Mine ? Mathf.Round(viewModel.RankFlash * 20f) / 20f : 0f;
+                if (flash > 0f)
+                {
+                    var fc = viewModel.OvertakeUp ? new Color(0.239f, 0.863f, 0.518f, 0.16f + 0.4f * flash) : new Color(1f, 0.42f, 0.42f, 0.16f + 0.35f * flash);
+                    if (ui.Row.style.backgroundColor.value != fc) ui.Row.style.backgroundColor = fc;
+                }
+                else if (ui.Row.style.backgroundColor.keyword != StyleKeyword.Null) ui.Row.style.backgroundColor = StyleKeyword.Null;
                 var seatColor = TriGrabPalette.Seat(r.Seat);
                 if (ui.Dot.style.backgroundColor.value != seatColor) { ui.Dot.style.backgroundColor = seatColor; ui.Fill.style.backgroundColor = seatColor; }
                 if (ui.Name.text != r.Name) ui.Name.text = r.Name;
@@ -538,6 +601,7 @@ namespace LOP.UI
                 if (disposing)
                 {
                     tick?.Pause();
+                    BrickWallLook.Kill(vignetteTex);
                     if (hint != null) hint.generateVisualContent -= DrawHint;
                     if (leave != null) leave.clicked -= OnLeaveClicked;
                     viewModel.Dispose();

@@ -7,7 +7,8 @@ namespace LOP
 {
     /// <summary>
     /// 내 자리 뒤 위(탑에서 바깥 5.4 m, 높이 3.8 m)에서 원 가운데 쪽 아래를 본다.
-    /// 내가 틀리면 0.35초, 방해 상자가 내 탑에 떨어지면 0.25초 약하게 흔들린다(<see cref="BrickWallCameraPose.ShakeFor"/>). 맞혔을 때는 흔들지 않는다.
+    /// 내가 틀리면 0.35초 약하게 흔들린다(<see cref="BrickWallCameraPose.ShakeFor"/>). 맞혔을 때는 흔들지 않는다.
+    /// 선수 입장 동안엔 경기장을 크게 돌아 내 자리로 내려온다(<see cref="BrickWallCameraPose.PlaceIntro"/>) — 진행은 판 여는 틱 기준이라 늦게 들어와도 이어서 돈다.
     /// 이 장면의 카메라 컨트롤러는 대상을 따라가지 않으므로(씬 설정) 이 클래스가 자리를 직접 정한다.
     /// </summary>
     public class BrickWallCameraRig : IStartable, IDisposable
@@ -15,11 +16,14 @@ namespace LOP
         private readonly CameraController cameraController;
         private readonly BrickWallClientState state;
         private readonly BrickWallTowersView towers;
+        private readonly GameFramework.Runner.IRunner runner;
         private float shakeUntil = -100f;
         private KnockbackLateUpdateDriver driver;
 
-        public BrickWallCameraRig(CameraController cameraController, BrickWallClientState state, BrickWallTowersView towers = null)
+        public BrickWallCameraRig(CameraController cameraController, BrickWallClientState state, BrickWallTowersView towers = null,
+            GameFramework.Runner.IRunner runner = null)
         {
+            this.runner = runner;
             this.cameraController = cameraController;
             this.state = state;
             this.towers = towers;
@@ -56,8 +60,15 @@ namespace LOP
             var me = state.Me;
             if (camera == null || me == null || state.Match == null) return;
             int n = state.Match.Players.Count;
-            var shake = ShakeAt(Time.time);
-            BrickWallCameraPose.Place(me.Seat, n, shake.x, shake.y, out var position, out var rotation);
+            float intro = BrickWallIntro.Progress(state, TriGrabRenderTicks.Local(runner));
+            Vector3 position;
+            Quaternion rotation;
+            if (intro < 1f) BrickWallCameraPose.PlaceIntro(me.Seat, n, intro, out position, out rotation);
+            else
+            {
+                var shake = ShakeAt(Time.time);
+                BrickWallCameraPose.Place(me.Seat, n, shake.x, shake.y, out position, out rotation);
+            }
             camera.fieldOfView = BrickWallCameraPose.FieldOfView;
             camera.transform.SetPositionAndRotation(position, rotation);
         }

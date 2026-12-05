@@ -19,10 +19,8 @@ namespace LOP
         Finish,
         /// <summary>틀린 뒤 기절이 시작됐다 — "띠용~"이 뜨는 때(틀림보다 0.17초 늦게).</summary>
         Stun,
-        /// <summary>방해 상자가 날아가기 시작했다. <see cref="BrickWallFxEvent.EntityId"/>가 보낸 사람, <see cref="BrickWallFxEvent.Target"/>이 받는 사람. Mine이면 내가 보냈다.</summary>
-        JunkLaunch,
-        /// <summary>방해 상자가 탑에 떨어졌다. <see cref="BrickWallFxEvent.EntityId"/>가 받은 사람, Mine이면 내 탑.</summary>
-        JunkLand,
+        /// <summary>선수 입장 때 하늘에서 떨어진 탑이 받침대에 닿았다. Mine이면 내 탑.</summary>
+        TowerLand,
     }
 
     public struct BrickWallFxEvent
@@ -34,10 +32,8 @@ namespace LOP
         public int Dir;
         /// <summary>망치가 닿은 자리(월드).</summary>
         public Vector3 Position;
-        /// <summary>방해 상자였나.</summary>
+        /// <summary>방해 상자였나(배포 사이 낡은 서버가 아직 보낼 수 있다).</summary>
         public bool Junk;
-        /// <summary>방해 상자를 받는 사람(<see cref="BrickWallFxKind.JunkLaunch"/>).</summary>
-        public string Target;
     }
 
     /// <summary>
@@ -240,27 +236,28 @@ namespace LOP
         }
 
         /// <summary>
-        /// 방해 상자가 탑 위에 떨어진 흙먼지. <paramref name="at"/>은 상자가 놓인 자리(둘째 벽돌 가운데) —
-        /// 먼지는 그보다 위에서 위·옆으로만 퍼져 맨 아래 얼굴판까지 내려오지 않는다.
+        /// 선수 입장 때 탑이 받침대에 닿은 흙먼지(시안 puff 0.4 위로, 크기 1.5의 반). 시안은 벽돌 앞에서 터지지만
+        /// 맨 아래 얼굴판을 가리지 않게 받침대 윗면 양옆 가장자리에서 바깥·위로 퍼뜨린다.
         /// </summary>
-        public void Land(Vector3 at, Quaternion frame, bool mine)
+        public void TowerLand(Vector3 towerPos, Quaternion frame, bool mine)
         {
-            int n = mine ? 4 : 3;
+            int n = mine ? 5 : 3;
             for (int i = 0; i < n; i++)
             {
-                float a = (i + Rand() * 0.5f) / n * Mathf.PI * 2f;
-                var local = new Vector3(Mathf.Cos(a) * 0.3f, LandDustLift, Mathf.Sin(a) * 0.15f);
-                var v = new Vector3(Mathf.Cos(a) * 1.1f, 0.4f + Rand() * 0.4f, Mathf.Sin(a) * 0.4f);
-                var p = Spawn(Kind.Puff, at + frame * local, frame * v, Vector3.zero, 0.35f + Rand() * 0.1f, 0f);
-                p.Size = LandDustSize;
-                p.Tint = JunkDust;
-                CardRushDraw.Tint(p.R, block, JunkDust, 0.8f);
-                p.T.localScale = Vector3.one * LandDustSize * 0.5f;
+                float side = i % 2 == 0 ? 1f : -1f;
+                var local = new Vector3(side * (BrickWallLayout.BrickW * 0.5f + TowerDustOut + Rand() * 0.1f), BrickWallLayout.PedestalH + 0.05f, (Rand() - 0.5f) * 0.3f);
+                var v = new Vector3(side * (0.3f + Rand() * 0.4f), 0.2f + Rand() * 0.6f, (Rand() - 0.3f) * 0.6f);
+                var p = Spawn(Kind.Puff, towerPos + frame * local, frame * v, Vector3.zero, 0.32f + Rand() * 0.15f, 0f);
+                p.Size = TowerDustSize;
+                p.Tint = TowerDust;
+                CardRushDraw.Tint(p.R, block, TowerDust, 0.8f);
+                p.T.localScale = Vector3.one * TowerDustSize * 0.5f;
             }
         }
 
-        /// <summary>착지 먼지가 상자 자리보다 이만큼 위에서 시작하고, 크기는 이만큼(가장 클 때 이 값의 0.7배가 반지름).</summary>
-        public const float LandDustLift = 0.15f, LandDustSize = 0.45f;
+        /// <summary>입장 착지 먼지 크기, 벽돌 옆면에서 바깥으로 띄운 거리(m).</summary>
+        public const float TowerDustSize = 0.75f, TowerDustOut = 0.25f;
+        private static readonly Color TowerDust = new Color(0.851f, 0.784f, 0.706f);
 
         /// <summary>완주 색종이: 내 자리 위로 터져 천천히 내려온다(남의 것은 적게).</summary>
         public void Confetti(Vector3 towerPos, Quaternion frame, bool mine)

@@ -4,6 +4,7 @@ using LOP.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace LOP.Tests
 {
@@ -220,12 +221,6 @@ namespace LOP.Tests
             Assert.IsFalse(BrickWallHudViewModel.IsBolt(9.9f, 10f), "아직 바닥에 오기 전(기절 중)");
         }
 
-        [TestCase(0, 5)] [TestCase(1, 4)] [TestCase(4, 1)] [TestCase(5, 5)] [TestCase(7, 3)]
-        public void 방해까지_남은_칸은_5_빼기_연속_나머지(int streak, int left)
-        {
-            Assert.AreEqual(left, BrickWallHudViewModel.JunkLeft(streak));
-        }
-
         [Test]
         public void 진행_막대는_깬_수_나누기_전체()
         {
@@ -301,14 +296,58 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 내가_방해_벽돌_대상일_때만_경고()
+        public void HUD에_방해_게이지_경고_날아가는_상자가_없고_입장_제목과_이름표_자리가_있다()
         {
-            var m = Match(out _);
-            Assert.IsFalse(BrickWallHudViewModel.IncomingTo(m, "me"));
-            m.Incoming.Add(new BrickIncoming { From = "other", To = "other", LandTick = 10 });
-            Assert.IsFalse(BrickWallHudViewModel.IncomingTo(m, "me"), "남이 대상");
-            m.Incoming.Add(new BrickIncoming { From = "other", To = "me", LandTick = 10 });
-            Assert.IsTrue(BrickWallHudViewModel.IncomingTo(m, "me"));
+            var tree = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/BrickWallHud/BrickWallHud.uxml").Instantiate();
+            Assert.IsNotNull(tree.Q("combo-box"), "양성 대조: 콤보 상자는 있다");
+            foreach (var gone in new[] { "junk-cells", "junk-left-text", "warn-text", "flights" })
+                Assert.IsNull(tree.Q(gone), gone);
+            foreach (var label in tree.Query<Label>().ToList())
+                Assert.IsFalse(label.text.Contains("방해"), label.name + " " + label.text);
+            Assert.AreEqual("벽 허물기", tree.Q<Label>("intro-title").text);
+            Assert.AreEqual("선수 입장", tree.Q<Label>("intro-sub").text);
+            Assert.IsNotNull(tree.Q("intro-chips"));
+        }
+
+        private sealed class Store : IGameDataStore
+        {
+            public GameInfo gameInfo { get; set; }
+            public string userEntityId { get; set; } = "me";
+            public string formerEntityId { get; set; }
+            public void Clear() { }
+        }
+
+        [Test]
+        public void 입장_중엔_자리_순서_이름표에_내_것은_나이고_판이_열리면_입장이_없다()
+        {
+            var state = new BrickWallClientState(new Store(), () => long.MaxValue);
+            var m = new BrickMatch(42, 40);
+            m.AddPlayer("p0");
+            m.AddPlayer("me");
+            m.AddPlayer("p2");
+            state.Apply(BrickWallWire.ToWire(m, 1));
+            var vm = new BrickWallHudViewModel(state, null, null, null, null, null, null, null);
+            try
+            {
+                vm.Tick(1f);
+                Assert.IsTrue(vm.IntroActive, "판이 열리기 전 — 입장");
+                Assert.AreEqual(3, vm.IntroChips.Count);
+                Assert.AreEqual("1P", vm.IntroChips[0].Text);
+                Assert.AreEqual(BrickWallHudViewModel.IntroMe, vm.IntroChips[1].Text);
+                Assert.IsTrue(vm.IntroChips[1].Mine);
+                Assert.IsFalse(vm.IntroChips[0].Mine);
+                Assert.AreEqual("3P", vm.IntroChips[2].Text);
+
+                m.Start(0);
+                state.Apply(BrickWallWire.ToWire(m, 2));
+                vm.Tick(2f);
+                Assert.IsFalse(vm.IntroActive, "판이 열렸다 — 입장 없음");
+                Assert.AreEqual(0, vm.IntroChips.Count);
+            }
+            finally
+            {
+                vm.Dispose();
+            }
         }
 
         [TestCase(1920f)] [TestCase(2340f)] [TestCase(1728f)]

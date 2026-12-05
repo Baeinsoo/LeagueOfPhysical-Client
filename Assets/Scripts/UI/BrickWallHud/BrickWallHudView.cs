@@ -7,6 +7,7 @@ namespace LOP.UI
 {
     /// <summary>
     /// 벽 허물기 HUD 화면. 화면 전체가 쓸기 영역이다(끌면 그 방향, 짧게 누르면 눌린 판의 방향). 판 넷은 내 맨 아래 벽돌 양옆에 붙는다.
+    /// 선수 입장 중엔 판 넷·HUD 상자·이름표를 숨기고 위 제목과 아래 선수 이름표만 그린다.
     /// 값은 ViewModel이 계산하고, 이 뷰는 그리기와 화면 좌표 바꾸기만 한다.
     /// </summary>
     public class BrickWallHudView : UIView
@@ -16,11 +17,17 @@ namespace LOP.UI
         private VisualElement root;
         private VisualElement band;
         private Label bandText;
-        private Label endText, remainingText, timeText, stunText, noticeText, bandBadge, warnText, countText;
-        private Label totalText, rankText, comboText, maxComboText, junkLeftText, boltText, tierLine;
-        private Label whyWord, whyInk;
+        private Label endText, remainingText, timeText, stunText, noticeText, bandBadge, countText;
+        private Label totalText, rankText, comboText, maxComboText, boltText, tierLine;
+        private Label whyWord, whyInk, introTitle, introSub;
         private VisualElement endPill, progressFill, whyCard, whyDot, hint, rankRowsLayer;
-        private readonly VisualElement[] junkCells = new VisualElement[BrickConfig.JunkEvery];
+        private VisualElement stats, comboBox, rankBox, intro, introChipsLayer;
+        private readonly List<IntroChipUi> introChipUis = new List<IntroChipUi>();
+        private sealed class IntroChipUi
+        {
+            public VisualElement Chip, Dot;
+            public Label Name;
+        }
         private readonly List<RankRowUi> rankUis = new List<RankRowUi>();
         private Vector2 hintBrick;
         private float hintFaceHalf;
@@ -32,9 +39,8 @@ namespace LOP.UI
         }
         private readonly VisualElement[] panelBoxes = new VisualElement[4];
         private readonly Label[] panelWords = new Label[4];
-        private VisualElement tagsLayer, flightsLayer;
+        private VisualElement tagsLayer;
         private readonly List<Label> tagLabels = new List<Label>();
-        private readonly List<VisualElement> flightIcons = new List<VisualElement>();
         private readonly Vector2[] panelCenters = new Vector2[4];
         private IVisualElementScheduledItem tick;
         private Button leave;
@@ -44,7 +50,6 @@ namespace LOP.UI
         private bool pointerFired;
         private bool disposed;
         private bool panelsShown;
-        private readonly List<int> flightPics = new List<int>();
 
         public BrickWallHudView(BrickWallHudViewModel viewModel)
         {
@@ -67,13 +72,11 @@ namespace LOP.UI
             remainingText = Root.Q<Label>("remaining-text");
             bandBadge = Root.Q<Label>("band-badge");
             endPill = Root.Q<VisualElement>("end-pill");
-            warnText = Root.Q<Label>("warn-text");
             countText = Root.Q<Label>("count-text");
             totalText = Root.Q<Label>("total-text");
             rankText = Root.Q<Label>("rank-text");
             comboText = Root.Q<Label>("combo-text");
             maxComboText = Root.Q<Label>("max-combo-text");
-            junkLeftText = Root.Q<Label>("junk-left-text");
             boltText = Root.Q<Label>("bolt-text");
             tierLine = Root.Q<Label>("tier-line");
             progressFill = Root.Q<VisualElement>("progress-fill");
@@ -84,18 +87,17 @@ namespace LOP.UI
             whyDot = Root.Q<VisualElement>("why-dot");
             hint = Root.Q<VisualElement>("hint");
             hint.generateVisualContent += DrawHint;
-            var cells = Root.Q<VisualElement>("junk-cells");
-            for (int i = 0; i < junkCells.Length; i++)
-            {
-                junkCells[i] = new VisualElement { pickingMode = PickingMode.Ignore };
-                junkCells[i].AddToClassList("junk-cell");
-                cells.Add(junkCells[i]);
-            }
+            stats = Root.Q<VisualElement>("stats");
+            comboBox = Root.Q<VisualElement>("combo-box");
+            rankBox = Root.Q<VisualElement>("rank-box");
+            intro = Root.Q<VisualElement>("intro");
+            introTitle = Root.Q<Label>("intro-title");
+            introSub = Root.Q<Label>("intro-sub");
+            introChipsLayer = Root.Q<VisualElement>("intro-chips");
             timeText = Root.Q<Label>("time-text");
             stunText = Root.Q<Label>("stun-text");
             noticeText = Root.Q<Label>("notice-text");
             tagsLayer = Root.Q<VisualElement>("tags");
-            flightsLayer = Root.Q<VisualElement>("flights");
             for (int i = 0; i < 4; i++)
             {
                 panelBoxes[i] = Root.Q<VisualElement>($"panel-{i}");
@@ -130,10 +132,18 @@ namespace LOP.UI
             var panel = Root.panel;
             if (panel == null || float.IsNaN(w) || w <= 0f) return;
 
-            bool haveBrick = viewModel.TryMyBottomBrickScreen(out var pixels);
+            //  입장 중엔 카메라가 돌고 있어 판·이름표 자리가 의미 없다 — 제목·아래 이름표만.
+            bool game = !viewModel.IntroActive;
+            RefreshIntro();
+            Show(stats, game);
+            Show(comboBox, game);
+            Show(rankBox, game);
+            Show(tagsLayer, game);
+            Vector2 pixels = default;
+            bool haveBrick = game && viewModel.TryMyBottomBrickScreen(out pixels);
             Vector2 brick = default;
             if (haveBrick) brick = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(pixels.x, Screen.height - pixels.y));
-            RefreshBand();
+            RefreshBand(game);
             RefreshStats();
             RefreshCombo();
             RefreshRanks();
@@ -141,8 +151,7 @@ namespace LOP.UI
             RefreshStun(haveBrick, brick, h);
             RefreshCountdown(haveBrick, brick, h);
             RefreshHint(haveBrick, brick);
-            RefreshTags(panel);
-            RefreshFlights(panel);
+            if (game) RefreshTags(panel);
             RefreshNotice();
         }
 
@@ -168,17 +177,62 @@ namespace LOP.UI
             if (!Mathf.Approximately(e.style.scale.value.value.x, scale)) e.style.scale = new Scale(new Vector3(scale, scale, 1f));
         }
 
-        private void RefreshBand()
+        private void RefreshIntro()
+        {
+            bool on = viewModel.IntroActive;
+            Show(intro, on);
+            if (!on) return;
+            SetOpacity(introTitle, viewModel.IntroTitleAlpha);
+            SetOpacity(introSub, viewModel.IntroTitleAlpha);
+            SetScale(introTitle, Mathf.Round(viewModel.IntroTitleScale * 40f) / 40f);
+            var chips = viewModel.IntroChips;
+            for (int i = 0; i < chips.Count; i++)
+            {
+                while (introChipUis.Count <= i) introChipUis.Add(MakeIntroChip());
+                var ui = introChipUis[i];
+                var c = chips[i];
+                //  안 나온 이름표도 자리는 차지한다 — 나올 때 옆 이름표가 밀리지 않게(시안: 자리 순서로 고정).
+                if (ui.Chip.style.visibility != (c.Scale > 0f ? Visibility.Visible : Visibility.Hidden))
+                    ui.Chip.style.visibility = c.Scale > 0f ? Visibility.Visible : Visibility.Hidden;
+                Show(ui.Chip, true);
+                SetScale(ui.Chip, Mathf.Round(Mathf.Max(0.01f, c.Scale) * 40f) / 40f);
+                if (ui.Name.text != c.Text) ui.Name.text = c.Text;
+                SetColor(ui.Name, c.Mine ? new Color(1f, 0.824f, 0.247f) : Color.white);
+                if (ui.Dot.style.backgroundColor.value != c.Seat)
+                {
+                    ui.Dot.style.backgroundColor = c.Seat;
+                    ui.Chip.style.borderTopColor = c.Seat; ui.Chip.style.borderBottomColor = c.Seat;
+                    ui.Chip.style.borderLeftColor = c.Seat; ui.Chip.style.borderRightColor = c.Seat;
+                }
+            }
+            for (int i = chips.Count; i < introChipUis.Count; i++) Show(introChipUis[i].Chip, false);
+        }
+
+        private IntroChipUi MakeIntroChip()
+        {
+            var ui = new IntroChipUi
+            {
+                Chip = new VisualElement { pickingMode = PickingMode.Ignore },
+                Dot = new VisualElement { pickingMode = PickingMode.Ignore },
+                Name = new Label { pickingMode = PickingMode.Ignore },
+            };
+            ui.Chip.AddToClassList("intro-chip");
+            ui.Dot.AddToClassList("intro-chip-dot");
+            ui.Name.AddToClassList("intro-chip-name");
+            ui.Chip.Add(ui.Dot);
+            ui.Chip.Add(ui.Name);
+            introChipsLayer.Add(ui.Chip);
+            return ui;
+        }
+
+        private void RefreshBand(bool game)
         {
             if (bandText.text != viewModel.Band) bandText.text = viewModel.Band;
-            Show(band, viewModel.Band.Length > 0);
+            Show(band, game && viewModel.Band.Length > 0);
             bool flash = viewModel.Flash > 0f;
             if (band.ClassListContains("band--flash") != flash) band.EnableInClassList("band--flash", flash);
             SetScale(bandText, 1f + Mathf.Round(viewModel.Flash * 20f) / 20f * 0.15f);
             if (bandBadge.ClassListContains("band-badge--on") != viewModel.BadgeVisible) bandBadge.EnableInClassList("band-badge--on", viewModel.BadgeVisible);
-            Show(warnText, viewModel.WarnVisible);
-            if (viewModel.WarnVisible)
-                SetOpacity(warnText, viewModel.WarnAlpha);
         }
 
         private void RefreshStats()
@@ -200,12 +254,6 @@ namespace LOP.UI
             SetColor(comboText, viewModel.ComboColor);
             SetScale(comboText, Mathf.Round(viewModel.ComboPulse * 20f) / 20f);
             if (maxComboText.text != viewModel.MaxComboText) maxComboText.text = viewModel.MaxComboText;
-            if (junkLeftText.text != viewModel.JunkLeftText) junkLeftText.text = viewModel.JunkLeftText;
-            for (int i = 0; i < junkCells.Length; i++)
-            {
-                bool on = i < viewModel.JunkFilled;
-                if (junkCells[i].ClassListContains("junk-cell--on") != on) junkCells[i].EnableInClassList("junk-cell--on", on);
-            }
             Show(boltText, viewModel.BoltVisible);
             if (viewModel.BoltVisible) SetOpacity(boltText, viewModel.BoltAlpha);
             bool tier = viewModel.TierLine.Length > 0;
@@ -429,40 +477,6 @@ namespace LOP.UI
                 }
             }
             for (int i = tags.Count; i < tagLabels.Count; i++) Show(tagLabels[i], false);
-        }
-
-        private void RefreshFlights(IPanel panel)
-        {
-            var camera = viewModel.Camera;
-            var flights = viewModel.Flights;
-            for (int i = 0; i < flights.Count; i++)
-            {
-                while (flightIcons.Count <= i)
-                {
-                    var e = new VisualElement { pickingMode = PickingMode.Ignore };
-                    e.AddToClassList("flight");
-                    flightsLayer.Add(e);
-                    flightIcons.Add(e);
-                    flightPics.Add(-1);
-                }
-                var f = flights[i];
-                var icon = flightIcons[i];
-                Vector2 pa = default, pb = default;
-                bool visible = camera != null && viewModel.TryTowerTop(f.From, out var a) && viewModel.TryTowerTop(f.To, out var b)
-                               && ToPanel(panel, camera, a, out pa) && ToPanel(panel, camera, b, out pb);
-                Show(icon, visible);
-                if (!visible) continue;
-                var p = Vector2.Lerp(pa, pb, f.K);
-                p.y -= Mathf.Sin(f.K * Mathf.PI) * 140f;
-                SetPos(icon, p.x, p.y);
-                if (flightPics[i] != f.Emoji)
-                {
-                    flightPics[i] = f.Emoji;
-                    var tex = TriGrabCritters.LoadTexture(4 + f.Emoji);
-                    icon.style.backgroundImage = tex != null ? new StyleBackground(tex) : new StyleBackground(StyleKeyword.None);
-                }
-            }
-            for (int i = flights.Count; i < flightIcons.Count; i++) Show(flightIcons[i], false);
         }
 
         private static bool ToPanel(IPanel panel, Camera camera, Vector3 world, out Vector2 at)

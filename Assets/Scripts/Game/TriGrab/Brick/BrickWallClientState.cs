@@ -31,6 +31,9 @@ namespace LOP
         private long StartTick => gameplayStartTick != null ? BrickConfig.MatchStartTick(gameplayStartTick())
             : (Match != null && Match.StartTick >= 0 ? Match.StartTick : long.MaxValue);
 
+        /// <summary>판을 여는 틱(출발 틱 + 입장 연출). 아직 모르면 long.MaxValue. 입장 연출·카운트다운이 이 틱을 기준으로 그린다.</summary>
+        public long OpenTick => StartTick;
+
         /// <summary>서버 상태 그대로(남의 선수 포함).</summary>
         public BrickMatch Match { get; private set; }
 

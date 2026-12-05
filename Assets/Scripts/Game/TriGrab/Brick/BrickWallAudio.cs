@@ -11,7 +11,7 @@ namespace LOP
 {
     public enum BrickWallSfx
     {
-        Hit, Crack, Junk, Clang, Boing, ClangFar, Thud, ThudFar, Send, Whistle, Beep, Go, Fast, Finish,
+        Hit, Crack, Junk, Clang, Boing, ClangFar, Thud, ThudFar, Beep, Go, Fast, Finish,
         Combo0, Combo1, Combo2, Combo3, Combo4, Combo5, Combo6,
     }
 
@@ -26,7 +26,7 @@ namespace LOP
 
     /// <summary>
     /// 벽 허물기 소리(시안 v5 WebAudio 합성을 <see cref="FlappySynth"/>의 같은 발진기·잡음으로 옮김). 맵 24 스코프에서만 만든다.
-    /// 내 일은 또렷하게, 남의 일은 일부(틀림 땡·방해 착지 쿵)만 작게. 한 프레임에 같은 소리는 한 번, 전체는 <see cref="MaxPerFrame"/>개까지만.
+    /// 내 일은 또렷하게, 남의 일은 일부(틀림 땡·입장 때 남의 탑 쿵)만 작게. 한 프레임에 같은 소리는 한 번, 전체는 <see cref="MaxPerFrame"/>개까지만.
     /// 2D 소리, 기기 음량·음소거(<see cref="AudioListener"/>)를 따른다.
     /// </summary>
     public sealed class BrickWallAudio : IBrickWallSound, IInitializable, IDisposable
@@ -117,10 +117,6 @@ namespace LOP
                     return new[] { Part.Tone(110f, 0.32f, Wave.Sine, 0.55f, 0f, 38f / 110f), Part.Noise(0.25f, 0.35f, 500f, 0.7f, 0f, Filter.LowPass) };
                 case BrickWallSfx.ThudFar:
                     return new[] { Part.Tone(100f, 0.2f, Wave.Sine, 0.1f, 0f, 0.5f) };
-                case BrickWallSfx.Send:
-                    return new[] { Part.Noise(0.3f, 0.25f, 1100f, 1.5f), Part.Tone(500f, 0.18f, Wave.Triangle, 0.08f, 0f, 2.3f) };
-                case BrickWallSfx.Whistle:
-                    return new[] { Part.Tone(1700f, 0.78f, Wave.Sine, 0.06f, 0f, 620f / 1700f) };
                 case BrickWallSfx.Beep:
                     return new[] { Part.Tone(660f, 0.12f, Wave.Square, 0.05f) };
                 case BrickWallSfx.Go:
@@ -180,24 +176,17 @@ namespace LOP
                     case BrickWallFxKind.Miss: Play(BrickWallSfx.Clang); break;
                     case BrickWallFxKind.Stun: Play(BrickWallSfx.Boing); break;
                     case BrickWallFxKind.Finish: Play(BrickWallSfx.Finish); break;
-                    case BrickWallFxKind.JunkLaunch: Play(BrickWallSfx.Send); break;
-                    case BrickWallFxKind.JunkLand: Play(BrickWallSfx.Thud); break;
+                    case BrickWallFxKind.TowerLand: Play(BrickWallSfx.Thud); break;
                 }
                 return;
             }
-            //  남의 일은 일부만, 작게. 나에게 날아오는 방해 상자는 휘파람으로 미리 알린다.
+            //  남의 일은 일부만, 작게. 남의 탑 쿵은 소리 자체가 작아(시안 thudFar) 그대로 낸다.
             switch (e.Kind)
             {
                 case BrickWallFxKind.Miss: Play(BrickWallSfx.ClangFar, FarVolume); break;
-                case BrickWallFxKind.JunkLand: Play(BrickWallSfx.ThudFar, FarVolume); break;
-                case BrickWallFxKind.JunkLaunch:
-                    if (IsMeTarget(e)) Play(BrickWallSfx.Whistle);
-                    break;
+                case BrickWallFxKind.TowerLand: Play(BrickWallSfx.ThudFar); break;
             }
         }
-
-        //  JunkLaunch의 받는 사람이 나인가 — 뷰가 알려 주는 내 아이디와 견준다.
-        private bool IsMeTarget(BrickWallFxEvent e) => view != null && e.Target != null && e.Target == view.MyEntityId;
 
         public void PlayComboTier(int combo)
         {

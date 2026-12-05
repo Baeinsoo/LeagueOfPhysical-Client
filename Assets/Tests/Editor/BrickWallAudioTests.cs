@@ -128,6 +128,9 @@ namespace LOP.Tests
             Assert.AreEqual(1, played.Count);
             Assert.AreEqual(BrickWallAudio.FarVolume, played[0].vol, 1e-4f);
             Assert.AreSame(audio.ClipOf(BrickWallSfx.ClangFar), played[0].clip);
+            audio.OnFx(Ev(BrickWallFxKind.TowerLand, false));
+            Assert.AreEqual(2, played.Count);
+            Assert.AreSame(audio.ClipOf(BrickWallSfx.ThudFar), played[1].clip, "남의 탑 쿵은 작은 소리");
             audio.Dispose();
         }
 
@@ -140,8 +143,8 @@ namespace LOP.Tests
             Assert.AreSame(audio.ClipOf(BrickWallSfx.Junk), played[0].clip);
             audio.OnFx(Ev(BrickWallFxKind.Stun, true));
             Assert.AreSame(audio.ClipOf(BrickWallSfx.Boing), played[1].clip);
-            audio.OnFx(Ev(BrickWallFxKind.JunkLand, true));
-            Assert.AreSame(audio.ClipOf(BrickWallSfx.Thud), played[2].clip);
+            audio.OnFx(Ev(BrickWallFxKind.TowerLand, true));
+            Assert.AreSame(audio.ClipOf(BrickWallSfx.Thud), played[2].clip, "입장 때 내 탑 쿵");
             audio.Dispose();
         }
 

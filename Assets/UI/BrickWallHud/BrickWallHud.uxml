@@ -10,7 +10,6 @@
         <ui:VisualElement name="end-pill" class="end-pill" picking-mode="Ignore">
             <ui:Label name="end-text" class="end-text" text="" picking-mode="Ignore" />
         </ui:VisualElement>
-        <ui:Label name="warn-text" class="warn-text" text="⚠ 방해 벽돌이 날아온다!" picking-mode="Ignore" />
         <ui:VisualElement name="stats" class="hud-box stats" picking-mode="Ignore">
             <ui:VisualElement class="stat-row" picking-mode="Ignore">
                 <ui:Label name="remaining-text" class="remaining-text" text="" picking-mode="Ignore" />
@@ -36,8 +35,6 @@
                 <ui:Label name="max-combo-text" class="stat-total" text="" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:Label name="combo-text" class="combo-text" text="–" picking-mode="Ignore" />
-            <ui:VisualElement name="junk-cells" class="junk-cells" picking-mode="Ignore" />
-            <ui:Label name="junk-left-text" class="junk-left-text" text="" picking-mode="Ignore" />
             <ui:Label name="bolt-text" class="bolt-text" text="⚡ 번개!" picking-mode="Ignore" />
             <ui:Label name="tier-line" class="tier-line" text="" picking-mode="Ignore" />
         </ui:VisualElement>
@@ -61,7 +58,12 @@
             <ui:Label name="why-ink" class="why-ink" text="" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:VisualElement name="tags" class="tags" picking-mode="Ignore" />
-        <ui:VisualElement name="flights" class="flights" picking-mode="Ignore" />
+        <!-- 선수 입장: 위 제목, 아래 자리 순서 이름표. 입장 중에만 보인다. -->
+        <ui:VisualElement name="intro" class="intro" picking-mode="Ignore">
+            <ui:Label name="intro-title" class="intro-title" text="벽 허물기" picking-mode="Ignore" />
+            <ui:Label name="intro-sub" class="intro-sub" text="선수 입장" picking-mode="Ignore" />
+            <ui:VisualElement name="intro-chips" class="intro-chips" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:Label name="notice-text" class="notice-text" text="" picking-mode="Ignore" />
         <ui:Button name="leave-button" class="leave-button" text="나가기" />
     </ui:VisualElement>

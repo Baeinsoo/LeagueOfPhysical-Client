@@ -68,6 +68,8 @@ namespace LOP
         /// <summary>휘둘러 닿기까지(초), 닿은 뒤 망치 그림만 멈추는 시간(초).</summary>
         public const float HitSeconds = 0.04f, HitStopSeconds = 0.035f;
         private const float PullSeconds = 0.012f;
+        /// <summary>틀린 뒤 망치가 자기 머리에 닿는 때(초, 그림 시간).</summary>
+        public const float BonkSeconds = 0.24f;
         /// <summary>벽돌 옆면에서 망치 머리 가운데까지(m).</summary>
         public const float SideGap = 0.33f;
         /// <summary>망치 머리(통+뚜껑)를 감싸는 크기 — 긴 축 반 길이, 굵기 반지름.</summary>
@@ -215,8 +217,10 @@ namespace LOP
                 if (vt < 0.13f) q = Quaternion.Slerp(hit, drop, (vt - 0.07f) / 0.06f);
                 else
                 {
-                    float b = Mathf.Min(1f, (vt - 0.13f) / 0.11f);
+                    float b = Mathf.Min(1f, (vt - 0.13f) / (BonkSeconds - 0.13f));
                     q = Quaternion.Slerp(drop, bonk, 1f - (1f - b) * (1f - b));
+                    //  머리에 닿는 순간 망치도 납작해진다.
+                    if (vt >= BonkSeconds && vt < BonkSeconds + 0.06f) scale = SquashScale;
                 }
             }
             else q = Quaternion.Slerp(bonk, idle, Mathf.Clamp01(a.SinceStunEnd / 0.15f));
@@ -259,11 +263,64 @@ namespace LOP
         public static float Twist(float vt)
             => vt < 0.4f ? Mathf.Sin(Mathf.Min(1f, vt / HitSeconds) * Mathf.PI * 0.5f) * Mathf.Max(0f, 1f - Mathf.Max(0f, vt - HitSeconds) / 0.3f) : 0f;
 
+        /// <summary>기절한 몸이 좌우로 비틀거리는 각도(라디안, 시안 v5): 처음 크게 흔들리다 잦아들고 작게 계속.</summary>
+        public static float StunRoll(float sinceStunStart, float now)
+            => Mathf.Sin(now * 13f) * 0.3f * Mathf.Exp(-Mathf.Max(0f, sinceStunStart) * 1.2f) + Mathf.Sin(now * 7f) * 0.08f;
+
+        /// <summary>기절한 몸의 세로 배율: 자기 망치가 머리에 닿는 순간(<see cref="BonkSeconds"/>) 납작해졌다 출렁이며 돌아온다. 가로는 2 - 이 값.</summary>
+        public static float StunSquash(float sinceSwing)
+        {
+            float k = VisualTime(sinceSwing) - BonkSeconds;
+            return k < 0f ? 1f : 1f - 0.14f * Mathf.Exp(-k * 5f) * Mathf.Cos(k * 32f);
+        }
+
         /// <summary>휘두를 때 몸이 살짝 뛰는 높이(m).</summary>
         public static float Bob(float since) => since < 0.15f ? Mathf.Sin(Mathf.Min(1f, since / 0.15f) * Mathf.PI) * 0.04f : 0f;
 
         /// <summary>완주 뒤 몸이 뛰는 높이(m): 2.5초 동안 크게, 그 뒤 작게 계속.</summary>
         public static float FinishJump(float sinceDone) => Mathf.Abs(Mathf.Sin(sinceDone * 6.5f)) * (sinceDone < 2.5f ? 0.275f : 0.09f);
+    }
+
+    /// <summary>
+    /// 방해 상자 비행(시안 v5 fxLaunchJunk): 보낸 탑 위에서 받는 탑 둘째 벽돌 자리까지 포물선. 진행은 착지 틱에서 거꾸로 잰다(규칙의 비행 시간 그대로).
+    /// 상자는 둘째 칸 자리에 떨어지고 맨 아래 벽돌은 건드리지 않는다 — 위쪽 벽돌만 납작해졌다 돌아온다.
+    /// </summary>
+    public static class BrickWallJunkFlight
+    {
+        /// <summary>날아가는 상자 크기(벽돌 대비), 보낸 탑 받침대 위 높이, 포물선 꼭대기 높이(m).</summary>
+        public const float CrateScale = 0.72f, LaunchLift = 1.6f, Arc = 3.5f;
+
+        public static Vector3 LaunchPoint(int seat, int n) => BrickWallSeats.TowerPos(seat, n) + Vector3.up * (BrickWallLayout.PedestalH + LaunchLift);
+
+        /// <summary>받는 탑의 둘째 벽돌 가운데 — 방해 벽돌이 끼는 자리(지금 칸 바로 다음).</summary>
+        public static Vector3 LandPoint(int seat, int n) => BrickWallSeats.TowerPos(seat, n) + Vector3.up * BrickWallLayout.BrickCenterY(1);
+
+        /// <summary>비행 진행(0~1): 착지 틱 기준. 틱을 모르면 null.</summary>
+        public static float? Progress(long landTick, double tick)
+        {
+            if (double.IsNaN(tick)) return null;
+            return Mathf.Clamp01((float)((tick - (landTick - BrickConfig.JunkFlightTicks)) / BrickConfig.JunkFlightTicks));
+        }
+
+        public static float Seconds => BrickConfig.JunkFlightTicks * BrickConfig.TickSeconds;
+
+        public static Vector3 Position(Vector3 from, Vector3 to, float k) => Vector3.Lerp(from, to, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * Arc);
+
+        /// <summary>
+        /// 상자 자세: 날아가는 중간엔 빙글빙글 돌고(<paramref name="spin"/> 라디안/초), 떨어질 땐 받는 탑 틀에 맞춰 반듯이 앉는다 —
+        /// 비스듬히 내려앉으면 모서리가 맨 아래 얼굴판에 걸친다.
+        /// </summary>
+        public static Quaternion Rotation(Quaternion landFrame, Vector3 spin, float k)
+            => landFrame * Quaternion.Euler(spin * (Mathf.Rad2Deg * Seconds * 2f * k * (1f - k)));
+
+        /// <summary>착지 뒤 위쪽 벽돌 배율(가로, 세로). 납작해졌다 출렁이며 0.22초에 1. 늘어나는 쪽은 틈(2 cm)을 넘지 않게 묶는다 — 맨 아래 벽돌에 닿지 않게.</summary>
+        public static Vector2 Squash(float since)
+        {
+            float s = 1f - Mathf.Max(0f, since) * 4.5f;
+            if (s <= 0f || since < 0f) return Vector2.one;
+            float sq = Mathf.Max(Mathf.Sin(s * Mathf.PI * 2.2f) * s, -0.25f);
+            return new Vector2(1f + 0.1f * sq, 1f - 0.16f * sq);
+        }
     }
 
     /// <summary>내 자리 뒤 위에서 원 가운데 쪽 아래를 보는 카메라 자리.</summary>
@@ -274,18 +331,31 @@ namespace LOP
         public const float Height = 3.8f;
         public const float LookInward = 1.6f;
         public const float LookHeight = 0.9f;
-        public const float ShakeSeconds = 0.35f;
-        public const float ShakeAmplitude = 0.09f;
+        /// <summary>흔들림 길이(초): 내가 틀렸을 때, 방해 상자가 내 탑에 떨어졌을 때(시안 v5). 맞혔을 때는 흔들지 않는다.</summary>
+        public const float MissShakeSeconds = 0.35f, LandShakeSeconds = 0.25f;
+        /// <summary>남은 흔들림 1초당 옆·위로 흔드는 폭(m) — 시안 값의 반(시안은 유니티의 두 배 크기). 약하게.</summary>
+        public const float ShakeSide = 0.06f, ShakeUp = 0.03f;
 
-        /// <summary>흔들림 세기(0~1): 틀린 쓸기 직후 1에서 0.35초에 걸쳐 0.</summary>
-        public static float Shake(float secondsSince) => Mathf.Clamp01(1f - secondsSince / ShakeSeconds);
+        /// <summary>이 사건에 카메라를 몇 초 흔드나. 내 틀림·내 탑 방해 착지만, 나머지는 0.</summary>
+        public static float ShakeFor(BrickWallFxEvent e)
+        {
+            if (!e.Mine) return 0f;
+            return e.Kind == BrickWallFxKind.Miss ? MissShakeSeconds : e.Kind == BrickWallFxKind.JunkLand ? LandShakeSeconds : 0f;
+        }
+
+        /// <summary>흔들림 자리(옆, 위 — m). <paramref name="remaining"/>은 남은 흔들림(초), 남은 만큼 작아진다.</summary>
+        public static Vector2 ShakeOffset(float remaining, float now)
+            => remaining <= 0f ? Vector2.zero : new Vector2(Mathf.Sin(now * 90f) * ShakeSide * remaining, Mathf.Cos(now * 77f) * ShakeUp * remaining);
 
         public static void Place(int seat, int n, float shakeSideways, out Vector3 position, out Quaternion rotation)
+            => Place(seat, n, shakeSideways, 0f, out position, out rotation);
+
+        public static void Place(int seat, int n, float shakeSideways, float shakeUp, out Vector3 position, out Quaternion rotation)
         {
             var radial = BrickWallLayout.RadialOf(seat, n);
             var tower = BrickWallSeats.TowerPos(seat, n);
             var right = Vector3.Cross(Vector3.up, -radial);
-            position = tower + radial * Back + Vector3.up * Height + right * shakeSideways;
+            position = tower + radial * Back + Vector3.up * (Height + shakeUp) + right * shakeSideways;
             var look = tower - radial * LookInward + Vector3.up * LookHeight;
             rotation = Quaternion.LookRotation(look - position, Vector3.up);
         }

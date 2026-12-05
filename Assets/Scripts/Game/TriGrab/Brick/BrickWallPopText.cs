@@ -28,6 +28,20 @@ namespace LOP
         public static Vector2 PanelSize(float aspect)
             => aspect >= 1920f / 1080f ? new Vector2(1080f * aspect, 1080f) : new Vector2(1920f, 1920f / aspect);
 
+        /// <summary>내 틀림 "팅!"(불꽃과 함께 조금 크게), 기절 "띠용~", 보낸 "발사!", 받은 "쿵!" 글자 크기(패널 px).</summary>
+        public const float MissFont = 42f * ProtoToPanel, BoingFont = 24f * ProtoToPanel, LaunchFont = 38f * ProtoToPanel, LandFont = 44f * ProtoToPanel;
+        /// <summary>"발사!"·"쿵!"이 떠오르는 높이(패널 px) — 시안 pop 기본값.</summary>
+        public const float BigRise = 20f * ProtoToPanel;
+        /// <summary>내 머리 높이(몸 발밑에서, m) — "띠용~"을 그 옆에 띄운다.</summary>
+        public const float HeadHeight = 1.3f;
+
+        /// <summary>"발사!"(왼쪽 위)·"쿵!"(오른쪽 위): 시안은 얼굴판 가운데에서 옆 215 · 위 205(1266 x 585).</summary>
+        public static Vector2 LaunchCenter(Vector2 brickViewport) => brickViewport + new Vector2(-215f / 1266f, 205f / 585f);
+        public static Vector2 LandCenter(Vector2 brickViewport) => brickViewport + new Vector2(215f / 1266f, 205f / 585f);
+
+        /// <summary>"띠용~": 내 머리 오른쪽(시안: 머리에서 옆 92 · 위 14).</summary>
+        public static Vector2 BoingCenter(Vector2 headViewport) => headViewport + new Vector2(92f / 1266f, 14f / 585f);
+
         /// <summary>내 소리 글자 가운데. <paramref name="side"/> -1이면 화면 왼쪽, +1이면 오른쪽(망치가 친 쪽).</summary>
         public static Vector2 MyPopCenter(Vector2 brickViewport, int side)
             => brickViewport + new Vector2(side * SideOfWidth, AboveOfHeight);

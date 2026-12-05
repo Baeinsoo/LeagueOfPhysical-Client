@@ -17,6 +17,12 @@ namespace LOP
         Miss,
         /// <summary>마지막 벽돌까지 다 허물었다.</summary>
         Finish,
+        /// <summary>틀린 뒤 기절이 시작됐다 — "띠용~"이 뜨는 때(틀림보다 0.17초 늦게).</summary>
+        Stun,
+        /// <summary>방해 상자가 날아가기 시작했다. <see cref="BrickWallFxEvent.EntityId"/>가 보낸 사람, <see cref="BrickWallFxEvent.Target"/>이 받는 사람. Mine이면 내가 보냈다.</summary>
+        JunkLaunch,
+        /// <summary>방해 상자가 탑에 떨어졌다. <see cref="BrickWallFxEvent.EntityId"/>가 받은 사람, Mine이면 내 탑.</summary>
+        JunkLand,
     }
 
     public struct BrickWallFxEvent
@@ -30,6 +36,8 @@ namespace LOP
         public Vector3 Position;
         /// <summary>방해 상자였나.</summary>
         public bool Junk;
+        /// <summary>방해 상자를 받는 사람(<see cref="BrickWallFxKind.JunkLaunch"/>).</summary>
+        public string Target;
     }
 
     /// <summary>
@@ -40,10 +48,10 @@ namespace LOP
     /// </summary>
     public sealed class BrickWallFx : IDisposable
     {
-        public enum Kind { Chunk, Plate, Bit, Puff, Confetti }
+        public enum Kind { Chunk, Plate, Bit, Puff, Confetti, Spark }
 
         /// <summary>종류별 상한(동시에 살아 있는 조각 수).</summary>
-        public static readonly int[] Caps = { 48, 18, 36, 24, 120 };
+        public static readonly int[] Caps = { 48, 18, 36, 24, 120, 24 };
         public static int MaxLive
         {
             get
@@ -65,6 +73,7 @@ namespace LOP
         private static readonly Color JunkBits = new Color(0.851f, 0.651f, 0.416f);
         private static readonly Color StoneDust = new Color(0.937f, 0.886f, 0.8f);
         private static readonly Color JunkDust = new Color(0.851f, 0.706f, 0.541f);
+        private static readonly Color SparkColor = new Color(1f, 0.965f, 0.753f);
 
         public sealed class Piece
         {
@@ -79,8 +88,8 @@ namespace LOP
         }
 
         private readonly GameObject root;
-        private readonly List<Piece>[] live = new List<Piece>[5];
-        private readonly Stack<Piece>[] free = new Stack<Piece>[5];
+        private readonly List<Piece>[] live = new List<Piece>[Caps.Length];
+        private readonly Stack<Piece>[] free = new Stack<Piece>[Caps.Length];
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private readonly Material stoneMat, crateMat, plateMat, bitMat, puffMat, confettiMat;
         private readonly Texture2D stoneTex, crateTex, puffTex;
@@ -162,7 +171,9 @@ namespace LOP
                 var v = new Vector3(BrickWallLayout.LateralX(sg * (3.5f + Rand() * 2f)), (up ? 2f : 0.75f) + Rand(), 0.1f + Rand() * 0.25f);
                 var p = Spawn(Kind.Plate, towerPos + frame * local, frame * v, Spin(7f), 1.1f, delay);
                 p.R.sharedMaterial = junk ? crateMat : plateMat;
+                //  풀에서 다시 쓴 조각엔 앞서 칠한 검은색이 남아 있다 — 상자 조각이면 지운다.
                 if (!junk) CardRushDraw.Tint(p.R, block, PlateDark, 1f);
+                else p.R.SetPropertyBlock(null);
                 p.BaseScale = new Vector3(0.25f + Rand() * 0.175f, 0.125f + Rand() * 0.1f, 0.025f);
                 p.T.localScale = p.BaseScale;
                 p.T.rotation = frame;
@@ -203,6 +214,53 @@ namespace LOP
             Dust(towerPos, frame, new Vector3(BrickWallLayout.LateralX(-sg * (BrickWallLayout.BrickW * 0.5f + BrickWallHammerPose.SideGap + 0.15f)), hit.y, 0.15f),
                 -sg, JunkDust, mine ? 3 : 2, 0.4f);
         }
+
+        /// <summary>
+        /// 틀렸을 때 망치가 벽돌 옆면에 튕기는 불꽃: 옆면에서 바깥(망치 쪽)으로만 튄다 — 얼굴판 앞으로 오지 않는다.
+        /// </summary>
+        public void Sparks(Vector3 towerPos, Quaternion frame, int dir, bool mine)
+        {
+            int sg = BrickWallHammerPose.Side(dir);
+            var hit = BrickWallHammerPose.HitPoint(dir);
+            float side = BrickWallLayout.BrickW * 0.5f + 0.08f;
+            int n = mine ? 8 : 4;
+            for (int i = 0; i < n; i++)
+            {
+                var local = new Vector3(BrickWallLayout.LateralX(-sg * side), hit.y + (Rand() - 0.5f) * 0.1f, 0.15f);
+                float a = (i / (float)n - 0.5f) * Mathf.PI * 0.9f + (Rand() - 0.5f) * 0.3f;
+                float speed = 2f + Rand() * 1.5f;
+                var v = new Vector3(BrickWallLayout.LateralX(-sg * Mathf.Cos(a) * speed), Mathf.Sin(a) * speed + 0.5f, Rand() * 0.6f);
+                var p = Spawn(Kind.Spark, towerPos + frame * local, frame * v, Vector3.zero, 0.2f + Rand() * 0.08f, BrickWallHammerPose.HitSeconds);
+                CardRushDraw.Tint(p.R, block, SparkColor, 1f);
+                //  날아가는 쪽으로 길쭉한 줄.
+                p.T.rotation = Quaternion.LookRotation(frame * v);
+                p.BaseScale = new Vector3(0.025f, 0.025f, 0.13f);
+                p.T.localScale = p.BaseScale;
+            }
+        }
+
+        /// <summary>
+        /// 방해 상자가 탑 위에 떨어진 흙먼지. <paramref name="at"/>은 상자가 놓인 자리(둘째 벽돌 가운데) —
+        /// 먼지는 그보다 위에서 위·옆으로만 퍼져 맨 아래 얼굴판까지 내려오지 않는다.
+        /// </summary>
+        public void Land(Vector3 at, Quaternion frame, bool mine)
+        {
+            int n = mine ? 4 : 3;
+            for (int i = 0; i < n; i++)
+            {
+                float a = (i + Rand() * 0.5f) / n * Mathf.PI * 2f;
+                var local = new Vector3(Mathf.Cos(a) * 0.3f, LandDustLift, Mathf.Sin(a) * 0.15f);
+                var v = new Vector3(Mathf.Cos(a) * 1.1f, 0.4f + Rand() * 0.4f, Mathf.Sin(a) * 0.4f);
+                var p = Spawn(Kind.Puff, at + frame * local, frame * v, Vector3.zero, 0.35f + Rand() * 0.1f, 0f);
+                p.Size = LandDustSize;
+                p.Tint = JunkDust;
+                CardRushDraw.Tint(p.R, block, JunkDust, 0.8f);
+                p.T.localScale = Vector3.one * LandDustSize * 0.5f;
+            }
+        }
+
+        /// <summary>착지 먼지가 상자 자리보다 이만큼 위에서 시작하고, 크기는 이만큼(가장 클 때 이 값의 0.7배가 반지름).</summary>
+        public const float LandDustLift = 0.15f, LandDustSize = 0.45f;
 
         /// <summary>완주 색종이: 내 자리 위로 터져 천천히 내려온다(남의 것은 적게).</summary>
         public void Confetti(Vector3 towerPos, Quaternion frame, bool mine)
@@ -305,7 +363,8 @@ namespace LOP
         {
             if (p.Kind == Kind.Puff) return p.T.localScale.x * 0.5f;
             var s = p.T.localScale;
-            return p.Kind == Kind.Chunk ? Mathf.Max(s.x, Mathf.Max(s.y, s.z)) : Mathf.Max(s.x, s.y) * 0.5f;
+            float longest = Mathf.Max(s.x, Mathf.Max(s.y, s.z));
+            return p.Kind == Kind.Chunk ? longest : p.Kind == Kind.Spark ? longest * 0.5f : Mathf.Max(s.x, s.y) * 0.5f;
         }
 
         // ---------------------------------------------------------------- 풀
@@ -338,7 +397,7 @@ namespace LOP
             return p;
         }
 
-        private readonly int[] made = new int[5];
+        private readonly int[] made = new int[Caps.Length];
 
         private Piece Create(Kind kind)
         {
@@ -348,11 +407,12 @@ namespace LOP
                 Kind.Chunk => stoneMat,
                 Kind.Plate => plateMat,
                 Kind.Bit => bitMat,
+                Kind.Spark => bitMat,
                 Kind.Puff => puffMat,
                 _ => confettiMat,
             };
             GameObject go;
-            if (kind == Kind.Plate || kind == Kind.Bit)
+            if (kind == Kind.Plate || kind == Kind.Bit || kind == Kind.Spark)
             {
                 go = CardRushDraw.Box(kind.ToString(), root.transform, Vector3.zero, Vector3.one, mat);
             }

@@ -11,6 +11,9 @@ namespace LOP
     /// 맨 아래 벽돌만 앞면 글자, 위는 빈 얼굴판.
     /// 벽돌이 깨지면 맨 아래가 덩어리·판 조각·부스러기·먼지로 부서지고(<see cref="BrickWallFx"/>) 탑이 0.11초에 한 칸 내려앉는다.
     /// 방해 상자는 첫 방에 금·나뭇조각, 둘째 방에 부서진다. 내 쾅!·퍽!·빡!·쩍!은 탑 옆 위쪽 빈자리, 남의 팅!은 작게(내 얼굴판·판 넷에 걸리면 안 그림).
+    /// 틀리면 옆면에 불꽃이 튀고 내 것은 "팅!", 0.17초 뒤 내 머리 옆에 "띠용~".
+    /// 방해 상자는 보낸 탑 위에서 받는 탑 둘째 칸으로 포물선을 그리며 날아가고(<see cref="BrickWallJunkFlight"/>), 떨어지면 흙먼지와 함께
+    /// 위쪽 벽돌만 납작해진다(맨 아래 그대로). 내가 보내면 "발사!", 내 탑에 떨어지면 "쿵!".
     /// 다 허물면 색종이·"완주!" 도장·관중 환호. 사건은 <see cref="Fx"/>로도 알린다(소리가 붙는 자리).
     /// 게임 규칙은 모르고 상태를 읽어 그리기만 한다. 내 탑은 내 예측(state.Me), 남의 탑은 서버 상태.
     /// </summary>
@@ -21,6 +24,14 @@ namespace LOP
         private static readonly Color CrackWordColor = Hex("#ffd9a0");
         private static readonly Color MissWordColor = Hex("#d9e6ff");
         private static readonly Color StampColor = Hex("#ff4d6d");
+        private static readonly Color BoingColor = Hex("#ffd9f0");
+        private static readonly Color LaunchColor = Hex("#ffd23f");
+        private static readonly Color LandColor = Hex("#ffb0b0");
+
+        /// <summary>틀린 뒤 "띠용~"이 뜨기까지(초) — 시안은 쨍 소리 0.17초 뒤 띠용.</summary>
+        public const float BoingDelay = 0.17f;
+        /// <summary>동시에 그리는 방해 상자 수 상한.</summary>
+        public const int MaxCrates = 8;
 
         private static readonly Color BottomBackground = Hex("#16121f");
         private static readonly Color BottomBorder = Hex("#c9b8ff");
@@ -42,7 +53,26 @@ namespace LOP
             public readonly List<Slot> Slots = new List<Slot>();
             public int LastIdx = -1;
             public float DropStart = -100f;
+            public float SquashStart = -100f;
             public bool WasDone;
+        }
+
+        private sealed class Flight
+        {
+            public string From, To;
+            public long LandTick;
+            public float SeenAt;
+            public Vector3 Spin;
+            public Transform Crate;
+            public bool Present, Landed;
+        }
+
+        private struct PendingStun
+        {
+            public float At;
+            public string EntityId;
+            public bool Mine;
+            public int Seat;
         }
 
         private readonly BrickWallClientState state;
@@ -55,6 +85,14 @@ namespace LOP
         private readonly HashSet<string> alive = new HashSet<string>();
         private readonly List<string> gone = new List<string>();
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+        private readonly GameFramework.Runner.IRunner runner;
+        private readonly Dictionary<(string, string, long), Flight> flights = new Dictionary<(string, string, long), Flight>();
+        private readonly List<(string, string, long)> landedGone = new List<(string, string, long)>();
+        private readonly List<Transform> freeCrates = new List<Transform>();
+        private int cratesMade;
+        //  내 발사는 예측으로 먼저 알린다 — 서버 상태로 같은 상자가 오면 두 번 알리지 않게 그 시각을 기억한다.
+        private readonly List<float> myLaunches = new List<float>();
+        private readonly List<PendingStun> stuns = new List<PendingStun>();
         private Material baseMat, columnMat, topMat, tintMat, stoneMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat;
         private Texture2D stoneTex, crateTex, stonePlateTex, cratePlateTex, crackedPlateTex;
         private Mesh brickMesh, plateMesh, ringMesh;
@@ -64,11 +102,13 @@ namespace LOP
         private KnockbackLateUpdateDriver driver;
         private uint noise = 1234567u;
 
-        public BrickWallTowersView(BrickWallClientState state, CameraController cameraController = null, BrickWallArenaDecor decor = null)
+        public BrickWallTowersView(BrickWallClientState state, CameraController cameraController = null, BrickWallArenaDecor decor = null,
+            GameFramework.Runner.IRunner runner = null)
         {
             this.state = state;
             this.cameraController = cameraController;
             this.decor = decor;
+            this.runner = runner;
         }
 
         /// <summary>맞힘·금·깨짐·틀림·완주가 그려지는 순간마다. 소리는 여기에 붙는다(내 것은 <see cref="BrickWallFxEvent.Mine"/>).</summary>
@@ -76,6 +116,17 @@ namespace LOP
 
         /// <summary>깨짐 조각(시험용).</summary>
         public BrickWallFx Pieces => fx;
+
+        /// <summary>선수 탑의 아래서 i번째 벽돌(시험용). 없으면 null.</summary>
+        public Transform SlotOf(string entityId, int i)
+            => towers.TryGetValue(entityId, out var t) && i >= 0 && i < t.Slots.Count ? t.Slots[i].Root.transform : null;
+
+        /// <summary>지금 날아가는 방해 상자(시험용).</summary>
+        public void Crates(List<Transform> into)
+        {
+            into.Clear();
+            foreach (var f in flights.Values) if (f.Crate != null) into.Add(f.Crate);
+        }
 
         /// <summary>선수 탑 꼭대기 위 월드 자리(이름표용). 아직 상태를 못 받았으면 false.</summary>
         public bool TryTowerTop(string entityId, out Vector3 world)
@@ -117,7 +168,10 @@ namespace LOP
         public void Refresh() => Refresh(Time.time, Time.deltaTime);
 
         /// <summary>시각을 넣어 한 프레임 그리기(시험용 — 에디터 시험에선 Time이 흐르지 않는다).</summary>
-        public void Refresh(float now, float dt)
+        public void Refresh(float now, float dt) => Refresh(now, dt, TriGrabRenderTicks.Local(runner));
+
+        /// <summary>시각과 그리는 틱을 넣어 한 프레임 그리기(시험용 — 방해 상자 비행은 틱으로 잰다).</summary>
+        public void Refresh(float now, float dt, double tick)
         {
             var cam = Camera;
             fx.Step(dt, cam != null ? cam.transform.rotation : (Quaternion?)null);
@@ -137,6 +191,8 @@ namespace LOP
                 }
                 PlaceTower(tower, p, n, now);
             }
+            StepStuns(now, n);
+            StepFlights(now, tick, n);
 
             gone.Clear();
             foreach (var pair in towers) if (!alive.Contains(pair.Key)) gone.Add(pair.Key);
@@ -193,11 +249,14 @@ namespace LOP
             }
 
             float drop = BrickWallLayout.DropOffset(now - tower.DropStart);
+            var squash = BrickWallJunkFlight.Squash(now - tower.SquashStart);
             for (int i = 0; i < tower.Slots.Count; i++)
             {
                 var slot = tower.Slots[i];
                 slot.Root.transform.localPosition = new Vector3(0f, BrickWallLayout.BrickCenterY(i) + drop, 0f);
                 slot.Root.transform.localRotation = Quaternion.identity;
+                //  방해 상자가 떨어지면 위쪽 벽돌만 납작해진다 — 맨 아래(읽는 벽돌)는 그대로.
+                slot.Root.transform.localScale = i == 0 ? Vector3.one : new Vector3(squash.x, squash.y, 1f);
                 Apply(slot, p.Queue[p.Idx + i], i == 0);
             }
         }
@@ -214,7 +273,10 @@ namespace LOP
             if (!swing.Ok)
             {
                 Emit(e, BrickWallFxKind.Miss);
-                if (!mine) OtherMissPop(tower, swing.Dir, n, now);
+                fx.Sparks(towerPos, frame, swing.Dir, mine);
+                if (mine) MyPop("팅!", MissWordColor, popSide, now, BrickWallPopLayout.MissFont);
+                else OtherMissPop(tower, swing.Dir, n, now);
+                stuns.Add(new PendingStun { At = now + BoingDelay, EntityId = p.EntityId, Mine = mine, Seat = p.Seat });
                 return;
             }
             Emit(e, BrickWallFxKind.Hit);
@@ -229,6 +291,8 @@ namespace LOP
                 fx.Break(towerPos, frame, swing.Dir, swing.BrokenJunk, TriGrabPalette.Ink(swing.BrokenInk), mine);
                 Emit(e, BrickWallFxKind.Break);
                 if (mine && !swing.BrokenJunk) MyPop(HitWords[NoiseIndex(HitWords.Length)], HitWordColor, popSide, now);
+                //  다섯 번 연속 맞히면 규칙이 방해 상자를 보낸다(연속 칸이 0으로 돌아간다). 서버 상태보다 먼저 "발사!".
+                if (mine && !swing.BrokenJunk && p.Streak == 0 && HasJunkTarget(p.EntityId)) MyLaunch(p, n, now);
             }
             else if (swing.BrokenJunk)
             {
@@ -256,7 +320,7 @@ namespace LOP
         }
 
         /// <summary>내 소리 글자: 탑 옆 위쪽 빈자리(망치가 친 쪽).</summary>
-        private void MyPop(string text, Color color, int side, float now)
+        private void MyPop(string text, Color color, int side, float now, float font = BrickWallPopLayout.MyFont)
         {
             var cam = Camera;
             if (cam == null || state.Me == null || state.Match == null) return;
@@ -264,7 +328,171 @@ namespace LOP
             if (face.z <= 0f) return;
             var center = BrickWallPopLayout.MyPopCenter(face, side);
             float tilt = side * (0.1f + (Noise() + 1f) * 0.06f);
-            pops.Show(text, color, center, face.z, BrickWallPopLayout.MyFont, tilt, now);
+            pops.Show(text, color, center, face.z, font, tilt, now);
+        }
+
+        /// <summary>얼굴판 기준 자리에 띄우는 내 글자("발사!"·"쿵!").</summary>
+        private void FacePop(string text, Color color, Func<Vector2, Vector2> place, float font, float tilt, float duration, float now)
+        {
+            var cam = Camera;
+            if (cam == null || state.Me == null || state.Match == null) return;
+            var face = cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(state.Me.Seat, state.Match.Players.Count));
+            if (face.z <= 0f) return;
+            pops.Show(text, color, place(face), face.z, font, tilt, now, duration: duration, rise: BrickWallPopLayout.BigRise);
+        }
+
+        // ---------------------------------------------------------------- 기절
+
+        private void StepStuns(float now, int n)
+        {
+            for (int i = stuns.Count - 1; i >= 0; i--)
+            {
+                var s = stuns[i];
+                if (s.At > now) continue;
+                stuns.RemoveAt(i);
+                var head = BrickWallSeats.BodyPos(s.Seat, n) + Vector3.up * BrickWallPopLayout.HeadHeight;
+                Emit(new BrickWallFxEvent { EntityId = s.EntityId, Mine = s.Mine, Dir = -1, Position = head }, BrickWallFxKind.Stun);
+                if (!s.Mine) continue;
+                var cam = Camera;
+                if (cam == null) continue;
+                var v = cam.WorldToViewportPoint(head);
+                if (v.z <= 0f) continue;
+                float left = BrickConfig.StunTicks * BrickConfig.TickSeconds - BoingDelay;
+                pops.Show("띠용~", BoingColor, BrickWallPopLayout.BoingCenter(v), v.z, BrickWallPopLayout.BoingFont, -0.12f, now, duration: left, rise: 0f);
+            }
+        }
+
+        // ---------------------------------------------------------------- 방해 상자
+
+        /// <summary>규칙이 방해 상자를 보낼 상대가 있나(나 말고 자리를 지키는 미완주).</summary>
+        private bool HasJunkTarget(string from)
+        {
+            foreach (var o in state.Match.Players)
+            {
+                if (o.EntityId != from && o.Active && !o.Done) return true;
+            }
+            return false;
+        }
+
+        private void MyLaunch(BrickPlayer p, int n, float now)
+        {
+            myLaunches.Add(now);
+            AnnounceLaunch(p.EntityId, null, true, BrickWallJunkFlight.LaunchPoint(p.Seat, n), now);
+        }
+
+        private void AnnounceLaunch(string from, string to, bool mine, Vector3 at, float now)
+        {
+            Emit(new BrickWallFxEvent { EntityId = from, Target = to, Mine = mine, Dir = -1, Position = at, Junk = true }, BrickWallFxKind.JunkLaunch);
+            if (!mine) return;
+            FacePop("발사!", LaunchColor, BrickWallPopLayout.LaunchCenter, BrickWallPopLayout.LaunchFont, -0.15f, 0.8f, now);
+            decor?.Cheer(0.6f);
+        }
+
+        private BrickPlayer PlayerOf(string id)
+        {
+            if (id == state.MyEntityId && state.Me != null) return state.Me;
+            return state.Match.Get(id);
+        }
+
+        private void StepFlights(float now, double tick, int n)
+        {
+            myLaunches.RemoveAll(t => now - t > 1.5f);
+            foreach (var f in flights.Values) f.Present = false;
+            foreach (var inc in state.Match.Incoming)
+            {
+                var key = (inc.From, inc.To, inc.LandTick);
+                if (!flights.TryGetValue(key, out var f))
+                {
+                    f = new Flight
+                    {
+                        From = inc.From, To = inc.To, LandTick = inc.LandTick, SeenAt = now,
+                        Spin = new Vector3(3f + (Noise() + 1f) * 3f, (Noise() + 1f) * 2f, (Noise() + 1f) * 3f),   //  시안 값(라디안/초)
+                    };
+                    flights[key] = f;
+                    OnFlightSeen(f, n, now);
+                }
+                f.Present = true;
+            }
+
+            landedGone.Clear();
+            foreach (var pair in flights)
+            {
+                var f = pair.Value;
+                float k = BrickWallJunkFlight.Progress(f.LandTick, tick) ?? Mathf.Clamp01((now - f.SeenAt) / BrickWallJunkFlight.Seconds);
+                var to = PlayerOf(f.To);
+                if (!f.Landed && (k >= 1f || !f.Present))
+                {
+                    f.Landed = true;
+                    //  다 날기 전에 목록에서 빠졌으면 서버가 이미 떨어뜨렸다 — 받는 사람이 아직 허무는 중일 때만 착지로 그린다.
+                    if (to != null && !to.Done && state.Match.Phase != BrickPhase.Over) Land(f, to, n, now);
+                }
+                if (!f.Present) landedGone.Add(pair.Key);
+                if (f.Landed || to == null)
+                {
+                    ReleaseCrate(f);
+                    continue;
+                }
+                if (f.Crate == null) f.Crate = TakeCrate();
+                if (f.Crate == null) continue;
+                var from = PlayerOf(f.From);
+                var b = BrickWallJunkFlight.LandPoint(to.Seat, n);
+                var a = from != null ? BrickWallJunkFlight.LaunchPoint(from.Seat, n) : b + Vector3.up * 4f;
+                f.Crate.SetPositionAndRotation(BrickWallJunkFlight.Position(a, b, k),
+                    BrickWallJunkFlight.Rotation(BrickWallLayout.FrameRotation(to.Seat, n), f.Spin, k));
+            }
+            foreach (var key in landedGone) flights.Remove(key);
+        }
+
+        private void OnFlightSeen(Flight f, int n, float now)
+        {
+            bool mine = f.From == state.MyEntityId;
+            if (mine && myLaunches.Count > 0)
+            {
+                myLaunches.RemoveAt(0);   //  예측으로 이미 "발사!"를 띄웠다
+                return;
+            }
+            var from = PlayerOf(f.From);
+            var at = from != null ? BrickWallJunkFlight.LaunchPoint(from.Seat, n) : Vector3.zero;
+            AnnounceLaunch(f.From, f.To, mine, at, now);
+        }
+
+        private void Land(Flight f, BrickPlayer to, int n, float now)
+        {
+            bool mine = f.To == state.MyEntityId;
+            var at = BrickWallJunkFlight.LandPoint(to.Seat, n);
+            if (towers.TryGetValue(f.To, out var tower)) tower.SquashStart = now;
+            fx.Land(at, BrickWallLayout.FrameRotation(to.Seat, n), mine);
+            Emit(new BrickWallFxEvent { EntityId = f.To, Mine = mine, Dir = -1, Position = at, Junk = true, Target = f.To }, BrickWallFxKind.JunkLand);
+            if (mine) FacePop("쿵!", LandColor, BrickWallPopLayout.LandCenter, BrickWallPopLayout.LandFont, 0.12f, 0.7f, now);
+        }
+
+        private Transform TakeCrate()
+        {
+            if (freeCrates.Count > 0)
+            {
+                var t = freeCrates[freeCrates.Count - 1];
+                freeCrates.RemoveAt(freeCrates.Count - 1);
+                t.gameObject.SetActive(true);
+                return t;
+            }
+            if (cratesMade >= MaxCrates) return null;
+            cratesMade++;
+            var root = new GameObject("JunkCrate");
+            root.transform.SetParent(worldRoot.transform, false);
+            root.transform.localScale = Vector3.one * BrickWallJunkFlight.CrateScale;
+            BrickWallLook.MeshObject("Body", root.transform, brickMesh, crateMat, Vector3.zero, Quaternion.identity, Vector3.one);
+            //  돌며 날아가니 앞뒤 둘 다 판자 판.
+            BrickWallLook.MeshObject("Front", root.transform, plateMesh, cratePlateMat, new Vector3(0f, 0f, BrickWallLayout.FrontZ), Quaternion.identity, Vector3.one);
+            BrickWallLook.MeshObject("Back", root.transform, plateMesh, cratePlateMat, new Vector3(0f, 0f, -BrickWallLayout.FrontZ), Quaternion.Euler(0f, 180f, 0f), Vector3.one);
+            return root.transform;
+        }
+
+        private void ReleaseCrate(Flight f)
+        {
+            if (f.Crate == null) return;
+            f.Crate.gameObject.SetActive(false);
+            freeCrates.Add(f.Crate);
+            f.Crate = null;
         }
 
         /// <summary>남의 팅!: 그 탑 망치 자리 위에 작게. 내 얼굴판·판 넷에 걸리면 그리지 않는다.</summary>

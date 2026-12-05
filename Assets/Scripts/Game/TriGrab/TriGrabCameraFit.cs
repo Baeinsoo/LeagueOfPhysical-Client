@@ -4,13 +4,14 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 경기장 전체를 바로 위에서 내려다보는 고정 카메라(스펙 §3). 화면 위 = 월드 +z라 조준 스틱의 화면 방향이 곧 경기장 방향이다.
-    /// 화면비에 맞춰 경기장 원(바깥 벽 윗면까지)이 위 주문 띠 아래로 다 들어오는 높이까지만 올린다 — 세로 화면이면 더 높아진다.
+    /// 트랙 판 전체를 바로 위에서 내려다보는 고정 카메라(화면 위 = 월드 +z). 내 자리를 따라 돌지 않는다 —
+    /// 트랙은 가로로 길어 가로 화면을 채운다(12-03 트랙 설계, 그 전의 "내 자리 뒤 45°"는 되돌렸다).
+    /// 화면비에 맞춰 트랙(바깥 벽 윗면까지)이 위 주문 띠 아래로 다 들어오는 가장 가까운 높이에 둔다.
     /// </summary>
     public class TriGrabCameraFit : ITickable
     {
-        /// <summary>담아야 할 경기장 반지름(m) — 바깥 벽 안쪽 면.</summary>
-        public const float ArenaRadius = LOP.TriGrab.TriGrabConfig.ArenaOuterRadius;
+        /// <summary>담아야 할 트랙 반지름(m, 가운데 선분에서) — 바깥 벽 안쪽 면.</summary>
+        public const float ArenaRadius = LOP.TriGrab.TriGrabTrack.WallInner;
         public const float WallHeight = 1.2f;
         /// <summary>화면 위쪽 이만큼(뷰포트 몫)은 주문 띠 자리라 비운다.</summary>
         public const float TopReserve = 0.12f;
@@ -23,6 +24,7 @@ namespace LOP
 
         private readonly CameraController cameraController;
         private float fittedAspect = -1f;
+        private bool arenaFitted;
 
         public TriGrabCameraFit(CameraController cameraController)
         {
@@ -31,6 +33,8 @@ namespace LOP
 
         public void Tick()
         {
+            //  서버와 같은 트랙 벽을 짓는다 — 내 몸 예측 이동이 이 벽에 부딪힌다.
+            if (!arenaFitted) arenaFitted = LOP.TriGrab.TriGrabArenaFit.Apply();
             var camera = cameraController != null ? cameraController.MainCamera : null;
             if (camera == null || Mathf.Approximately(camera.aspect, fittedAspect)) return;
             fittedAspect = camera.aspect;
@@ -38,28 +42,47 @@ namespace LOP
             camera.transform.position = FitPosition(camera);
         }
 
-        /// <summary>지금 각도·화면비에서 경기장이 다 들어오는 가장 가까운 자리. 경기장 가운데(원점)를 본다.</summary>
+        /// <summary>
+        /// 지금 각도·화면비에서 트랙이 다 들어오는 가장 가까운 자리. 비스듬히 보면 가까운 쪽이 커져 판이 화면 가운데에서
+        /// 밀리므로, 바라보는 점을 바닥 앞뒤로 옮겨 보며 가장 가까이 붙는 점을 고른다(바로 위에서 보면 가운데 하나).
+        /// </summary>
         public static Vector3 FitPosition(Camera camera)
         {
             var forward = camera.transform.forward;
-            float lo = MinDistance, hi = MaxDistance;
-            for (int i = 0; i < 30; i++)
+            var ground = Vector3.ProjectOnPlane(forward, Vector3.up);
+            bool tilted = ground.sqrMagnitude > 1e-4f;
+            ground = tilted ? ground.normalized : Vector3.zero;
+            Vector3 best = -forward * MaxDistance;
+            float bestDistance = float.MaxValue;
+            int steps = tilted ? 24 : 0;
+            for (int k = 0; k <= steps; k++)
             {
-                float mid = (lo + hi) * 0.5f;
-                camera.transform.position = -forward * mid;
-                if (Fits(camera)) hi = mid; else lo = mid;
+                var target = ground * Mathf.Lerp(-ArenaRadius * 0.5f, ArenaRadius * 0.5f, steps == 0 ? 0.5f : (float)k / steps);
+                float lo = MinDistance, hi = MaxDistance;
+                for (int i = 0; i < 30; i++)
+                {
+                    float mid = (lo + hi) * 0.5f;
+                    camera.transform.position = target - forward * mid;
+                    if (Fits(camera)) hi = mid; else lo = mid;
+                }
+                if (hi < bestDistance)
+                {
+                    bestDistance = hi;
+                    best = target - forward * hi;
+                }
             }
-            return -forward * hi;
+            camera.transform.position = best;
+            return best;
         }
 
-        /// <summary>경기장 원의 바닥·벽 윗면 점들이 모두 화면 안(위 띠 자리 빼고)에 있나.</summary>
+        /// <summary>트랙 바깥 테두리의 바닥·벽 윗면 점들이 모두 화면 안(위 띠 자리 빼고)에 있나.</summary>
         public static bool Fits(Camera camera)
         {
-            const int samples = 32;
+            const int samples = 64;
             for (int i = 0; i < samples; i++)
             {
-                float a = i * Mathf.PI * 2f / samples;
-                var ground = new Vector3(Mathf.Cos(a) * ArenaRadius, 0f, Mathf.Sin(a) * ArenaRadius);
+                var p = LOP.TriGrab.TriGrabTrack.Point(i * LOP.TriGrab.TriGrabTrack.Perimeter / samples, ArenaRadius);
+                var ground = new Vector3(p.X, 0f, p.Y);
                 if (!Inside(camera.WorldToViewportPoint(ground))) return false;
                 if (!Inside(camera.WorldToViewportPoint(ground + Vector3.up * WallHeight))) return false;
             }

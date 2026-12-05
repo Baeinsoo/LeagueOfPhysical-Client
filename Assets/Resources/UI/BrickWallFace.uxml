@@ -1,0 +1,8 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="BrickWallFace.uss" />
+    <!-- 벽돌 앞면 한 장(월드 공간 패널). 글자 하나, 방해 벽돌이면 왼쪽에 그림. -->
+    <ui:VisualElement name="face" class="brickface">
+        <ui:VisualElement name="pic" class="bpic" picking-mode="Ignore" />
+        <ui:Label name="word" class="bword" text="" />
+    </ui:VisualElement>
+</ui:UXML>

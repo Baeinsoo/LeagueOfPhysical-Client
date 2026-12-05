@@ -1,7 +1,10 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="TriGrabCard.uss" />
-    <!-- 동전 카드 한 장(월드 공간 패널). 진한 바탕 동그라미 안에 색 이름 글자를 글씨 색으로. -->
+    <!-- 동전 카드 한 장(월드 공간 패널). 진한 바탕 동그라미 안에 위쪽 그림, 아래 글자(글씨 색). -->
     <ui:VisualElement name="card" class="card">
+        <!-- 이름표일 때만: 동물 머리를 가리키는 말풍선 꼬리(바탕·테두리는 코드가 카드와 같게 칠한다). -->
+        <ui:VisualElement name="tail" class="tail" picking-mode="Ignore" />
+        <ui:VisualElement name="pic" class="pic" picking-mode="Ignore" />
         <ui:Label name="word" class="word" text="빨강" />
         <ui:VisualElement name="flash" class="flash" />
     </ui:VisualElement>

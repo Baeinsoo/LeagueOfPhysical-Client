@@ -8,13 +8,21 @@
             <ui:VisualElement name="time-bar" class="time-bar" picking-mode="Ignore">
                 <ui:VisualElement name="time-fill" class="time-fill" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:Label name="rule-text" class="rule-text" text="" enable-rich-text="true" picking-mode="Ignore" />
+            <ui:VisualElement name="rule-row" class="rule-row" picking-mode="Ignore">
+                <ui:Label name="rule-text" class="rule-text" text="" enable-rich-text="true" picking-mode="Ignore" />
+                <!-- 그림 주문일 때만: 미끼 동물 그림. -->
+                <ui:VisualElement name="lure-pic" class="lure-pic" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:VisualElement>
         <!-- 오른쪽 점수판. 줄은 코드가 사람 수만큼 만든다. -->
         <ui:VisualElement name="scoreboard" class="scoreboard" picking-mode="Ignore" />
-        <!-- 준비 중 "라운드 N / 10". 주문은 원판 가운데(월드)에 크게 뜬다. -->
-        <ui:VisualElement name="prep-box" class="prep-box" picking-mode="Ignore">
+        <!-- 준비 1초 동안 가운데 큰 주문. 튀어나와 머물다 위 띠 자리로 작아지며 사라진다(위 띠가 이어받는다). -->
+        <ui:VisualElement name="ask-box" class="ask-box" picking-mode="Ignore">
             <ui:Label name="prep-title" class="prep-title" text="" picking-mode="Ignore" />
+            <ui:VisualElement name="ask-plate" class="ask-plate" picking-mode="Ignore">
+                <ui:Label name="ask-text" class="ask-text" text="" enable-rich-text="true" picking-mode="Ignore" />
+                <ui:VisualElement name="ask-pic" class="ask-pic" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="toast-box" class="toast-box" picking-mode="Ignore">
             <ui:Label name="toast-text" class="toast-text" text="" picking-mode="Ignore" />

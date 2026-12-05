@@ -1,0 +1,29 @@
+/* 패널은 벽돌 앞면 크기(1.2 x 0.45 m = 120 x 45 px)로 못 박는다. 공용 테마의 여백이 걸리지 않게 여백 0. */
+.brickface {
+    width: 120px; height: 45px;
+    padding: 0;
+    flex-shrink: 0;
+    flex-direction: row;
+    justify-content: center; align-items: center;
+    background-color: rgb(22, 18, 31);
+    border-width: 3px; border-color: rgb(201, 184, 255);
+    border-radius: 4px;
+}
+.bword {
+    font-size: 34px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 3px;
+    -unity-text-outline-color: rgba(5, 4, 10, 0.95);
+    padding: 0; margin: 0;
+    white-space: nowrap;
+}
+.bpic {
+    width: 34px; height: 34px;
+    margin-right: 4px;
+    flex-shrink: 0;
+    display: none;
+    -unity-background-scale-mode: scale-to-fit;
+}
+.brickface.junk .bword { font-size: 22px; }
+.brickface.junk .bpic { display: flex; }

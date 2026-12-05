@@ -10,9 +10,14 @@ namespace LOP.UI
 
         private VisualElement ruleBox;
         private Label ruleText;
+        private VisualElement lurePic;
+        private int shownLurePic = -2;
         private Label roundText;
         private Label prepTitle;
-        private VisualElement prepBox;
+        private VisualElement askBox;
+        private Label askText;
+        private VisualElement askPic;
+        private VisualElement ruleRow;
         private VisualElement toastBox;
         private Label toast;
         private Label toastSub;
@@ -36,8 +41,12 @@ namespace LOP.UI
             base.OnOpen();
             ruleBox = Root.Q<VisualElement>("rule-box");
             ruleText = Root.Q<Label>("rule-text");
+            lurePic = Root.Q<VisualElement>("lure-pic");
             roundText = Root.Q<Label>("round-text");
-            prepBox = Root.Q<VisualElement>("prep-box");
+            askBox = Root.Q<VisualElement>("ask-box");
+            askText = Root.Q<Label>("ask-text");
+            askPic = Root.Q<VisualElement>("ask-pic");
+            ruleRow = Root.Q<VisualElement>("rule-row");
             prepTitle = Root.Q<Label>("prep-title");
             toastBox = Root.Q<VisualElement>("toast-box");
             toast = Root.Q<Label>("toast-text");
@@ -56,6 +65,15 @@ namespace LOP.UI
             if (!on) return;
 
             if (ruleText.text != viewModel.RuleText) ruleText.text = viewModel.RuleText;
+            if (lurePic != null && viewModel.LurePic != shownLurePic)
+            {
+                shownLurePic = viewModel.LurePic;
+                var tex = TriGrabCritters.LoadTexture(shownLurePic);
+                lurePic.style.display = tex != null ? DisplayStyle.Flex : DisplayStyle.None;
+                lurePic.style.backgroundImage = tex != null ? new StyleBackground(tex) : new StyleBackground(StyleKeyword.None);
+                askPic.style.display = lurePic.style.display;
+                askPic.style.backgroundImage = lurePic.style.backgroundImage;
+            }
             if (roundText.text != viewModel.RoundText) roundText.text = viewModel.RoundText;
 
             float left = viewModel.TimeFraction;
@@ -66,9 +84,7 @@ namespace LOP.UI
                 timeFill.EnableInClassList("time-fill--low", left < TriGrabHudViewModel.TimeLowFraction);
             }
 
-            bool prep = viewModel.PrepTitle.Length > 0;
-            prepBox.style.display = prep ? DisplayStyle.Flex : DisplayStyle.None;
-            if (prep) prepTitle.text = viewModel.PrepTitle;
+            RefreshAsk();
 
             bool hasToast = viewModel.ToastText.Length > 0;
             toastBox.style.display = hasToast ? DisplayStyle.Flex : DisplayStyle.None;
@@ -82,6 +98,24 @@ namespace LOP.UI
             }
 
             RefreshScoreboard();
+        }
+
+        //  준비 동안은 가운데 큰 주문이 주인공이고, 위 띠의 주문 줄은 큰 주문이 날아가 사라진 뒤 이어받는다.
+        private void RefreshAsk()
+        {
+            float progress = viewModel.AskProgress;
+            bool ask = progress >= 0f;
+            askBox.style.display = ask ? DisplayStyle.Flex : DisplayStyle.None;
+            ruleRow.style.display = ask ? DisplayStyle.None : DisplayStyle.Flex;
+            if (!ask) return;
+            if (askText.text != viewModel.RuleText) askText.text = viewModel.RuleText;
+            if (prepTitle.text != viewModel.PrepTitle) prepTitle.text = viewModel.PrepTitle;
+            var (scale, opacity, rise) = TriGrabHudViewModel.AskPose(progress);
+            askBox.style.scale = new Scale(new UnityEngine.Vector3(scale, scale, 1f));
+            askBox.style.opacity = opacity;
+            //  가운데(30%)에서 위 띠(약 6%)까지 올라간다.
+            float lift = Root.layout.height * 0.24f * rise;
+            askBox.style.translate = new Translate(0f, -(float.IsNaN(lift) ? 0f : lift));
         }
 
         private void RefreshScoreboard()

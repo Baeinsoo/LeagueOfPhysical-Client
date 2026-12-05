@@ -27,6 +27,31 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 가운데_주문은_준비_동안만_진행을_센다()
+        {
+            long end = 1000;
+            Assert.AreEqual(0f, LOP.UI.TriGrabHudViewModel.PrepProgress(TG.TriGrabPhase.Prep, TG.TriGrabPhase.Prep, end - TG.TriGrabConfig.AskTicks, end), 1e-5f);
+            Assert.AreEqual(0.5f, LOP.UI.TriGrabHudViewModel.PrepProgress(TG.TriGrabPhase.Prep, TG.TriGrabPhase.Prep, end - TG.TriGrabConfig.AskTicks / 2, end), 1e-5f);
+            Assert.AreEqual(1f, LOP.UI.TriGrabHudViewModel.PrepProgress(TG.TriGrabPhase.Prep, TG.TriGrabPhase.Live, 0, 0), "소식이 앞서 잡기로 넘어갔으면 사라지는 중");
+            Assert.Less(LOP.UI.TriGrabHudViewModel.PrepProgress(TG.TriGrabPhase.Live, TG.TriGrabPhase.Live, end, end), 0f, "잡기 땐 숨긴다");
+        }
+
+        [Test]
+        public void 가운데_주문은_튀어나와_머물다_위로_작아지며_사라진다()
+        {
+            var start = LOP.UI.TriGrabHudViewModel.AskPose(0f);
+            var pop = LOP.UI.TriGrabHudViewModel.AskPose(0.15f);
+            var hold = LOP.UI.TriGrabHudViewModel.AskPose(0.5f);
+            var gone = LOP.UI.TriGrabHudViewModel.AskPose(1f);
+            Assert.Less(start.scale, hold.scale, "작게 시작");
+            Assert.Greater(pop.scale, hold.scale, "튀어나올 때 한 번 커진다");
+            Assert.AreEqual((1f, 1f, 0f), hold, "가운데서 그대로 읽힌다");
+            Assert.AreEqual(0f, gone.opacity, 1e-5f);
+            Assert.AreEqual(1f, gone.rise, 1e-5f, "위 띠 자리까지 올라간다");
+            Assert.Less(gone.scale, hold.scale);
+        }
+
+        [Test]
         public void 시간_막대는_준비_가득_잡기_8초에_걸쳐_줄고_그_밖엔_숨긴다()
         {
             Assert.AreEqual(1f, LOP.UI.TriGrabHudViewModel.TimeLeft(TG.TriGrabPhase.Prep, 100, 155));
@@ -37,13 +62,32 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 주문_띠는_목표만_미끼_색으로_칠한다()
+        public void 주문_띠_네_가지_글()
         {
             var ink = new TG.TriGrabRule(TG.TriGrabRuleType.Ink, 0, 2);
-            Assert.AreEqual($"글씨 색이 <color={TriGrabPalette.InkHtml(2)}>빨강</color>인 카드를 잡아라",
-                LOP.UI.TriGrabHudViewModel.RuleRichText(ink));
+            Assert.AreEqual($"글씨 색이 <color={TriGrabPalette.InkHtml(2)}>빨강</color>인 카드", LOP.UI.TriGrabHudViewModel.RuleRichText(ink));
+            var word = new TG.TriGrabRule(TG.TriGrabRuleType.Word, 1, TG.TriGrabWordType.Animal, 0, 0);
+            Assert.AreEqual("쓰인 말이 「강아지」인 카드", LOP.UI.TriGrabHudViewModel.RuleRichText(word));
+            var pic = new TG.TriGrabRule(TG.TriGrabRuleType.Pic, 3, TG.TriGrabWordType.Animal, 0, 1);
+            Assert.AreEqual("그림이 개구리인 카드", LOP.UI.TriGrabHudViewModel.RuleRichText(pic));
             var match = new TG.TriGrabRule(TG.TriGrabRuleType.Match, 0, 1);
-            Assert.AreEqual("글자와 글씨 색이 같은 카드를 잡아라", LOP.UI.TriGrabHudViewModel.RuleRichText(match));
+            Assert.AreEqual("그림과 글자가 같은 카드", LOP.UI.TriGrabHudViewModel.RuleRichText(match));
+        }
+
+        [Test]
+        public void 미끼_그림은_그림_주문일_때만()
+        {
+            var state = new TriGrabClientState();
+            var m = TriGrabClientStateTests.Msg(1);
+            m.RuleType = (int)TG.TriGrabRuleType.Pic;
+            m.RuleValue = 1;
+            m.RuleLurePic = 3;
+            state.Apply(m);
+            Assert.AreEqual(3, LOP.UI.TriGrabHudViewModel.LurePicFor(state));
+            var m2 = TriGrabClientStateTests.Msg(2);
+            m2.RuleType = (int)TG.TriGrabRuleType.Ink;
+            state.Apply(m2);
+            Assert.AreEqual(-1, LOP.UI.TriGrabHudViewModel.LurePicFor(state));
         }
 
         [Test]

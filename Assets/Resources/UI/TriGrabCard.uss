@@ -1,5 +1,9 @@
+/* 패널 뿌리가 크기를 안 주므로 동전 판 크기를 못 박는다 — 안 그러면 그림 칸이 높이 0으로 눌린다.
+   공용 테마 Theme.uss의 .card(여백 48px)가 같이 걸리므로 여백을 0으로 되돌린다 — 안 그러면 이름표가 106px 아래로 안 줄어든다. */
 .card {
-    flex-grow: 1;
+    width: 120px; height: 120px;
+    padding: 0;
+    flex-shrink: 0;
     justify-content: center; align-items: center;
     background-color: rgb(59, 52, 86);
     border-radius: 60px;
@@ -7,14 +11,45 @@
 }
 /* 굵은 글씨. 바탕과 글씨 색이 비슷해도 읽히게 어두운 테두리를 두른다(시안과 같다). */
 .word {
-    font-size: 44px;
+    font-size: 34px;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
     -unity-text-align: middle-center;
     -unity-text-outline-width: 3px;
     -unity-text-outline-color: rgba(13, 11, 22, 0.95);
     padding: 0; margin: 0;
 }
+.pic {
+    width: 64px; height: 64px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
 .flash {
     position: absolute; left: 0; right: 0; top: 0; bottom: 0;
     border-radius: 60px; background-color: rgb(255, 255, 255); opacity: 0;
+}
+.tail { display: none; }
+/* 3D 동물 머리 위 이름표 — 패널 위쪽 절반에 옆으로 긴 알약, 아래로 꼬리가 머리를 가리킨다(패널 가운데 = 꼬리 끝).
+   폭은 동물 폭(패널 120px) 그대로, 세 글자("고양이")가 안쪽 폭을 꽉 채우게 글씨를 키우고 높이를 글씨에 맞춘다(12-03 사람 판).
+   테두리 굵기는 코드(TriGrabCardFace)가 3px로 준다. */
+.card.tag {
+    height: 54px;
+    border-radius: 27px;
+    border-width: 3px;
+    overflow: visible;
+}
+.card.tag > .tail {
+    display: flex;
+    position: absolute; left: 50px; bottom: -10px;
+    width: 14px; height: 14px;
+    rotate: 45deg;
+    border-right-width: 3px; border-bottom-width: 3px;
+}
+.card.tag > .word {
+    font-size: 47px;
+    letter-spacing: -1px;
+    white-space: nowrap;
+    -unity-text-outline-width: 3px;
+}
+.card.tag > .flash {
+    border-radius: 27px;
 }

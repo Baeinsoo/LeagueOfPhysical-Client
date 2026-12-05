@@ -139,7 +139,10 @@ namespace LOP.Tests
                 Assert.IsFalse(step.Fire, "쏘기는 한 번만 실린다");
                 Assert.AreEqual(0f, step.Vertical, "스틱을 밀고 있어도 손이 나가 있으면 0");
             }
-            Assert.Greater(held, 30, "사거리 끝까지 갔다 오는 동안");
+            // 사거리 끝까지 나갔다 돌아오는 틱 수(손 빠르기로 잰 값)보다 조금 덜 — 그동안 내내 선다.
+            float dt = LOP.TriGrab.TriGrabConfig.TickSeconds, range = LOP.TriGrab.TriGrabConfig.HookRange;
+            int roundTrip = (int)(range / (LOP.TriGrab.TriGrabConfig.HookOutSpeed * dt) + range / (LOP.TriGrab.TriGrabConfig.HookBackSpeed * dt));
+            Assert.Greater(held, roundTrip - 3, "사거리 끝까지 갔다 오는 동안");
             rig.Vm.Apply();
             Assert.Greater(Step(rig).Vertical, 0.5f, "손이 돌아오면 다시 걷는다");
             Assert.IsFalse(rig.Vm.Ready, "돌아온 뒤 0.15초는 쉰다(서버 소식 전에도)");

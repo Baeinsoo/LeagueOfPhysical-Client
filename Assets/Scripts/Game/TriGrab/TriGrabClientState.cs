@@ -20,7 +20,7 @@ namespace LOP
 
     /// <summary>
     /// 서버가 보낸 원형 판 상태(클라). 와이어를 Shared 타입(카드 정체·손·두더지·점수)으로 바꿔 둔다.
-    /// 카드 자리는 여기 없다 — <see cref="TriGrabCardTrack"/>이 따로 받는다. 클라는 판정하지 않고 읽기만 한다.
+    /// 카드 자리는 메시지로 오지 않는다 — 카드의 구역·앞/옆 거리·위상과 대형 값(자리 수·도는 빠르기·시작 틱)으로 <see cref="CardPosAt"/>이 식에서 계산한다. 클라는 판정하지 않고 읽기만 한다.
     /// </summary>
     public class TriGrabClientState
     {
@@ -55,6 +55,9 @@ namespace LOP
         public long LiveStartTick { get; private set; }
         public int Quota { get; private set; }
         public int OkSpawned { get; private set; }
+        public int SeatCount { get; private set; }
+        public float FormOmega { get; private set; }
+        public long RoundStartTick { get; private set; }
 
         /// <summary>이번 라운드 카드(사라진 것 포함), 서버 순서.</summary>
         public IReadOnlyList<TG.TriGrabCard> Cards => cardList;
@@ -76,7 +79,11 @@ namespace LOP
             PhaseEndTick = message.PhaseEndTick;
             Round = message.Round;
             TotalRounds = message.TotalRounds > 0 ? message.TotalRounds : TG.TriGrabConfig.TotalRounds;
-            Rule = new TG.TriGrabRule((TG.TriGrabRuleType)message.RuleType, message.RuleValue, message.RuleLure);
+            Rule = new TG.TriGrabRule((TG.TriGrabRuleType)message.RuleType, message.RuleValue,
+                                      (TG.TriGrabWordType)message.RuleWordType, message.RuleLure, message.RuleLurePic);
+            SeatCount = message.SeatCount;
+            FormOmega = message.FormOmega;
+            RoundStartTick = message.RoundStartTick;
             LiveStartTick = message.LiveStartTick;
             Quota = message.Quota;
             OkSpawned = message.OkSpawned;
@@ -91,6 +98,7 @@ namespace LOP
                 var c = new TG.TriGrabCard
                 {
                     Id = w.Id, Word = w.Word, Ink = w.Ink, Fill = w.Fill, Ok = w.Ok, BornTick = w.BornTick,
+                    Pic = w.Pic, WordType = (TG.TriGrabWordType)w.WordType, Sector = w.Sector, Lf = w.Lf, Ll = w.Ll, Phase = w.Phase,
                     CarriedBy = string.IsNullOrEmpty(w.CarriedBy) ? null : w.CarriedBy, Gone = w.Gone,
                 };
                 cards[c.Id] = c;
@@ -276,6 +284,19 @@ namespace LOP
         }
 
         public int PendingFxCount => fx.Count;
+
+        /// <summary>
+        /// 그 틱(소수 틱)의 카드 자리 — 서버와 같은 대형 식. 손에 끌려가는 카드는 따로 손끝을 따른다(호출하는 쪽이 정한다).
+        /// 대형 값이 아직 안 왔으면 false.
+        /// </summary>
+        public bool CardPosAt(TG.TriGrabCard card, double tick, out UnityEngine.Vector2 pos)
+        {
+            pos = default;
+            if (card == null || SeatCount <= 0) return false;
+            var p = TG.TriGrabFormation.Pos(card, SeatCount, FormOmega, RoundStartTick, tick);
+            pos = new UnityEngine.Vector2(p.X, p.Y);
+            return true;
+        }
 
         public bool TryGetCard(int id, out TG.TriGrabCard card) => cards.TryGetValue(id, out card);
 

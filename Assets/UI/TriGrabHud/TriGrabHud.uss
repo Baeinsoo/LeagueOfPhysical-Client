@@ -19,8 +19,13 @@
 .time-fill { height: 100%; width: 100%; background-color: rgb(120, 214, 140); }
 .time-fill--low { background-color: rgb(255, 92, 92); }
 
+.rule-row { flex-direction: row; align-items: center; margin-top: 4px; }
+.lure-pic {
+    display: none; width: 44px; height: 44px; margin-left: 8px;
+    -unity-background-scale-mode: scale-to-fit;
+}
 .rule-text {
-    margin-top: 4px; padding: 4px 16px; border-radius: 6px;
+    margin-top: 0; padding: 4px 16px; border-radius: 6px;
     background-color: rgba(10, 12, 20, 0.82);
     color: rgb(233, 237, 245); font-size: 30px; -unity-font-style: bold;
     -unity-text-align: middle-center; white-space: nowrap;
@@ -38,13 +43,33 @@
 .score-place { font-size: 15px; color: rgb(140, 230, 160); -unity-font-style: bold; margin-right: 6px; }
 .score-value { font-size: 18px; color: rgb(233, 237, 245); -unity-font-style: bold; margin-right: 4px; min-width: 28px; -unity-text-align: middle-right; }
 
-.prep-box {
-    position: absolute; left: 0; right: 0; top: 17%;
+.ask-box {
+    position: absolute; left: 0; right: 0; top: 30%;
     align-items: center;
 }
 .prep-title {
-    color: rgb(200, 206, 222); font-size: 34px; -unity-font-style: bold;
-    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(10, 12, 20, 0.9);
+    padding: 3px 14px; border-radius: 12px;
+    background-color: rgb(255, 210, 63);
+    color: rgb(20, 16, 30); font-size: 26px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    rotate: -3deg;
+    margin-bottom: -6px;
+}
+.ask-plate {
+    flex-direction: row; align-items: center;
+    padding: 10px 30px; border-radius: 26px;
+    background-color: rgb(28, 24, 46);
+    border-width: 6px; border-color: rgb(255, 255, 255);
+}
+.ask-text {
+    color: rgb(245, 246, 250); font-size: 64px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-outline-width: 3px; -unity-text-outline-color: rgba(10, 8, 20, 0.95);
+    -unity-text-align: middle-center; white-space: nowrap;
+}
+.ask-pic {
+    display: none; width: 84px; height: 84px; margin-left: 12px;
+    -unity-background-scale-mode: scale-to-fit;
 }
 
 .toast-box {

@@ -85,7 +85,6 @@ namespace LOP.Tests
             builder.RegisterInstance(new AppearanceColorPalette(md));
             builder.RegisterInstance<MessagePipe.ISubscriber<LOP.Event.Entity.EntityCreated>>(new FakeSubscriber<LOP.Event.Entity.EntityCreated>());
             builder.RegisterInstance<MessagePipe.ISubscriber<TriGrabRingStateToC>>(new FakeSubscriber<TriGrabRingStateToC>());
-            builder.RegisterInstance<MessagePipe.ISubscriber<TriGrabCardsToC>>(new FakeSubscriber<TriGrabCardsToC>());
             builder.RegisterInstance<MessagePipe.ISubscriber<LeaveMatchToC>>(new FakeSubscriber<LeaveMatchToC>());
             builder.RegisterInstance(new AppStateMachine(null, null));
             builder.Register<MatchStartState>(Lifetime.Singleton);
@@ -121,6 +120,45 @@ namespace LOP.Tests
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.RaceStartView)), "카운트다운 화면 — 빠지면 코디네이터가 열 때 터진다");
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.LeaveMatchConfirmView)), "나가기 확인 화면");
             //  상태 수신기·HUD 여는 쪽은 엔트리포인트라 Build가 이미 만들어 봤다(의존이 빠졌으면 Build에서 터진다).
+        }
+
+        [Test]
+        public void MapId24_ResolvesBrickEntryPoints_NotRing()
+        {
+            var go = new GameObject("trigrab-brick-scope-test");
+            spawned.Add(go);
+            var scope = go.AddComponent<TriGrabLifetimeScope>();
+            var camera = go.AddComponent<CameraController>();
+            typeof(TriGrabLifetimeScope).GetField("cameraController", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(scope, camera);
+            typeof(TriGrabLifetimeScope).GetField("mapIdOverride", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(scope, 24);
+
+            var builder = new ContainerBuilder();
+            InstallGameplaySubset(builder);
+            var md = RealMasterData();
+            builder.RegisterInstance(md);
+            builder.RegisterInstance<IGameDataStore>(new FakeGameDataStore { userEntityId = "me" });
+            builder.RegisterInstance<IPlayerContext>(new PlayerContext());
+            builder.RegisterInstance<LOP.UI.IWindowManager>(new FakeWindowManager());
+            builder.RegisterInstance<GameFramework.Runner.IRunner>(new FakeRunnerForWiring());
+            builder.RegisterInstance(new CosmeticCatalog(md));
+            builder.RegisterInstance(new AppearanceColorPalette(md));
+            builder.RegisterInstance<MessagePipe.ISubscriber<LOP.Event.Entity.EntityCreated>>(new FakeSubscriber<LOP.Event.Entity.EntityCreated>());
+            builder.RegisterInstance<MessagePipe.ISubscriber<BrickWallStateToC>>(new FakeSubscriber<BrickWallStateToC>());
+            builder.RegisterInstance<MessagePipe.ISubscriber<LeaveMatchToC>>(new FakeSubscriber<LeaveMatchToC>());
+            builder.RegisterInstance(new AppStateMachine(null, null));
+            builder.Register<MatchStartState>(Lifetime.Singleton);
+
+            typeof(TriGrabLifetimeScope).GetMethod("ConfigureGame", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(scope, new object[] { builder });
+            var container = builder.Build();
+
+            Assert.IsNotNull(container.Resolve(typeof(BrickWallPredictSystem)));
+            Assert.IsNotNull(container.Resolve(typeof(BrickWallSwipeInput)));
+            Assert.AreSame(container.Resolve(typeof(BrickWallClientState)), container.Resolve(typeof(BrickWallClientState)));
+            Assert.IsNotNull(container.Resolve(typeof(LOP.UI.RaceStartView)));
+            Assert.IsNotNull(container.Resolve(typeof(LOP.UI.LeaveMatchConfirmView)));
+            Assert.Throws<VContainerException>(() => container.Resolve(typeof(TriGrabCardsView)), "맵 24는 원판 그림이 없다");
+            Assert.Throws<VContainerException>(() => container.Resolve(typeof(TriGrabClientState)));
         }
 
         //  GameplayInstaller에서 이 모드의 월드·몸 생성기·보정·조작판이 쓰는 것만 같은 모양으로 넣는다.

@@ -73,7 +73,7 @@ namespace LOP
     /// <summary>
     /// 내 손. 쏜 순간 클라가 같은 식으로 미리 만든 손(나가는 중)을 들고 있다가, 서버 상태에 내 손(같은 쏜 틱 근처)이
     /// 돌아서서 오면 서버 것으로 바꾼다. 일정 틱 안에 안 오면 서버가 받지 않은 것으로 보고 버린다.
-    /// 미리 그린 손은 화면에 보이는 카드(원격 시각 자리)·두더지에 서버와 같은 첫 닿음 규칙(<see cref="TG.TriGrabHook.StepOut"/>)을
+    /// 미리 그린 손은 카드(그 틱의 식 자리)·두더지에 서버와 같은 첫 닿음 규칙(<see cref="TG.TriGrabHook.StepOut"/>)을
     /// 써서 거기서 돌아선다 — 그림만이다. 잡힘·빈손·기절은 서버가 정하고, 다르면 서버 것으로 바꾼다.
     /// 조작판(이동 0·쏘기 막기)과 손 그림이 이 하나를 같이 본다.
     /// </summary>
@@ -87,8 +87,6 @@ namespace LOP
         private const int MaxSweepTicks = 64;
 
         private readonly TriGrabClientState state;
-        private readonly TriGrabCardTrack track;
-        private readonly System.Func<double> remoteTick;
         private TG.TriGrabHook predicted;
         private int roundAtFire;
         private long sweptTick;
@@ -99,25 +97,13 @@ namespace LOP
         private int stunRound;
 
         private readonly List<TG.TriGrabCard> seenCards = new List<TG.TriGrabCard>();
-        private readonly List<TG.TriGrabMole> seenMoles = new List<TG.TriGrabMole>();
-        private readonly List<TG.TriGrabCard> cardCopies = new List<TG.TriGrabCard>();
         private readonly List<TG.TriGrabMole> moleCopies = new List<TG.TriGrabMole>();
-
-        public TriGrabMyHook(TriGrabClientState state) : this(state, null, (System.Func<double>)null)
-        {
-        }
+        private readonly List<TG.TriGrabCard> cardCopies = new List<TG.TriGrabCard>();
 
         [VContainer.Inject]
-        public TriGrabMyHook(TriGrabClientState state, TriGrabCardTrack track, EntityRenderClock renderClock)
-            : this(state, track, () => TriGrabRenderTicks.Remote(renderClock))
-        {
-        }
-
-        public TriGrabMyHook(TriGrabClientState state, TriGrabCardTrack track, System.Func<double> remoteTick)
+        public TriGrabMyHook(TriGrabClientState state)
         {
             this.state = state;
-            this.track = track;
-            this.remoteTick = remoteTick;
         }
 
         /// <summary>아직 서버가 확인하지 않은 미리 그린 손.</summary>
@@ -172,57 +158,52 @@ namespace LOP
             return server;
         }
 
-        //  미리 그린 손을 그 틱까지 서버와 같은 걸음으로 따라간다. 닿는 것은 지금 화면에 그려진 것(원격 시각) —
-        //  카드는 그 시각 자리, 나타나는 정도·두더지 높이도 그 시각 값이 되게 틱을 옮긴 사본을 쓴다.
+        //  미리 그린 손을 그 틱까지 서버와 같은 걸음으로 따라간다. 서버는 틱 t의 손을 틱 t의 카드 자리(대형 식)로 재므로,
+        //  카드는 걸음마다 그 틱의 식 자리에 둔다 — 화면에 보이던 과거 자리가 아니다.
         private void Sweep(long throughTick)
         {
-            if (predicted.State != TG.TriGrabHookState.Out || track == null || remoteTick == null) return;
+            if (predicted.State != TG.TriGrabHookState.Out) return;
             if (throughTick <= sweptTick) return;
-            double remote = remoteTick();
-            if (double.IsNaN(remote)) return;
-            long seen = (long)System.Math.Floor(remote);
-            CollectSeen(remote);
+            CollectSeen();
             for (int i = 0; i < MaxSweepTicks && sweptTick < throughTick && predicted.State == TG.TriGrabHookState.Out; i++)
             {
                 long t = ++sweptTick;
-                long shift = t - seen;
                 for (int c = 0; c < seenCards.Count; c++)
                 {
-                    cardCopies[c].Id = seenCards[c].Id;
-                    cardCopies[c].Pos = seenCards[c].Pos;
-                    cardCopies[c].BornTick = seenCards[c].BornTick + shift;
+                    var src = seenCards[c];
+                    cardCopies[c].Id = src.Id;
+                    cardCopies[c].BornTick = src.BornTick;
                     cardCopies[c].CarriedBy = null;
+                    if (state.CardPosAt(src, t, out var p)) cardCopies[c].Pos = new System.Numerics.Vector2(p.x, p.y);
                 }
-                for (int m = 0; m < seenMoles.Count; m++)
+                //  닿음 기록(BonkTick)이 진짜 상태를 건드리지 않게 사본으로 따라간다.
+                for (int m = 0; m < moleCopies.Count; m++)
                 {
-                    var src = seenMoles[m];
+                    var src = state.Moles[m];
                     var dst = moleCopies[m];
                     dst.Id = src.Id;
                     dst.Pos = src.Pos;
-                    dst.SpawnTick = src.SpawnTick + shift;
+                    dst.SpawnTick = src.SpawnTick;
                     dst.StandTicks = src.StandTicks;
-                    dst.BonkTick = src.BonkTick >= 0 ? src.BonkTick + shift : -1;
+                    dst.BonkTick = src.BonkTick;
                 }
                 TG.TriGrabHook.StepOut(predicted, cardCopies, moleCopies, t, TG.TriGrabConfig.TickSeconds);
             }
         }
 
-        private void CollectSeen(double remote)
+        private void CollectSeen()
         {
             seenCards.Clear();
             foreach (var c in state.Cards)
             {
                 //  끌려가는 카드는 서버도 판 위로 보지 않는다.
-                if (c.Gone || c.CarriedBy != null || remote < c.BornTick) continue;
-                if (!track.TryGet(c.Id, remote, out var p)) continue;
-                seenCards.Add(new TG.TriGrabCard { Id = c.Id, BornTick = c.BornTick, Pos = new System.Numerics.Vector2(p.x, p.y) });
+                if (c.Gone || c.CarriedBy != null) continue;
+                seenCards.Add(c);
             }
-            seenMoles.Clear();
-            seenMoles.AddRange(state.Moles);
+            while (moleCopies.Count < state.Moles.Count) moleCopies.Add(new TG.TriGrabMole());
+            if (moleCopies.Count > state.Moles.Count) moleCopies.RemoveRange(state.Moles.Count, moleCopies.Count - state.Moles.Count);
             while (cardCopies.Count < seenCards.Count) cardCopies.Add(new TG.TriGrabCard());
             if (cardCopies.Count > seenCards.Count) cardCopies.RemoveRange(seenCards.Count, cardCopies.Count - seenCards.Count);
-            while (moleCopies.Count < seenMoles.Count) moleCopies.Add(new TG.TriGrabMole());
-            if (moleCopies.Count > seenMoles.Count) moleCopies.RemoveRange(seenMoles.Count, moleCopies.Count - seenMoles.Count);
         }
 
         //  서버 규칙: 오답 카드를 끈 손이 몸에 닿는 틱 E에 기절이 E + StunTicks까지. 손 길과 카드 정답 여부는 이미 안다.

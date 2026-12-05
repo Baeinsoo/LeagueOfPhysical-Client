@@ -128,6 +128,7 @@ namespace LOP.UI
         private readonly BrickChipCounter chips = new BrickChipCounter();
         private float zapToastAt = -100f, streakAt = -100f;
         private string zapToast = "";
+        private uint chipSeed;
         private Vector3 streakWorld;
         private bool started;
         private readonly IBrickWallSound sound;
@@ -298,6 +299,11 @@ namespace LOP.UI
             Flash = Mathf.Clamp01((flashUntil - now) / FlashSeconds);
 
             Band = match.Phase == BrickPhase.Over ? "" : live ? BandText : BandReadyText;
+            //  판이 끝나거나 새 판(씨앗이 다름)이면 날아가던 조각을 거둔다 — 새 숫자에 +n이 남지 않게.
+            if (match.Phase == BrickPhase.Over || match.Seed != chipSeed) chips.Clear();
+            chipSeed = match.Seed;
+            //  되감긴 예측의 번개 연속은 판정 기록이 되돌린다 — 콤보 칸도 그 값을 따른다.
+            if (towers != null) zap = towers.Grades.ZapOf(state.MyEntityId);
             //  조각이 닿을 때마다 숫자가 하나씩 준다(표시만 — 실제 남은 수·기록은 그대로).
             if (chips.Step(now) > 0) sound?.PlayTick(combo);
             RemainingBump = chips.Bump(now);
@@ -836,6 +842,7 @@ namespace LOP.UI
         public void Dispose()
         {
             if (towers != null) towers.Fx -= OnFx;
+            chips.Clear();
         }
     }
 }

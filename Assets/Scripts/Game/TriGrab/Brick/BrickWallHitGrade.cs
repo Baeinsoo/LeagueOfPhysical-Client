@@ -153,7 +153,20 @@ namespace LOP
             public int Grade;
             public int Zap;
             public float Heat;
+            /// <summary>최근 깬 맞힘들(되감기면 되돌린다). 오래된 것부터 버린다.</summary>
+            public readonly List<Undo> History = new List<Undo>(HistoryMax);
         }
+
+        /// <summary>깬 맞힘 하나가 바꾼 것 — 깨진 뒤 순번과 그 전 값.</summary>
+        public struct Undo
+        {
+            public int IdxAfter;
+            public long ReadyTick;
+            public int LastLayout, Zap;
+            public float HeatGain;
+        }
+
+        public const int HistoryMax = 16;
 
         private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
 
@@ -175,8 +188,8 @@ namespace LOP
                 e.Grade = BrickWallHitGrade.None;
                 return e.Grade;
             }
+            //  "판 바뀐 첫 벽돌"은 마지막으로 깬 벽돌의 판과 비교한다 — 틀려도 깰 때까지 유예가 남는다.
             bool newRule = e.LastLayout >= 0 && cellLayout != e.LastLayout && cellIdx > 0;
-            e.LastLayout = cellLayout;
             if (!ok)
             {
                 e.Grade = BrickWallHitGrade.None;
@@ -185,16 +198,49 @@ namespace LOP
                 e.ReadyTick = stunUntilTick;
                 return e.Grade;
             }
+            //  깨지지 않은 맞힘(같은 틱 재생 등)은 아무것도 바꾸지 않는다.
+            if (!broke)
+            {
+                e.Grade = BrickWallHitGrade.None;
+                return e.Grade;
+            }
             long ready = e.ReadyTick;
             bool openKnown = openTick >= 0 && openTick < long.MaxValue;
             if (openKnown && ready < openTick) ready = openTick;
             //  언제 바닥에 왔는지 모르면(늦게 들어와 처음 본 쓸기) 그냥 좋음.
             e.Grade = ready < 0 ? BrickWallHitGrade.Good
                 : BrickWallHitGrade.Grade(Mathf.Max(0, swingTick - ready) * BrickConfig.TickSeconds, newRule);
+            if (e.History.Count >= HistoryMax) e.History.RemoveAt(0);
+            float before = e.Heat;
+            e.History.Add(new Undo { IdxAfter = cellIdx + 1, ReadyTick = e.ReadyTick, LastLayout = e.LastLayout, Zap = e.Zap });
             e.Zap = BrickWallHitGrade.NextZap(e.Zap, e.Grade);
             e.Heat = BrickWallHitGrade.Heat(e.Heat, e.Grade);
-            if (broke) e.ReadyTick = swingTick;
+            var last = e.History[e.History.Count - 1];
+            last.HeatGain = e.Heat - before;
+            e.History[e.History.Count - 1] = last;
+            e.ReadyTick = swingTick;
+            e.LastLayout = cellLayout;
             return e.Grade;
+        }
+
+        /// <summary>예측이 되감겨 맨 아래 순번이 <paramref name="idx"/>로 돌아갔다.</summary>
+        /// <summary>
+        /// 예측이 되감겨(서버가 내 쓸기를 받지 않음) 맨 아래 순번이 <paramref name="idx"/>로 돌아갔다 —
+        /// 그 뒤에 깬 맞힘들의 바닥 틱·번개 연속·열기 증가를 되돌린다. 이미 날아간 조각·알림은 그림이라 둔다.
+        /// </summary>
+        public void Rewind(string entityId, int idx)
+        {
+            var e = Of(entityId);
+            if (e == null) return;
+            while (e.History.Count > 0 && e.History[e.History.Count - 1].IdxAfter > idx)
+            {
+                var u = e.History[e.History.Count - 1];
+                e.History.RemoveAt(e.History.Count - 1);
+                e.ReadyTick = u.ReadyTick;
+                e.LastLayout = u.LastLayout;
+                e.Zap = u.Zap;
+                e.Heat = Mathf.Max(0f, e.Heat - u.HeatGain);
+            }
         }
 
         public void Cool(float dt)

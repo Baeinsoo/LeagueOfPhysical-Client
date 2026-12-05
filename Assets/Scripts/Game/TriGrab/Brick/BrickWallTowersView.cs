@@ -230,6 +230,7 @@ namespace LOP
         {
             tower.Root.transform.SetPositionAndRotation(BrickWallSeats.TowerPos(p.Seat, n), BrickWallLayout.FrameRotation(p.Seat, n));
 
+            grades.Rewind(p.EntityId, p.Idx);
             if (tracker.Detect(p, out var swing)) OnSwing(tower, p, n, swing, now);
             if (tower.LastIdx >= 0 && p.Idx > tower.LastIdx) tower.DropStart = now;
             tower.LastIdx = p.Idx;

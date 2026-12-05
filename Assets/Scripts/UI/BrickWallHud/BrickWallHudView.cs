@@ -29,6 +29,7 @@ namespace LOP.UI
         private readonly Vector2[] streakPoints = new Vector2[BrickWallHitGrade.StreakSteps + 1];
         private readonly List<Rect> streakBlocked = new List<Rect>(5);
         private uint fxNoise = 24680u;
+        private System.Func<float> fxRand;
         private static readonly Color RemainingBumpColor = new Color(1f, 0.953f, 0.69f);
         private static readonly Color FlameOrange = new Color(1f, 0.478f, 0.18f), FlamePurple = new Color(0.608f, 0.427f, 1f);
         private static readonly Color StreakCore = new Color(0.902f, 0.984f, 1f), StreakGlow = new Color(0.624f, 0.902f, 1f);
@@ -460,7 +461,8 @@ namespace LOP.UI
             p.lineCap = LineCap.Round;
             for (int i = 0; i < BrickWallHitGrade.StreakBranches; i++)
             {
-                int n = BrickWallHitGrade.Streak(hit, outSign, i, unit, FxRand, streakPoints, streakBlocked);
+                fxRand ??= FxRand;   //  가지마다 델리게이트를 새로 만들지 않게 한 번만
+                int n = BrickWallHitGrade.Streak(hit, outSign, i, unit, fxRand, streakPoints, streakBlocked);
                 if (n < 2) continue;
                 //  은은한 빛 한 겹(시안 그림자 흐림 대신) 위에 흰 줄기.
                 StrokeLine(p, n, new Color(StreakGlow.r, StreakGlow.g, StreakGlow.b, 0.3f * alpha), 3.5f * unit * 2.2f);

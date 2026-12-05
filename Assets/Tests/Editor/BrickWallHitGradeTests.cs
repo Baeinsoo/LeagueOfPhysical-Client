@@ -146,6 +146,74 @@ namespace LOP.Tests
             Assert.AreEqual(0f, t.HeatOf("me"), "식는다");
         }
 
+        [Test]
+        public void 판_바뀐_첫_벽돌을_틀린_뒤_다시_맞혀도_유예가_남는다()
+        {
+            var t = new BrickGradeTracker();
+            Assert.AreEqual(BrickWallHitGrade.Bolt, t.OnSwing("me", true, true, false, 0, 0, 110, -1, 100));
+            //  판이 바뀐 첫 벽돌(배치 1, 순번 1)을 틀렸다 — 기절은 170에 풀린다.
+            Assert.AreEqual(BrickWallHitGrade.None, t.OnSwing("me", false, false, false, 1, 1, 140, 170, 100));
+            //  풀린 뒤 0.86초 — 유예(0.4초)가 남아 있으면 번개.
+            Assert.AreEqual(BrickWallHitGrade.Bolt, t.OnSwing("me", true, true, false, 1, 1, 213, 170, 100));
+            //  양성 대조: 같은 판의 다음 벽돌은 유예 없음(0.86초 → 좋음).
+            Assert.AreEqual(BrickWallHitGrade.Good, t.OnSwing("me", true, true, false, 1, 2, 256, 170, 100));
+        }
+
+        [Test]
+        public void 깨지_않은_맞힘은_번개_연속과_열기를_건드리지_않는다()
+        {
+            var t = new BrickGradeTracker();
+            t.OnSwing("me", true, true, false, 0, 0, 110, -1, 100);
+            float heat = t.HeatOf("me");
+            Assert.AreEqual(BrickWallHitGrade.None, t.OnSwing("me", true, false, false, 0, 1, 115, -1, 100));
+            Assert.AreEqual(1, t.ZapOf("me"));
+            Assert.AreEqual(heat, t.HeatOf("me"), 1e-6f);
+            //  바닥에 온 틱도 그대로(110) — 0.2초 뒤 맞히면 번개.
+            Assert.AreEqual(BrickWallHitGrade.Bolt, t.OnSwing("me", true, true, false, 0, 1, 120, -1, 100));
+        }
+
+        [Test]
+        public void 예측이_되감기면_그_맞힘의_번개_연속_열기_바닥_틱이_되돌아간다()
+        {
+            var t = new BrickGradeTracker();
+            t.OnSwing("me", true, true, false, 0, 0, 110, -1, 100);
+            float heat1 = t.HeatOf("me");
+            t.OnSwing("me", true, true, false, 0, 1, 120, -1, 100);
+            Assert.AreEqual(2, t.ZapOf("me"));
+            t.Rewind("me", 1);   //  서버가 둘째 쓸기를 받지 않았다 — 맨 아래가 순번 1로 돌아감
+            Assert.AreEqual(1, t.ZapOf("me"), "번개 연속 되돌림");
+            Assert.AreEqual(heat1, t.HeatOf("me"), 1e-5f, "열기 되돌림");
+            //  바닥에 온 틱은 110 — 150에 맞히면 0.8초 = 좋음(유령 120 기준이면 0.6초 = 빠름).
+            Assert.AreEqual(BrickWallHitGrade.Good, t.OnSwing("me", true, true, false, 0, 1, 150, -1, 100));
+            t.Rewind("me", 2);
+            Assert.AreEqual(0, t.ZapOf("me"), "되감기지 않았으면 그대로");
+        }
+
+        [Test]
+        public void 탑_그림은_예측_순번이_되돌아가면_판정_기록을_되돌린다()
+        {
+            var state = StateWith(2, 0);
+            var view = new BrickWallTowersView(state);
+            try
+            {
+                view.Start();
+                view.Refresh(0f, 0f);
+                var me = state.Me;
+                BrickMatch.ApplySwipe(me, me.Current.Answer, 10);
+                view.Refresh(0.02f, 0f);
+                BrickMatch.ApplySwipe(me, me.Current.Answer, 20);
+                view.Refresh(0.04f, 0f);
+                Assert.AreEqual(2, view.Grades.ZapOf("me"));
+                me.Idx--;   //  예측 되감기
+                view.Refresh(0.06f, 0f);
+                Assert.AreEqual(1, view.Grades.ZapOf("me"));
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
         // ---------------------------------------------------------------- 빨아들이는 조각
 
         [Test]

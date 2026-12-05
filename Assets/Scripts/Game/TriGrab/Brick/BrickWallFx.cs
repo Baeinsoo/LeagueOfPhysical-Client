@@ -315,6 +315,7 @@ namespace LOP
         {
             if (grade < BrickWallHitGrade.Quick) return;
             bool bolt = grade == BrickWallHitGrade.Bolt;
+            if (!EnsureStreakMaterials()) return;
             if (mine || bolt)
                 SpawnArc(towerPos, frame, dir, bodyInFrame, bolt ? ArcBolt : ArcQuick, mine ? (bolt ? 0.9f : 0.7f) : 0.35f);
             if (!bolt) return;
@@ -467,13 +468,23 @@ namespace LOP
             return made;
         }
 
-        private Streak MakeArc()
+        private bool streakMatsTried;
+
+        /// <summary>궤적·번개 재질을 한 번만 짓는다. 셰이더가 없어 못 지으면 false(그 연출만 건너뜀).</summary>
+        private bool EnsureStreakMaterials()
         {
-            if (arcMat == null)
+            if (!streakMatsTried)
             {
+                streakMatsTried = true;
                 arcRamp = RampTexture();
                 arcMat = AdditiveMaterial("BrickWallFx_Arc", arcRamp);
+                boltMat = AdditiveMaterial("BrickWallFx_Bolt", null);
             }
+            return arcMat != null && boltMat != null;
+        }
+
+        private Streak MakeArc()
+        {
             int n = (ArcSegments + 1) * 2;
             var uv = new Vector2[n];
             var tris = new int[ArcSegments * 6];
@@ -496,7 +507,6 @@ namespace LOP
 
         private Streak MakeBolt()
         {
-            if (boltMat == null) boltMat = AdditiveMaterial("BrickWallFx_Bolt", null);
             int n = BoltBranches(true) * BoltSteps * 2;
             var idx = new int[n];
             for (int i = 0; i < n; i++) idx[i] = i;
@@ -544,7 +554,12 @@ namespace LOP
         {
             var urp = Shader.Find("Universal Render Pipeline/Unlit");
             Material m;
-            if (urp == null) m = new Material(Shader.Find("Sprites/Default")) { hideFlags = HideFlags.DontSave };
+            if (urp == null)
+            {
+                var sprite = Shader.Find("Sprites/Default");
+                if (sprite == null) return null;   //  빌드에서 셰이더가 빠졌으면 궤적·번개만 건너뛴다
+                m = new Material(sprite) { hideFlags = HideFlags.DontSave };
+            }
             else
             {
                 m = new Material(urp) { hideFlags = HideFlags.DontSave };

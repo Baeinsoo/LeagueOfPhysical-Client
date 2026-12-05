@@ -66,7 +66,7 @@ namespace LOP
         private Texture2D courtTex;
         private int builtFor = -1, facingSeat = -1;
         private float excite, nextSearch, startTime;
-        private bool dressingDone;
+        private bool dressingDone, flagsHidden;
         private float waveStart = -100f, waveOrigin, waveDuration;
 
         public BrickWallArenaDecor(BrickWallClientState state)
@@ -85,6 +85,22 @@ namespace LOP
 
         /// <summary>들썩임을 적어도 이만큼으로(막판 심장 박자 0.55, 남이 막판 0.3, 판 끝 1.5 — 시안).</summary>
         public void CheerAtLeast(float amount) => excite = Mathf.Max(excite, Mathf.Min(1.5f, amount));
+
+        /// <summary>
+        /// 깃발줄·장대를 거둔다(판 끝). 장식은 내 자리 쪽만 비워 두어서, 끝 카메라가 1등 자리로 가면 그 앞을 가린다.
+        /// </summary>
+        public bool FlagsHidden
+        {
+            get => flagsHidden;
+            set { flagsHidden = value; ApplyFlags(); }
+        }
+
+        private void ApplyFlags()
+        {
+            if (root == null) return;
+            foreach (Transform c in root.transform)
+                if (c.name == "Pennants" || c.name == "Pole") c.gameObject.SetActive(!flagsHidden);
+        }
 
         /// <summary>막판 박수 높이(m) — 생기 연출이 매 프레임 넣는다(<see cref="BrickWallAlive.Clap"/>).</summary>
         public float Clap { get; set; }
@@ -167,6 +183,7 @@ namespace LOP
 
             BuildCrowd(t, r0);
             BuildFlags(t, rt);
+            ApplyFlags();
             BuildStageLights(t, rt);
             //  바닥·관중석·가운데 받침은 그림자를 받고, 받침·컵은 드리운다.
             foreach (var name in new[] { "Court", "Apron", "Stands" }) BrickWallLook.ShadowsOn(t.Find(name)?.gameObject, false, true);

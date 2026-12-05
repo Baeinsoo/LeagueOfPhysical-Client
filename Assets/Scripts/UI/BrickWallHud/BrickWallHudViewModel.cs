@@ -126,6 +126,7 @@ namespace LOP.UI
         private float now;
         private int combo, maxCombo, bolts, zap;
         private readonly BrickChipCounter chips = new BrickChipCounter();
+        private int chipIdx = -1;
         private float zapToastAt = -100f, streakAt = -100f;
         private string zapToast = "";
         private uint chipSeed;
@@ -300,8 +301,14 @@ namespace LOP.UI
 
             Band = match.Phase == BrickPhase.Over ? "" : live ? BandText : BandReadyText;
             //  판이 끝나거나 새 판(씨앗이 다름)이면 날아가던 조각을 거둔다 — 새 숫자에 +n이 남지 않게.
-            if (match.Phase == BrickPhase.Over || match.Seed != chipSeed) chips.Clear();
+            if (match.Phase == BrickPhase.Over || match.Seed != chipSeed) { chips.Clear(); chipIdx = -1; }
             chipSeed = match.Seed;
+            //  예측이 되감기면(서버가 내 쓸기를 받지 않음) 그 맞힘들의 조각도 거둔다 — 안 그러면 "41"처럼 처음보다 많아진다.
+            if (me != null)
+            {
+                if (chipIdx > me.Idx) chips.DropNewest(chipIdx - me.Idx);
+                chipIdx = me.Idx;
+            }
             //  되감긴 예측의 번개 연속은 판정 기록이 되돌린다 — 콤보 칸도 그 값을 따른다.
             if (towers != null) zap = towers.Grades.ZapOf(state.MyEntityId);
             //  조각이 닿을 때마다 숫자가 하나씩 준다(표시만 — 실제 남은 수·기록은 그대로).

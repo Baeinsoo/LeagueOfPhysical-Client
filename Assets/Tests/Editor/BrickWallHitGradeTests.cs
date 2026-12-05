@@ -659,6 +659,32 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 예측이_되감기면_그_맞힘의_조각도_거둬_남은_수가_늘지_않는다()
+        {
+            //  실제 판(12-06): 첫 쓸기가 서버에 늦게 닿아 되감기자 남은 40에 날아가던 조각 1이 더해져 "41 / 40"이 떴다.
+            var state = StateWith(2, 0);
+            var vm = new BrickWallHudViewModel(state, null, null, null, null, null, null, null);
+            try
+            {
+                vm.Tick(0f);
+                var me = state.Me;
+                int before = me.Remaining;
+                BrickMatch.ApplySwipe(me, me.Current.Answer, 10);
+                vm.OnGrade(new BrickWallFxEvent { Kind = BrickWallFxKind.Break, Mine = true, Grade = BrickWallHitGrade.Bolt, Zap = 1, Dir = 0 }, 0.5f);
+                vm.Tick(0.51f);
+                Assert.AreEqual(before.ToString(), vm.RemainingText, "양성 대조: 맞힌 직후엔 조각이 날아가 숫자 그대로");
+                me.Idx--;   //  예측 되감기 — 서버가 그 쓸기를 받지 않았다
+                vm.Tick(0.52f);
+                Assert.AreEqual(0, vm.Chips.Count, "되감긴 맞힘의 조각은 거둔다");
+                Assert.AreEqual(before.ToString(), vm.RemainingText, "남은 수가 처음보다 많아지지 않는다");
+            }
+            finally
+            {
+                vm.Dispose();
+            }
+        }
+
+        [Test]
         public void HUD_트리에_번개_연속_알림_불꽃_조각_자리가_있고_옛_번개_글자는_없다()
         {
             var tree = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/BrickWallHud/BrickWallHud.uxml").Instantiate();

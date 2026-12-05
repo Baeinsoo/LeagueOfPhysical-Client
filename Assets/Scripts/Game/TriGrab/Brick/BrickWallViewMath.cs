@@ -672,7 +672,11 @@ namespace LOP
             var p1 = tower + frame * BrickWallAlive.FinaleCameraOffset;
             var l1 = tower + frame * BrickWallAlive.FinaleLookOffset;
             float e = BrickWallAlive.FinaleEase(since);
-            position = Vector3.Lerp(p0, p1, e);
+            //  곧게 옮기면 건너편 1등에게 갈 때 가운데 트로피 위를 지나며 바닥을 내려다본다 — 경기장 바깥을 돌아서 간다.
+            float a0 = Mathf.Atan2(p0.x, p0.z), a1 = Mathf.Atan2(p1.x, p1.z);
+            float a = a0 + Mathf.DeltaAngle(a0 * Mathf.Rad2Deg, a1 * Mathf.Rad2Deg) * Mathf.Deg2Rad * e;
+            float r = Mathf.Lerp(new Vector2(p0.x, p0.z).magnitude, new Vector2(p1.x, p1.z).magnitude, e);
+            position = new Vector3(Mathf.Sin(a) * r, Mathf.Lerp(p0.y, p1.y, e), Mathf.Cos(a) * r);
             rotation = Quaternion.LookRotation(Vector3.Lerp(l0, l1, e) - position, Vector3.up);
         }
 

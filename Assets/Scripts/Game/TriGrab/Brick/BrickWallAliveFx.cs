@@ -277,6 +277,7 @@ namespace LOP
             EnsureSpotlight();
             CardRushDraw.SetActive(cone, true);
             CardRushDraw.SetActive(disc, true);
+            if (decor != null) decor.FlagsHidden = true;
             decor?.StartWave(seat, n, BrickWallAlive.WaveFinaleSeconds, at);
             decor?.CheerAtLeast(1.5f);
             sound?.PlayCrowd();

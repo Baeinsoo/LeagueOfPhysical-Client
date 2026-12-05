@@ -302,6 +302,12 @@ namespace LOP
 
         public void Clear() => chips.Clear();
 
+        /// <summary>가장 늦게 출발한 조각부터 <paramref name="n"/>개를 거둔다(되감긴 맞힘의 몫).</summary>
+        public void DropNewest(int n)
+        {
+            for (; n > 0 && chips.Count > 0; n--) chips.RemoveAt(chips.Count - 1);
+        }
+
         /// <summary>표시할 남은 수(실제를 모르면 그대로).</summary>
         public int Shown(int realRemaining) => realRemaining < 0 ? realRemaining : realRemaining + chips.Count;
 

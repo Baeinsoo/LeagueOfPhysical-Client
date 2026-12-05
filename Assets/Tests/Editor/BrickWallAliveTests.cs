@@ -404,6 +404,61 @@ namespace LOP.Tests
             }
         }
 
+        [Test]
+        public void 판이_끝나면_깃발줄과_장대를_거둬_1등_탑을_가리지_않는다()
+        {
+            //  실제 판(12-06): 장식은 내 자리 쪽만 비워 두어, 끝 카메라가 간 1등 자리 앞을 깃발·장대가 가렸다.
+            var state = StateWith(4, 0);
+            var decor = new BrickWallArenaDecor(state);
+            var fx = new BrickWallAliveFx(state, decor: decor);
+            try
+            {
+                decor.Start();
+                fx.Start();
+                decor.Refresh();
+                fx.Refresh(1f, 0.02f, 50d);
+                int Shown(string name)
+                {
+                    int c = 0;
+                    foreach (var r in decor.Root.GetComponentsInChildren<Renderer>(true))
+                        if (r.name == name && r.enabled && r.gameObject.activeInHierarchy) c++;
+                    return c;
+                }
+                Assert.Greater(Shown("Pennants"), 0, "양성 대조: 판 중엔 깃발이 있다");
+                Assert.Greater(Shown("Pole"), 0, "양성 대조: 판 중엔 장대가 있다");
+                Finish(state.Match.Get("p2"), 40);
+                state.Match.Restore(BrickPhase.Over, state.Match.StartTick, state.Match.EndTick, state.Match.Version + 1);
+                fx.Refresh(2f, 0.02f, 60d);
+                decor.Refresh();
+                Assert.AreEqual(0, Shown("Pennants"), "깃발 거둠");
+                Assert.AreEqual(0, Shown("Pole"), "장대 거둠");
+            }
+            finally
+            {
+                fx.Dispose();
+                decor.Dispose();
+            }
+        }
+
+        [TestCase(2, 0, 1)]
+        [TestCase(4, 0, 2)]
+        [TestCase(4, 1, 2)]
+        [TestCase(8, 3, 7)]
+        [TestCase(8, 3, 6)]
+        public void 끝_카메라는_옮겨_가는_동안_경기장_가운데를_가로지르지_않는다(int n, int mySeat, int firstSeat)
+        {
+            //  실제 판(12-06): 건너편 1등에게 곧게 옮겨 가자 0.3초쯤 카메라가 가운데 트로피 바로 위에서 바닥을 내려다봤다.
+            float minR = float.MaxValue, minUp = 1f;
+            for (int i = 0; i <= 30; i++)
+            {
+                BrickWallCameraPose.PlaceFinale(mySeat, firstSeat, n, BrickWallAlive.FinaleCameraSeconds * i / 30f, out var p, out var r);
+                minR = Mathf.Min(minR, new Vector2(p.x, p.z).magnitude);
+                minUp = Mathf.Min(minUp, Vector3.Dot(r * Vector3.forward, Vector3.down) < 0.8f ? 1f : 0f);
+            }
+            Assert.Greater(minR, BrickWallSeats.TowerRadius(n), "카메라는 탑들 바깥을 돈다");
+            Assert.AreEqual(1f, minUp, "바닥을 곧장 내려다보지 않는다");
+        }
+
         [TestCase(4, 0, 2)]
         [TestCase(4, 1, 1)]
         [TestCase(8, 3, 6)]

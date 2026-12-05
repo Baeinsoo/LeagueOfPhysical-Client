@@ -1,0 +1,23 @@
+.elevator-box {
+    flex-grow: 1;
+    justify-content: center; align-items: center;
+    padding: 0; margin: 0;
+}
+.elevator-box-floor {
+    font-size: 40px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 3px;
+    -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+    color: rgb(255, 255, 255);
+    padding: 0; margin: 0;
+}
+.elevator-box-kg {
+    font-size: 30px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 3px;
+    -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+    color: rgb(255, 232, 194);
+    padding: 0; margin: 0;
+}

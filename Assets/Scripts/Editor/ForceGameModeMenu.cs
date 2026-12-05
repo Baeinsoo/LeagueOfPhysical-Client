@@ -16,6 +16,13 @@ namespace LOP.EditorTools
             EditorPrefs.SetInt(MapKey, 14);
         }
 
+        [MenuItem("LOP/Debug/다음 매치 게임 모드 강제/엘리베이터(15, 맵 25)")]
+        public static void Elevator()
+        {
+            EditorPrefs.SetInt(ModeKey, 15);
+            EditorPrefs.SetInt(MapKey, 25);
+        }
+
         [MenuItem("LOP/Debug/다음 매치 게임 모드 강제/끄기")]
         public static void Off()
         {

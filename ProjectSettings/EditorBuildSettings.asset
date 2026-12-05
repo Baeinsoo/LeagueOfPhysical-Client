@@ -47,6 +47,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/TriGrab.unity
     guid: b07e77ff038374366b5e2444f3fedb77
+  - enabled: 1
+    path: Assets/Scenes/Elevator.unity
+    guid: 88def20f29618482aa562287351f3cc6
   m_configObjects:
     com.unity.addressableassets: {fileID: 11400000, guid: 07e2b666ab95bb945a7a4be82df0ab07, type: 2}
   m_UseUCBPForAssetBundles: 0

@@ -1,0 +1,13 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="ElevatorPad.uss" />
+    <ui:VisualElement name="elevator-pad-root" class="elevator-pad-root" picking-mode="Ignore">
+        <!-- 왼쪽 아래 어디를 눌러도 그 자리가 스틱 중심. 나가기·들기 버튼은 이 면의 형제라 클릭을 뺏기지 않는다. -->
+        <ui:VisualElement name="elevator-stick-zone" class="elevator-stick-zone">
+            <ui:VisualElement name="joystick-bg" class="joystick-bg" picking-mode="Ignore">
+                <ui:VisualElement name="joystick-handle" class="joystick-handle" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Button name="grab-button" class="grab-button" text="들기" />
+        <ui:Button name="leave-button" class="leave-button" text="나가기" />
+    </ui:VisualElement>
+</ui:UXML>

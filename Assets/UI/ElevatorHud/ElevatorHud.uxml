@@ -1,0 +1,8 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="ElevatorHud.uss" />
+    <ui:VisualElement name="elevator-hud-root" class="elevator-hud-root" picking-mode="Ignore">
+        <ui:Label name="time-left" class="time-left" text="" picking-mode="Ignore" />
+        <ui:VisualElement name="score-board" class="score-board" picking-mode="Ignore" />
+        <ui:Label name="carry-text" class="carry-text" text="" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

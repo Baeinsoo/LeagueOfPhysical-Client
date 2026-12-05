@@ -1205,5 +1205,85 @@ namespace LOP.Tests
                 Object.DestroyImmediate(root);
             }
         }
+
+        private static void EndMatch(BrickWallClientState state)
+            => state.Match.Restore(BrickPhase.Over, state.Match.StartTick, state.Match.EndTick, state.Match.Version + 1);
+
+        [Test]
+        public void 띠용은_기절_끝_틱에_꺼지고_판이_끝나면_기절_사건도_없다()
+        {
+            var state = StateWith(2, 0);
+            var (view, events) = Towers(state);
+            try
+            {
+                var me = state.Me;
+                Assert.AreEqual(BrickSwipeResult.Miss, BrickMatch.ApplySwipe(me, WrongDir(me), 10));
+                long end = me.StunUntilTick;
+                view.Refresh(1f, 0.02f, 10.0);
+                Assert.IsFalse(view.BoingShown, "0.17초 전엔 없다");
+                view.Refresh(1.2f, 0.02f, 18.0);
+                Assert.IsTrue(view.BoingShown, "양성: 띠용이 떴다");
+                view.Refresh(1.6f, 0.02f, end - 0.01);
+                Assert.IsTrue(view.BoingShown, "끝 틱 직전까지");
+                view.Refresh(1.61f, 0.02f, end);
+                Assert.IsFalse(view.BoingShown, "기절 끝 틱에 꺼진다");
+
+                //  늦게 온 상태가 기절을 일찍 끝내면(보정) 그 틱에 꺼진다.
+                Assert.AreEqual(BrickSwipeResult.Miss, BrickMatch.ApplySwipe(me, WrongDir(me), 50));
+                view.Refresh(2f, 0.02f, 50.0);
+                view.Refresh(2.2f, 0.02f, 55.0);
+                Assert.IsTrue(view.BoingShown);
+                me.StunUntilTick = 56;
+                view.Refresh(2.25f, 0.02f, 56.0);
+                Assert.IsFalse(view.BoingShown, "보정으로 일찍 풀리면 같이 꺼진다");
+
+                //  띠용 전에 판이 끝나면 Stun 사건도 글자도 없다.
+                Assert.AreEqual(BrickSwipeResult.Miss, BrickMatch.ApplySwipe(me, WrongDir(me), 100));
+                view.Refresh(3f, 0.02f, 100.0);
+                int stuns = events.FindAll(e => e.Kind == BrickWallFxKind.Stun).Count;
+                EndMatch(state);
+                view.Refresh(3.2f, 0.02f, 105.0);
+                Assert.AreEqual(stuns, events.FindAll(e => e.Kind == BrickWallFxKind.Stun).Count, "판이 끝난 뒤엔 기절 사건이 없다");
+                Assert.IsFalse(view.BoingShown);
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
+        [Test]
+        public void 기절_중_판이_끝나면_별과_새와_흔들림을_거둔다()
+        {
+            var state = StateWith(2, 0);
+            var hammers = new BrickWallHammerView(state, null, null, new ActorRegistry());
+            var (towers, _) = Towers(state);
+            var rig = new BrickWallCameraRig(null, state, towers);
+            try
+            {
+                hammers.Start();
+                rig.Start();
+                float now = Time.time;
+                var me = state.Me;
+                Assert.AreEqual(BrickSwipeResult.Miss, BrickMatch.ApplySwipe(me, WrongDir(me), 5));
+                towers.Refresh(1f, 0.02f, 5.0);
+                hammers.Refresh(1f, 6.0, 6.0);
+                Assert.IsTrue(hammers.Stun.IsShown("me"), "양성: 기절 별");
+                Assert.Greater(rig.ShakeLeft(now), 0f, "양성: 흔들림");
+
+                EndMatch(state);
+                hammers.Refresh(1.05f, 7.0, 7.0);
+                Assert.IsFalse(hammers.Stun.IsShown("me"), "판이 끝나면 별·새를 거둔다");
+                Assert.AreEqual(0, hammers.Stun.BirdsOf("me"));
+                Assert.AreEqual(0f, rig.ShakeLeft(now), "판이 끝나면 흔들림도 멈춘다");
+                Assert.AreEqual(Vector2.zero, rig.ShakeAt(now));
+            }
+            finally
+            {
+                rig.Dispose();
+                towers.Dispose();
+                hammers.Dispose();
+            }
+        }
 }
 }

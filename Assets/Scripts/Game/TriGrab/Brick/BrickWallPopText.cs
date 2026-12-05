@@ -133,6 +133,7 @@ namespace LOP
             public VisualElement Box;
             public Label Text;
             public bool Active;
+            public int Token;
             public float Born, Delay, Duration, Font, Tilt, Rise, Depth;
             public Vector2 At;
             public bool Stamp;
@@ -163,12 +164,13 @@ namespace LOP
         /// 글자 하나 띄우기. <paramref name="viewport"/>는 화면 비율 자리, <paramref name="depth"/>는 카메라에서 앞으로 잰 거리(m).
         /// <paramref name="stamp"/>면 완주 도장(커다랗게 찍혔다 2.2초에 사라짐).
         /// </summary>
-        public void Show(string text, Color color, Vector2 viewport, float depth, float fontPx, float tiltRad, float now,
+        public int Show(string text, Color color, Vector2 viewport, float depth, float fontPx, float tiltRad, float now,
             float duration = 0.5f, float delay = 0f, float rise = BrickWallPopLayout.Rise, bool stamp = false)
         {
             var item = Take(now);
-            if (item == null) return;
+            if (item == null) return -1;
             item.Active = true;
+            item.Token = ++tokens;
             item.Born = now;
             item.Delay = delay;
             item.Duration = duration;
@@ -182,6 +184,19 @@ namespace LOP
             item.Text.style.color = color;
             item.Box.EnableInClassList("stamp", stamp);
             item.Box.style.display = DisplayStyle.None;
+            return item.Token;
+        }
+
+        private int tokens;
+
+        /// <summary><see cref="Show"/>가 돌려준 글자를 바로 끈다(그 자리를 이미 다른 글자가 다시 썼으면 그대로 둔다).</summary>
+        public void Hide(int token)
+        {
+            if (token < 0) return;
+            foreach (var item in items)
+            {
+                if (item.Active && item.Token == token) Hide(item);
+            }
         }
 
         /// <summary>한 프레임: 커졌다 돌아오고, 떠오르며, 끝에 흐려진다(시안 drawPops).</summary>

@@ -122,6 +122,17 @@ namespace LOP
             }
         }
 
+        /// <summary>모두 숨긴다(판 상태가 없어졌을 때).</summary>
+        public void HideAll()
+        {
+            foreach (var h in halos.Values)
+            {
+                if (!h.On) continue;
+                h.On = false;
+                h.Root.SetActive(false);
+            }
+        }
+
         public void Forget(string id)
         {
             if (!halos.TryGetValue(id, out var h)) return;

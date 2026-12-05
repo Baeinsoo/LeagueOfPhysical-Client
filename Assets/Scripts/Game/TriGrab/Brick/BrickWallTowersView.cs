@@ -93,6 +93,9 @@ namespace LOP
         //  내 발사는 예측으로 먼저 알린다 — 서버 상태로 같은 상자가 오면 두 번 알리지 않게 그 시각을 기억한다.
         private readonly List<float> myLaunches = new List<float>();
         private readonly List<PendingStun> stuns = new List<PendingStun>();
+        //  내 "띠용~": 기절 끝 틱까지만 — 판이 끝나거나 보정으로 기절이 일찍 풀려도 남지 않게 매 프레임 확인한다.
+        private bool boing;
+        private int boingToken = -1;
         private Material baseMat, columnMat, topMat, tintMat, stoneMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat;
         private Texture2D stoneTex, crateTex, stonePlateTex, cratePlateTex, crackedPlateTex;
         private Mesh brickMesh, plateMesh, ringMesh;
@@ -120,6 +123,9 @@ namespace LOP
         /// <summary>선수 탑의 아래서 i번째 벽돌(시험용). 없으면 null.</summary>
         public Transform SlotOf(string entityId, int i)
             => towers.TryGetValue(entityId, out var t) && i >= 0 && i < t.Slots.Count ? t.Slots[i].Root.transform : null;
+
+        /// <summary>내 "띠용~"이 떠 있어야 하나(시험용 — 에디터 시험에선 글자 자체는 만들지 않는다).</summary>
+        public bool BoingShown => boing;
 
         /// <summary>지금 날아가는 방해 상자(시험용).</summary>
         public void Crates(List<Transform> into)
@@ -176,7 +182,11 @@ namespace LOP
             var cam = Camera;
             fx.Step(dt, cam != null ? cam.transform.rotation : (Quaternion?)null);
             pops.Step(now, cam);
-            if (state.Match == null) return;
+            if (state.Match == null)
+            {
+                ClearStuns();
+                return;
+            }
             int n = state.Match.Players.Count;
             BrickWallViewPlayers.Collect(state, players);
 
@@ -191,7 +201,7 @@ namespace LOP
                 }
                 PlaceTower(tower, p, n, now);
             }
-            StepStuns(now, n);
+            StepStuns(now, n, tick);
             StepFlights(now, tick, n);
 
             gone.Clear();
@@ -343,23 +353,53 @@ namespace LOP
 
         // ---------------------------------------------------------------- 기절
 
-        private void StepStuns(float now, int n)
+        private void StepStuns(float now, int n, double tick)
         {
+            //  판이 끝나면 기절 연출도 끝난다 — 띠용·Stun 사건을 내지 않는다.
+            if (state.Match.Phase == BrickPhase.Over)
+            {
+                ClearStuns();
+                return;
+            }
+            if (boing && !MyStunned(tick)) HideBoing();
             for (int i = stuns.Count - 1; i >= 0; i--)
             {
                 var s = stuns[i];
                 if (s.At > now) continue;
                 stuns.RemoveAt(i);
+                if (s.Mine && !MyStunned(tick)) continue;   //  띠용 전에 이미 풀렸다
                 var head = BrickWallSeats.BodyPos(s.Seat, n) + Vector3.up * BrickWallPopLayout.HeadHeight;
                 Emit(new BrickWallFxEvent { EntityId = s.EntityId, Mine = s.Mine, Dir = -1, Position = head }, BrickWallFxKind.Stun);
                 if (!s.Mine) continue;
+                HideBoing();
+                boing = true;
                 var cam = Camera;
                 if (cam == null) continue;
                 var v = cam.WorldToViewportPoint(head);
                 if (v.z <= 0f) continue;
-                float left = BrickConfig.StunTicks * BrickConfig.TickSeconds - BoingDelay;
-                pops.Show("띠용~", BoingColor, BrickWallPopLayout.BoingCenter(v), v.z, BrickWallPopLayout.BoingFont, -0.12f, now, duration: left, rise: 0f);
+                //  글자 수명은 남은 기절만큼(틱을 모르면 규칙의 기절 길이) — 위에서 끝 틱에 바로 끈다.
+                float left = double.IsNaN(tick)
+                    ? BrickConfig.StunTicks * BrickConfig.TickSeconds - BoingDelay
+                    : (float)((state.Me.StunUntilTick - tick) * BrickConfig.TickSeconds);
+                boingToken = pops.Show("띠용~", BoingColor, BrickWallPopLayout.BoingCenter(v), v.z, BrickWallPopLayout.BoingFont, -0.12f, now, duration: left, rise: 0f);
             }
+        }
+
+        /// <summary>내 선수가 지금 그리는 틱에 기절 중인가. 틱을 모르면 기절로 본다(그땐 글자 수명이 규칙의 기절 길이로 끝난다).</summary>
+        private bool MyStunned(double tick)
+            => state.Me != null && (double.IsNaN(tick) || BrickWallStunFx.IsStunned(state.Me.StunUntilTick, tick));
+
+        private void HideBoing()
+        {
+            pops?.Hide(boingToken);
+            boingToken = -1;
+            boing = false;
+        }
+
+        private void ClearStuns()
+        {
+            stuns.Clear();
+            HideBoing();
         }
 
         // ---------------------------------------------------------------- 방해 상자

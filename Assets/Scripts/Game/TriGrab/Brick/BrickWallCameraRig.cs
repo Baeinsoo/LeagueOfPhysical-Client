@@ -41,10 +41,14 @@ namespace LOP
         }
 
         /// <summary>지금 흔들림 자리(옆, 위 — m). 흔들림이 없으면 0.</summary>
-        public Vector2 ShakeAt(float now) => BrickWallCameraPose.ShakeOffset(shakeUntil - now, now);
+        public Vector2 ShakeAt(float now) => BrickWallCameraPose.ShakeOffset(ShakeLeft(now), now);
 
-        /// <summary>지금 남은 흔들림(초).</summary>
-        public float ShakeLeft(float now) => Mathf.Max(0f, shakeUntil - now);
+        /// <summary>지금 남은 흔들림(초). 판이 끝났거나 판 상태가 없으면 흔들림을 거두고 0.</summary>
+        public float ShakeLeft(float now)
+        {
+            if (state.Match == null || state.Match.Phase == BrickPhase.Over) shakeUntil = -100f;
+            return Mathf.Max(0f, shakeUntil - now);
+        }
 
         private void Place()
         {

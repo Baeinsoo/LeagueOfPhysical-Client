@@ -79,7 +79,13 @@ namespace LOP
         /// <summary>시각과 그리는 틱(내 것·남의 것)을 넣어 한 프레임 그리기(시험용 — 기절은 틱으로 가른다).</summary>
         public void Refresh(float now, double local, double remote)
         {
-            if (state.Match == null) return;
+            if (state.Match == null)
+            {
+                stunFx?.HideAll();
+                return;
+            }
+            //  판이 끝나면 기절도 끝이다 — 별·새를 거둔다.
+            bool over = state.Match.Phase == BrickPhase.Over;
             int n = state.Match.Players.Count;
             string me = state.MyEntityId;
             BrickWallViewPlayers.Collect(state, players);
@@ -109,7 +115,7 @@ namespace LOP
                     ? Quaternion.Inverse(frame) * (visual.transform.position - towerPos)
                     : new Vector3(0f, 0f, BrickWallSeats.BodyOffset);
                 double tickD = p.EntityId == me ? local : remote;
-                bool stunned = BrickWallStunFx.IsStunned(p.StunUntilTick, tickD);
+                bool stunned = !over && BrickWallStunFx.IsStunned(p.StunUntilTick, tickD);
                 if (!h.WasStunned && stunned) h.StunStartTime = now;
                 if (h.WasStunned && !stunned) h.StunEndTime = now;
                 h.WasStunned = stunned;

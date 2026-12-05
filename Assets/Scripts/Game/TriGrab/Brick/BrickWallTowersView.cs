@@ -9,18 +9,22 @@ namespace LOP
     /// <summary>
     /// 선수마다 층진 받침대(내 색 띠)와 벽돌 탑(보이는 최대 5개)을 세운다. 벽돌은 모서리가 둥근 얼룩 돌, 방해 벽돌은 나무 상자(첫 방에 금).
     /// 맨 아래 벽돌만 앞면 글자, 위는 빈 얼굴판.
-    /// 벽돌이 깨지면 맨 아래가 날아가며 조각이 튀고 탑이 한 칸 내려앉는다. 게임 규칙은 모르고 상태를 읽어 그리기만 한다.
-    /// 내 탑은 내 예측(state.Me), 남의 탑은 서버 상태.
+    /// 벽돌이 깨지면 맨 아래가 덩어리·판 조각·부스러기·먼지로 부서지고(<see cref="BrickWallFx"/>) 탑이 0.11초에 한 칸 내려앉는다.
+    /// 방해 상자는 첫 방에 금·나뭇조각, 둘째 방에 부서진다. 내 쾅!·퍽!·빡!·쩍!은 탑 옆 위쪽 빈자리, 남의 팅!은 작게(내 얼굴판·판 넷에 걸리면 안 그림).
+    /// 다 허물면 색종이·"완주!" 도장·관중 환호. 사건은 <see cref="Fx"/>로도 알린다(소리가 붙는 자리).
+    /// 게임 규칙은 모르고 상태를 읽어 그리기만 한다. 내 탑은 내 예측(state.Me), 남의 탑은 서버 상태.
     /// </summary>
     public class BrickWallTowersView : IStartable, IDisposable
     {
-        private const float FlyDelay = 0.08f, FlyLife = 1.1f, Gravity = 9f;
-        private const int DebrisCount = 10;
+        private static readonly string[] HitWords = { "쾅!", "퍽!", "빡!" };
+        private static readonly Color HitWordColor = Hex("#fff3b0");
+        private static readonly Color CrackWordColor = Hex("#ffd9a0");
+        private static readonly Color MissWordColor = Hex("#d9e6ff");
+        private static readonly Color StampColor = Hex("#ff4d6d");
 
         private static readonly Color BottomBackground = Hex("#16121f");
         private static readonly Color BottomBorder = Hex("#c9b8ff");
         private static readonly Color JunkText = Hex("#ffe2b0");
-        private static readonly Color JunkDebris = Hex("#b08a52");
 
         private sealed class Slot
         {
@@ -30,8 +34,6 @@ namespace LOP
             public int Signature = int.MinValue;
             public bool Junk;
             public int Ink, Emoji;
-            public float Delay, Age;
-            public Vector3 Velocity, Spin;
         }
 
         private sealed class Tower
@@ -40,42 +42,42 @@ namespace LOP
             public readonly List<Slot> Slots = new List<Slot>();
             public int LastIdx = -1;
             public float DropStart = -100f;
-        }
-
-        private sealed class Piece
-        {
-            public Transform T;
-            public Vector3 Velocity;
-            public float Delay, Age, Life;
+            public bool WasDone;
         }
 
         private readonly BrickWallClientState state;
+        private readonly CameraController cameraController;
+        private readonly BrickWallArenaDecor decor;
         private readonly BrickSwingTracker tracker = new BrickSwingTracker();
         private readonly Dictionary<string, Tower> towers = new Dictionary<string, Tower>();
-        private readonly List<Slot> flyers = new List<Slot>();
         private readonly List<Slot> free = new List<Slot>();
-        private readonly List<Piece> pieces = new List<Piece>();
         private readonly List<BrickPlayer> players = new List<BrickPlayer>();
         private readonly HashSet<string> alive = new HashSet<string>();
         private readonly List<string> gone = new List<string>();
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
-        private Material baseMat, columnMat, topMat, tintMat, stoneMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat, debrisMat;
+        private Material baseMat, columnMat, topMat, tintMat, stoneMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat;
         private Texture2D stoneTex, crateTex, stonePlateTex, cratePlateTex, crackedPlateTex;
         private Mesh brickMesh, plateMesh, ringMesh;
         private GameObject worldRoot;
-        private BrickWallShardPool shards;
+        private BrickWallFx fx;
+        private BrickWallPopText pops;
         private KnockbackLateUpdateDriver driver;
         private uint noise = 1234567u;
 
-        public BrickWallTowersView(BrickWallClientState state)
+        public BrickWallTowersView(BrickWallClientState state, CameraController cameraController = null, BrickWallArenaDecor decor = null)
         {
             this.state = state;
+            this.cameraController = cameraController;
+            this.decor = decor;
         }
 
-        /// <summary>선수 탑 꼭대기 위 월드 자리(이름표용). 아직 상태를 못 받았으면 false.</summary>
-        /// <summary>만들어 둔 조각 상자 수(시험용).</summary>
-        public int ShardsMade => shards?.Made ?? 0;
+        /// <summary>맞힘·금·깨짐·틀림·완주가 그려지는 순간마다. 소리는 여기에 붙는다(내 것은 <see cref="BrickWallFxEvent.Mine"/>).</summary>
+        public event Action<BrickWallFxEvent> Fx;
 
+        /// <summary>깨짐 조각(시험용).</summary>
+        public BrickWallFx Pieces => fx;
+
+        /// <summary>선수 탑 꼭대기 위 월드 자리(이름표용). 아직 상태를 못 받았으면 false.</summary>
         public bool TryTowerTop(string entityId, out Vector3 world)
         {
             world = default;
@@ -105,18 +107,21 @@ namespace LOP
             brickMesh = BrickWallLook.RoundedBoxMesh(new Vector3(BrickWallLayout.BrickW, BrickWallLayout.BrickH, BrickWallLayout.BrickD), BrickWallLook.BrickCorner);
             plateMesh = BrickWallLook.PlateMesh(BrickWallLayout.BrickW - 0.05f, BrickWallLayout.BrickH - 0.04f);
             ringMesh = BrickWallLook.RingMesh(0.875f, 0.95f, 40);
-            debrisMat = CardRushDraw.Opaque("BrickWall_Debris", Color.white);
             worldRoot = new GameObject("BrickWallTowers");
-            shards = new BrickWallShardPool(worldRoot.transform, debrisMat);
+            fx = new BrickWallFx(worldRoot.transform);
+            pops = new BrickWallPopText(worldRoot.transform);
             driver = KnockbackLateUpdateDriver.Create("BrickWallTowersDriver", Refresh);
         }
 
         /// <summary>한 프레임 그리기(LateUpdate가 부른다 — 시험에서도 직접 부른다).</summary>
-        public void Refresh()
+        public void Refresh() => Refresh(Time.time, Time.deltaTime);
+
+        /// <summary>시각을 넣어 한 프레임 그리기(시험용 — 에디터 시험에선 Time이 흐르지 않는다).</summary>
+        public void Refresh(float now, float dt)
         {
-            float now = Time.time, dt = Time.deltaTime;
-            StepFlyers(dt);
-            StepPieces(dt);
+            var cam = Camera;
+            fx.Step(dt, cam != null ? cam.transform.rotation : (Quaternion?)null);
+            pops.Step(now, cam);
             if (state.Match == null) return;
             int n = state.Match.Players.Count;
             BrickWallViewPlayers.Collect(state, players);
@@ -144,6 +149,8 @@ namespace LOP
             }
         }
 
+        private Camera Camera => cameraController != null ? cameraController.MainCamera : null;
+
         private Tower BuildTower(BrickPlayer p)
         {
             var root = new GameObject("Tower_" + p.Seat);
@@ -164,16 +171,18 @@ namespace LOP
             var ring = BrickWallLook.MeshObject("PadRing", root.transform, ringMesh, tintMat,
                 new Vector3(0f, BrickWallArenaDecor.CourtY + 0.022f, BrickWallSeats.BodyOffset), Quaternion.identity, Vector3.one);
             CardRushDraw.Tint(ring.GetComponent<Renderer>(), block, seat, 1f);
-            return new Tower { Root = root };
+            return new Tower { Root = root, WasDone = p.Done };
         }
 
         private void PlaceTower(Tower tower, BrickPlayer p, int n, float now)
         {
             tower.Root.transform.SetPositionAndRotation(BrickWallSeats.TowerPos(p.Seat, n), BrickWallLayout.FrameRotation(p.Seat, n));
 
-            if (tracker.Detect(p, out var swing)) OnSwing(tower, p, swing);
+            if (tracker.Detect(p, out var swing)) OnSwing(tower, p, n, swing, now);
             if (tower.LastIdx >= 0 && p.Idx > tower.LastIdx) tower.DropStart = now;
             tower.LastIdx = p.Idx;
+            if (p.Done && !tower.WasDone) OnFinish(tower, p, n, now);
+            tower.WasDone = p.Done;
 
             int want = BrickWallLayout.VisibleCount(p.Remaining);
             while (tower.Slots.Count < want) tower.Slots.Add(Take(tower.Root.transform));
@@ -193,72 +202,92 @@ namespace LOP
             }
         }
 
-        private void OnSwing(Tower tower, BrickPlayer p, BrickSwingTracker.Swing swing)
+        private void OnSwing(Tower tower, BrickPlayer p, int n, BrickSwingTracker.Swing swing, float now)
         {
-            if (!swing.Broke || tower.Slots.Count == 0) return;
-            var slot = tower.Slots[0];
-            tower.Slots.RemoveAt(0);
+            bool mine = p.EntityId == state.MyEntityId;
+            var towerPos = tower.Root.transform.position;
+            var frame = tower.Root.transform.rotation;
+            var at = towerPos + frame * BrickWallHammerPose.HitPoint(swing.Dir);
+            var e = new BrickWallFxEvent { EntityId = p.EntityId, Mine = mine, Dir = swing.Dir, Position = at, Junk = swing.BrokenJunk };
+            int popSide = -BrickWallHammerPose.Side(swing.Dir);
 
-            int side = BrickWallHammerPose.Side(swing.Dir);
-            bool up = BrickWallHammerPose.IsUp(swing.Dir);
-            var frame = tower.Root.transform;
-            slot.Root.transform.SetParent(worldRoot.transform, true);
-            slot.Delay = FlyDelay;
-            slot.Age = 0f;
-            slot.Velocity = frame.TransformDirection(new Vector3(BrickWallLayout.LateralX(side * 4.5f), up ? 3.2f : 0.7f, 0.6f));
-            slot.Spin = new Vector3(Noise() * 200f, Noise() * 160f, -side * 400f);
-            flyers.Add(slot);
-
-            var hit = frame.TransformPoint(BrickWallHammerPose.HitPoint(swing.Dir) + new Vector3(0f, 0f, 0.25f));
-            var color = swing.BrokenJunk ? JunkDebris : TriGrabPalette.Ink(swing.BrokenInk);
-            for (int i = 0; i < DebrisCount; i++)
+            if (!swing.Ok)
             {
-                var cube = shards.Take(hit, color);
-                float r = (Noise() + 1f) * 0.5f;
-                pieces.Add(new Piece
-                {
-                    T = cube,
-                    Velocity = frame.TransformDirection(new Vector3(BrickWallLayout.LateralX(side * (0.5f + r * 2f)), (up ? 1f : -0.25f) + (Noise() + 1f) * 0.75f, (Noise() + 0.2f) * 0.75f)),
-                    Delay = FlyDelay, Life = 0.25f + (Noise() + 1f) * 0.2f,
-                });
+                Emit(e, BrickWallFxKind.Miss);
+                if (!mine) OtherMissPop(tower, swing.Dir, n, now);
+                return;
             }
-        }
-
-        private void StepFlyers(float dt)
-        {
-            for (int i = flyers.Count - 1; i >= 0; i--)
+            Emit(e, BrickWallFxKind.Hit);
+            if (swing.Broke)
             {
-                var f = flyers[i];
-                if (f.Delay > 0f) { f.Delay -= dt; continue; }
-                f.Age += dt;
-                f.Velocity.y -= Gravity * dt;
-                var t = f.Root.transform;
-                t.position += f.Velocity * dt;
-                t.Rotate(f.Spin * dt, Space.World);
-                if (f.Age > FlyLife)
+                //  맨 아래 벽돌은 바로 빠지고(탑이 한 칸 위에서 내려앉기 시작) 그 자리에서 조각이 튄다.
+                if (tower.Slots.Count > 0)
                 {
-                    flyers.RemoveAt(i);
-                    Release(f);
+                    Release(tower.Slots[0]);
+                    tower.Slots.RemoveAt(0);
                 }
+                fx.Break(towerPos, frame, swing.Dir, swing.BrokenJunk, TriGrabPalette.Ink(swing.BrokenInk), mine);
+                Emit(e, BrickWallFxKind.Break);
+                if (mine && !swing.BrokenJunk) MyPop(HitWords[NoiseIndex(HitWords.Length)], HitWordColor, popSide, now);
+            }
+            else if (swing.BrokenJunk)
+            {
+                fx.Crack(towerPos, frame, swing.Dir, mine);
+                Emit(e, BrickWallFxKind.Crack);
+                if (mine) MyPop("쩍!", CrackWordColor, popSide, now);
             }
         }
 
-        private void StepPieces(float dt)
+        private void OnFinish(Tower tower, BrickPlayer p, int n, float now)
         {
-            for (int i = pieces.Count - 1; i >= 0; i--)
-            {
-                var q = pieces[i];
-                if (q.Delay > 0f) { q.Delay -= dt; continue; }
-                q.Age += dt;
-                q.Velocity.y -= Gravity * 0.67f * dt;
-                q.T.position += q.Velocity * dt;
-                if (q.Age > q.Life)
-                {
-                    shards.Release(q.T);
-                    pieces.RemoveAt(i);
-                }
-            }
+            bool mine = p.EntityId == state.MyEntityId;
+            var t = tower.Root.transform;
+            fx.Confetti(t.position, t.rotation, mine);
+            decor?.Cheer(mine ? 1f : 0.4f);
+            Emit(new BrickWallFxEvent { EntityId = p.EntityId, Mine = mine, Dir = -1, Position = t.position + Vector3.up * BrickWallLayout.PedestalH }, BrickWallFxKind.Finish);
+            var cam = Camera;
+            if (!mine || cam == null) return;
+            //  다 허물어 얼굴판이 없어진 자리에 도장을 찍는다(시안: 얼굴판 가운데에서 위로 40).
+            var face = cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(p.Seat, n));
+            if (face.z <= 0f) return;
+            var size = BrickWallPopLayout.PanelSize(cam.aspect);
+            pops.Show("완주!", StampColor, new Vector2(face.x, face.y + 40f * 1080f / 585f / size.y), face.z, BrickWallPopLayout.StampFont, 0.12f, now,
+                duration: 2.2f, rise: 0f, stamp: true);
         }
+
+        /// <summary>내 소리 글자: 탑 옆 위쪽 빈자리(망치가 친 쪽).</summary>
+        private void MyPop(string text, Color color, int side, float now)
+        {
+            var cam = Camera;
+            if (cam == null || state.Me == null || state.Match == null) return;
+            var face = cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(state.Me.Seat, state.Match.Players.Count));
+            if (face.z <= 0f) return;
+            var center = BrickWallPopLayout.MyPopCenter(face, side);
+            float tilt = side * (0.1f + (Noise() + 1f) * 0.06f);
+            pops.Show(text, color, center, face.z, BrickWallPopLayout.MyFont, tilt, now);
+        }
+
+        /// <summary>남의 팅!: 그 탑 망치 자리 위에 작게. 내 얼굴판·판 넷에 걸리면 그리지 않는다.</summary>
+        private void OtherMissPop(Tower tower, int dir, int n, float now)
+        {
+            var cam = Camera;
+            if (cam == null) return;
+            var world = tower.Root.transform.TransformPoint(BrickWallHammerPose.HitPoint(dir) + Vector3.up * 0.3f);
+            var v = cam.WorldToViewportPoint(world);
+            if (v.z <= 0f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f) return;
+            var rect = BrickWallPopLayout.Bounds(v, "팅!", BrickWallPopLayout.OtherFont, cam.aspect, peak: 1.2f, tilt: 0f, rise: 0f);
+            int mySeat = state.Me != null ? state.Me.Seat : -1;
+            if (BrickWallPopLayout.Blocked(rect, cam, mySeat, n)) return;
+            pops.Show("팅!", MissWordColor, v, v.z, BrickWallPopLayout.OtherFont, 0f, now, duration: 0.29f, delay: 0.06f, rise: 0f);
+        }
+
+        private void Emit(BrickWallFxEvent e, BrickWallFxKind kind)
+        {
+            e.Kind = kind;
+            Fx?.Invoke(e);
+        }
+
+        private int NoiseIndex(int count) => Mathf.Clamp((int)((Noise() + 1f) * 0.5f * count), 0, count - 1);
 
         private Slot Take(Transform parent)
         {
@@ -337,10 +366,12 @@ namespace LOP
         public void Dispose()
         {
             if (driver != null) BrickWallLook.Kill(driver.gameObject);
+            pops?.Dispose();
+            fx?.Dispose();
             if (worldRoot != null) BrickWallLook.Kill(worldRoot);
             foreach (UnityEngine.Object o in new UnityEngine.Object[]
                      {
-                         baseMat, columnMat, topMat, tintMat, stoneMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat, debrisMat,
+                         baseMat, columnMat, topMat, tintMat, stoneMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat,
                          stoneTex, crateTex, stonePlateTex, cratePlateTex, crackedPlateTex, brickMesh, plateMesh, ringMesh,
                      })
             {

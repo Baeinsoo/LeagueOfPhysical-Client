@@ -15,7 +15,7 @@ namespace LOP
         public static readonly Vector3 PedestalSize = new Vector3(1.35f, PedestalH, 0.75f);
         public const float Gap = 0.02f;
         public const int MaxVisible = 5;
-        public const float DropSeconds = 0.12f;
+        public const float DropSeconds = 0.11f;
         /// <summary>앞면 판(얇은 상자)의 가운데 z와 두께. 벽돌 몸 앞면에서 살짝 띄운다.</summary>
         public const float FrontZ = BrickD * 0.5f + 0.002f, FrontThickness = 0.01f;
         /// <summary>앞면 글자 패널의 z. 앞면 판 겉면보다 앞이어야 판에 가려지지 않는다.</summary>
@@ -33,11 +33,11 @@ namespace LOP
         public static float TowerTopY(int visible)
             => visible <= 0 ? PedestalH : PedestalH + visible * BrickH + (visible - 1) * Gap;
 
-        /// <summary>벽돌 하나 깨진 뒤 탑이 한 칸 위에서 내려앉는 높이 차. 방금 깨졌으면 한 칸, 0.12초 뒤 0.</summary>
+        /// <summary>벽돌 하나 깨진 뒤 탑이 한 칸 위에서 내려앉는 높이 차. 방금 깨졌으면 한 칸, 떨어지듯 빨라져 0.11초 뒤 0.</summary>
         public static float DropOffset(float secondsSince)
         {
             float k = Mathf.Clamp01(secondsSince / DropSeconds);
-            return (BrickH + Gap) * (1f - k * (2f - k));
+            return (BrickH + Gap) * (1f - k * k);
         }
 
         public static Vector3 RadialOf(int seat, int n) => BrickWallSeats.TowerPos(seat, n).normalized;
@@ -54,14 +54,33 @@ namespace LOP
             => BrickWallSeats.TowerPos(seat, n) + Vector3.up * TowerTopY(VisibleCount(remaining));
     }
 
-    /// <summary>망치 자세(탑 틀 기준). 몸 쪽(+z)에서 탑을 향해 휘두른다.</summary>
+    /// <summary>
+    /// 망치 자세(탑 틀 기준, 시안 v5). 몸 쪽(+z)에서 벽돌 <b>옆면</b>을 친다 — 위쪽 답은 아래 옆을 올려 치고, 아래쪽 답은 위 옆을 내려 친다.
+    /// 살짝 당겼다(0.012초) → 늘어나며 휘두르고(0.04초에 닿음) → 납작해지며 친다. 닿은 순간 망치 그림만 35 ms 멈춘다(히트스톱).
+    /// 머리 긴 축은 늘 세로 쪽으로 세워 얼굴판 위로 뻗지 않게 한다.
+    /// </summary>
     public static class BrickWallHammerPose
     {
         public const float HandleLength = 0.95f;
         public const float HandHeight = 1.1f;
         /// <summary>손잡이 뿌리(손)가 몸에서 탑 쪽으로 이만큼 나와 있다.</summary>
         public const float HandForward = 0.225f;
-        public const float SwingHitSeconds = 0.07f;
+        /// <summary>휘둘러 닿기까지(초), 닿은 뒤 망치 그림만 멈추는 시간(초).</summary>
+        public const float HitSeconds = 0.04f, HitStopSeconds = 0.035f;
+        private const float PullSeconds = 0.012f;
+        /// <summary>벽돌 옆면에서 망치 머리 가운데까지(m).</summary>
+        public const float SideGap = 0.33f;
+        /// <summary>망치 머리(통+뚜껑)를 감싸는 크기 — 긴 축 반 길이, 굵기 반지름.</summary>
+        public const float HeadHalfLength = 0.255f, HeadRadius = 0.165f;
+        public static readonly Vector3 StretchScale = new Vector3(0.92f, 1.12f, 0.92f);
+        public static readonly Vector3 SquashScale = new Vector3(1.16f, 0.9f, 1.16f);
+        /// <summary>힘껏 칠 때 손을 이만큼 들고, 탑 쪽으로 이만큼 다가선다.</summary>
+        private const float RaiseAtHit = 0.35f, StepAtHit = 0.2f;
+
+        //  시안 방향(three.js +x = 화면 오른쪽)을 탑 틀로 옮겼다 — 화면 오른쪽은 틀 -x.
+        public static readonly Vector3 IdleDirection = new Vector3(-0.12f, -0.62f, 0.32f).normalized;
+        /// <summary>틀렸을 때 튕겨 자기 정수리로 가는 방향.</summary>
+        public static readonly Vector3 BonkDirection = new Vector3(-0.05f, 0.5f, 0.86f).normalized;
 
         /// <summary>쓸기 방향 → 화면 오른쪽으로 쓸면 +1, 왼쪽이면 -1. (0=↖ 1=↙ 2=↗ 3=↘)</summary>
         public static int Side(int dir) => dir >= 2 ? 1 : -1;
@@ -69,56 +88,182 @@ namespace LOP
         /// <summary>위쪽 답(↖↗)이면 true.</summary>
         public static bool IsUp(int dir) => dir % 2 == 0;
 
+        /// <summary>
+        /// 당기는 방향: 칠 옆면 쪽 아래로 뺀다. 시안은 몸 뒤로 당겨 머리 위로 넘기지만, 이 카메라에선 그 호가 얼굴판 앞을 지나서
+        /// 옆에서 올려(내려) 치는 호로 바꿨다 — 머리가 처음부터 끝까지 옆면 바깥에 머문다.
+        /// </summary>
+        public static Vector3 BackDirection(int dir) => new Vector3(Mathf.Sign(HitPoint(dir).x) * 0.2f, -0.9f, 0.35f).normalized;
+
+        /// <summary>친 뒤 빠지는 방향: 옆면 바로 아래로 떨군다(얼굴판 아래 모서리도, 바깥 판도 스치지 않게).</summary>
+        public static Vector3 DropDirection(int dir) => new Vector3(Mathf.Sign(HitPoint(dir).x) * 0.2f, -0.98f, 0f).normalized;
+
         /// <summary>손(손잡이 뿌리) 자리 — 몸 위치(탑 틀 좌표)에서 손 높이, 탑 쪽으로 조금.</summary>
         public static Vector3 Pivot(Vector3 bodyInFrame) => new Vector3(bodyInFrame.x, HandHeight, bodyInFrame.z - HandForward);
 
-        public static Vector3 DefaultPivot => Pivot(new Vector3(0f, 0f, BrickWallSeats.BodyOffset));
+        public static Vector3 DefaultBody => new Vector3(0f, 0f, BrickWallSeats.BodyOffset);
+        public static Vector3 DefaultPivot => Pivot(DefaultBody);
 
-        /// <summary>맞힐 자리: 답이 위쪽이면 벽돌 반대편 아래 모서리, 아래쪽이면 반대편 위 모서리(탑 틀).</summary>
+        /// <summary>망치 머리 가운데가 닿을 자리: 쓴 쪽 반대편 벽돌 옆면 바깥(탑 틀).</summary>
         public static Vector3 HitPoint(int dir)
         {
-            float x = BrickWallLayout.LateralX(-Side(dir) * BrickWallLayout.BrickW * 0.42f);
-            float y = BrickWallLayout.PedestalH + (IsUp(dir) ? 0.09f : BrickWallLayout.BrickH - 0.05f);
-            return new Vector3(x, y, BrickWallLayout.BrickD * 0.5f + 0.05f);
+            float x = BrickWallLayout.LateralX(-Side(dir) * (BrickWallLayout.BrickW * 0.5f + SideGap));
+            float y = BrickWallLayout.PedestalH + (IsUp(dir) ? 0.11f : BrickWallLayout.BrickH - 0.1f);
+            return new Vector3(x, y, 0.14f);
         }
 
-        public static Vector3 HitDirection(int dir, Vector3 pivot) => (HitPoint(dir) - pivot).normalized;
+        /// <summary>망치 그림의 시간: 닿은 순간(0.04초)에서 35 ms 멈췄다가 이어 간다. 입력·시뮬은 이 값을 모른다.</summary>
+        public static float VisualTime(float since)
+            => since < HitSeconds ? since : since < HitSeconds + HitStopSeconds ? HitSeconds : since - HitStopSeconds;
 
-        public static Vector3 WindDirection(int dir)
-            => new Vector3(BrickWallLayout.LateralX(-Side(dir)), IsUp(dir) ? -0.55f : 1.4f, IsUp(dir) ? 0.2f : 0.9f).normalized;
-
-        /// <summary>틀렸을 때 튕겨 자기 정수리로 가는 방향.</summary>
-        public static Vector3 BonkDirection(int dir) => new Vector3(BrickWallLayout.LateralX(-Side(dir) * 0.15f), 0.55f, 1f).normalized;
+        /// <summary>치는 쪽으로 몸·손을 기울이는 몫(0~1).</summary>
+        public static float Lean(bool swung, bool ok, float vt)
+        {
+            if (!swung) return 0f;
+            if (vt < HitSeconds) return vt / HitSeconds;
+            if (vt < 0.07f) return 1f;
+            return Mathf.Max(0f, 1f - (vt - 0.07f) / (ok ? 0.2f : 0.13f));
+        }
 
         /// <summary>
-        /// 망치 방향(손잡이 위쪽 축을 어디로 돌리나). 휘두른 적 없으면 들어 올림과 맞힐 자리 사이 대기 자세.
-        /// 들어 올림 → 0.07초 맞힐 자리, 맞았으면 0.3초 뒤 반쯤 복귀, 틀렸으면 0.09~0.23초에 정수리로 튕김.
+        /// 힘껏 기울였을 때 손 자리: 손을 들고 한 걸음 다가서, 맞는 순간 길이(납작해진 망치)로 머리가 옆면 자리에 꼭 닿을 만큼 옆으로.
         /// </summary>
-        public static Quaternion Rotation(int dir, bool ok, bool swung, float since, Vector3 pivot)
+        public static Vector3 ReachPivot(int dir, Vector3 bodyInFrame)
         {
-            var wind = Quaternion.FromToRotation(Vector3.up, WindDirection(dir));
-            var hit = Quaternion.FromToRotation(Vector3.up, HitDirection(dir, pivot));
-            if (!swung) return Quaternion.Slerp(wind, hit, 0.35f);
-            float e = Mathf.Clamp01((since - 0.02f) / SwingHitSeconds);
-            var q = Quaternion.Slerp(wind, hit, e * e);
-            if (!ok && since > 0.09f)
-            {
-                var bonk = Quaternion.FromToRotation(Vector3.up, BonkDirection(dir));
-                return Quaternion.Slerp(hit, bonk, Mathf.Clamp01((since - 0.09f) / 0.14f));
-            }
-            if (ok && since > 0.3f)
-            {
-                return Quaternion.Slerp(hit, wind, Mathf.Clamp01((since - 0.3f) / 0.25f) * 0.6f);
-            }
-            return q;
+            var start = Pivot(bodyInFrame);
+            var hit = HitPoint(dir);
+            float y = start.y + RaiseAtHit, z = start.z - StepAtHit;
+            float reach = HandleLength * SquashScale.y;
+            float r = reach * reach - (hit.y - y) * (hit.y - y) - (hit.z - z) * (hit.z - z);
+            float x = hit.x - Mathf.Sign(hit.x) * Mathf.Sqrt(Mathf.Max(0f, r));
+            return new Vector3(x, y, z);
         }
 
-        /// <summary>몸을 휘두르는 쪽으로 비트는 몫(0~1~0).</summary>
-        public static float Twist(float since)
-            => since < 0.35f ? Mathf.Sin(Mathf.Min(1f, since / 0.1f) * Mathf.PI * 0.5f) * (1f - Mathf.Max(0f, since - 0.1f) / 0.25f) : 0f;
+        public struct Pose
+        {
+            public Vector3 Pivot;
+            public Quaternion Rotation;
+            public Vector3 Scale;
+            public float Lean;
+
+            public Vector3 HeadCenter => Pivot + Rotation * new Vector3(0f, HandleLength * Scale.y, 0f);
+            /// <summary>머리 긴 축(망치 머리의 x축).</summary>
+            public Vector3 HeadAxis => Rotation * Vector3.right;
+        }
+
+        public struct SwingState
+        {
+            public int Dir;
+            public bool Ok, Swung, Stunned, Done;
+            /// <summary>휘두른 뒤(초, 실제 시간 — 히트스톱은 여기서 넣는다).</summary>
+            public float Since;
+            /// <summary>기절이 풀린 뒤(초). 기절 중이거나 모르면 큰 값.</summary>
+            public float SinceStunEnd;
+            /// <summary>흔들기용 시계(초).</summary>
+            public float Now;
+            public Vector3 Body;
+        }
+
+        public static Pose Solve(SwingState a)
+        {
+            float vt = VisualTime(a.Since);
+            float lean = a.Done ? 0f : Lean(a.Swung, a.Ok, vt);
+            var start = Pivot(a.Body);
+            var reach = ReachPivot(a.Dir, a.Body);
+            //  손이 옆으로 가는 건 늦게(제곱) — 휘두르는 호가 바깥 판 쪽으로 부풀지 않게.
+            var pivot = Vector3.Lerp(start, reach, lean);
+            pivot.x = Mathf.Lerp(start.x, reach.x, lean * lean);
+            var idle = Quaternion.FromToRotation(Vector3.up, IdleDirection);
+            var back = Quaternion.FromToRotation(Vector3.up, BackDirection(a.Dir));
+            var bonk = Quaternion.FromToRotation(Vector3.up, BonkDirection);
+            var drop = Quaternion.FromToRotation(Vector3.up, DropDirection(a.Dir));
+            var hit = Quaternion.FromToRotation(Vector3.up, (HitPoint(a.Dir) - pivot).normalized);
+            var scale = Vector3.one;
+            Quaternion q;
+            if (a.Done)
+            {
+                q = Quaternion.FromToRotation(Vector3.up, new Vector3(-Mathf.Sin(a.Now * 6f) * 0.35f, 1f, 0.25f).normalized);
+            }
+            else if (!a.Swung) q = idle;
+            else if (vt < PullSeconds) q = Quaternion.Slerp(idle, back, vt / PullSeconds);
+            else if (vt < HitSeconds)
+            {
+                float e = (vt - PullSeconds) / (HitSeconds - PullSeconds);
+                q = Quaternion.Slerp(back, hit, e * e);
+                //  휘두르기 시작에 길게 늘었다가 닿을 때 납작으로 — 끝에서 늘어난 채 옆으로 튀어나가 판에 닿지 않게.
+                scale = Vector3.Lerp(StretchScale, SquashScale, e * e);
+            }
+            else if (a.Ok)
+            {
+                if (vt < 0.07f) q = hit;
+                else
+                {
+                    //  옆면 아래로 떨궜다가 돌아온다 — 곧장 돌아오면 얼굴판 아래 모서리를 스친다.
+                    float e = Mathf.Min(1f, (vt - 0.07f) / 0.2f);
+                    e = 1f - (1f - e) * (1f - e);
+                    q = e < 0.5f ? Quaternion.Slerp(hit, drop, e * 2f) : Quaternion.Slerp(drop, idle, (e - 0.5f) * 2f);
+                }
+                if (vt < HitSeconds + 0.06f) scale = SquashScale;
+            }
+            else if (vt < 0.07f)
+            {
+                q = hit;
+                scale = SquashScale;
+            }
+            else if (a.Stunned)
+            {
+                //  튕겨서 아래로 돌아 나온 뒤 자기 머리로 — 얼굴판 앞을 가로지르지 않게.
+                if (vt < 0.13f) q = Quaternion.Slerp(hit, drop, (vt - 0.07f) / 0.06f);
+                else
+                {
+                    float b = Mathf.Min(1f, (vt - 0.13f) / 0.11f);
+                    q = Quaternion.Slerp(drop, bonk, 1f - (1f - b) * (1f - b));
+                }
+            }
+            else q = Quaternion.Slerp(bonk, idle, Mathf.Clamp01(a.SinceStunEnd / 0.15f));
+
+            if (a.Swung && !a.Done)
+            {
+                //  머리가 칠 자리보다 더 바깥으로 돌아 나가지 않게 옆면 자리 줄에 붙잡는다(바깥에 판 넷이 있다).
+                //  손잡이는 그 머리를 향하고 길이는 늘거나 준다 — 늘어남·납작이 여기서 자연스럽게 나온다.
+                float limit = Mathf.Abs(HitPoint(a.Dir).x);
+                var head = pivot + q * Vector3.up * (HandleLength * scale.y);
+                if (Mathf.Abs(head.x) > limit)
+                {
+                    head.x = Mathf.Sign(head.x) * limit;
+                    var arm = head - pivot;
+                    q = Quaternion.FromToRotation(Vector3.up, arm.normalized);
+                    scale.y = arm.magnitude / HandleLength;
+                }
+            }
+            return new Pose { Pivot = pivot, Rotation = HeadUpright(q), Scale = scale, Lean = lean };
+        }
+
+        /// <summary>
+        /// 망치를 손잡이 축으로 돌려 머리 긴 축을 세운다: 탑 틀 좌우(x) 성분이 없는, 위를 향한 쪽으로.
+        /// 그래서 옆면을 칠 때 머리가 얼굴판 쪽으로 눕지 않는다. 손잡이가 좌우로 거의 누우면 그냥 위쪽으로 세운다.
+        /// </summary>
+        public static Quaternion HeadUpright(Quaternion q)
+        {
+            var d = q * Vector3.up;
+            var u = Vector3.Cross(d, Vector3.right);
+            if (u.sqrMagnitude < 0.04f) u = Vector3.up - d * d.y;
+            if (u.sqrMagnitude <= 1e-4f) return q;
+            u.Normalize();
+            if (u.y < 0f) u = -u;
+            var x = q * Vector3.right;
+            float angle = Mathf.Atan2(Vector3.Dot(d, Vector3.Cross(x, u)), Vector3.Dot(x, u)) * Mathf.Rad2Deg;
+            return Quaternion.AngleAxis(angle, d) * q;
+        }
+
+        /// <summary>몸을 휘두르는 쪽으로 비트는 몫(0~1~0). 그림 시간(<see cref="VisualTime"/>)으로 잰다.</summary>
+        public static float Twist(float vt)
+            => vt < 0.4f ? Mathf.Sin(Mathf.Min(1f, vt / HitSeconds) * Mathf.PI * 0.5f) * Mathf.Max(0f, 1f - Mathf.Max(0f, vt - HitSeconds) / 0.3f) : 0f;
 
         /// <summary>휘두를 때 몸이 살짝 뛰는 높이(m).</summary>
-        public static float Bob(float since) => Mathf.Max(0f, Mathf.Sin(Mathf.Min(1f, since / 0.12f) * Mathf.PI)) * 0.04f;
+        public static float Bob(float since) => since < 0.15f ? Mathf.Sin(Mathf.Min(1f, since / 0.15f) * Mathf.PI) * 0.04f : 0f;
+
+        /// <summary>완주 뒤 몸이 뛰는 높이(m): 2.5초 동안 크게, 그 뒤 작게 계속.</summary>
+        public static float FinishJump(float sinceDone) => Mathf.Abs(Mathf.Sin(sinceDone * 6.5f)) * (sinceDone < 2.5f ? 0.275f : 0.09f);
     }
 
     /// <summary>내 자리 뒤 위에서 원 가운데 쪽 아래를 보는 카메라 자리.</summary>
@@ -209,51 +354,6 @@ namespace LOP
                 var p = all[i];
                 into.Add(p.EntityId == me && state.Me != null ? state.Me : p);
             }
-        }
-    }
-}
-
-namespace LOP
-{
-    /// <summary>깨진 벽돌 조각 상자 풀. 상자·재질은 하나를 같이 쓰고 색만 몸마다 바꾼다.</summary>
-    public sealed class BrickWallShardPool
-    {
-        private readonly Transform parent;
-        private readonly Material material;
-        private readonly Stack<Transform> free = new Stack<Transform>();
-        private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
-
-        public BrickWallShardPool(Transform parent, Material material)
-        {
-            this.parent = parent;
-            this.material = material;
-        }
-
-        public int Made { get; private set; }
-        public int Free => free.Count;
-
-        public Transform Take(Vector3 at, Color color)
-        {
-            Transform t;
-            if (free.Count > 0)
-            {
-                t = free.Pop();
-                t.gameObject.SetActive(true);
-            }
-            else
-            {
-                t = CardRushDraw.Box("Debris", parent, Vector3.zero, Vector3.one * 0.08f, material).transform;
-                Made++;
-            }
-            t.position = at;
-            CardRushDraw.Tint(t.GetComponent<Renderer>(), block, color, 1f);
-            return t;
-        }
-
-        public void Release(Transform t)
-        {
-            t.gameObject.SetActive(false);
-            free.Push(t);
         }
     }
 }

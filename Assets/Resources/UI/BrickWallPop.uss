@@ -1,0 +1,23 @@
+/* 패널 400 x 140 px(1 m = 100 px). 글자 크기는 코드가 물체 크기로 맞춘다 — 여기 50px가 기준. */
+.bpop {
+    width: 400px; height: 140px;
+    padding: 0; margin: 0;
+    flex-shrink: 0;
+    justify-content: center; align-items: center;
+}
+.bpop-text {
+    font-size: 50px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 5px;
+    -unity-text-outline-color: rgb(13, 11, 22);
+    padding: 0; margin: 0;
+    white-space: nowrap;
+}
+/* 완주 도장: 빨간 둥근 테, 옅은 빨강 바탕, 글자 외곽선 없음. */
+.bpop.stamp .bpop-text {
+    padding: 4px 34px;
+    border-width: 5px; border-color: rgb(255, 77, 109); border-radius: 14px;
+    background-color: rgba(255, 77, 109, 0.12);
+    -unity-text-outline-width: 0;
+}

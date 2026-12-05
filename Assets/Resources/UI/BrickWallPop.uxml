@@ -1,0 +1,7 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="BrickWallPop.uss" />
+    <!-- 벽 허물기 소리 글자 한 장(월드 공간 패널). 도장이면 빨간 테두리 상자. -->
+    <ui:VisualElement name="pop" class="bpop">
+        <ui:Label name="pop-text" class="bpop-text" text="" />
+    </ui:VisualElement>
+</ui:UXML>

@@ -31,12 +31,17 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 내려앉기는_한_칸에서_시작해_0_12초에_0()
+        public void 내려앉기는_한_칸에서_시작해_떨어지듯_빨라져_0_11초에_0()
         {
+            Assert.AreEqual(0.11f, BrickWallLayout.DropSeconds, 1e-6f);
             Assert.AreEqual(BrickWallLayout.BrickH + BrickWallLayout.Gap, BrickWallLayout.DropOffset(0f), 1e-5f);
             Assert.Less(BrickWallLayout.DropOffset(0.06f), BrickWallLayout.DropOffset(0.02f));
             Assert.Greater(BrickWallLayout.DropOffset(0.06f), 0f);
-            Assert.AreEqual(0f, BrickWallLayout.DropOffset(0.12f), 1e-5f);
+            float early = BrickWallLayout.DropOffset(0f) - BrickWallLayout.DropOffset(0.03f);
+            float late = BrickWallLayout.DropOffset(0.06f) - BrickWallLayout.DropOffset(0.09f);
+            Assert.Greater(late, early, "떨어지듯 갈수록 빨라진다");
+            Assert.Greater(BrickWallLayout.DropOffset(0.105f), 0f);
+            Assert.AreEqual(0f, BrickWallLayout.DropOffset(0.11f), 1e-5f);
             Assert.AreEqual(0f, BrickWallLayout.DropOffset(5f), 1e-5f);
         }
 
@@ -44,41 +49,104 @@ namespace LOP.Tests
         [TestCase(1, -1, false)]
         [TestCase(2, 1, true)]
         [TestCase(3, 1, false)]
-        public void 맞힐_자리는_쓴_쪽_반대편_모서리(int dir, int screenSide, bool lowerCorner)
+        public void 맞힐_자리는_쓴_쪽_반대편_옆면_바깥(int dir, int screenSide, bool lowerHalf)
         {
             var hit = BrickWallHammerPose.HitPoint(dir);
             float centerY = BrickWallLayout.BrickCenterY(0);
-            //  오른쪽으로 쓸면(+1) 화면 왼쪽 가장자리를 친다. 화면 오른쪽은 틀 -x.
-            Assert.AreEqual(screenSide == 1 ? 1 : -1, Mathf.Sign(hit.x), "쓴 쪽의 반대편 모서리");
-            Assert.LessOrEqual(Mathf.Abs(hit.x), BrickWallLayout.BrickW * 0.5f, "벽돌 폭 안");
-            Assert.AreEqual(lowerCorner, hit.y < centerY, "위쪽 답은 아래 모서리, 아래쪽 답은 위 모서리");
+            //  오른쪽으로 쓸면(+1) 화면 왼쪽 옆면을 친다. 화면 오른쪽은 틀 -x.
+            Assert.AreEqual(screenSide == 1 ? 1 : -1, Mathf.Sign(hit.x), "쓴 쪽의 반대편");
+            Assert.Greater(Mathf.Abs(hit.x) - BrickWallHammerPose.HeadRadius, BrickWallLayout.BrickW * 0.5f, "머리가 옆면 바깥 — 얼굴판 위에 안 걸친다");
+            Assert.AreEqual(lowerHalf, hit.y < centerY, "위쪽 답은 아래 옆, 아래쪽 답은 위 옆");
             Assert.GreaterOrEqual(hit.y, BrickWallLayout.PedestalH);
             Assert.LessOrEqual(hit.y, BrickWallLayout.PedestalH + BrickWallLayout.BrickH);
+            Assert.Less(hit.z, BrickWallLayout.BrickD * 0.5f, "옆면 깊이 안쪽");
         }
 
+        private static BrickWallHammerPose.Pose Swing(int dir, bool ok, float since, bool stunned = false, float sinceStunEnd = 100f)
+            => BrickWallHammerPose.Solve(new BrickWallHammerPose.SwingState
+            {
+                Dir = dir, Ok = ok, Swung = true, Stunned = stunned, SinceStunEnd = sinceStunEnd, Since = since, Now = 1f,
+                Body = BrickWallHammerPose.DefaultBody,
+            });
+
         [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)]
-        public void 맞는_순간_망치_끝이_맞힐_자리를_향한다(int dir)
+        public void 맞는_순간_망치_머리가_옆면_자리에_닿고_긴_축이_세로로_선다(int dir)
         {
-            var pivot = BrickWallHammerPose.DefaultPivot;
-            var q = BrickWallHammerPose.Rotation(dir, true, true, 0.1f, pivot);
-            var toHit = (BrickWallHammerPose.HitPoint(dir) - pivot).normalized;
-            Assert.Greater(Vector3.Dot(q * Vector3.up, toHit), 0.999f);
-            //  손잡이 끝(머리)이 맞힐 자리에서 머리 크기 안쪽으로 닿는다
-            var head = pivot + q * Vector3.up * BrickWallHammerPose.HandleLength;
-            Assert.Less(Vector3.Distance(head, BrickWallHammerPose.HitPoint(dir)), 0.35f);
+            var pose = Swing(dir, true, 0.05f);
+            Assert.AreEqual(BrickWallHammerPose.SquashScale, pose.Scale, "치는 순간 납작");
+            Assert.AreEqual(1f, pose.Lean, 1e-5f, "몸을 그쪽으로 끝까지 기울였다");
+            Assert.Less(Vector3.Distance(pose.HeadCenter, BrickWallHammerPose.HitPoint(dir)), 0.02f, "머리 가운데가 옆면 자리에 닿는다");
+            Assert.Greater(pose.HeadAxis.y, 0.5f, "머리 긴 축이 세로 쪽");
+            Assert.Less(Mathf.Abs(pose.HeadAxis.x), 1e-3f, "머리가 얼굴판 쪽(좌우)으로 눕지 않는다");
+            Assert.Less(Mathf.Abs(Vector3.Dot(pose.HeadAxis, pose.Rotation * Vector3.up)), 1e-4f, "머리는 손잡이에 수직");
+            var stretch = Swing(dir, true, 0.015f);
+            Assert.Greater(stretch.Scale.y, 1.1f, "휘두르기 시작에 길게 늘어난다");
+            var idle = BrickWallHammerPose.Solve(new BrickWallHammerPose.SwingState { Dir = dir, Body = BrickWallHammerPose.DefaultBody });
+            Assert.AreEqual(Vector3.one, idle.Scale);
+            Assert.Greater(Vector3.Distance(idle.HeadCenter, BrickWallHammerPose.HitPoint(dir)), 0.5f, "휘두르기 전엔 벽돌 옆에 있지 않다");
         }
 
         [Test]
-        public void 틀리면_튕겨_정수리_쪽_맞으면_들어_올림_쪽으로_돌아온다()
+        public void 히트스톱은_망치_그림만_35ms_멈춘다()
         {
-            var pivot = BrickWallHammerPose.DefaultPivot;
-            var miss = BrickWallHammerPose.Rotation(2, false, true, 0.3f, pivot) * Vector3.up;
-            Assert.Greater(Vector3.Dot(miss, BrickWallHammerPose.BonkDirection(2)), 0.999f);
-            var back = BrickWallHammerPose.Rotation(2, true, true, 1f, pivot) * Vector3.up;
-            Assert.Greater(Vector3.Dot(back, BrickWallHammerPose.WindDirection(2)), Vector3.Dot(back, BrickWallHammerPose.HitDirection(2, pivot)),
-                "맞은 뒤엔 맞힐 자리보다 들어 올림에 가깝다");
-            var idle = BrickWallHammerPose.Rotation(2, true, false, 0f, pivot) * Vector3.up;
-            Assert.Less(Vector3.Dot(idle, BrickWallHammerPose.HitDirection(2, pivot)), 0.999f, "휘두르기 전엔 맞힐 자리를 겨누지 않는다");
+            Assert.AreEqual(0.02f, BrickWallHammerPose.VisualTime(0.02f), 1e-6f);
+            Assert.AreEqual(0.04f, BrickWallHammerPose.VisualTime(0.04f), 1e-6f);
+            Assert.AreEqual(0.04f, BrickWallHammerPose.VisualTime(0.06f), 1e-6f);
+            Assert.AreEqual(0.04f, BrickWallHammerPose.VisualTime(0.074f), 1e-6f);
+            Assert.AreEqual(0.165f, BrickWallHammerPose.VisualTime(0.2f), 1e-5f);
+            //  맞힌 자세는 원래 0.07초까지 머문다 — 멈춤이 있어야 0.1초까지 그대로다.
+            var a = Swing(2, true, 0.075f).Rotation;
+            var b = Swing(2, true, 0.1f).Rotation;
+            Assert.Greater(Mathf.Abs(Quaternion.Dot(a, b)), 0.99999f, "멈춘 동안 망치가 그대로");
+            Assert.Less(Mathf.Abs(Quaternion.Dot(a, Swing(2, true, 0.3f).Rotation)), 0.999f, "멈춤이 끝나면 다시 돈다");
+        }
+
+        [Test]
+        public void 히트스톱은_입력과_시뮬을_막지_않는다()
+        {
+            var state = StateWith(2, 0);
+            var view = new BrickWallHammerView(state, null, null, new ActorRegistry());
+            int changed = 0;
+            state.Changed += () => changed++;
+            float scale = Time.timeScale;
+            try
+            {
+                view.Start();
+                view.Refresh(10f);
+                var me = state.Me;
+                Assert.AreEqual(BrickSwipeResult.Hit, BrickMatch.ApplySwipe(me, me.Current.Answer, 5));
+                view.Refresh(10f);   //  휘두르기 시작
+                int idx = me.Idx;
+                long last = me.LastTick;
+                view.Refresh(10.075f);   //  맞힌 자세(원래 0.07초까지) + 멈춤 35 ms
+                var frozen = view.HammerOf("me").rotation;
+                view.Refresh(10.1f);
+                Assert.Greater(Mathf.Abs(Quaternion.Dot(frozen, view.HammerOf("me").rotation)), 0.99999f, "양성: 그림은 멈춰 있다");
+                view.Refresh(10.3f);
+                Assert.Less(Mathf.Abs(Quaternion.Dot(frozen, view.HammerOf("me").rotation)), 0.999f, "양성: 멈춤 뒤엔 움직인다");
+                Assert.AreEqual(scale, Time.timeScale, "게임 시간은 그대로");
+                Assert.AreEqual(0, changed, "상태를 건드리지 않는다");
+                Assert.AreEqual(idx, me.Idx);
+                Assert.AreEqual(last, me.LastTick);
+                Assert.AreEqual(BrickSwipeResult.Hit, BrickMatch.ApplySwipe(me, me.Current.Answer, 6), "다음 쓸기가 바로 들어간다");
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
+        [Test]
+        public void 틀리면_아래로_돌아_나와_정수리로_가고_기절이_풀리면_돌아온다()
+        {
+            var bonk = Swing(2, false, 0.4f, stunned: true);
+            Assert.Greater(Vector3.Dot(bonk.Rotation * Vector3.up, BrickWallHammerPose.BonkDirection), 0.999f);
+            var mid = Swing(2, false, 0.15f, stunned: true);
+            Assert.Less(mid.HeadCenter.y, Swing(2, false, 0.06f, stunned: true).HeadCenter.y, "치고 나서 아래로 빠진다");
+            var back = Swing(2, false, 2f, stunned: false, sinceStunEnd: 1f);
+            Assert.Greater(Vector3.Dot(back.Rotation * Vector3.up, BrickWallHammerPose.IdleDirection), 0.999f);
+            var okBack = Swing(2, true, 1f);
+            Assert.Greater(Vector3.Dot(okBack.Rotation * Vector3.up, BrickWallHammerPose.IdleDirection), 0.999f, "맞힌 뒤엔 대기 자세로");
         }
 
         [TestCase(0, 4)]
@@ -185,35 +253,6 @@ namespace LOP.Tests
             p.LastOk = true;   // 칸이 안 줄었다 = 방해 벽돌 첫 방
             Assert.IsTrue(tracker.Detect(p, out var junkHit));
             Assert.IsFalse(junkHit.Broke);
-        }
-
-        [Test]
-        public void 조각은_두_번_깨져도_처음_만든_상자를_다시_쓴다()
-        {
-            var root = new GameObject("ShardRoot");
-            var mat = CardRushDraw.Opaque("t", Color.white);
-            try
-            {
-                var pool = new BrickWallShardPool(root.transform, mat);
-                var first = new List<Transform>();
-                for (int i = 0; i < 10; i++) first.Add(pool.Take(Vector3.zero, Color.red));
-                Assert.AreEqual(10, pool.Made);
-                foreach (var t in first) pool.Release(t);
-                Assert.AreEqual(10, pool.Free);
-                for (int i = 0; i < 10; i++)
-                {
-                    var t = pool.Take(Vector3.one, Color.blue);
-                    Assert.IsTrue(first.Contains(t), "숨겨 둔 것을 다시 쓴다");
-                    Assert.IsTrue(t.gameObject.activeSelf);
-                }
-                Assert.AreEqual(10, pool.Made, "새로 만들지 않는다");
-                Assert.AreEqual(0, pool.Free);
-            }
-            finally
-            {
-                Object.DestroyImmediate(root);
-                Object.DestroyImmediate(mat);
-            }
         }
 
         private sealed class Store : IGameDataStore
@@ -440,6 +479,315 @@ namespace LOP.Tests
             decor.Cheer(1f);
             decor.Dispose();
             Assert.IsTrue(root == null, "뿌리가 지워진다");
+        }
+
+        // ---------------------------------------------------------------- 깨짐·망치·소리 글자·완주(시안 v5)
+
+        private static Camera MyCamera(GameObject go, int seat, int n, float aspect)
+        {
+            var cam = go.AddComponent<Camera>();
+            cam.fieldOfView = BrickWallCameraPose.FieldOfView;
+            cam.aspect = aspect;
+            BrickWallCameraPose.Place(seat, n, 0f, out var pos, out var rot);
+            cam.transform.SetPositionAndRotation(pos, rot);
+            return cam;
+        }
+
+        private static readonly float Phone = 2532f / 1170f, Wide = 16f / 9f;
+
+        /// <summary>틀 좌표 점들이 화면에서 차지하는 네모.</summary>
+        private static Rect ScreenRect(Camera cam, Matrix4x4 frame, IEnumerable<Vector3> local)
+        {
+            var min = new Vector2(float.MaxValue, float.MaxValue);
+            var max = new Vector2(float.MinValue, float.MinValue);
+            foreach (var p in local)
+            {
+                Vector2 v = cam.WorldToViewportPoint(frame.MultiplyPoint3x4(p));
+                min = Vector2.Min(min, v);
+                max = Vector2.Max(max, v);
+            }
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        private static IEnumerable<Vector3> HeadCorners(BrickWallHammerPose.Pose pose)
+        {
+            var axis = pose.HeadAxis * (BrickWallHammerPose.HeadHalfLength * pose.Scale.x);
+            var a = pose.Rotation * Vector3.forward * (BrickWallHammerPose.HeadRadius * pose.Scale.z);
+            var b = pose.Rotation * Vector3.up * (BrickWallHammerPose.HeadRadius * pose.Scale.y);
+            foreach (float i in new[] { -1f, 1f })
+                foreach (float j in new[] { -1f, 1f })
+                    foreach (float k in new[] { -1f, 1f })
+                        yield return pose.HeadCenter + axis * i + a * j + b * k;
+        }
+
+        [TestCase(4, 0, 2532f / 1170f)]
+        [TestCase(4, 0, 16f / 9f)]
+        [TestCase(8, 3, 2532f / 1170f)]
+        [TestCase(8, 6, 16f / 9f)]
+        public void 휘두르는_전_구간에서_망치_머리가_얼굴판과_판_넷을_가리지_않는다(int n, int seat, float aspect)
+        {
+            var go = new GameObject("TestCam");
+            try
+            {
+                var cam = MyCamera(go, seat, n, aspect);
+                var frame = Matrix4x4.TRS(BrickWallSeats.TowerPos(seat, n), BrickWallLayout.FrameRotation(seat, n), Vector3.one);
+                var face = BrickWallPopLayout.FaceRect(cam, seat, n);
+                var panels = new List<Rect>();
+                BrickWallPopLayout.PanelRects(cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(seat, n)), aspect, panels);
+                int samples = 0;
+                float closest = float.MaxValue;
+                for (int dir = 0; dir < 4; dir++)
+                    foreach (bool ok in new[] { true, false })
+                        for (float t = 0f; t <= 0.8f; t += 0.005f)
+                        {
+                            var pose = Swing(dir, ok, t, stunned: !ok);
+                            var head = ScreenRect(cam, frame, HeadCorners(pose));
+                            Assert.IsFalse(head.Overlaps(face), $"방향 {dir} {(ok ? "맞힘" : "틀림")} {t:0.000}초: 망치 머리 {head}가 얼굴판 {face}을 가린다");
+                            foreach (var p in panels) Assert.IsFalse(head.Overlaps(p), $"방향 {dir} {t:0.000}초: 망치 머리가 판 {p}을 가린다");
+                            closest = Mathf.Min(closest, Mathf.Min(Mathf.Abs(head.xMin - face.xMax), Mathf.Abs(face.xMin - head.xMax)));
+                            samples++;
+                        }
+                //  양성 대조: 정말 얼굴판 바로 옆까지 와서 쳤다(멀리서 휘둘러 통과한 게 아니다).
+                Assert.Greater(samples, 1000);
+                Assert.Less(closest, 0.03f, "치는 순간 머리가 얼굴판 옆에 붙는다");
+                Assert.IsTrue(ScreenRect(cam, frame, HeadCorners(Swing(0, true, 0.05f))).Overlaps(new Rect(0f, 0f, 1f, 1f)), "망치가 화면 안");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [TestCase(4, 0, 2532f / 1170f)]
+        [TestCase(4, 2, 16f / 9f)]
+        [TestCase(8, 3, 2532f / 1170f)]
+        [TestCase(8, 7, 16f / 9f)]
+        public void 소리_글자는_탑_옆_위쪽에_뜨고_얼굴판과_판_넷을_가리지_않는다(int n, int seat, float aspect)
+        {
+            var go = new GameObject("TestCam");
+            try
+            {
+                var cam = MyCamera(go, seat, n, aspect);
+                Vector2 brick = cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(seat, n));
+                var face = BrickWallPopLayout.FaceRect(cam, seat, n);
+                foreach (int side in new[] { -1, 1 })
+                    foreach (string word in new[] { "쾅!", "퍽!", "빡!", "쩍!", "팅!" })
+                    {
+                        var c = BrickWallPopLayout.MyPopCenter(brick, side);
+                        var r = BrickWallPopLayout.Bounds(c, word, BrickWallPopLayout.MyFont * 42f / 36f, aspect);
+                        Assert.IsFalse(BrickWallPopLayout.Blocked(r, cam, seat, n), $"{word} {r}가 얼굴판·판을 가린다");
+                        Assert.Greater(r.yMin, face.yMax, "얼굴판보다 위");
+                        Assert.AreEqual(side, System.Math.Sign(c.x - brick.x), "망치가 친 쪽");
+                        Assert.IsTrue(new Rect(0f, 0f, 1f, 1f).Contains(r.min) && new Rect(0f, 0f, 1f, 1f).Contains(r.max), "화면 안");
+                    }
+                //  양성 대조: 같은 검사가 얼굴판 위·판 위에 놓은 글자는 잡는다.
+                Assert.IsTrue(BrickWallPopLayout.Blocked(BrickWallPopLayout.Bounds(brick, "쾅!", BrickWallPopLayout.MyFont, aspect), cam, seat, n));
+                var panels = new List<Rect>();
+                BrickWallPopLayout.PanelRects(brick, aspect, panels);
+                Assert.IsTrue(BrickWallPopLayout.Blocked(BrickWallPopLayout.Bounds(panels[0].center, "팅!", BrickWallPopLayout.OtherFont, aspect), cam, seat, n));
+                Assert.Less(panels[0].yMax, BrickWallPopLayout.MyPopCenter(brick, -1).y, "판 윗줄보다 위에 뜬다");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void 깨짐_조각은_얼굴판_앞을_지나가지_않는다()
+        {
+            var root = new GameObject("FxRoot");
+            var fx = new BrickWallFx(root.transform, 7u);
+            try
+            {
+                var towerPos = BrickWallSeats.TowerPos(0, 4);
+                var frameRot = BrickWallLayout.FrameRotation(0, 4);
+                var toFrame = Matrix4x4.TRS(towerPos, frameRot, Vector3.one).inverse;
+                float half = BrickWallLayout.BrickW * 0.5f, bottom = BrickWallLayout.PedestalH, top = bottom + BrickWallLayout.BrickH;
+                float farthest = 0f;
+                int visible = 0;
+                for (int dir = 0; dir < 4; dir++)
+                    foreach (bool junk in new[] { false, true })
+                        foreach (bool mine in new[] { true, false })
+                        {
+                            if (junk) fx.Crack(towerPos, frameRot, dir, mine);
+                            fx.Break(towerPos, frameRot, dir, junk, Color.red, mine);
+                            for (int f = 0; f < 90; f++)
+                            {
+                                fx.Step(1f / 60f, Quaternion.identity);
+                                foreach (BrickWallFx.Kind kind in System.Enum.GetValues(typeof(BrickWallFx.Kind)))
+                                    foreach (var p in fx.Pieces(kind))
+                                    {
+                                        if (!p.R.enabled) continue;
+                                        visible++;
+                                        var q = toFrame.MultiplyPoint3x4(p.T.position);
+                                        float r = BrickWallFx.Radius(p);
+                                        farthest = Mathf.Max(farthest, Mathf.Abs(q.x));
+                                        bool band = q.y + r > bottom && q.y - r < top;
+                                        if (kind == BrickWallFx.Kind.Puff)
+                                        {
+                                            Assert.IsFalse(band && Mathf.Abs(q.x) - r < half, $"먼지 {q} r={r}가 얼굴판에 걸친다");
+                                            continue;
+                                        }
+                                        bool front = q.z > BrickWallLayout.BrickD * 0.5f;
+                                        Assert.IsFalse(front && band && Mathf.Abs(q.x) < half, $"방향 {dir} {kind} {q}가 얼굴판 앞을 지난다");
+                                    }
+                            }
+                        }
+                Assert.Greater(visible, 1000, "양성: 조각이 실제로 보였다");
+                Assert.Greater(farthest, 1.5f, "양성: 조각이 옆으로 멀리 튀었다");
+            }
+            finally
+            {
+                fx.Dispose();
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static (BrickWallTowersView view, List<BrickWallFxEvent> events) Towers(BrickWallClientState state)
+        {
+            var view = new BrickWallTowersView(state);
+            var events = new List<BrickWallFxEvent>();
+            view.Fx += e => events.Add(e);
+            view.Start();
+            view.Refresh(0f, 0f);
+            return (view, events);
+        }
+
+        [Test]
+        public void 연달아_스무_번_깨도_조각_수는_상한_안이고_다시_쓴다()
+        {
+            var state = StateWith(2, 0);
+            var (view, events) = Towers(state);
+            try
+            {
+                float now = 0f;
+                int peak = 0, chunkPeak = 0;
+                for (int i = 0; i < 20; i++)
+                {
+                    var me = state.Me;
+                    int dir = me.Current.Junk ? 0 : me.Current.Answer;
+                    BrickMatch.ApplySwipe(me, dir, 10 + i);
+                    for (int f = 0; f < 6; f++)   //  0.1초 간격(사람이 낼 수 있는 가장 빠른 축)
+                    {
+                        now += 1f / 60f;
+                        view.Refresh(now, 1f / 60f);
+                        peak = Mathf.Max(peak, view.Pieces.Live);
+                        chunkPeak = Mathf.Max(chunkPeak, view.Pieces.LiveOf(BrickWallFx.Kind.Chunk));
+                        Assert.LessOrEqual(view.Pieces.Live, BrickWallFx.MaxLive);
+                        for (int k = 0; k < BrickWallFx.Caps.Length; k++) Assert.LessOrEqual(view.Pieces.LiveOf((BrickWallFx.Kind)k), BrickWallFx.Caps[k]);
+                    }
+                }
+                Assert.AreEqual(20, events.FindAll(e => e.Kind == BrickWallFxKind.Break && e.Mine).Count, "깨짐 스무 번");
+                Assert.AreEqual(20, events.FindAll(e => e.Kind == BrickWallFxKind.Hit).Count);
+                Assert.Greater(peak, 20, "양성: 조각이 겹쳐 쌓였다");
+                Assert.AreEqual(BrickWallFx.Caps[(int)BrickWallFx.Kind.Chunk], chunkPeak, "양성: 덩어리는 상한까지 찼다(오래된 것을 다시 썼다)");
+                Assert.LessOrEqual(view.Pieces.Made, BrickWallFx.MaxLive, "만든 조각도 상한 안");
+                int made = view.Pieces.Made;
+                for (int f = 0; f < 120; f++) view.Refresh(now += 1f / 60f, 1f / 60f);
+                Assert.AreEqual(0, view.Pieces.Live, "다 사라진다");
+                var again = state.Me;
+                BrickMatch.ApplySwipe(again, again.Current.Answer, 100);
+                view.Refresh(now += 0.1f, 0.1f);
+                Assert.AreEqual(made, view.Pieces.Made, "다시 쓴다(새로 만들지 않는다)");
+                Assert.Greater(view.Pieces.Live, 0);
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
+        [Test]
+        public void 탑은_깨진_순간_한_칸_위에서_0_11초에_내려앉는다()
+        {
+            var state = StateWith(2, 0);
+            var (view, _) = Towers(state);
+            try
+            {
+                var brick = GameObject.Find("BrickWallTowers").transform.Find("Tower_0");
+                var me = state.Me;
+                BrickMatch.ApplySwipe(me, me.Current.Answer, 10);
+                view.Refresh(1f, 0.01f);
+                float y0 = brick.GetChild(brick.childCount - 1).localPosition.y;
+                view.Refresh(1.06f, 0.06f);
+                float yMid = brick.GetChild(brick.childCount - 1).localPosition.y;
+                view.Refresh(1.11f, 0.05f);
+                float yEnd = brick.GetChild(brick.childCount - 1).localPosition.y;
+                Assert.Greater(y0, yMid);
+                Assert.Greater(yMid, yEnd);
+                Assert.AreEqual(BrickWallLayout.BrickH + BrickWallLayout.Gap, y0 - yEnd, 1e-4f, "한 칸 내려앉았다");
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
+        [Test]
+        public void 방해_상자는_첫_방에_금_둘째_방에_깨진다()
+        {
+            var state = StateWith(2, 0);
+            var (view, events) = Towers(state);
+            try
+            {
+                var me = state.Me;
+                BrickMatch.InsertJunk(me, 1);
+                BrickMatch.ApplySwipe(me, me.Current.Answer, 10);
+                view.Refresh(1f, 0.1f);
+                Assert.IsTrue(me.Current.Junk);
+                events.Clear();
+                BrickMatch.ApplySwipe(me, 3, 12);
+                view.Refresh(1.3f, 0.1f);
+                CollectionAssert.AreEqual(new[] { BrickWallFxKind.Hit, BrickWallFxKind.Crack }, events.ConvertAll(e => e.Kind));
+                Assert.IsTrue(events[1].Mine);
+                events.Clear();
+                BrickMatch.ApplySwipe(me, 1, 14);
+                view.Refresh(1.6f, 0.1f);
+                CollectionAssert.AreEqual(new[] { BrickWallFxKind.Hit, BrickWallFxKind.Break }, events.ConvertAll(e => e.Kind));
+                Assert.IsTrue(events[1].Junk, "방해 상자가 깨졌다");
+                events.Clear();
+                BrickMatch.ApplySwipe(me, (me.Current.Answer + 1) % 4, 16);
+                view.Refresh(1.9f, 0.1f);
+                CollectionAssert.AreEqual(new[] { BrickWallFxKind.Miss }, events.ConvertAll(e => e.Kind));
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
+        [Test]
+        public void 다_허물면_완주_사건이_한_번_오고_색종이가_터진다()
+        {
+            var state = new BrickWallClientState(new Store());
+            var m = new BrickMatch(42, 3);
+            m.AddPlayer("me");
+            m.AddPlayer("p1");
+            m.Start(0);
+            state.Apply(BrickWallWire.ToWire(m, 1));
+            var (view, events) = Towers(state);
+            try
+            {
+                var me = state.Me;
+                for (int i = 0; i < 3; i++)
+                {
+                    Assert.IsFalse(me.Done);
+                    BrickMatch.ApplySwipe(me, me.Current.Answer, 10 + i * 2);
+                    view.Refresh(1f + i * 0.3f, 0.05f);
+                }
+                Assert.IsTrue(me.Done);
+                view.Refresh(2f, 0.05f);
+                view.Refresh(2.1f, 0.05f);
+                var finishes = events.FindAll(e => e.Kind == BrickWallFxKind.Finish);
+                Assert.AreEqual(1, finishes.Count, "완주는 한 번");
+                Assert.IsTrue(finishes[0].Mine);
+                Assert.Greater(view.Pieces.LiveOf(BrickWallFx.Kind.Confetti), 50, "내 색종이");
+            }
+            finally
+            {
+                view.Dispose();
+            }
         }
 }
 }

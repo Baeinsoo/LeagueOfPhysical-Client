@@ -74,6 +74,18 @@ namespace LOP
             return true;
         }
 
+        /// <summary>내 맨 아래 벽돌 얼굴판의 화면 네모(픽셀, 왼쪽 아래 원점).</summary>
+        public bool TryMyFaceScreenRect(out Rect screenPixels)
+        {
+            screenPixels = default;
+            var camera = cameraController != null ? cameraController.MainCamera : null;
+            if (camera == null || state.Me == null || state.Match == null) return false;
+            var v = BrickWallPopLayout.FaceRect(camera, state.Me.Seat, state.Match.Players.Count);
+            Vector2 min = camera.ViewportToScreenPoint(v.min), max = camera.ViewportToScreenPoint(v.max);
+            screenPixels = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+            return true;
+        }
+
         public void Dispose()
         {
             if (towers != null) towers.Fx -= OnFx;

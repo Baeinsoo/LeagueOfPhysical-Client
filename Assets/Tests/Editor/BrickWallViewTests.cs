@@ -984,6 +984,86 @@ namespace LOP.Tests
             }
         }
 
+        [TestCase(4, 0, 2532f / 1170f)]
+        [TestCase(4, 1, 16f / 9f)]
+        [TestCase(8, 3, 2532f / 1170f)]
+        [TestCase(8, 7, 16f / 9f)]
+        public void 날아가는_방해_상자는_화면_위로_나가지_않는다(int n, int mySeat, float aspect)
+        {
+            //  실제 판(12-05)에서 시안 높이(3.5 m)는 비행 내내 화면 위에 있어 상자가 보이지 않았다.
+            var go = new GameObject("TestCam");
+            try
+            {
+                var cam = MyCamera(go, mySeat, n, aspect);
+                int samples = 0;
+                float highest = float.MinValue;
+                //  내가 보내거나 받는 상자만 본다 — 먼 두 탑 사이(8인)는 그 탑부터 화면 위 끝에 걸쳐 있다.
+                for (int from = 0; from < n; from++)
+                    for (int to = 0; to < n; to++)
+                    {
+                        if (from == to || (from != mySeat && to != mySeat)) continue;
+                        var a = BrickWallJunkFlight.LaunchPoint(from, n);
+                        var b = BrickWallJunkFlight.LandPoint(to, n);
+                        for (float k = 0f; k <= 1.0001f; k += 0.02f)
+                        {
+                            var v = cam.WorldToViewportPoint(BrickWallJunkFlight.Position(a, b, k));
+                            Assert.Greater(v.z, 0f);
+                            Assert.Less(v.y, 1f, $"{from}→{to} k={k:0.00} 상자 가운데가 화면 위로 나간다");
+                            highest = Mathf.Max(highest, v.y);
+                            samples++;
+                        }
+                        //  양성: 아직 포물선이다 — 가운데가 두 끝보다 높다.
+                        var mid = BrickWallJunkFlight.Position(a, b, 0.5f).y;
+                        Assert.Greater(mid, Mathf.Max(a.y, b.y) + 0.2f, $"{from}→{to} 포물선 꼭대기");
+                    }
+                Assert.Greater(samples, 100);
+                Assert.Greater(highest, 0.85f, "양성: 상자가 화면 윗부분까지 올라간다");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [TestCase(4, 0, 2532f / 1170f)]
+        [TestCase(4, 1, 16f / 9f)]
+        [TestCase(8, 3, 2532f / 1170f)]
+        [TestCase(8, 7, 16f / 9f)]
+        public void 쓸기_안내_점선은_얼굴판_밖에서_시작해_판으로_간다(int n, int mySeat, float aspect)
+        {
+            //  실제 판(12-05)에서 점선이 얼굴판 안(글자 양옆)에서 시작해 글자 판 위로 그어졌다.
+            var go = new GameObject("TestCam");
+            try
+            {
+                var cam = MyCamera(go, mySeat, n, aspect);
+                var face = BrickWallPopLayout.FaceRect(cam, mySeat, n);
+                var size = BrickWallPopLayout.PanelSize(aspect);
+                Vector2 vp = cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(mySeat, n));
+                var brick = new Vector2(vp.x * size.x, (1f - vp.y) * size.y);
+                float faceHalf = Mathf.Max(110f, face.width * size.x * 0.5f);
+                var centers = LOP.UI.BrickWallHudViewModel.PanelCenters(brick, size.x, size.y);
+                int drawn = 0;
+                for (int dir = 0; dir < 4; dir++)
+                {
+                    var from = LOP.UI.BrickWallHudViewModel.HintFrom(brick, faceHalf, dir);
+                    var to = LOP.UI.BrickWallHudViewModel.HintTo(centers[dir], dir);
+                    Assert.Greater(Mathf.Abs(to.x - brick.x), Mathf.Abs(from.x - brick.x), $"{dir}: 바깥(판) 쪽으로 간다");
+                    for (float k = 0f; k <= 1.0001f; k += 0.02f)
+                    {
+                        var pt = Vector2.Lerp(from, to, k);
+                        var v = new Vector2(pt.x / size.x, 1f - pt.y / size.y);
+                        Assert.IsFalse(face.Contains(v), $"{dir} k={k:0.00} 점선 {v}이 얼굴판 {face} 위를 지난다");
+                    }
+                    if ((to - from).magnitude > 40f) drawn++;
+                }
+                Assert.AreEqual(4, drawn, "양성: 네 줄 다 그릴 만큼 길다");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [Test]
         public void 방해_상자는_포물선으로_날아와_위쪽_벽돌만_납작하게_하고_맨_아래는_그대로()
         {
@@ -1011,7 +1091,7 @@ namespace LOP.Tests
 
                 view.Refresh(1.4f, 0.02f, launchTick + BrickConfig.JunkFlightTicks / 2);
                 view.Crates(crates);
-                Assert.Greater(crates[0].position.y, Mathf.Max(a.y, b.y) + 3f, "포물선 꼭대기");
+                Assert.Greater(crates[0].position.y, Mathf.Max(a.y, b.y) + 0.2f, "포물선 꼭대기");
 
                 var bottom = view.SlotOf("me", 0);
                 var upper = view.SlotOf("me", 1);

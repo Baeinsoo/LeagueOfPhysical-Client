@@ -23,6 +23,7 @@ namespace LOP.UI
         private readonly VisualElement[] junkCells = new VisualElement[BrickConfig.JunkEvery];
         private readonly List<RankRowUi> rankUis = new List<RankRowUi>();
         private Vector2 hintBrick;
+        private float hintFaceHalf;
         private bool hintActive;
         private sealed class RankRowUi
         {
@@ -349,7 +350,7 @@ namespace LOP.UI
             if (!Mathf.Approximately(countText.style.rotate.value.angle.value, rot)) countText.style.rotate = new Rotate(new Angle(rot, AngleUnit.Degree));
         }
 
-        //  쓸기 안내: 맨 아래 벽돌 양옆 → 판 쪽으로 가는 점선(처음 몇 초만).
+        //  쓸기 안내: 맨 아래 벽돌 얼굴판 옆 가장자리 바깥 → 판 쪽으로 가는 점선(처음 몇 초만).
         private void RefreshHint(bool haveBrick, Vector2 brick)
         {
             bool on = viewModel.HintVisible && haveBrick && panelsShown;
@@ -357,6 +358,14 @@ namespace LOP.UI
             hintActive = on;
             if (!on) return;
             hintBrick = brick;
+            hintFaceHalf = 110f;
+            var panel = Root.panel;
+            if (panel != null && viewModel.TryMyFaceScreenRect(out var face))
+            {
+                float left = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(face.xMin, Screen.height - face.center.y)).x;
+                float right = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(face.xMax, Screen.height - face.center.y)).x;
+                hintFaceHalf = Mathf.Max(hintFaceHalf, (right - left) * 0.5f);
+            }
             hint.MarkDirtyRepaint();
         }
 
@@ -371,10 +380,8 @@ namespace LOP.UI
             p.lineCap = LineCap.Butt;
             for (int i = 0; i < 4; i++)
             {
-                bool right = i >= 2;
-                var from = new Vector2(hintBrick.x + (right ? 1f : -1f) * 110f, hintBrick.y + (i % 2 == 1 ? 0f : -6f));
-                var c = panelCenters[i];
-                var to = new Vector2(c.x + (right ? -1f : 1f) * (BrickWallHudViewModel.PanelHalfWidth - 5f + 10f), c.y);
+                var from = BrickWallHudViewModel.HintFrom(hintBrick, hintFaceHalf, i);
+                var to = BrickWallHudViewModel.HintTo(panelCenters[i], i);
                 var dir = to - from;
                 float len = dir.magnitude;
                 if (len < 1f) continue;

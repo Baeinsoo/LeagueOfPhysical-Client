@@ -287,8 +287,11 @@ namespace LOP
     /// </summary>
     public static class BrickWallJunkFlight
     {
-        /// <summary>날아가는 상자 크기(벽돌 대비), 보낸 탑 받침대 위 높이, 포물선 꼭대기 높이(m).</summary>
-        public const float CrateScale = 0.72f, LaunchLift = 1.6f, Arc = 3.5f;
+        /// <summary>
+        /// 날아가는 상자 크기(벽돌 대비), 보낸 탑 받침대 위 높이, 포물선 꼭대기 높이(m).
+        /// 시안의 3.5 m는 이 카메라(탑 가까이)에선 비행 내내 화면 위로 나가 상자가 안 보여서, 화면 안에 머무는 낮은 포물선으로 줄였다.
+        /// </summary>
+        public const float CrateScale = 0.72f, LaunchLift = 0.8f, Arc = 0.45f;
 
         public static Vector3 LaunchPoint(int seat, int n) => BrickWallSeats.TowerPos(seat, n) + Vector3.up * (BrickWallLayout.PedestalH + LaunchLift);
 
@@ -304,14 +307,24 @@ namespace LOP
 
         public static float Seconds => BrickConfig.JunkFlightTicks * BrickConfig.TickSeconds;
 
-        public static Vector3 Position(Vector3 from, Vector3 to, float k) => Vector3.Lerp(from, to, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * Arc);
+        /// <summary>
+        /// 옆으로는 먼저 다 와 있고 끝에 위에서 내려앉는다 — 포물선이 낮아도 옆에서 비스듬히 들어와 얼굴판을 스치지 않게.
+        /// </summary>
+        public static Vector3 Position(Vector3 from, Vector3 to, float k)
+        {
+            float side = 1f - (1f - k) * (1f - k);
+            var p = Vector3.Lerp(from, to, side);
+            p.y = Mathf.Lerp(from.y, to.y, k) + Mathf.Sin(k * Mathf.PI) * Arc;
+            return p;
+        }
 
         /// <summary>
         /// 상자 자세: 날아가는 중간엔 빙글빙글 돌고(<paramref name="spin"/> 라디안/초), 떨어질 땐 받는 탑 틀에 맞춰 반듯이 앉는다 —
-        /// 비스듬히 내려앉으면 모서리가 맨 아래 얼굴판에 걸친다.
+        /// 비스듬히 내려앉으면 모서리가 맨 아래 얼굴판에 걸친다. 포물선이 낮아 처음(내 탑에서 뜰 때)과 끝(내 탑에 앉을 때) 모두
+        /// 얼굴판 바로 위를 지나므로, 도는 것은 비행 가운데에만 몰고 두 끝 무렵엔 반듯하다.
         /// </summary>
         public static Quaternion Rotation(Quaternion landFrame, Vector3 spin, float k)
-            => landFrame * Quaternion.Euler(spin * (Mathf.Rad2Deg * Seconds * 2f * k * (1f - k)));
+            => landFrame * Quaternion.Euler(spin * (Mathf.Rad2Deg * Seconds * 14f * k * k * (1f - k) * (1f - k) * (1f - k)));
 
         /// <summary>착지 뒤 위쪽 벽돌 배율(가로, 세로). 납작해졌다 출렁이며 0.22초에 1. 늘어나는 쪽은 틈(2 cm)을 넘지 않게 묶는다 — 맨 아래 벽돌에 닿지 않게.</summary>
         public static Vector2 Squash(float since)

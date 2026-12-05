@@ -205,6 +205,25 @@ namespace LOP.UI
             return rig != null && rig.TryMyBottomBrickScreen(out cameraPixels);
         }
 
+        public bool TryMyFaceScreenRect(out Rect cameraPixels)
+        {
+            cameraPixels = default;
+            return rig != null && rig.TryMyFaceScreenRect(out cameraPixels);
+        }
+
+        /// <summary>쓸기 안내 점선이 시작하는 자리(패널 좌표): 얼굴판 옆 가장자리 바깥 — 점선이 벽돌 글자 위로 지나가지 않게.</summary>
+        public static Vector2 HintFrom(Vector2 brick, float faceHalfWidth, int dir)
+        {
+            bool right = dir >= 2;
+            return new Vector2(brick.x + (right ? 1f : -1f) * (faceHalfWidth + HintFaceGap), brick.y + (dir % 2 == 1 ? 0f : -6f));
+        }
+
+        /// <summary>쓸기 안내 점선이 끝나는 자리: 판 안쪽 가장자리 조금 안.</summary>
+        public static Vector2 HintTo(Vector2 panelCenter, int dir)
+            => new Vector2(panelCenter.x + (dir >= 2 ? -1f : 1f) * (PanelHalfWidth - 5f + 10f), panelCenter.y);
+
+        public const float HintFaceGap = 14f;
+
         public bool TryTowerTop(string entityId, out Vector3 world)
         {
             world = default;

@@ -162,6 +162,10 @@ namespace LOP.Tests
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.RaceStartView)));
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.LeaveMatchConfirmView)));
             Assert.IsNotNull(container.Resolve(typeof(BrickWallArenaDecor)), "경기장 장식(코트·관중석·깃발)");
+            var alive = container.Resolve(typeof(BrickWallAliveFx));
+            Assert.IsNotNull(alive, "생기 연출(막판·잔해·끝)");
+            Assert.AreSame(alive, container.Resolve(typeof(BrickWallAliveFx)));
+            Assert.IsNotNull(container.Resolve(typeof(LOP.UI.BrickWallHudViewModel)), "HUD가 생기 연출을 받는다");
             Assert.Throws<VContainerException>(() => container.Resolve(typeof(TriGrabCardsView)), "맵 24는 원판 그림이 없다");
             Assert.Throws<VContainerException>(() => container.Resolve(typeof(TriGrabClientState)));
         }

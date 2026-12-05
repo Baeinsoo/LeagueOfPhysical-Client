@@ -6,7 +6,9 @@ using UnityEngine.InputSystem;
 namespace LOP.UI
 {
     /// <summary>
-    /// 벽 허물기 HUD의 값. 판 넷(글자·글씨 색), 위 띠, 남은 수·연속·시간, 끝까지 남은 초, 기절 글, 남의 이름표, 날아가는 방해 벽돌, 알림 한 줄.
+    /// 벽 허물기 HUD의 값. 판 넷(글자·글씨 색), 위 띠, 남은 수·시간, 끝까지 남은 초, 기절 글, 남의 이름표, 알림 한 줄,
+    /// 선수 입장(제목·아래 이름표 — 입장 중엔 판·HUD·이름표를 숨긴다), 생기(막판 "마지막 3개!"·가장자리 어둠, 추월 알림·순위표 줄 미끄러짐),
+    /// 매 타격(번개 연속 "연속 N"(앞에 그린 번개 모양은 뷰가 둔다)·"번개 연속 xN!", 콤보 숫자 뒤 불꽃, 남은 벽돌 숫자로 날아가는 조각 — 숫자는 조각이 닿을 때 준다, 내 번개의 2D 줄기).
     /// 값은 매 프레임 상태에서 읽고, 화면 좌표 바꾸기는 View가 한다.
     /// </summary>
     public class BrickWallHudViewModel : System.IDisposable
@@ -24,11 +26,13 @@ namespace LOP.UI
         public const string BandReadyText = "준비";
         public const string JunkText = "아무 데나";
         public const string StunText = "기절!";
-        public const float BoltSeconds = 0.5f;
         public const float PressSeconds = 0.22f;
         public const float TierSeconds = 1f;
         public const float BreakSeconds = 0.9f;
-        public const float BoltShowSeconds = 0.55f;
+        /// <summary>"번개 연속 xN!" 알림 길이(초), 콤보 칸 "연속 N"(앞에 그린 번개 모양은 뷰가 둔다)이 뜨는 번개 연속 수.</summary>
+        public const float ZapToastSeconds = 1f;
+        public const int ZapCaptionMin = 2;
+        public static readonly Color ZapColor = new Color(0.624f, 0.902f, 1f);
         public const float HintSeconds = 5f;
         public const float CountGoSeconds = 0.5f;
         public const float LeftColumnLeft = 14f;
@@ -40,7 +44,9 @@ namespace LOP.UI
         public const string CountGoText = "쾅!";
         public static readonly Color BreakColor = new Color(0.647f, 0.612f, 0.769f);
         public static readonly string[] Arrows = { "↖", "↙", "↗", "↘" };
-        static readonly string[] JunkNames = { "바나나", "양말", "변기" };
+        public const string IntroTitle = "벽 허물기";
+        public const string IntroSubtitle = "선수 입장";
+        public const string IntroMe = "나";
 
         public readonly struct PanelSpec
         {
@@ -57,12 +63,14 @@ namespace LOP.UI
             public Tag(string entityId, string text, Color border) { EntityId = entityId; Text = text; Border = border; }
         }
 
-        public readonly struct Flight
+        /// <summary>입장 화면 아래 선수 이름표 하나. Scale 0이면 아직 안 나왔다.</summary>
+        public readonly struct IntroChip
         {
-            public readonly string From, To;
-            public readonly int Emoji;
-            public readonly float K;
-            public Flight(string from, string to, int emoji, float k) { From = from; To = to; Emoji = emoji; K = k; }
+            public readonly string Text;
+            public readonly Color Seat;
+            public readonly bool Mine;
+            public readonly float Scale;
+            public IntroChip(string text, Color seat, bool mine, float scale) { Text = text; Seat = seat; Mine = mine; Scale = scale; }
         }
 
         public readonly struct RankRow
@@ -71,10 +79,12 @@ namespace LOP.UI
             public readonly int Seat, Rank, Remaining;
             public readonly float Progress;
             public readonly bool Done, Stunned, Mine;
-            public RankRow(string entityId, string name, int seat, int rank, int remaining, float progress, bool done, bool stunned, bool mine)
+            /// <summary>줄이 아직 덜 미끄러진 거리(줄 단위, 그릴 자리 − 제자리). 0이면 제자리.</summary>
+            public readonly float Slide;
+            public RankRow(string entityId, string name, int seat, int rank, int remaining, float progress, bool done, bool stunned, bool mine, float slide = 0f)
             {
                 EntityId = entityId; Name = name; Seat = seat; Rank = rank; Remaining = remaining; Progress = progress;
-                Done = done; Stunned = stunned; Mine = mine;
+                Done = done; Stunned = stunned; Mine = mine; Slide = slide;
             }
         }
 
@@ -88,27 +98,23 @@ namespace LOP.UI
         private readonly CameraController cameraController;
         private readonly List<BrickPlayer> players = new List<BrickPlayer>();
         private readonly List<Tag> tags = new List<Tag>();
-        private readonly List<Flight> flights = new List<Flight>();
+        private readonly List<IntroChip> introChips = new List<IntroChip>();
         private readonly List<RankRow> rankRows = new List<RankRow>();
         private readonly List<BrickPlayer> rankPlayers = new List<BrickPlayer>();
-        private readonly struct FlightKey : System.IEquatable<FlightKey>
-        {
-            public readonly string From, To;
-            public readonly long LandTick;
-            public FlightKey(string from, string to, long landTick) { From = from; To = to; LandTick = landTick; }
-            public bool Equals(FlightKey o) => From == o.From && To == o.To && LandTick == o.LandTick;
-        }
+        private readonly BrickWallAliveFx alive;
+        private readonly BrickOvertakeTracker overtake = new BrickOvertakeTracker();
+        private readonly BrickRankSlide rankSlide = new BrickRankSlide();
+        private float overtakeAt = -100f, lastTickAt = -1f;
+        private bool overtakeUp, saidLastThree;
 
         private struct TagCache { public int Remaining; public bool Done, Leading; public string Text; }
 
         private static readonly string[] SeatFallback = { "1P", "2P", "3P", "4P", "5P", "6P", "7P", "8P", "9P" };
-        private List<FlightKey> prevFlights = new List<FlightKey>();
-        private List<FlightKey> curFlights = new List<FlightKey>();
         private readonly Dictionary<string, TagCache> tagCache = new Dictionary<string, TagCache>();
         private readonly PanelSpec[] panelBuffer = new PanelSpec[4];
         private int panelKey = -1;
         private PanelSpec[] panels;
-        private int shownRemaining = int.MinValue, shownStreak = int.MinValue, shownTimeTenths = int.MinValue, shownEndTenths = int.MinValue;
+        private int shownRemaining = int.MinValue, shownTimeTenths = int.MinValue, shownEndTenths = int.MinValue;
         private int lastLayout = -1;
         private bool wasLive;
         private float flashUntil = -1f;
@@ -118,13 +124,18 @@ namespace LOP.UI
         private float noticeUntil = -1f;
         private bool flashIsChange;
         private float now;
-        private int combo, maxCombo, bolts;
-        private float readyAt;
+        private int combo, maxCombo, bolts, zap;
+        private readonly BrickChipCounter chips = new BrickChipCounter();
+        private int chipIdx = -1;
+        private float zapToastAt = -100f, streakAt = -100f;
+        private string zapToast = "";
+        private uint chipSeed;
+        private Vector3 streakWorld;
         private bool started;
         private readonly IBrickWallSound sound;
         private int soundedCount = -1;
         private bool soundedGo;
-        private float tierUntil = -1f, breakUntil = -1f, boltUntil = -1f, pressAt = -100f, countGoAt = -1f;
+        private float tierUntil = -1f, breakUntil = -1f, pressAt = -100f, countGoAt = -1f;
         private string tierText = "";
         private int pressDir = -1;
         private bool pressOk;
@@ -133,9 +144,10 @@ namespace LOP.UI
         public BrickWallHudViewModel(BrickWallClientState state, GameFramework.Runner.IRunner runner,
             GameFramework.World.EntityRegistry entityRegistry, BrickWallSwipeInput swipeInput,
             BrickWallTowersView towers, BrickWallCameraRig rig, CameraController cameraController, MatchStartState startState,
-            IBrickWallSound sound = null)
+            IBrickWallSound sound = null, BrickWallAliveFx alive = null)
         {
             this.sound = sound;
+            this.alive = alive;
             this.startState = startState;
             if (towers != null) towers.Fx += OnFx;
             this.state = state;
@@ -153,7 +165,6 @@ namespace LOP.UI
         /// <summary>배치가 바뀐 직후 1 → 0으로 줄어드는 값(0.7초).</summary>
         public float Flash { get; private set; }
         public string RemainingText { get; private set; } = "";
-        public string StreakText { get; private set; } = "";
         public string TimeText { get; private set; } = "";
         public string EndText { get; private set; } = "";
         public bool Stunned { get; private set; }
@@ -162,7 +173,14 @@ namespace LOP.UI
         public Color NoticeColor => noticeColor;
         public float NoticeAlpha => Mathf.Clamp01((noticeUntil - Time.time) * 2f);
         public IReadOnlyList<Tag> Tags => tags;
-        public IReadOnlyList<Flight> Flights => flights;
+        /// <summary>선수 입장 진행(0~1). 1이면 입장이 끝났거나 건너뛰었다.</summary>
+        public float IntroProgress { get; private set; } = 1f;
+        /// <summary>입장 중 — 판 넷·HUD·이름표를 숨기고 제목·아래 이름표를 그린다.</summary>
+        public bool IntroActive => IntroProgress < 1f;
+        public float IntroTitleAlpha { get; private set; }
+        public float IntroTitleScale { get; private set; } = 1f;
+        /// <summary>자리 순서의 입장 이름표.</summary>
+        public IReadOnlyList<IntroChip> IntroChips => introChips;
         /// <summary>내 줄 진행(깬 수 / 전체). 0~1.</summary>
         public float ProgressFraction { get; private set; }
         public string TotalText { get; private set; } = "";
@@ -173,13 +191,25 @@ namespace LOP.UI
         public string MaxComboText { get; private set; } = "";
         /// <summary>맞힌 직후 0.15초 동안 1을 넘었다 돌아오는 콤보 숫자 크기.</summary>
         public float ComboPulse { get; private set; } = 1f;
-        public int JunkFilled { get; private set; }
-        public string JunkLeftText { get; private set; } = "";
         public string TierLine { get; private set; } = "";
         public Color TierLineColor { get; private set; } = Color.white;
         public float TierLineAlpha { get; private set; }
-        public bool BoltVisible { get; private set; }
-        public float BoltAlpha { get; private set; }
+        /// <summary>콤보 칸 오른쪽 위: 번개 연속 2 이상이면 "연속 N"(앞에 그린 번개 모양은 뷰가 둔다)(하늘색), 아니면 "최고 N".</summary>
+        public bool ZapCaption => zap >= ZapCaptionMin;
+        public string ZapCaptionText { get; private set; } = "";
+        /// <summary>"번개 연속 xN!" 알림(3·5·10·15…). 없으면 빈 글.</summary>
+        public string ZapToastText { get; private set; } = "";
+        public float ZapToastAge { get; private set; } = 99f;
+        /// <summary>콤보 숫자 뒤 불꽃: 0 없음, 1 주황(10 이상), 2 보라(20 이상).</summary>
+        public int FlameLevel { get; private set; }
+        /// <summary>남은 벽돌 숫자 튐(조각이 닿은 직후 0.18초 커진다).</summary>
+        public float RemainingBump { get; private set; } = 1f;
+        /// <summary>남은 벽돌 숫자로 날아가는 조각들.</summary>
+        public IReadOnlyList<BrickChipCounter.Chip> Chips => chips.Chips;
+        /// <summary>내 번개 판정 2D 번개 줄기: 망치가 닿은 뒤 몇 초, 닿은 자리(월드).</summary>
+        public float StreakAge { get; private set; } = 99f;
+        public Vector3 StreakWorld => streakWorld;
+        public int Zap => zap;
         /// <summary>마지막으로 누른 판 번호와 몇 초 지났나(눌림·맞음/틀림 테두리용). 없으면 -1.</summary>
         public int PressDir => pressDir;
         public float PressAge { get; private set; } = 99f;
@@ -190,14 +220,28 @@ namespace LOP.UI
         public bool CountIsGo { get; private set; }
         public string WaitingText { get; private set; } = "";
         public bool BadgeVisible { get; private set; }
-        public bool WarnVisible { get; private set; }
-        public float WarnAlpha { get; private set; } = 1f;
         public bool HintVisible { get; private set; }
         public BrickCell WhyCell { get; private set; }
         public IReadOnlyList<RankRow> Ranks => rankRows;
         public int Bolts => bolts;
         public int MaxCombo => maxCombo;
         public Camera Camera => cameraController != null ? cameraController.MainCamera : null;
+        /// <summary>판이 끝났다 — 판 넷·쓸기 안내를 거둔다(끝 카메라가 1등 탑으로 간다).</summary>
+        public bool Over { get; private set; }
+        /// <summary>막판 가장자리 어둠 진하기(0~1). 가장자리 띠에만 칠한다(<see cref="BrickWallAlive.VignetteWeight"/>).</summary>
+        public float VignetteAlpha { get; private set; }
+        /// <summary>추월 알림 글("추월!"·"추월당함"). 없으면 빈 글.</summary>
+        public string OvertakeText { get; private set; } = "";
+        public bool OvertakeUp => overtakeUp;
+        /// <summary>추월 알림이 뜬 뒤 몇 초.</summary>
+        public float OvertakeAge { get; private set; } = 99f;
+        /// <summary>순위표 내 줄 번쩍임(0~1, 0.8초에 사라짐). 추월이면 초록, 당하면 빨강.</summary>
+        public float RankFlash { get; private set; }
+
+        /// <summary>추월 알림 길이(초): 추월 0.9, 추월당함 0.7.</summary>
+        public static float OvertakeSeconds(bool up) => up ? 0.9f : 0.7f;
+        public static readonly Color OvertakeUpColor = new Color(0.239f, 0.863f, 0.518f);
+        public static readonly Color OvertakeDownColor = new Color(1f, 0.541f, 0.541f);
 
         public bool TryMyBottomBrickScreen(out Vector2 cameraPixels)
         {
@@ -256,10 +300,22 @@ namespace LOP.UI
             Flash = Mathf.Clamp01((flashUntil - now) / FlashSeconds);
 
             Band = match.Phase == BrickPhase.Over ? "" : live ? BandText : BandReadyText;
-            int remaining = me != null ? me.Remaining : -1;
+            //  판이 끝나거나 새 판(씨앗이 다름)이면 날아가던 조각을 거둔다 — 새 숫자에 +n이 남지 않게.
+            if (match.Phase == BrickPhase.Over || match.Seed != chipSeed) { chips.Clear(); chipIdx = -1; }
+            chipSeed = match.Seed;
+            //  예측이 되감기면(서버가 내 쓸기를 받지 않음) 그 맞힘들의 조각도 거둔다 — 안 그러면 "41"처럼 처음보다 많아진다.
+            if (me != null)
+            {
+                if (chipIdx > me.Idx) chips.DropNewest(chipIdx - me.Idx);
+                chipIdx = me.Idx;
+            }
+            //  되감긴 예측의 번개 연속은 판정 기록이 되돌린다 — 콤보 칸도 그 값을 따른다.
+            if (towers != null) zap = towers.Grades.ZapOf(state.MyEntityId);
+            //  조각이 닿을 때마다 숫자가 하나씩 준다(표시만 — 실제 남은 수·기록은 그대로).
+            if (chips.Step(now) > 0) sound?.PlayTick(combo);
+            RemainingBump = chips.Bump(now);
+            int remaining = me != null ? chips.Shown(me.Remaining) : -1;
             if (remaining != shownRemaining) { shownRemaining = remaining; RemainingText = remaining >= 0 ? remaining.ToString() : ""; }
-            int streak = me != null && me.Streak > 0 ? me.Streak : 0;
-            if (streak != shownStreak) { shownStreak = streak; StreakText = streak > 0 ? $"연속 {streak}/{BrickConfig.JunkEvery}" : ""; }
             //  글은 0.1초 단위로만 바뀌니, 같은 단위면 글을 다시 만들지 않는다.
             int timeTenths = live && match.StartTick >= 0 ? (int)(System.Math.Max(0d, (local - match.StartTick) * BrickConfig.TickSeconds) * 10d) : -1;
             if (timeTenths != shownTimeTenths) { shownTimeTenths = timeTenths; TimeText = timeTenths >= 0 ? $"{timeTenths / 10}.{timeTenths % 10}초" : ""; }
@@ -271,10 +327,13 @@ namespace LOP.UI
             WhyCell = Stunned && Why.Length > 0 ? me.Current : null;
 
             this.now = now;
+            Over = match.Phase == BrickPhase.Over;
+            float tension = alive != null && live ? alive.Tension : 0f;
+            VignetteAlpha = alive != null && live ? BrickWallAlive.VignetteAlpha(tension, alive.SinceBeat(now)) : 0f;
+            RefreshIntro(local);
             RefreshHudValues(match, me, live, local, now);
 
             BuildTags(match, live);
-            BuildFlights(match, local, now);
             ObserveEnd(match, now);
         }
 
@@ -287,7 +346,7 @@ namespace LOP.UI
                     pressDir = e.Dir; pressOk = true; pressAt = Time.time;
                     break;
                 case BrickWallFxKind.Break:
-                    if (e.Junk) { readyAt = Time.time; break; }
+                    if (e.Junk) break;
                     combo++;
                     maxCombo = System.Math.Max(maxCombo, combo);
                     comboHitAt = Time.time;
@@ -299,8 +358,13 @@ namespace LOP.UI
                         tierUntil = Time.time + TierSeconds;
                         sound?.PlayComboTier(combo);
                     }
-                    if (IsBolt(Time.time, readyAt)) { bolts++; boltUntil = Time.time + BoltShowSeconds; sound?.PlayBolt(); }
-                    readyAt = Time.time;
+                    OnGrade(e, Time.time);
+                    if (state.Me != null && state.Match != null
+                        && BrickWallAlive.ShouldSayLastThree(saidLastThree, state.Me.Remaining, state.Match.Phase == BrickPhase.Live))
+                    {
+                        saidLastThree = true;
+                        Say(BrickWallAlive.LastThreeText, BrickWallAlive.LastThreeColor, Time.time);
+                    }
                     break;
                 case BrickWallFxKind.Crack:
                     break;
@@ -311,27 +375,50 @@ namespace LOP.UI
                         tierText = BreakText; tierColor = BreakColor; tierUntil = Time.time + BreakSeconds;
                     }
                     combo = 0;
-                    readyAt = Time.time + BrickConfig.StunTicks * BrickConfig.TickSeconds;
+                    zap = 0;
                     break;
             }
         }
 
+        /// <summary>내 깨짐의 판정: 번개 연속·알림, 2D 번개 줄기, 남은 벽돌 숫자로 날아갈 조각(소리는 <see cref="BrickWallAudio"/>가 같은 사건으로 낸다).</summary>
+        internal void OnGrade(BrickWallFxEvent e, float at)
+        {
+            zap = e.Zap;
+            if (e.Grade == BrickWallHitGrade.Bolt)
+            {
+                bolts++;
+                streakAt = at + BrickWallHammerPose.HitSeconds;
+                streakWorld = e.Position;
+                if (BrickWallHitGrade.AnnounceZap(zap))
+                {
+                    zapToast = string.Format(BrickWallHitGrade.ZapAnnounceFormat, zap);
+                    zapToastAt = at;
+                }
+            }
+            //  조각은 망치 반대쪽(조각이 튀는 쪽) 얼굴판 옆에서 출발한다 — 소리 글자는 망치 쪽.
+            chips.Launch(at + BrickWallHammerPose.HitSeconds, BrickWallHammerPose.Side(e.Dir), e.Ink, (e.Combo * 2.39f) % 6f);
+        }
+
+        /// <summary>표시할 남은 벽돌(실제 + 아직 날아가는 조각).</summary>
+        public int ShownRemaining(int realRemaining) => chips.Shown(realRemaining);
+
         private string waitingCache = "";
-        private int shownTotal = -1, shownCombo = -1, shownMaxCombo = -1, shownJunkLeft = -1, shownReady = -1, shownTotalPlayers = -1;
+        private int shownTotal = -1, shownCombo = -1, shownMaxCombo = -1, shownReady = -1, shownTotalPlayers = -1;
         private float comboHitAt = -100f;
+        private int shownZap = -1;
         private Color tierColor = Color.white;
 
         private void RefreshHudValues(BrickMatch match, BrickPlayer me, bool live, double local, float now)
         {
             //  출발: 카운트다운이 끝났거나 서버가 Live라고 알린 첫 순간 "벽돌이 바닥에 온 때"의 시작점을 잡는다.
+            //  3·2·1은 선수 입장 뒤 — 판 여는 틱(출발 틱 + 입장)에 끝난다.
             var ticker = runner?.tickUpdater;
             bool running = runner != null && runner.gameState == GameFramework.Runner.RunnerState.Playing;
-            var frame = RaceCountdown.At(startState != null ? startState.StartTick.CurrentValue : long.MaxValue,
+            var frame = RaceCountdown.At(BrickConfig.MatchStartTick(startState != null ? startState.StartTick.CurrentValue : long.MaxValue),
                 ticker?.interval ?? 0d, ticker?.elapsedTime ?? 0d, running);
             if (!started && (live || frame.Kind == CountdownKind.Go || frame.Kind == CountdownKind.Hidden))
             {
                 started = true;
-                readyAt = now;
                 firstActionDeadline = now + HintSeconds;
             }
             SetCountdown(frame, live);
@@ -348,27 +435,40 @@ namespace LOP.UI
             if (maxCombo != shownMaxCombo) { shownMaxCombo = maxCombo; MaxComboText = maxCombo > 0 ? "최고 " + maxCombo : ""; }
             float since = now - comboHitAt;
             ComboPulse = since >= 0f && since < 0.15f ? 1f + (0.15f - since) * 1.6f : 1f;
-            int streak = me != null ? me.Streak : 0;
-            JunkFilled = System.Math.Min(streak, BrickConfig.JunkEvery);
-            int junkLeft = JunkLeft(streak);
-            if (junkLeft != shownJunkLeft) { shownJunkLeft = junkLeft; JunkLeftText = "방해까지 " + junkLeft; }
 
             TierLineAlpha = tierUntil > now ? Mathf.Clamp01((tierUntil - now) * 3f) : 0f;
             TierLine = TierLineAlpha > 0f ? tierText : "";
             TierLineColor = tierColor;
-            BoltAlpha = boltUntil > now ? Mathf.Clamp01((boltUntil - now) * 4f) : 0f;
-            BoltVisible = BoltAlpha > 0f;
+            FlameLevel = combo >= 20 ? 2 : combo >= 10 ? 1 : 0;
+            if (ZapCaption && (ZapCaptionText.Length == 0 || shownZap != zap)) { shownZap = zap; ZapCaptionText = "연속 " + zap; }
+            ZapToastAge = now - zapToastAt;
+            ZapToastText = ZapToastAge >= 0f && ZapToastAge < ZapToastSeconds ? zapToast : "";
+            StreakAge = now - streakAt;
             PressAge = now - pressAt;
 
             BadgeVisible = Flash > 0f && flashIsChange;
-            WarnVisible = live && me != null && IncomingTo(match, state.MyEntityId);
-            WarnAlpha = WarnPulse(now);
             bool counting = frame.Kind == CountdownKind.Number;
             HintVisible = me != null && ShowHint(counting, live, me.Hits + me.Miss, me.Done, firstActionDeadline < 0f ? 0f : HintSeconds - (firstActionDeadline - now));
 
-            BuildRanks(match, live);
+            float dt = lastTickAt < 0f ? 0f : Mathf.Max(0f, now - lastTickAt);
+            lastTickAt = now;
+            BuildRanks(match, live, dt);
             IsFirst = rankRows.Count > 0 && rankRows[0].Mine;
             RankText = MyRank > 0 ? MyRank + "등" : "";
+
+            //  추월: 판 시작 1초 뒤부터, 내 등수가 실제로 바뀐 순간만(순위표와 같은 순서).
+            long open = state.OpenTick;
+            double sinceStart = open == long.MaxValue || double.IsNaN(local) ? -1d : (local - open) * BrickConfig.TickSeconds;
+            int turn = overtake.Update(MyRank, live, sinceStart, me == null || me.Done);
+            if (turn != 0)
+            {
+                overtakeUp = turn > 0;
+                overtakeAt = now;
+                sound?.PlayRank(overtakeUp);
+            }
+            OvertakeAge = now - overtakeAt;
+            OvertakeText = OvertakeAge >= 0f && OvertakeAge < OvertakeSeconds(overtakeUp) ? (overtakeUp ? BrickWallAlive.OvertakeUpText : BrickWallAlive.OvertakeDownText) : "";
+            RankFlash = OvertakeAge >= 0f && OvertakeAge < BrickWallAlive.RankFlashSeconds ? 1f - OvertakeAge / BrickWallAlive.RankFlashSeconds : 0f;
         }
 
         public int MyRank { get; private set; }
@@ -395,7 +495,8 @@ namespace LOP.UI
                     break;
                 case CountdownKind.Waiting:
                     CountText = "";
-                    if (!live && startState != null && startState.TotalCount.CurrentValue > 0)
+                    //  입장이 시작되면 "n / n 대기 중"은 거둔다 — 제목이 그 자리를 대신한다.
+                    if (!live && IntroProgress <= 0f && startState != null && startState.TotalCount.CurrentValue > 0)
                     {
                         int ready = startState.ReadyCount.CurrentValue, all = startState.TotalCount.CurrentValue;
                         if (ready != shownReady || all != shownTotalPlayers)
@@ -412,7 +513,7 @@ namespace LOP.UI
             }
         }
 
-        private void BuildRanks(BrickMatch match, bool live)
+        private void BuildRanks(BrickMatch match, bool live, float dt)
         {
             rankRows.Clear();
             MyRank = 0;
@@ -425,7 +526,7 @@ namespace LOP.UI
                 bool mine = p.EntityId == state.MyEntityId;
                 if (mine) MyRank = i + 1;
                 rankRows.Add(new RankRow(p.EntityId, NameOf(p.EntityId), p.Seat, i + 1, p.Remaining,
-                    Progress(p.Idx, p.Queue.Count), p.Done, p.StunUntilTick > tick && !p.Done, mine));
+                    Progress(p.Idx, p.Queue.Count), p.Done, p.StunUntilTick > tick && !p.Done, mine, rankSlide.Step(p.EntityId, i, dt)));
             }
         }
 
@@ -475,16 +576,6 @@ namespace LOP.UI
         /// <summary>"콤보 끊김"은 3 이상 이어 오다 틀릴 때만.</summary>
         public static bool ComboBroke(int comboBefore) => comboBefore >= 3;
 
-        /// <summary>벽돌이 바닥에 온 뒤 0.5초 안에 맞혔나("⚡ 번개!").</summary>
-        public static bool IsBolt(float now, float readyAt)
-        {
-            float d = now - readyAt;
-            return d >= 0f && d < BoltSeconds;
-        }
-
-        /// <summary>방해 벽돌까지 남은 칸 = 5 − (연속 % 5).</summary>
-        public static int JunkLeft(int streak) => BrickConfig.JunkEvery - (System.Math.Max(0, streak) % BrickConfig.JunkEvery);
-
         /// <summary>깬 수 / 전체.</summary>
         private static readonly string[] Numbers = BuildNumbers();
         private static string[] BuildNumbers() { var a = new string[200]; for (int i = 0; i < a.Length; i++) a[i] = i.ToString(); return a; }
@@ -495,15 +586,6 @@ namespace LOP.UI
         /// <summary>쓸기 안내: 카운트다운 중이거나, 출발 뒤 5초 안에 아직 한 번도 안 쓸었을 때.</summary>
         public static bool ShowHint(bool counting, bool live, int swipes, bool done, float secondsSinceStart)
             => !done && (counting || (live && swipes == 0 && secondsSinceStart < HintSeconds));
-
-        public static float WarnPulse(float t) => 0.75f + 0.25f * Mathf.Sin(t * 20f);
-
-        public static bool IncomingTo(BrickMatch match, string entityId)
-        {
-            if (match == null || string.IsNullOrEmpty(entityId)) return false;
-            foreach (var inc in match.Incoming) if (inc.To == entityId) return true;
-            return false;
-        }
 
         /// <summary>카운트다운 문구: 3·2·1, 출발 뒤 0.5초는 "쾅!", 그 밖엔 빈 글.</summary>
         public static string CountLabel(CountdownFrame frame)
@@ -592,24 +674,21 @@ namespace LOP.UI
             }
         }
 
-        private void BuildFlights(BrickMatch match, double local, float now)
+        private void RefreshIntro(double local)
         {
-            flights.Clear();
-            curFlights.Clear();
-            foreach (var inc in match.Incoming)
+            IntroProgress = BrickWallIntro.Progress(state, local);
+            IntroTitleAlpha = BrickWallIntro.TitleAlpha(IntroProgress);
+            IntroTitleScale = BrickWallIntro.TitleScale(IntroProgress);
+            introChips.Clear();
+            if (!IntroActive) return;
+            BrickWallViewPlayers.Collect(state, players);
+            players.Sort((a, b) => a.Seat.CompareTo(b.Seat));
+            foreach (var p in players)
             {
-                curFlights.Add(new FlightKey(inc.From, inc.To, inc.LandTick));
-                if (double.IsNaN(local)) continue;
-                float k = Mathf.Clamp01((float)((local - (inc.LandTick - BrickConfig.JunkFlightTicks)) / BrickConfig.JunkFlightTicks));
-                flights.Add(new Flight(inc.From, inc.To, inc.Emoji, k));
+                bool mine = p.EntityId == state.MyEntityId;
+                introChips.Add(new IntroChip(mine ? IntroMe : NameOf(p.EntityId), TriGrabPalette.Seat(p.Seat), mine,
+                    BrickWallIntro.ChipScale(p.Seat, IntroProgress)));
             }
-            //  내게 오던 방해 벽돌이 사라졌다 = 도착.
-            foreach (var key in prevFlights)
-            {
-                if (curFlights.Contains(key)) continue;
-                if (key.To == state.MyEntityId) Say($"{NameOf(key.From)}의 방해 벽돌!", SeatColor(key.From), now);
-            }
-            (prevFlights, curFlights) = (curFlights, prevFlights);
         }
 
         private void ObserveEnd(BrickMatch match, float now)
@@ -654,8 +733,6 @@ namespace LOP.UI
             }
             return panelBuffer;
         }
-
-        public static string JunkName(int emoji) => JunkNames[((emoji % JunkNames.Length) + JunkNames.Length) % JunkNames.Length];
 
         /// <summary>판 글자를 정할 벽돌 — 내 줄에서 지금 칸부터 첫 일반 벽돌. 다 방해 벽돌이면 판 순서의 마지막 칸.</summary>
         public static BrickCell NextRuleCell(BrickMatch match, BrickPlayer me)
@@ -772,6 +849,7 @@ namespace LOP.UI
         public void Dispose()
         {
             if (towers != null) towers.Fx -= OnFx;
+            chips.Clear();
         }
     }
 }

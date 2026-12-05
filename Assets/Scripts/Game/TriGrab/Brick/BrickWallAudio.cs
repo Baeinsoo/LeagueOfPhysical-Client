@@ -11,8 +11,12 @@ namespace LOP
 {
     public enum BrickWallSfx
     {
-        Hit, Crack, Junk, Clang, Boing, ClangFar, Thud, ThudFar, Send, Whistle, Beep, Go, Fast, Finish,
+        Hit, Crack, Junk, Clang, Boing, ClangFar, Thud, ThudFar, Beep, Go, Fast, Finish,
         Combo0, Combo1, Combo2, Combo3, Combo4, Combo5, Combo6,
+        //  생기 연출 — 뒤에 붙여 앞 소리들의 잡음 씨앗(번호)이 바뀌지 않게 한다.
+        Heart, RankUp, RankDown, Crowd,
+        //  매 타격(시안 v7): 빠름 판정, 번개 연속 알림, 조각이 숫자에 닿는 톡.
+        Quick, ZapUp, Tick,
     }
 
     /// <summary>HUD가 소리 자리를 부르는 창구(콤보 단계·번개·카운트다운은 HUD 값이 알고 있다).</summary>
@@ -22,22 +26,32 @@ namespace LOP
         void PlayBolt();
         void PlayCountBeat();
         void PlayGo();
+        /// <summary>추월(true)·추월당함(false).</summary>
+        void PlayRank(bool up);
+        /// <summary>막판 심장 박자.</summary>
+        void PlayHeart();
+        /// <summary>관중 환호(입장 시작·판 끝).</summary>
+        void PlayCrowd();
+        /// <summary>깨진 조각이 '남은 벽돌' 숫자에 닿는 톡(콤보만큼 높아진다).</summary>
+        void PlayTick(int combo);
     }
 
     /// <summary>
     /// 벽 허물기 소리(시안 v5 WebAudio 합성을 <see cref="FlappySynth"/>의 같은 발진기·잡음으로 옮김). 맵 24 스코프에서만 만든다.
-    /// 내 일은 또렷하게, 남의 일은 일부(틀림 땡·방해 착지 쿵)만 작게. 한 프레임에 같은 소리는 한 번, 전체는 <see cref="MaxPerFrame"/>개까지만.
+    /// 내 일은 또렷하게, 남의 일은 일부(틀림 땡·입장 때 남의 탑 쿵)만 작게. 한 프레임에 같은 소리는 한 번, 전체는 <see cref="MaxPerFrame"/>개까지만.
     /// 2D 소리, 기기 음량·음소거(<see cref="AudioListener"/>)를 따른다.
     /// </summary>
     public sealed class BrickWallAudio : IBrickWallSound, IInitializable, IDisposable
     {
-        public const int MaxPerFrame = 3;
+        public const int MaxPerFrame = 4;
         public const float FarVolume = 0.35f;
 
         private static readonly int[] TierCombos = { 3, 5, 10, 15, 20, 30 };
 
         private readonly BrickWallTowersView view;
         private readonly Dictionary<BrickWallSfx, AudioClip> clips = new Dictionary<BrickWallSfx, AudioClip>();
+        //  높이를 올린 타격음·톡(콤보 0~12). 소스 하나로 PlayOneShot을 쓰니 높이는 클립마다 따로 짓는다.
+        private readonly Dictionary<int, AudioClip> pitched = new Dictionary<int, AudioClip>();
         private GameObject root;
         private AudioSource source;
         private int frameOfCount = -1, countInFrame;
@@ -64,6 +78,28 @@ namespace LOP
         public void Initialize()
         {
             foreach (BrickWallSfx sfx in Enum.GetValues(typeof(BrickWallSfx))) ClipOf(sfx);
+            for (int c = 1; c <= PitchSteps; c++)
+            {
+                PitchedClipOf(BrickWallSfx.Hit, c);
+                PitchedClipOf(BrickWallSfx.Tick, c);
+            }
+        }
+
+        public const int PitchSteps = 12;
+
+        /// <summary>콤보만큼 높인 타격음·톡. 콤보 0이면 기본 클립.</summary>
+        internal AudioClip PitchedClipOf(BrickWallSfx sfx, int combo)
+        {
+            int step = Mathf.Clamp(combo, 0, PitchSteps);
+            if (disposed) return null;
+            if (step == 0) return ClipOf(sfx);
+            int key = (int)sfx * 100 + step;
+            if (pitched.TryGetValue(key, out var clip)) return clip;
+            float[] data = FlappySynth.Render(Recipe(sfx, BrickWallHitGrade.PitchRatio(step)), 100 + (int)sfx);
+            clip = AudioClip.Create("BrickWallSfx_" + sfx + "_" + step, data.Length, 1, FlappySynth.Rate, false);
+            clip.SetData(data, 0);
+            pitched[key] = clip;
+            return clip;
         }
 
         internal AudioClip ClipOf(BrickWallSfx sfx)
@@ -85,18 +121,36 @@ namespace LOP
             return combo > 30 && combo % 10 == 0 ? 6 : -1;
         }
 
-        internal static Part[] Recipe(BrickWallSfx sfx)
+        internal static Part[] Recipe(BrickWallSfx sfx) => Recipe(sfx, 1f);
+
+        /// <summary><paramref name="pitch"/>: 이어서 맞힐수록 높아지는 몫(타격음·톡만 쓴다 — 시안처럼 낮은 쿵은 제곱근만 오른다).</summary>
+        internal static Part[] Recipe(BrickWallSfx sfx, float pitch)
         {
             switch (sfx)
             {
                 case BrickWallSfx.Hit:
+                {
+                    float low = 190f * Mathf.Sqrt(pitch);
                     return new[]
                     {
-                        Part.Tone(190f, 0.14f, Wave.Sine, 0.5f, 0f, 55f / 190f),
+                        Part.Tone(low, 0.14f, Wave.Sine, 0.5f, 0f, 55f / low),
                         Part.Noise(0.09f, 0.35f, 1500f, 0.7f, 0f, Filter.LowPass),
                         Part.Noise(0.05f, 0.1f, 3200f, 1f, 0.01f),
-                        Part.Tone(520f, 0.06f, Wave.Triangle, 0.05f, 0f, 1.5f),
+                        Part.Tone(520f * pitch, 0.06f, Wave.Triangle, 0.05f, 0f, 1.5f),
                     };
+                }
+                case BrickWallSfx.Tick:
+                    return new[] { Part.Tone(1500f * pitch, 0.04f, Wave.Sine, 0.03f) };
+                case BrickWallSfx.Quick:
+                    return new[] { Part.Tone(900f, 0.06f, Wave.Triangle, 0.025f, 0f, 1400f / 900f) };
+                case BrickWallSfx.ZapUp:
+                {
+                    int[] steps = { 0, 7, 12 };
+                    var parts = new Part[steps.Length];
+                    for (int i = 0; i < steps.Length; i++)
+                        parts[i] = Part.Tone(1320f * Mathf.Pow(2f, steps[i] / 12f), 0.07f, Wave.Sine, 0.05f, i * 0.04f);
+                    return parts;
+                }
                 case BrickWallSfx.Crack:
                     return new[] { Part.Noise(0.06f, 0.22f, 2600f, 1f), Part.Tone(900f, 0.05f, Wave.Square, 0.04f, 0f, 380f / 900f) };
                 case BrickWallSfx.Junk:
@@ -117,10 +171,6 @@ namespace LOP
                     return new[] { Part.Tone(110f, 0.32f, Wave.Sine, 0.55f, 0f, 38f / 110f), Part.Noise(0.25f, 0.35f, 500f, 0.7f, 0f, Filter.LowPass) };
                 case BrickWallSfx.ThudFar:
                     return new[] { Part.Tone(100f, 0.2f, Wave.Sine, 0.1f, 0f, 0.5f) };
-                case BrickWallSfx.Send:
-                    return new[] { Part.Noise(0.3f, 0.25f, 1100f, 1.5f), Part.Tone(500f, 0.18f, Wave.Triangle, 0.08f, 0f, 2.3f) };
-                case BrickWallSfx.Whistle:
-                    return new[] { Part.Tone(1700f, 0.78f, Wave.Sine, 0.06f, 0f, 620f / 1700f) };
                 case BrickWallSfx.Beep:
                     return new[] { Part.Tone(660f, 0.12f, Wave.Square, 0.05f) };
                 case BrickWallSfx.Go:
@@ -140,6 +190,22 @@ namespace LOP
                         parts[i] = Part.Tone(392f * Mathf.Pow(2f, steps[i] / 12f), 0.24f, Wave.Triangle, 0.1f, i * 0.09f);
                     return parts;
                 }
+                case BrickWallSfx.Heart:
+                    //  쿵-쿵 두 번(낮은 사인 미끄럼) + 짧은 딸깍.
+                    return new[]
+                    {
+                        Part.Tone(72f, 0.11f, Wave.Sine, 0.45f, 0f, 48f / 72f),
+                        Part.Tone(66f, 0.13f, Wave.Sine, 0.32f, 0.15f, 44f / 66f),
+                        Part.Noise(0.04f, 0.06f, 1900f, 1.5f, 0.02f),
+                        Part.Noise(0.04f, 0.05f, 2100f, 1.5f, 0.17f),
+                    };
+                case BrickWallSfx.RankUp:
+                    return new[] { Part.Tone(660f, 0.09f, Wave.Triangle, 0.08f, 0f, 1.5f), Part.Tone(990f, 0.12f, Wave.Triangle, 0.08f, 0.07f, 1320f / 990f) };
+                case BrickWallSfx.RankDown:
+                    return new[] { Part.Tone(420f, 0.16f, Wave.Triangle, 0.05f, 0f, 300f / 420f) };
+                case BrickWallSfx.Crowd:
+                    //  시안은 띠 거르기 가운데를 900→1400으로 올린다 — 여기 잡음은 미끄럼이 없어 가운데 값으로 둔다.
+                    return new[] { Part.Noise(1.4f, 0.16f, 1100f, 0.7f), Part.Noise(1.1f, 0.06f, 2200f, 1f, 0.1f) };
                 default:
                 {
                     //  콤보 화음: 단계마다 온음씩 오르는 으뜸음 위에 장화음 + 옥타브를 0.05초씩 굴린다.
@@ -154,7 +220,10 @@ namespace LOP
             }
         }
 
-        public void Play(BrickWallSfx sfx, float volume = 1f)
+        public void Play(BrickWallSfx sfx, float volume = 1f) => Play(sfx, volume, 0);
+
+        /// <summary><paramref name="combo"/>만큼 높인 클립으로(타격음·톡). 같은 프레임 같은 소리는 높이와 상관없이 한 번.</summary>
+        public void Play(BrickWallSfx sfx, float volume, int combo)
         {
             if (disposed || isMuted()) return;
             int f = frame();
@@ -166,7 +235,7 @@ namespace LOP
             }
             if (countInFrame >= MaxPerFrame || !playedInFrame.Add(sfx)) return;
             countInFrame++;
-            playOneShot(ClipOf(sfx), volume);
+            playOneShot(combo > 0 ? PitchedClipOf(sfx, combo) : ClipOf(sfx), volume);
         }
 
         internal void OnFx(BrickWallFxEvent e)
@@ -175,29 +244,30 @@ namespace LOP
             {
                 switch (e.Kind)
                 {
-                    case BrickWallFxKind.Hit: Play(e.Junk ? BrickWallSfx.Junk : BrickWallSfx.Hit); break;
+                    case BrickWallFxKind.Hit:
+                        if (e.Junk) Play(BrickWallSfx.Junk);
+                        else Play(BrickWallSfx.Hit, 1f, e.Combo);
+                        break;
+                    case BrickWallFxKind.Break:
+                        if (e.Grade == BrickWallHitGrade.Bolt) Play(BrickWallSfx.Fast);
+                        else if (e.Grade == BrickWallHitGrade.Quick) Play(BrickWallSfx.Quick);
+                        if (e.Grade == BrickWallHitGrade.Bolt && BrickWallHitGrade.AnnounceZap(e.Zap)) Play(BrickWallSfx.ZapUp);
+                        break;
                     case BrickWallFxKind.Crack: Play(BrickWallSfx.Crack); break;
                     case BrickWallFxKind.Miss: Play(BrickWallSfx.Clang); break;
                     case BrickWallFxKind.Stun: Play(BrickWallSfx.Boing); break;
                     case BrickWallFxKind.Finish: Play(BrickWallSfx.Finish); break;
-                    case BrickWallFxKind.JunkLaunch: Play(BrickWallSfx.Send); break;
-                    case BrickWallFxKind.JunkLand: Play(BrickWallSfx.Thud); break;
+                    case BrickWallFxKind.TowerLand: Play(BrickWallSfx.Thud); break;
                 }
                 return;
             }
-            //  남의 일은 일부만, 작게. 나에게 날아오는 방해 상자는 휘파람으로 미리 알린다.
+            //  남의 일은 일부만, 작게. 남의 탑 쿵은 소리 자체가 작아(시안 thudFar) 그대로 낸다.
             switch (e.Kind)
             {
                 case BrickWallFxKind.Miss: Play(BrickWallSfx.ClangFar, FarVolume); break;
-                case BrickWallFxKind.JunkLand: Play(BrickWallSfx.ThudFar, FarVolume); break;
-                case BrickWallFxKind.JunkLaunch:
-                    if (IsMeTarget(e)) Play(BrickWallSfx.Whistle);
-                    break;
+                case BrickWallFxKind.TowerLand: Play(BrickWallSfx.ThudFar); break;
             }
         }
-
-        //  JunkLaunch의 받는 사람이 나인가 — 뷰가 알려 주는 내 아이디와 견준다.
-        private bool IsMeTarget(BrickWallFxEvent e) => view != null && e.Target != null && e.Target == view.MyEntityId;
 
         public void PlayComboTier(int combo)
         {
@@ -208,6 +278,10 @@ namespace LOP
         public void PlayBolt() => Play(BrickWallSfx.Fast);
         public void PlayCountBeat() => Play(BrickWallSfx.Beep);
         public void PlayGo() => Play(BrickWallSfx.Go);
+        public void PlayRank(bool up) => Play(up ? BrickWallSfx.RankUp : BrickWallSfx.RankDown);
+        public void PlayHeart() => Play(BrickWallSfx.Heart);
+        public void PlayCrowd() => Play(BrickWallSfx.Crowd);
+        public void PlayTick(int combo) => Play(BrickWallSfx.Tick, 1f, combo);
 
         private void EnsureSource()
         {
@@ -229,6 +303,8 @@ namespace LOP
             
             foreach (var clip in clips.Values) DestroyObject(clip);
             clips.Clear();
+            foreach (var clip in pitched.Values) DestroyObject(clip);
+            pitched.Clear();
         }
 
         internal bool HasSource => root != null;

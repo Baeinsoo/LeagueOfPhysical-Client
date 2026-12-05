@@ -282,57 +282,333 @@ namespace LOP
     }
 
     /// <summary>
-    /// 방해 상자 비행(시안 v5 fxLaunchJunk): 보낸 탑 위에서 받는 탑 둘째 벽돌 자리까지 포물선. 진행은 착지 틱에서 거꾸로 잰다(규칙의 비행 시간 그대로).
-    /// 상자는 둘째 칸 자리에 떨어지고 맨 아래 벽돌은 건드리지 않는다 — 위쪽 벽돌만 납작해졌다 돌아온다.
+    /// 선수 입장(시안 v7 INTRO 2.6초): 판이 열리기 전 카운트다운 3초 앞에서 돈다. 카메라가 경기장을 크게 한 바퀴 돌아 내 자리로 내려오고,
+    /// 탑이 자리 순서대로 하늘에서 떨어져 쿵 내려앉는다. 진행은 판 여는 틱(출발 틱 + 입장 길이)에서 거꾸로 잰다 —
+    /// 늦게 들어오거나 다시 붙어도 처음부터 다시 돌지 않고, 이미 지났으면 건너뛴다. 그림만 바꾸고 위치·판정은 건드리지 않는다.
+    /// 시안은 유니티의 두 배 크기라 거리·높이는 반으로 옮겼다(시간은 그대로).
     /// </summary>
-    public static class BrickWallJunkFlight
+    public static class BrickWallIntro
     {
+        private const float ProtoScale = 0.5f;
+
+        /// <summary>입장 길이(초) — 규칙의 <see cref="BrickConfig.IntroTicks"/>와 같은 값.</summary>
+        public const float Seconds = BrickConfig.IntroTicks * BrickConfig.TickSeconds;
+        /// <summary>입장 뒤 3·2·1 카운트다운 길이(틱). 카운트다운은 판 여는 틱에 끝난다.</summary>
+        public static readonly int CountdownTicks = (int)System.Math.Round(LOP.UI.RaceCountdown.CountSeconds / BrickConfig.TickSeconds);
+
+        /// <summary>탑 낙하: 자리 i는 0.55 + i × 0.16초에 떨어지기 시작해 0.38초 뒤 닿는다. 시작 높이는 시안 16의 반.</summary>
+        public const float DropDelay = 0.55f, DropStagger = 0.16f, DropSeconds = 0.38f;
+        public const float DropHeight = 16f * ProtoScale;
+
+        /// <summary>카메라 궤도: 시작 반지름은 탑 반지름 + 시안 17의 반, 높이 시안 14의 반, 원 가운데(시안 높이 2.2의 반)를 본다. 내 자리에서 -1.15바퀴 반 돌아 있다.</summary>
+        public const float OrbitExtraRadius = 17f * ProtoScale, OrbitHeight = 14f * ProtoScale, OrbitLookHeight = 2.2f * ProtoScale;
+        public const float OrbitAngle = -1.15f * Mathf.PI;
+
         /// <summary>
-        /// 날아가는 상자 크기(벽돌 대비), 보낸 탑 받침대 위 높이, 포물선 꼭대기 높이(m).
-        /// 시안의 3.5 m는 이 카메라(탑 가까이)에선 비행 내내 화면 위로 나가 상자가 안 보여서, 화면 안에 머무는 낮은 포물선으로 줄였다.
+        /// 입장 진행(0~1). 입장 구간 = [판 여는 틱 − 입장 − 카운트다운, 판 여는 틱 − 카운트다운]. 구간 전 0, 뒤 1.
+        /// 판 여는 틱을 아직 모르면(long.MaxValue) 0 — 입장 전이다.
         /// </summary>
-        public const float CrateScale = 0.72f, LaunchLift = 0.8f, Arc = 0.45f;
+        public static float IntroProgress(long tick, long matchStartTick) => IntroProgress((double)tick, matchStartTick);
 
-        public static Vector3 LaunchPoint(int seat, int n) => BrickWallSeats.TowerPos(seat, n) + Vector3.up * (BrickWallLayout.PedestalH + LaunchLift);
-
-        /// <summary>받는 탑의 둘째 벽돌 가운데 — 방해 벽돌이 끼는 자리(지금 칸 바로 다음).</summary>
-        public static Vector3 LandPoint(int seat, int n) => BrickWallSeats.TowerPos(seat, n) + Vector3.up * BrickWallLayout.BrickCenterY(1);
-
-        /// <summary>비행 진행(0~1): 착지 틱 기준. 틱을 모르면 null.</summary>
-        public static float? Progress(long landTick, double tick)
+        /// <summary>소수 틱(그리는 틱)으로 잰 입장 진행 — 프레임마다 부드럽게.</summary>
+        public static float IntroProgress(double tick, long matchStartTick)
         {
-            if (double.IsNaN(tick)) return null;
-            return Mathf.Clamp01((float)((tick - (landTick - BrickConfig.JunkFlightTicks)) / BrickConfig.JunkFlightTicks));
+            if (matchStartTick == long.MaxValue) return 0f;
+            double begin = (double)matchStartTick - BrickConfig.IntroTicks - CountdownTicks;
+            return Mathf.Clamp01((float)((tick - begin) / BrickConfig.IntroTicks));
         }
 
-        public static float Seconds => BrickConfig.JunkFlightTicks * BrickConfig.TickSeconds;
-
         /// <summary>
-        /// 옆으로는 먼저 다 와 있고 끝에 위에서 내려앉는다 — 포물선이 낮아도 옆에서 비스듬히 들어와 얼굴판을 스치지 않게.
+        /// 그림이 쓰는 입장 진행. 판 상태가 없으면 1(그릴 것이 없다). 판 여는 틱이나 그리는 틱을 모르면 판이 아직 대기 중일 때만 0,
+        /// 이미 열렸거나 끝났으면 1(다시 붙은 사람에게 입장을 보이지 않는다).
         /// </summary>
-        public static Vector3 Position(Vector3 from, Vector3 to, float k)
+        public static float Progress(BrickWallClientState state, double tick)
         {
-            float side = 1f - (1f - k) * (1f - k);
-            var p = Vector3.Lerp(from, to, side);
-            p.y = Mathf.Lerp(from.y, to.y, k) + Mathf.Sin(k * Mathf.PI) * Arc;
-            return p;
+            if (state?.Match == null) return 1f;
+            bool waiting = state.Match.Phase == BrickPhase.Waiting;
+            long open = state.OpenTick;
+            if (open == long.MaxValue || double.IsNaN(tick)) return waiting ? 0f : 1f;
+            return IntroProgress(tick, open);
         }
 
-        /// <summary>
-        /// 상자 자세: 날아가는 중간엔 빙글빙글 돌고(<paramref name="spin"/> 라디안/초), 떨어질 땐 받는 탑 틀에 맞춰 반듯이 앉는다 —
-        /// 비스듬히 내려앉으면 모서리가 맨 아래 얼굴판에 걸친다. 포물선이 낮아 처음(내 탑에서 뜰 때)과 끝(내 탑에 앉을 때) 모두
-        /// 얼굴판 바로 위를 지나므로, 도는 것은 비행 가운데에만 몰고 두 끝 무렵엔 반듯하다.
-        /// </summary>
-        public static Quaternion Rotation(Quaternion landFrame, Vector3 spin, float k)
-            => landFrame * Quaternion.Euler(spin * (Mathf.Rad2Deg * Seconds * 14f * k * k * (1f - k) * (1f - k) * (1f - k)));
+        /// <summary>자리 <paramref name="seat"/> 탑이 지금 하늘에 떠 있는 높이(m). 떨어지듯 빨라져 닿으면 0.</summary>
+        public static float DropOffset(int seat, float progress)
+        {
+            float t = progress * Seconds;
+            float k = Mathf.Clamp01((t - (DropDelay + seat * DropStagger)) / DropSeconds);
+            return (1f - k) * (1f - k) * DropHeight;
+        }
 
-        /// <summary>착지 뒤 위쪽 벽돌 배율(가로, 세로). 납작해졌다 출렁이며 0.22초에 1. 늘어나는 쪽은 틈(2 cm)을 넘지 않게 묶는다 — 맨 아래 벽돌에 닿지 않게.</summary>
+        /// <summary>탑이 닿은 뒤 위쪽 벽돌 배율(가로, 세로). 납작해졌다 출렁이며 0.22초에 1. 늘어나는 쪽은 틈(2 cm)을 넘지 않게 묶는다 — 맨 아래 벽돌에 닿지 않게.</summary>
         public static Vector2 Squash(float since)
         {
             float s = 1f - Mathf.Max(0f, since) * 4.5f;
             if (s <= 0f || since < 0f) return Vector2.one;
             float sq = Mathf.Max(Mathf.Sin(s * Mathf.PI * 2.2f) * s, -0.25f);
             return new Vector2(1f + 0.1f * sq, 1f - 0.16f * sq);
+        }
+
+        /// <summary>위 제목("벽 허물기"·"선수 입장")의 투명도: 처음·끝 0.3초에 나타났다 사라진다.</summary>
+        public static float TitleAlpha(float progress)
+        {
+            float k = progress * Seconds;
+            return Mathf.Clamp01(Mathf.Min(1f, k / 0.3f) * Mathf.Min(1f, (Seconds - k) / 0.3f));
+        }
+
+        /// <summary>제목 크기: 0.25초 동안 0.6배에서 1배로.</summary>
+        public static float TitleScale(float progress)
+        {
+            float k = progress * Seconds;
+            return k < 0.25f ? 0.6f + k / 0.25f * 0.4f : 1f;
+        }
+
+        /// <summary>
+        /// 아래 이름표 크기. 자리 i의 탑이 닿을 즈음(0.55 + i × 0.16 + 0.3초) 튀어나온다: 0.5배 → 1.15배(0.12초) → 1배(0.1초). 그 전엔 0(안 보임).
+        /// </summary>
+        public static float ChipScale(int seat, float progress)
+        {
+            float kk = progress * Seconds - (DropDelay + seat * DropStagger + 0.3f);
+            if (kk < 0f) return 0f;
+            if (kk < 0.12f) return 0.5f + kk / 0.12f * 0.65f;
+            if (kk < 0.22f) return 1.15f - (kk - 0.12f) / 0.1f * 0.15f;
+            return 1f;
+        }
+    }
+
+    /// <summary>
+    /// 생기 연출(시안 v6)의 순수 식 — 막판 긴장·추월·잔해·쳐다보기·끝 연출. 그림·소리만 바꾸고 위치·판정·기록은 건드리지 않는다.
+    /// 거리·높이는 시안의 반(시안은 유니티의 두 배 크기), 시간은 그대로.
+    /// </summary>
+    public static class BrickWallAlive
+    {
+        // ---------------------------------------------------------------- 막판 긴장
+
+        /// <summary>막판: 내 남은 벽돌이 이 수 이하.</summary>
+        public const int TenseRemaining = 3;
+        /// <summary>막판 카메라 다가감(m) — 시안 아래 0.45·앞 1.1의 반.</summary>
+        public const float TenseCameraDown = 0.45f * 0.5f, TenseCameraIn = 1.1f * 0.5f;
+        /// <summary>긴장 값이 따라가는 빠르기(1/초).</summary>
+        public const float TensionRate = 4f;
+        /// <summary>박수(관중 들썩) 길이(초)·높이(m, 시안 0.22의 반).</summary>
+        public const float ClapSeconds = 0.15f, ClapLift = 0.22f * 0.5f;
+        /// <summary>가장자리 어둠: 박자에서 이 초 동안 짙어졌다 돌아온다.</summary>
+        public const float VignetteBeatSeconds = 0.35f;
+        public static readonly Color VignetteColor = new Color(90f / 255f, 0f, 20f / 255f);
+        /// <summary>가장자리 어둠이 덮는 띠 — 화면 가장자리에서 안쪽으로 이 몫(0~1)까지만. 그 안쪽(얼굴판·판 넷)은 늘 0.</summary>
+        public const float VignetteBand = 0.1f;
+        public const string LastThreeText = "마지막 3개!";
+        public static readonly Color LastThreeColor = new Color(1f, 0.624f, 0.11f);
+
+        /// <summary>막판인가: 판 중(Live)·내가 아직 못 끝냄·남은 벽돌 3개 이하.</summary>
+        public static bool IsTense(BrickPlayer me, BrickPhase phase)
+            => me != null && phase == BrickPhase.Live && !me.Done && me.Remaining > 0 && me.Remaining <= TenseRemaining;
+
+        /// <summary>심장 박자 간격(초): 남은 3·2·1 → 0.6·0.5·0.42. 막판이 아니면 0.6.</summary>
+        public static float HeartInterval(int remaining)
+        {
+            switch (remaining)
+            {
+                case 1: return 0.42f;
+                case 2: return 0.5f;
+                default: return 0.6f;
+            }
+        }
+
+        /// <summary>"마지막 3개!"는 판당 한 번 — 판 중에 내가 깨서 남은 벽돌이 딱 3이 됐을 때.</summary>
+        public static bool ShouldSayLastThree(bool said, int remainingAfter, bool live)
+            => !said && live && remainingAfter == TenseRemaining;
+
+        /// <summary>박수 들썩 높이(m): 박자 뒤 0.15초 동안 줄어든다. 긴장이 0.3 넘을 때만.</summary>
+        public static float Clap(float sinceBeat, float tension)
+            => tension > 0.3f && sinceBeat >= 0f && sinceBeat < ClapSeconds ? (1f - sinceBeat / ClapSeconds) * ClapLift : 0f;
+
+        /// <summary>가장자리 어둠 진하기(0~1): (0.18 + 0.22 × 박자) × 긴장. 긴장이 거의 없으면 0.</summary>
+        public static float VignetteAlpha(float tension, float sinceBeat)
+        {
+            if (tension <= 0.05f) return 0f;
+            float beat = sinceBeat >= 0f ? Mathf.Max(0f, 1f - sinceBeat / VignetteBeatSeconds) : 0f;
+            return (0.18f + 0.22f * beat) * tension;
+        }
+
+        /// <summary>
+        /// 가장자리 어둠 무늬(0~1) — 화면 비율 자리 <paramref name="viewport"/>에서. 가장 가까운 가장자리에서 띠(<see cref="VignetteBand"/>) 안쪽만 칠하고,
+        /// 띠 안쪽은 0이라 얼굴판·판 넷을 덮지 않는다.
+        /// </summary>
+        public static float VignetteWeight(Vector2 viewport)
+        {
+            float d = Mathf.Min(Mathf.Min(viewport.x, 1f - viewport.x), Mathf.Min(viewport.y, 1f - viewport.y));
+            if (d >= VignetteBand) return 0f;
+            float k = 1f - Mathf.Max(0f, d) / VignetteBand;
+            return k * k;
+        }
+
+        // ---------------------------------------------------------------- 추월
+
+        public const string OvertakeUpText = "추월!", OvertakeDownText = "추월당함";
+        /// <summary>판 시작 뒤 이 초가 지나야 추월을 알린다(시작 직후 등수가 자리 잡는 것은 추월이 아니다).</summary>
+        public const float OvertakeGraceSeconds = 1f;
+        /// <summary>순위표 내 줄 번쩍임(초).</summary>
+        public const float RankFlashSeconds = 0.8f;
+
+        // ---------------------------------------------------------------- 잔해
+
+        /// <summary>자리당 잔해 상한 — 넘치면 가장 오래된 조각을 다시 쓴다.</summary>
+        public const int RubbleMax = 48;
+        /// <summary>깨질 때마다 잔해 둘.</summary>
+        public const int RubblePerBreak = 2;
+        /// <summary>받침대 위에서 옆 바닥으로 떨어지는 시간(초).</summary>
+        public const float RubbleFallSeconds = 0.38f;
+
+        // ---------------------------------------------------------------- 캐릭터 반응
+
+        /// <summary>콤보 5 이상 맞힘에 깡충(m, 시안 0.13·0.22의 반) — 0.3초.</summary>
+        public static float ComboHop(int combo, bool ok, float since)
+        {
+            if (!ok || combo < 5 || since < 0f || since >= 0.3f) return 0f;
+            return Mathf.Sin(since / 0.3f * Mathf.PI) * (combo >= 10 ? 0.22f : 0.13f) * 0.5f;
+        }
+
+        /// <summary>콤보 10 이상이면 깨질 때 망치에 불씨(20 이상은 보라).</summary>
+        public const int EmberCombo = 10, EmberPurpleCombo = 20;
+
+        /// <summary>쳐다보기 길이(초): 판 중 남 완주 1.2초, 끝 3초.</summary>
+        public const float LookFinishSeconds = 1.2f, LookFinaleSeconds = 3f;
+        /// <summary>고개를 돌리는 최대 각도(라디안).</summary>
+        public const float LookMax = 1.3f;
+
+        /// <summary>
+        /// 자리 <paramref name="from"/>의 몸이 자리 <paramref name="to"/>의 탑을 보려면 돌릴 각도(라디안, 유니티 y축 — 양수가 위에서 봐 시계 방향).
+        /// 몸은 원래 제 탑(원 안쪽)을 본다. ±1.3 안으로 묶는다.
+        /// </summary>
+        public static float LookYaw(int from, int to, int n)
+        {
+            if (from == to || n <= 0) return 0f;
+            var frame = Quaternion.Inverse(BrickWallLayout.FrameRotation(from, n));
+            var body = BrickWallSeats.BodyPos(from, n);
+            var d = frame * (BrickWallSeats.TowerPos(to, n) - body);
+            //  몸 앞은 틀 -z. 각도 θ만큼 y축으로 돌리면 앞이 (-sinθ, -cosθ)가 된다.
+            float yaw = Mathf.Atan2(-d.x, -d.z);
+            return Mathf.Clamp(yaw, -LookMax, LookMax);
+        }
+
+        /// <summary>쳐다보기 세기(0~1): 0.15초에 돌아보고, 끝나기 0.2초 전부터 되돌린다.</summary>
+        public static float LookWeight(float since, float duration)
+        {
+            if (since <= 0f || since > duration) return 0f;
+            return Mathf.Min(1f, since / 0.15f) * Mathf.Min(1f, (duration - since) / 0.2f);
+        }
+
+        // ---------------------------------------------------------------- 관중 파도·끝 연출
+
+        /// <summary>파도 빠르기(라디안/초)·폭 지수·높이(m, 시안 0.75의 반)·끝나기 전 잦아드는 시간(초).</summary>
+        public const float WaveSpeed = 2.6f, WavePower = 24f, WaveLiftMax = 0.75f * 0.5f, WaveFadeSeconds = 0.6f;
+        /// <summary>파도 길이(초): 판 중 완주, 판 끝.</summary>
+        public const float WaveFinishSeconds = 2.2f, WaveFinaleSeconds = 5f;
+
+        /// <summary>
+        /// 관중 한 자리(각도 <paramref name="spot"/>)의 파도 높이. 파도는 출발 각도 <paramref name="origin"/>에서 양쪽으로 퍼지며 돈다.
+        /// </summary>
+        public static float WaveLift(float spot, float origin, float since, float duration)
+        {
+            if (since < 0f || since >= duration) return 0f;
+            float head = origin + since * WaveSpeed;
+            float d1 = Mathf.Cos(spot - head), d2 = Mathf.Cos(spot - (2f * origin - head));
+            float fade = Mathf.Min(1f, (duration - since) / WaveFadeSeconds);
+            return WaveLiftMax * fade * (Mathf.Pow(Mathf.Max(0f, d1), WavePower) + Mathf.Pow(Mathf.Max(0f, d2), WavePower));
+        }
+
+        /// <summary>끝 카메라가 1등 탑 앞으로 가는 시간(초)·스포트라이트가 켜지는 시간(초). 결과 화면(<see cref="BrickConfig.EndGraceTicks"/>) 전에 끝난다.</summary>
+        public const float FinaleCameraSeconds = 0.9f, SpotlightFadeSeconds = 0.35f;
+        /// <summary>스포트라이트 원뿔이 위에서 내려오며 다 펼쳐지는 시간(초) — 시안 0.2 + k × 3.</summary>
+        public static readonly float SpotlightGrowSeconds = 0.8f / 3f;
+        /// <summary>스포트라이트 불투명도(시안 원뿔 0.3, 바닥 원 0.22) — 약하게.</summary>
+        public const float SpotlightConeAlpha = 0.3f, SpotlightDiscAlpha = 0.22f;
+
+        /// <summary>끝 연출이 다 끝나는 시간(초): 카메라·스포트라이트 중 늦은 쪽. 파도는 결과 화면에 잘려도 된다.</summary>
+        public static float FinaleSettleSeconds => Mathf.Max(FinaleCameraSeconds, Mathf.Max(SpotlightFadeSeconds, SpotlightGrowSeconds));
+
+        /// <summary>1등 자리(순위표와 같은 순서 — <see cref="UI.BrickWallHudViewModel.CompareRank"/>). 선수가 없으면 -1(끝 카메라 없음).</summary>
+        public static int FinaleSeat(List<BrickPlayer> players)
+        {
+            if (players == null || players.Count == 0) return -1;
+            BrickPlayer best = null;
+            foreach (var p in players)
+            {
+                if (p == null) continue;
+                if (best == null || UI.BrickWallHudViewModel.CompareRank(p, best) < 0) best = p;
+            }
+            return best != null && best.Seat >= 0 ? best.Seat : -1;
+        }
+
+        /// <summary>끝 카메라가 가는 자리 — 1등 탑 틀에서(시안 (3.4, 6.8, +11)의 반, 화면 오른쪽 위 앞). 1등 받침대 위를 본다.</summary>
+        public static readonly Vector3 FinaleCameraOffset = new Vector3(BrickWallLayout.LateralX(1.7f), 3.4f, 5.5f);
+        public static readonly Vector3 FinaleLookOffset = new Vector3(0f, BrickWallLayout.PedestalH + 0.3f, -0.2f);
+
+        /// <summary>끝 카메라 진행(0~1, 빠르게 출발해 천천히 닿는다).</summary>
+        public static float FinaleEase(float since)
+        {
+            float k = Mathf.Clamp01(since / FinaleCameraSeconds);
+            return 1f - (1f - k) * (1f - k);
+        }
+    }
+
+    /// <summary>
+    /// 추월 감지: 내 등수가 실제로 바뀐 순간만 알린다. 처음 본 등수(0→n), 판 시작 1초 안, 판 밖, 내가 이미 끝낸 뒤에는 알리지 않는다.
+    /// 등수는 순위표와 같은 순서(<see cref="UI.BrickWallHudViewModel.CompareRank"/>)로 잰 것을 받는다.
+    /// </summary>
+    public sealed class BrickOvertakeTracker
+    {
+        private int last;
+
+        /// <summary>+1 추월(등수 오름), -1 추월당함, 0 없음.</summary>
+        public int Update(int rank, bool live, double secondsSinceStart, bool meDone)
+        {
+            int r = 0;
+            if (live && !meDone && last > 0 && rank > 0 && rank != last && secondsSinceStart > BrickWallAlive.OvertakeGraceSeconds)
+                r = rank < last ? 1 : -1;
+            last = rank;
+            return r;
+        }
+    }
+
+    /// <summary>
+    /// 막판 긴장 값(0~1)과 심장 박자. 막판이면 1로, 아니면 0으로 부드럽게 따라가고, 막판 동안 남은 수에 맞는 간격으로 박자를 낸다.
+    /// </summary>
+    public sealed class BrickTension
+    {
+        private float next;
+
+        public float Value { get; private set; }
+        /// <summary>마지막 박자 시각. 없으면 음수 큰 값.</summary>
+        public float LastBeat { get; private set; } = -100f;
+
+        /// <summary>한 프레임. 이번에 박자가 났으면 true(심장 소리 자리).</summary>
+        public bool Step(bool tense, int remaining, float now, float dt)
+        {
+            Value += ((tense ? 1f : 0f) - Value) * Mathf.Min(1f, dt * BrickWallAlive.TensionRate);
+            if (!tense || now < next) return false;
+            LastBeat = now;
+            next = now + BrickWallAlive.HeartInterval(remaining);
+            return true;
+        }
+
+        public float SinceBeat(float now) => now - LastBeat;
+    }
+
+    /// <summary>순위표 줄이 바뀐 자리로 미끄러져 간다(시안: 프레임마다 남은 거리의 0.22). 처음 본 줄은 제자리.</summary>
+    public sealed class BrickRankSlide
+    {
+        private readonly Dictionary<string, float> at = new Dictionary<string, float>();
+
+        /// <summary>줄 <paramref name="id"/>가 지금 그릴 자리 − 목표 자리(줄 단위). 0이면 제자리.</summary>
+        public float Step(string id, int target, float dt)
+        {
+            if (!at.TryGetValue(id, out float y)) y = target;
+            float k = 1f - Mathf.Pow(1f - 0.22f, Mathf.Max(0f, dt) * 60f);
+            y += (target - y) * k;
+            if (Mathf.Abs(target - y) < 0.3f / 22f) y = target;
+            at[id] = y;
+            return y - target;
         }
     }
 
@@ -344,17 +620,14 @@ namespace LOP
         public const float Height = 3.8f;
         public const float LookInward = 1.6f;
         public const float LookHeight = 0.9f;
-        /// <summary>흔들림 길이(초): 내가 틀렸을 때, 방해 상자가 내 탑에 떨어졌을 때(시안 v5). 맞혔을 때는 흔들지 않는다.</summary>
-        public const float MissShakeSeconds = 0.35f, LandShakeSeconds = 0.25f;
+        /// <summary>흔들림 길이(초): 내가 틀렸을 때(시안 v5). 맞혔을 때는 흔들지 않는다.</summary>
+        public const float MissShakeSeconds = 0.35f;
         /// <summary>남은 흔들림 1초당 옆·위로 흔드는 폭(m) — 시안 값의 반(시안은 유니티의 두 배 크기). 약하게.</summary>
         public const float ShakeSide = 0.06f, ShakeUp = 0.03f;
 
-        /// <summary>이 사건에 카메라를 몇 초 흔드나. 내 틀림·내 탑 방해 착지만, 나머지는 0.</summary>
+        /// <summary>이 사건에 카메라를 몇 초 흔드나. 내 틀림만, 나머지는 0(입장 때 탑이 떨어지는 것도 흔들지 않는다 — 시안 v7).</summary>
         public static float ShakeFor(BrickWallFxEvent e)
-        {
-            if (!e.Mine) return 0f;
-            return e.Kind == BrickWallFxKind.Miss ? MissShakeSeconds : e.Kind == BrickWallFxKind.JunkLand ? LandShakeSeconds : 0f;
-        }
+            => e.Mine && e.Kind == BrickWallFxKind.Miss ? MissShakeSeconds : 0f;
 
         /// <summary>흔들림 자리(옆, 위 — m). <paramref name="remaining"/>은 남은 흔들림(초), 남은 만큼 작아진다.</summary>
         public static Vector2 ShakeOffset(float remaining, float now)
@@ -364,12 +637,65 @@ namespace LOP
             => Place(seat, n, shakeSideways, 0f, out position, out rotation);
 
         public static void Place(int seat, int n, float shakeSideways, float shakeUp, out Vector3 position, out Quaternion rotation)
+            => Place(seat, n, shakeSideways, shakeUp, 0f, out position, out rotation);
+
+        /// <summary>
+        /// 평소 자리. <paramref name="tension"/>(0~1, 막판 긴장)만큼 살짝 다가간다 — 아래로 <see cref="BrickWallAlive.TenseCameraDown"/>,
+        /// 앞으로 <see cref="BrickWallAlive.TenseCameraIn"/>. 보는 곳은 그대로라 얼굴판·판 넷 배치는 거의 같다.
+        /// </summary>
+        public static void Place(int seat, int n, float shakeSideways, float shakeUp, float tension, out Vector3 position, out Quaternion rotation)
+        {
+            PlaceLook(seat, n, shakeSideways, shakeUp, tension, out position, out var look);
+            rotation = Quaternion.LookRotation(look - position, Vector3.up);
+        }
+
+        private static void PlaceLook(int seat, int n, float shakeSideways, float shakeUp, float tension, out Vector3 position, out Vector3 look)
         {
             var radial = BrickWallLayout.RadialOf(seat, n);
             var tower = BrickWallSeats.TowerPos(seat, n);
             var right = Vector3.Cross(Vector3.up, -radial);
-            position = tower + radial * Back + Vector3.up * (Height + shakeUp) + right * shakeSideways;
-            var look = tower - radial * LookInward + Vector3.up * LookHeight;
+            float t = Mathf.Clamp01(tension);
+            position = tower + radial * (Back - BrickWallAlive.TenseCameraIn * t)
+                + Vector3.up * (Height - BrickWallAlive.TenseCameraDown * t + shakeUp) + right * shakeSideways;
+            look = tower - radial * LookInward + Vector3.up * LookHeight;
+        }
+
+        /// <summary>
+        /// 끝 카메라(시안 placeCam 끝 갈래): 평소 자리에서 1등 탑 앞 오른쪽 위로 0.9초에 옮겨 가며 1등 받침대 위를 본다.
+        /// <paramref name="since"/>가 <see cref="BrickWallAlive.FinaleCameraSeconds"/>를 넘으면 그 자리에 머문다.
+        /// </summary>
+        public static void PlaceFinale(int mySeat, int firstSeat, int n, float since, out Vector3 position, out Quaternion rotation)
+        {
+            PlaceLook(mySeat, n, 0f, 0f, 0f, out var p0, out var l0);
+            var tower = BrickWallSeats.TowerPos(firstSeat, n);
+            var frame = BrickWallLayout.FrameRotation(firstSeat, n);
+            var p1 = tower + frame * BrickWallAlive.FinaleCameraOffset;
+            var l1 = tower + frame * BrickWallAlive.FinaleLookOffset;
+            float e = BrickWallAlive.FinaleEase(since);
+            //  곧게 옮기면 건너편 1등에게 갈 때 가운데 트로피 위를 지나며 바닥을 내려다본다 — 경기장 바깥을 돌아서 간다.
+            float a0 = Mathf.Atan2(p0.x, p0.z), a1 = Mathf.Atan2(p1.x, p1.z);
+            float a = a0 + Mathf.DeltaAngle(a0 * Mathf.Rad2Deg, a1 * Mathf.Rad2Deg) * Mathf.Deg2Rad * e;
+            float r = Mathf.Lerp(new Vector2(p0.x, p0.z).magnitude, new Vector2(p1.x, p1.z).magnitude, e);
+            position = new Vector3(Mathf.Sin(a) * r, Mathf.Lerp(p0.y, p1.y, e), Mathf.Cos(a) * r);
+            rotation = Quaternion.LookRotation(Vector3.Lerp(l0, l1, e) - position, Vector3.up);
+        }
+
+        /// <summary>
+        /// 입장 카메라(시안 placeCam 입장 갈래): 경기장을 넓게 돌다 천천히 시작해 천천히 멈추며(easeInOut) 내 자리 평소 자세로 내려온다.
+        /// 진행 1이면 <see cref="Place"/>(흔들림 0)와 같다.
+        /// </summary>
+        public static void PlaceIntro(int seat, int n, float progress, out Vector3 position, out Quaternion rotation)
+        {
+            float k = Mathf.Clamp01(progress);
+            float e = k < 0.5f ? 2f * k * k : 1f - (-2f * k + 2f) * (-2f * k + 2f) * 0.5f;
+            var radial = BrickWallLayout.RadialOf(seat, n);
+            float towerR = BrickWallSeats.TowerRadius(n);
+            float a = Mathf.Atan2(radial.x, radial.z) + (1f - e) * BrickWallIntro.OrbitAngle;
+            float r = Mathf.Lerp(towerR + BrickWallIntro.OrbitExtraRadius, towerR + Back, e);
+            float h = Mathf.Lerp(BrickWallIntro.OrbitHeight, Height, e);
+            position = new Vector3(Mathf.Sin(a) * r, h, Mathf.Cos(a) * r);
+            var tower = BrickWallSeats.TowerPos(seat, n);
+            var look = Vector3.Lerp(Vector3.up * BrickWallIntro.OrbitLookHeight, tower - radial * LookInward + Vector3.up * LookHeight, e);
             rotation = Quaternion.LookRotation(look - position, Vector3.up);
         }
     }
@@ -389,6 +715,8 @@ namespace LOP
             public bool BrokenJunk;
             public int BrokenInk;
             public int BrokenEmoji;
+            /// <summary>쓸기 전 맨 아래 벽돌의 판 배치 번호·순번(빠르기 판정이 "판 바뀐 첫 벽돌"을 가린다).</summary>
+            public int CellLayout, CellIdx;
         }
 
         private struct Seen
@@ -396,7 +724,7 @@ namespace LOP
             public long Tick;
             public int Idx;
             public bool Junk;
-            public int Ink, Emoji;
+            public int Ink, Emoji, Layout;
         }
 
         private readonly Dictionary<string, Seen> seen = new Dictionary<string, Seen>();
@@ -409,13 +737,14 @@ namespace LOP
             seen[p.EntityId] = new Seen
             {
                 Tick = had ? System.Math.Max(prev.Tick, p.LastTick) : p.LastTick, Idx = p.Idx,
-                Junk = cell != null && cell.Junk, Ink = cell?.Ink ?? 0, Emoji = cell?.Emoji ?? 0,
+                Junk = cell != null && cell.Junk, Ink = cell?.Ink ?? 0, Emoji = cell?.Emoji ?? 0, Layout = cell?.Layout ?? -1,
             };
             if (!had || p.LastTick < 0 || p.LastTick <= prev.Tick) return false;
             swing = new Swing
             {
                 Dir = p.LastDir, Ok = p.LastOk, Broke = p.LastOk && p.Idx > prev.Idx,
                 BrokenJunk = prev.Junk, BrokenInk = prev.Ink, BrokenEmoji = prev.Emoji,
+                CellLayout = prev.Layout, CellIdx = prev.Idx,
             };
             return true;
         }

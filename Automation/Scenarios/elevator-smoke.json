@@ -1,0 +1,198 @@
+{
+  "name": "elevator-smoke",
+  "description": "엘리베이터 정원 초과 한 판 스모크(로컬 서버 에디터 + 봇 3) — 로비까지 띄운 뒤 InMatch를 기다린다(진입은 시나리오 밖 eval, 서버 픽스처 gameModeId 15·mapId 25, 클라 EditorPrefs LOP.Debug.ForceGameModeId 15·ForceMapId 25). Live 시작(HUD 시간 '1:29' 꼴) → 스틱으로 걷기 → 들기 버튼 → 중간·막바지 HUD 읽기(시간·점수판) → 판 끝 → 결과 씬 → 확인 → 로비. 짐 위치가 판마다 무작위라 들기가 먹는지는 시나리오가 정하지 않는다 — 서버 상태 탐침(ElevatorMatch.State)으로 가른다. 3D 표시(짐·표시판·점수 팝업)는 스크린샷에 찍히고 HUD(UI Toolkit)는 ui_read로 읽는다.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 360
+    },
+    {
+      "op": "ui_wait",
+      "name": "play-button",
+      "clickable": true,
+      "timeout_s": 120
+    }
+  ],
+  "loop": [
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 600
+    },
+    {
+      "op": "log",
+      "message": "판 씬 진입 — HUD 시간 글('1:30' 꼴)이 뜨면 Live. 진입은 시나리오 밖 eval(서버 픽스처 모드 15·맵 25, 클라 강제 모드 키)"
+    },
+    {
+      "op": "ui_wait",
+      "name": "time-left",
+      "text_contains": ":",
+      "timeout_s": 180
+    },
+    {
+      "op": "screenshot",
+      "as": "live-start"
+    },
+    {
+      "op": "ui_read",
+      "name": "time-left",
+      "as": "time_start"
+    },
+    {
+      "op": "ui_read",
+      "name": "score-board",
+      "as": "board_start",
+      "optional": true
+    },
+    {
+      "op": "log",
+      "message": "스틱: 오른쪽·위로 걷는다(왼쪽 아래 면, 손가락). 짐이 가까이 없으면 들기는 아무 일도 안 한다(양성·음성은 서버 상태 탐침으로 가른다)"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.2,
+      "y": 0.8,
+      "to_x": 0.32,
+      "to_y": 0.8,
+      "duration_ms": 900
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.2,
+      "y": 0.8,
+      "to_x": 0.2,
+      "to_y": 0.68,
+      "duration_ms": 600
+    },
+    {
+      "op": "screenshot",
+      "as": "walked"
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.9479,
+      "y": 0.8816
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "ui_read",
+      "name": "carry-text",
+      "as": "carry_after_grab",
+      "optional": true
+    },
+    {
+      "op": "ui_read",
+      "name": "grab-button",
+      "as": "grab_label",
+      "optional": true
+    },
+    {
+      "op": "screenshot",
+      "as": "after-grab"
+    },
+    {
+      "op": "wait",
+      "seconds": 20
+    },
+    {
+      "op": "ui_read",
+      "name": "time-left",
+      "as": "time_mid"
+    },
+    {
+      "op": "ui_read",
+      "name": "score-board",
+      "as": "board_mid",
+      "optional": true
+    },
+    {
+      "op": "screenshot",
+      "as": "mid-match"
+    },
+    {
+      "op": "wait",
+      "seconds": 30
+    },
+    {
+      "op": "ui_read",
+      "name": "time-left",
+      "as": "time_late"
+    },
+    {
+      "op": "ui_read",
+      "name": "score-board",
+      "as": "board_late",
+      "optional": true
+    },
+    {
+      "op": "screenshot",
+      "as": "late-match"
+    },
+    {
+      "op": "log",
+      "message": "판 끝(4500틱 = 90초) 뒤 150틱 여운 — 결과 씬(시상대)과 확인 버튼"
+    },
+    {
+      "op": "wait_state",
+      "state": "PostMatch",
+      "scene": "Result",
+      "timeout_s": 300
+    },
+    {
+      "op": "ui_wait",
+      "name": "confirm-button",
+      "clickable": true,
+      "timeout_s": 60
+    },
+    {
+      "op": "ui_read",
+      "name": "matchresult-board",
+      "as": "result_board",
+      "optional": true
+    },
+    {
+      "op": "screenshot",
+      "as": "result"
+    },
+    {
+      "op": "ui_click",
+      "name": "confirm-button",
+      "timeout_s": 30
+    },
+    {
+      "op": "wait_state",
+      "state": "FrontEnd",
+      "timeout_s": 120
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "screenshot",
+      "as": "back-to-lobby"
+    }
+  ],
+  "teardown": [
+    {
+      "op": "play_exit"
+    }
+  ]
+}

@@ -82,6 +82,7 @@ namespace LOP
             public Kind Kind;
             public Transform T;
             public Renderer R;
+            public MeshFilter F;
             public Vector3 V, W, BaseScale;
             public float Delay, Age, Life, Size, Alpha = 1f;
             public Color Tint = Color.white;
@@ -95,7 +96,14 @@ namespace LOP
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private readonly Material stoneMat, crateMat, plateMat, bitMat, puffMat, confettiMat;
         private readonly Texture2D stoneTex, crateTex, puffTex;
-        private readonly Mesh chunkMesh, quadMesh;
+        private readonly Mesh quadMesh;
+        private readonly Mesh[] chunkMeshes = new Mesh[BrickWallLook.ChunkVariants], shardMeshes = new Mesh[BrickWallLook.ShardVariants];
+
+        /// <summary>덩어리 크기 세 단계(반지름 m): 작음·중간·큼. 깨질 때 큰 것 하나, 중간 둘, 나머지는 작게.</summary>
+        public static readonly float[] ChunkTiers = { 0.055f, 0.095f, 0.14f };
+
+        /// <summary>깨진 덩어리 i번(모두 <paramref name="count"/>개)의 크기 단계.</summary>
+        public static int ChunkTier(int i, int count) => i == 0 ? 2 : i <= (count >= 6 ? 2 : 1) ? 1 : 0;
         private uint noise;
         private int order;
 
@@ -112,7 +120,10 @@ namespace LOP
             crateTex = BrickWallLook.CrateSpeckle();
             stoneMat = BrickWallLook.Toon("BrickWallFx_Stone", BrickWallLook.Stone, stoneTex);
             crateMat = BrickWallLook.Toon("BrickWallFx_Crate", BrickWallLook.Crate, crateTex);
+            stoneMat.name = "BrickWallFx_Stone";
+            //  얼굴판 조각은 돌과 다른 재질: 어두운 판에 보랏빛 테두리 빛(얼굴판 테 색)이 돈다.
             plateMat = CardRushDraw.Opaque("BrickWallFx_Plate", Color.white);
+            BrickWallLook.Rim(plateMat, new Color(0.79f, 0.72f, 1f), 0.65f, 2f);
             bitMat = BrickWallLook.Unlit("BrickWallFx_Bit", Color.white);
             confettiMat = BrickWallLook.Unlit("BrickWallFx_Confetti", Color.white);
             if (confettiMat.HasProperty("_Cull")) confettiMat.SetFloat("_Cull", 0f);   //  종잇조각은 양면
@@ -120,7 +131,8 @@ namespace LOP
             puffMat = CardRushDraw.Transparent("BrickWallFx_Puff", Color.white);
             if (puffMat.HasProperty("_BaseMap")) puffMat.SetTexture("_BaseMap", puffTex);
             puffMat.mainTexture = puffTex;
-            chunkMesh = IcosahedronMesh();
+            for (int i = 0; i < chunkMeshes.Length; i++) chunkMeshes[i] = BrickWallLook.ChunkMesh(i);
+            for (int i = 0; i < shardMeshes.Length; i++) shardMeshes[i] = BrickWallLook.ShardMesh(i);
             quadMesh = QuadMesh();
         }
 
@@ -156,14 +168,15 @@ namespace LOP
             int chunks = mine ? 7 : 4;
             for (int i = 0; i < chunks; i++)
             {
-                float r = 0.08f + Rand() * 0.085f;
+                float r = ChunkTiers[ChunkTier(i, chunks)] * (0.88f + Rand() * 0.24f);
                 var local = new Vector3((i / (float)(chunks - 1) - 0.5f) * w * 0.8f, yC + (Rand() - 0.5f) * h * 0.6f, (Rand() - 0.5f) * d * 0.6f);
                 //  빠르게 맞힐수록 세게 흩어진다(<see cref="BrickWallHitGrade.BreakStrength"/>).
                 float speed = (3f + Rand() * 2.5f) * strength;
                 var v = new Vector3(BrickWallLayout.LateralX(sg * speed), (up ? 2.5f : 0.5f) + Rand() * 1.75f, (Rand() - 0.6f) * 0.9f);
                 var p = Spawn(Kind.Chunk, towerPos + frame * local, frame * v, Spin(8f), 1.3f, delay);
                 p.R.sharedMaterial = junk ? crateMat : stoneMat;
-                p.BaseScale = new Vector3(r * (1f + Rand() * 0.6f), r * (0.7f + Rand() * 0.5f), r * (1f + Rand() * 0.4f));
+                p.F.sharedMesh = chunkMeshes[(int)(Rand() * chunkMeshes.Length) % chunkMeshes.Length];
+                p.BaseScale = new Vector3(r * (1f + Rand() * 0.4f), r * (0.75f + Rand() * 0.4f), r * (1f + Rand() * 0.3f));
                 p.T.localScale = p.BaseScale;
             }
 
@@ -174,6 +187,7 @@ namespace LOP
                 var v = new Vector3(BrickWallLayout.LateralX(sg * (3.5f + Rand() * 2f)), (up ? 2f : 0.75f) + Rand(), 0.1f + Rand() * 0.25f);
                 var p = Spawn(Kind.Plate, towerPos + frame * local, frame * v, Spin(7f), 1.1f, delay);
                 p.R.sharedMaterial = junk ? crateMat : plateMat;
+                p.F.sharedMesh = shardMeshes[(int)(Rand() * shardMeshes.Length) % shardMeshes.Length];
                 //  풀에서 다시 쓴 조각엔 앞서 칠한 검은색이 남아 있다 — 상자 조각이면 지운다.
                 if (!junk) CardRushDraw.Tint(p.R, block, PlateDark, 1f);
                 else p.R.SetPropertyBlock(null);
@@ -738,7 +752,7 @@ namespace LOP
 
         private Piece Create(Kind kind)
         {
-            Mesh mesh = kind == Kind.Chunk ? chunkMesh : quadMesh;
+            Mesh mesh = kind == Kind.Chunk ? chunkMeshes[0] : kind == Kind.Plate ? shardMeshes[0] : quadMesh;
             Material mat = kind switch
             {
                 Kind.Chunk => stoneMat,
@@ -749,7 +763,7 @@ namespace LOP
                 _ => confettiMat,
             };
             GameObject go;
-            if (kind == Kind.Plate || kind == Kind.Bit || kind == Kind.Spark)
+            if (kind == Kind.Bit || kind == Kind.Spark)
             {
                 go = CardRushDraw.Box(kind.ToString(), root.transform, Vector3.zero, Vector3.one, mat);
             }
@@ -757,9 +771,11 @@ namespace LOP
             {
                 go = BrickWallLook.MeshObject(kind.ToString(), root.transform, mesh, mat, Vector3.zero, Quaternion.identity, Vector3.one);
             }
+            //  돌·판 조각은 바닥에 그림자를 드리운다(받지는 않는다 — 작아서 티가 안 난다).
+            if (kind == Kind.Chunk || kind == Kind.Plate) BrickWallLook.ShadowsOn(go, true, false);
             made[(int)kind]++;
             Made++;
-            return new Piece { Kind = kind, T = go.transform, R = go.GetComponent<Renderer>() };
+            return new Piece { Kind = kind, T = go.transform, R = go.GetComponent<Renderer>(), F = go.GetComponent<MeshFilter>() };
         }
 
         private void Release(Piece p, int index)
@@ -798,34 +814,6 @@ namespace LOP
             return tex;
         }
 
-        /// <summary>면마다 꺾인 정이십면체(지름 2) — 시안의 IcosahedronGeometry(1, 0).</summary>
-        internal static Mesh IcosahedronMesh()
-        {
-            float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
-            var v = new[]
-            {
-                new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0),
-                new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t),
-                new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1),
-            };
-            for (int i = 0; i < v.Length; i++) v[i] = v[i].normalized;
-            int[] f =
-            {
-                0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
-                3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
-            };
-            var b = new BrickWallLook.Builder();
-            for (int i = 0; i < f.Length; i += 3)
-            {
-                var a = v[f[i]];
-                var c = v[f[i + 1]];
-                var e = v[f[i + 2]];
-                var n = (a + c + e).normalized;
-                b.Tri(b.Vertex(a, n, Vector2.zero), b.Vertex(c, n, Vector2.right), b.Vertex(e, n, Vector2.up), n);
-            }
-            return b.Build("BrickWall_Chunk");
-        }
-
         /// <summary>한 변 1의 사각 판(+z에서 보이는 앞면) — 먼지·색종이.</summary>
         private static Mesh QuadMesh()
         {
@@ -843,10 +831,12 @@ namespace LOP
         {
             if (root != null) BrickWallLook.Kill(root);
             foreach (UnityEngine.Object o in new UnityEngine.Object[]
-                     { stoneMat, crateMat, plateMat, bitMat, puffMat, confettiMat, stoneTex, crateTex, puffTex, chunkMesh, quadMesh, arcMat, boltMat, arcRamp })
+                     { stoneMat, crateMat, plateMat, bitMat, puffMat, confettiMat, stoneTex, crateTex, puffTex, quadMesh, arcMat, boltMat, arcRamp })
             {
                 if (o != null) BrickWallLook.Kill(o);
             }
+            foreach (var m in chunkMeshes) BrickWallLook.Kill(m);
+            foreach (var m in shardMeshes) BrickWallLook.Kill(m);
             foreach (var s in arcs) BrickWallLook.Kill(s.Mesh);
             foreach (var s in bolts) BrickWallLook.Kill(s.Mesh);
             arcs.Clear();

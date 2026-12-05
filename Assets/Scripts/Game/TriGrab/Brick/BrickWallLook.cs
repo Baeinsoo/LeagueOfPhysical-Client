@@ -30,25 +30,105 @@ namespace LOP
         /// 모서리를 둥글린 상자. 경계 상자가 정확히 <paramref name="size"/>다(평평한 면 가운데가 끝까지 닿는다).
         /// 면마다 격자를 깔고 각 점을 안쪽 상자 쪽으로 당긴 뒤 반지름만큼 밀어낸다(둥근 정육면체 만드는 흔한 방법).
         /// </summary>
-        public static Mesh RoundedBoxMesh(Vector3 size, float radius, int bevelSteps = 3)
+        public static Mesh RoundedBoxMesh(Vector3 size, float radius, int bevelSteps = 3) => RoundedBoxMesh(size, radius, bevelSteps, 0);
+
+        /// <summary>
+        /// 모서리 깨진 둥근 상자. <paramref name="chipSeed"/>가 0이 아니면 평평한 면을 잘게 나누고(깨진 자리가 면 전체를 기울이지 않게)
+        /// 꼭짓점 몇 곳을 비스듬히 잘라 내고, 모서리 몇 곳에 V자 홈을 판다. 잘린 면은 그 면의 법선을 가져 툰 음영이 따로 진다.
+        /// 같은 씨앗이면 같은 모양. 깎기만 하므로 경계 상자는 그대로다.
+        /// </summary>
+        public static Mesh RoundedBoxMesh(Vector3 size, float radius, int bevelSteps, int chipSeed)
         {
             var half = size * 0.5f;
             radius = Mathf.Clamp(radius, 0.001f, Mathf.Min(half.x, Mathf.Min(half.y, half.z)) - 0.001f);
             var inner = half - Vector3.one * radius;
-            float[] xs = Nodes(half.x, radius, bevelSteps), ys = Nodes(half.y, radius, bevelSteps), zs = Nodes(half.z, radius, bevelSteps);
+            float cell = chipSeed != 0 ? ChipCell : 0f;
+            float[] xs = Nodes(half.x, radius, bevelSteps, cell), ys = Nodes(half.y, radius, bevelSteps, cell), zs = Nodes(half.z, radius, bevelSteps, cell);
+            var chips = chipSeed != 0 ? Chips(inner, radius, chipSeed) : null;
             var b = new Builder();
             //  면마다 (법선 축, 격자 축 u, 격자 축 v)
-            AddRoundedFace(b, 0, 1, 2, xs, ys, zs, half, inner, radius);
-            AddRoundedFace(b, 1, 2, 0, xs, ys, zs, half, inner, radius);
-            AddRoundedFace(b, 2, 0, 1, xs, ys, zs, half, inner, radius);
-            return b.Build("BrickWall_RoundedBox");
+            AddRoundedFace(b, 0, 1, 2, xs, ys, zs, half, inner, radius, chips);
+            AddRoundedFace(b, 1, 2, 0, xs, ys, zs, half, inner, radius, chips);
+            AddRoundedFace(b, 2, 0, 1, xs, ys, zs, half, inner, radius, chips);
+            return b.Build(chipSeed != 0 ? "BrickWall_ChippedBox" : "BrickWall_RoundedBox");
         }
 
-        //  한 축의 격자 점: 가운데 평평한 곳 한 칸 + 양 끝 둥근 곳은 0~45도를 같은 각도로 나눈다(45도에서 옆면과 만난다).
-        private static float[] Nodes(float h, float r, int steps)
+        /// <summary>깨진 벽돌의 평평한 면을 나누는 칸 크기(m) — 깨진 자리보다 작게.</summary>
+        public const float ChipCell = 0.06f;
+
+        //  깎는 자리 하나 = 반공간 하나(꼭짓점) 또는 둘(모서리 V자 홈). 모두 안에 든 점만 깎는다.
+        private struct Chip
+        {
+            public Vector3 P, N1, N2;
+            public bool Notch;
+        }
+
+        private static List<Chip> Chips(Vector3 inner, float r, int seed)
+        {
+            var rng = new Rng(seed);
+            var list = new List<Chip>();
+            //  꼭짓점 여덟 중 다섯 곳 정도를 비스듬히 잘라 낸다.
+            for (int c = 0; c < 8; c++)
+            {
+                if (rng.Next() < 0.38f) continue;
+                var s = new Vector3((c & 1) == 0 ? -1f : 1f, (c & 2) == 0 ? -1f : 1f, (c & 4) == 0 ? -1f : 1f);
+                var n = Vector3.Scale(s, new Vector3(0.6f + rng.Next() * 0.8f, 0.6f + rng.Next() * 0.8f, 0.6f + rng.Next() * 0.8f)).normalized;
+                float depth = 0.03f + rng.Next() * 0.03f;
+                list.Add(new Chip { P = Vector3.Scale(inner, s) + n * (r - depth), N1 = n });
+            }
+            //  모서리 열둘 중 세 곳에 작은 V자 홈.
+            for (int k = 0; k < 3; k++)
+            {
+                int axis = Mathf.Min(2, (int)(rng.Next() * 3f));
+                var s = new Vector3(rng.Next() < 0.5f ? -1f : 1f, rng.Next() < 0.5f ? -1f : 1f, rng.Next() < 0.5f ? -1f : 1f);
+                s[axis] = 0f;
+                var d = s.normalized;
+                var e = Vector3.zero;
+                e[axis] = 1f;
+                var at = Vector3.Scale(inner, s);
+                at[axis] = (rng.Next() - 0.5f) * 1.4f * inner[axis];
+                float depth = 0.025f + rng.Next() * 0.02f, tilt = 0.5f + rng.Next() * 0.4f;
+                list.Add(new Chip { P = at + d * (r - depth), N1 = (d + e * tilt).normalized, N2 = (d - e * tilt).normalized, Notch = true });
+            }
+            return list;
+        }
+
+        //  깎을 자리에 든 점은 가장 덜 움직이는 깎인 면 위로 옮기고, 법선은 그 면의 것.
+        private static void ApplyChips(List<Chip> chips, ref Vector3 p, ref Vector3 n)
+        {
+            if (chips == null) return;
+            foreach (var c in chips)
+            {
+                float d1 = Vector3.Dot(p - c.P, c.N1);
+                if (d1 <= 0f) continue;
+                if (!c.Notch)
+                {
+                    p -= c.N1 * d1;
+                    n = c.N1;
+                    continue;
+                }
+                float d2 = Vector3.Dot(p - c.P, c.N2);
+                if (d2 <= 0f) continue;
+                if (d1 < d2)
+                {
+                    p -= c.N1 * d1;
+                    n = c.N1;
+                }
+                else
+                {
+                    p -= c.N2 * d2;
+                    n = c.N2;
+                }
+            }
+        }
+
+        //  한 축의 격자 점: 가운데 평평한 곳(<paramref name="cell"/>이 0보다 크면 그 크기로 나눔) + 양 끝 둥근 곳은 0~45도를 같은 각도로 나눈다(45도에서 옆면과 만난다).
+        private static float[] Nodes(float h, float r, int steps, float cell = 0f)
         {
             var list = new List<float>();
             for (int k = steps; k >= 0; k--) list.Add(-(h - r + r * Mathf.Tan(k * Mathf.PI * 0.25f / steps)));
+            int cells = cell > 0f ? Mathf.Max(1, Mathf.CeilToInt(2f * (h - r) / cell)) : 1;
+            for (int k = 1; k < cells; k++) list.Add(-(h - r) + 2f * (h - r) * k / cells);
             for (int k = 0; k <= steps; k++) list.Add(h - r + r * Mathf.Tan(k * Mathf.PI * 0.25f / steps));
             //  45도의 tan은 1이지만 부동소수 끝자리 때문에 끝값을 정확히 맞춘다.
             list[0] = -h;
@@ -56,7 +136,7 @@ namespace LOP
             return list.ToArray();
         }
 
-        private static void AddRoundedFace(Builder b, int axis, int ua, int va, float[] xs, float[] ys, float[] zs, Vector3 half, Vector3 inner, float r)
+        private static void AddRoundedFace(Builder b, int axis, int ua, int va, float[] xs, float[] ys, float[] zs, Vector3 half, Vector3 inner, float r, List<Chip> chips)
         {
             float[][] nodes = { xs, ys, zs };
             float[] us = nodes[ua], vs = nodes[va];
@@ -75,7 +155,9 @@ namespace LOP
                         v[va] = vs[j];
                         var c = new Vector3(Mathf.Clamp(v.x, -inner.x, inner.x), Mathf.Clamp(v.y, -inner.y, inner.y), Mathf.Clamp(v.z, -inner.z, inner.z));
                         var n = (v - c).normalized;
-                        b.Vertex(c + n * r, n, new Vector2(v[ua], v[va]) / 0.9f);
+                        var p = c + n * r;
+                        ApplyChips(chips, ref p, ref n);
+                        b.Vertex(p, n, new Vector2(v[ua], v[va]) / 0.9f);
                     }
                 }
                 for (int j = 0; j < vs.Length - 1; j++)
@@ -141,10 +223,11 @@ namespace LOP
             }
         }
 
-        /// <summary>낮은 다각형 공(관중 머리 같은 먼 것).</summary>
-        private static void AddSphere(Builder b, Matrix4x4 m, float r, int lon, int lat)
+        /// <summary>낮은 다각형 공(관중 머리 같은 먼 것). <paramref name="paint"/>를 주면 (공 안 법선마다) 정점 색을 고른다.</summary>
+        private static void AddSphere(Builder b, Matrix4x4 m, float r, int lon, int lat, System.Func<Vector3, Color> paint = null)
         {
             int start = b.Count;
+            var keep = b.Paint;
             for (int j = 0; j <= lat; j++)
             {
                 float t = j * Mathf.PI / lat;
@@ -152,6 +235,7 @@ namespace LOP
                 {
                     float p = i * Mathf.PI * 2f / lon;
                     var n = new Vector3(Mathf.Sin(t) * Mathf.Sin(p), Mathf.Cos(t), Mathf.Sin(t) * Mathf.Cos(p));
+                    if (paint != null) b.Paint = paint(n);
                     b.Vertex(m.MultiplyPoint3x4(n * r), m.MultiplyVector(n).normalized, new Vector2(i / (float)lon, 1f - j / (float)lat));
                 }
             }
@@ -166,6 +250,57 @@ namespace LOP
                     if (j < lat - 1) b.Tri(a, c + 1, c, mid);
                 }
             }
+            if (paint != null) b.Paint = keep;
+        }
+
+        /// <summary>
+        /// 무대 조명 빛기둥: 꼭대기(원점, 반지름 <paramref name="top"/>)에서 아래(y = -1, 반지름 1)로 벌어지는 열린 원뿔. 크기로 길이·폭을 맞춘다.
+        /// UV v는 꼭대기 1 → 바닥 0(<see cref="BeamTexture"/>가 아래로 갈수록 옅게).
+        /// </summary>
+        public static Mesh BeamMesh(float top, int segments = 24)
+        {
+            var b = new Builder();
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = i * Mathf.PI * 2f / segments, a1 = (i + 1) * Mathf.PI * 2f / segments;
+                var d0 = new Vector3(Mathf.Sin(a0), 0f, Mathf.Cos(a0));
+                var d1 = new Vector3(Mathf.Sin(a1), 0f, Mathf.Cos(a1));
+                int s = b.Vertex(d0 * top, d0, new Vector2(i / (float)segments, 1f));
+                b.Vertex(d1 * top, d1, new Vector2((i + 1) / (float)segments, 1f));
+                b.Vertex(d1 + Vector3.down, d1, new Vector2((i + 1) / (float)segments, 0f));
+                b.Vertex(d0 + Vector3.down, d0, new Vector2(i / (float)segments, 0f));
+                b.Quad(s, s + 1, s + 2, s + 3, (d0 + d1) * 0.5f);
+            }
+            return b.Build("BrickWall_Beam");
+        }
+
+        /// <summary>빛기둥 무늬: 꼭대기(v=1)가 가장 진하고 아래로 갈수록 옅어지다 바닥 끝에서 사라진다. 흰색 — 재질 색·알파와 곱해진다.</summary>
+        public static Texture2D BeamTexture()
+        {
+            const int w = 4, h = 64;
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float v = y / (h - 1f);
+                float a = (0.45f + 0.55f * v) * Mathf.Clamp01(v * 7f);
+                for (int x = 0; x < w; x++) px[y * w + x] = new Color(1f, 1f, 1f, a);
+            }
+            return Texture(px, w, h, "BrickWall_BeamFade", TextureWrapMode.Clamp);
+        }
+
+        /// <summary>바닥 빛 웅덩이: 가운데가 진하고 가장자리로 부드럽게 사라지는 원(원판 UV에 맞춤).</summary>
+        public static Texture2D PoolTexture()
+        {
+            const int size = 64;
+            var px = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float r = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(size * 0.5f, size * 0.5f)) / (size * 0.5f);
+                    float a = Mathf.Clamp01(1f - r);
+                    px[y * size + x] = new Color(1f, 1f, 1f, a * a * (3f - 2f * a));
+                }
+            return Texture(px, size, size, "BrickWall_PoolFade", TextureWrapMode.Clamp);
         }
 
         /// <summary>위를 보는 납작한 고리(XZ 평면).</summary>
@@ -231,11 +366,82 @@ namespace LOP
             return b.Build("BrickWall_Lathe");
         }
 
-        /// <summary>관중 한 명(몸통 원기둥 + 머리 공)을 <paramref name="at"/>에 크기 <paramref name="scale"/>로 쌓는다. 몸·머리 색이 달라 따로 받는다.</summary>
-        public static void AddSpectator(Builder body, Builder head, Vector3 at, float scale)
+        /// <summary>툰 재질 영역(정점 색 빨강 = 번호/5) — 관중 한 메시를 몇 가지 색으로 칠할 때. 셰이더의 LookDevRegions 규칙 그대로.</summary>
+        public enum Region { Skin = 0, Top = 1, Sleeve = 2, Bottom = 3, Shoe = 4, Hair = 5 }
+
+        public static Color RegionPaint(Region r) => new Color((int)r / 5f, 0f, 0f, 1f);
+
+        /// <summary>관중 자세: 팔 내림 / 두 팔 V자로 듦 / 한 팔 흔듦.</summary>
+        public enum CheerPose { ArmsDown, ArmsUp, OneUp }
+
+        /// <summary>관중이 든 것: 없음 / 응원봉 / 작은 플래카드(두 팔로 머리 위에).</summary>
+        public enum CheerProp { None, Stick, Placard }
+
+        /// <summary>
+        /// 관중 한 명의 실루엣(몸통·머리·머리카락·두 팔, 들면 응원봉·플래카드)을 <paramref name="at"/>에 크기 <paramref name="scale"/>로 쌓는다.
+        /// <paramref name="inward"/>는 경기장 가운데 쪽. 색은 영역 번호로 칠하고 재질(영역 색)이 고른다 — 사람 하나가 한 메시라 묶음째 그린다.
+        /// </summary>
+        public static void AddSpectator(Builder b, Vector3 at, Vector3 inward, float scale, CheerPose pose, CheerProp prop)
         {
-            AddCylinder(body, Matrix4x4.TRS(at + Vector3.up * (0.155f * scale), Quaternion.identity, Vector3.one * scale), 0.11f, 0.15f, 0.31f, 8);
-            AddSphere(head, Matrix4x4.TRS(at + Vector3.up * (0.39f * scale), Quaternion.identity, Vector3.one * scale), 0.11f, 8, 5);
+            inward.y = 0f;
+            inward = inward.sqrMagnitude > 1e-6f ? inward.normalized : Vector3.forward;
+            var side = Vector3.Cross(Vector3.up, inward).normalized;
+            var face = Quaternion.LookRotation(inward, Vector3.up);
+            Matrix4x4 M(Vector3 local, Quaternion rot) => Matrix4x4.TRS(at + local * scale, rot, Vector3.one * scale);
+
+            b.Paint = RegionPaint(Region.Top);
+            AddCylinder(b, M(Vector3.up * 0.15f, face), 0.095f, 0.13f, 0.3f, 6);
+            //  머리: 위·뒤쪽은 머리카락 색.
+            AddSphere(b, M(Vector3.up * 0.4f, face), 0.1f, 7, 5,
+                n => RegionPaint(n.y > 0.35f || (n.y > -0.15f && n.z < -0.45f) ? Region.Hair : Region.Skin));
+
+            var shoulderY = Vector3.up * 0.27f;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                bool up = pose == CheerPose.ArmsUp || (pose == CheerPose.OneUp && s > 0);
+                float spread = prop == CheerProp.Placard ? 0.18f : 0.5f;
+                var dir = up ? (Vector3.up * Mathf.Cos(spread) + side * (s * Mathf.Sin(spread))).normalized
+                             : (Vector3.down * Mathf.Cos(0.3f) + side * (s * Mathf.Sin(0.3f))).normalized;
+                var shoulder = shoulderY + side * (s * 0.11f);
+                const float arm = 0.2f;
+                b.Paint = RegionPaint(Region.Sleeve);
+                AddCylinder(b, M(shoulder + dir * (arm * 0.5f), Quaternion.FromToRotation(Vector3.up, dir)), 0.026f, 0.03f, arm, 4);
+                if (up && prop == CheerProp.Stick && (pose == CheerPose.OneUp || s > 0))
+                {
+                    b.Paint = RegionPaint(Region.Shoe);
+                    AddCylinder(b, M(shoulder + dir * (arm + 0.09f), Quaternion.FromToRotation(Vector3.up, dir)), 0.018f, 0.018f, 0.18f, 4);
+                }
+            }
+            if (prop == CheerProp.Placard && pose == CheerPose.ArmsUp)
+            {
+                b.Paint = RegionPaint(Region.Bottom);
+                AddBox(b, M(Vector3.up * 0.56f, face), new Vector3(0.3f, 0.17f, 0.014f));
+            }
+            b.Paint = Color.white;
+        }
+
+        private static void AddBox(Builder b, Matrix4x4 m, Vector3 size)
+        {
+            var h = size * 0.5f;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    var n = Vector3.zero;
+                    n[axis] = sign;
+                    int ua = (axis + 1) % 3, va = (axis + 2) % 3;
+                    int s = b.Count;
+                    foreach (var (u, v) in new[] { (-1f, -1f), (1f, -1f), (1f, 1f), (-1f, 1f) })
+                    {
+                        var p = Vector3.zero;
+                        p[axis] = sign * h[axis];
+                        p[ua] = u * h[ua];
+                        p[va] = v * h[va];
+                        b.Vertex(m.MultiplyPoint3x4(p), m.MultiplyVector(n).normalized, new Vector2(u * 0.5f + 0.5f, v * 0.5f + 0.5f));
+                    }
+                    b.Quad(s, s + 1, s + 2, s + 3, m.MultiplyVector(n));
+                }
+            }
         }
 
         /// <summary>깃발 줄의 삼각 깃발 하나(꼭대기 줄 위 점에서 아래로). 양면이 보이게 뒷면도 넣는다.</summary>
@@ -264,13 +470,17 @@ namespace LOP
             public Transform Scale;
             /// <summary>쇠머리 가운데(자루 끝). 머리의 긴 축은 이것의 x축이다.</summary>
             public Transform Head;
-            /// <summary>쇠머리 통 — 열기(빠르게 칠수록 달아오름)를 이 렌더러에만 칠한다.</summary>
+            /// <summary>쇠머리 통 — 열기(빠르게 칠수록 달아오름)를 이 렌더러에만 칠한다. 재질도 다른 부분과 따로다.</summary>
             public Renderer Barrel;
         }
 
+        /// <summary>쇠머리 통의 반지름·반길이, 양끝 테의 반지름·두께(m). 망치 자세 식의 머리 크기(<see cref="BrickWallHammerPose.HeadRadius"/>) 안에 든다.</summary>
+        public const float BarrelRadius = 0.145f, BarrelHalf = 0.215f, CapRadius = 0.163f, CapThick = 0.05f;
+
         /// <summary>
-        /// 나무 자루 + 통 모양 쇠머리 망치(시안 비율의 반, 자루는 <see cref="BrickWallHammerPose.HandleLength"/>).
-        /// 손잡이 감개·머리 띠는 <paramref name="seat"/> 색. <paramref name="kit"/>(재질·메시)는 부른 쪽이 갖는다.
+        /// 만화 망치(시안 비율의 반, 자루는 <see cref="BrickWallHammerPose.HandleLength"/>): 나무 결 자루 + 끝 손잡이 혹,
+        /// 내 색 손잡이 감김 띠, 자루가 머리에 박히는 쇠고리, 모서리를 둥글린 통 모양 쇠머리(가운데가 살짝 부푼다), 양끝 밝은 테, 내 색 띠, 금속 하이라이트.
+        /// 외곽선은 툰 재질이 그린다. 감김 띠·머리 띠는 <paramref name="seat"/> 색. <paramref name="kit"/>(재질·메시)는 부른 쪽이 갖는다.
         /// </summary>
         public static HammerParts BuildHammer(Transform parent, HammerKit kit, Color seat, MaterialPropertyBlock block)
         {
@@ -278,56 +488,327 @@ namespace LOP
             var root = CardRushDraw.Node("Hammer", parent).transform;
             var scale = CardRushDraw.Node("Scale", root).transform;
             MeshObject("Handle", scale, kit.Handle, kit.Wood, new Vector3(0f, len * 0.5f, 0f), Quaternion.identity, Vector3.one);
-            foreach (float y in new[] { 0.06f, 0.16f })
-            {
-                var wrap = MeshObject("Grip", scale, kit.Cylinder, kit.Tinted, new Vector3(0f, y, 0f), Quaternion.identity, new Vector3(0.1f, 0.05f, 0.1f));
-                CardRushDraw.Tint(wrap.GetComponent<Renderer>(), block, seat, 1f);
-            }
+            MeshObject("Knob", scale, kit.Knob, kit.Wood, new Vector3(0f, -0.01f, 0f), Quaternion.identity, Vector3.one);
+            var grip = MeshObject("Grip", scale, kit.Grip, kit.Tinted, Vector3.zero, Quaternion.identity, Vector3.one);
+            CardRushDraw.Tint(grip.GetComponent<Renderer>(), block, seat, 1f);
+            MeshObject("Collar", scale, kit.Collar, kit.Cap, new Vector3(0f, len - BarrelRadius - 0.012f, 0f), Quaternion.identity, Vector3.one);
             var head = CardRushDraw.Node("Head", scale).transform;
             head.localPosition = new Vector3(0f, len, 0f);
             var sideways = Quaternion.Euler(0f, 0f, 90f);
-            var barrel = MeshObject("Barrel", head, kit.Cylinder, kit.Iron, Vector3.zero, sideways, new Vector3(0.29f, 0.46f, 0.29f));
-            foreach (float x in new[] { -0.23f, 0.23f })
+            var barrel = MeshObject("Barrel", head, kit.Barrel, kit.Iron, Vector3.zero, sideways, Vector3.one);
+            foreach (float x in new[] { -1f, 1f })
             {
-                MeshObject("Cap", head, kit.Cylinder, kit.Cap, new Vector3(x, 0f, 0f), sideways, new Vector3(0.33f, 0.05f, 0.33f));
+                MeshObject("Cap", head, kit.Cap_, kit.Cap, new Vector3(x * (BarrelHalf + CapThick * 0.5f - 0.025f), 0f, 0f), sideways, Vector3.one);
             }
-            var band = MeshObject("Band", head, kit.Cylinder, kit.Tinted, Vector3.zero, sideways, new Vector3(0.305f, 0.08f, 0.305f));
+            var band = MeshObject("Band", head, kit.Band, kit.Tinted, Vector3.zero, sideways, Vector3.one);
             CardRushDraw.Tint(band.GetComponent<Renderer>(), block, seat, 1f);
-            var shine = CardRushDraw.Primitive(PrimitiveType.Sphere, "Shine", head, kit.Shine);
-            shine.transform.localPosition = new Vector3(-0.09f, 0.09f, 0.08f);
-            shine.transform.localScale = new Vector3(0.19f, 0.042f, 0.06f);
+            //  금속 하이라이트: 위쪽 앞으로 길게 한 줄 + 짧은 점 하나(빛을 받지 않는 흰색).
+            var shine = MeshObject("Shine", head, kit.ShineMesh, kit.Shine, new Vector3(-0.03f, 0.105f, 0.098f), Quaternion.Euler(43f, 0f, 0f), new Vector3(0.24f, 0.018f, 0.04f));
+            MeshObject("Shine2", head, kit.ShineMesh, kit.Shine, new Vector3(0.12f, 0.11f, 0.094f), Quaternion.Euler(43f, 0f, 0f), new Vector3(0.035f, 0.016f, 0.03f));
+            ShadowsOn(root.gameObject, true, false);
+            shine.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return new HammerParts { Root = root, Scale = scale, Head = head, Barrel = barrel.GetComponent<Renderer>() };
         }
 
-        /// <summary>망치들이 같이 쓰는 재질·메시. 내 색 부분(감개·띠)은 <see cref="Tinted"/>를 몸마다 칠한다.</summary>
+        /// <summary>망치들이 같이 쓰는 재질·메시. 내 색 부분(감개·띠)은 <see cref="Tinted"/>를 몸마다 칠한다. 쇠머리(<see cref="Iron"/>)는 열기를 칠하는 따로 재질.</summary>
         public sealed class HammerKit
         {
             public Material Wood, Iron, Cap, Tinted, Shine;
-            /// <summary>지름 1, 높이 1 원기둥 — 크기로 늘려 쓴다.</summary>
-            public Mesh Cylinder;
-            public Mesh Handle;
+            public Mesh Handle, Knob, Grip, Collar, Barrel, Cap_, Band, ShineMesh;
+            public Texture2D WoodTex, IronTex;
 
-            public static HammerKit Create() => new HammerKit
+            public static HammerKit Create()
             {
-                Wood = CardRushDraw.Opaque("BrickWall_Handle", HandleWood),
-                Iron = CardRushDraw.Opaque("BrickWall_HammerIron", HammerIron),
-                Cap = CardRushDraw.Opaque("BrickWall_HammerCap", HammerCap),
-                Tinted = CardRushDraw.Opaque("BrickWall_HammerTint", Color.white),
-                Shine = Unlit("BrickWall_HammerShine", Color.white),
-                Cylinder = CylinderMesh(0.5f, 0.5f, 1f, 16),
-                Handle = CylinderMesh(0.035f, 0.0425f, BrickWallHammerPose.HandleLength, 10),
-            };
+                var k = new HammerKit
+                {
+                    WoodTex = WoodGrainTexture(),
+                    IronTex = BrushedIronTexture(),
+                    Handle = CylinderMesh(0.035f, 0.0425f, BrickWallHammerPose.HandleLength, 12),
+                    Knob = RevolveMesh(new[] { V(0f, -0.04f), V(0.03f, -0.037f), V(0.05f, -0.022f), V(0.055f, 0f), V(0.05f, 0.02f), V(0.04f, 0.03f) }, 14, "BrickWall_HammerKnob"),
+                    Grip = GripMesh(),
+                    Collar = RevolveMesh(RoundedBand(0.034f, 0.052f, 0.06f, 0.012f), 16, "BrickWall_HammerCollar"),
+                    Barrel = RevolveMesh(BarrelProfile(), 24, "BrickWall_HammerBarrel"),
+                    Cap_ = RevolveMesh(RoundedDisc(CapRadius, CapThick, 0.018f), 24, "BrickWall_HammerCap"),
+                    Band = RevolveMesh(RoundedBand(BarrelRadius - 0.01f, BarrelRadius + 0.009f, 0.075f, 0.012f), 24, "BrickWall_HammerBand"),
+                    ShineMesh = SphereMesh(0.5f, 10, 6),
+                };
+                k.Wood = Toon("BrickWall_Handle", HandleWood, k.WoodTex);
+                k.Iron = Toon("BrickWall_HammerIron", HammerIron, k.IronTex);
+                Rim(k.Iron, new Color(0.9f, 0.95f, 1f), 0.55f, 2.2f);
+                k.Cap = CardRushDraw.Opaque("BrickWall_HammerCap", HammerCap);
+                Rim(k.Cap, Color.white, 0.4f, 2.5f);
+                k.Tinted = CardRushDraw.Opaque("BrickWall_HammerTint", Color.white);
+                k.Shine = Unlit("BrickWall_HammerShine", Color.white);
+                return k;
+            }
 
             public void Destroy()
             {
-                foreach (Object o in new Object[] { Wood, Iron, Cap, Tinted, Shine, Cylinder, Handle }) Kill(o);
+                foreach (Object o in new Object[] { Wood, Iron, Cap, Tinted, Shine, Handle, Knob, Grip, Collar, Barrel, Cap_, Band, ShineMesh, WoodTex, IronTex }) Kill(o);
             }
+        }
+
+        private static Vector2 V(float r, float y) => new Vector2(r, y);
+
+        //  통: 가운데가 살짝 부푼 원통, 양끝 모서리를 둥글리고 끝면은 닫는다(축은 y, 단면은 (반지름, 높이)).
+        private static Vector2[] BarrelProfile()
+        {
+            const float round = 0.04f, bulge = 0.006f;
+            var pts = new List<Vector2> { V(0f, -BarrelHalf) };
+            for (int k = 0; k <= 4; k++)
+            {
+                float a = k * Mathf.PI * 0.5f / 4f;
+                pts.Add(V(BarrelRadius - round + Mathf.Sin(a) * round, -BarrelHalf + round - Mathf.Cos(a) * round));
+            }
+            for (int k = 1; k < 6; k++)
+            {
+                float y = -BarrelHalf + round + (2f * (BarrelHalf - round)) * k / 6f;
+                pts.Add(V(BarrelRadius + bulge * Mathf.Cos(y / BarrelHalf * Mathf.PI * 0.5f), y));
+            }
+            for (int k = 0; k <= 4; k++)
+            {
+                float a = k * Mathf.PI * 0.5f / 4f;
+                pts.Add(V(BarrelRadius - round + Mathf.Cos(a) * round, BarrelHalf - round + Mathf.Sin(a) * round));
+            }
+            pts.Add(V(0f, BarrelHalf));
+            return pts.ToArray();
+        }
+
+        //  닫힌 원판(두께 <paramref name="thick"/>), 둘레 모서리를 둥글린다.
+        private static Vector2[] RoundedDisc(float radius, float thick, float round)
+        {
+            float h = thick * 0.5f;
+            var pts = new List<Vector2> { V(0f, -h) };
+            for (int k = 0; k <= 3; k++)
+            {
+                float a = k * Mathf.PI * 0.5f / 3f;
+                pts.Add(V(radius - round + Mathf.Sin(a) * round, -h + round - Mathf.Cos(a) * round));
+            }
+            for (int k = 0; k <= 3; k++)
+            {
+                float a = k * Mathf.PI * 0.5f / 3f;
+                pts.Add(V(radius - round + Mathf.Cos(a) * round, h - round + Mathf.Sin(a) * round));
+            }
+            pts.Add(V(0f, h));
+            return pts.ToArray();
+        }
+
+        //  가운데가 빈 고리 띠(안 반지름 → 바깥 반지름, 높이 <paramref name="height"/>), 바깥 모서리를 둥글린다.
+        private static Vector2[] RoundedBand(float inner, float outer, float height, float round)
+        {
+            float h = height * 0.5f;
+            var pts = new List<Vector2> { V(inner, -h) };
+            for (int k = 0; k <= 3; k++)
+            {
+                float a = k * Mathf.PI * 0.5f / 3f;
+                pts.Add(V(outer - round + Mathf.Sin(a) * round, -h + round - Mathf.Cos(a) * round));
+            }
+            for (int k = 0; k <= 3; k++)
+            {
+                float a = k * Mathf.PI * 0.5f / 3f;
+                pts.Add(V(outer - round + Mathf.Cos(a) * round, h - round + Mathf.Sin(a) * round));
+            }
+            pts.Add(V(inner, h));
+            return pts.ToArray();
+        }
+
+        //  손잡이 감김 띠: 자루 아래쪽에 살짝 기울인 고리 다섯을 엇갈려 감는다(한 메시 — 몸마다 색 하나로 칠한다).
+        private static Mesh GripMesh()
+        {
+            var b = new Builder();
+            var prof = RoundedBand(0.03f, 0.05f, 0.048f, 0.014f);
+            for (int i = 0; i < 5; i++)
+            {
+                float y = 0.04f + i * 0.044f;
+                var m = Matrix4x4.TRS(new Vector3(0f, y, 0f), Quaternion.Euler(i % 2 == 0 ? 9f : -9f, i * 37f, 0f), Vector3.one);
+                AddRevolve(b, m, prof, 14);
+            }
+            return b.Build("BrickWall_HammerGrip");
+        }
+
+        /// <summary>(반지름, 높이) 단면을 y축으로 돌린 매끈한 메시(법선은 단면 이웃 둘의 평균). 끝이 반지름 0이면 닫힌다.</summary>
+        public static Mesh RevolveMesh(Vector2[] profile, int segments, string name)
+        {
+            var b = new Builder();
+            AddRevolve(b, Matrix4x4.identity, profile, segments);
+            return b.Build(name);
+        }
+
+        private static void AddRevolve(Builder b, Matrix4x4 m, Vector2[] prof, int seg)
+        {
+            int count = prof.Length;
+            var n2 = new Vector2[count];
+            var along = new float[count];
+            for (int k = 0; k < count; k++)
+            {
+                var acc = Vector2.zero;
+                if (k > 0) acc += Outward(prof[k] - prof[k - 1]);
+                if (k < count - 1) acc += Outward(prof[k + 1] - prof[k]);
+                n2[k] = acc.normalized;
+                along[k] = k == 0 ? 0f : along[k - 1] + Vector2.Distance(prof[k], prof[k - 1]);
+            }
+            float total = Mathf.Max(1e-5f, along[count - 1]);
+            int start = b.Count;
+            for (int k = 0; k < count; k++)
+            {
+                for (int i = 0; i <= seg; i++)
+                {
+                    float a = i * Mathf.PI * 2f / seg;
+                    var dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                    var p = dir * prof[k].x + Vector3.up * prof[k].y;
+                    var n = dir * n2[k].x + Vector3.up * n2[k].y;
+                    b.Vertex(m.MultiplyPoint3x4(p), m.MultiplyVector(n).normalized, new Vector2(i / (float)seg, along[k] / total));
+                }
+            }
+            for (int k = 0; k < count - 1; k++)
+            {
+                for (int i = 0; i < seg; i++)
+                {
+                    int a0 = start + k * (seg + 1) + i, a1 = a0 + seg + 1;
+                    var facing = (b.Normal(a0) + b.Normal(a0 + 1) + b.Normal(a1) + b.Normal(a1 + 1));
+                    if (prof[k].x > 1e-5f) b.Tri(a0, a0 + 1, a1 + 1, facing);
+                    if (prof[k + 1].x > 1e-5f) b.Tri(a0, a1 + 1, a1, facing);
+                }
+            }
+        }
+
+        //  단면을 따라 위로 갈 때 바깥(반지름이 느는 쪽)을 보는 법선.
+        private static Vector2 Outward(Vector2 d) => new Vector2(d.y, -d.x).normalized;
+
+        /// <summary>매끈한 공(지름 <paramref name="radius"/>×2).</summary>
+        public static Mesh SphereMesh(float radius, int lon, int lat)
+        {
+            var b = new Builder();
+            AddSphere(b, Matrix4x4.identity, radius, lon, lat);
+            return b.Build("BrickWall_Sphere");
+        }
+
+        // ---------------------------------------------------------------- 파편
+
+        /// <summary>깎인 다면체 종류 수.</summary>
+        public const int ChunkVariants = 4, ShardVariants = 3;
+
+        /// <summary>
+        /// 깨진 돌 조각(반지름 1 안): 조금 울퉁불퉁한 공을 평면 몇 장으로 잘라 내고 면마다 꺾어 칠한다(각진 돌).
+        /// <paramref name="variant"/>마다 모양이 다르고, 같은 번호면 같은 모양.
+        /// </summary>
+        public static Mesh ChunkMesh(int variant)
+        {
+            var rng = new Rng(101 + variant * 17);
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            Icosphere(verts, tris);
+            for (int i = 0; i < verts.Count; i++) verts[i] *= 0.86f + rng.Next() * 0.14f;
+            int cuts = 4 + variant % 3;
+            for (int c = 0; c < cuts; c++)
+            {
+                var n = new Vector3(rng.Next() - 0.5f, rng.Next() - 0.5f, rng.Next() - 0.5f);
+                if (n.sqrMagnitude < 1e-4f) n = Vector3.up;
+                n.Normalize();
+                float d = 0.42f + rng.Next() * 0.3f;
+                for (int i = 0; i < verts.Count; i++)
+                {
+                    float o = Vector3.Dot(verts[i], n) - d;
+                    if (o > 0f) verts[i] -= n * o;
+                }
+            }
+            var b = new Builder();
+            for (int t = 0; t < tris.Count; t += 3)
+            {
+                Vector3 a = verts[tris[t]], c = verts[tris[t + 1]], e = verts[tris[t + 2]];
+                var fn = Vector3.Cross(c - a, e - a);
+                if (fn.sqrMagnitude < 1e-10f) continue;
+                fn.Normalize();
+                if (Vector3.Dot(fn, a + c + e) < 0f) fn = -fn;
+                b.Tri(b.Vertex(a, fn, Vector2.zero), b.Vertex(c, fn, Vector2.right), b.Vertex(e, fn, Vector2.up), fn);
+            }
+            return b.Build("BrickWall_Chunk" + variant);
+        }
+
+        //  한 번 나눈 정이십면체(정점 42, 삼각형 80), 반지름 1.
+        private static void Icosphere(List<Vector3> v, List<int> t)
+        {
+            float g = (1f + Mathf.Sqrt(5f)) * 0.5f;
+            var basePts = new[]
+            {
+                new Vector3(-1, g, 0), new Vector3(1, g, 0), new Vector3(-1, -g, 0), new Vector3(1, -g, 0),
+                new Vector3(0, -1, g), new Vector3(0, 1, g), new Vector3(0, -1, -g), new Vector3(0, 1, -g),
+                new Vector3(g, 0, -1), new Vector3(g, 0, 1), new Vector3(-g, 0, -1), new Vector3(-g, 0, 1),
+            };
+            foreach (var p in basePts) v.Add(p.normalized);
+            int[] f =
+            {
+                0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+                3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
+            };
+            var mids = new Dictionary<long, int>();
+            int Mid(int a, int b)
+            {
+                long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+                if (mids.TryGetValue(key, out int m)) return m;
+                v.Add(((v[a] + v[b]) * 0.5f).normalized);
+                mids[key] = v.Count - 1;
+                return v.Count - 1;
+            }
+            for (int i = 0; i < f.Length; i += 3)
+            {
+                int a = f[i], b = f[i + 1], c = f[i + 2];
+                int ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
+                t.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+            }
+        }
+
+        /// <summary>
+        /// 얼굴판 조각: 들쭉날쭉한 다각형 판(가로세로 1 안, 두께 1 — 크기로 얇게 쓴다). 위아래 판은 평평, 옆은 꺾어 칠한다.
+        /// </summary>
+        public static Mesh ShardMesh(int variant)
+        {
+            var rng = new Rng(301 + variant * 29);
+            int sides = 5 + variant % 2;
+            var ring = new Vector2[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float a = (i + (rng.Next() - 0.5f) * 0.5f) / sides * Mathf.PI * 2f;
+                float r = 0.32f + rng.Next() * 0.18f;
+                ring[i] = new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
+            }
+            var b = new Builder();
+            foreach (float z in new[] { -0.5f, 0.5f })
+            {
+                var n = new Vector3(0f, 0f, z);
+                int c = b.Vertex(new Vector3(0f, 0f, z), n.normalized, new Vector2(0.5f, 0.5f));
+                for (int i = 0; i < sides; i++)
+                {
+                    var p0 = ring[i];
+                    var p1 = ring[(i + 1) % sides];
+                    int s0 = b.Vertex(new Vector3(p0.x, p0.y, z), n.normalized, p0 + Vector2.one * 0.5f);
+                    int s1 = b.Vertex(new Vector3(p1.x, p1.y, z), n.normalized, p1 + Vector2.one * 0.5f);
+                    b.Tri(c, s0, s1, n);
+                }
+            }
+            for (int i = 0; i < sides; i++)
+            {
+                var p0 = ring[i];
+                var p1 = ring[(i + 1) % sides];
+                var e = p1 - p0;
+                var n = new Vector3(e.y, -e.x, 0f).normalized;
+                if (Vector2.Dot(new Vector2(n.x, n.y), p0 + p1) < 0f) n = -n;
+                int s = b.Vertex(new Vector3(p0.x, p0.y, -0.5f), n, Vector2.zero);
+                b.Vertex(new Vector3(p1.x, p1.y, -0.5f), n, Vector2.right);
+                b.Vertex(new Vector3(p1.x, p1.y, 0.5f), n, Vector2.one);
+                b.Vertex(new Vector3(p0.x, p0.y, 0.5f), n, Vector2.up);
+                b.Quad(s, s + 1, s + 2, s + 3, n);
+            }
+            return b.Build("BrickWall_Shard" + variant);
         }
 
         // ---------------------------------------------------------------- 텍스처
 
         /// <summary>얼룩 점 텍스처(흰 바탕 — 재질 색과 곱해진다). 같은 <paramref name="seed"/>면 같은 그림.</summary>
         public static Texture2D SpeckleTexture(Color[] dots, int seed, int size = 128)
+            => Texture(SpecklePixels(dots, seed, size), size, size, "BrickWall_Speckle", TextureWrapMode.Repeat);
+
+        private static Color[] SpecklePixels(Color[] dots, int seed, int size)
         {
             var px = Canvas(size, size, Color.white);
             var rng = new Rng(seed);
@@ -337,11 +818,147 @@ namespace LOP
                 c.a = 0.25f + rng.Next() * 0.35f;
                 Disc(px, size, size, rng.Next() * size, rng.Next() * size, 0.8f + rng.Next() * 2.2f, c, true);
             }
-            var tex = Texture(px, size, size, "BrickWall_Speckle", TextureWrapMode.Repeat);
+            return px;
+        }
+
+        /// <summary>
+        /// 벽돌 돌 무늬: 얼룩 점에 울퉁불퉁한 음영(<see cref="StoneNormalMap"/>의 법선으로 왼쪽 위 빛을 받은 밝기)과 패인 곳 어둠을 구워 넣는다.
+        /// 툰 셰이더가 노멀맵을 읽지 않아서 음영을 텍스처에 굽는다 — 셰이더가 노멀맵을 받으면 <see cref="Toon"/>이 그 자리에도 넣는다.
+        /// </summary>
+        public static Texture2D StoneSpeckle()
+        {
+            const int size = 128;
+            var px = SpecklePixels(new[] { Hex("#9c8466"), Hex("#7a6650"), Hex("#fff7e8") }, 11, size);
+            var height = StoneHeight(size, 11);
+            var normals = NormalsFromHeight(height, size, StoneBump);
+            var light = new Vector3(-0.45f, 0.55f, 0.7f).normalized;
+            float flat = light.z;
+            for (int i = 0; i < px.Length; i++)
+            {
+                float shade = Mathf.Clamp(1f + (Vector3.Dot(normals[i], light) - flat) * 0.9f, 0.78f, 1.12f);
+                shade *= Mathf.Lerp(0.9f, 1f, Mathf.Clamp01(height[i] * 1.6f));
+                var c = px[i];
+                px[i] = new Color(Mathf.Clamp01(c.r * shade), Mathf.Clamp01(c.g * shade), Mathf.Clamp01(c.b * shade), 1f);
+            }
+            return Texture(px, size, size, "BrickWall_StoneBumped", TextureWrapMode.Repeat);
+        }
+
+        /// <summary>돌 노멀맵의 울퉁불퉁 세기.</summary>
+        public const float StoneBump = 3.2f;
+
+        /// <summary>
+        /// 돌 표면 노멀맵(탄젠트 공간, 0~1로 담은 법선 — 선형 텍스처). 이음매 없이 반복된다. 같은 높이 지도에서 <see cref="StoneSpeckle"/>의 음영을 굽는다.
+        /// </summary>
+        public static Texture2D StoneNormalMap(int size = 128)
+        {
+            var normals = NormalsFromHeight(StoneHeight(size, 11), size, StoneBump);
+            var px = new Color[normals.Length];
+            for (int i = 0; i < px.Length; i++) px[i] = new Color(normals[i].x * 0.5f + 0.5f, normals[i].y * 0.5f + 0.5f, normals[i].z * 0.5f + 0.5f, 1f);
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true, true) { name = "BrickWall_StoneNormal", wrapMode = TextureWrapMode.Repeat, hideFlags = HideFlags.DontSave };
+            tex.SetPixels(px);
+            tex.Apply(true, false);
             return tex;
         }
 
-        public static Texture2D StoneSpeckle() => SpeckleTexture(new[] { Hex("#9c8466"), Hex("#7a6650"), Hex("#fff7e8") }, 11);
+        //  돌 높이(0~1): 반복되는 값 잡음 세 겹 + 작게 패인 자국. 가장자리가 반대편과 이어진다(반복 텍스처).
+        private static float[] StoneHeight(int size, int seed)
+        {
+            var h = new float[size * size];
+            var rng = new Rng(seed * 7 + 3);
+            foreach (var (cells, amp) in new[] { (4, 0.5f), (9, 0.3f), (22, 0.2f) })
+            {
+                var grid = new float[cells * cells];
+                for (int i = 0; i < grid.Length; i++) grid[i] = rng.Next();
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float fx = x / (float)size * cells, fy = y / (float)size * cells;
+                        int x0 = Mathf.FloorToInt(fx), y0 = Mathf.FloorToInt(fy);
+                        float tx = Smooth(fx - x0), ty = Smooth(fy - y0);
+                        float a = grid[(y0 % cells) * cells + x0 % cells], b = grid[(y0 % cells) * cells + (x0 + 1) % cells];
+                        float c = grid[((y0 + 1) % cells) * cells + x0 % cells], d = grid[((y0 + 1) % cells) * cells + (x0 + 1) % cells];
+                        h[y * size + x] += amp * Mathf.Lerp(Mathf.Lerp(a, b, tx), Mathf.Lerp(c, d, tx), ty);
+                    }
+                }
+            }
+            for (int k = 0; k < 26; k++)
+            {
+                float cx = rng.Next() * size, cy = rng.Next() * size, r = 1.5f + rng.Next() * 3.5f;
+                for (int y = Mathf.FloorToInt(cy - r); y <= Mathf.CeilToInt(cy + r); y++)
+                {
+                    for (int x = Mathf.FloorToInt(cx - r); x <= Mathf.CeilToInt(cx + r); x++)
+                    {
+                        float dd = Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / r;
+                        if (dd >= 1f) continue;
+                        int i = ((y % size + size) % size) * size + (x % size + size) % size;
+                        h[i] -= 0.25f * (1f - dd * dd);
+                    }
+                }
+            }
+            return h;
+        }
+
+        private static float Smooth(float t) => t * t * (3f - 2f * t);
+
+        //  높이의 기울기로 법선(이웃은 반대편으로 감아 읽는다).
+        private static Vector3[] NormalsFromHeight(float[] h, int size, float strength)
+        {
+            var n = new Vector3[h.Length];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float l = h[y * size + (x + size - 1) % size], r = h[y * size + (x + 1) % size];
+                    float d = h[((y + size - 1) % size) * size + x], u = h[((y + 1) % size) * size + x];
+                    n[y * size + x] = new Vector3((l - r) * strength, (d - u) * strength, 1f).normalized;
+                }
+            }
+            return n;
+        }
+
+        /// <summary>나무 결: 자루를 따라 흐르는 결(텍스처 세로) + 옹이 하나. 흰 바탕이 아니라 나무 밝기 차이만 — 재질 색과 곱해진다.</summary>
+        public static Texture2D WoodGrainTexture()
+        {
+            const int w = 64, h = 128;
+            var px = Canvas(w, h, Color.white);
+            var rng = new Rng(41);
+            for (int k = 0; k < 14; k++)
+            {
+                float x0 = rng.Next() * w, amp = 1f + rng.Next() * 2.5f, freq = 1f + rng.Next() * 2f, width = 0.6f + rng.Next() * 1.1f;
+                var c = new Color(0.55f, 0.36f, 0.2f, 0.25f + rng.Next() * 0.25f);
+                for (int y = 0; y < h; y++)
+                {
+                    float x = x0 + Mathf.Sin(y / (float)h * Mathf.PI * 2f * freq) * amp;
+                    for (int dx = -2; dx <= 2; dx++)
+                    {
+                        float px0 = Mathf.Floor(x) + dx;
+                        float dist = Mathf.Abs(px0 + 0.5f - x);
+                        if (dist > width) continue;
+                        var cc = c;
+                        cc.a *= 1f - dist / width;
+                        Blend(px, w, h, ((int)px0 % w + w) % w, y, cc);
+                    }
+                }
+            }
+            Disc(px, w, h, w * 0.3f, h * 0.62f, 3.2f, new Color(0.45f, 0.28f, 0.14f, 0.5f), true);
+            Annulus(px, w, h, w * 0.3f, h * 0.62f, 3.8f, 5f, new Color(0.55f, 0.36f, 0.2f, 0.3f));
+            return Texture(px, w, h, "BrickWall_WoodGrain", TextureWrapMode.Repeat);
+        }
+
+        /// <summary>쇠머리 결: 통의 길이 방향으로 가늘게 긁힌 밝기 차이(재질 색과 곱해진다).</summary>
+        public static Texture2D BrushedIronTexture()
+        {
+            const int w = 128, h = 32;
+            var px = Canvas(w, h, Color.white);
+            var rng = new Rng(57);
+            for (int x = 0; x < w; x++)
+            {
+                float v = 0.88f + rng.Next() * 0.12f;
+                for (int y = 0; y < h; y++) px[y * w + x] = new Color(v, v, v, 1f);
+            }
+            return Texture(px, w, h, "BrickWall_BrushedIron", TextureWrapMode.Repeat);
+        }
         public static Texture2D CrateSpeckle() => SpeckleTexture(new[] { Hex("#5a3a1a"), Hex("#3d2510"), Hex("#e8c79a") }, 23);
 
         /// <summary>
@@ -415,12 +1032,44 @@ namespace LOP
         // ---------------------------------------------------------------- 재질·도우미
 
         /// <summary>툰 재질 + 텍스처(곱해진다).</summary>
-        public static Material Toon(string name, Color color, Texture2D map = null)
+        public static Material Toon(string name, Color color, Texture2D map = null, Texture2D normalMap = null)
         {
             var m = CardRushDraw.Opaque(name, color);
             if (map != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", map);
             if (map != null) m.mainTexture = map;
+            //  툰 셰이더엔 노멀맵 자리가 없다(음영은 텍스처에 구웠다). 툰이 없어 Lit으로 떨어졌을 때만 쓰인다.
+            if (normalMap != null && m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", normalMap);
+                m.EnableKeyword("_NORMALMAP");
+            }
             return m;
+        }
+
+        /// <summary>툰 재질의 테두리 빛(뒤에서 비추는 듯한 가장자리 밝음). 빛 받는 쪽에만 생긴다.</summary>
+        public static void Rim(Material m, Color color, float strength, float power = 3f)
+        {
+            if (m == null) return;
+            if (m.HasProperty("_RimColor")) m.SetColor("_RimColor", color);
+            if (m.HasProperty("_RimStrength")) m.SetFloat("_RimStrength", strength);
+            if (m.HasProperty("_RimPower")) m.SetFloat("_RimPower", power);
+        }
+
+        /// <summary>뒤쪽 테두리 빛(벽돌·받침대·망치) — 은은한 보랏빛.</summary>
+        public static readonly Color RimLight = new Color(0.86f, 0.82f, 1f);
+
+        /// <summary>
+        /// <paramref name="root"/> 아래 렌더러들의 그림자 드리우기·받기. 실제로 그림자가 생기는지는 해(주 조명)가 정한다
+        /// — 이 판 조명(<see cref="BrickWallStageLighting"/>)이 끄면 아무것도 안 생긴다.
+        /// </summary>
+        public static void ShadowsOn(GameObject root, bool cast, bool receive)
+        {
+            if (root == null) return;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = cast ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = receive;
+            }
         }
 
         /// <summary>빛을 받지 않는 단색(깃발·반짝이) — 시안의 MeshBasicMaterial.</summary>
@@ -472,16 +1121,34 @@ namespace LOP
             private readonly List<Vector3> n = new List<Vector3>();
             private readonly List<Vector2> uv = new List<Vector2>();
             private readonly List<int> t = new List<int>();
+            private readonly List<Color> col = new List<Color>();
+            private bool painted;
 
             public int Count => v.Count;
 
             public Vector3 Position(int i) => v[i];
+
+            public Vector3 Normal(int i) => n[i];
+
+            /// <summary>이제부터 넣는 정점의 색. 툰 재질의 영역 색(<see cref="Region"/>)을 고를 때 쓴다.</summary>
+            public Color Paint
+            {
+                get => paint;
+                set
+                {
+                    paint = value;
+                    painted = true;
+                }
+            }
+
+            private Color paint = Color.white;
 
             public int Vertex(Vector3 position, Vector3 normal, Vector2 texcoord)
             {
                 v.Add(position);
                 n.Add(normal);
                 uv.Add(texcoord);
+                col.Add(paint);
                 return v.Count - 1;
             }
 
@@ -507,6 +1174,7 @@ namespace LOP
                 mesh.SetNormals(n);
                 mesh.SetUVs(0, uv);
                 mesh.SetTriangles(t, 0);
+                if (painted) mesh.SetColors(col);
                 mesh.RecalculateBounds();
                 return mesh;
             }

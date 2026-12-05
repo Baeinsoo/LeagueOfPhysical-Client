@@ -53,7 +53,8 @@ namespace LOP
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private GameObject worldRoot, cone, disc;
         private Renderer coneRenderer, discRenderer;
-        private Mesh chunkMesh, coneMesh, discMesh;
+        private Mesh coneMesh, discMesh;
+        private readonly Mesh[] chunkMeshes = new Mesh[BrickWallLook.ChunkVariants];
         private Material stoneMat, crateMat, shardMat, coneMat, discMat;
         private Texture2D stoneTex, crateTex, coneTex;
         private KnockbackLateUpdateDriver driver;
@@ -107,7 +108,7 @@ namespace LOP
             stoneMat = BrickWallLook.Toon("BrickWallAlive_Rubble", BrickWallLook.Stone, stoneTex);
             crateMat = BrickWallLook.Toon("BrickWallAlive_RubbleCrate", BrickWallLook.Crate, crateTex);
             shardMat = BrickWallLook.Toon("BrickWallAlive_Shard", ShardColor);
-            chunkMesh = BrickWallFx.IcosahedronMesh();
+            for (int i = 0; i < chunkMeshes.Length; i++) chunkMeshes[i] = BrickWallLook.ChunkMesh(i);
             if (towers != null) towers.Fx += OnFx;
             driver = KnockbackLateUpdateDriver.Create("BrickWallAliveDriver", Refresh);
         }
@@ -211,7 +212,8 @@ namespace LOP
                 }
                 else
                 {
-                    var go = BrickWallLook.MeshObject("Rubble", seat.Root.transform, chunkMesh, stoneMat, Vector3.zero, Quaternion.identity, Vector3.one);
+                    var go = BrickWallLook.MeshObject("Rubble", seat.Root.transform, chunkMeshes[seat.Items.Count % chunkMeshes.Length], stoneMat, Vector3.zero, Quaternion.identity, Vector3.one);
+                    BrickWallLook.ShadowsOn(go, true, true);
                     r = new Rubble { T = go.transform, R = go.GetComponent<Renderer>() };
                 }
                 r.R.sharedMaterial = junk ? crateMat : k > 0 && Rand() < 0.18f ? shardMat : stoneMat;
@@ -367,9 +369,14 @@ namespace LOP
             if (worldRoot != null) BrickWallLook.Kill(worldRoot);
             rubble.Clear();
             foreach (UnityEngine.Object o in new UnityEngine.Object[]
-                     { stoneMat, crateMat, shardMat, coneMat, discMat, stoneTex, crateTex, coneTex, chunkMesh, coneMesh, discMesh })
+                     { stoneMat, crateMat, shardMat, coneMat, discMat, stoneTex, crateTex, coneTex, coneMesh, discMesh })
             {
                 BrickWallLook.Kill(o);
+            }
+            for (int i = 0; i < chunkMeshes.Length; i++)
+            {
+                BrickWallLook.Kill(chunkMeshes[i]);
+                chunkMeshes[i] = null;
             }
         }
     }

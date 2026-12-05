@@ -1,6 +1,6 @@
 {
   "name": "tri-grab-brickwall-smoke",
-  "description": "벽 허물기(삼색 그랩 맵 24) 한 판 스모크(로컬 서버 에디터 + 봇 3). 로비까지 띄운 뒤 InMatch를 기다린다 — 진입은 시나리오 밖 eval(서버 픽스처 모드 14·맵 24, 클라 강제 키 LOP.Debug.ForceGameModeId 14·ForceMapId 24). HUD 카운트다운 '쾅!'(count-text — 대기 중엔 같은 칸에 '0 / 1 대기 중'이 떠서 숫자로 기다리면 안 된다) 뒤 화면 가운데에서 네 대각선으로 쓸기 12번(맞음·틀림 섞임) — 처음 넷·7·12번째는 쓸자마자 찍어 맞힌/틀린 순간(망치·조각·소리 글자·기절 별)이 맨 아래 얼굴판과 판 넷을 가리는지 본다. 판 중간은 3초마다 찍어 방해 상자 비행·착지를 잡고, 결과는 '내 기록'(최고 연속·완주 시간·정확도) 판까지 찍는다 → 확인 → 로비. 맞음·틀림·기절 판정은 숫자로(BrickWallClientState.Me/Match, 서버 BrickMatch) 시나리오 밖에서 본다.",
+  "description": "벽 허물기(삼색 그랩 맵 24) 한 판 스모크(로컬 서버 에디터 + 봇 3). 로비까지 띄운 뒤 InMatch를 기다린다 — 진입은 시나리오 밖 eval(서버 픽스처 모드 14·맵 24, 클라 강제 키 LOP.Debug.ForceGameModeId 14·ForceMapId 24). 판은 선수 입장 2.6초(카메라가 돌고 탑이 하늘에서 떨어지고 제목·이름표가 뜬다 — 판 넷·위 띠는 숨음) → 3·2·1 3초 → '쾅!'(count-text — 대기 중엔 같은 칸에 '0 / 1 대기 중'이 떠서 숫자로 기다리면 안 된다) 순서다. 입장 처음·가운데·카운트다운을 찍고, 쾅 뒤 화면 가운데에서 네 대각선으로 쓸기 12번(맞음·틀림 섞임 — 정답을 모르고 돌아가며 쓴다) — 처음 넷·7·12번째는 쓸자마자 찍어 맞힌/틀린 순간(망치·궤적·판정 글자·조각·기절 별)이 맨 아래 얼굴판과 판 넷을 가리는지 본다. 판 중간은 4초마다 찍어 남의 연출·추월 알림을 보고, 첫 완주자의 '끝까지' 알림, 판 끝 카메라(1등 자리·스포트라이트), 결과 '내 기록'(최고 연속·완주 시간·정확도) 판까지 찍는다 → 확인 → 로비. 번개 판정·막판 긴장·내 완주는 정답을 알아야 해서 시나리오 밖에서(정답 탐침 eval로 쓸기) 본다. 맞음·틀림 판정은 숫자로(BrickWallClientState.Me/Match, 서버 BrickMatch).",
   "repeat": 1,
   "setup": [
     {
@@ -32,7 +32,46 @@
     },
     {
       "op": "log",
-      "message": "판 씬 진입 — 카운트다운 '쾅!'을 기다린다(봇 셋이 채워져 4인 판)"
+      "message": "판 씬 진입 — 선수 입장(2.6초)을 기다린다(봇 셋이 채워져 4인 판). 대기 중(출발 틱 모름)에도 입장 시작 자세(넓은 카메라, 탑은 하늘, 제목 '벽 허물기')로 그린다. 입장 중엔 판 넷·위 띠가 숨고 이름표가 자리 순서로 튀어나온다"
+    },
+    {
+      "op": "ui_wait",
+      "name": "intro-title",
+      "timeout_s": 120,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.2
+    },
+    {
+      "op": "screenshot",
+      "as": "intro-early"
+    },
+    {
+      "op": "log",
+      "message": "입장 가운데 — 내 이름표 '나'가 튀어나올 때(입장 0.85초+자리마다 0.16초) 탑이 하늘에서 떨어지는 중이다"
+    },
+    {
+      "op": "ui_wait",
+      "text": "나",
+      "timeout_s": 60,
+      "optional": true
+    },
+    {
+      "op": "screenshot",
+      "as": "intro-mid"
+    },
+    {
+      "op": "ui_wait",
+      "name": "count-text",
+      "text_contains": "2",
+      "timeout_s": 10,
+      "optional": true
+    },
+    {
+      "op": "screenshot",
+      "as": "countdown"
     },
     {
       "op": "ui_wait",
@@ -291,51 +330,84 @@
     },
     {
       "op": "log",
-      "message": "봇이 40개를 다 깨고 10초 뒤(또는 3분 상한) 판이 끝난다 — 결과 화면"
+      "message": "판 중간 — 4초마다 찍어 남의 맞힘 연출·번개 줄기·추월 알림이 내 판 넷·얼굴판을 가리지 않는지, 방해 상자·경고·게이지가 한 번도 안 나오는지 본다"
+    },
+    {
+      "op": "wait",
+      "seconds": 4
+    },
+    {
+      "op": "screenshot",
+      "as": "mid-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 4
+    },
+    {
+      "op": "screenshot",
+      "as": "mid-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 4
+    },
+    {
+      "op": "screenshot",
+      "as": "mid-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 4
+    },
+    {
+      "op": "screenshot",
+      "as": "mid-4"
     },
     {
       "op": "log",
-      "message": "봇이 5연속마다 1등에게 방해 상자를 보낸다 — 3초마다 찍어 날아가는 상자·착지를 잡는다(포물선이 화면 안에 있는지)"
+      "message": "봇이 40개를 다 깨면 '끝까지 n' 알림이 뜨고 10초 뒤(또는 3분 상한) 판이 끝난다"
+    },
+    {
+      "op": "ui_wait",
+      "name": "end-pill",
+      "timeout_s": 240,
+      "optional": true
     },
     {
       "op": "wait",
-      "seconds": 3
+      "seconds": 0.5
     },
     {
       "op": "screenshot",
-      "as": "junk-watch-1"
+      "as": "first-finish"
+    },
+    {
+      "op": "ui_wait",
+      "name": "end-text",
+      "text_contains": "끝까지 0.",
+      "timeout_s": 20,
+      "optional": true
+    },
+    {
+      "op": "log",
+      "message": "판 끝 — 카메라가 경기장 바깥을 돌아 0.9초에 1등 탑 앞에 닿고 그 자리에 은은한 스포트라이트, 관중 파도(결과 씬 전환 3초 안)"
     },
     {
       "op": "wait",
-      "seconds": 3
+      "seconds": 1.6
     },
     {
       "op": "screenshot",
-      "as": "junk-watch-2"
+      "as": "finale-1"
     },
     {
       "op": "wait",
-      "seconds": 3
+      "seconds": 1.0
     },
     {
       "op": "screenshot",
-      "as": "junk-watch-3"
-    },
-    {
-      "op": "wait",
-      "seconds": 3
-    },
-    {
-      "op": "screenshot",
-      "as": "junk-watch-4"
-    },
-    {
-      "op": "wait",
-      "seconds": 3
-    },
-    {
-      "op": "screenshot",
-      "as": "junk-watch-5"
+      "as": "finale-2"
     },
     {
       "op": "wait_state",

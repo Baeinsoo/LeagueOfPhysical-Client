@@ -1,0 +1,119 @@
+using LOP.TriGrab;
+using LOP.TriGrab.Brick;
+using NUnit.Framework;
+
+namespace LOP.Tests
+{
+    /// <summary>벽 허물기 개인 기록 — 서버가 확인한 상태만 보고 적는다.</summary>
+    public class BrickWallRecordReporterTests
+    {
+        private sealed class FakeStore : IGameDataStore
+        {
+            public GameInfo gameInfo { get; set; }
+            public string userEntityId { get; set; } = "me";
+            public string formerEntityId { get; set; }
+            public void Clear() { }
+        }
+
+        private static BrickPlayer P(int hits, int miss, long doneTick = -1)
+            => new BrickPlayer { EntityId = "me", Hits = hits, Miss = miss, DoneTick = doneTick };
+
+        [Test]
+        public void 최고_연속은_서버_맞힘이_이어진_최댓값이고_거꾸로_안_간다()
+        {
+            var t = new BrickWallRecordTracker();
+            t.Observe(P(0, 0), 0);
+            t.Observe(P(3, 0), 0);
+            Assert.AreEqual(3, t.BestStreak);
+            t.Observe(P(5, 0), 0);       //  서버 Streak가 방해 벽돌로 0이 돼도 우리 연속은 이어진다
+            Assert.AreEqual(5, t.BestStreak);
+            t.Observe(P(5, 1), 0);       //  틀림 — 연속 끊김, 최고는 그대로
+            t.Observe(P(6, 1), 0);
+            Assert.AreEqual(5, t.BestStreak);
+            t.Observe(P(5, 1), 0);       //  낡은 장(숫자가 줄어도) 최고를 못 깎는다
+            Assert.AreEqual(5, t.BestStreak);
+        }
+
+        [Test]
+        public void 한_장에_틀림이_끼면_앞_맞힘을_이어_세지_않는다()
+        {
+            var t = new BrickWallRecordTracker();
+            t.Observe(P(0, 0), 0);
+            t.Observe(P(4, 1), 0);
+            Assert.AreEqual(0, t.BestStreak);
+        }
+
+        [Test]
+        public void 정확도는_맞힘_나누기_쓸기이고_쓸기_0번이면_없다()
+        {
+            var t = new BrickWallRecordTracker();
+            t.Observe(P(0, 0), 0);
+            Assert.IsNull(t.Accuracy);
+            t.Observe(P(7, 1), 0);
+            Assert.AreEqual(87.5d, t.Accuracy.Value, 1e-9d);
+        }
+
+        [Test]
+        public void 완주_시간은_완주한_장에_한_번만()
+        {
+            var t = new BrickWallRecordTracker();
+            Assert.IsNull(t.Observe(P(3, 0), 100));
+            double? sec = t.Observe(P(10, 0, 600), 100);
+            Assert.AreEqual(10d, sec.Value, 1e-9d);
+            Assert.IsNull(t.Observe(P(10, 0, 600), 100), "두 번째는 없다");
+        }
+
+        [Test]
+        public void 재접속으로_처음_본_장이_이미_완주면_안_적는다()
+        {
+            var t = new BrickWallRecordTracker();
+            Assert.IsNull(t.Observe(P(10, 0, 600), 100));
+            Assert.IsNull(t.Observe(P(10, 0, 600), 100));
+            Assert.AreEqual(0, t.BestStreak, "처음 본 장의 누적 맞힘은 이번 스코프가 본 연속이 아니다");
+        }
+
+        [Test]
+        public void 완주_못_하면_완주_시간이_없다()
+        {
+            var t = new BrickWallRecordTracker();
+            t.Observe(P(1, 0), 100);
+            Assert.IsNull(t.Observe(P(2, 1), 100));
+        }
+
+        [Test]
+        public void 리포터는_서버_상태만_읽어_기록지에_적는다()
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = new BrickMatch(42, 40);
+            var me = m.AddPlayer("me");
+            m.AddPlayer("other");
+            m.Start(0);
+            var sheet = new MatchRecordSheet(() => (13, 24), new FakePersonalRecordStore());
+            var reporter = new BrickWallRecordReporter(state, sheet);
+
+            state.Apply(BrickWallWire.ToWire(m, 1));
+            reporter.Tick();
+            long tick = 10;
+            for (int i = 0; i < 3; i++) m.TrySwipe("me", me.Current.Answer, tick += 20);
+            //  서버에 닿지 않은 내 예측 쓸기는 기록에 안 들어간다.
+            state.Apply(BrickWallWire.ToWire(m, tick));
+            state.PredictSwipe(state.Me.Current.Answer, tick + 1);
+            reporter.Tick();
+
+            var outcomes = sheet.Commit();
+            var byMetric = new System.Collections.Generic.Dictionary<string, double>();
+            foreach (var o in outcomes) byMetric[o.Metric.Id] = o.Value;
+            Assert.AreEqual(3d, byMetric[BrickWallRecordMetrics.BestStreak.Id]);
+            Assert.AreEqual(100d, byMetric[BrickWallRecordMetrics.Accuracy.Id]);
+            Assert.IsFalse(byMetric.ContainsKey(BrickWallRecordMetrics.FinishTime.Id), "완주 전");
+        }
+
+        [Test]
+        public void 정확도_글자는_백분율()
+        {
+            Assert.AreEqual("87.5%", RecordText.Value(BrickWallRecordMetrics.Accuracy, 87.5d));
+            Assert.AreEqual("+2.5%", RecordText.Diff(BrickWallRecordMetrics.Accuracy, 90d, 87.5d));
+            Assert.AreEqual("-2.5%", RecordText.Diff(BrickWallRecordMetrics.Accuracy, 87.5d, 90d));
+        }
+    }
+}

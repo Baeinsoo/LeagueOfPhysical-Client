@@ -103,6 +103,7 @@ namespace LOP.Tests
             Assert.AreSame(camera, container.Resolve(typeof(CameraController)));
 
             //  그림·카메라가 스코프에 걸려 있다 — 빠지면 카드·손·두더지·로봇·주문이 안 그려진다(에러 없이).
+            Assert.IsFalse(container.TryResolve(typeof(BrickWallRecordReporter), out _), "맵 23(링)은 벽 허물기 기록을 안 적는다");
             Assert.IsNotNull(container.Resolve(typeof(TriGrabCameraFit)));
             Assert.IsNotNull(container.Resolve(typeof(TriGrabCardsView)));
             Assert.IsNotNull(container.Resolve(typeof(TriGrabMoleView)));
@@ -145,6 +146,7 @@ namespace LOP.Tests
             builder.RegisterInstance(new AppearanceColorPalette(md));
             builder.RegisterInstance<MessagePipe.ISubscriber<LOP.Event.Entity.EntityCreated>>(new FakeSubscriber<LOP.Event.Entity.EntityCreated>());
             builder.RegisterInstance<MessagePipe.ISubscriber<BrickWallStateToC>>(new FakeSubscriber<BrickWallStateToC>());
+            builder.RegisterInstance(new MatchRecordSheet(() => (13, 24), new FakePersonalRecordStore()));
             builder.RegisterInstance<MessagePipe.ISubscriber<LeaveMatchToC>>(new FakeSubscriber<LeaveMatchToC>());
             builder.RegisterInstance(new AppStateMachine(null, null));
             builder.Register<MatchStartState>(Lifetime.Singleton);
@@ -154,6 +156,7 @@ namespace LOP.Tests
             var container = builder.Build();
 
             Assert.IsNotNull(container.Resolve(typeof(BrickWallPredictSystem)));
+            Assert.IsNotNull(container.Resolve(typeof(BrickWallRecordReporter)), "맵 24는 개인 기록을 적는다");
             Assert.IsNotNull(container.Resolve(typeof(BrickWallSwipeInput)));
             Assert.AreSame(container.Resolve(typeof(BrickWallClientState)), container.Resolve(typeof(BrickWallClientState)));
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.RaceStartView)));

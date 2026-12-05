@@ -7,24 +7,29 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 선수마다 손 앞의 망치와 기절 별. 쓸기가 새로 생기면(내 것은 예측 즉시, 남의 것은 LastTick이 바뀔 때) 휘두르고,
-    /// 몸은 제자리에서 휘두르는 쪽으로 살짝 비튼다. 몸의 실제 자리는 건드리지 않고 모델만 돌린다.
+    /// 선수마다 손 앞의 망치와 기절 별. 쓸기가 새로 생기면(내 것은 예측 즉시, 남의 것은 LastTick이 바뀔 때) 휘두른다:
+    /// 당김 → 늘어나며 휘두름 → 납작해지며 벽돌 옆면을 침(<see cref="BrickWallHammerPose"/>). 닿는 순간 망치 그림만 35 ms 멈춘다(히트스톱 — 입력·시뮬과 무관).
+    /// 틀리면 망치가 튕겨 아래로 돌아 나와 자기 머리를 치고(<see cref="BrickWallHammerPose"/>), 머리 위로 별·새가 돈다(<see cref="BrickWallStunFx"/>).
+    /// 기절한 몸은 비틀거리고, 망치에 맞는 순간 납작해졌다 튄다.
+    /// 몸은 치는 쪽으로 기울고 비틀며, 다 허물면 망치를 흔들며 뛴다. 몸의 실제 자리는 건드리지 않고 모델만 움직인다.
     /// </summary>
     public class BrickWallHammerView : IStartable, IDisposable
     {
-        private const int StarCount = 3;
-        private const float StarHeight = 1.35f, StarRadius = 0.3f, StarSpeed = 4f;
-
         private sealed class Hammer
         {
             public GameObject Root;
-            public Transform[] Stars;
+            public BrickWallLook.HammerParts Parts;
             public bool Swung;
             public int Dir = 2;
             public bool Ok;
             public float StartTime = -100f;
+            public bool WasStunned;
+            public float StunStartTime = -100f;
+            public float StunEndTime = -100f;
+            public bool WasDone;
+            public float DoneTime = -100f;
             public Transform Model;
-            public Vector3 ModelPos;
+            public Vector3 ModelPos, ModelScale;
             public Quaternion ModelRot;
         }
 
@@ -37,7 +42,9 @@ namespace LOP
         private readonly List<BrickPlayer> players = new List<BrickPlayer>();
         private readonly HashSet<string> alive = new HashSet<string>();
         private readonly List<string> gone = new List<string>();
-        private Material handleMat, headMat, capMat, starMat;
+        private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+        private BrickWallLook.HammerKit kit;
+        private BrickWallStunFx stunFx;
         private GameObject worldRoot;
         private KnockbackLateUpdateDriver driver;
 
@@ -49,24 +56,38 @@ namespace LOP
             this.actors = actors;
         }
 
+        /// <summary>선수의 망치 뿌리(시험용). 없으면 null.</summary>
+        public Transform HammerOf(string entityId) => hammers.TryGetValue(entityId, out var h) ? h.Root.transform : null;
+
+        /// <summary>기절 별·새(시험용).</summary>
+        public BrickWallStunFx Stun => stunFx;
+
         public void Start()
         {
-            handleMat = CardRushDraw.Opaque("BrickWall_Handle", Hex("#8a5a2b"));
-            headMat = CardRushDraw.Opaque("BrickWall_HammerHead", Hex("#9aa3b5"));
-            capMat = CardRushDraw.Opaque("BrickWall_HammerCap", Hex("#d9e0ee"));
-            starMat = CardRushDraw.Opaque("BrickWall_Star", TriGrabPalette.Star);
+            kit = BrickWallLook.HammerKit.Create();
             worldRoot = new GameObject("BrickWallHammers");
+            stunFx = new BrickWallStunFx(worldRoot.transform);
             driver = KnockbackLateUpdateDriver.Create("BrickWallHammerDriver", Refresh);
         }
 
         /// <summary>한 프레임 그리기(LateUpdate가 부른다 — 시험에서도 직접 부른다).</summary>
-        public void Refresh()
+        public void Refresh() => Refresh(Time.time);
+
+        /// <summary>시각을 넣어 한 프레임 그리기(시험용).</summary>
+        public void Refresh(float now) => Refresh(now, TriGrabRenderTicks.Local(runner), TriGrabRenderTicks.Remote(renderClock));
+
+        /// <summary>시각과 그리는 틱(내 것·남의 것)을 넣어 한 프레임 그리기(시험용 — 기절은 틱으로 가른다).</summary>
+        public void Refresh(float now, double local, double remote)
         {
-            if (state.Match == null) return;
+            if (state.Match == null)
+            {
+                stunFx?.HideAll();
+                return;
+            }
+            //  판이 끝나면 기절도 끝이다 — 별·새를 거둔다.
+            bool over = state.Match.Phase == BrickPhase.Over;
             int n = state.Match.Players.Count;
-            double local = TriGrabRenderTicks.Local(runner), remote = TriGrabRenderTicks.Remote(renderClock);
             string me = state.MyEntityId;
-            float now = Time.time;
             BrickWallViewPlayers.Collect(state, players);
 
             alive.Clear();
@@ -75,7 +96,7 @@ namespace LOP
                 alive.Add(p.EntityId);
                 if (!hammers.TryGetValue(p.EntityId, out var h))
                 {
-                    h = Build();
+                    h = Build(TriGrabPalette.Seat(p.Seat));
                     hammers[p.EntityId] = h;
                 }
                 if (tracker.Detect(p, out var swing))
@@ -93,16 +114,28 @@ namespace LOP
                 var bodyInFrame = visual != null
                     ? Quaternion.Inverse(frame) * (visual.transform.position - towerPos)
                     : new Vector3(0f, 0f, BrickWallSeats.BodyOffset);
-                var pivot = BrickWallHammerPose.Pivot(bodyInFrame);
+                double tickD = p.EntityId == me ? local : remote;
+                bool stunned = !over && BrickWallStunFx.IsStunned(p.StunUntilTick, tickD);
+                if (!h.WasStunned && stunned) h.StunStartTime = now;
+                if (h.WasStunned && !stunned) h.StunEndTime = now;
+                h.WasStunned = stunned;
+                if (p.Done && !h.WasDone) h.DoneTime = now;
+                h.WasDone = p.Done;
 
                 float since = now - h.StartTime;
-                h.Root.transform.SetPositionAndRotation(towerPos + frame * pivot,
-                    frame * BrickWallHammerPose.Rotation(h.Dir, h.Ok, h.Swung, since, pivot));
+                var pose = BrickWallHammerPose.Solve(new BrickWallHammerPose.SwingState
+                {
+                    Dir = h.Dir, Ok = h.Ok, Swung = h.Swung, Stunned = stunned, Done = p.Done,
+                    Since = since, SinceStunEnd = now - h.StunEndTime, Now = now, Body = bodyInFrame,
+                });
+                h.Root.transform.SetPositionAndRotation(towerPos + frame * pose.Pivot, frame * pose.Rotation);
+                h.Parts.Scale.localScale = pose.Scale;
 
-                double tickD = p.EntityId == me ? local : remote;
-                bool stunned = !double.IsNaN(tickD) && p.StunUntilTick > (long)Math.Floor(tickD);
-                PlaceStars(h, stunned, visual, now);
-                PoseBody(h, visual, stunned, now, since);
+                //  몸 모델이 아직 없으면 자리 식의 몸 위치에 띄운다(몸은 늘 그 자리에 선다).
+                var bodyWorld = visual != null ? visual.transform.position : BrickWallSeats.BodyPos(p.Seat, n);
+                stunFx.Set(p.EntityId, p.EntityId == me, stunned, bodyWorld, frame, now);
+                var lean = frame * new Vector3((pose.Pivot.x - BrickWallHammerPose.Pivot(bodyInFrame).x) * 0.5f, 0f, 0f);
+                PoseBody(h, visual, stunned, now, since, lean);
             }
 
             gone.Clear();
@@ -111,28 +144,13 @@ namespace LOP
             {
                 RestoreBody(hammers[id]);
                 Kill(hammers[id].Root);
+                stunFx.Forget(id);
                 hammers.Remove(id);
                 tracker.Forget(id);
             }
         }
 
-        private void PlaceStars(Hammer h, bool on, GameObject visual, float now)
-        {
-            foreach (var star in h.Stars)
-            {
-                if (star.gameObject.activeSelf != (on && visual != null)) star.gameObject.SetActive(on && visual != null);
-            }
-            if (!on || visual == null) return;
-            var center = visual.transform.position + Vector3.up * StarHeight;
-            for (int i = 0; i < h.Stars.Length; i++)
-            {
-                float a = now * StarSpeed + i * Mathf.PI * 2f / h.Stars.Length;
-                h.Stars[i].position = center + new Vector3(Mathf.Cos(a), Mathf.Sin(now * 6f + i) * 0.05f, Mathf.Sin(a)) * StarRadius;
-                h.Stars[i].Rotate(0f, 360f * Time.deltaTime, 0f, Space.World);
-            }
-        }
-
-        private void PoseBody(Hammer h, GameObject visual, bool stunned, float now, float since)
+        private void PoseBody(Hammer h, GameObject visual, bool stunned, float now, float since, Vector3 leanWorld)
         {
             if (visual == null) return;
             if (h.Model == null || !h.Model.IsChildOf(visual.transform))
@@ -144,15 +162,29 @@ namespace LOP
                 h.Model = model;
                 h.ModelPos = model.localPosition;
                 h.ModelRot = model.localRotation;
+                h.ModelScale = model.localScale;
             }
             if (h.Model == null) return;
-            float twist = h.Swung ? BrickWallHammerPose.Twist(since) : 0f;
+            float vt = BrickWallHammerPose.VisualTime(since);
+            float twist = h.Swung && !h.WasDone ? BrickWallHammerPose.Twist(vt) : 0f;
             int side = BrickWallHammerPose.Side(h.Dir);
             float yaw = BrickWallLayout.LateralX(side) * 0.35f * twist * Mathf.Rad2Deg;
-            float roll = stunned ? Mathf.Sin(now * 11f) * 14f : BrickWallLayout.LateralX(side) * 0.12f * twist * Mathf.Rad2Deg;
-            float bob = h.Swung && !stunned ? BrickWallHammerPose.Bob(since) : 0f;
+            float roll = stunned ? BrickWallHammerPose.StunRoll(now - h.StunStartTime, now) * Mathf.Rad2Deg : BrickWallLayout.LateralX(side) * 0.12f * twist * Mathf.Rad2Deg;
+            float bob = h.WasDone ? BrickWallHammerPose.FinishJump(now - h.DoneTime)
+                : h.Swung && !stunned ? BrickWallHammerPose.Bob(since) : 0f;
+            //  닿는 순간 몸이 살짝 눌린다(0.1초). 기절하면 자기 망치에 맞는 순간 납작해졌다 출렁인다.
+            float sy = stunned ? BrickWallHammerPose.StunSquash(since) : 1f, sx = 2f - sy;
+            if (h.Swung && !stunned && !h.WasDone && vt >= BrickWallHammerPose.HitSeconds && vt < BrickWallHammerPose.HitSeconds + 0.1f)
+            {
+                float k = (vt - BrickWallHammerPose.HitSeconds) / 0.1f;
+                sy = 1f - 0.09f * (1f - k);
+                sx = 1f + 0.07f * (1f - k);
+            }
+            var parent = h.Model.parent;
+            var offset = leanWorld + Vector3.up * bob;
             h.Model.localRotation = h.ModelRot * Quaternion.Euler(0f, yaw, roll);
-            h.Model.localPosition = h.ModelPos + Vector3.up * bob;
+            h.Model.localPosition = h.ModelPos + (parent != null ? parent.InverseTransformVector(offset) : offset);
+            h.Model.localScale = Vector3.Scale(h.ModelScale, new Vector3(sx, sy, sx));
         }
 
         private static void RestoreBody(Hammer h)
@@ -160,29 +192,16 @@ namespace LOP
             if (h.Model == null) return;
             h.Model.localPosition = h.ModelPos;
             h.Model.localRotation = h.ModelRot;
+            h.Model.localScale = h.ModelScale;
             h.Model = null;
         }
 
-        private Hammer Build()
+        private Hammer Build(Color seat)
         {
-            var root = new GameObject("Hammer");
-            root.transform.SetParent(worldRoot.transform, false);
-            float len = BrickWallHammerPose.HandleLength;
-            var handle = CardRushDraw.Primitive(PrimitiveType.Cylinder, "Handle", root.transform, handleMat);
-            handle.transform.localPosition = new Vector3(0f, len * 0.5f, 0f);
-            handle.transform.localScale = new Vector3(0.07f, len * 0.5f, 0.07f);
-            CardRushDraw.Box("Head", root.transform, new Vector3(0f, len, 0f), new Vector3(0.39f, 0.21f, 0.21f), headMat);
-            CardRushDraw.Box("CapL", root.transform, new Vector3(0.2f, len, 0f), new Vector3(0.03f, 0.22f, 0.22f), capMat);
-            CardRushDraw.Box("CapR", root.transform, new Vector3(-0.2f, len, 0f), new Vector3(0.03f, 0.22f, 0.22f), capMat);
+            var parts = BrickWallLook.BuildHammer(worldRoot.transform, kit, seat, block);
+            var root = parts.Root.gameObject;
 
-            var stars = new Transform[StarCount];
-            for (int i = 0; i < StarCount; i++)
-            {
-                var star = CardRushDraw.Box("Star", root.transform, Vector3.zero, Vector3.one * 0.14f, starMat);
-                star.SetActive(false);
-                stars[i] = star.transform;
-            }
-            return new Hammer { Root = root, Stars = stars };
+            return new Hammer { Root = root, Parts = parts };
         }
 
         //  재생 중이 아니면(시험) Destroy가 먹지 않아 바로 지운다.
@@ -192,22 +211,14 @@ namespace LOP
             else UnityEngine.Object.DestroyImmediate(o);
         }
 
-        private static Color Hex(string hex)
-        {
-            ColorUtility.TryParseHtmlString(hex, out var c);
-            return c;
-        }
-
         public void Dispose()
         {
             if (driver != null) Kill(driver.gameObject);
             foreach (var h in hammers.Values) RestoreBody(h);
             hammers.Clear();
+            stunFx?.Dispose();
             if (worldRoot != null) Kill(worldRoot);
-            foreach (var m in new[] { handleMat, headMat, capMat, starMat })
-            {
-                if (m != null) Kill(m);
-            }
+            kit?.Destroy();
         }
     }
 }

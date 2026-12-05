@@ -172,5 +172,164 @@ namespace LOP.Tests
             var b = BrickWallHudViewModel.PanelsFor(m, me);
             for (int i = 0; i < 4; i++) { Assert.AreEqual(a[i].Text, b[i].Text); Assert.AreEqual(a[i].TextColor, b[i].TextColor); }
         }
+
+        // ---- 시안 v5 HUD ----
+
+        [TestCase(0, 0.937f, 0.918f, 1f)] [TestCase(2, 0.937f, 0.918f, 1f)]
+        [TestCase(3, 1f, 0.878f, 0.541f)] [TestCase(4, 1f, 0.878f, 0.541f)]
+        [TestCase(5, 1f, 0.702f, 0.278f)] [TestCase(9, 1f, 0.702f, 0.278f)]
+        [TestCase(10, 1f, 0.478f, 0.659f)] [TestCase(19, 1f, 0.478f, 0.659f)]
+        [TestCase(20, 0.702f, 0.549f, 1f)] [TestCase(45, 0.702f, 0.549f, 1f)]
+        public void 콤보_단계_색은_3_5_10_20에서_바뀐다(int combo, float r, float g, float b)
+        {
+            var c = BrickWallHudViewModel.TierColorOf(combo);
+            Assert.AreEqual(r, c.r, 0.002f); Assert.AreEqual(g, c.g, 0.002f); Assert.AreEqual(b, c.b, 0.002f);
+        }
+
+        [Test]
+        public void 콤보_단계_이름은_3_5_10_15_20_30과_30_넘어_10마다()
+        {
+            Assert.AreEqual("좋아!", BrickWallHudViewModel.ComboTierName(3));
+            Assert.AreEqual("불붙었다!", BrickWallHudViewModel.ComboTierName(5));
+            Assert.AreEqual("멈출 수 없다!", BrickWallHudViewModel.ComboTierName(10));
+            Assert.AreEqual("벽 파괴자!", BrickWallHudViewModel.ComboTierName(15));
+            Assert.AreEqual("전설!", BrickWallHudViewModel.ComboTierName(20));
+            Assert.AreEqual("신화!", BrickWallHudViewModel.ComboTierName(30));
+            Assert.AreEqual("멈추지 마!", BrickWallHudViewModel.ComboTierName(40));
+            Assert.IsNull(BrickWallHudViewModel.ComboTierName(4));
+            Assert.IsNull(BrickWallHudViewModel.ComboTierName(35));
+            Assert.IsNull(BrickWallHudViewModel.ComboTierName(25));
+        }
+
+        [Test]
+        public void 콤보_끊김은_3_이상에서_틀릴_때만()
+        {
+            Assert.IsFalse(BrickWallHudViewModel.ComboBroke(0));
+            Assert.IsFalse(BrickWallHudViewModel.ComboBroke(2));
+            Assert.IsTrue(BrickWallHudViewModel.ComboBroke(3), "양성 대조");
+            Assert.IsTrue(BrickWallHudViewModel.ComboBroke(12));
+        }
+
+        [Test]
+        public void 번개는_벽돌이_바닥에_온_뒤_0_5초_안만()
+        {
+            Assert.IsTrue(BrickWallHudViewModel.IsBolt(10.49f, 10f));
+            Assert.IsTrue(BrickWallHudViewModel.IsBolt(10f, 10f));
+            Assert.IsFalse(BrickWallHudViewModel.IsBolt(10.5f, 10f));
+            Assert.IsFalse(BrickWallHudViewModel.IsBolt(11f, 10f));
+            Assert.IsFalse(BrickWallHudViewModel.IsBolt(9.9f, 10f), "아직 바닥에 오기 전(기절 중)");
+        }
+
+        [TestCase(0, 5)] [TestCase(1, 4)] [TestCase(4, 1)] [TestCase(5, 5)] [TestCase(7, 3)]
+        public void 방해까지_남은_칸은_5_빼기_연속_나머지(int streak, int left)
+        {
+            Assert.AreEqual(left, BrickWallHudViewModel.JunkLeft(streak));
+        }
+
+        [Test]
+        public void 진행_막대는_깬_수_나누기_전체()
+        {
+            Assert.AreEqual(0.25f, BrickWallHudViewModel.Progress(10, 40), 1e-5f);
+            Assert.AreEqual(0f, BrickWallHudViewModel.Progress(0, 40));
+            Assert.AreEqual(0f, BrickWallHudViewModel.Progress(3, 0), "전체가 0이면 0");
+            Assert.AreEqual(1f, BrickWallHudViewModel.Progress(45, 40), "넘쳐도 1");
+        }
+
+        [Test]
+        public void 순위표는_남은_수_적은_순_같으면_먼저_끝낸_순_그래도_같으면_자리()
+        {
+            var a = new BrickPlayer { EntityId = "a", Seat = 2 };
+            var b = new BrickPlayer { EntityId = "b", Seat = 0 };
+            var c = new BrickPlayer { EntityId = "c", Seat = 1 };
+            for (int i = 0; i < 5; i++) { a.Queue.Add(new BrickCell()); b.Queue.Add(new BrickCell()); c.Queue.Add(new BrickCell()); }
+            a.Idx = 3; b.Idx = 3; c.Idx = 4;
+            var list = new System.Collections.Generic.List<BrickPlayer> { a, b, c };
+            list.Sort(BrickWallHudViewModel.CompareRank);
+            Assert.AreEqual("c", list[0].EntityId, "남은 1");
+            Assert.AreEqual("b", list[1].EntityId, "남은 2 같으면 자리 0이 먼저");
+            Assert.AreEqual("a", list[2].EntityId);
+            a.Idx = 5; a.DoneTick = 100; b.Idx = 5; b.DoneTick = 50;
+            list.Sort(BrickWallHudViewModel.CompareRank);
+            Assert.AreEqual("b", list[0].EntityId, "둘 다 끝냈으면 먼저 끝낸 쪽");
+            Assert.AreEqual("a", list[1].EntityId);
+        }
+
+        [Test]
+        public void 카운트다운_문구는_3_2_1_쾅()
+        {
+            Assert.AreEqual("3", BrickWallHudViewModel.CountLabel(new CountdownFrame(CountdownKind.Number, 3, 0.1)));
+            Assert.AreEqual("2", BrickWallHudViewModel.CountLabel(new CountdownFrame(CountdownKind.Number, 2, 0.1)));
+            Assert.AreEqual("1", BrickWallHudViewModel.CountLabel(new CountdownFrame(CountdownKind.Number, 1, 0.1)));
+            Assert.AreEqual("쾅!", BrickWallHudViewModel.CountLabel(new CountdownFrame(CountdownKind.Go, 0, 0.1)));
+            Assert.AreEqual("", BrickWallHudViewModel.CountLabel(new CountdownFrame(CountdownKind.Go, 0, 0.6)), "0.5초 뒤엔 사라진다");
+            Assert.AreEqual("", BrickWallHudViewModel.CountLabel(new CountdownFrame(CountdownKind.Waiting, 0, 0)));
+            Assert.AreEqual("", BrickWallHudViewModel.CountLabel(new CountdownFrame(CountdownKind.Hidden, 0, 2)));
+        }
+
+        [Test]
+        public void 설명_카드_문구는_읽은_말과_보이는_색()
+        {
+            var trap = new BrickCell { Congruent = false, Word = 0, Ink = 2 };
+            Assert.AreEqual("읽은 말 「빨강」 → 보이는 색 ● 파랑", BrickWallHudViewModel.WhyCardText(trap));
+            Assert.AreEqual("", BrickWallHudViewModel.WhyCardText(new BrickCell { Congruent = true }));
+            Assert.AreEqual("", BrickWallHudViewModel.WhyCardText(new BrickCell { Junk = true }));
+            Assert.AreEqual("", BrickWallHudViewModel.WhyCardText(null));
+        }
+
+        [Test]
+        public void 쓸기_안내는_카운트다운_중과_출발_뒤_5초_안_첫_쓸기_전만()
+        {
+            Assert.IsTrue(BrickWallHudViewModel.ShowHint(true, false, 0, false, 0f));
+            Assert.IsTrue(BrickWallHudViewModel.ShowHint(false, true, 0, false, 4.9f));
+            Assert.IsFalse(BrickWallHudViewModel.ShowHint(false, true, 0, false, 5f));
+            Assert.IsFalse(BrickWallHudViewModel.ShowHint(false, true, 1, false, 1f), "한 번 쓸었으면 끈다");
+            Assert.IsFalse(BrickWallHudViewModel.ShowHint(false, true, 0, true, 1f), "완주했으면 끈다");
+        }
+
+        [Test]
+        public void 눌린_판_테두리는_0_22초_동안_맞음_초록_틀림_빨강()
+        {
+            var ok = BrickWallHudViewModel.PressBorder(0.1f, true);
+            var bad = BrickWallHudViewModel.PressBorder(0.1f, false);
+            Assert.IsTrue(ok.HasValue && bad.HasValue);
+            Assert.Greater(ok.Value.g, ok.Value.r, "초록");
+            Assert.Greater(bad.Value.r, bad.Value.g, "빨강");
+            Assert.IsNull(BrickWallHudViewModel.PressBorder(0.22f, true));
+            Assert.IsNull(BrickWallHudViewModel.PressBorder(99f, false));
+            Assert.AreEqual(0.9f, BrickWallHudViewModel.PressScale(0f), 1e-5f);
+            Assert.AreEqual(1f, BrickWallHudViewModel.PressScale(0.09f), 1e-5f);
+        }
+
+        [Test]
+        public void 내가_방해_벽돌_대상일_때만_경고()
+        {
+            var m = Match(out _);
+            Assert.IsFalse(BrickWallHudViewModel.IncomingTo(m, "me"));
+            m.Incoming.Add(new BrickIncoming { From = "other", To = "other", LandTick = 10 });
+            Assert.IsFalse(BrickWallHudViewModel.IncomingTo(m, "me"), "남이 대상");
+            m.Incoming.Add(new BrickIncoming { From = "other", To = "me", LandTick = 10 });
+            Assert.IsTrue(BrickWallHudViewModel.IncomingTo(m, "me"));
+        }
+
+        [TestCase(1920f)] [TestCase(2340f)] [TestCase(1728f)]
+        public void 왼쪽_띠와_순위표는_판_넷과_가로로_안_겹친다(float panelWidth)
+        {
+            Assert.Greater(BrickWallHudViewModel.LeftColumnClearance(panelWidth), 0f, "왼쪽 띠 ↔ 왼쪽 판");
+            Assert.Greater(BrickWallHudViewModel.RankClearance(panelWidth), 0f, "순위표 ↔ 오른쪽 판");
+        }
+
+        [Test]
+        public void 폭이_너무_좁으면_겹침을_알아본다()
+        {
+            Assert.Less(BrickWallHudViewModel.LeftColumnClearance(900f), 0f, "음성 대조: 좁으면 겹침");
+        }
+
+        [Test]
+        public void 모달이_떠_있으면_키보드_쓸기를_안_받는다()
+        {
+            System.Func<Key, bool> qPressed = k => k == Key.Q;
+            Assert.GreaterOrEqual(BrickWallHudViewModel.PickKey(qPressed, false), 0, "양성 대조 — 모달이 없으면 키가 먹는다");
+            Assert.AreEqual(-1, BrickWallHudViewModel.PickKey(qPressed, true));
+        }
     }
 }

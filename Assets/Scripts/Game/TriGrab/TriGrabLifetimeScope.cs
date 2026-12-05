@@ -129,7 +129,10 @@ namespace LOP
             builder.RegisterEntryPoint<BrickWallTowersView>().AsSelf();
             builder.RegisterEntryPoint<BrickWallHammerView>().AsSelf();
             builder.RegisterEntryPoint<BrickWallCameraRig>().AsSelf();
+            builder.RegisterEntryPoint<BrickWallArenaDecor>().AsSelf();
+            builder.RegisterEntryPoint<BrickWallAudio>().As<IBrickWallSound>().AsSelf();
             builder.RegisterEntryPoint<BrickWallHudCoordinator>();
+            builder.RegisterEntryPoint<BrickWallRecordReporter>().AsSelf();
             builder.Register<BrickWallHudViewModel>(Lifetime.Transient);
             builder.Register<BrickWallHudView>(Lifetime.Transient);
         }

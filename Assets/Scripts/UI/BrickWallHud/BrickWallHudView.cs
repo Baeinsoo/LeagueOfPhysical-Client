@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LOP.TriGrab.Brick;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -15,7 +16,20 @@ namespace LOP.UI
         private VisualElement root;
         private VisualElement band;
         private Label bandText;
-        private Label endText, remainingText, streakText, timeText, stunText, whyText, noticeText;
+        private Label endText, remainingText, timeText, stunText, noticeText, bandBadge, warnText, countText;
+        private Label totalText, rankText, comboText, maxComboText, junkLeftText, boltText, tierLine;
+        private Label whyWord, whyInk;
+        private VisualElement endPill, progressFill, whyCard, whyDot, hint, rankRowsLayer;
+        private readonly VisualElement[] junkCells = new VisualElement[BrickConfig.JunkEvery];
+        private readonly List<RankRowUi> rankUis = new List<RankRowUi>();
+        private Vector2 hintBrick;
+        private float hintFaceHalf;
+        private bool hintActive;
+        private sealed class RankRowUi
+        {
+            public VisualElement Row, Dot, Fill;
+            public Label Num, Name, Count, Star;
+        }
         private readonly VisualElement[] panelBoxes = new VisualElement[4];
         private readonly Label[] panelWords = new Label[4];
         private VisualElement tagsLayer, flightsLayer;
@@ -39,6 +53,8 @@ namespace LOP.UI
 
         public override UILayer Layer => UILayer.Window;
 
+        public void SetKeyboardBlocked(bool blocked) => viewModel.KeyboardBlocked = blocked;
+
         public void SetLeaveCallback(System.Action onLeave) => this.onLeave = onLeave;
 
         public override void OnOpen()
@@ -49,10 +65,34 @@ namespace LOP.UI
             bandText = Root.Q<Label>("band-text");
             endText = Root.Q<Label>("end-text");
             remainingText = Root.Q<Label>("remaining-text");
-            streakText = Root.Q<Label>("streak-text");
+            bandBadge = Root.Q<Label>("band-badge");
+            endPill = Root.Q<VisualElement>("end-pill");
+            warnText = Root.Q<Label>("warn-text");
+            countText = Root.Q<Label>("count-text");
+            totalText = Root.Q<Label>("total-text");
+            rankText = Root.Q<Label>("rank-text");
+            comboText = Root.Q<Label>("combo-text");
+            maxComboText = Root.Q<Label>("max-combo-text");
+            junkLeftText = Root.Q<Label>("junk-left-text");
+            boltText = Root.Q<Label>("bolt-text");
+            tierLine = Root.Q<Label>("tier-line");
+            progressFill = Root.Q<VisualElement>("progress-fill");
+            rankRowsLayer = Root.Q<VisualElement>("rank-rows");
+            whyCard = Root.Q<VisualElement>("why-card");
+            whyWord = Root.Q<Label>("why-word");
+            whyInk = Root.Q<Label>("why-ink");
+            whyDot = Root.Q<VisualElement>("why-dot");
+            hint = Root.Q<VisualElement>("hint");
+            hint.generateVisualContent += DrawHint;
+            var cells = Root.Q<VisualElement>("junk-cells");
+            for (int i = 0; i < junkCells.Length; i++)
+            {
+                junkCells[i] = new VisualElement { pickingMode = PickingMode.Ignore };
+                junkCells[i].AddToClassList("junk-cell");
+                cells.Add(junkCells[i]);
+            }
             timeText = Root.Q<Label>("time-text");
             stunText = Root.Q<Label>("stun-text");
-            whyText = Root.Q<Label>("why-text");
             noticeText = Root.Q<Label>("notice-text");
             tagsLayer = Root.Q<VisualElement>("tags");
             flightsLayer = Root.Q<VisualElement>("flights");
@@ -95,8 +135,12 @@ namespace LOP.UI
             if (haveBrick) brick = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(pixels.x, Screen.height - pixels.y));
             RefreshBand();
             RefreshStats();
+            RefreshCombo();
+            RefreshRanks();
             RefreshPanels(haveBrick, brick, w, h);
             RefreshStun(haveBrick, brick, h);
+            RefreshCountdown(haveBrick, brick, h);
+            RefreshHint(haveBrick, brick);
             RefreshTags(panel);
             RefreshFlights(panel);
             RefreshNotice();
@@ -131,14 +175,104 @@ namespace LOP.UI
             bool flash = viewModel.Flash > 0f;
             if (band.ClassListContains("band--flash") != flash) band.EnableInClassList("band--flash", flash);
             SetScale(bandText, 1f + Mathf.Round(viewModel.Flash * 20f) / 20f * 0.15f);
+            if (bandBadge.ClassListContains("band-badge--on") != viewModel.BadgeVisible) bandBadge.EnableInClassList("band-badge--on", viewModel.BadgeVisible);
+            Show(warnText, viewModel.WarnVisible);
+            if (viewModel.WarnVisible)
+                SetOpacity(warnText, viewModel.WarnAlpha);
         }
 
         private void RefreshStats()
         {
             if (remainingText.text != viewModel.RemainingText) remainingText.text = viewModel.RemainingText;
-            SetText(streakText, viewModel.StreakText);
             SetText(timeText, viewModel.TimeText);
             SetText(endText, viewModel.EndText);
+            Show(endPill, viewModel.EndText.Length > 0);
+            if (totalText.text != viewModel.TotalText) totalText.text = viewModel.TotalText;
+            float pct = Mathf.Round(viewModel.ProgressFraction * 200f) / 2f;
+            if (!Mathf.Approximately(progressFill.style.width.value.value, pct)) progressFill.style.width = Length.Percent(pct);
+            if (rankText.text != viewModel.RankText) rankText.text = viewModel.RankText;
+            if (rankText.ClassListContains("rank-text--first") != viewModel.IsFirst) rankText.EnableInClassList("rank-text--first", viewModel.IsFirst);
+        }
+
+        private void RefreshCombo()
+        {
+            if (comboText.text != viewModel.ComboText) comboText.text = viewModel.ComboText;
+            SetColor(comboText, viewModel.ComboColor);
+            SetScale(comboText, Mathf.Round(viewModel.ComboPulse * 20f) / 20f);
+            if (maxComboText.text != viewModel.MaxComboText) maxComboText.text = viewModel.MaxComboText;
+            if (junkLeftText.text != viewModel.JunkLeftText) junkLeftText.text = viewModel.JunkLeftText;
+            for (int i = 0; i < junkCells.Length; i++)
+            {
+                bool on = i < viewModel.JunkFilled;
+                if (junkCells[i].ClassListContains("junk-cell--on") != on) junkCells[i].EnableInClassList("junk-cell--on", on);
+            }
+            Show(boltText, viewModel.BoltVisible);
+            if (viewModel.BoltVisible) SetOpacity(boltText, viewModel.BoltAlpha);
+            bool tier = viewModel.TierLine.Length > 0;
+            Show(tierLine, tier);
+            if (tier)
+            {
+                if (tierLine.text != viewModel.TierLine) tierLine.text = viewModel.TierLine;
+                SetColor(tierLine, viewModel.TierLineColor);
+                SetOpacity(tierLine, viewModel.TierLineAlpha);
+            }
+        }
+
+        private static void SetOpacity(VisualElement e, float alpha)
+        {
+            float a = Mathf.Round(alpha * 20f) / 20f;
+            if (!Mathf.Approximately(e.style.opacity.value, a)) e.style.opacity = a;
+        }
+
+        private void RefreshRanks()
+        {
+            var rows = viewModel.Ranks;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                while (rankUis.Count <= i) rankUis.Add(MakeRankRow());
+                var ui = rankUis[i];
+                var r = rows[i];
+                Show(ui.Row, true);
+                SetText(ui.Num, BrickWallHudViewModel.Num(r.Rank));
+                if (ui.Num.ClassListContains("rank-num--first") != (i == 0)) ui.Num.EnableInClassList("rank-num--first", i == 0);
+                if (ui.Row.ClassListContains("rank-row--me") != r.Mine) ui.Row.EnableInClassList("rank-row--me", r.Mine);
+                var seatColor = TriGrabPalette.Seat(r.Seat);
+                if (ui.Dot.style.backgroundColor.value != seatColor) { ui.Dot.style.backgroundColor = seatColor; ui.Fill.style.backgroundColor = seatColor; }
+                if (ui.Name.text != r.Name) ui.Name.text = r.Name;
+                float pct = Mathf.Round(r.Progress * 100f);
+                if (!Mathf.Approximately(ui.Fill.style.width.value.value, pct)) ui.Fill.style.width = Length.Percent(pct);
+                string count = r.Done ? "🏁" : BrickWallHudViewModel.Num(r.Remaining);
+                if (ui.Count.text != count) ui.Count.text = count;
+                Show(ui.Star, r.Stunned);
+            }
+            for (int i = rows.Count; i < rankUis.Count; i++) Show(rankUis[i].Row, false);
+        }
+
+        private RankRowUi MakeRankRow()
+        {
+            var ui = new RankRowUi
+            {
+                Row = new VisualElement { pickingMode = PickingMode.Ignore },
+                Dot = new VisualElement { pickingMode = PickingMode.Ignore },
+                Fill = new VisualElement { pickingMode = PickingMode.Ignore },
+                Num = new Label { pickingMode = PickingMode.Ignore },
+                Name = new Label { pickingMode = PickingMode.Ignore },
+                Count = new Label { pickingMode = PickingMode.Ignore },
+                Star = new Label("★") { pickingMode = PickingMode.Ignore },
+            };
+            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+            ui.Row.AddToClassList("rank-row");
+            ui.Num.AddToClassList("rank-num");
+            ui.Dot.AddToClassList("rank-dot");
+            ui.Name.AddToClassList("rank-name");
+            bar.AddToClassList("rank-bar");
+            ui.Fill.AddToClassList("rank-bar-fill");
+            ui.Count.AddToClassList("rank-count");
+            ui.Star.AddToClassList("rank-star");
+            bar.Add(ui.Fill);
+            ui.Row.Add(ui.Num); ui.Row.Add(ui.Dot); ui.Row.Add(ui.Name); ui.Row.Add(bar); ui.Row.Add(ui.Count); ui.Row.Add(ui.Star);
+            rankRowsLayer.Add(ui.Row);
+            return ui;
         }
 
         private static void SetText(Label label, string text)
@@ -154,34 +288,116 @@ namespace LOP.UI
             panelsShown = show;
             if (show) BrickWallHudViewModel.PanelCenters(brick, w, h, panelCenters);
             bool flash = viewModel.Flash > 0f;
-            float scale = 1f + Mathf.Round(viewModel.Flash * 20f) / 20f * 0.15f;
+            float baseScale = 1f + Mathf.Round(viewModel.Flash * 20f) / 20f * 0.06f;
             for (int i = 0; i < 4; i++)
             {
                 Show(panelBoxes[i], show);
                 if (!show) continue;
                 var spec = specs[i];
+                bool pressed = viewModel.PressDir == i;
+                float age = pressed ? viewModel.PressAge : 99f;
+                var border = pressed ? BrickWallHudViewModel.PressBorder(age, viewModel.PressOk) : null;
                 SetPos(panelBoxes[i], panelCenters[i].x - 85f, panelCenters[i].y - 43f);
-                SetScale(panelBoxes[i], scale);
-                if (panelBoxes[i].ClassListContains("panel--flash") != flash) panelBoxes[i].EnableInClassList("panel--flash", flash);
+                SetScale(panelBoxes[i], baseScale * (pressed ? Mathf.Round(BrickWallHudViewModel.PressScale(age) * 40f) / 40f : 1f));
+                bool ok = border.HasValue && viewModel.PressOk, bad = border.HasValue && !viewModel.PressOk;
+                if (panelBoxes[i].ClassListContains("panel--ok") != ok) panelBoxes[i].EnableInClassList("panel--ok", ok);
+                if (panelBoxes[i].ClassListContains("panel--bad") != bad) panelBoxes[i].EnableInClassList("panel--bad", bad);
+                if (panelBoxes[i].ClassListContains("panel--flash") != (flash && !border.HasValue)) panelBoxes[i].EnableInClassList("panel--flash", flash && !border.HasValue);
                 if (panelWords[i].text != spec.Text) panelWords[i].text = spec.Text;
                 SetColor(panelWords[i], spec.TextColor);
                 if (panelWords[i].ClassListContains("panel-word--junk") != spec.Junk) panelWords[i].EnableInClassList("panel-word--junk", spec.Junk);
             }
         }
 
-        //  "기절!"은 내 맨 아래 벽돌 위, 함정 줄은 판 아래.
+        //  "기절!"은 내 맨 아래 벽돌 위(맨 아래 벽돌과 판 넷은 안 가린다), 설명 카드는 판 아래.
         private void RefreshStun(bool haveBrick, Vector2 brick, float h)
         {
             bool stun = viewModel.Stunned && haveBrick;
             Show(stunText, stun);
-            bool why = stun && viewModel.Why.Length > 0;
-            Show(whyText, why);
+            var cell = viewModel.WhyCell;
+            bool why = stun && cell != null;
+            Show(whyCard, why);
             if (!stun) return;
             SetPos(stunText, brick.x, brick.y - 0.17f * h);
             if (why)
             {
-                if (whyText.text != viewModel.Why) whyText.text = viewModel.Why;
-                SetPos(whyText, brick.x, brick.y + BrickWallHudViewModel.PanelOffsetBottom * h + 80f);
+                string word = "「" + TriGrabPalette.ColorName(cell.Word) + "」";
+                if (whyWord.text != word) whyWord.text = word;
+                string ink = TriGrabPalette.ColorName(cell.Ink);
+                if (whyInk.text != ink) whyInk.text = ink;
+                var c = TriGrabPalette.Ink(cell.Ink);
+                SetColor(whyInk, c);
+                if (whyDot.style.backgroundColor.value != c) whyDot.style.backgroundColor = c;
+                SetPos(whyCard, brick.x, brick.y + BrickWallHudViewModel.PanelOffsetBottom * h + 60f);
+            }
+        }
+
+        private void RefreshCountdown(bool haveBrick, Vector2 brick, float h)
+        {
+            string text = viewModel.CountText.Length > 0 ? viewModel.CountText : viewModel.WaitingText;
+            bool on = text.Length > 0;
+            Show(countText, on);
+            if (!on) return;
+            bool waiting = viewModel.CountText.Length == 0;
+            if (countText.text != text) countText.text = text;
+            if (countText.ClassListContains("count-text--waiting") != waiting) countText.EnableInClassList("count-text--waiting", waiting);
+            var color = waiting ? Color.white : viewModel.CountIsGo ? new Color(1f, 0.624f, 0.11f) : new Color(1f, 0.824f, 0.247f);
+            SetColor(countText, color);
+            //  위쪽 벽돌 자리에 띄운다 — 맨 아래 벽돌과 판 넷 위, 쓸기 안내 줄 위.
+            float y = haveBrick ? Mathf.Max(150f, brick.y - 0.33f * h) : 0.35f * h;
+            if (!Mathf.Approximately(countText.style.top.value.value, y)) countText.style.top = y;
+            SetScale(countText, Mathf.Round(viewModel.CountScale * 40f) / 40f);
+            SetOpacity(countText, viewModel.CountAlpha);
+            float rot = viewModel.CountIsGo ? -3.4f : 0f;
+            if (!Mathf.Approximately(countText.style.rotate.value.angle.value, rot)) countText.style.rotate = new Rotate(new Angle(rot, AngleUnit.Degree));
+        }
+
+        //  쓸기 안내: 맨 아래 벽돌 얼굴판 옆 가장자리 바깥 → 판 쪽으로 가는 점선(처음 몇 초만).
+        private void RefreshHint(bool haveBrick, Vector2 brick)
+        {
+            bool on = viewModel.HintVisible && haveBrick && panelsShown;
+            Show(hint, on);
+            hintActive = on;
+            if (!on) return;
+            hintBrick = brick;
+            hintFaceHalf = 110f;
+            var panel = Root.panel;
+            if (panel != null && viewModel.TryMyFaceScreenRect(out var face))
+            {
+                float left = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(face.xMin, Screen.height - face.center.y)).x;
+                float right = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(face.xMax, Screen.height - face.center.y)).x;
+                hintFaceHalf = Mathf.Max(hintFaceHalf, (right - left) * 0.5f);
+            }
+            hint.MarkDirtyRepaint();
+        }
+
+        private void DrawHint(MeshGenerationContext mgc)
+        {
+            if (!hintActive) return;
+            var p = mgc.painter2D;
+            float t = Time.time;
+            float alpha = 0.22f + 0.18f * Mathf.Sin(t * 5f);
+            p.strokeColor = new Color(1f, 1f, 1f, alpha);
+            p.lineWidth = 4f;
+            p.lineCap = LineCap.Butt;
+            for (int i = 0; i < 4; i++)
+            {
+                var from = BrickWallHudViewModel.HintFrom(hintBrick, hintFaceHalf, i);
+                var to = BrickWallHudViewModel.HintTo(panelCenters[i], i);
+                var dir = to - from;
+                float len = dir.magnitude;
+                if (len < 1f) continue;
+                dir /= len;
+                float offset = (t * 30f) % 17f;
+                for (float d = -offset; d < len; d += 17f)
+                {
+                    float a = Mathf.Max(0f, d), b = Mathf.Min(len, d + 8f);
+                    if (b <= a) continue;
+                    p.BeginPath();
+                    p.MoveTo(from + dir * a);
+                    p.LineTo(from + dir * b);
+                    p.Stroke();
+                }
             }
         }
 
@@ -308,6 +524,7 @@ namespace LOP.UI
                 if (disposing)
                 {
                     tick?.Pause();
+                    if (hint != null) hint.generateVisualContent -= DrawHint;
                     if (leave != null) leave.clicked -= OnLeaveClicked;
                     viewModel.Dispose();
                 }

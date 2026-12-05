@@ -13,6 +13,9 @@ namespace LOP
 
         /// <summary>횟수 — <c>n회</c>, 차이 <c>±n회</c>.</summary>
         Count,
+
+        /// <summary>백분율 — <c>87.5%</c>, 차이 <c>±2.5%</c>. 값은 0~100 숫자(소수 첫째 자리).</summary>
+        Percent,
     }
 
     /// <summary>
@@ -24,6 +27,9 @@ namespace LOP
     {
         /// <summary>틱(0.02초)의 4분의 1. 같은 틱이면 같은 기록이고(계산 오차는 이보다 훨씬 작다), 한 틱이라도 빠르면 경신이다.</summary>
         public const double TimeMargin = 0.005d;
+
+        /// <summary>백분율은 소수 첫째 자리로 적으니 0.05 이하 차이는 같은 기록이다.</summary>
+        public const double PercentMargin = 0.05d;
 
         public readonly string Id;
         public readonly string Label;
@@ -43,7 +49,7 @@ namespace LOP
         }
 
         //  횟수는 정수라 여유가 필요 없다.
-        public double Margin => Format == RecordFormat.Time ? TimeMargin : 0d;
+        public double Margin => Format == RecordFormat.Time ? TimeMargin : Format == RecordFormat.Percent ? PercentMargin : 0d;
 
         /// <summary><paramref name="value"/>가 <paramref name="best"/>보다 여유를 넘게 좋은가. 같으면 아니다.</summary>
         public bool IsBetter(double value, double best)

@@ -750,12 +750,20 @@ namespace LOP.UI
         /// <summary>이 프레임에 눌린 쓸기 키(에디터·PC). 없으면 -1.</summary>
         public int PollKeyboard()
         {
-#if UNITY_EDITOR || UNITY_STANDALONE
             var keyboard = Keyboard.current;
-            if (keyboard == null) return -1;
+            return keyboard == null ? -1 : PickKey(key => keyboard[key].wasPressedThisFrame, KeyboardBlocked);
+        }
+
+        /// <summary>나가기 확인 창 같은 모달이 떠 있는 동안 true — 키보드 쓸기를 받지 않는다.</summary>
+        public bool KeyboardBlocked { get; set; }
+
+        public static int PickKey(System.Func<Key, bool> wasPressed, bool blocked)
+        {
+#if UNITY_EDITOR || UNITY_STANDALONE
+            if (blocked) return -1;
             foreach (var key in SwipeKeys)
             {
-                if (keyboard[key].wasPressedThisFrame) return KeyDir(key);
+                if (wasPressed(key)) return KeyDir(key);
             }
 #endif
             return -1;

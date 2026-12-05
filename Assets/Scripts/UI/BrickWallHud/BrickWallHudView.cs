@@ -53,6 +53,8 @@ namespace LOP.UI
 
         public override UILayer Layer => UILayer.Window;
 
+        public void SetKeyboardBlocked(bool blocked) => viewModel.KeyboardBlocked = blocked;
+
         public void SetLeaveCallback(System.Action onLeave) => this.onLeave = onLeave;
 
         public override void OnOpen()

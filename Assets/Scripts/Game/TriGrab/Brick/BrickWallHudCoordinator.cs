@@ -22,6 +22,7 @@ namespace LOP
         private readonly ISubscriber<EntityCreated> entityCreatedSubscriber;
         private readonly AppStateMachine appStateMachine;
         private readonly MatchLeaveRequester leaveRequester;
+        private BrickWallHudView hud;
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         private bool opened;
         private bool leaving;
@@ -49,6 +50,7 @@ namespace LOP
         {
             if (opened || entityCreated.entityId != gameDataStore.userEntityId) return;
             var hud = windowManager.Open<BrickWallHudView>();
+            this.hud = hud;
             hud?.SetLeaveCallback(() => AskAndLeaveAsync().Forget());
             windowManager.Open<DebugHudView>();
             //  카운트다운(3·2·1·쾅!)과 대기 인원은 벽 허물기 HUD가 직접 그린다 — 공용 카운트다운 창을 또 열면 겹친다.
@@ -59,10 +61,12 @@ namespace LOP
         {
             if (leaving) return;
             leaving = true;
+            hud?.SetKeyboardBlocked(true);
             bool leave = await windowManager.OpenModalAsync<LeaveMatchConfirmView, bool>();
             if (leave == false)
             {
                 leaving = false;
+                hud?.SetKeyboardBlocked(false);
                 return;
             }
             bool released = await leaveRequester.RequestAsync(LeaveReplyTimeout, lifetime.Token);

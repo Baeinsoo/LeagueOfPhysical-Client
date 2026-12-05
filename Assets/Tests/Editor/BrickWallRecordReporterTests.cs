@@ -50,7 +50,13 @@ namespace LOP.Tests
             t.Observe(P(0, 0), 0);
             Assert.IsNull(t.Accuracy);
             t.Observe(P(7, 1), 0);
+            Assert.IsNull(t.Accuracy, "판이 안 끝났고 완주도 아니면 안 적는다");
+            t.Observe(P(7, 1), 0, matchOver: true);
             Assert.AreEqual(87.5d, t.Accuracy.Value, 1e-9d);
+            var t2 = new BrickWallRecordTracker();
+            t2.Observe(P(0, 0), 0);
+            t2.Observe(P(9, 1, 500), 0);
+            Assert.AreEqual(90d, t2.Accuracy.Value, 1e-9d, "완주하면 판이 안 끝나도 적는다");
         }
 
         [Test]
@@ -104,8 +110,29 @@ namespace LOP.Tests
             var byMetric = new System.Collections.Generic.Dictionary<string, double>();
             foreach (var o in outcomes) byMetric[o.Metric.Id] = o.Value;
             Assert.AreEqual(3d, byMetric[BrickWallRecordMetrics.BestStreak.Id]);
-            Assert.AreEqual(100d, byMetric[BrickWallRecordMetrics.Accuracy.Id]);
+            Assert.IsFalse(byMetric.ContainsKey(BrickWallRecordMetrics.Accuracy.Id), "한 번 쓸고 나가도 정확도 100%로 굳지 않는다");
             Assert.IsFalse(byMetric.ContainsKey(BrickWallRecordMetrics.FinishTime.Id), "완주 전");
+        }
+
+        [Test]
+        public void 판이_끝까지_가면_리포터가_정확도를_적는다()
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = new BrickMatch(42, 40);
+            var me = m.AddPlayer("me");
+            m.AddPlayer("other");
+            m.Start(0);
+            var sheet = new MatchRecordSheet(() => (13, 24), new FakePersonalRecordStore());
+            var reporter = new BrickWallRecordReporter(state, sheet);
+            state.Apply(BrickWallWire.ToWire(m, 1));
+            reporter.Tick();
+            long tick = 10;
+            while (!me.Done) m.TrySwipe("me", me.Current.Answer, tick += 20);
+            state.Apply(BrickWallWire.ToWire(m, tick));
+            reporter.Tick();
+            var byMetric = new System.Collections.Generic.Dictionary<string, double>();
+            foreach (var o in sheet.Commit()) byMetric[o.Metric.Id] = o.Value;
+            Assert.AreEqual(100d, byMetric[BrickWallRecordMetrics.Accuracy.Id], "양성 대조 — 완주하면 적힌다");
         }
 
         [Test]

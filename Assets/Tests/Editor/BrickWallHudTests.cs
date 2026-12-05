@@ -323,5 +323,13 @@ namespace LOP.Tests
         {
             Assert.Less(BrickWallHudViewModel.LeftColumnClearance(900f), 0f, "음성 대조: 좁으면 겹침");
         }
+
+        [Test]
+        public void 모달이_떠_있으면_키보드_쓸기를_안_받는다()
+        {
+            System.Func<Key, bool> qPressed = k => k == Key.Q;
+            Assert.GreaterOrEqual(BrickWallHudViewModel.PickKey(qPressed, false), 0, "양성 대조 — 모달이 없으면 키가 먹는다");
+            Assert.AreEqual(-1, BrickWallHudViewModel.PickKey(qPressed, true));
+        }
     }
 }

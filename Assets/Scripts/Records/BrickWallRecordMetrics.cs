@@ -11,8 +11,8 @@ namespace LOP
         public static readonly RecordMetric BestStreak =
             new RecordMetric("brickwall.v1.bestStreak", "최고 연속", RecordDirection.HigherIsBetter, RecordFormat.Count, 0);
 
-        /// <summary>맞힘 ÷ (맞힘 + 틀림) × 100.</summary>
+        /// <summary>v1은 중도 나가기에서 100%로 굳은 값이 있을 수 있어 버렸다. 맞힘 ÷ (맞힘 + 틀림) × 100.</summary>
         public static readonly RecordMetric Accuracy =
-            new RecordMetric("brickwall.v1.accuracy", "정확도", RecordDirection.HigherIsBetter, RecordFormat.Percent, 2);
+            new RecordMetric("brickwall.v2.accuracy", "정확도", RecordDirection.HigherIsBetter, RecordFormat.Percent, 2);
     }
 }

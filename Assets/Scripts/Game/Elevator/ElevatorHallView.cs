@@ -119,6 +119,7 @@ namespace LOP
             if (startTick < 0 || renderTick < startTick || renderTick >= startTick + E.ElevatorConfig.MatchTicks) return 0f;
             double t = renderTick - startTick - E.ElevatorCycle.OffsetTicks(car);
             if (t < 0d) return 0f;
+            if (!E.ElevatorCycle.Opens(car, (int)(t / E.ElevatorConfig.CycleTicks), startTick)) return 0f;
             double p = t % E.ElevatorConfig.CycleTicks;
             if (p >= E.ElevatorConfig.OpenTicks) return 0f;
             if (p < DoorBlendTicks) return (float)(p / DoorBlendTicks);

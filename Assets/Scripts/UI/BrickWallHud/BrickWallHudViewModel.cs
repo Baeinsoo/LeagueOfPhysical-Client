@@ -24,6 +24,21 @@ namespace LOP.UI
         public const string BandReadyText = "준비";
         public const string JunkText = "아무 데나";
         public const string StunText = "기절!";
+        public const float BoltSeconds = 0.5f;
+        public const float PressSeconds = 0.22f;
+        public const float TierSeconds = 1f;
+        public const float BreakSeconds = 0.9f;
+        public const float BoltShowSeconds = 0.55f;
+        public const float HintSeconds = 5f;
+        public const float CountGoSeconds = 0.5f;
+        public const float LeftColumnLeft = 14f;
+        public const float LeftColumnWidth = 122f;
+        /// <summary>콤보 상자 밑 "콤보 x5 · 불붙었다!" 줄과 번개 글자까지 포함한 왼쪽 띠의 가장 오른쪽 끝(패널 좌표).</summary>
+        public const float LeftColumnReach = 214f;
+        public const float RankWidth = 160f;
+        public const float RankRight = 18f;
+        public const string CountGoText = "쾅!";
+        public static readonly Color BreakColor = new Color(0.647f, 0.612f, 0.769f);
         public static readonly string[] Arrows = { "↖", "↙", "↗", "↘" };
         static readonly string[] JunkNames = { "바나나", "양말", "변기" };
 
@@ -50,7 +65,21 @@ namespace LOP.UI
             public Flight(string from, string to, int emoji, float k) { From = from; To = to; Emoji = emoji; K = k; }
         }
 
+        public readonly struct RankRow
+        {
+            public readonly string EntityId, Name;
+            public readonly int Seat, Rank, Remaining;
+            public readonly float Progress;
+            public readonly bool Done, Stunned, Mine;
+            public RankRow(string entityId, string name, int seat, int rank, int remaining, float progress, bool done, bool stunned, bool mine)
+            {
+                EntityId = entityId; Name = name; Seat = seat; Rank = rank; Remaining = remaining; Progress = progress;
+                Done = done; Stunned = stunned; Mine = mine;
+            }
+        }
+
         private readonly BrickWallClientState state;
+        private readonly MatchStartState startState;
         private readonly GameFramework.Runner.IRunner runner;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly BrickWallSwipeInput swipeInput;
@@ -60,6 +89,8 @@ namespace LOP.UI
         private readonly List<BrickPlayer> players = new List<BrickPlayer>();
         private readonly List<Tag> tags = new List<Tag>();
         private readonly List<Flight> flights = new List<Flight>();
+        private readonly List<RankRow> rankRows = new List<RankRow>();
+        private readonly List<BrickPlayer> rankPlayers = new List<BrickPlayer>();
         private readonly struct FlightKey : System.IEquatable<FlightKey>
         {
             public readonly string From, To;
@@ -85,11 +116,23 @@ namespace LOP.UI
         private string notice = "";
         private Color noticeColor = Color.white;
         private float noticeUntil = -1f;
+        private bool flashIsChange;
+        private float now;
+        private int combo, maxCombo, bolts;
+        private float readyAt;
+        private bool started;
+        private float tierUntil = -1f, breakUntil = -1f, boltUntil = -1f, pressAt = -100f, countGoAt = -1f;
+        private string tierText = "";
+        private int pressDir = -1;
+        private bool pressOk;
+        private float firstActionDeadline = -1f;
 
         public BrickWallHudViewModel(BrickWallClientState state, GameFramework.Runner.IRunner runner,
             GameFramework.World.EntityRegistry entityRegistry, BrickWallSwipeInput swipeInput,
-            BrickWallTowersView towers, BrickWallCameraRig rig, CameraController cameraController)
+            BrickWallTowersView towers, BrickWallCameraRig rig, CameraController cameraController, MatchStartState startState)
         {
+            this.startState = startState;
+            if (towers != null) towers.Fx += OnFx;
             this.state = state;
             this.runner = runner;
             this.entityRegistry = entityRegistry;
@@ -115,6 +158,40 @@ namespace LOP.UI
         public float NoticeAlpha => Mathf.Clamp01((noticeUntil - Time.time) * 2f);
         public IReadOnlyList<Tag> Tags => tags;
         public IReadOnlyList<Flight> Flights => flights;
+        /// <summary>내 줄 진행(깬 수 / 전체). 0~1.</summary>
+        public float ProgressFraction { get; private set; }
+        public string TotalText { get; private set; } = "";
+        public string RankText { get; private set; } = "";
+        public bool IsFirst { get; private set; }
+        public string ComboText { get; private set; } = "–";
+        public Color ComboColor { get; private set; } = TierColorOf(0);
+        public string MaxComboText { get; private set; } = "";
+        /// <summary>맞힌 직후 0.15초 동안 1을 넘었다 돌아오는 콤보 숫자 크기.</summary>
+        public float ComboPulse { get; private set; } = 1f;
+        public int JunkFilled { get; private set; }
+        public string JunkLeftText { get; private set; } = "";
+        public string TierLine { get; private set; } = "";
+        public Color TierLineColor { get; private set; } = Color.white;
+        public float TierLineAlpha { get; private set; }
+        public bool BoltVisible { get; private set; }
+        public float BoltAlpha { get; private set; }
+        /// <summary>마지막으로 누른 판 번호와 몇 초 지났나(눌림·맞음/틀림 테두리용). 없으면 -1.</summary>
+        public int PressDir => pressDir;
+        public float PressAge { get; private set; } = 99f;
+        public bool PressOk => pressOk;
+        public string CountText { get; private set; } = "";
+        public float CountScale { get; private set; } = 1f;
+        public float CountAlpha { get; private set; } = 1f;
+        public bool CountIsGo { get; private set; }
+        public string WaitingText { get; private set; } = "";
+        public bool BadgeVisible { get; private set; }
+        public bool WarnVisible { get; private set; }
+        public float WarnAlpha { get; private set; } = 1f;
+        public bool HintVisible { get; private set; }
+        public BrickCell WhyCell { get; private set; }
+        public IReadOnlyList<RankRow> Ranks => rankRows;
+        public int Bolts => bolts;
+        public int MaxCombo => maxCombo;
         public Camera Camera => cameraController != null ? cameraController.MainCamera : null;
 
         public bool TryMyBottomBrickScreen(out Vector2 cameraPixels)
@@ -144,7 +221,11 @@ namespace LOP.UI
             panels = me != null ? RefreshPanels(match, me) : null;
             if (cell != null)
             {
-                if (live && (!wasLive || cell.Layout != lastLayout)) flashUntil = now + FlashSeconds;
+                if (live && (!wasLive || cell.Layout != lastLayout))
+                {
+                    flashUntil = now + FlashSeconds;
+                    flashIsChange = wasLive && cell.Layout != lastLayout;
+                }
                 lastLayout = cell.Layout;
             }
             wasLive = live;
@@ -163,10 +244,291 @@ namespace LOP.UI
 
             Stunned = me != null && me.StunUntilTick > tick && !me.Done;
             Why = Stunned ? WhyLine(me.Current) : "";
+            WhyCell = Stunned && Why.Length > 0 ? me.Current : null;
+
+            this.now = now;
+            RefreshHudValues(match, me, live, local, now);
 
             BuildTags(match, live);
             BuildFlights(match, local, now);
             ObserveEnd(match, now);
+        }
+
+        private void OnFx(BrickWallFxEvent e)
+        {
+            if (!e.Mine) return;
+            switch (e.Kind)
+            {
+                case BrickWallFxKind.Hit:
+                    pressDir = e.Dir; pressOk = true; pressAt = Time.time;
+                    break;
+                case BrickWallFxKind.Break:
+                    if (e.Junk) { readyAt = Time.time; break; }
+                    combo++;
+                    maxCombo = System.Math.Max(maxCombo, combo);
+                    comboHitAt = Time.time;
+                    string tier = ComboTierName(combo);
+                    if (tier != null)
+                    {
+                        tierText = $"콤보 x{combo} · {tier}";
+                        tierColor = TierColorOf(combo);
+                        tierUntil = Time.time + TierSeconds;
+                    }
+                    if (IsBolt(Time.time, readyAt)) { bolts++; boltUntil = Time.time + BoltShowSeconds; }
+                    readyAt = Time.time;
+                    break;
+                case BrickWallFxKind.Crack:
+                    break;
+                case BrickWallFxKind.Miss:
+                    pressDir = e.Dir; pressOk = false; pressAt = Time.time;
+                    if (ComboBroke(combo))
+                    {
+                        tierText = BreakText; tierColor = BreakColor; tierUntil = Time.time + BreakSeconds;
+                    }
+                    combo = 0;
+                    readyAt = Time.time + BrickConfig.StunTicks * BrickConfig.TickSeconds;
+                    break;
+            }
+        }
+
+        private string waitingCache = "";
+        private int shownTotal = -1, shownCombo = -1, shownMaxCombo = -1, shownJunkLeft = -1, shownReady = -1, shownTotalPlayers = -1;
+        private float comboHitAt = -100f;
+        private Color tierColor = Color.white;
+
+        private void RefreshHudValues(BrickMatch match, BrickPlayer me, bool live, double local, float now)
+        {
+            //  출발: 카운트다운이 끝났거나 서버가 Live라고 알린 첫 순간 "벽돌이 바닥에 온 때"의 시작점을 잡는다.
+            var ticker = runner?.tickUpdater;
+            bool running = runner != null && runner.gameState == GameFramework.Runner.RunnerState.Playing;
+            var frame = RaceCountdown.At(startState != null ? startState.StartTick.CurrentValue : long.MaxValue,
+                ticker?.interval ?? 0d, ticker?.elapsedTime ?? 0d, running);
+            if (!started && (live || frame.Kind == CountdownKind.Go || frame.Kind == CountdownKind.Hidden))
+            {
+                started = true;
+                readyAt = now;
+                firstActionDeadline = now + HintSeconds;
+            }
+            SetCountdown(frame, live);
+
+            if (me != null)
+            {
+                ProgressFraction = Progress(me.Idx, me.Queue.Count);
+                if (me.Queue.Count != shownTotal) { shownTotal = me.Queue.Count; TotalText = "/ " + shownTotal; }
+            }
+            else ProgressFraction = 0f;
+
+            ComboColor = TierColorOf(combo);
+            if (combo != shownCombo) { shownCombo = combo; ComboText = combo > 0 ? "x" + combo : "–"; }
+            if (maxCombo != shownMaxCombo) { shownMaxCombo = maxCombo; MaxComboText = maxCombo > 0 ? "최고 " + maxCombo : ""; }
+            float since = now - comboHitAt;
+            ComboPulse = since >= 0f && since < 0.15f ? 1f + (0.15f - since) * 1.6f : 1f;
+            int streak = me != null ? me.Streak : 0;
+            JunkFilled = System.Math.Min(streak, BrickConfig.JunkEvery);
+            int junkLeft = JunkLeft(streak);
+            if (junkLeft != shownJunkLeft) { shownJunkLeft = junkLeft; JunkLeftText = "방해까지 " + junkLeft; }
+
+            TierLineAlpha = tierUntil > now ? Mathf.Clamp01((tierUntil - now) * 3f) : 0f;
+            TierLine = TierLineAlpha > 0f ? tierText : "";
+            TierLineColor = tierColor;
+            BoltAlpha = boltUntil > now ? Mathf.Clamp01((boltUntil - now) * 4f) : 0f;
+            BoltVisible = BoltAlpha > 0f;
+            PressAge = now - pressAt;
+
+            BadgeVisible = Flash > 0f && flashIsChange;
+            WarnVisible = live && me != null && IncomingTo(match, state.MyEntityId);
+            WarnAlpha = WarnPulse(now);
+            bool counting = frame.Kind == CountdownKind.Number;
+            HintVisible = me != null && ShowHint(counting, live, me.Hits + me.Miss, me.Done, firstActionDeadline < 0f ? 0f : HintSeconds - (firstActionDeadline - now));
+
+            BuildRanks(match, live);
+            IsFirst = rankRows.Count > 0 && rankRows[0].Mine;
+            RankText = MyRank > 0 ? MyRank + "등" : "";
+        }
+
+        public int MyRank { get; private set; }
+
+        private void SetCountdown(CountdownFrame frame, bool live)
+        {
+            WaitingText = "";
+            CountIsGo = false;
+            switch (frame.Kind)
+            {
+                case CountdownKind.Number:
+                    CountText = CountLabel(frame);
+                    CountScale = RaceCountdown.Scale(frame.SecondsIn);
+                    CountAlpha = 1f;
+                    break;
+                case CountdownKind.Go:
+                    if (frame.SecondsIn >= CountGoSeconds) { CountText = ""; break; }
+                    CountText = CountLabel(frame);
+                    CountIsGo = true;
+                    CountScale = GoScale((float)frame.SecondsIn);
+                    CountAlpha = GoAlpha((float)frame.SecondsIn);
+                    break;
+                case CountdownKind.Waiting:
+                    CountText = "";
+                    if (!live && startState != null && startState.TotalCount.CurrentValue > 0)
+                    {
+                        int ready = startState.ReadyCount.CurrentValue, all = startState.TotalCount.CurrentValue;
+                        if (ready != shownReady || all != shownTotalPlayers)
+                        {
+                            shownReady = ready; shownTotalPlayers = all;
+                            waitingCache = $"{ready} / {all} 대기 중";
+                        }
+                        WaitingText = waitingCache;
+                    }
+                    break;
+                default:
+                    CountText = "";
+                    break;
+            }
+        }
+
+        private void BuildRanks(BrickMatch match, bool live)
+        {
+            rankRows.Clear();
+            MyRank = 0;
+            BrickWallViewPlayers.Collect(state, rankPlayers);
+            rankPlayers.Sort(CompareRank);
+            long tick = TriGrabRenderTicksSafe();
+            for (int i = 0; i < rankPlayers.Count; i++)
+            {
+                var p = rankPlayers[i];
+                bool mine = p.EntityId == state.MyEntityId;
+                if (mine) MyRank = i + 1;
+                rankRows.Add(new RankRow(p.EntityId, NameOf(p.EntityId), p.Seat, i + 1, p.Remaining,
+                    Progress(p.Idx, p.Queue.Count), p.Done, p.StunUntilTick > tick && !p.Done, mine));
+            }
+        }
+
+        private long TriGrabRenderTicksSafe()
+        {
+            double local = TriGrabRenderTicks.Local(runner);
+            return double.IsNaN(local) ? 0 : (long)System.Math.Floor(local);
+        }
+
+        /// <summary>순위: 남은 벽돌이 적은 쪽이 앞, 같으면 먼저 끝낸 쪽, 그래도 같으면 자리 번호 순.</summary>
+        public static int CompareRank(BrickPlayer a, BrickPlayer b)
+        {
+            int c = a.Remaining.CompareTo(b.Remaining);
+            if (c != 0) return c;
+            long da = a.Done ? a.DoneTick : long.MaxValue, db = b.Done ? b.DoneTick : long.MaxValue;
+            c = da.CompareTo(db);
+            return c != 0 ? c : a.Seat.CompareTo(b.Seat);
+        }
+
+        public const string BreakText = "콤보 끊김";
+
+        /// <summary>콤보 단계 이름. 3·5·10·15·20·30에서만 있고, 30을 넘으면 10마다 "멈추지 마!". 그 밖엔 null.</summary>
+        public static string ComboTierName(int c)
+        {
+            switch (c)
+            {
+                case 3: return "좋아!";
+                case 5: return "불붙었다!";
+                case 10: return "멈출 수 없다!";
+                case 15: return "벽 파괴자!";
+                case 20: return "전설!";
+                case 30: return "신화!";
+            }
+            return c > 30 && c % 10 == 0 ? "멈추지 마!" : null;
+        }
+
+        /// <summary>콤보 숫자 색 — 3·5·10·15·20·30 이상마다 단계 색. 3 미만은 옅은 흰색.</summary>
+        public static Color TierColorOf(int c)
+        {
+            if (c >= 20) return new Color(0.702f, 0.549f, 1f);
+            if (c >= 10) return new Color(1f, 0.478f, 0.659f);
+            if (c >= 5) return new Color(1f, 0.702f, 0.278f);
+            if (c >= 3) return new Color(1f, 0.878f, 0.541f);
+            return new Color(0.937f, 0.918f, 1f);
+        }
+
+        /// <summary>"콤보 끊김"은 3 이상 이어 오다 틀릴 때만.</summary>
+        public static bool ComboBroke(int comboBefore) => comboBefore >= 3;
+
+        /// <summary>벽돌이 바닥에 온 뒤 0.5초 안에 맞혔나("⚡ 번개!").</summary>
+        public static bool IsBolt(float now, float readyAt)
+        {
+            float d = now - readyAt;
+            return d >= 0f && d < BoltSeconds;
+        }
+
+        /// <summary>방해 벽돌까지 남은 칸 = 5 − (연속 % 5).</summary>
+        public static int JunkLeft(int streak) => BrickConfig.JunkEvery - (System.Math.Max(0, streak) % BrickConfig.JunkEvery);
+
+        /// <summary>깬 수 / 전체.</summary>
+        private static readonly string[] Numbers = BuildNumbers();
+        private static string[] BuildNumbers() { var a = new string[200]; for (int i = 0; i < a.Length; i++) a[i] = i.ToString(); return a; }
+        public static string Num(int n) => n >= 0 && n < Numbers.Length ? Numbers[n] : n.ToString();
+
+        public static float Progress(int done, int total) => total <= 0 ? 0f : Mathf.Clamp01(done / (float)total);
+
+        /// <summary>쓸기 안내: 카운트다운 중이거나, 출발 뒤 5초 안에 아직 한 번도 안 쓸었을 때.</summary>
+        public static bool ShowHint(bool counting, bool live, int swipes, bool done, float secondsSinceStart)
+            => !done && (counting || (live && swipes == 0 && secondsSinceStart < HintSeconds));
+
+        public static float WarnPulse(float t) => 0.75f + 0.25f * Mathf.Sin(t * 20f);
+
+        public static bool IncomingTo(BrickMatch match, string entityId)
+        {
+            if (match == null || string.IsNullOrEmpty(entityId)) return false;
+            foreach (var inc in match.Incoming) if (inc.To == entityId) return true;
+            return false;
+        }
+
+        /// <summary>카운트다운 문구: 3·2·1, 출발 뒤 0.5초는 "쾅!", 그 밖엔 빈 글.</summary>
+        public static string CountLabel(CountdownFrame frame)
+        {
+            switch (frame.Kind)
+            {
+                case CountdownKind.Number: return Num(frame.Number);
+                case CountdownKind.Go: return frame.SecondsIn < CountGoSeconds ? CountGoText : "";
+                default: return "";
+            }
+        }
+
+        /// <summary>"쾅!" 팝: 0.5초 동안 0.5배에서 1.2배로 튀고 1.1배쯤으로 가라앉는다.</summary>
+        public static float GoScale(float seconds)
+        {
+            float k = Mathf.Clamp01(seconds / CountGoSeconds);
+            return k < 0.2f ? 0.5f + k / 0.2f * 0.7f : 1.2f - (k - 0.2f) * 0.2f;
+        }
+
+        public static float GoAlpha(float seconds)
+        {
+            float k = Mathf.Clamp01(seconds / CountGoSeconds);
+            return k > 0.6f ? 1f - (k - 0.6f) / 0.4f : 1f;
+        }
+
+        /// <summary>눌린 판의 크기: 0.09초 동안 0.9에서 1로 돌아온다.</summary>
+        public static float PressScale(float age) => age < 0.09f ? 0.9f + age / 0.09f * 0.1f : 1f;
+
+        /// <summary>눌린 판 테두리: 0.22초 동안 맞음 초록·틀림 빨강. 아니면 null.</summary>
+        public static Color? PressBorder(float age, bool ok)
+            => age >= 0f && age < PressSeconds ? (ok ? new Color(0.239f, 0.863f, 0.518f) : new Color(1f, 0.42f, 0.42f)) : (Color?)null;
+
+        /// <summary>기절 설명 카드 글: 읽은 말 「X」 → 보이는 색 ● Y. 함정 벽돌이 아니면 빈 글.</summary>
+        public static string WhyCardText(BrickCell cell)
+            => cell == null || cell.Junk || cell.Congruent
+                ? ""
+                : $"읽은 말 「{TriGrabPalette.ColorName(cell.Word)}」 → 보이는 색 ● {TriGrabPalette.ColorName(cell.Ink)}";
+
+        /// <summary>왼쪽 띠(남은 벽돌·콤보 상자)가 판 넷 왼쪽 끝과 겹치지 않는 가로 여유. 음수면 겹침.</summary>
+        public static float LeftColumnClearance(float panelWidth)
+        {
+            float brickX = panelWidth * 0.5f;
+            float panelLeftEdge = brickX - PanelOffsetX * panelWidth - PanelHalfWidth;
+            return panelLeftEdge - (LeftColumnLeft + LeftColumnReach);
+        }
+
+        /// <summary>순위표가 판 넷 오른쪽 끝과 겹치지 않는 가로 여유. 음수면 겹침.</summary>
+        public static float RankClearance(float panelWidth)
+        {
+            float brickX = panelWidth * 0.5f;
+            float panelRightEdge = brickX + PanelOffsetX * panelWidth + PanelHalfWidth;
+            return (panelWidth - RankRight - RankWidth) - panelRightEdge;
         }
 
         private string NameOf(string id)
@@ -372,6 +734,9 @@ namespace LOP.UI
             return -1;
         }
 
-        public void Dispose() { }
+        public void Dispose()
+        {
+            if (towers != null) towers.Fx -= OnFx;
+        }
     }
 }

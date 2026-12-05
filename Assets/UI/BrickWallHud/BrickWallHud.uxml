@@ -2,23 +2,64 @@
     <Style src="BrickWallHud.uss" />
     <!-- 화면 전체가 쓸기 영역. 안의 글자·판은 입력을 받지 않고(Ignore) 포인터가 이 뿌리로 온다. -->
     <ui:VisualElement name="brick-hud-root" class="brick-hud-root">
+        <ui:VisualElement name="hint" class="hint" picking-mode="Ignore" />
         <ui:VisualElement name="band" class="band" picking-mode="Ignore">
             <ui:Label name="band-text" class="band-text" text="" picking-mode="Ignore" />
+            <ui:Label name="band-badge" class="band-badge" text="판 바뀜" picking-mode="Ignore" />
         </ui:VisualElement>
-        <ui:Label name="end-text" class="end-text" text="" picking-mode="Ignore" />
-        <ui:VisualElement name="stats" class="stats" picking-mode="Ignore">
-            <ui:Label name="remaining-text" class="remaining-text" text="" picking-mode="Ignore" />
-            <ui:Label name="remaining-caption" class="stat-caption" text="남은 벽돌" picking-mode="Ignore" />
-            <ui:Label name="streak-text" class="streak-text" text="" picking-mode="Ignore" />
-            <ui:Label name="time-text" class="time-text" text="" picking-mode="Ignore" />
+        <ui:VisualElement name="end-pill" class="end-pill" picking-mode="Ignore">
+            <ui:Label name="end-text" class="end-text" text="" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:Label name="warn-text" class="warn-text" text="⚠ 방해 벽돌이 날아온다!" picking-mode="Ignore" />
+        <ui:VisualElement name="stats" class="hud-box stats" picking-mode="Ignore">
+            <ui:VisualElement class="stat-row" picking-mode="Ignore">
+                <ui:Label name="remaining-text" class="remaining-text" text="" picking-mode="Ignore" />
+                <ui:VisualElement class="stat-caption-col" picking-mode="Ignore">
+                    <ui:Label name="remaining-caption" class="stat-caption" text="남은 벽돌" picking-mode="Ignore" />
+                    <ui:Label name="total-text" class="stat-total" text="" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="progress-track" class="progress-track" picking-mode="Ignore">
+                <ui:VisualElement name="progress-fill" class="progress-fill" picking-mode="Ignore" />
+                <ui:VisualElement class="progress-tick" style="left: 25%;" picking-mode="Ignore" />
+                <ui:VisualElement class="progress-tick" style="left: 50%;" picking-mode="Ignore" />
+                <ui:VisualElement class="progress-tick" style="left: 75%;" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="stat-row stat-row--bottom" picking-mode="Ignore">
+                <ui:Label name="time-text" class="time-text" text="" picking-mode="Ignore" />
+                <ui:Label name="rank-text" class="rank-text" text="" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="combo-box" class="hud-box combo-box" picking-mode="Ignore">
+            <ui:VisualElement class="stat-row" picking-mode="Ignore">
+                <ui:Label class="stat-caption" text="콤보" picking-mode="Ignore" />
+                <ui:Label name="max-combo-text" class="stat-total" text="" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="combo-text" class="combo-text" text="–" picking-mode="Ignore" />
+            <ui:VisualElement name="junk-cells" class="junk-cells" picking-mode="Ignore" />
+            <ui:Label name="junk-left-text" class="junk-left-text" text="" picking-mode="Ignore" />
+            <ui:Label name="bolt-text" class="bolt-text" text="⚡ 번개!" picking-mode="Ignore" />
+            <ui:Label name="tier-line" class="tier-line" text="" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="rank-box" class="hud-box rank-box" picking-mode="Ignore">
+            <ui:Label class="stat-caption" text="순위" picking-mode="Ignore" />
+            <ui:VisualElement name="rank-rows" picking-mode="Ignore" />
         </ui:VisualElement>
         <!-- 판 넷: 0 왼위, 1 왼아래, 2 오른위, 3 오른아래. 자리는 코드가 내 맨 아래 벽돌 기준으로 잡는다. -->
-        <ui:VisualElement name="panel-0" class="panel" picking-mode="Ignore"><ui:Label name="panel-arrow-0" class="panel-arrow panel-arrow--left" text="↖" picking-mode="Ignore" /><ui:Label name="panel-word-0" class="panel-word" text="" picking-mode="Ignore" /></ui:VisualElement>
-        <ui:VisualElement name="panel-1" class="panel" picking-mode="Ignore"><ui:Label name="panel-arrow-1" class="panel-arrow panel-arrow--left" text="↙" picking-mode="Ignore" /><ui:Label name="panel-word-1" class="panel-word" text="" picking-mode="Ignore" /></ui:VisualElement>
-        <ui:VisualElement name="panel-2" class="panel" picking-mode="Ignore"><ui:Label name="panel-arrow-2" class="panel-arrow panel-arrow--right" text="↗" picking-mode="Ignore" /><ui:Label name="panel-word-2" class="panel-word" text="" picking-mode="Ignore" /></ui:VisualElement>
-        <ui:VisualElement name="panel-3" class="panel" picking-mode="Ignore"><ui:Label name="panel-arrow-3" class="panel-arrow panel-arrow--right" text="↘" picking-mode="Ignore" /><ui:Label name="panel-word-3" class="panel-word" text="" picking-mode="Ignore" /></ui:VisualElement>
+        <ui:VisualElement name="panel-0" class="panel" picking-mode="Ignore"><ui:VisualElement class="panel-shine" picking-mode="Ignore" /><ui:Label name="panel-arrow-0" class="panel-arrow panel-arrow--left" text="↖" picking-mode="Ignore" /><ui:Label name="panel-word-0" class="panel-word" text="" picking-mode="Ignore" /></ui:VisualElement>
+        <ui:VisualElement name="panel-1" class="panel" picking-mode="Ignore"><ui:VisualElement class="panel-shine" picking-mode="Ignore" /><ui:Label name="panel-arrow-1" class="panel-arrow panel-arrow--left panel-arrow--low" text="↙" picking-mode="Ignore" /><ui:Label name="panel-word-1" class="panel-word" text="" picking-mode="Ignore" /></ui:VisualElement>
+        <ui:VisualElement name="panel-2" class="panel" picking-mode="Ignore"><ui:VisualElement class="panel-shine" picking-mode="Ignore" /><ui:Label name="panel-arrow-2" class="panel-arrow panel-arrow--right" text="↗" picking-mode="Ignore" /><ui:Label name="panel-word-2" class="panel-word" text="" picking-mode="Ignore" /></ui:VisualElement>
+        <ui:VisualElement name="panel-3" class="panel" picking-mode="Ignore"><ui:VisualElement class="panel-shine" picking-mode="Ignore" /><ui:Label name="panel-arrow-3" class="panel-arrow panel-arrow--right panel-arrow--low" text="↘" picking-mode="Ignore" /><ui:Label name="panel-word-3" class="panel-word" text="" picking-mode="Ignore" /></ui:VisualElement>
+        <ui:Label name="count-text" class="count-text" text="" picking-mode="Ignore" />
         <ui:Label name="stun-text" class="stun-text" text="기절!" picking-mode="Ignore" />
-        <ui:Label name="why-text" class="why-text" text="" picking-mode="Ignore" />
+        <ui:VisualElement name="why-card" class="why-card" picking-mode="Ignore">
+            <ui:Label class="why-small" text="읽은 말" picking-mode="Ignore" />
+            <ui:Label name="why-word" class="why-word" text="" picking-mode="Ignore" />
+            <ui:Label class="why-arrow" text="→" picking-mode="Ignore" />
+            <ui:Label class="why-small" text="보이는 색" picking-mode="Ignore" />
+            <ui:VisualElement name="why-dot" class="why-dot" picking-mode="Ignore" />
+            <ui:Label name="why-ink" class="why-ink" text="" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:VisualElement name="tags" class="tags" picking-mode="Ignore" />
         <ui:VisualElement name="flights" class="flights" picking-mode="Ignore" />
         <ui:Label name="notice-text" class="notice-text" text="" picking-mode="Ignore" />

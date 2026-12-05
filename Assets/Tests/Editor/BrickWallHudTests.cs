@@ -212,16 +212,6 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 번개는_벽돌이_바닥에_온_뒤_0_5초_안만()
-        {
-            Assert.IsTrue(BrickWallHudViewModel.IsBolt(10.49f, 10f));
-            Assert.IsTrue(BrickWallHudViewModel.IsBolt(10f, 10f));
-            Assert.IsFalse(BrickWallHudViewModel.IsBolt(10.5f, 10f));
-            Assert.IsFalse(BrickWallHudViewModel.IsBolt(11f, 10f));
-            Assert.IsFalse(BrickWallHudViewModel.IsBolt(9.9f, 10f), "아직 바닥에 오기 전(기절 중)");
-        }
-
-        [Test]
         public void 진행_막대는_깬_수_나누기_전체()
         {
             Assert.AreEqual(0.25f, BrickWallHudViewModel.Progress(10, 40), 1e-5f);

@@ -27,6 +27,7 @@ namespace LOP.Tests
             public void PlayRank(bool up) { if (up) Up++; else Down++; }
             public void PlayHeart() => Heart++;
             public void PlayCrowd() => Crowd++;
+            public void PlayTick(int combo) { }
         }
 
         private static BrickWallClientState StateWith(int n, int mySeat, bool start = true, System.Func<long> gameplayStart = null)

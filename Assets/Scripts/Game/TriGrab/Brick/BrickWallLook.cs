@@ -264,6 +264,8 @@ namespace LOP
             public Transform Scale;
             /// <summary>쇠머리 가운데(자루 끝). 머리의 긴 축은 이것의 x축이다.</summary>
             public Transform Head;
+            /// <summary>쇠머리 통 — 열기(빠르게 칠수록 달아오름)를 이 렌더러에만 칠한다.</summary>
+            public Renderer Barrel;
         }
 
         /// <summary>
@@ -284,7 +286,7 @@ namespace LOP
             var head = CardRushDraw.Node("Head", scale).transform;
             head.localPosition = new Vector3(0f, len, 0f);
             var sideways = Quaternion.Euler(0f, 0f, 90f);
-            MeshObject("Barrel", head, kit.Cylinder, kit.Iron, Vector3.zero, sideways, new Vector3(0.29f, 0.46f, 0.29f));
+            var barrel = MeshObject("Barrel", head, kit.Cylinder, kit.Iron, Vector3.zero, sideways, new Vector3(0.29f, 0.46f, 0.29f));
             foreach (float x in new[] { -0.23f, 0.23f })
             {
                 MeshObject("Cap", head, kit.Cylinder, kit.Cap, new Vector3(x, 0f, 0f), sideways, new Vector3(0.33f, 0.05f, 0.33f));
@@ -294,7 +296,7 @@ namespace LOP
             var shine = CardRushDraw.Primitive(PrimitiveType.Sphere, "Shine", head, kit.Shine);
             shine.transform.localPosition = new Vector3(-0.09f, 0.09f, 0.08f);
             shine.transform.localScale = new Vector3(0.19f, 0.042f, 0.06f);
-            return new HammerParts { Root = root, Scale = scale, Head = head };
+            return new HammerParts { Root = root, Scale = scale, Head = head, Barrel = barrel.GetComponent<Renderer>() };
         }
 
         /// <summary>망치들이 같이 쓰는 재질·메시. 내 색 부분(감개·띠)은 <see cref="Tinted"/>를 몸마다 칠한다.</summary>

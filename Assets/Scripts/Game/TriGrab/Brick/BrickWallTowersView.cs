@@ -14,6 +14,8 @@ namespace LOP
     /// 틀리면 옆면에 불꽃이 튀고 내 것은 "팅!", 0.17초 뒤 내 머리 옆에 "띠용~".
     /// 선수 입장(<see cref="BrickWallIntro"/>) 동안 벽돌 탑은 자리 순서대로 하늘에서 떨어져 받침대에 쿵 닿고(흙먼지, 위쪽 벽돌만 납작),
     /// 입장이 지난 뒤 들어온 사람에겐 처음부터 내려앉아 있다. 방해 상자 날리기 연출은 없다(규칙에서 껐다) — 탑에 낀 상자 벽돌은 그대로 그린다.
+    /// 매 타격(시안 v7): 빠르기 판정(<see cref="BrickWallHitGrade"/>)에 따라 덩어리가 더 세게 흩어지고, 빠름·번개는 휘두른 궤적, 번개는 바깥쪽 번개 줄기.
+    /// 내 판정 글자는 소리 글자 바로 아래. 남의 것은 번개 궤적만 작게.
     /// 다 허물면 색종이·"완주!" 도장·관중 환호. 사건은 <see cref="Fx"/>로도 알린다(소리가 붙는 자리).
     /// 게임 규칙은 모르고 상태를 읽어 그리기만 한다. 내 탑은 내 예측(state.Me), 남의 탑은 서버 상태.
     /// </summary>
@@ -67,6 +69,7 @@ namespace LOP
         private readonly CameraController cameraController;
         private readonly BrickWallArenaDecor decor;
         private readonly BrickSwingTracker tracker = new BrickSwingTracker();
+        private readonly BrickGradeTracker grades = new BrickGradeTracker();
         private readonly Dictionary<string, Tower> towers = new Dictionary<string, Tower>();
         private readonly List<Slot> free = new List<Slot>();
         private readonly List<BrickPlayer> players = new List<BrickPlayer>();
@@ -103,6 +106,9 @@ namespace LOP
 
         /// <summary>깨짐 조각(시험용).</summary>
         public BrickWallFx Pieces => fx;
+
+        /// <summary>선수마다 빠르기 판정·번개 연속·열기(망치 열기 색이 읽는다).</summary>
+        public BrickGradeTracker Grades => grades;
 
         /// <summary>선수 탑의 아래서 i번째 벽돌(시험용). 없으면 null.</summary>
         public Transform SlotOf(string entityId, int i)
@@ -157,6 +163,7 @@ namespace LOP
         public void Refresh(float now, float dt, double tick)
         {
             var cam = Camera;
+            grades.Cool(dt);
             fx.Step(dt, cam != null ? cam.transform.rotation : (Quaternion?)null);
             pops.Step(now, cam);
             if (state.Match == null)
@@ -190,6 +197,7 @@ namespace LOP
                 BrickWallLook.Kill(towers[id].Root);
                 towers.Remove(id);
                 tracker.Forget(id);
+                grades.Forget(id);
             }
         }
 
@@ -263,7 +271,12 @@ namespace LOP
             var towerPos = tower.Root.transform.position;
             var frame = tower.Root.transform.rotation;
             var at = towerPos + frame * BrickWallHammerPose.HitPoint(swing.Dir);
-            var e = new BrickWallFxEvent { EntityId = p.EntityId, Mine = mine, Dir = swing.Dir, Position = at, Junk = swing.BrokenJunk };
+            int grade = grades.OnSwing(p.EntityId, swing.Ok, swing.Broke, swing.BrokenJunk, swing.CellLayout, swing.CellIdx, p.LastTick, p.StunUntilTick, state.OpenTick);
+            var e = new BrickWallFxEvent
+            {
+                EntityId = p.EntityId, Mine = mine, Dir = swing.Dir, Position = at, Junk = swing.BrokenJunk,
+                Grade = grade, Zap = grades.ZapOf(p.EntityId), Combo = p.Streak, Ink = TriGrabPalette.Ink(swing.BrokenInk),
+            };
             int popSide = -BrickWallHammerPose.Side(swing.Dir);
 
             if (!swing.Ok)
@@ -284,10 +297,15 @@ namespace LOP
                     Release(tower.Slots[0]);
                     tower.Slots.RemoveAt(0);
                 }
-                fx.Break(towerPos, frame, swing.Dir, swing.BrokenJunk, TriGrabPalette.Ink(swing.BrokenInk), mine);
+                fx.Break(towerPos, frame, swing.Dir, swing.BrokenJunk, TriGrabPalette.Ink(swing.BrokenInk), mine, BrickWallHitGrade.BreakStrength(grade));
+                fx.Grade(towerPos, frame, swing.Dir, BrickWallHammerPose.DefaultBody, grade, mine);
                 if (!swing.BrokenJunk && p.Streak >= BrickWallAlive.EmberCombo) fx.Ember(towerPos, frame, swing.Dir, p.Streak >= BrickWallAlive.EmberPurpleCombo, mine);
                 Emit(e, BrickWallFxKind.Break);
-                if (mine && !swing.BrokenJunk) MyPop(HitWords[NoiseIndex(HitWords.Length)], HitWordColor, popSide, now);
+                if (mine && !swing.BrokenJunk)
+                {
+                    MyPop(HitWords[NoiseIndex(HitWords.Length)], HitWordColor, popSide, now);
+                    GradePop(grade, popSide, now);
+                }
             }
             else if (swing.BrokenJunk)
             {
@@ -333,6 +351,20 @@ namespace LOP
             var center = BrickWallPopLayout.MyPopCenter(face, side);
             float tilt = side * (0.1f + (Noise() + 1f) * 0.06f);
             pops.Show(text, color, center, face.z, font, tilt, now);
+        }
+
+        /// <summary>내 판정 글자: 소리 글자 바로 아래, 망치가 친 쪽(시안 gradePop — 0.55초, 번개는 더 크게·더 기울게).</summary>
+        private void GradePop(int grade, int side, float now)
+        {
+            if (grade <= BrickWallHitGrade.None) return;
+            var cam = Camera;
+            if (cam == null || state.Me == null || state.Match == null) return;
+            var face = cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(state.Me.Seat, state.Match.Players.Count));
+            if (face.z <= 0f) return;
+            bool bolt = grade == BrickWallHitGrade.Bolt;
+            pops.Show(BrickWallHitGrade.Text(grade), BrickWallHitGrade.TextColor(grade), BrickWallHitGrade.TextCenter(face, side), face.z,
+                BrickWallHitGrade.FontProto(grade) * BrickWallPopLayout.ProtoToPanel, side * (bolt ? 0.08f : 0.04f), now,
+                duration: BrickWallHitGrade.TextSeconds, rise: (bolt ? 12f : 8f) * BrickWallPopLayout.ProtoToPanel, bolt: bolt);
         }
 
         // ---------------------------------------------------------------- 기절

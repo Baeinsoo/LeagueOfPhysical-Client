@@ -711,6 +711,8 @@ namespace LOP
             public bool BrokenJunk;
             public int BrokenInk;
             public int BrokenEmoji;
+            /// <summary>쓸기 전 맨 아래 벽돌의 판 배치 번호·순번(빠르기 판정이 "판 바뀐 첫 벽돌"을 가린다).</summary>
+            public int CellLayout, CellIdx;
         }
 
         private struct Seen
@@ -718,7 +720,7 @@ namespace LOP
             public long Tick;
             public int Idx;
             public bool Junk;
-            public int Ink, Emoji;
+            public int Ink, Emoji, Layout;
         }
 
         private readonly Dictionary<string, Seen> seen = new Dictionary<string, Seen>();
@@ -731,13 +733,14 @@ namespace LOP
             seen[p.EntityId] = new Seen
             {
                 Tick = had ? System.Math.Max(prev.Tick, p.LastTick) : p.LastTick, Idx = p.Idx,
-                Junk = cell != null && cell.Junk, Ink = cell?.Ink ?? 0, Emoji = cell?.Emoji ?? 0,
+                Junk = cell != null && cell.Junk, Ink = cell?.Ink ?? 0, Emoji = cell?.Emoji ?? 0, Layout = cell?.Layout ?? -1,
             };
             if (!had || p.LastTick < 0 || p.LastTick <= prev.Tick) return false;
             swing = new Swing
             {
                 Dir = p.LastDir, Ok = p.LastOk, Broke = p.LastOk && p.Idx > prev.Idx,
                 BrokenJunk = prev.Junk, BrokenInk = prev.Ink, BrokenEmoji = prev.Emoji,
+                CellLayout = prev.Layout, CellIdx = prev.Idx,
             };
             return true;
         }

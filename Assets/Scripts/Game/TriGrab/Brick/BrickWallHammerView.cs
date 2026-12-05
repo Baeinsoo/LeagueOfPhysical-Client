@@ -31,6 +31,7 @@ namespace LOP
             public bool WasDone;
             public float DoneTime = -100f;
             public int Combo;
+            public Color Heat = new Color(-1f, 0f, 0f, 0f);
             public int LookSeat = -1;
             public float LookStart, LookDuration;
             public float LookYaw;
@@ -43,6 +44,7 @@ namespace LOP
         private readonly GameFramework.Runner.IRunner runner;
         private readonly EntityRenderClock renderClock;
         private readonly ActorRegistry actors;
+        private readonly BrickWallTowersView towers;
         private readonly BrickSwingTracker tracker = new BrickSwingTracker();
         private readonly Dictionary<string, Hammer> hammers = new Dictionary<string, Hammer>();
         private readonly List<BrickPlayer> players = new List<BrickPlayer>();
@@ -56,8 +58,10 @@ namespace LOP
         private GameObject worldRoot;
         private KnockbackLateUpdateDriver driver;
 
-        public BrickWallHammerView(BrickWallClientState state, GameFramework.Runner.IRunner runner, EntityRenderClock renderClock, ActorRegistry actors)
+        public BrickWallHammerView(BrickWallClientState state, GameFramework.Runner.IRunner runner, EntityRenderClock renderClock, ActorRegistry actors,
+            BrickWallTowersView towers = null)
         {
+            this.towers = towers;
             this.state = state;
             this.runner = runner;
             this.renderClock = renderClock;
@@ -69,6 +73,9 @@ namespace LOP
 
         /// <summary>선수 몸이 지금 고개를 돌린 각도(라디안, 시험용). 없으면 0.</summary>
         public float LookYawOf(string entityId) => hammers.TryGetValue(entityId, out var h) ? h.LookYaw : 0f;
+
+        /// <summary>망치 머리에 더한 열기 빛(시험용). 없으면 검정.</summary>
+        public Color HeatOf(string entityId) => hammers.TryGetValue(entityId, out var h) && h.Heat.r >= 0f ? h.Heat : Color.black;
 
         /// <summary>기절 별·새(시험용).</summary>
         public BrickWallStunFx Stun => stunFx;
@@ -163,6 +170,7 @@ namespace LOP
                 });
                 h.Root.transform.SetPositionAndRotation(towerPos + frame * pose.Pivot, frame * pose.Rotation);
                 h.Parts.Scale.localScale = pose.Scale;
+                ApplyHeat(h, p.EntityId, p.EntityId == me);
 
                 //  몸 모델이 아직 없으면 자리 식의 몸 위치에 띄운다(몸은 늘 그 자리에 선다).
                 var bodyWorld = visual != null ? visual.transform.position : BrickWallSeats.BodyPos(p.Seat, n);
@@ -222,6 +230,19 @@ namespace LOP
             h.Model.localRotation = h.ModelRot * Quaternion.Euler(0f, yaw, roll);
             h.Model.localPosition = h.ModelPos + (parent != null ? parent.InverseTransformVector(offset) : offset);
             h.Model.localScale = Vector3.Scale(h.ModelScale, new Vector3(sx, sy, sx));
+        }
+
+        /// <summary>열기: 빠르게 칠수록 쇠머리가 달아오른다(번개 연속 3 이상이면 푸른빛, 남의 망치는 약하게). 바뀔 때만 칠한다.</summary>
+        private void ApplyHeat(Hammer h, string entityId, bool mine)
+        {
+            var g = towers?.Grades?.Of(entityId);
+            var heat = g != null ? BrickWallHitGrade.HeatColor(g.Heat, g.Zap, mine) : new Color(0f, 0f, 0f, 0f);
+            //  1/100 단위로만 다시 칠한다 — 식는 동안 매 프레임 속성 블록을 바꾸지 않게.
+            heat = new Color(Mathf.Round(heat.r * 100f) / 100f, Mathf.Round(heat.g * 100f) / 100f, Mathf.Round(heat.b * 100f) / 100f, 0f);
+            if (heat == h.Heat || h.Parts.Barrel == null) return;
+            h.Heat = heat;
+            var iron = BrickWallLook.HammerIron;
+            CardRushDraw.Tint(h.Parts.Barrel, block, new Color(iron.r + heat.r, iron.g + heat.g, iron.b + heat.b), 1f);
         }
 
         private static void Look(Hammer h, int seat, float start, float duration)

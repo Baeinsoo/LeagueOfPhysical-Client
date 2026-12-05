@@ -7,7 +7,8 @@ namespace LOP.UI
 {
     /// <summary>
     /// 벽 허물기 HUD의 값. 판 넷(글자·글씨 색), 위 띠, 남은 수·시간, 끝까지 남은 초, 기절 글, 남의 이름표, 알림 한 줄,
-    /// 선수 입장(제목·아래 이름표 — 입장 중엔 판·HUD·이름표를 숨긴다), 생기(막판 "마지막 3개!"·가장자리 어둠, 추월 알림·순위표 줄 미끄러짐).
+    /// 선수 입장(제목·아래 이름표 — 입장 중엔 판·HUD·이름표를 숨긴다), 생기(막판 "마지막 3개!"·가장자리 어둠, 추월 알림·순위표 줄 미끄러짐),
+    /// 매 타격(번개 연속 "⚡ 연속 N"·"번개 연속 xN!", 콤보 숫자 뒤 불꽃, 남은 벽돌 숫자로 날아가는 조각 — 숫자는 조각이 닿을 때 준다, 내 번개의 2D 줄기).
     /// 값은 매 프레임 상태에서 읽고, 화면 좌표 바꾸기는 View가 한다.
     /// </summary>
     public class BrickWallHudViewModel : System.IDisposable
@@ -25,11 +26,13 @@ namespace LOP.UI
         public const string BandReadyText = "준비";
         public const string JunkText = "아무 데나";
         public const string StunText = "기절!";
-        public const float BoltSeconds = 0.5f;
         public const float PressSeconds = 0.22f;
         public const float TierSeconds = 1f;
         public const float BreakSeconds = 0.9f;
-        public const float BoltShowSeconds = 0.55f;
+        /// <summary>"번개 연속 xN!" 알림 길이(초), 콤보 칸 "⚡ 연속 N"이 뜨는 번개 연속 수.</summary>
+        public const float ZapToastSeconds = 1f;
+        public const int ZapCaptionMin = 2;
+        public static readonly Color ZapColor = new Color(0.624f, 0.902f, 1f);
         public const float HintSeconds = 5f;
         public const float CountGoSeconds = 0.5f;
         public const float LeftColumnLeft = 14f;
@@ -121,13 +124,16 @@ namespace LOP.UI
         private float noticeUntil = -1f;
         private bool flashIsChange;
         private float now;
-        private int combo, maxCombo, bolts;
-        private float readyAt;
+        private int combo, maxCombo, bolts, zap;
+        private readonly BrickChipCounter chips = new BrickChipCounter();
+        private float zapToastAt = -100f, streakAt = -100f;
+        private string zapToast = "";
+        private Vector3 streakWorld;
         private bool started;
         private readonly IBrickWallSound sound;
         private int soundedCount = -1;
         private bool soundedGo;
-        private float tierUntil = -1f, breakUntil = -1f, boltUntil = -1f, pressAt = -100f, countGoAt = -1f;
+        private float tierUntil = -1f, breakUntil = -1f, pressAt = -100f, countGoAt = -1f;
         private string tierText = "";
         private int pressDir = -1;
         private bool pressOk;
@@ -186,8 +192,22 @@ namespace LOP.UI
         public string TierLine { get; private set; } = "";
         public Color TierLineColor { get; private set; } = Color.white;
         public float TierLineAlpha { get; private set; }
-        public bool BoltVisible { get; private set; }
-        public float BoltAlpha { get; private set; }
+        /// <summary>콤보 칸 오른쪽 위: 번개 연속 2 이상이면 "⚡ 연속 N"(하늘색), 아니면 "최고 N".</summary>
+        public bool ZapCaption => zap >= ZapCaptionMin;
+        public string ZapCaptionText { get; private set; } = "";
+        /// <summary>"번개 연속 xN!" 알림(3·5·10·15…). 없으면 빈 글.</summary>
+        public string ZapToastText { get; private set; } = "";
+        public float ZapToastAge { get; private set; } = 99f;
+        /// <summary>콤보 숫자 뒤 불꽃: 0 없음, 1 주황(10 이상), 2 보라(20 이상).</summary>
+        public int FlameLevel { get; private set; }
+        /// <summary>남은 벽돌 숫자 튐(조각이 닿은 직후 0.18초 커진다).</summary>
+        public float RemainingBump { get; private set; } = 1f;
+        /// <summary>남은 벽돌 숫자로 날아가는 조각들.</summary>
+        public IReadOnlyList<BrickChipCounter.Chip> Chips => chips.Chips;
+        /// <summary>내 번개 판정 2D 번개 줄기: 망치가 닿은 뒤 몇 초, 닿은 자리(월드).</summary>
+        public float StreakAge { get; private set; } = 99f;
+        public Vector3 StreakWorld => streakWorld;
+        public int Zap => zap;
         /// <summary>마지막으로 누른 판 번호와 몇 초 지났나(눌림·맞음/틀림 테두리용). 없으면 -1.</summary>
         public int PressDir => pressDir;
         public float PressAge { get; private set; } = 99f;
@@ -278,7 +298,10 @@ namespace LOP.UI
             Flash = Mathf.Clamp01((flashUntil - now) / FlashSeconds);
 
             Band = match.Phase == BrickPhase.Over ? "" : live ? BandText : BandReadyText;
-            int remaining = me != null ? me.Remaining : -1;
+            //  조각이 닿을 때마다 숫자가 하나씩 준다(표시만 — 실제 남은 수·기록은 그대로).
+            if (chips.Step(now) > 0) sound?.PlayTick(combo);
+            RemainingBump = chips.Bump(now);
+            int remaining = me != null ? chips.Shown(me.Remaining) : -1;
             if (remaining != shownRemaining) { shownRemaining = remaining; RemainingText = remaining >= 0 ? remaining.ToString() : ""; }
             //  글은 0.1초 단위로만 바뀌니, 같은 단위면 글을 다시 만들지 않는다.
             int timeTenths = live && match.StartTick >= 0 ? (int)(System.Math.Max(0d, (local - match.StartTick) * BrickConfig.TickSeconds) * 10d) : -1;
@@ -310,7 +333,7 @@ namespace LOP.UI
                     pressDir = e.Dir; pressOk = true; pressAt = Time.time;
                     break;
                 case BrickWallFxKind.Break:
-                    if (e.Junk) { readyAt = Time.time; break; }
+                    if (e.Junk) break;
                     combo++;
                     maxCombo = System.Math.Max(maxCombo, combo);
                     comboHitAt = Time.time;
@@ -322,8 +345,7 @@ namespace LOP.UI
                         tierUntil = Time.time + TierSeconds;
                         sound?.PlayComboTier(combo);
                     }
-                    if (IsBolt(Time.time, readyAt)) { bolts++; boltUntil = Time.time + BoltShowSeconds; sound?.PlayBolt(); }
-                    readyAt = Time.time;
+                    OnGrade(e, Time.time);
                     if (state.Me != null && state.Match != null
                         && BrickWallAlive.ShouldSayLastThree(saidLastThree, state.Me.Remaining, state.Match.Phase == BrickPhase.Live))
                     {
@@ -340,14 +362,37 @@ namespace LOP.UI
                         tierText = BreakText; tierColor = BreakColor; tierUntil = Time.time + BreakSeconds;
                     }
                     combo = 0;
-                    readyAt = Time.time + BrickConfig.StunTicks * BrickConfig.TickSeconds;
+                    zap = 0;
                     break;
             }
         }
 
+        /// <summary>내 깨짐의 판정: 번개 연속·알림, 2D 번개 줄기, 남은 벽돌 숫자로 날아갈 조각(소리는 <see cref="BrickWallAudio"/>가 같은 사건으로 낸다).</summary>
+        internal void OnGrade(BrickWallFxEvent e, float at)
+        {
+            zap = e.Zap;
+            if (e.Grade == BrickWallHitGrade.Bolt)
+            {
+                bolts++;
+                streakAt = at + BrickWallHammerPose.HitSeconds;
+                streakWorld = e.Position;
+                if (BrickWallHitGrade.AnnounceZap(zap))
+                {
+                    zapToast = string.Format(BrickWallHitGrade.ZapAnnounceFormat, zap);
+                    zapToastAt = at;
+                }
+            }
+            //  조각은 망치 반대쪽(조각이 튀는 쪽) 얼굴판 옆에서 출발한다 — 소리 글자는 망치 쪽.
+            chips.Launch(at + BrickWallHammerPose.HitSeconds, BrickWallHammerPose.Side(e.Dir), e.Ink, (e.Combo * 2.39f) % 6f);
+        }
+
+        /// <summary>표시할 남은 벽돌(실제 + 아직 날아가는 조각).</summary>
+        public int ShownRemaining(int realRemaining) => chips.Shown(realRemaining);
+
         private string waitingCache = "";
         private int shownTotal = -1, shownCombo = -1, shownMaxCombo = -1, shownReady = -1, shownTotalPlayers = -1;
         private float comboHitAt = -100f;
+        private int shownZap = -1;
         private Color tierColor = Color.white;
 
         private void RefreshHudValues(BrickMatch match, BrickPlayer me, bool live, double local, float now)
@@ -361,7 +406,6 @@ namespace LOP.UI
             if (!started && (live || frame.Kind == CountdownKind.Go || frame.Kind == CountdownKind.Hidden))
             {
                 started = true;
-                readyAt = now;
                 firstActionDeadline = now + HintSeconds;
             }
             SetCountdown(frame, live);
@@ -382,8 +426,11 @@ namespace LOP.UI
             TierLineAlpha = tierUntil > now ? Mathf.Clamp01((tierUntil - now) * 3f) : 0f;
             TierLine = TierLineAlpha > 0f ? tierText : "";
             TierLineColor = tierColor;
-            BoltAlpha = boltUntil > now ? Mathf.Clamp01((boltUntil - now) * 4f) : 0f;
-            BoltVisible = BoltAlpha > 0f;
+            FlameLevel = combo >= 20 ? 2 : combo >= 10 ? 1 : 0;
+            if (ZapCaption && (ZapCaptionText.Length == 0 || shownZap != zap)) { shownZap = zap; ZapCaptionText = "⚡ 연속 " + zap; }
+            ZapToastAge = now - zapToastAt;
+            ZapToastText = ZapToastAge >= 0f && ZapToastAge < ZapToastSeconds ? zapToast : "";
+            StreakAge = now - streakAt;
             PressAge = now - pressAt;
 
             BadgeVisible = Flash > 0f && flashIsChange;
@@ -515,13 +562,6 @@ namespace LOP.UI
 
         /// <summary>"콤보 끊김"은 3 이상 이어 오다 틀릴 때만.</summary>
         public static bool ComboBroke(int comboBefore) => comboBefore >= 3;
-
-        /// <summary>벽돌이 바닥에 온 뒤 0.5초 안에 맞혔나("⚡ 번개!").</summary>
-        public static bool IsBolt(float now, float readyAt)
-        {
-            float d = now - readyAt;
-            return d >= 0f && d < BoltSeconds;
-        }
 
         /// <summary>깬 수 / 전체.</summary>
         private static readonly string[] Numbers = BuildNumbers();

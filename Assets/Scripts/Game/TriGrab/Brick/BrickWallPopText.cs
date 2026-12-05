@@ -14,7 +14,8 @@ namespace LOP
     {
         public const float SideOfWidth = 200f / 1266f;
         public const float AboveOfHeight = 150f / 585f;
-        private const float ProtoToPanel = 1080f / 585f;
+        /// <summary>시안 1 px(585 높이 화면)의 패널 px.</summary>
+        public const float ProtoToPanel = 1080f / 585f;
         /// <summary>글자 크기(패널 px) — 내 쾅·퍽·빡·쩍, 남의 팅, 완주 도장.</summary>
         public const float MyFont = 36f * ProtoToPanel, OtherFont = 24f * ProtoToPanel, StampFont = 84f * ProtoToPanel;
         /// <summary>떠오르는 높이(패널 px).</summary>
@@ -126,6 +127,9 @@ namespace LOP
             public GameObject Go;
             public VisualElement Box;
             public Label Text;
+            /// <summary>번개 판정 글자 앞의 번개 모양(글꼴에 ⚡가 없어 직접 그린다).</summary>
+            public VisualElement Bolt;
+            public Color BoltColor;
             public bool Active;
             public int Token;
             public float Born, Delay, Duration, Font, Tilt, Rise, Depth;
@@ -159,7 +163,7 @@ namespace LOP
         /// <paramref name="stamp"/>면 완주 도장(커다랗게 찍혔다 2.2초에 사라짐).
         /// </summary>
         public int Show(string text, Color color, Vector2 viewport, float depth, float fontPx, float tiltRad, float now,
-            float duration = 0.5f, float delay = 0f, float rise = BrickWallPopLayout.Rise, bool stamp = false)
+            float duration = 0.5f, float delay = 0f, float rise = BrickWallPopLayout.Rise, bool stamp = false, bool bolt = false)
         {
             var item = Take(now);
             if (item == null) return -1;
@@ -178,6 +182,9 @@ namespace LOP
             item.Text.style.color = color;
             item.Box.EnableInClassList("stamp", stamp);
             item.Box.style.display = DisplayStyle.None;
+            item.BoltColor = color;
+            item.Bolt.style.display = bolt ? DisplayStyle.Flex : DisplayStyle.None;
+            if (bolt) item.Bolt.MarkDirtyRepaint();
             return item.Token;
         }
 
@@ -274,7 +281,43 @@ namespace LOP
                 return null;
             }
             box.style.display = DisplayStyle.None;
-            return new Item { Go = go, Box = box, Text = text };
+            box.style.flexDirection = FlexDirection.Row;
+            var made = new Item { Go = go, Box = box, Text = text };
+            var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+            icon.style.width = 30f;
+            icon.style.height = 46f;
+            icon.style.marginRight = 6f;
+            icon.style.display = DisplayStyle.None;
+            icon.generateVisualContent += ctx => DrawBolt(ctx, made.BoltColor);
+            box.Insert(0, icon);
+            made.Bolt = icon;
+            return made;
+        }
+
+        private static readonly Vector2[] BoltShape =
+        {
+            new Vector2(0.66f, 0f), new Vector2(0.06f, 0.6f), new Vector2(0.44f, 0.6f), new Vector2(0.3f, 1f),
+            new Vector2(0.94f, 0.36f), new Vector2(0.56f, 0.36f), new Vector2(0.78f, 0f),
+        };
+
+        private static void DrawBolt(MeshGenerationContext ctx, Color color)
+        {
+            var r = ctx.visualElement.contentRect;
+            var p = ctx.painter2D;
+            p.BeginPath();
+            for (int i = 0; i < BoltShape.Length; i++)
+            {
+                var at = new Vector2(r.x + BoltShape[i].x * r.width, r.y + BoltShape[i].y * r.height);
+                if (i == 0) p.MoveTo(at);
+                else p.LineTo(at);
+            }
+            p.ClosePath();
+            p.lineJoin = LineJoin.Round;
+            p.lineWidth = 5f;
+            p.strokeColor = new Color(13f / 255f, 11f / 255f, 22f / 255f);
+            p.Stroke();
+            p.fillColor = color;
+            p.Fill();
         }
 
         //  GameObject를 껐다 켜면 UIDocument가 트리를 새로 지어 잡아 둔 요소가 끊긴다 — 켠 채 숨긴다.

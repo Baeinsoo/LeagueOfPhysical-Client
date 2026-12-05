@@ -55,10 +55,13 @@
 .combo-text {
     font-size: 40px; -unity-text-align: middle-center; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); -unity-text-outline-width: 4px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
 }
-.bolt-text {
-    position: absolute; left: 130px; top: 30px; color: rgb(159, 230, 255); font-size: 22px; -unity-font-style: bold;
+.combo-flame { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: none; }
+.zap-toast {
+    position: absolute; left: 16px; top: 384px; color: rgb(159, 230, 255); font-size: 19px; -unity-font-style: bold;
     -unity-text-outline-width: 3px; -unity-text-outline-color: rgba(13, 11, 22, 0.95); white-space: nowrap; display: none;
+    transform-origin: left center;
 }
+.hit-fx { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .tier-line {
     position: absolute; left: 0; top: 118px; width: 200px; font-size: 16px; -unity-font-style: bold; white-space: nowrap;
     -unity-text-outline-width: 3px; -unity-text-outline-color: rgba(13, 11, 22, 0.95); display: none;

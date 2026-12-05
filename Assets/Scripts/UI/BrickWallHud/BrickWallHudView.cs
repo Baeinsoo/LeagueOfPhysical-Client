@@ -20,7 +20,18 @@ namespace LOP.UI
         private VisualElement band;
         private Label bandText;
         private Label endText, remainingText, timeText, stunText, noticeText, bandBadge, countText;
-        private Label totalText, rankText, comboText, maxComboText, boltText, tierLine;
+        private Label totalText, rankText, comboText, maxComboText, tierLine, zapToast;
+        private VisualElement comboFlame, hitFx;
+        private bool flameOn;
+        private int fxFlame;
+        private Vector2 fxBrick;
+        private bool fxHaveBrick, fxBusy;
+        private readonly Vector2[] streakPoints = new Vector2[BrickWallHitGrade.StreakSteps + 1];
+        private readonly List<Rect> streakBlocked = new List<Rect>(5);
+        private uint fxNoise = 24680u;
+        private static readonly Color RemainingBumpColor = new Color(1f, 0.953f, 0.69f);
+        private static readonly Color FlameOrange = new Color(1f, 0.478f, 0.18f), FlamePurple = new Color(0.608f, 0.427f, 1f);
+        private static readonly Color StreakCore = new Color(0.902f, 0.984f, 1f), StreakGlow = new Color(0.624f, 0.902f, 1f);
         private Label whyWord, whyInk, introTitle, introSub, overtakeText;
         private VisualElement vignette;
         private Texture2D vignetteTex;
@@ -81,7 +92,11 @@ namespace LOP.UI
             rankText = Root.Q<Label>("rank-text");
             comboText = Root.Q<Label>("combo-text");
             maxComboText = Root.Q<Label>("max-combo-text");
-            boltText = Root.Q<Label>("bolt-text");
+            zapToast = Root.Q<Label>("zap-toast");
+            comboFlame = Root.Q<VisualElement>("combo-flame");
+            if (comboFlame != null) comboFlame.generateVisualContent += DrawFlame;
+            hitFx = Root.Q<VisualElement>("hit-fx");
+            if (hitFx != null) hitFx.generateVisualContent += DrawHitFx;
             tierLine = Root.Q<Label>("tier-line");
             progressFill = Root.Q<VisualElement>("progress-fill");
             rankRowsLayer = Root.Q<VisualElement>("rank-rows");
@@ -164,6 +179,7 @@ namespace LOP.UI
             RefreshCountdown(haveBrick, brick, h);
             RefreshHint(playing, brick);
             RefreshAlive(game);
+            RefreshHitFx(game, haveBrick, brick);
             if (game) RefreshTags(panel);
             RefreshNotice();
         }
@@ -291,6 +307,9 @@ namespace LOP.UI
         private void RefreshStats()
         {
             if (remainingText.text != viewModel.RemainingText) remainingText.text = viewModel.RemainingText;
+            float bump = viewModel.RemainingBump;
+            SetScale(remainingText, Mathf.Round(bump * 20f) / 20f);
+            SetColor(remainingText, bump > 1f ? RemainingBumpColor : Color.white);
             SetText(timeText, viewModel.TimeText);
             SetText(endText, viewModel.EndText);
             Show(endPill, viewModel.EndText.Length > 0);
@@ -306,9 +325,19 @@ namespace LOP.UI
             if (comboText.text != viewModel.ComboText) comboText.text = viewModel.ComboText;
             SetColor(comboText, viewModel.ComboColor);
             SetScale(comboText, Mathf.Round(viewModel.ComboPulse * 20f) / 20f);
-            if (maxComboText.text != viewModel.MaxComboText) maxComboText.text = viewModel.MaxComboText;
-            Show(boltText, viewModel.BoltVisible);
-            if (viewModel.BoltVisible) SetOpacity(boltText, viewModel.BoltAlpha);
+            //  번개가 2번 이상 이어지면 "최고 N" 자리에 "⚡ 연속 N"(하늘색).
+            bool zap = viewModel.ZapCaption;
+            string caption = zap ? viewModel.ZapCaptionText : viewModel.MaxComboText;
+            if (maxComboText.text != caption) maxComboText.text = caption;
+            SetColor(maxComboText, zap ? BrickWallHudViewModel.ZapColor : new Color(141f / 255f, 130f / 255f, 181f / 255f));
+            int flame = viewModel.FlameLevel;
+            if (comboFlame != null)
+            {
+                Show(comboFlame, flame > 0);
+                fxFlame = flame;
+                flameOn = flame > 0;
+                if (flameOn) comboFlame.MarkDirtyRepaint();
+            }
             bool tier = viewModel.TierLine.Length > 0;
             Show(tierLine, tier);
             if (tier)
@@ -316,6 +345,157 @@ namespace LOP.UI
                 if (tierLine.text != viewModel.TierLine) tierLine.text = viewModel.TierLine;
                 SetColor(tierLine, viewModel.TierLineColor);
                 SetOpacity(tierLine, viewModel.TierLineAlpha);
+            }
+        }
+
+        // ---------------------------------------------------------------- 매 타격(시안 v7)
+
+        private void RefreshHitFx(bool game, bool haveBrick, Vector2 brick)
+        {
+            fxHaveBrick = game && haveBrick;
+            fxBrick = brick;
+            //  그릴 것이 있거나 막 끝났을 때만 다시 그린다.
+            bool busy = viewModel.Chips.Count > 0 || (viewModel.StreakAge > 0f && viewModel.StreakAge < BrickWallHitGrade.StreakSeconds);
+            if (hitFx != null && (busy || fxBusy)) hitFx.MarkDirtyRepaint();
+            fxBusy = busy;
+            if (zapToast == null) return;
+            string text = game ? viewModel.ZapToastText : "";
+            Show(zapToast, text.Length > 0);
+            if (text.Length == 0) return;
+            if (zapToast.text != text) zapToast.text = text;
+            //  시안 pop: 0.4배 → 1.2배로 튀었다 1배, 끝 35%에 사라지며 10 px 떠오른다.
+            float k = Mathf.Clamp01(viewModel.ZapToastAge / BrickWallHudViewModel.ZapToastSeconds);
+            float scale = k < 0.15f ? 0.4f + k / 0.15f * 0.8f : k < 0.3f ? 1.2f - (k - 0.15f) / 0.15f * 0.2f : 1f;
+            float alpha = k > 0.65f ? 1f - (k - 0.65f) / 0.35f : 1f;
+            float top = 384f - 10f * k;
+            if (!Mathf.Approximately(zapToast.style.top.value.value, top)) zapToast.style.top = top;
+            SetScale(zapToast, Mathf.Round(scale * 40f) / 40f);
+            SetOpacity(zapToast, alpha);
+        }
+
+        private float FxRand()
+        {
+            fxNoise = fxNoise * 1664525u + 1013904223u;
+            return ((fxNoise >> 8) & 0xFFFF) / 65536f;
+        }
+
+        private void DrawHitFx(MeshGenerationContext mgc)
+        {
+            var p = mgc.painter2D;
+            var area = hitFx.contentRect;
+            if (area.width <= 0f || !fxHaveBrick) return;
+            DrawChips(p, area);
+            DrawStreak(p, area);
+        }
+
+        //  깨진 조각이 얼굴판 옆에서 솟았다가 '남은 벽돌' 숫자로 날아간다(시안 drawChips — 꼬리 둘은 옅게).
+        private void DrawChips(Painter2D p, Rect area)
+        {
+            var list = viewModel.Chips;
+            if (list.Count == 0 || remainingText == null) return;
+            var target = hitFx.WorldToLocal(remainingText.worldBound.center);
+            float now = Time.time, lift = BrickChipCounter.Lift(area.height);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var c = list[i];
+                float k = BrickChipCounter.Progress(c, now);
+                if (k < 0f || k >= 1f) continue;
+                var start = BrickChipCounter.StartOf(fxBrick, c.Side, area.width, area.height);
+                for (int g = 2; g >= 0; g--)
+                {
+                    float kk = k - g * 0.06f;
+                    if (kk < 0f) continue;
+                    var at = BrickChipCounter.Path(start, target, lift, kk);
+                    float a = g > 0 ? 0.25f : 1f, sc = 1f - 0.35f * kk;
+                    RoundedChip(p, at, c.Rot + kk * 9f, BrickChipCounter.ChipWidth * sc, BrickChipCounter.ChipHeight * sc, 5f * sc,
+                        new Color(c.Color.r, c.Color.g, c.Color.b, a), new Color(1f, 1f, 1f, a), 3f * sc);
+                }
+            }
+        }
+
+        private static void RoundedChip(Painter2D p, Vector2 at, float rot, float w, float h, float r, Color fill, Color stroke, float width)
+        {
+            float cs = Mathf.Cos(rot), sn = Mathf.Sin(rot);
+            Vector2 Corner(float x, float y) => at + new Vector2(x * cs - y * sn, x * sn + y * cs);
+            var c0 = Corner(-w * 0.5f, -h * 0.5f);
+            var c1 = Corner(w * 0.5f, -h * 0.5f);
+            var c2 = Corner(w * 0.5f, h * 0.5f);
+            var c3 = Corner(-w * 0.5f, h * 0.5f);
+            p.BeginPath();
+            p.MoveTo((c0 + c1) * 0.5f);
+            p.ArcTo(c1, c2, r);
+            p.ArcTo(c2, c3, r);
+            p.ArcTo(c3, c0, r);
+            p.ArcTo(c0, c1, r);
+            p.ClosePath();
+            p.fillColor = fill;
+            p.Fill();
+            p.strokeColor = stroke;
+            p.lineWidth = width;
+            p.Stroke();
+        }
+
+        //  내 번개: 친 자리에서 화면 바깥쪽으로 굵은 번개 줄기 넷(0.2초). 얼굴판·판 넷 앞에서 멈춘다.
+        private void DrawStreak(Painter2D p, Rect area)
+        {
+            float age = viewModel.StreakAge;
+            if (age <= 0f || age >= BrickWallHitGrade.StreakSeconds) return;
+            var camera = viewModel.Camera;
+            var panel = Root.panel;
+            if (camera == null || panel == null || !ToPanel(panel, camera, viewModel.StreakWorld, out var hit)) return;
+            streakBlocked.Clear();
+            if (panelsShown)
+            {
+                var guard = BrickWallPopLayout.PanelHalfGuard;
+                foreach (var c in panelCenters) streakBlocked.Add(new Rect(c - guard, guard * 2f));
+            }
+            if (viewModel.TryMyFaceScreenRect(out var face))
+            {
+                var a = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(face.xMin, Screen.height - face.yMax));
+                var b = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(face.xMax, Screen.height - face.yMin));
+                streakBlocked.Add(Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y)));
+            }
+            float outSign = hit.x >= fxBrick.x ? 1f : -1f, unit = area.height / 585f, alpha = 1f - age / BrickWallHitGrade.StreakSeconds;
+            p.lineJoin = LineJoin.Round;
+            p.lineCap = LineCap.Round;
+            for (int i = 0; i < BrickWallHitGrade.StreakBranches; i++)
+            {
+                int n = BrickWallHitGrade.Streak(hit, outSign, i, unit, FxRand, streakPoints, streakBlocked);
+                if (n < 2) continue;
+                //  은은한 빛 한 겹(시안 그림자 흐림 대신) 위에 흰 줄기.
+                StrokeLine(p, n, new Color(StreakGlow.r, StreakGlow.g, StreakGlow.b, 0.3f * alpha), 3.5f * unit * 2.2f);
+                StrokeLine(p, n, new Color(StreakCore.r, StreakCore.g, StreakCore.b, alpha), 3.5f * unit);
+            }
+        }
+
+        private void StrokeLine(Painter2D p, int n, Color color, float width)
+        {
+            p.strokeColor = color;
+            p.lineWidth = width;
+            p.BeginPath();
+            p.MoveTo(streakPoints[0]);
+            for (int j = 1; j < n; j++) p.LineTo(streakPoints[j]);
+            p.Stroke();
+        }
+
+        //  콤보 10 이상: 숫자 뒤 작은 불꽃 다섯이 일렁인다(시안 drawHud — 20 이상 보라, 더 높이).
+        private void DrawFlame(MeshGenerationContext mgc)
+        {
+            if (!flameOn || comboText == null) return;
+            var p = mgc.painter2D;
+            var center = comboFlame.WorldToLocal(comboText.worldBound.center);
+            float cx = comboFlame.contentRect.width * 0.5f, baseY = center.y + 17f, t = Time.time;
+            var color = fxFlame >= 2 ? FlamePurple : FlameOrange;
+            p.fillColor = new Color(color.r, color.g, color.b, 0.75f);
+            for (int i = 0; i < 5; i++)
+            {
+                float fx = cx - 32f + i * 16f, fh = 14f + 8f * Mathf.Abs(Mathf.Sin(t * 9f + i * 1.7f)) + (fxFlame >= 2 ? 6f : 0f);
+                p.BeginPath();
+                p.MoveTo(new Vector2(fx - 8f, baseY));
+                p.QuadraticCurveTo(new Vector2(fx - 6f, baseY - fh * 0.6f), new Vector2(fx, baseY - fh));
+                p.QuadraticCurveTo(new Vector2(fx + 6f, baseY - fh * 0.6f), new Vector2(fx + 8f, baseY));
+                p.ClosePath();
+                p.Fill();
             }
         }
 
@@ -603,6 +783,8 @@ namespace LOP.UI
                     tick?.Pause();
                     BrickWallLook.Kill(vignetteTex);
                     if (hint != null) hint.generateVisualContent -= DrawHint;
+                    if (comboFlame != null) comboFlame.generateVisualContent -= DrawFlame;
+                    if (hitFx != null) hitFx.generateVisualContent -= DrawHitFx;
                     if (leave != null) leave.clicked -= OnLeaveClicked;
                     viewModel.Dispose();
                 }

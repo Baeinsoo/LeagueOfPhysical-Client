@@ -244,6 +244,7 @@ namespace LOP
         //  부채꼴 하나의 관중 재질: 정점 영역으로 옷·피부·머리카락·플래카드·응원봉 색을 고른다. 멀어서 윤곽선은 없다.
         private Material CrowdMaterial(int g)
         {
+            if (materials.TryGetValue("crowd" + g, out var cached)) return cached;
             var m = BrickWallLook.Toon("BrickWall_Crowd" + g, Color.white);
             if (m.HasProperty("_OutlineWidth")) m.SetFloat("_OutlineWidth", 0f);
             if (m.HasProperty("_UseRegions")) m.SetFloat("_UseRegions", 1f);

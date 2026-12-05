@@ -637,7 +637,7 @@ namespace LOP.Tests
                 vm.Tick(1.01f);
                 Assert.AreEqual(3, vm.Zap);
                 Assert.IsTrue(vm.ZapCaption);
-                Assert.AreEqual("⚡ 연속 3", vm.ZapCaptionText);
+                Assert.AreEqual("연속 3", vm.ZapCaptionText);
                 Assert.AreEqual("번개 연속 x3!", vm.ZapToastText);
                 Assert.AreEqual(3, vm.Chips.Count, "조각 셋이 날아간다");
                 Assert.AreEqual(BrickWallHammerPose.Side(2), vm.Chips[0].Side, "망치 반대쪽(조각이 튀는 쪽)에서 출발");
@@ -697,6 +697,21 @@ namespace LOP.Tests
             Assert.Less(box.IndexOf(flame), box.IndexOf(tree.Q("combo-text")), "숫자 뒤에 그린다");
             Assert.IsNull(tree.Q("bolt-text"), "판정 글자는 소리 글자 아래로 옮겼다");
             Assert.Greater(BrickWallHudViewModel.LeftColumnClearance(1920f), 0f, "왼쪽 띠(알림 포함)는 판 넷 왼쪽 끝 안");
+        }
+
+        [Test]
+        public void 거절된_예측_틀림_뒤_바로_맞혀도_가짜_번개가_아니다()
+        {
+            var t = new BrickGradeTracker();
+            t.OnSwing("me", true, true, false, 0, 0, 100, -1, 100);
+            //  틀린 쓸기(110) — 기절 끝 140. 서버가 늦게 닿은 이 쓸기를 버려 예측이 되감겼다.
+            t.OnSwing("me", false, false, false, 0, 1, 110, 140, 100);
+            Assert.AreEqual(BrickWallHitGrade.Good, t.OnSwing("me", true, true, false, 0, 1, 120, -1, 100), "기절 끝 전에 깬 맞힘은 번개가 아니다");
+            //  양성 대조: 기절이 끝난 뒤 곧바로 맞히면 번개
+            var u = new BrickGradeTracker();
+            u.OnSwing("me", true, true, false, 0, 0, 100, -1, 100);
+            u.OnSwing("me", false, false, false, 0, 1, 110, 140, 100);
+            Assert.AreEqual(BrickWallHitGrade.Bolt, u.OnSwing("me", true, true, false, 0, 1, 145, -1, 100));
         }
     }
 }

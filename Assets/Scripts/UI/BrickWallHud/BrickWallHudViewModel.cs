@@ -8,7 +8,7 @@ namespace LOP.UI
     /// <summary>
     /// 벽 허물기 HUD의 값. 판 넷(글자·글씨 색), 위 띠, 남은 수·시간, 끝까지 남은 초, 기절 글, 남의 이름표, 알림 한 줄,
     /// 선수 입장(제목·아래 이름표 — 입장 중엔 판·HUD·이름표를 숨긴다), 생기(막판 "마지막 3개!"·가장자리 어둠, 추월 알림·순위표 줄 미끄러짐),
-    /// 매 타격(번개 연속 "⚡ 연속 N"·"번개 연속 xN!", 콤보 숫자 뒤 불꽃, 남은 벽돌 숫자로 날아가는 조각 — 숫자는 조각이 닿을 때 준다, 내 번개의 2D 줄기).
+    /// 매 타격(번개 연속 "연속 N"(앞에 그린 번개 모양은 뷰가 둔다)·"번개 연속 xN!", 콤보 숫자 뒤 불꽃, 남은 벽돌 숫자로 날아가는 조각 — 숫자는 조각이 닿을 때 준다, 내 번개의 2D 줄기).
     /// 값은 매 프레임 상태에서 읽고, 화면 좌표 바꾸기는 View가 한다.
     /// </summary>
     public class BrickWallHudViewModel : System.IDisposable
@@ -29,7 +29,7 @@ namespace LOP.UI
         public const float PressSeconds = 0.22f;
         public const float TierSeconds = 1f;
         public const float BreakSeconds = 0.9f;
-        /// <summary>"번개 연속 xN!" 알림 길이(초), 콤보 칸 "⚡ 연속 N"이 뜨는 번개 연속 수.</summary>
+        /// <summary>"번개 연속 xN!" 알림 길이(초), 콤보 칸 "연속 N"(앞에 그린 번개 모양은 뷰가 둔다)이 뜨는 번개 연속 수.</summary>
         public const float ZapToastSeconds = 1f;
         public const int ZapCaptionMin = 2;
         public static readonly Color ZapColor = new Color(0.624f, 0.902f, 1f);
@@ -194,7 +194,7 @@ namespace LOP.UI
         public string TierLine { get; private set; } = "";
         public Color TierLineColor { get; private set; } = Color.white;
         public float TierLineAlpha { get; private set; }
-        /// <summary>콤보 칸 오른쪽 위: 번개 연속 2 이상이면 "⚡ 연속 N"(하늘색), 아니면 "최고 N".</summary>
+        /// <summary>콤보 칸 오른쪽 위: 번개 연속 2 이상이면 "연속 N"(앞에 그린 번개 모양은 뷰가 둔다)(하늘색), 아니면 "최고 N".</summary>
         public bool ZapCaption => zap >= ZapCaptionMin;
         public string ZapCaptionText { get; private set; } = "";
         /// <summary>"번개 연속 xN!" 알림(3·5·10·15…). 없으면 빈 글.</summary>
@@ -440,7 +440,7 @@ namespace LOP.UI
             TierLine = TierLineAlpha > 0f ? tierText : "";
             TierLineColor = tierColor;
             FlameLevel = combo >= 20 ? 2 : combo >= 10 ? 1 : 0;
-            if (ZapCaption && (ZapCaptionText.Length == 0 || shownZap != zap)) { shownZap = zap; ZapCaptionText = "⚡ 연속 " + zap; }
+            if (ZapCaption && (ZapCaptionText.Length == 0 || shownZap != zap)) { shownZap = zap; ZapCaptionText = "연속 " + zap; }
             ZapToastAge = now - zapToastAt;
             ZapToastText = ZapToastAge >= 0f && ZapToastAge < ZapToastSeconds ? zapToast : "";
             StreakAge = now - streakAt;

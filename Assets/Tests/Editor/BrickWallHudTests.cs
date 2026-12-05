@@ -360,5 +360,23 @@ namespace LOP.Tests
             Assert.GreaterOrEqual(BrickWallHudViewModel.PickKey(qPressed, false), 0, "양성 대조 — 모달이 없으면 키가 먹는다");
             Assert.AreEqual(-1, BrickWallHudViewModel.PickKey(qPressed, true));
         }
+
+        [Test]
+        public void 안_정한_요소에_불투명도_0을_원하면_실제로_쓴다_입장_제목은_처음부터_투명()
+        {
+            var e = new Label("x");
+            BrickWallHudView.SetOpacity(e, 0f);
+            Assert.AreNotEqual(StyleKeyword.Null, e.style.opacity.keyword, "인라인 값이 정해져야 USS 기본값(1)을 덮는다");
+            Assert.AreEqual(0f, e.style.opacity.value, 1e-6f);
+
+            var uss = System.IO.File.ReadAllText("Assets/UI/BrickWallHud/BrickWallHud.uss");
+            foreach (var cls in new[] { ".intro-title", ".intro-sub" })
+            {
+                int at = uss.IndexOf(cls + " {", System.StringComparison.Ordinal);
+                Assert.GreaterOrEqual(at, 0, cls);
+                string block = uss.Substring(at, uss.IndexOf('}', at) - at);
+                StringAssert.Contains("opacity: 0", block, cls + " 기본 투명");
+            }
+        }
     }
 }

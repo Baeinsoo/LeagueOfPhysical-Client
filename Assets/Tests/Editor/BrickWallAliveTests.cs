@@ -620,5 +620,30 @@ namespace LOP.Tests
                 view.Dispose();
             }
         }
+
+        [Test]
+        public void 장식을_다시_지어도_관중_재질이_새지_않고_숨긴_깃발이_돌아오지_않는다()
+        {
+            var state = StateWith(4, 0);
+            var decor = new BrickWallArenaDecor(state);
+            try
+            {
+                decor.Start();
+                decor.Refresh();
+                int Crowd() { int c = 0; foreach (var m in Resources.FindObjectsOfTypeAll<Material>()) if (m.name.StartsWith("BrickWall_Crowd")) c++; return c; }
+                int before = Crowd();
+                Assert.Greater(before, 0, "준비: 관중 재질이 있다");
+                decor.FlagsHidden = true;
+                typeof(BrickWallArenaDecor).GetField("builtFor", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(decor, -1);
+                decor.Refresh();
+                Assert.AreEqual(before, Crowd(), "다시 지어도 재질이 늘지 않는다");
+                foreach (Transform c in decor.Root.transform)
+                    if (c.name == "Pennants" || c.name == "Pole") Assert.IsFalse(c.gameObject.activeSelf, c.name + " 숨김 유지");
+            }
+            finally
+            {
+                decor.Dispose();
+            }
+        }
     }
 }

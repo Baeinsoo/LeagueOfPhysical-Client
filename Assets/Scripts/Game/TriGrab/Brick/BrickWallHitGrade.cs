@@ -208,7 +208,8 @@ namespace LOP
             bool openKnown = openTick >= 0 && openTick < long.MaxValue;
             if (openKnown && ready < openTick) ready = openTick;
             //  언제 바닥에 왔는지 모르면(늦게 들어와 처음 본 쓸기) 그냥 좋음.
-            e.Grade = ready < 0 ? BrickWallHitGrade.Good
+            //  바닥에 오기 전(기절 끝 틱 전)에 깼다면 거절돼 되감긴 틀림이 기록에 남은 것 — 번개로 치지 않는다.
+            e.Grade = ready < 0 || swingTick < ready ? BrickWallHitGrade.Good
                 : BrickWallHitGrade.Grade(Mathf.Max(0, swingTick - ready) * BrickConfig.TickSeconds, newRule);
             if (e.History.Count >= HistoryMax) e.History.RemoveAt(0);
             float before = e.Heat;

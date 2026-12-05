@@ -152,8 +152,10 @@
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
     -unity-text-outline-width: 4px; -unity-text-outline-color: rgb(13, 11, 22);
     rotate: -1.7deg;
+    opacity: 0;
 }
 .intro-sub {
+    opacity: 0;
     position: absolute; top: 104px; left: 0; right: 0; height: 28px;
     color: rgb(207, 198, 239); font-size: 20px; -unity-text-align: middle-center; white-space: nowrap;
     -unity-text-outline-width: 2px; -unity-text-outline-color: rgb(13, 11, 22);

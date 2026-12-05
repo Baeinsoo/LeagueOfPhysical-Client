@@ -21,6 +21,7 @@ namespace LOP.UI
         private Label bandText;
         private Label endText, remainingText, timeText, stunText, noticeText, bandBadge, countText;
         private Label totalText, rankText, comboText, maxComboText, tierLine, zapToast;
+        private VisualElement zapIcon;
         private VisualElement comboFlame, hitFx;
         private bool flameOn;
         private int fxFlame;
@@ -93,6 +94,21 @@ namespace LOP.UI
             rankText = Root.Q<Label>("rank-text");
             comboText = Root.Q<Label>("combo-text");
             maxComboText = Root.Q<Label>("max-combo-text");
+            //  글자 ⚡는 안드로이드 글꼴에 없어 □가 될 수 있다 — 그린 번개 모양을 "연속 N" 앞에 둔다.
+            var captionParent = maxComboText.parent;
+            int captionAt = captionParent.IndexOf(maxComboText);
+            var captionRow = new VisualElement { pickingMode = PickingMode.Ignore };
+            captionRow.style.flexDirection = FlexDirection.Row;
+            captionRow.style.alignItems = Align.Center;
+            zapIcon = new VisualElement { pickingMode = PickingMode.Ignore };
+            zapIcon.style.width = 10f;
+            zapIcon.style.height = 12f;
+            zapIcon.style.marginRight = 2f;
+            zapIcon.style.display = DisplayStyle.None;
+            zapIcon.generateVisualContent += DrawZapIcon;
+            captionRow.Add(zapIcon);
+            captionParent.Insert(captionAt, captionRow);
+            captionRow.Add(maxComboText);
             zapToast = Root.Q<Label>("zap-toast");
             comboFlame = Root.Q<VisualElement>("combo-flame");
             if (comboFlame != null) comboFlame.generateVisualContent += DrawFlame;
@@ -326,10 +342,11 @@ namespace LOP.UI
             if (comboText.text != viewModel.ComboText) comboText.text = viewModel.ComboText;
             SetColor(comboText, viewModel.ComboColor);
             SetScale(comboText, Mathf.Round(viewModel.ComboPulse * 20f) / 20f);
-            //  번개가 2번 이상 이어지면 "최고 N" 자리에 "⚡ 연속 N"(하늘색).
+            //  번개가 2번 이상 이어지면 "최고 N" 자리에 그린 번개 + "연속 N"(하늘색).
             bool zap = viewModel.ZapCaption;
             string caption = zap ? viewModel.ZapCaptionText : viewModel.MaxComboText;
             if (maxComboText.text != caption) maxComboText.text = caption;
+            Show(zapIcon, zap);
             SetColor(maxComboText, zap ? BrickWallHudViewModel.ZapColor : new Color(141f / 255f, 130f / 255f, 181f / 255f));
             int flame = viewModel.FlameLevel;
             if (comboFlame != null)
@@ -378,6 +395,21 @@ namespace LOP.UI
         {
             fxNoise = fxNoise * 1664525u + 1013904223u;
             return ((fxNoise >> 8) & 0xFFFF) / 65536f;
+        }
+
+        private void DrawZapIcon(MeshGenerationContext mgc)
+        {
+            var p = mgc.painter2D;
+            p.fillColor = BrickWallHudViewModel.ZapColor;
+            p.BeginPath();
+            p.MoveTo(new Vector2(6f, 0f));
+            p.LineTo(new Vector2(0f, 7f));
+            p.LineTo(new Vector2(4f, 7f));
+            p.LineTo(new Vector2(3f, 12f));
+            p.LineTo(new Vector2(10f, 4f));
+            p.LineTo(new Vector2(6f, 4f));
+            p.ClosePath();
+            p.Fill();
         }
 
         private void DrawHitFx(MeshGenerationContext mgc)
@@ -501,10 +533,11 @@ namespace LOP.UI
             }
         }
 
-        private static void SetOpacity(VisualElement e, float alpha)
+        public static void SetOpacity(VisualElement e, float alpha)
         {
             float a = Mathf.Round(alpha * 20f) / 20f;
-            if (!Mathf.Approximately(e.style.opacity.value, a)) e.style.opacity = a;
+            //  인라인 값이 아직 없으면(USS 기본 1) 0을 원해도 반드시 써야 한다.
+            if (e.style.opacity.keyword == StyleKeyword.Null || !Mathf.Approximately(e.style.opacity.value, a)) e.style.opacity = a;
         }
 
         private void RefreshRanks()

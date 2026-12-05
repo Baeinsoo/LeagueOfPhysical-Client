@@ -292,6 +292,19 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void UnsetGameplayStartTick_NoSwipe_NoPrediction_WarnStillWorks()
+        {
+            var state = new BrickWallClientState(new FakeStore(), () => long.MaxValue);
+            state.Apply(BrickWallWire.ToWire(WaitingMatch(out _), 3));
+            Assert.IsFalse(state.CanSwipe(0));
+            Assert.IsFalse(state.CanSwipe(long.MaxValue - 1));
+            state.PredictSwipe(state.Me.Current.Answer, long.MaxValue - 1);
+            Assert.AreEqual(0, state.Me.Idx);
+            var none = new BrickWallClientState(new FakeStore(), () => long.MaxValue);
+            Assert.IsFalse(none.ShouldWarnNoState(100000), "출발 틱을 모르면 경고 없음");
+        }
+
+        [Test]
         public void PredictSwipe_BeforeStartTick_IsIgnored()
         {
             var state = new BrickWallClientState(new FakeStore(), () => 10 - BrickConfig.IntroTicks);

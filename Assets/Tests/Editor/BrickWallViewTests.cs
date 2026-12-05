@@ -264,5 +264,182 @@ namespace LOP.Tests
             }
             Assert.AreEqual(before, StarCount(), "Dispose 뒤엔 하나도 안 남는다");
         }
-    }
+    
+        // ---------------------------------------------------------------- 모습(시안 v5)
+
+        [Test]
+        public void 둥근_벽돌_메시는_지금_벽돌_크기_그대로이고_면이_바깥을_본다()
+        {
+            var size = new Vector3(BrickWallLayout.BrickW, BrickWallLayout.BrickH, BrickWallLayout.BrickD);
+            var mesh = BrickWallLook.RoundedBoxMesh(size, BrickWallLook.BrickCorner);
+            try
+            {
+                var v = mesh.vertices;
+                var n = mesh.normals;
+                Assert.Greater(v.Length, 24, "모서리를 둥글리려면 상자보다 정점이 많다");
+                Assert.AreEqual(v.Length, n.Length, "정점마다 법선");
+                mesh.RecalculateBounds();
+                Assert.That(Vector3.Distance(mesh.bounds.size, size), Is.LessThan(1e-4f), "경계 상자 = 지금 벽돌 크기");
+                Assert.That(mesh.bounds.center.magnitude, Is.LessThan(1e-4f), "가운데가 원점");
+                for (int i = 0; i < v.Length; i++)
+                {
+                    Assert.AreEqual(1f, n[i].magnitude, 1e-3f);
+                    Assert.Greater(Vector3.Dot(n[i], v[i]), 0f, "법선이 바깥");
+                }
+                //  모서리가 실제로 깎였다: 상자 꼭짓점 자리엔 정점이 없다.
+                var corner = size * 0.5f;
+                foreach (var p in v) Assert.Greater(Vector3.Distance(p, corner), 0.01f);
+                //  감는 순서가 법선과 맞다(뒤집히면 안 보인다).
+                var t = mesh.triangles;
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    var face = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]);
+                    if (face.sqrMagnitude < 1e-12f) continue;
+                    Assert.Greater(Vector3.Dot(face, n[t[i]] + n[t[i + 1]] + n[t[i + 2]]), 0f, "삼각형 " + i / 3);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void 앞면_판은_바깥에서_보이고_글자_패널_뒤에_있다()
+        {
+            var mesh = BrickWallLook.PlateMesh(1f, 0.4f);
+            try
+            {
+                var v = mesh.vertices;
+                var t = mesh.triangles;
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    Assert.Greater(Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]).z, 0f, "+z(몸 쪽)에서 앞면");
+                }
+                //  바깥에서 보면 +x가 화면 왼쪽 — 텍스처 왼쪽(u=0)이 거기 있어야 그림이 안 뒤집힌다.
+                var uv = mesh.uv;
+                for (int i = 0; i < v.Length; i++) Assert.AreEqual(v[i].x > 0f ? 0f : 1f, uv[i].x, 1e-5f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+            Assert.Less(BrickWallLayout.FrontZ, BrickWallLayout.FaceZ);
+        }
+
+        [Test]
+        public void 망치는_자루_끝에_내_색_띠를_두른_통머리()
+        {
+            var parent = new GameObject("HammerTest");
+            var kit = BrickWallLook.HammerKit.Create();
+            try
+            {
+                var parts = BrickWallLook.BuildHammer(parent.transform, kit, Color.red, new MaterialPropertyBlock());
+                Assert.AreEqual(BrickWallHammerPose.HandleLength, parts.Head.localPosition.y, 1e-5f, "머리는 자루 끝");
+                Assert.IsTrue(parts.Scale.IsChildOf(parts.Root) && parts.Head.IsChildOf(parts.Scale), "늘이고 줄일 때 머리도 같이");
+                var barrel = parts.Head.Find("Barrel").GetComponent<MeshRenderer>();
+                Assert.Greater(barrel.bounds.size.x, barrel.bounds.size.y * 1.3f, "통머리의 긴 축은 머리의 x축");
+                var block = new MaterialPropertyBlock();
+                parts.Head.Find("Band").GetComponent<Renderer>().GetPropertyBlock(block);
+                Assert.AreEqual(Color.red, block.GetColor("_BaseColor"), "띠는 내 색");
+            }
+            finally
+            {
+                Object.DestroyImmediate(parent);
+                kit.Destroy();
+            }
+        }
+
+        private static BrickWallClientState StateWith(int n, int mySeat)
+        {
+            var state = new BrickWallClientState(new Store());
+            var m = new BrickMatch(42, 40);
+            for (int i = 0; i < n; i++) m.AddPlayer(i == mySeat ? "me" : "p" + i);
+            m.Start(0);
+            state.Apply(BrickWallWire.ToWire(m, 1));
+            return state;
+        }
+
+        [TestCase(4, 0, 2532f / 1170f)]
+        [TestCase(4, 1, 2532f / 1170f)]
+        [TestCase(4, 3, 16f / 9f)]
+        [TestCase(8, 5, 2532f / 1170f)]
+        [TestCase(8, 2, 16f / 9f)]
+        public void 경기장_장식은_카메라와_내_탑_사이를_비운다(int n, int seat, float aspect)
+        {
+            var state = StateWith(n, seat);
+            Assert.AreEqual(seat, state.Me.Seat);
+            var decor = new BrickWallArenaDecor(state);
+            var camGo = new GameObject("TestCam");
+            try
+            {
+                decor.Start();
+                decor.Refresh();
+                var cam = camGo.AddComponent<Camera>();
+                cam.fieldOfView = BrickWallCameraPose.FieldOfView;
+                cam.aspect = aspect;
+                BrickWallCameraPose.Place(seat, n, 0f, out var pos, out var rot);
+                cam.transform.SetPositionAndRotation(pos, rot);
+
+                //  내 탑(받침대 바닥 ~ 다섯 칸 꼭대기, 받침대 폭)이 화면에서 차지하는 네모와 가장 가까운 깊이.
+                var frame = Matrix4x4.TRS(BrickWallSeats.TowerPos(seat, n), BrickWallLayout.FrameRotation(seat, n), Vector3.one);
+                float hx = BrickWallLayout.BrickW * 0.5f + 0.2f, hz = BrickWallLayout.BrickD * 0.5f + 0.2f, top = BrickWallLayout.TowerTopY(5);
+                var min = new Vector2(1e9f, 1e9f);
+                var max = new Vector2(-1e9f, -1e9f);
+                float nearest = 1e9f;
+                foreach (float x in new[] { -hx, hx })
+                    foreach (float y in new[] { 0f, top })
+                        foreach (float z in new[] { -hz, hz })
+                        {
+                            var vp = cam.WorldToViewportPoint(frame.MultiplyPoint3x4(new Vector3(x, y, z)));
+                            Assert.Greater(vp.z, 0f);
+                            min = Vector2.Min(min, vp);
+                            max = Vector2.Max(max, vp);
+                            nearest = Mathf.Min(nearest, vp.z);
+                        }
+                min -= Vector2.one * 0.03f;
+                max += Vector2.one * 0.03f;
+
+                int checkedVerts = 0, onScreen = 0;
+                foreach (var f in decor.Root.GetComponentsInChildren<MeshFilter>())
+                {
+                    var l2w = f.transform.localToWorldMatrix;
+                    foreach (var v in f.sharedMesh.vertices)
+                    {
+                        var vp = cam.WorldToViewportPoint(l2w.MultiplyPoint3x4(v));
+                        checkedVerts++;
+                        if (vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f) onScreen++;
+                        bool inFront = vp.z > 0f && vp.z < nearest;
+                        bool overTower = vp.x > min.x && vp.x < max.x && vp.y > min.y && vp.y < max.y;
+                        Assert.IsFalse(inFront && overTower, $"{f.name} 정점이 내 탑 앞을 가린다 (화면 {vp})");
+                    }
+                }
+                //  양성 대조: 장식은 실제로 있고, 화면에도 보인다(건너편 관중석·깃발).
+                Assert.Greater(decor.CrowdCount, 100);
+                Assert.Greater(checkedVerts, 1000);
+                Assert.Greater(onScreen, 100, "장식이 화면 안에 보인다");
+            }
+            finally
+            {
+                decor.Dispose();
+                Object.DestroyImmediate(camGo);
+            }
+        }
+
+        [Test]
+        public void 경기장_장식은_한_번만_짓고_Dispose하면_남지_않는다()
+        {
+            var state = StateWith(4, 0);
+            var decor = new BrickWallArenaDecor(state);
+            decor.Start();
+            var root = decor.Root;
+            decor.Refresh();
+            int children = root.transform.childCount;
+            decor.Refresh();
+            Assert.AreEqual(children, root.transform.childCount, "프레임마다 새로 짓지 않는다");
+            decor.Cheer(1f);
+            decor.Dispose();
+            Assert.IsTrue(root == null, "뿌리가 지워진다");
+        }
+}
 }

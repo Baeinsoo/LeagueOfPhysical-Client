@@ -7,7 +7,8 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 선수마다 받침대와 벽돌 탑(보이는 최대 5개)을 세운다. 맨 아래 벽돌만 앞면 글자, 위는 빈 벽돌, 방해 벽돌은 갈색 + 그림.
+    /// 선수마다 층진 받침대(내 색 띠)와 벽돌 탑(보이는 최대 5개)을 세운다. 벽돌은 모서리가 둥근 얼룩 돌, 방해 벽돌은 나무 상자(첫 방에 금).
+    /// 맨 아래 벽돌만 앞면 글자, 위는 빈 얼굴판.
     /// 벽돌이 깨지면 맨 아래가 날아가며 조각이 튀고 탑이 한 칸 내려앉는다. 게임 규칙은 모르고 상태를 읽어 그리기만 한다.
     /// 내 탑은 내 예측(state.Me), 남의 탑은 서버 상태.
     /// </summary>
@@ -16,15 +17,9 @@ namespace LOP
         private const float FlyDelay = 0.08f, FlyLife = 1.1f, Gravity = 9f;
         private const int DebrisCount = 10;
 
-        private static readonly Color PedestalColor = Hex("#4a3f6e");
-        private static readonly Color SideColor = Hex("#8274b8");
-        private static readonly Color EmptyFaceColor = Hex("#5b4f86");
         private static readonly Color BottomBackground = Hex("#16121f");
         private static readonly Color BottomBorder = Hex("#c9b8ff");
-        private static readonly Color JunkSide = Hex("#4a3620");
-        private static readonly Color JunkBackground = Hex("#5b4326");
-        private static readonly Color JunkBorder = Hex("#2b1f10");
-        private static readonly Color JunkText = Hex("#ffd9a0");
+        private static readonly Color JunkText = Hex("#ffe2b0");
         private static readonly Color JunkDebris = Hex("#b08a52");
 
         private sealed class Slot
@@ -64,7 +59,9 @@ namespace LOP
         private readonly HashSet<string> alive = new HashSet<string>();
         private readonly List<string> gone = new List<string>();
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
-        private Material pedestalMat, sideMat, faceMat, junkSideMat, junkFaceMat, debrisMat;
+        private Material baseMat, columnMat, topMat, tintMat, stoneMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat, debrisMat;
+        private Texture2D stoneTex, crateTex, stonePlateTex, cratePlateTex, crackedPlateTex;
+        private Mesh brickMesh, plateMesh, ringMesh;
         private GameObject worldRoot;
         private BrickWallShardPool shards;
         private KnockbackLateUpdateDriver driver;
@@ -91,11 +88,23 @@ namespace LOP
 
         public void Start()
         {
-            pedestalMat = CardRushDraw.Opaque("BrickWall_Pedestal", PedestalColor);
-            sideMat = CardRushDraw.Opaque("BrickWall_Side", SideColor);
-            faceMat = CardRushDraw.Opaque("BrickWall_Face", EmptyFaceColor);
-            junkSideMat = CardRushDraw.Opaque("BrickWall_JunkSide", JunkSide);
-            junkFaceMat = CardRushDraw.Opaque("BrickWall_JunkFace", JunkBackground);
+            baseMat = CardRushDraw.Opaque("BrickWall_PedestalBase", BrickWallLook.PedestalBase);
+            columnMat = CardRushDraw.Opaque("BrickWall_PedestalColumn", BrickWallLook.PedestalColumn);
+            topMat = CardRushDraw.Opaque("BrickWall_PedestalTop", BrickWallLook.PedestalTop);
+            tintMat = CardRushDraw.Opaque("BrickWall_SeatTint", Color.white);
+            stoneTex = BrickWallLook.StoneSpeckle();
+            crateTex = BrickWallLook.CrateSpeckle();
+            stonePlateTex = BrickWallLook.PlateTexture(BrickWallLook.Plate.Stone);
+            cratePlateTex = BrickWallLook.PlateTexture(BrickWallLook.Plate.Crate);
+            crackedPlateTex = BrickWallLook.PlateTexture(BrickWallLook.Plate.CrateCracked);
+            stoneMat = BrickWallLook.Toon("BrickWall_Stone", BrickWallLook.Stone, stoneTex);
+            crateMat = BrickWallLook.Toon("BrickWall_Crate", BrickWallLook.Crate, crateTex);
+            stonePlateMat = BrickWallLook.Unlit("BrickWall_StonePlate", Color.white, stonePlateTex);
+            cratePlateMat = BrickWallLook.Unlit("BrickWall_CratePlate", Color.white, cratePlateTex);
+            crackedPlateMat = BrickWallLook.Unlit("BrickWall_CrackedPlate", Color.white, crackedPlateTex);
+            brickMesh = BrickWallLook.RoundedBoxMesh(new Vector3(BrickWallLayout.BrickW, BrickWallLayout.BrickH, BrickWallLayout.BrickD), BrickWallLook.BrickCorner);
+            plateMesh = BrickWallLook.PlateMesh(BrickWallLayout.BrickW - 0.05f, BrickWallLayout.BrickH - 0.04f);
+            ringMesh = BrickWallLook.RingMesh(0.875f, 0.95f, 40);
             debrisMat = CardRushDraw.Opaque("BrickWall_Debris", Color.white);
             worldRoot = new GameObject("BrickWallTowers");
             shards = new BrickWallShardPool(worldRoot.transform, debrisMat);
@@ -129,7 +138,7 @@ namespace LOP
             foreach (var id in gone)
             {
                 foreach (var s in towers[id].Slots) Release(s);
-                UnityEngine.Object.Destroy(towers[id].Root);
+                BrickWallLook.Kill(towers[id].Root);
                 towers.Remove(id);
                 tracker.Forget(id);
             }
@@ -139,11 +148,22 @@ namespace LOP
         {
             var root = new GameObject("Tower_" + p.Seat);
             root.transform.SetParent(worldRoot.transform, false);
-            CardRushDraw.Box("Pedestal", root.transform, new Vector3(0f, BrickWallLayout.PedestalH * 0.5f, 0f), BrickWallLayout.PedestalSize, pedestalMat);
-            var pad = CardRushDraw.Primitive(PrimitiveType.Cylinder, "Pad", root.transform, pedestalMat);
-            pad.transform.localPosition = new Vector3(0f, 0.02f, BrickWallSeats.BodyOffset);
-            pad.transform.localScale = new Vector3(1.9f, 0.02f, 1.9f);
-            CardRushDraw.Tint(pad.GetComponent<Renderer>(), block, TriGrabPalette.Seat(p.Seat) * 0.45f, 1f);
+            //  층진 받침대: 넓은 밑판 → 기둥 → 내 색 띠 → 윗판(시안 비율). 띠는 머리와 맨 아래 벽돌 사이 보이는 높이에 둔다.
+            float w = BrickWallLayout.BrickW, d = BrickWallLayout.BrickD, top = BrickWallLayout.PedestalH;
+            CardRushDraw.Box("PedestalBase", root.transform, new Vector3(0f, 0.09f, 0f), new Vector3(w + 0.4f, 0.18f, d + 0.4f), baseMat);
+            CardRushDraw.Box("PedestalColumn", root.transform, new Vector3(0f, (0.18f + top - 0.06f) * 0.5f, 0f), new Vector3(w + 0.17f, top - 0.24f, d + 0.17f), columnMat);
+            var stripe = CardRushDraw.Box("PedestalStripe", root.transform, new Vector3(0f, top - 0.24f, 0f), new Vector3(w + 0.18f, 0.08f, d + 0.18f), tintMat);
+            CardRushDraw.Tint(stripe.GetComponent<Renderer>(), block, TriGrabPalette.Seat(p.Seat), 1f);
+            CardRushDraw.Box("PedestalTop", root.transform, new Vector3(0f, top - 0.03f, 0f), new Vector3(w + 0.25f, 0.06f, d + 0.25f), topMat);
+
+            var seat = TriGrabPalette.Seat(p.Seat);
+            var pad = CardRushDraw.Primitive(PrimitiveType.Cylinder, "Pad", root.transform, tintMat);
+            pad.transform.localPosition = new Vector3(0f, BrickWallArenaDecor.CourtY + 0.01f, BrickWallSeats.BodyOffset);
+            pad.transform.localScale = new Vector3(1.9f, 0.01f, 1.9f);
+            CardRushDraw.Tint(pad.GetComponent<Renderer>(), block, seat * 0.5f, 1f);
+            var ring = BrickWallLook.MeshObject("PadRing", root.transform, ringMesh, tintMat,
+                new Vector3(0f, BrickWallArenaDecor.CourtY + 0.022f, BrickWallSeats.BodyOffset), Quaternion.identity, Vector3.one);
+            CardRushDraw.Tint(ring.GetComponent<Renderer>(), block, seat, 1f);
             return new Tower { Root = root };
         }
 
@@ -253,10 +273,9 @@ namespace LOP
             }
             slot = new Slot { Root = new GameObject("Brick") };
             slot.Root.transform.SetParent(parent, false);
-            slot.Body = CardRushDraw.Box("Body", slot.Root.transform, Vector3.zero,
-                new Vector3(BrickWallLayout.BrickW, BrickWallLayout.BrickH, BrickWallLayout.BrickD), sideMat).GetComponent<Renderer>();
-            slot.Quad = CardRushDraw.Box("Front", slot.Root.transform, new Vector3(0f, 0f, BrickWallLayout.FrontZ),
-                new Vector3(BrickWallLayout.BrickW - 0.08f, BrickWallLayout.BrickH - 0.08f, BrickWallLayout.FrontThickness), faceMat).GetComponent<Renderer>();
+            slot.Body = BrickWallLook.MeshObject("Body", slot.Root.transform, brickMesh, stoneMat, Vector3.zero, Quaternion.identity, Vector3.one).GetComponent<Renderer>();
+            slot.Quad = BrickWallLook.MeshObject("Front", slot.Root.transform, plateMesh, stonePlateMat,
+                new Vector3(0f, 0f, BrickWallLayout.FrontZ), Quaternion.identity, Vector3.one).GetComponent<Renderer>();
             return slot;
         }
 
@@ -272,16 +291,13 @@ namespace LOP
         private void Apply(Slot slot, BrickCell c, bool bottom)
         {
             int sig = c.Junk ? 1000 + c.Emoji * 10 + Mathf.Clamp(c.Hp, 0, 9) : bottom ? 100 + c.Word * 4 + c.Ink : 0;
-            if (c.Junk != slot.Junk || slot.Signature == int.MinValue)
-            {
-                slot.Body.sharedMaterial = c.Junk ? junkSideMat : sideMat;
-                slot.Quad.sharedMaterial = c.Junk ? junkFaceMat : faceMat;
-                slot.Junk = c.Junk;
-            }
+            slot.Junk = c.Junk;
             slot.Ink = c.Ink;
             slot.Emoji = c.Emoji;
             if (sig == slot.Signature) return;
             slot.Signature = sig;
+            slot.Body.sharedMaterial = c.Junk ? crateMat : stoneMat;
+            slot.Quad.sharedMaterial = !c.Junk ? stonePlateMat : c.Hp > 1 ? cratePlateMat : crackedPlateMat;
 
             if (!c.Junk && !bottom)
             {
@@ -297,7 +313,8 @@ namespace LOP
             }
             if (c.Junk)
             {
-                slot.Face.Show(c.Hp > 1 ? "두 번!" : "한 번 더", JunkText, JunkBackground, JunkBorder, TriGrabCritters.LoadTexture(4 + c.Emoji), true);
+                //  바탕은 비워 둔다 — 상자 판자·금(앞면 판 텍스처)이 글자 뒤로 보인다.
+                slot.Face.Show(c.Hp > 1 ? "두 번!" : "한 번 더", JunkText, Color.clear, Color.clear, TriGrabCritters.LoadTexture(4 + c.Emoji), true);
             }
             else
             {
@@ -319,11 +336,15 @@ namespace LOP
 
         public void Dispose()
         {
-            if (driver != null) UnityEngine.Object.Destroy(driver.gameObject);
-            if (worldRoot != null) UnityEngine.Object.Destroy(worldRoot);
-            foreach (var m in new[] { pedestalMat, sideMat, faceMat, junkSideMat, junkFaceMat, debrisMat })
+            if (driver != null) BrickWallLook.Kill(driver.gameObject);
+            if (worldRoot != null) BrickWallLook.Kill(worldRoot);
+            foreach (UnityEngine.Object o in new UnityEngine.Object[]
+                     {
+                         baseMat, columnMat, topMat, tintMat, stoneMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat, debrisMat,
+                         stoneTex, crateTex, stonePlateTex, cratePlateTex, crackedPlateTex, brickMesh, plateMesh, ringMesh,
+                     })
             {
-                if (m != null) UnityEngine.Object.Destroy(m);
+                BrickWallLook.Kill(o);
             }
         }
     }

@@ -19,6 +19,7 @@ namespace LOP
         {
             public GameObject Root;
             public Transform[] Stars;
+            public BrickWallLook.HammerParts Parts;
             public bool Swung;
             public int Dir = 2;
             public bool Ok;
@@ -37,7 +38,9 @@ namespace LOP
         private readonly List<BrickPlayer> players = new List<BrickPlayer>();
         private readonly HashSet<string> alive = new HashSet<string>();
         private readonly List<string> gone = new List<string>();
-        private Material handleMat, headMat, capMat, starMat;
+        private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+        private BrickWallLook.HammerKit kit;
+        private Material starMat;
         private GameObject worldRoot;
         private KnockbackLateUpdateDriver driver;
 
@@ -51,9 +54,7 @@ namespace LOP
 
         public void Start()
         {
-            handleMat = CardRushDraw.Opaque("BrickWall_Handle", Hex("#8a5a2b"));
-            headMat = CardRushDraw.Opaque("BrickWall_HammerHead", Hex("#9aa3b5"));
-            capMat = CardRushDraw.Opaque("BrickWall_HammerCap", Hex("#d9e0ee"));
+            kit = BrickWallLook.HammerKit.Create();
             starMat = CardRushDraw.Opaque("BrickWall_Star", TriGrabPalette.Star);
             worldRoot = new GameObject("BrickWallHammers");
             driver = KnockbackLateUpdateDriver.Create("BrickWallHammerDriver", Refresh);
@@ -75,7 +76,7 @@ namespace LOP
                 alive.Add(p.EntityId);
                 if (!hammers.TryGetValue(p.EntityId, out var h))
                 {
-                    h = Build();
+                    h = Build(TriGrabPalette.Seat(p.Seat));
                     hammers[p.EntityId] = h;
                 }
                 if (tracker.Detect(p, out var swing))
@@ -163,17 +164,10 @@ namespace LOP
             h.Model = null;
         }
 
-        private Hammer Build()
+        private Hammer Build(Color seat)
         {
-            var root = new GameObject("Hammer");
-            root.transform.SetParent(worldRoot.transform, false);
-            float len = BrickWallHammerPose.HandleLength;
-            var handle = CardRushDraw.Primitive(PrimitiveType.Cylinder, "Handle", root.transform, handleMat);
-            handle.transform.localPosition = new Vector3(0f, len * 0.5f, 0f);
-            handle.transform.localScale = new Vector3(0.07f, len * 0.5f, 0.07f);
-            CardRushDraw.Box("Head", root.transform, new Vector3(0f, len, 0f), new Vector3(0.39f, 0.21f, 0.21f), headMat);
-            CardRushDraw.Box("CapL", root.transform, new Vector3(0.2f, len, 0f), new Vector3(0.03f, 0.22f, 0.22f), capMat);
-            CardRushDraw.Box("CapR", root.transform, new Vector3(-0.2f, len, 0f), new Vector3(0.03f, 0.22f, 0.22f), capMat);
+            var parts = BrickWallLook.BuildHammer(worldRoot.transform, kit, seat, block);
+            var root = parts.Root.gameObject;
 
             var stars = new Transform[StarCount];
             for (int i = 0; i < StarCount; i++)
@@ -182,7 +176,7 @@ namespace LOP
                 star.SetActive(false);
                 stars[i] = star.transform;
             }
-            return new Hammer { Root = root, Stars = stars };
+            return new Hammer { Root = root, Stars = stars, Parts = parts };
         }
 
         //  재생 중이 아니면(시험) Destroy가 먹지 않아 바로 지운다.
@@ -192,22 +186,14 @@ namespace LOP
             else UnityEngine.Object.DestroyImmediate(o);
         }
 
-        private static Color Hex(string hex)
-        {
-            ColorUtility.TryParseHtmlString(hex, out var c);
-            return c;
-        }
-
         public void Dispose()
         {
             if (driver != null) Kill(driver.gameObject);
             foreach (var h in hammers.Values) RestoreBody(h);
             hammers.Clear();
             if (worldRoot != null) Kill(worldRoot);
-            foreach (var m in new[] { handleMat, headMat, capMat, starMat })
-            {
-                if (m != null) Kill(m);
-            }
+            kit?.Destroy();
+            if (starMat != null) Kill(starMat);
         }
     }
 }

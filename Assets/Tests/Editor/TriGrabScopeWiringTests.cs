@@ -119,6 +119,7 @@ namespace LOP.Tests
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.TriGrabHudView)));
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.RaceStartView)), "카운트다운 화면 — 빠지면 코디네이터가 열 때 터진다");
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.LeaveMatchConfirmView)), "나가기 확인 화면");
+            Assert.Throws<VContainerException>(() => container.Resolve(typeof(BrickWallArenaDecor)), "맵 23엔 벽 허물기 경기장 장식이 없다");
             //  상태 수신기·HUD 여는 쪽은 엔트리포인트라 Build가 이미 만들어 봤다(의존이 빠졌으면 Build에서 터진다).
         }
 
@@ -157,6 +158,7 @@ namespace LOP.Tests
             Assert.AreSame(container.Resolve(typeof(BrickWallClientState)), container.Resolve(typeof(BrickWallClientState)));
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.RaceStartView)));
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.LeaveMatchConfirmView)));
+            Assert.IsNotNull(container.Resolve(typeof(BrickWallArenaDecor)), "경기장 장식(코트·관중석·깃발)");
             Assert.Throws<VContainerException>(() => container.Resolve(typeof(TriGrabCardsView)), "맵 24는 원판 그림이 없다");
             Assert.Throws<VContainerException>(() => container.Resolve(typeof(TriGrabClientState)));
         }

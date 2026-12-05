@@ -117,6 +117,9 @@ namespace LOP
         /// <summary>맞힘·금·깨짐·틀림·완주가 그려지는 순간마다. 소리는 여기에 붙는다(내 것은 <see cref="BrickWallFxEvent.Mine"/>).</summary>
         public event Action<BrickWallFxEvent> Fx;
 
+        /// <summary>내 선수 아이디(소리가 "나에게 온 방해 상자"를 가를 때 쓴다).</summary>
+        public string MyEntityId => state.MyEntityId;
+
         /// <summary>깨짐 조각(시험용).</summary>
         public BrickWallFx Pieces => fx;
 

@@ -121,6 +121,9 @@ namespace LOP.UI
         private int combo, maxCombo, bolts;
         private float readyAt;
         private bool started;
+        private readonly IBrickWallSound sound;
+        private int soundedCount = -1;
+        private bool soundedGo;
         private float tierUntil = -1f, breakUntil = -1f, boltUntil = -1f, pressAt = -100f, countGoAt = -1f;
         private string tierText = "";
         private int pressDir = -1;
@@ -129,8 +132,10 @@ namespace LOP.UI
 
         public BrickWallHudViewModel(BrickWallClientState state, GameFramework.Runner.IRunner runner,
             GameFramework.World.EntityRegistry entityRegistry, BrickWallSwipeInput swipeInput,
-            BrickWallTowersView towers, BrickWallCameraRig rig, CameraController cameraController, MatchStartState startState)
+            BrickWallTowersView towers, BrickWallCameraRig rig, CameraController cameraController, MatchStartState startState,
+            IBrickWallSound sound = null)
         {
+            this.sound = sound;
             this.startState = startState;
             if (towers != null) towers.Fx += OnFx;
             this.state = state;
@@ -273,8 +278,9 @@ namespace LOP.UI
                         tierText = $"콤보 x{combo} · {tier}";
                         tierColor = TierColorOf(combo);
                         tierUntil = Time.time + TierSeconds;
+                        sound?.PlayComboTier(combo);
                     }
-                    if (IsBolt(Time.time, readyAt)) { bolts++; boltUntil = Time.time + BoltShowSeconds; }
+                    if (IsBolt(Time.time, readyAt)) { bolts++; boltUntil = Time.time + BoltShowSeconds; sound?.PlayBolt(); }
                     readyAt = Time.time;
                     break;
                 case BrickWallFxKind.Crack:
@@ -355,12 +361,14 @@ namespace LOP.UI
             switch (frame.Kind)
             {
                 case CountdownKind.Number:
+                    if (frame.Number != soundedCount) { soundedCount = frame.Number; sound?.PlayCountBeat(); }
                     CountText = CountLabel(frame);
                     CountScale = RaceCountdown.Scale(frame.SecondsIn);
                     CountAlpha = 1f;
                     break;
                 case CountdownKind.Go:
                     if (frame.SecondsIn >= CountGoSeconds) { CountText = ""; break; }
+                    if (!soundedGo) { soundedGo = true; sound?.PlayGo(); }
                     CountText = CountLabel(frame);
                     CountIsGo = true;
                     CountScale = GoScale((float)frame.SecondsIn);

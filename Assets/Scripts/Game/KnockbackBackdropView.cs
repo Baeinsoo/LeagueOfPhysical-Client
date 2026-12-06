@@ -125,7 +125,7 @@ namespace LOP
 
             // 판 둘레의 돌 띠 — 칸 아래로 이어진 돌 결투장 몸통.
             var rim = shapes.Frustum((R - 0.6f) / (R + 0.15f), 1f, 72);
-            KnockbackShapes.Piece(rim, t, new Vector3(0f, -4.2f, 0f), new Vector3(R + 0.15f, 2.6f, R + 0.15f),
+            KnockbackShapes.Piece(rim, t, new Vector3(0f, -4.2f, 0f), new Vector3(R + 0.15f, 2.5f, R + 0.15f),
                                   shapes.Lit(KnockbackTheme.Hex(0x3B302B)), name: "Rim");
             var under = shapes.Frustum(0.55f, 1f, 48);
             KnockbackShapes.Piece(under, t, new Vector3(0f, -9f, 0f), new Vector3(R - 0.6f, 4.8f, R - 0.6f),
@@ -174,7 +174,7 @@ namespace LOP
             for (int k = 0; k < 14; k++)
             {
                 int cx = rng.Next(size), cy = rng.Next(size);
-                Splat(px, size, cx, cy, 3f + (float)rng.NextDouble() * 8f, crust, 0.6f, hard: true);
+                Splat(px, size, cx, cy, 3f + (float)rng.NextDouble() * 8f, crust, 0.9f);
             }
             return Make(px, size);
         }
@@ -183,7 +183,7 @@ namespace LOP
         {
             const int size = 512;
             var px = new Color[size * size];
-            var ink = new Color(20f / 255f, 10f / 255f, 6f / 255f, 0.55f);
+            var ink = new Color(20f / 255f, 10f / 255f, 6f / 255f, 0.32f);
             float half = size * 0.5f;
             float[] rings = { 0.92f, 0.84f, 0.36f, 0.28f };
             for (int y = 0; y < size; y++)
@@ -216,7 +216,8 @@ namespace LOP
 
             // 판 둘레 — 보라 몸통 위에 색이 도는 흰 고리.
             var rim = shapes.Frustum(1f, 1f, 72);
-            KnockbackShapes.Piece(rim, t, new Vector3(0f, -1.9f, 0f), new Vector3(R + 0.1f, 1.9f, R + 0.1f),
+            // 윗면을 칸 윗면(0)보다 낮게 둔다 — 같은 높이면 두 면이 번갈아 그려져 줄무늬가 생긴다.
+            KnockbackShapes.Piece(rim, t, new Vector3(0f, -1.9f, 0f), new Vector3(R + 0.1f, 1.75f, R + 0.1f),
                                   shapes.Lit(KnockbackTheme.Hex(0x4A3596)), name: "Rim");
             rimRingMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.white };
             KnockbackShapes.Piece(shapes.Torus(0.012f, 96, 6), t, new Vector3(0f, 0.05f, 0f), Vector3.one * (R + 0.35f),

@@ -155,8 +155,9 @@ namespace LOP
             Zone = KnockbackZoneWords.Arcade,
         };
 
-        // 바닥은 배경이다 — 채도·밝기 차이를 낮추고 천천히 흐르게 해서 탄·사람이 먼저 눈에 들어오게 한다(사용자 12-06: 바닥이 시선을 뺏는다).
-        public const float RainbowSaturation = 0.45f;
+        // 바닥은 배경이다 — 시선을 끄는 건 색보다 움직임이라, 색은 화사하게 두고(0.7) 흐름을 느리게·칸 밝기 차를 작게 한다.
+        // 탄은 테두리·그림자로 바닥에서 떼어 낸다(사용자 12-06: 0.45는 눈은 편한데 덜 예쁘다 → 둘 다 챙기기).
+        public const float RainbowSaturation = 0.7f;
         public const float RainbowLightEven = 0.76f, RainbowLightOdd = 0.80f;
 
         /// <summary>오락실 안전 칸 색: 대각선으로 천천히 흐르는 무지개 파도, 체크 무늬는 밝기로만 가른다.</summary>

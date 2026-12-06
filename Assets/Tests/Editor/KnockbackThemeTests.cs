@@ -68,12 +68,12 @@ namespace LOP.Tests
         {
             // (x−z)·0.035 + t·0.02 = 0 → 색상 0(빨강 쪽), 밝기 0.76.
             var c = KnockbackTheme.RainbowTile(0, 0, 0f);
-            var expected = KnockbackTheme.FromHsl(0f, 0.45f, 0.76f);
+            var expected = KnockbackTheme.FromHsl(0f, 0.7f, 0.76f);
             Assert.AreEqual(expected.r, c.r, 1e-4f);
             Assert.AreEqual(expected.g, c.g, 1e-4f);
             // 체크 무늬의 다른 칸은 밝기만 0.80.
             var odd = KnockbackTheme.RainbowTile(1, 0, 0f);
-            var oddExpected = KnockbackTheme.FromHsl(0.035f, 0.45f, 0.80f);
+            var oddExpected = KnockbackTheme.FromHsl(0.035f, 0.7f, 0.80f);
             Assert.AreEqual(oddExpected.r, odd.r, 1e-4f);
             Assert.AreEqual(oddExpected.b, odd.b, 1e-4f);
             // 시간이 흐르면 색이 바뀐다.
@@ -187,7 +187,7 @@ namespace LOP.Tests
                 maxSat = Mathf.Max(maxSat, sat);
             }
             Assert.That(maxStep, Is.LessThan(0.1f), "1초에 한 칸 색이 크게 바뀌면 바닥이 번쩍인다");
-            Assert.That(maxSat, Is.LessThan(0.3f), "바닥 채도가 높으면 탄이 묻힌다");
+            Assert.That(maxSat, Is.LessThan(0.4f), "바닥 채도가 높으면 탄이 묻힌다");
             Assert.That(KnockbackTheme.Arcade().ShotOutline.a, Is.GreaterThan(0f));
             Assert.AreEqual(0f, KnockbackTheme.Plain().ShotOutline.a);
             Assert.AreEqual(0f, KnockbackTheme.Lava().ShotOutline.a);

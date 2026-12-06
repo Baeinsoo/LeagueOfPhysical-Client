@@ -217,7 +217,8 @@ namespace LOP
                 return Color.Lerp(theme.HazardA, ArcadeNeon[n], 0.15f + 0.85f * level / (WaveSteps - 1));
             }
             float hue = ((slot >> 1) + 0.5f) / HueSteps;
-            return KnockbackTheme.FromHsl(hue, 0.9f, (slot & 1) == 0 ? 0.70f : 0.76f);
+            return KnockbackTheme.FromHsl(hue, KnockbackTheme.RainbowSaturation,
+                                          (slot & 1) == 0 ? KnockbackTheme.RainbowLightEven : KnockbackTheme.RainbowLightOdd);
         }
 
         private static int NeonOf(int x, int z) => ((x * 7 + z * 3) % 3 + 3) % 3;

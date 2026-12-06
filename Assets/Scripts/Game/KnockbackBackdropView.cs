@@ -231,14 +231,7 @@ namespace LOP
             KnockbackShapes.Piece(shapes.Torus(0.12f / (R + 0.35f), 96, 6), t, new Vector3(0f, -0.08f, 0f), Vector3.one * (R + 0.35f),
                                   rimRingMaterial, name: "RimRing");
 
-            // 바닥 큰 고리 셋.
-            var ringMesh = shapes.FlatRing(0.985f);
-            var ringMat = KnockbackAimIndicatorView.CreateTransparentMaterial();
-            ringMat.color = new Color(1f, 1f, 1f, 0.3f);
-            ringMat.renderQueue = DecalQueue;
-            decalMaterials.Add(ringMat);
-            foreach (var f in new[] { 0.3f, 0.6f, 0.9f })
-                KnockbackShapes.Piece(ringMesh, t, new Vector3(0f, 0.015f, 0f), Vector3.one * (R * f), ringMat, name: "FloorRing");
+            // 바닥에 고정 고리를 그리지 않는다 — 줄어드는 원 선과 똑같이 생겨서, 지나간 원이 안 지워진 것처럼 보였다(사용자 12-06).
 
             // 멀리 떠 있는 오락기.
             for (int k = 0; k < 14; k++)

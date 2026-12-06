@@ -223,7 +223,7 @@ namespace LOP
                 firstSeenSeconds[key] = seconds;
             }
 
-            var (head, tail) = TrailEnds(shot.Origin, shot.Direction, config.ShotSpeed, config.ShotRange,
+            var (head, tail) = TrailEnds(shot.Origin, shot.Direction, config.ShotSpeed, shot.RangeOr(config),
                                          seconds, firstSeen, TrailSeconds);
             if ((head - tail).sqrMagnitude < 1e-6f)
             {
@@ -267,7 +267,7 @@ namespace LOP
         internal Vector2 PositionAt(in KnockbackShot shot, double renderTick)
         {
             float ticks = Mathf.Max(0f, (float)(renderTick - shot.FireTick));
-            float distance = Mathf.Min(config.ShotSpeed * ticks * KnockbackConfig.TickInterval, config.ShotRange);
+            float distance = Mathf.Min(config.ShotSpeed * ticks * KnockbackConfig.TickInterval, shot.RangeOr(config));
             return shot.Origin + shot.Direction * distance;
         }
 

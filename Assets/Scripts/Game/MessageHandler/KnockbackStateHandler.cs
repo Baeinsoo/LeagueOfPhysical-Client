@@ -23,8 +23,24 @@ namespace LOP
             {
                 world.Floor.SetZoneStages(state.ZoneStages);
                 ApplyCracks(world.Floor, state.Cracks);
+                ApplyCapsules(world.Capsules, message.Capsules);
             }
         }));
+
+        /// <summary>서버가 알린 캡슐 전체 목록으로 바꾼다. 깨진 틱 -1은 월드가 "안 깨짐"으로 읽는다.</summary>
+        public static void ApplyCapsules(KnockbackCapsules capsules, System.Collections.Generic.IEnumerable<KnockbackCapsuleWire> wires)
+        {
+            capsules.Replace(Convert(wires));
+        }
+
+        private static System.Collections.Generic.IEnumerable<(int id, UnityEngine.Vector2 pos, long spawnTick, long brokenTick)> Convert(
+            System.Collections.Generic.IEnumerable<KnockbackCapsuleWire> wires)
+        {
+            foreach (var w in wires)
+            {
+                yield return (w.Id, new UnityEngine.Vector2(w.X, w.Z), w.SpawnTick, w.BrokenTick);
+            }
+        }
 
         /// <summary>
         /// 서버가 정한 무너지는 틱을 바닥에 넣는다. 상태는 전체 목록이라 먼저 비운다 —

@@ -34,7 +34,7 @@ namespace LOP
         {
             public GameObject go;
             public Label label;
-            public int shown = -1;
+            public string shownText;
             public Renderer[] bodyRenderers;
             public Color[] baseRimColors;
             public float[] baseRimStrengths;
@@ -70,6 +70,19 @@ namespace LOP
             if (percent < OrangeAt) return Color.Lerp(YellowColor, OrangeColor, (percent - YellowAt) / (float)(OrangeAt - YellowAt));
             if (percent < RedAt) return Color.Lerp(OrangeColor, RedColor, (percent - OrangeAt) / (float)(RedAt - OrangeAt));
             return RedColor;
+        }
+
+        /// <summary>머리 위 글자: 위험도 뒤에 표시(있으면 한 칸 띄워서).</summary>
+        public static string TextFor(int percent, string marks) => marks.Length == 0 ? percent + "%" : percent + "% " + marks;
+
+        /// <summary>그 몸의 표시: 되살아남 ✚, 폭탄 ●, 필살기 준비 ★.</summary>
+        public static string MarksOf(GameFramework.World.Entity entity)
+        {
+            var loadout = entity?.Get<KnockbackLoadout>();
+            return KnockbackItemDisplay.HeadMarks(
+                loadout != null && loadout.OneUp,
+                entity?.Get<KnockbackGun>()?.HasBomb ?? false,
+                loadout != null && loadout.SuperGauge >= KnockbackLoadout.MaxSuperGauge);
         }
 
         /// <summary>180 이상이면 숫자와 몸이 깜박인다(그림만).</summary>
@@ -119,12 +132,14 @@ namespace LOP
                 if (entry.go.activeSelf != visible) entry.go.SetActive(visible);
                 if (!visible) continue;
 
-                int percent = entityRegistry.Get(id)?.Get<KnockbackBody>()?.DamagePercent ?? 0;
+                var worldEntity = entityRegistry.Get(id);
+                int percent = worldEntity?.Get<KnockbackBody>()?.DamagePercent ?? 0;
                 bool blinkOn = !IsBlinking(percent) || BlinkPhaseOn(Time.unscaledTime);
-                if (percent != entry.shown)
+                string text = TextFor(percent, MarksOf(worldEntity));
+                if (text != entry.shownText)
                 {
-                    entry.shown = percent;
-                    entry.label.text = percent + "%";
+                    entry.shownText = text;
+                    entry.label.text = text;
                 }
                 entry.label.style.color = blinkOn ? ColorFor(percent) : Color.white;
                 ApplyBodyTint(entry, model, percent, blinkOn);

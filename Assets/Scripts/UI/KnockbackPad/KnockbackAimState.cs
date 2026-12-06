@@ -14,6 +14,9 @@ namespace LOP.UI
         /// <summary>다음 탄이 충격파 폭탄인가. 조준선 색을 정한다.</summary>
         public bool HasBomb;
 
+        /// <summary>조준선 길이(m) = 내 탄 사거리. 0이면 아직 못 받은 것이라 그리지 않는다.</summary>
+        public float Range;
+
         public void Clear() => Kind = KnockbackPadViewModel.AimKind.None;
     }
 }

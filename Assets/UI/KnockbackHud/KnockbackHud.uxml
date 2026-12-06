@@ -9,5 +9,11 @@
         </ui:VisualElement>
         <ui:Label name="finish-text" class="finish-text" picking-mode="Ignore" />
         <ui:Label name="damage-text" class="damage-text" picking-mode="Ignore" />
+        <ui:VisualElement name="stats-panel" class="stats-panel" picking-mode="Ignore">
+            <ui:Label name="skill-text" class="stat-text stat-skill" picking-mode="Ignore" />
+            <ui:Label name="speed-text" class="stat-text" picking-mode="Ignore" />
+            <ui:Label name="range-text" class="stat-text" picking-mode="Ignore" />
+            <ui:Label name="ammo-text" class="stat-text" picking-mode="Ignore" />
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

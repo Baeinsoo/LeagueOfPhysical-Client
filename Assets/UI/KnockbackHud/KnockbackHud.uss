@@ -66,3 +66,23 @@
     -unity-text-outline-width: 3px;
     -unity-text-outline-color: rgba(0, 0, 0, 0.8);
 }
+
+/* 아이템 스탯 점과 들고 있는 스킬 — 왼쪽 아래. 아이템 없는 맵에선 코드가 통째로 숨긴다. */
+.stats-panel {
+    position: absolute;
+    left: 20px;
+    bottom: 20px;
+    padding: 6px 12px;
+    background-color: rgba(0, 0, 0, 0.45);
+    border-radius: 6px;
+}
+
+.stat-text {
+    font-size: 22px;
+    color: rgb(255, 255, 255);
+}
+
+.stat-skill {
+    color: rgb(255, 214, 90);
+    -unity-font-style: bold;
+}

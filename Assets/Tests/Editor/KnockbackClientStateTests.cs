@@ -149,5 +149,78 @@ namespace LOP.Tests
             Assert.AreEqual(0, state.TeamOf("x"));
             Assert.AreEqual(0, state.TeamOf(null));
         }
+
+        [Test]
+        public void State_ReplacesCapsulesInWorld()
+        {
+            var capsules = new KnockbackCapsules(0.55f);
+            var m = new KnockbackStateToC { Version = 1 };
+            m.Capsules.Add(new KnockbackCapsuleWire { Id = 1, X = 2f, Z = 3f, SpawnTick = 10, BrokenTick = -1 });
+            m.Capsules.Add(new KnockbackCapsuleWire { Id = 2, X = -2f, Z = 1f, SpawnTick = 10, BrokenTick = 200 });
+            KnockbackStateHandler.ApplyCapsules(capsules, m.Capsules);
+
+            Assert.AreEqual(2, capsules.All.Count);
+            Assert.IsTrue(capsules.IsAlive(1, 100000), "깨진 틱 -1은 안 깨진 것(MaxValue)");
+            Assert.IsTrue(capsules.IsAlive(2, 199));
+            Assert.IsFalse(capsules.IsAlive(2, 200), "깨진 틱부터 없다");
+            Assert.IsFalse(capsules.IsAlive(1, 9), "생긴 틱 전엔 없다");
+
+            //  전체 목록이라 빠진 캡슐은 지워진다.
+            var next = new KnockbackStateToC { Version = 2 };
+            next.Capsules.Add(new KnockbackCapsuleWire { Id = 2, X = -2f, Z = 1f, SpawnTick = 10, BrokenTick = 200 });
+            KnockbackStateHandler.ApplyCapsules(capsules, next.Capsules);
+            Assert.AreEqual(1, capsules.All.Count);
+        }
+
+        [Test]
+        public void State_KeepsItemsAndReplacesThemEveryMessage()
+        {
+            var state = new KnockbackClientState();
+            var m = new KnockbackStateToC { Version = 1 };
+            m.Items.Add(new KnockbackItemWire { Id = 7, Kind = (int)KnockbackItemKind.Bomb, X = 1f, Z = 2f, DropTick = 50, ExpireTick = 650 });
+            state.Apply(m);
+            Assert.AreEqual(1, state.Items.Count);
+            Assert.AreEqual(KnockbackItemKind.Bomb, state.Items[0].Kind);
+            Assert.AreEqual(new UnityEngine.Vector2(1f, 2f), state.Items[0].Position);
+            Assert.AreEqual(650L, state.Items[0].ExpireTick);
+
+            state.Apply(new KnockbackStateToC { Version = 2 });
+            Assert.AreEqual(0, state.Items.Count);
+        }
+
+        [Test]
+        public void State_RecordsSuperAndCancelRemovesIt()
+        {
+            var state = new KnockbackClientState();
+            state.OnSuper(new KnockbackSuperToC { UserId = "a", StartTick = 10, SlamTick = 25, X = 1f, Z = 2f });
+            Assert.IsTrue(state.TryGetSuper("a", out var s));
+            Assert.AreEqual(25L, s.SlamTick);
+            Assert.IsFalse(state.TryGetSuper("b", out _));
+
+            state.OnSuper(new KnockbackSuperToC { UserId = "a", StartTick = 10, SlamTick = 25, Cancelled = true });
+            Assert.IsFalse(state.TryGetSuper("a", out _), "취소되면 그림이 남지 않는다");
+        }
+
+        // 내 필살기는 누른 순간 내 화면에 먼저 그린다(서버 사건은 왕복만큼 늦어 예고 0.3초를 다 놓친다).
+        [Test]
+        public void State_PredictsOwnSuperUntilServerSays()
+        {
+            var state = new KnockbackClientState();
+            state.PredictOwnSuper("me", 100, 15, new UnityEngine.Vector2(3f, 4f));
+            Assert.IsTrue(state.TryGetSuper("me", out var s), "누르자마자 생긴다");
+            Assert.AreEqual(100L, s.StartTick);
+            Assert.AreEqual(115L, s.SlamTick);
+
+            state.OnSuper(new KnockbackSuperToC { UserId = "me", StartTick = 101, SlamTick = 116, X = 3f, Z = 4f });
+            Assert.IsTrue(state.TryGetSuper("me", out s));
+            Assert.AreEqual(116L, s.SlamTick, "서버 사실이 덮는다");
+
+            state.PredictOwnSuper("me", 105, 15, UnityEngine.Vector2.zero);
+            Assert.IsTrue(state.TryGetSuper("me", out s));
+            Assert.AreEqual(116L, s.SlamTick, "진행 중인 기록이 있으면 예측이 덮지 않는다");
+
+            state.OnSuper(new KnockbackSuperToC { UserId = "me", StartTick = 101, SlamTick = 116, Cancelled = true });
+            Assert.IsFalse(state.TryGetSuper("me", out _), "취소되면 예측 그림도 지운다");
+        }
     }
 }

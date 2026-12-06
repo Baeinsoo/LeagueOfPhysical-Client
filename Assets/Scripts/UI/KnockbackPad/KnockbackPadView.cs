@@ -24,6 +24,8 @@ namespace LOP.UI
         private VisualElement _fireHandle;
         private VisualElement _fireArea;
         private VisualElement _stickArea;
+        private VisualElement _superButton;
+        private VisualElement _superFill;
         private readonly List<VisualElement> _ammoFills = new List<VisualElement>();
         private int _firePointer = -1;
         private Vector2 _fireOrigin;
@@ -65,6 +67,11 @@ namespace LOP.UI
             _fireArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetFire());
             BuildAmmoBar();
 
+            _superButton = Root.Q<VisualElement>("super-button");
+            _superFill = Root.Q<VisualElement>("super-fill");
+            _superButton.RegisterCallback<PointerDownEvent>(OnSuperDown);
+            _superButton.style.display = _viewModel.SuperVisible ? DisplayStyle.Flex : DisplayStyle.None;
+
             // UIView는 MonoBehaviour가 아니라 Update가 없다 — 패널 스케줄러로 매 프레임 돈다.
             _tick = Root.schedule.Execute(_ => Tick()).Every(0);
         }
@@ -83,6 +90,28 @@ namespace LOP.UI
             _fireButton.style.opacity = _viewModel.IsStunned ? StunnedFireOpacity : 1f;
             UpdateAmmoBar();
             UpdateBombGlow();
+            _viewModel.PollSuperKey();
+            UpdateSuperButton();
+        }
+
+        private void OnSuperDown(PointerDownEvent evt)
+        {
+            _viewModel.PressSuper();
+            evt.StopPropagation();
+        }
+
+        // 게이지만큼 채우고, 쓸 수 있으면 테두리가 금색으로 깜박인다.
+        private void UpdateSuperButton()
+        {
+            _superFill.style.height = Length.Percent(_viewModel.SuperFill01 * 100f);
+            bool ready = _viewModel.SuperReady;
+            float glow = ready ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f / 0.8f) : 0f;
+            var border = ready ? new Color(1f, 0.85f, 0.2f, Mathf.Lerp(0.6f, 1f, glow)) : new Color(1f, 1f, 1f, 0.55f);
+            _superButton.style.borderTopColor = border;
+            _superButton.style.borderBottomColor = border;
+            _superButton.style.borderLeftColor = border;
+            _superButton.style.borderRightColor = border;
+            _superButton.style.opacity = _viewModel.IsStunned ? StunnedFireOpacity : 1f;
         }
 
         private bool _glowing;
@@ -147,6 +176,8 @@ namespace LOP.UI
         private void BuildAmmoBar()
         {
             var bar = Root.Q<VisualElement>("ammo-bar");
+            bar.Clear();
+            _ammoFills.Clear();
             for (int i = 0; i < _viewModel.AmmoMax; i++)
             {
                 var cell = new VisualElement();
@@ -164,6 +195,11 @@ namespace LOP.UI
         // 찬 칸은 가득, 충전 중인 칸(다음 칸)은 진행만큼, 나머지는 빈 칸.
         private void UpdateAmmoBar()
         {
+            //  탄 +1을 먹으면 최대가 늘어난다 — 칸을 다시 만든다.
+            if (_ammoFills.Count != _viewModel.AmmoMax)
+            {
+                BuildAmmoBar();
+            }
             int ammo = _viewModel.Ammo;
             float progress = _viewModel.ReloadProgress01;
             for (int i = 0; i < _ammoFills.Count; i++)

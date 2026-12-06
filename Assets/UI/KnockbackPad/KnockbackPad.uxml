@@ -14,5 +14,10 @@
         <ui:VisualElement name="fire-button" class="fire-button" picking-mode="Ignore">
             <ui:VisualElement name="fire-handle" class="fire-handle" picking-mode="Ignore" />
         </ui:VisualElement>
+        <!-- 필살기 버튼: 게이지만큼 아래부터 차오르고, 가득 차면 반짝인다. 눌러야만 쓴다(PC는 E). -->
+        <ui:VisualElement name="super-button" class="super-button">
+            <ui:VisualElement name="super-fill" class="super-fill" picking-mode="Ignore" />
+            <ui:Label name="super-label" class="super-label" text="필살기" picking-mode="Ignore" />
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

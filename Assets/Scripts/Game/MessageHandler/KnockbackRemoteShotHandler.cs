@@ -15,14 +15,16 @@ namespace LOP
         private readonly IPlayerContext playerContext;
         private readonly ISubscriber<WorldEventBatchToC> batchSubscriber;
         private readonly Reconciler reconciler;
+        private readonly KnockbackClientState state;
 
-        public KnockbackRemoteShotHandler(KnockbackWorld world, IPlayerContext playerContext,
+        public KnockbackRemoteShotHandler(KnockbackWorld world, KnockbackClientState state, IPlayerContext playerContext,
                                           ISubscriber<WorldEventBatchToC> batchSubscriber, Reconciler reconciler)
         {
             this.world = world;
             this.playerContext = playerContext;
             this.batchSubscriber = batchSubscriber;
             this.reconciler = reconciler;
+            this.state = state;
         }
 
         protected override void Subscribe() => Track(batchSubscriber.Subscribe(OnWorldEventBatchToC));
@@ -40,7 +42,7 @@ namespace LOP
                         {
                             break;
                         }
-                        world.IngestRemoteShot(new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb),
+                        world.IngestRemoteShot(new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, fired.range),
                                                reconciler.ConfirmedTick, out long? replayFrom);
                         if (replayFrom is long from)
                         {
@@ -48,6 +50,9 @@ namespace LOP
                         }
                         break;
                     }
+                    case WorldEventToC.EventOneofCase.KnockbackSuper:
+                        state.OnSuper(rec.KnockbackSuper);
+                        break;
                     case WorldEventToC.EventOneofCase.KnockbackHit:
                         //  내 몸이 맞았다는 확인이면 예측 기록을 남긴다 — 맞기 전으로 되감는 재생이 같은 맞음을 다시 넣게.
                         world.RemoveShot(rec.KnockbackHit.ShooterId, rec.KnockbackHit.FireTick,

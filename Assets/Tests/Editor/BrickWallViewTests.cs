@@ -310,43 +310,6 @@ namespace LOP.Tests
         // ---------------------------------------------------------------- 모습(시안 v5)
 
         [Test]
-        public void 둥근_벽돌_메시는_지금_벽돌_크기_그대로이고_면이_바깥을_본다()
-        {
-            var size = new Vector3(BrickWallLayout.BrickW, BrickWallLayout.BrickH, BrickWallLayout.BrickD);
-            var mesh = BrickWallLook.RoundedBoxMesh(size, BrickWallLook.BrickCorner);
-            try
-            {
-                var v = mesh.vertices;
-                var n = mesh.normals;
-                Assert.Greater(v.Length, 24, "모서리를 둥글리려면 상자보다 정점이 많다");
-                Assert.AreEqual(v.Length, n.Length, "정점마다 법선");
-                mesh.RecalculateBounds();
-                Assert.That(Vector3.Distance(mesh.bounds.size, size), Is.LessThan(1e-4f), "경계 상자 = 지금 벽돌 크기");
-                Assert.That(mesh.bounds.center.magnitude, Is.LessThan(1e-4f), "가운데가 원점");
-                for (int i = 0; i < v.Length; i++)
-                {
-                    Assert.AreEqual(1f, n[i].magnitude, 1e-3f);
-                    Assert.Greater(Vector3.Dot(n[i], v[i]), 0f, "법선이 바깥");
-                }
-                //  모서리가 실제로 깎였다: 상자 꼭짓점 자리엔 정점이 없다.
-                var corner = size * 0.5f;
-                foreach (var p in v) Assert.Greater(Vector3.Distance(p, corner), 0.01f);
-                //  감는 순서가 법선과 맞다(뒤집히면 안 보인다).
-                var t = mesh.triangles;
-                for (int i = 0; i < t.Length; i += 3)
-                {
-                    var face = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]);
-                    if (face.sqrMagnitude < 1e-12f) continue;
-                    Assert.Greater(Vector3.Dot(face, n[t[i]] + n[t[i + 1]] + n[t[i + 2]]), 0f, "삼각형 " + i / 3);
-                }
-            }
-            finally
-            {
-                Object.DestroyImmediate(mesh);
-            }
-        }
-
-        [Test]
         public void 앞면_판은_바깥에서_보이고_글자_패널_뒤에_있다()
         {
             var mesh = BrickWallLook.PlateMesh(1f, 0.4f);
@@ -1044,7 +1007,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 방해_상자_판_조각은_돌_판_조각을_다시_써도_검게_남지_않는다()
+        public void 방해_상자_판_조각은_돌_판_조각을_다시_써도_팔레트_재질이_남지_않는다()
         {
             var root = new GameObject("FxRoot");
             var fx = new BrickWallFx(root.transform, 3u);
@@ -1053,14 +1016,15 @@ namespace LOP.Tests
                 var towerPos = BrickWallSeats.TowerPos(0, 4);
                 var frame = BrickWallLayout.FrameRotation(0, 4);
                 fx.Break(towerPos, frame, 0, false, Color.red, true);
-                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate)) Assert.IsTrue(p.R.HasPropertyBlock(), "양성: 돌 판 조각은 검게 칠했다");
+                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate)) Assert.AreSame(BrickWallModels.Prop, p.R.sharedMaterials[0], "양성: 돌 판 조각은 팔레트 재질");
                 for (int f = 0; f < 200; f++) fx.Step(1f / 60f);
                 Assert.AreEqual(0, fx.Live);
                 int made = fx.Made;
                 fx.Break(towerPos, frame, 0, true, Color.red, true);
                 Assert.AreEqual(made, fx.Made, "양성: 조각을 다시 썼다");
                 Assert.Greater(fx.LiveOf(BrickWallFx.Kind.Plate), 0);
-                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate)) Assert.IsFalse(p.R.HasPropertyBlock(), "상자 조각에 검은색이 남았다");
+                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate))
+                    foreach (var m in p.R.sharedMaterials) Assert.AreNotSame(BrickWallModels.Prop, m, "상자 조각에 돌 재질이 남았다");
             }
             finally
             {

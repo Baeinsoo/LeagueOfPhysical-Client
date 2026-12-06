@@ -258,6 +258,27 @@ namespace LOP.Tests
             Assert.IsFalse(junkHit.Broke);
         }
 
+        [Test]
+        public void 한_번에_여러_칸이_줄면_깨진_수를_알린다()
+        {
+            var tracker = new BrickSwingTracker();
+            var p = Player(10, 3, true);
+            tracker.Detect(p, out _);
+            p.LastTick = 14;
+            p.Idx = 5;   //  남 선수: 스냅 하나에 쓸기 둘
+            Assert.IsTrue(tracker.Detect(p, out var two));
+            Assert.AreEqual(2, two.Broken);
+            Assert.AreEqual(3, two.CellIdx, "첫 깨진 벽돌의 순번");
+            p.LastTick = 16;
+            p.Idx = 6;
+            Assert.IsTrue(tracker.Detect(p, out var one));
+            Assert.AreEqual(1, one.Broken, "양성 대조: 한 칸");
+            p.LastTick = 18;
+            p.LastOk = false;
+            Assert.IsTrue(tracker.Detect(p, out var miss));
+            Assert.AreEqual(0, miss.Broken, "틀림은 0");
+        }
+
         private sealed class Store : IGameDataStore
         {
             public GameInfo gameInfo { get; set; }
@@ -310,43 +331,6 @@ namespace LOP.Tests
         // ---------------------------------------------------------------- 모습(시안 v5)
 
         [Test]
-        public void 둥근_벽돌_메시는_지금_벽돌_크기_그대로이고_면이_바깥을_본다()
-        {
-            var size = new Vector3(BrickWallLayout.BrickW, BrickWallLayout.BrickH, BrickWallLayout.BrickD);
-            var mesh = BrickWallLook.RoundedBoxMesh(size, BrickWallLook.BrickCorner);
-            try
-            {
-                var v = mesh.vertices;
-                var n = mesh.normals;
-                Assert.Greater(v.Length, 24, "모서리를 둥글리려면 상자보다 정점이 많다");
-                Assert.AreEqual(v.Length, n.Length, "정점마다 법선");
-                mesh.RecalculateBounds();
-                Assert.That(Vector3.Distance(mesh.bounds.size, size), Is.LessThan(1e-4f), "경계 상자 = 지금 벽돌 크기");
-                Assert.That(mesh.bounds.center.magnitude, Is.LessThan(1e-4f), "가운데가 원점");
-                for (int i = 0; i < v.Length; i++)
-                {
-                    Assert.AreEqual(1f, n[i].magnitude, 1e-3f);
-                    Assert.Greater(Vector3.Dot(n[i], v[i]), 0f, "법선이 바깥");
-                }
-                //  모서리가 실제로 깎였다: 상자 꼭짓점 자리엔 정점이 없다.
-                var corner = size * 0.5f;
-                foreach (var p in v) Assert.Greater(Vector3.Distance(p, corner), 0.01f);
-                //  감는 순서가 법선과 맞다(뒤집히면 안 보인다).
-                var t = mesh.triangles;
-                for (int i = 0; i < t.Length; i += 3)
-                {
-                    var face = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]);
-                    if (face.sqrMagnitude < 1e-12f) continue;
-                    Assert.Greater(Vector3.Dot(face, n[t[i]] + n[t[i + 1]] + n[t[i + 2]]), 0f, "삼각형 " + i / 3);
-                }
-            }
-            finally
-            {
-                Object.DestroyImmediate(mesh);
-            }
-        }
-
-        [Test]
         public void 앞면_판은_바깥에서_보이고_글자_패널_뒤에_있다()
         {
             var mesh = BrickWallLook.PlateMesh(1f, 0.4f);
@@ -370,26 +354,31 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 망치는_자루_끝에_내_색_띠를_두른_통머리()
+        public void 망치는_자루_끝에_내_색_띠를_두른_쇠머리()
         {
             var parent = new GameObject("HammerTest");
-            var kit = BrickWallLook.HammerKit.Create();
             try
             {
-                var parts = BrickWallLook.BuildHammer(parent.transform, kit, Color.red, new MaterialPropertyBlock());
-                Assert.AreEqual(BrickWallHammerPose.HandleLength, parts.Head.localPosition.y, 1e-5f, "머리는 자루 끝");
-                Assert.IsTrue(parts.Scale.IsChildOf(parts.Root) && parts.Head.IsChildOf(parts.Scale), "늘이고 줄일 때 머리도 같이");
-                var barrel = parts.Head.Find("Barrel").GetComponent<MeshRenderer>();
-                Assert.Greater(barrel.bounds.size.x, barrel.bounds.size.y * 1.3f, "통머리의 긴 축은 머리의 x축");
+                var parts = BrickWallLook.BuildHammer(parent.transform, Color.red, new MaterialPropertyBlock());
+                Assert.AreEqual(BrickWallHammerPose.HandleLength, parts.Head.localPosition.y, 1e-3f, "머리는 자루 끝");
+                var model = parts.Scale.Find("Hammer");
+                Assert.NotNull(model, "Scale 밑에 FBX 인스턴스");
+                Assert.IsTrue(parts.Scale.IsChildOf(parts.Root) && parts.Head.IsChildOf(model), "늘이고 줄일 때 머리도 같이");
+                Assert.AreEqual("Head", parts.Iron.name);
+                Assert.Greater(parts.Iron.bounds.size.x, parts.Iron.bounds.size.y * 1.3f, "쇠머리의 긴 축은 x축");
                 var block = new MaterialPropertyBlock();
-                parts.Head.Find("Band").GetComponent<Renderer>().GetPropertyBlock(block);
+                parts.Band.GetPropertyBlock(block);
                 Assert.AreEqual(Color.red, block.GetColor("_BaseColor"), "띠는 내 색");
+                parts.Grip.GetPropertyBlock(block);
+                Assert.AreEqual(Color.red, block.GetColor("_BaseColor"), "감김 띠는 내 색");
+                parts.Iron.GetPropertyBlock(block);
+                Assert.AreNotEqual(Color.red, block.GetColor("_BaseColor"), "쇠머리에는 내 색이 없다");
             }
             finally
             {
                 Object.DestroyImmediate(parent);
-                kit.Destroy();
             }
+            Assert.IsNotNull(BrickWallModels.Hammer, "공유 자산은 살아 있다");
         }
 
         private static BrickWallClientState StateWith(int n, int mySeat)
@@ -1039,7 +1028,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 방해_상자_판_조각은_돌_판_조각을_다시_써도_검게_남지_않는다()
+        public void 방해_상자_판_조각은_돌_판_조각을_다시_써도_팔레트_재질이_남지_않는다()
         {
             var root = new GameObject("FxRoot");
             var fx = new BrickWallFx(root.transform, 3u);
@@ -1048,14 +1037,15 @@ namespace LOP.Tests
                 var towerPos = BrickWallSeats.TowerPos(0, 4);
                 var frame = BrickWallLayout.FrameRotation(0, 4);
                 fx.Break(towerPos, frame, 0, false, Color.red, true);
-                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate)) Assert.IsTrue(p.R.HasPropertyBlock(), "양성: 돌 판 조각은 검게 칠했다");
+                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate)) Assert.AreSame(BrickWallModels.Prop, p.R.sharedMaterials[0], "양성: 돌 판 조각은 팔레트 재질");
                 for (int f = 0; f < 200; f++) fx.Step(1f / 60f);
                 Assert.AreEqual(0, fx.Live);
                 int made = fx.Made;
                 fx.Break(towerPos, frame, 0, true, Color.red, true);
                 Assert.AreEqual(made, fx.Made, "양성: 조각을 다시 썼다");
                 Assert.Greater(fx.LiveOf(BrickWallFx.Kind.Plate), 0);
-                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate)) Assert.IsFalse(p.R.HasPropertyBlock(), "상자 조각에 검은색이 남았다");
+                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate))
+                    foreach (var m in p.R.sharedMaterials) Assert.AreNotSame(BrickWallModels.Prop, m, "상자 조각에 돌 재질이 남았다");
             }
             finally
             {
@@ -1250,7 +1240,7 @@ namespace LOP.Tests
                 view.Refresh(1f, 0.02f, 10.0);
                 var body = view.SlotOf("me", 0).Find("Body").GetComponent<Renderer>();
                 Assert.AreEqual("BrickWall_Crate", body.sharedMaterial.name, "상자 벽돌로 그린다");
-                Assert.AreEqual("BrickWall_Stone", view.SlotOf("me", 1).Find("Body").GetComponent<Renderer>().sharedMaterial.name, "양성 대조: 다음은 돌");
+                Assert.AreSame(BrickWallModels.Prop, view.SlotOf("me", 1).Find("Body").GetComponent<Renderer>().sharedMaterial, "양성 대조: 다음은 돌(FBX 재질)");
                 foreach (var spec in LOP.UI.BrickWallHudViewModel.PanelsFor(state.Match, state.Me))
                     Assert.AreEqual(LOP.UI.BrickWallHudViewModel.JunkText, spec.Text);
             }
@@ -1258,6 +1248,112 @@ namespace LOP.Tests
             {
                 view.Dispose();
             }
+        }
+
+        private static BrickWallClientState JunkState(bool junk, long tick, BrickWallClientState reuse = null)
+        {
+            var m = new BrickMatch(42, 40);
+            var me = m.AddPlayer("me");
+            m.AddPlayer("p1");
+            m.Start(0);
+            if (junk)
+            {
+                BrickMatch.InsertJunk(me, 1);
+                BrickMatch.ApplySwipe(me, me.Current.Answer, 5);
+            }
+            var state = reuse ?? new BrickWallClientState(new Store());
+            state.Apply(BrickWallWire.ToWire(m, tick));
+            return state;
+        }
+
+        [Test]
+        public void 벽돌_몸은_FBX_벽돌_메시이고_앞판은_새_자리에_있다()
+        {
+            var state = JunkState(false, 6);
+            var (view, _) = Towers(state);
+            try
+            {
+                view.Refresh(1f, 0.02f, 10.0);
+                var variants = new List<Mesh>();
+                for (int i = 0; i < BrickWallModels.BrickVariants; i++) variants.Add(BrickWallModels.Brick(i));
+                var slot = view.SlotOf("me", 0);
+                Assert.Contains(slot.Find("Body").GetComponent<MeshFilter>().sharedMesh, variants, "Body는 FBX 벽돌");
+                Assert.AreEqual(0.286f, slot.Find("Front").localPosition.z, 1e-5f);
+                Assert.AreEqual(0.286f, BrickWallLayout.FrontZ, 1e-5f);
+                Assert.Greater(slot.Find("Face").localPosition.z, slot.Find("Front").localPosition.z, "글자가 판보다 앞");
+                var size = slot.Find("Front").GetComponent<MeshFilter>().sharedMesh.bounds.size;
+                Assert.AreEqual(1.128f, size.x, 1e-3f);
+                Assert.AreEqual(0.384f, size.y, 1e-3f);
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
+        [Test]
+        public void 상자_돌_상자로_바뀌어도_앞판과_글자_자리는_그대로()
+        {
+            var state = JunkState(true, 6);
+            Assert.IsTrue(state.Me.Current.Junk, "준비: 방해 칸");
+            var (view, _) = Towers(state);
+            try
+            {
+                long tick = 6;
+                foreach (bool junk in new[] { true, false, true, false })
+                {
+                    JunkState(junk, ++tick, state);
+                    view.Refresh(1f + tick, 0.02f, 10.0 + tick);
+                    var slot = view.SlotOf("me", 0);
+                    var body = slot.Find("Body").GetComponent<Renderer>();
+                    if (junk) Assert.AreEqual("BrickWall_Crate", body.sharedMaterial.name, "상자");
+                    else Assert.AreSame(BrickWallModels.Prop, body.sharedMaterial, "돌");
+                    Assert.AreEqual(body.GetComponent<MeshFilter>().sharedMesh.subMeshCount, body.sharedMaterials.Length, "서브메시마다 재질");
+                    Assert.AreEqual(0.286f, slot.Find("Front").localPosition.z, 1e-5f, "앞판 z");
+                    Assert.AreEqual(BrickWallLayout.FaceZ, slot.Find("Face").localPosition.z, 1e-5f, "글자 z");
+                    Assert.AreEqual(0f, slot.Find("Front").localPosition.x, 1e-5f);
+                    Assert.AreEqual(0f, slot.Find("Front").localPosition.y, 1e-5f);
+                    Assert.AreEqual(junk, slot.Find("Front").GetComponent<Renderer>().enabled, junk ? "상자는 판자 앞판을 그린다" : "돌은 앞판 없이 FBX 남색 판이 보인다");
+                    var upper = view.SlotOf("me", 1);
+                    if (upper != null && !state.Me.Queue[state.Me.Idx + 1].Junk)
+                        Assert.IsFalse(upper.Find("Front").GetComponent<Renderer>().enabled, "위쪽 돌 벽돌도 앞판 없음");
+                }
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
+        [Test]
+        public void 받침대는_FBX_하나이고_Trim에_자리_색이_칠해진다_뷰를_지워도_공유_자산은_산다()
+        {
+            var state = JunkState(false, 6);
+            var (view, _) = Towers(state);
+            try
+            {
+                view.Refresh(1f, 0.02f, 10.0);
+                var root = GameObject.Find("BrickWallTowers").transform.Find("Tower_" + state.Me.Seat);
+                Assert.IsNotNull(root);
+                Assert.IsNull(root.Find("PedestalBase"), "옛 상자 받침대는 없다");
+                Transform trim = null;
+                foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == "Trim") trim = t;
+                Assert.IsNotNull(trim, "받침대 Trim");
+                var mpb = new MaterialPropertyBlock();
+                trim.GetComponent<Renderer>().GetPropertyBlock(mpb);
+                var want = TriGrabPalette.Seat(state.Me.Seat);
+                var got = mpb.GetColor("_BaseColor");
+                Assert.AreEqual(want.r, got.r, 1e-3f);
+                Assert.AreEqual(want.g, got.g, 1e-3f);
+                Assert.AreEqual(want.b, got.b, 1e-3f);
+            }
+            finally
+            {
+                view.Dispose();
+            }
+            Assert.IsNotNull(BrickWallModels.Brick(0), "공유 메시는 안 지운다");
+            Assert.IsNotNull(BrickWallModels.Pedestal);
+            Assert.IsNotNull(BrickWallModels.Prop);
         }
 
         [Test]

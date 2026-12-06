@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace LOP.UI
 {
     /// <summary>
-    /// 설정 셸. 첫 항목 둘: "화면 흔들림"(spec §3 "흔들림 끄기" — 충돌·대시 흔들림 모두) · "상대 이름 보기"(spec §2).
+    /// 설정 셸. 항목: "연출 효과"(벽 허물기 조명) · "화면 흔들림"(spec §3 "흔들림 끄기" — 충돌·대시 흔들림 모두) · "상대 이름 보기"(spec §2).
     /// 값은 기기(PlayerPrefs)에 남고 다음 판부터 적용된다 — 경기 스코프가 지어질 때 읽는다(설정은 로비에서만 열린다).
     /// <para>셸 틀만 있는 UXML(ShellView.uxml)로 열려도 깨지지 않게 항목이 없으면 건너뛴다 — 셸 틀 시험이 그렇게 연다.</para>
     /// </summary>
@@ -16,6 +16,8 @@ namespace LOP.UI
         private Button _shakeOff;
         private Button _namesHide;
         private Button _namesShow;
+        private Button _fxOn;
+        private Button _fxOff;
 
         protected override string Title => "설정";
 
@@ -27,6 +29,10 @@ namespace LOP.UI
             _shakeOff = Root.Q<Button>("settings-shake-off");
             _namesHide = Root.Q<Button>("settings-names-hide");
             _namesShow = Root.Q<Button>("settings-names-show");
+            _fxOn = Root.Q<Button>("settings-fx-on");
+            _fxOff = Root.Q<Button>("settings-fx-off");
+            if (_fxOn != null) _fxOn.clicked += OnFxOn;
+            if (_fxOff != null) _fxOff.clicked += OnFxOff;
             if (_shakeOn != null) _shakeOn.clicked += OnShakeOn;
             if (_shakeOff != null) _shakeOff.clicked += OnShakeOff;
             if (_namesHide != null) _namesHide.clicked += OnNamesHide;
@@ -36,6 +42,8 @@ namespace LOP.UI
 
         public override void OnClose()
         {
+            if (_fxOn != null) _fxOn.clicked -= OnFxOn;
+            if (_fxOff != null) _fxOff.clicked -= OnFxOff;
             if (_shakeOn != null) _shakeOn.clicked -= OnShakeOn;
             if (_shakeOff != null) _shakeOff.clicked -= OnShakeOff;
             if (_namesHide != null) _namesHide.clicked -= OnNamesHide;
@@ -45,6 +53,8 @@ namespace LOP.UI
 
         private void OnShakeOn() => SetShakeOff(false);
         private void OnShakeOff() => SetShakeOff(true);
+        private void OnFxOn() => SetHighFx(true);
+        private void OnFxOff() => SetHighFx(false);
         private void OnNamesHide() => SetShowOpponentNames(false);
         private void OnNamesShow() => SetShowOpponentNames(true);
 
@@ -63,10 +73,20 @@ namespace LOP.UI
             Refresh();
         }
 
+        internal void SetHighFx(bool on)
+        {
+            BrickWallStageLighting.HighFx = on;
+            PlayerPrefs.Save();
+            Refresh();
+        }
+
         private void Refresh()
         {
             bool shakeOff = FlappyDisplayPrefs.ShakeOff;
             bool showNames = FlappyDisplayPrefs.ShowOpponentNames;
+            bool fx = BrickWallStageLighting.HighFx;
+            _fxOn?.EnableInClassList(OnClass, fx);
+            _fxOff?.EnableInClassList(OnClass, !fx);
             _shakeOn?.EnableInClassList(OnClass, !shakeOff);
             _shakeOff?.EnableInClassList(OnClass, shakeOff);
             _namesHide?.EnableInClassList(OnClass, !showNames);

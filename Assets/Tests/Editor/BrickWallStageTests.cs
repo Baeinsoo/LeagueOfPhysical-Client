@@ -32,183 +32,47 @@ namespace LOP.Tests
         // ---------------------------------------------------------------- 망치
 
         [Test]
-        public void 망치_메시는_정점과_법선을_갖고_쇠머리_재질이_따로다()
+        public void 망치_열기는_쇠머리_렌더러_하나에만_칠하고_재질은_공유_자산이다()
         {
             var parent = new GameObject("HammerTest");
-            var kit = BrickWallLook.HammerKit.Create();
             try
             {
-                var parts = BrickWallLook.BuildHammer(parent.transform, kit, Color.red, new MaterialPropertyBlock());
-                var filters = parts.Root.GetComponentsInChildren<MeshFilter>();
-                Assert.GreaterOrEqual(filters.Length, 8, "자루·혹·감김 띠·고리·통·테 둘·띠·하이라이트");
-                foreach (var f in filters)
-                {
-                    var mesh = f.sharedMesh;
-                    Assert.Greater(mesh.vertexCount, 0, f.name);
-                    var n = mesh.normals;
-                    Assert.AreEqual(mesh.vertexCount, n.Length, f.name + " 정점마다 법선");
-                    foreach (var v in n) Assert.AreEqual(1f, v.magnitude, 1e-3f, f.name);
-                }
-                //  통은 둥근 모서리·가운데 부풂이 있는 돌림 메시(밋밋한 원기둥 아님).
-                var barrelMesh = parts.Barrel.GetComponent<MeshFilter>().sharedMesh;
-                Assert.Greater(barrelMesh.vertexCount, 200, "모서리를 둥글린 통");
-                //  열기는 쇠머리 재질에만 — 다른 어떤 부분과도 재질을 같이 쓰지 않는다.
+                var parts = BrickWallLook.BuildHammer(parent.transform, Color.red, new MaterialPropertyBlock());
+                var heated = new Color(0.9f, 0.4f, 0.1f);
+                var block = new MaterialPropertyBlock();
+                CardRushDraw.Tint(parts.Iron, block, heated, 1f);
                 foreach (var r in parts.Root.GetComponentsInChildren<Renderer>())
                 {
-                    if (r == parts.Barrel) continue;
-                    Assert.AreNotSame(parts.Barrel.sharedMaterial, r.sharedMaterial, r.name + "가 쇠머리 재질을 같이 쓴다");
+                    var mpb = new MaterialPropertyBlock();
+                    r.GetPropertyBlock(mpb);
+                    bool has = !mpb.isEmpty && mpb.GetColor("_BaseColor").r > 0.85f && mpb.GetColor("_BaseColor").g > 0.35f && mpb.GetColor("_BaseColor").g < 0.45f;
+                    Assert.AreEqual(r == parts.Iron, has, r.name + " 열기 칠");
+                    Assert.IsTrue(r.sharedMaterial == BrickWallModels.Prop || r.sharedMaterial == BrickWallModels.PropTint || r.sharedMaterial == BrickWallModels.PropIron, r.name);
                 }
-                Assert.AreEqual("Barrel", parts.Barrel.name);
-                Assert.IsTrue(parts.Barrel.transform.IsChildOf(parts.Head));
-                //  머리 전체가 망치 자세 식의 머리 크기 안(맞는 자리 계산이 그대로 맞게).
-                foreach (var f in parts.Head.GetComponentsInChildren<MeshFilter>())
-                {
-                    var l2h = parts.Head.worldToLocalMatrix * f.transform.localToWorldMatrix;
-                    foreach (var v in f.sharedMesh.vertices)
-                    {
-                        var p = l2h.MultiplyPoint3x4(v);
-                        Assert.LessOrEqual(Mathf.Abs(p.x), BrickWallHammerPose.HeadHalfLength + 1e-4f, f.name + " 길이");
-                        Assert.LessOrEqual(new Vector2(p.y, p.z).magnitude, BrickWallHammerPose.HeadRadius + 1e-4f, f.name + " 반지름");
-                    }
-                }
-                //  손잡이 감김 띠는 내 색, 그림자를 드리운다.
-                var block = new MaterialPropertyBlock();
-                parts.Scale.Find("Grip").GetComponent<Renderer>().GetPropertyBlock(block);
-                Assert.AreEqual(Color.red, block.GetColor("_BaseColor"));
-                Assert.AreEqual(ShadowCastingMode.On, parts.Barrel.shadowCastingMode);
-                //  나무 결·쇠 결 텍스처가 붙어 있다.
-                Assert.IsNotNull(kit.Wood.mainTexture);
-                Assert.IsNotNull(kit.Iron.mainTexture);
+                Assert.AreEqual(ShadowCastingMode.On, parts.Iron.shadowCastingMode);
+                Assert.AreEqual("Head", parts.Iron.name);
             }
             finally
             {
                 Object.DestroyImmediate(parent);
-                kit.Destroy();
             }
         }
 
         // ---------------------------------------------------------------- 돌·파편
 
         [Test]
-        public void 돌_노멀맵은_단위_법선이고_울퉁불퉁하며_이음매_없이_반복된다()
+        public void 덩이_크기는_세_단계이고_FBX_덩이는_반지름_1_안이다()
         {
-            var tex = BrickWallLook.StoneNormalMap(64);
-            var again = BrickWallLook.StoneNormalMap(64);
-            try
+            for (int k = 0; k < BrickWallModels.ChunkVariants; k++)
             {
-                Assert.AreEqual(64, tex.width);
-                var px = tex.GetPixels();
-                Assert.AreEqual(px, again.GetPixels(), "같은 씨앗이면 같은 그림");
-                int bumpy = 0;
-                float edge = 0f, inside = 0f;
-                for (int y = 0; y < 64; y++)
-                {
-                    for (int x = 0; x < 64; x++)
-                    {
-                        var n = Decode(px[y * 64 + x]);
-                        Assert.AreEqual(1f, n.magnitude, 0.03f);
-                        Assert.Greater(n.z, 0f, "바깥을 본다");
-                        if (n.z < 0.985f) bumpy++;
-                    }
-                    edge += (Decode(px[y * 64]) - Decode(px[y * 64 + 63])).magnitude;
-                    inside += (Decode(px[y * 64 + 31]) - Decode(px[y * 64 + 32])).magnitude;
-                }
-                Assert.Greater(bumpy, 64 * 64 / 5, "평평하지 않다");
-                Assert.Less(edge, inside * 2.5f + 0.5f, "왼쪽 끝과 오른쪽 끝이 이어진다");
+                foreach (var p in BrickWallModels.Chunk(k).vertices) Assert.LessOrEqual(p.magnitude, 1.0001f, "반지름 1 안 — 단계 반지름을 그대로 곱한다");
             }
-            finally
-            {
-                Object.DestroyImmediate(tex);
-                Object.DestroyImmediate(again);
-            }
-        }
-
-        private static Vector3 Decode(Color c) => new Vector3(c.r * 2f - 1f, c.g * 2f - 1f, c.b * 2f - 1f);
-
-        [Test]
-        public void 깨진_벽돌은_크기_그대로_모서리_몇_곳이_깎였다()
-        {
-            var size = new Vector3(BrickWallLayout.BrickW, BrickWallLayout.BrickH, BrickWallLayout.BrickD);
-            var a = BrickWallLook.RoundedBoxMesh(size, BrickWallLook.BrickCorner, 3, 17);
-            var b = BrickWallLook.RoundedBoxMesh(size, BrickWallLook.BrickCorner, 3, 48);
-            try
-            {
-                a.RecalculateBounds();
-                Assert.That(Vector3.Distance(a.bounds.size, size), Is.LessThan(1e-4f), "경계 상자 = 벽돌 크기");
-                var v = a.vertices;
-                var n = a.normals;
-                var inner = size * 0.5f - Vector3.one * BrickWallLook.BrickCorner;
-                int chipped = 0;
-                for (int i = 0; i < v.Length; i++)
-                {
-                    Assert.AreEqual(1f, n[i].magnitude, 1e-3f);
-                    Assert.Greater(Vector3.Dot(n[i], v[i]), 0f, "법선이 바깥");
-                    var c = new Vector3(Mathf.Clamp(v[i].x, -inner.x, inner.x), Mathf.Clamp(v[i].y, -inner.y, inner.y), Mathf.Clamp(v[i].z, -inner.z, inner.z));
-                    if ((v[i] - c).magnitude < BrickWallLook.BrickCorner - 0.008f) chipped++;
-                }
-                Assert.Greater(chipped, 10, "깎인 정점이 있다");
-                var t = a.triangles;
-                for (int i = 0; i < t.Length; i += 3)
-                {
-                    var face = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]);
-                    if (face.sqrMagnitude < 1e-12f) continue;
-                    Assert.Greater(Vector3.Dot(face, n[t[i]] + n[t[i + 1]] + n[t[i + 2]]), 0f, "삼각형 " + i / 3);
-                }
-                Assert.AreNotEqual(a.vertices, b.vertices, "씨앗마다 다른 자리가 깨진다");
-            }
-            finally
-            {
-                Object.DestroyImmediate(a);
-                Object.DestroyImmediate(b);
-            }
-        }
-
-        [Test]
-        public void 파편은_깎인_다면체_몇_종에_크기_세_단계()
-        {
-            var meshes = new List<Mesh>();
-            try
-            {
-                for (int k = 0; k < BrickWallLook.ChunkVariants; k++)
-                {
-                    var m = BrickWallLook.ChunkMesh(k);
-                    meshes.Add(m);
-                    var v = m.vertices;
-                    var n = m.normals;
-                    var t = m.triangles;
-                    Assert.Greater(t.Length / 3, 40);
-                    foreach (var p in v) Assert.LessOrEqual(p.magnitude, 1.0001f, "반지름 1 안");
-                    int flatCut = 0;
-                    for (int i = 0; i < t.Length; i += 3)
-                    {
-                        //  면마다 꺾어 칠한다: 세 정점 법선이 같고 면 방향과 맞다.
-                        Assert.AreEqual(n[t[i]], n[t[i + 1]]);
-                        Assert.AreEqual(n[t[i]], n[t[i + 2]]);
-                        var face = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]);
-                        Assert.Greater(Vector3.Dot(face, n[t[i]]), 0f);
-                        if (Mathf.Max(v[t[i]].magnitude, Mathf.Max(v[t[i + 1]].magnitude, v[t[i + 2]].magnitude)) < 0.8f) flatCut++;
-                    }
-                    Assert.Greater(flatCut, 0, "잘려 나간 평평한 면이 있다");
-                }
-                Assert.AreNotEqual(meshes[0].vertices, meshes[1].vertices, "종류마다 모양이 다르다");
-
-                Assert.Less(BrickWallFx.ChunkTiers[0], BrickWallFx.ChunkTiers[1]);
-                Assert.Less(BrickWallFx.ChunkTiers[1], BrickWallFx.ChunkTiers[2]);
-                var tiers = new HashSet<int>();
-                for (int i = 0; i < 7; i++) tiers.Add(BrickWallFx.ChunkTier(i, 7));
-                Assert.AreEqual(3, tiers.Count, "내 탑(7개)은 세 단계가 다 나온다");
-                Assert.AreEqual(2, BrickWallFx.ChunkTier(0, 4), "큰 덩어리 하나");
-
-                var shard = BrickWallLook.ShardMesh(0);
-                meshes.Add(shard);
-                shard.RecalculateBounds();
-                Assert.AreEqual(1f, shard.bounds.size.z, 1e-4f, "두께 1(크기로 얇게)");
-                Assert.LessOrEqual(shard.bounds.extents.x, 0.5f);
-            }
-            finally
-            {
-                foreach (var m in meshes) Object.DestroyImmediate(m);
-            }
+            Assert.Less(BrickWallFx.ChunkTiers[0], BrickWallFx.ChunkTiers[1]);
+            Assert.Less(BrickWallFx.ChunkTiers[1], BrickWallFx.ChunkTiers[2]);
+            var tiers = new HashSet<int>();
+            for (int i = 0; i < 7; i++) tiers.Add(BrickWallFx.ChunkTier(i, 7));
+            Assert.AreEqual(3, tiers.Count, "내 탑(7개)은 세 단계가 다 나온다");
+            Assert.AreEqual(2, BrickWallFx.ChunkTier(0, 4), "큰 덩어리 하나");
         }
 
         [Test]
@@ -221,12 +85,20 @@ namespace LOP.Tests
                 fx.Break(Vector3.zero, Quaternion.identity, 0, false, Color.red, true);
                 var chunkMeshes = new HashSet<string>();
                 var sizes = new List<float>();
+                var fbxChunks = new HashSet<Mesh>();
+                for (int k = 0; k < BrickWallModels.ChunkVariants; k++) fbxChunks.Add(BrickWallModels.Chunk(k));
+                var fbxShards = new HashSet<Mesh>();
+                for (int k = 0; k < BrickWallModels.ShardVariants; k++) fbxShards.Add(BrickWallModels.Shard(k));
+                Assert.AreEqual(7, fx.LiveOf(BrickWallFx.Kind.Chunk), "내 탑은 덩이 7");
+                Assert.AreEqual(3, fx.LiveOf(BrickWallFx.Kind.Plate), "내 탑은 판 조각 3");
                 Material stone = null;
                 foreach (var p in fx.Pieces(BrickWallFx.Kind.Chunk))
                 {
+                    Assert.IsTrue(fbxChunks.Contains(p.F.sharedMesh), "덩이 메시는 FBX 덩이 중 하나");
                     chunkMeshes.Add(p.F.sharedMesh.name);
                     sizes.Add(p.BaseScale.x);
                     stone = p.R.sharedMaterial;
+                    Assert.AreSame(BrickWallModels.Prop, stone, "돌 덩이는 팔레트 재질");
                     Assert.AreEqual(ShadowCastingMode.On, p.R.shadowCastingMode, "덩어리는 그림자를 드리운다");
                 }
                 Assert.Greater(chunkMeshes.Count, 1, "덩어리 모양이 섞인다");
@@ -235,15 +107,74 @@ namespace LOP.Tests
                 Assert.Greater(fx.LiveOf(BrickWallFx.Kind.Plate), 0);
                 foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate))
                 {
-                    StringAssert.StartsWith("BrickWall_Shard", p.F.sharedMesh.name, "얼굴판 조각은 들쭉날쭉한 판");
-                    Assert.AreNotSame(stone, p.R.sharedMaterial, "돌과 다른 재질");
+                    Assert.IsTrue(fbxShards.Contains(p.F.sharedMesh), "판 조각 메시는 FBX 조각 중 하나");
+                    Assert.AreEqual(p.F.sharedMesh.subMeshCount, p.R.sharedMaterials.Length, "서브메시마다 재질");
+                    foreach (var m in p.R.sharedMaterials) Assert.AreSame(BrickWallModels.Prop, m, "앞 판색·옆 돌색은 팔레트가 낸다");
                 }
+                foreach (var p in fx.Pieces(BrickWallFx.Kind.Chunk))
+                    Assert.AreEqual(p.F.sharedMesh.subMeshCount, p.R.sharedMaterials.Length, "덩이도 서브메시마다 재질");
             }
             finally
             {
                 fx.Dispose();
                 Object.DestroyImmediate(parent);
             }
+        }
+
+        [Test]
+        public void 상자_덩이와_판_조각은_상자_색_재질이다()
+        {
+            var parent = new GameObject("FxTest");
+            var fx = new BrickWallFx(parent.transform);
+            try
+            {
+                fx.Break(Vector3.zero, Quaternion.identity, 0, true, Color.red, true);
+                foreach (var p in fx.Pieces(BrickWallFx.Kind.Chunk))
+                    foreach (var m in p.R.sharedMaterials) Assert.AreNotSame(BrickWallModels.Prop, m, "상자 덩이는 상자 색");
+                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate))
+                    foreach (var m in p.R.sharedMaterials) Assert.AreNotSame(BrickWallModels.Prop, m, "상자 판 조각도 상자 색");
+            }
+            finally
+            {
+                fx.Dispose();
+                Object.DestroyImmediate(parent);
+            }
+        }
+
+        [Test]
+        public void Fx와_AliveFx를_만들고_지워도_공유_메시와_재질은_살아_있고_얼룩_굽기는_없다()
+        {
+            int speckles = CountTextures("BrickWall_Speckle") + CountTextures("BrickWall_StoneBumped") + CountTextures("BrickWall_StoneNormal");
+            var chunk = BrickWallModels.Chunk(0);
+            var shard = BrickWallModels.Shard(0);
+            var prop = BrickWallModels.Prop;
+            var parent = new GameObject("FxTest");
+            var fx = new BrickWallFx(parent.transform);
+            var alive = new BrickWallAliveFx(StateWith(2, 0));
+            alive.Start();
+            try
+            {
+                fx.Break(Vector3.zero, Quaternion.identity, 0, false, Color.red, true);
+                Assert.AreEqual(speckles, CountTextures("BrickWall_Speckle") + CountTextures("BrickWall_StoneBumped") + CountTextures("BrickWall_StoneNormal"),
+                    "돌 얼룩·노멀맵을 굽지 않는다");
+            }
+            finally
+            {
+                alive.Dispose();
+                fx.Dispose();
+                Object.DestroyImmediate(parent);
+            }
+            Assert.IsTrue(chunk != null && shard != null && prop != null, "Dispose가 공유 자산을 지우지 않았다");
+            Assert.AreSame(chunk, BrickWallModels.Chunk(0));
+            Assert.IsNotNull(chunk.vertices);
+            Assert.AreSame(prop, BrickWallModels.Prop);
+        }
+
+        private static int CountTextures(string name)
+        {
+            int n = 0;
+            foreach (var t in Resources.FindObjectsOfTypeAll<Texture2D>()) if (t.name == name) n++;
+            return n;
         }
 
         // ---------------------------------------------------------------- 관중·무대 조명
@@ -361,9 +292,16 @@ namespace LOP.Tests
                 Assert.AreEqual(1, StageVolumes());
                 var volume = lighting.Volume;
                 Assert.IsTrue(volume.isGlobal);
-                Assert.IsTrue(volume.sharedProfile.TryGet<Bloom>(out var bloom));
-                Assert.AreEqual(BrickWallStageLighting.BloomThresholdFor(BrickWallStageLighting.IsHdr(cam)), bloom.threshold.value, 1e-5f, "HDR 여부에 맞는 문턱");
-                Assert.LessOrEqual(bloom.intensity.value, 0.5f, "블룸은 약하게");
+                if (BrickWallStageLighting.IsHdr(cam))
+                {
+                    Assert.IsTrue(volume.sharedProfile.TryGet<Bloom>(out var bloom));
+                    Assert.AreEqual(BrickWallStageLighting.BloomThresholdHdr, bloom.threshold.value, 1e-5f, "HDR 문턱");
+                    Assert.LessOrEqual(bloom.intensity.value, 0.5f, "블룸은 약하게");
+                }
+                else
+                {
+                    Assert.IsFalse(volume.sharedProfile.TryGet<Bloom>(out _), "LDR이면 블룸 없음");
+                }
                 Assert.IsTrue(volume.sharedProfile.TryGet<Vignette>(out var vignette));
                 Assert.LessOrEqual(vignette.intensity.value, 0.25f, "비네팅은 약하게");
 
@@ -393,8 +331,8 @@ namespace LOP.Tests
             {
                 lighting.Apply(cam, sun, false);
                 var data = cam.GetUniversalAdditionalCameraData();
-                Assert.AreEqual(LightShadows.None, sun.shadows, "그림자 없음");
-                Assert.IsFalse(data.renderShadows);
+                Assert.AreEqual(LightShadows.Soft, sun.shadows, "맵 그림자는 건드리지 않는다");
+                Assert.IsTrue(data.renderShadows, "카메라 그림자도 그대로");
                 Assert.IsFalse(data.renderPostProcessing, "후처리를 켜지 않는다");
                 Assert.IsNull(lighting.Volume);
                 Assert.AreEqual(0, StageVolumes(), "볼륨 없음");
@@ -403,6 +341,91 @@ namespace LOP.Tests
                 lighting.Dispose();
                 Assert.AreEqual(LightShadows.Soft, sun.shadows, "원래 그림자로");
                 Assert.IsTrue(data.renderShadows);
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void 켠_채면_그림자_끔인_카메라도_그림자를_켜고_해제하면_원래대로()
+        {
+            var (go, cam, sun) = Rig(LightShadows.Soft, 1f, false);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                var data = cam.GetUniversalAdditionalCameraData();
+                data.renderShadows = false;
+                lighting.Apply(cam, sun, true);
+                Assert.IsTrue(data.renderShadows, "연출 켬이면 카메라 그림자도 켠다");
+                lighting.Dispose();
+                Assert.IsFalse(data.renderShadows, "해제하면 원래 값(끔)");
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void 끈_채로_켜도_그림자_없는_맵은_없는_채_카메라_그림자_끔도_그대로이고_해제_뒤도_같다()
+        {
+            var (go, cam, sun) = Rig(LightShadows.None, 0.6f, false);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                var data = cam.GetUniversalAdditionalCameraData();
+                data.renderShadows = false;
+                lighting.Apply(cam, sun, false);
+                Assert.AreEqual(LightShadows.None, sun.shadows);
+                Assert.AreEqual(0.6f, sun.shadowStrength, 1e-5f, "진하기도 그대로");
+                Assert.IsFalse(data.renderShadows);
+                lighting.Dispose();
+                Assert.AreEqual(LightShadows.None, sun.shadows);
+                Assert.IsFalse(data.renderShadows);
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void HDR_볼륨은_블룸_문턱_1_25와_비네팅을_갖는다()
+        {
+            var profile = BrickWallStageLighting.BuildProfile(true);
+            try
+            {
+                Assert.IsTrue(profile.TryGet<Bloom>(out var bloom), "HDR: 블룸 있음");
+                Assert.AreEqual(1.25f, bloom.threshold.value, 1e-5f);
+                Assert.IsTrue(profile.TryGet<Vignette>(out _));
+                var ldr = BrickWallStageLighting.BuildProfile(false);
+                Assert.IsFalse(ldr.TryGet<Bloom>(out _), "LDR: 블룸 없음");
+                Assert.IsTrue(ldr.TryGet<Vignette>(out _));
+                Object.DestroyImmediate(ldr);
+            }
+            finally
+            {
+                Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void LDR_카메라는_볼륨에_블룸이_없고_비네팅만_있다()
+        {
+            var (go, cam, sun) = Rig(LightShadows.Soft, 1f, false);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                cam.allowHDR = false;
+                lighting.Apply(cam, sun, true);
+                Assert.IsNotNull(lighting.Volume);
+                Assert.IsFalse(lighting.Volume.sharedProfile.TryGet<Bloom>(out _), "LDR: 블룸 없음");
+                Assert.IsTrue(lighting.Volume.sharedProfile.TryGet<Vignette>(out _), "비네팅은 있다");
             }
             finally
             {

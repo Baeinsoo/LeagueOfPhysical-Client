@@ -189,6 +189,176 @@ namespace LOP.Tests
             Assert.AreEqual(0, t.ZapOf("me"), "되감기지 않았으면 그대로");
         }
 
+        /// <summary>번개 다섯(Zap 5) 뒤 틱 200에 예측 틀림 — 기절 끝 230.</summary>
+        private static BrickGradeTracker FiveBoltsThenMiss(out float heatBefore)
+        {
+            var t = new BrickGradeTracker();
+            for (int i = 0; i < 5; i++) t.OnSwing("me", true, true, false, 0, i, 110 + i * 10, -1, 100);
+            Assert.AreEqual(5, t.ZapOf("me"));
+            heatBefore = t.HeatOf("me");
+            t.OnSwing("me", false, false, false, 0, 5, 200, 230, 100);
+            Assert.AreEqual(0, t.ZapOf("me"));
+            Assert.AreEqual(heatBefore * 0.3f, t.HeatOf("me"), 1e-5f);
+            return t;
+        }
+
+        [Test]
+        public void 서버가_받지_않은_예측_틀림은_번개_연속과_열기와_바닥_틱이_돌아온다()
+        {
+            var t = FiveBoltsThenMiss(out float heat);
+            t.RewindMiss("me", 199, 0);
+            Assert.AreEqual(0, t.ZapOf("me"), "서버가 아직 그 틱을 안 봤으면 기다린다");
+            t.RewindMiss("me", 205, 0);   //  서버는 205까지 봤는데 기절이 없다 — 틀림을 받지 않았다
+            Assert.AreEqual(5, t.ZapOf("me"), "번개 연속 되돌림");
+            Assert.AreEqual(heat, t.HeatOf("me"), 1e-5f, "열기 되돌림");
+            Assert.AreEqual(150, t.Of("me").ReadyTick, "바닥 틱은 마지막으로 깬 150");
+            //  150에서 0.2초 뒤 → 번개(기절 끝 230 기준이면 좋음).
+            Assert.AreEqual(BrickWallHitGrade.Bolt, t.OnSwing("me", true, true, false, 0, 5, 160, -1, 100));
+            Assert.AreEqual(6, t.ZapOf("me"));
+        }
+
+        [Test]
+        public void 거절된_틀림_뒤에_맞힘이_쌓였어도_번개_연속은_틀림_전_값_위에_이어진다()
+        {
+            var t = FiveBoltsThenMiss(out float heat);
+            Assert.AreEqual(BrickWallHitGrade.Bolt, t.OnSwing("me", true, true, false, 0, 5, 240, -1, 100));
+            Assert.AreEqual(1, t.ZapOf("me"), "틀림 뒤 맞힘 하나");
+            t.RewindMiss("me", 245, 0);   //  서버는 틀림을 받지 않았다
+            Assert.AreEqual(6, t.ZapOf("me"), "틀림 전 5 위에 맞힘 1");
+            Assert.Greater(t.HeatOf("me"), heat * 0.3f + 0.01f, "열기도 틀림 손실이 돌아왔다");
+            t.Rewind("me", 5);   //  그 맞힘도 되감기면 틀림 전 값으로
+            Assert.AreEqual(5, t.ZapOf("me"));
+            Assert.AreEqual(heat, t.HeatOf("me"), 1e-4f);
+        }
+
+        [Test]
+        public void 틀림이_둘이면_앞_틀림은_거절_뒤_틀림은_수락으로_따로_가린다()
+        {
+            var t = FiveBoltsThenMiss(out float heat);
+            t.OnSwing("me", false, false, false, 0, 5, 240, 270, 100);   //  둘째 틀림
+            Assert.AreEqual(2, t.Of("me").History.FindAll(u => u.Miss).Count);
+            int before = t.Of("me").History.Count - 2;
+            t.RewindMiss("me", 250, 270);   //  서버 기절 끝은 둘째 것 — 첫째는 받지 않았다
+            Assert.AreEqual(0, t.ZapOf("me"), "둘째 틀림은 받았다");
+            Assert.AreEqual(heat * 0.3f, t.HeatOf("me"), 1e-4f, "첫째가 없었던 것처럼 둘째 틀림 하나만큼");
+            Assert.AreEqual(270, t.Of("me").ReadyTick);
+            Assert.AreEqual(0, t.Of("me").History.FindAll(u => u.Miss).Count, "둘 다 가려졌다");
+            Assert.AreEqual(before, t.Of("me").History.Count, "맞힘 기록은 그대로");
+        }
+
+        [Test]
+        public void 앞_틀림만_가려졌으면_뒤_틀림은_기다린다()
+        {
+            var t = FiveBoltsThenMiss(out _);
+            t.OnSwing("me", false, false, false, 0, 5, 240, 270, 100);
+            t.RewindMiss("me", 205, 230);   //  첫째만 지나갔고 받았다
+            var misses = t.Of("me").History.FindAll(u => u.Miss);
+            Assert.AreEqual(1, misses.Count, "둘째는 아직 모른다");
+            Assert.AreEqual(270, misses[0].StunUntilTick);
+        }
+
+        [Test]
+        public void 서버가_받은_예측_틀림은_그대로_두고_기록만_지운다()
+        {
+            var t = FiveBoltsThenMiss(out float heat);
+            t.RewindMiss("me", 205, 230);
+            Assert.AreEqual(0, t.ZapOf("me"));
+            Assert.AreEqual(heat * 0.3f, t.HeatOf("me"), 1e-5f);
+            Assert.AreEqual(230, t.Of("me").ReadyTick);
+            t.RewindMiss("me", 300, 0);
+            Assert.AreEqual(0, t.ZapOf("me"), "기록이 지워져 나중 값에 되돌리지 않는다");
+        }
+
+        [Test]
+        public void 탑_그림은_서버가_받지_않은_내_예측_틀림을_되돌린다()
+        {
+            var state = StateWith(2, 0);
+            var view = new BrickWallTowersView(state);
+            try
+            {
+                view.Start();
+                view.Refresh(0f, 0f);
+                var me = state.Me;
+                for (int i = 0; i < 3; i++)
+                {
+                    BrickMatch.ApplySwipe(me, me.Current.Answer, 10 + i * 10);
+                    view.Refresh(0.02f * (i + 1), 0f);
+                }
+                Assert.AreEqual(3, view.Grades.ZapOf("me"));
+                BrickMatch.ApplySwipe(me, (me.Current.Answer + 1) % 4, 40);
+                view.Refresh(0.1f, 0f);
+                Assert.AreEqual(0, view.Grades.ZapOf("me"), "예측 틀림");
+                view.Refresh(0.12f, 0f);
+                Assert.AreEqual(0, view.Grades.ZapOf("me"), "서버가 아직 40을 안 봤다");
+                var server = state.Match.Get("me");
+                server.InputTick = 40;   //  서버는 봤는데 기절이 없다(늦게 닿아 버렸다)
+                view.Refresh(0.14f, 0f);
+                Assert.AreEqual(3, view.Grades.ZapOf("me"));
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
+        [Test]
+        public void 남_탑이_스냅_하나에_많이_줄어도_깨짐_사건은_셋까지_판정_기록은_전부()
+        {
+            var state = StateWith(2, 0);
+            var view = new BrickWallTowersView(state);
+            var events = new List<BrickWallFxEvent>();
+            view.Fx += e => events.Add(e);
+            try
+            {
+                view.Start();
+                view.Refresh(0f, 0f);
+                var o = state.Match.Get("p1");
+                for (int i = 0; i < 6; i++) BrickMatch.ApplySwipe(o, o.Current.Answer, 10 + i * 10);
+                view.Refresh(0.02f, 0f);
+                Assert.AreEqual(BrickWallTowersView.BreakFxMax, events.FindAll(e => e.Kind == BrickWallFxKind.Break && e.EntityId == "p1").Count, "깨짐 사건 상한");
+                Assert.AreEqual(6, view.Grades.Of("p1").History.Count, "판정 집계는 전부");
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
+        [Test]
+        public void 남_탑이_스냅_하나에_두_칸_줄면_깨짐과_판정이_두_번()
+        {
+            var state = StateWith(2, 0);
+            var view = new BrickWallTowersView(state);
+            var events = new List<BrickWallFxEvent>();
+            view.Fx += e => events.Add(e);
+            try
+            {
+                view.Start();
+                view.Refresh(0f, 0f);
+                var o = state.Match.Get("p1");
+                int ink2 = o.Queue[o.Idx + 1].Ink;
+                BrickMatch.ApplySwipe(o, o.Current.Answer, 10);
+                BrickMatch.ApplySwipe(o, o.Current.Answer, 20);
+                view.Refresh(0.02f, 0f);
+                var breaks = events.FindAll(e => e.Kind == BrickWallFxKind.Break && e.EntityId == "p1");
+                Assert.AreEqual(2, breaks.Count, "깨짐 두 번");
+                Assert.AreEqual(1, events.FindAll(e => e.Kind == BrickWallFxKind.Hit && e.EntityId == "p1").Count, "치는 소리는 한 번");
+                Assert.LessOrEqual(breaks[1].Grade, BrickWallHitGrade.Good, "둘째는 좋음 이하");
+                Assert.AreEqual(BrickWallHitGrade.Good, breaks[1].Grade);
+                Assert.AreEqual(TriGrabPalette.Ink(ink2), breaks[1].Ink, "둘째 잉크는 큐의 다음 벽돌");
+                Assert.AreEqual(2, view.Grades.Of("p1").History.Count, "판정 집계 두 번");
+
+                events.Clear();
+                BrickMatch.ApplySwipe(o, o.Current.Answer, 30);
+                view.Refresh(0.04f, 0f);
+                Assert.AreEqual(1, events.FindAll(e => e.Kind == BrickWallFxKind.Break && e.EntityId == "p1").Count, "양성 대조: 한 칸이면 한 번");
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
         [Test]
         public void 탑_그림은_예측_순번이_되돌아가면_판정_기록을_되돌린다()
         {

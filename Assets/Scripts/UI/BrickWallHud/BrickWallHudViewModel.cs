@@ -329,7 +329,7 @@ namespace LOP.UI
             this.now = now;
             Over = match.Phase == BrickPhase.Over;
             float tension = alive != null && live ? alive.Tension : 0f;
-            VignetteAlpha = alive != null && live ? BrickWallAlive.VignetteAlpha(tension, alive.SinceBeat(now)) : 0f;
+            VignetteAlpha = ShownVignette(BrickWallStageLighting.HighFx, alive != null && live ? BrickWallAlive.VignetteAlpha(tension, alive.SinceBeat(now)) : 0f);
             RefreshIntro(local);
             RefreshHudValues(match, me, live, local, now);
 
@@ -454,7 +454,8 @@ namespace LOP.UI
             lastTickAt = now;
             BuildRanks(match, live, dt);
             IsFirst = rankRows.Count > 0 && rankRows[0].Mine;
-            RankText = MyRank > 0 ? MyRank + "등" : "";
+            RankText = RankLabel(MyRank);
+            if (state.Me != null) saidLastThree = BrickWallAlive.ResetLastThree(saidLastThree, state.Me.Remaining);
 
             //  추월: 판 시작 1초 뒤부터, 내 등수가 실제로 바뀐 순간만(순위표와 같은 순서).
             long open = state.OpenTick;
@@ -471,7 +472,53 @@ namespace LOP.UI
             RankFlash = OvertakeAge >= 0f && OvertakeAge < BrickWallAlive.RankFlashSeconds ? 1f - OvertakeAge / BrickWallAlive.RankFlashSeconds : 0f;
         }
 
+        /// <summary>연출 효과를 끄면 막판 가장자리 어둠도 안 그린다(설정 설명과 같게).</summary>
+        public static float ShownVignette(bool highFx, float alpha) => highFx ? alpha : 0f;
+
         public int MyRank { get; private set; }
+
+        //  List.Sort(Comparison)는 호출마다 어댑터를 새로 만든다 — 비교기 객체를 하나 두고 재사용한다.
+        private sealed class RankComparer : IComparer<BrickPlayer>
+        {
+            public int Compare(BrickPlayer a, BrickPlayer b) => CompareRank(a, b);
+        }
+
+        private sealed class SeatComparer : IComparer<BrickPlayer>
+        {
+            public int Compare(BrickPlayer a, BrickPlayer b) => a.Seat.CompareTo(b.Seat);
+        }
+
+        private static readonly RankComparer RankCmp = new RankComparer();
+        private static readonly SeatComparer SeatCmp = new SeatComparer();
+        private static readonly string[] RankLabels = BuildRankLabels();
+        private readonly List<BrickPlayer> serverRankScratch = new List<BrickPlayer>();
+
+        private static string[] BuildRankLabels()
+        {
+            var a = new string[17];
+            a[0] = "";
+            for (int i = 1; i < a.Length; i++) a[i] = i + "등";
+            return a;
+        }
+
+        /// <summary>순위 글. 같은 등수면 같은 문자열을 돌려줘 매 프레임 새로 만들지 않는다.</summary>
+        public static string RankLabel(int rank)
+            => rank <= 0 ? "" : rank < RankLabels.Length ? RankLabels[rank] : rank + "등";
+
+        /// <summary>
+        /// 서버가 확정한 선수만으로 센 내 등수(없으면 0). 순위 글·순위표·추월 알림이 모두 이 등수를 본다 —
+        /// 예측 등수로 알리면 서버가 내 쓸기를 거절해 되감길 때 "추월!"과 "추월당함"이 한 쌍으로 뜨고, 표시와 알림이 어긋난다.
+        /// </summary>
+        public static int ServerRank(BrickMatch match, string myEntityId, List<BrickPlayer> scratch)
+        {
+            if (match == null) return 0;
+            scratch.Clear();
+            scratch.AddRange(match.Players);
+            scratch.Sort(RankCmp);
+            for (int i = 0; i < scratch.Count; i++)
+                if (scratch[i].EntityId == myEntityId) return i + 1;
+            return 0;
+        }
 
         private void SetCountdown(CountdownFrame frame, bool live)
         {
@@ -517,14 +564,20 @@ namespace LOP.UI
         {
             rankRows.Clear();
             MyRank = 0;
-            BrickWallViewPlayers.Collect(state, rankPlayers);
-            rankPlayers.Sort(CompareRank);
+            //  순서·등수는 서버 확정 값으로, 줄에 쓰는 남은 수·진행은 내 예측 값으로(표시는 부드럽게, 등수는 알림과 같게).
+            rankPlayers.Clear();
+            if (match != null) rankPlayers.AddRange(match.Players);
+            rankPlayers.Sort(RankCmp);
             long tick = TriGrabRenderTicksSafe();
             for (int i = 0; i < rankPlayers.Count; i++)
             {
                 var p = rankPlayers[i];
                 bool mine = p.EntityId == state.MyEntityId;
-                if (mine) MyRank = i + 1;
+                if (mine)
+                {
+                    MyRank = i + 1;
+                    if (state.Me != null) p = state.Me;
+                }
                 rankRows.Add(new RankRow(p.EntityId, NameOf(p.EntityId), p.Seat, i + 1, p.Remaining,
                     Progress(p.Idx, p.Queue.Count), p.Done, p.StunUntilTick > tick && !p.Done, mine, rankSlide.Step(p.EntityId, i, dt)));
             }
@@ -682,7 +735,7 @@ namespace LOP.UI
             introChips.Clear();
             if (!IntroActive) return;
             BrickWallViewPlayers.Collect(state, players);
-            players.Sort((a, b) => a.Seat.CompareTo(b.Seat));
+            players.Sort(SeatCmp);
             foreach (var p in players)
             {
                 bool mine = p.EntityId == state.MyEntityId;

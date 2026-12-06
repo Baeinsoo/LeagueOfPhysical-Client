@@ -179,6 +179,94 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 추월_알림은_서버가_확정한_등수로만_센다_예측이_거절돼도_쌍이_안_뜬다()
+        {
+            var state = StateWith(3, 0);
+            var scratch = new List<BrickPlayer>();
+            var t = new BrickOvertakeTracker();
+            // 서버: 내(0번)가 3명 중 자리 순서로 앞서 있고, 다른 둘이 나보다 적게 남음 → 내 서버 등수 3
+            state.Match.Players[1].Idx = 3;
+            state.Match.Players[2].Idx = 2;
+            Assert.AreEqual(3, UI.BrickWallHudViewModel.ServerRank(state.Match, "me", scratch));
+            Assert.AreEqual(0, t.Update(3, true, 5.0, false));
+            // 예측 쓸기로 내가 앞섰다(예측 Me만 바뀜) — 서버 등수는 그대로라 알림 0번
+            state.Me.Idx = 9;
+            var predicted = new List<BrickPlayer>();
+            BrickWallViewPlayers.Collect(state, predicted);
+            predicted.Sort(UI.BrickWallHudViewModel.CompareRank);
+            Assert.AreEqual("me", predicted[0].EntityId, "예측 순위표에선 내가 1등");
+            Assert.AreEqual(3, UI.BrickWallHudViewModel.ServerRank(state.Match, "me", scratch));
+            Assert.AreEqual(0, t.Update(UI.BrickWallHudViewModel.ServerRank(state.Match, "me", scratch), true, 5.1, false), "예측만으로는 추월! 없음");
+            // 서버가 확정 → "추월!" 한 번
+            state.Match.Players[0].Idx = 9;
+            Assert.AreEqual(1, UI.BrickWallHudViewModel.ServerRank(state.Match, "me", scratch));
+            Assert.AreEqual(1, t.Update(1, true, 5.2, false), "서버 확정 추월");
+            Assert.AreEqual(0, UI.BrickWallHudViewModel.ServerRank(null, "me", scratch));
+        }
+
+        [Test]
+        public void 순위_글과_순위표와_알림은_같은_서버_등수를_본다()
+        {
+            var state = StateWith(3, 0);
+            var sound = new Sound();
+            var vm = new UI.BrickWallHudViewModel(state, null, null, null, null, null, null, null, sound);
+            try
+            {
+                // 서버: 나는 3등(다른 둘이 더 나아감). 예측만 내가 1등.
+                state.Match.Players[1].Idx = 3;
+                state.Match.Players[2].Idx = 2;
+                state.Me.Idx = 9;
+                vm.Tick(1f);
+                Assert.AreEqual(3, vm.MyRank, "예측이 앞서도 등수는 서버 기준");
+                Assert.AreEqual("3등", vm.RankText);
+                Assert.AreEqual("me", vm.Ranks[2].EntityId, "순위표 맨 아래 줄이 나");
+                Assert.IsTrue(vm.Ranks[2].Mine);
+                Assert.AreEqual(0, sound.Up + sound.Down, "알림 없음");
+                state.Match.Players[0].Idx = 9;
+                vm.Tick(2f);
+                Assert.AreEqual(1, vm.MyRank, "서버가 확정하면 1등");
+                Assert.AreEqual("1등", vm.RankText);
+                Assert.IsTrue(vm.Ranks[0].Mine);
+            }
+            finally
+            {
+                vm.Dispose();
+            }
+        }
+
+        [Test]
+        public void 연출을_끄면_막판_가장자리_어둠도_그리지_않는다()
+        {
+            float a = BrickWallAlive.VignetteAlpha(1f, 0f);
+            Assert.Greater(a, 0f, "양성: 긴장이 있으면 어둠이 있다");
+            Assert.AreEqual(a, UI.BrickWallHudViewModel.ShownVignette(true, a));
+            Assert.AreEqual(0f, UI.BrickWallHudViewModel.ShownVignette(false, a));
+        }
+
+        [Test]
+        public void 마지막_3개는_되감겨_다시_4개_이상이_되면_다시_말한다()
+        {
+            bool said = false;
+            Assert.IsTrue(BrickWallAlive.ShouldSayLastThree(said, 3, true));
+            said = true;
+            said = BrickWallAlive.ResetLastThree(said, 3);
+            Assert.IsTrue(said, "3에 머물면 그대로");
+            said = BrickWallAlive.ResetLastThree(said, 2);
+            Assert.IsTrue(said);
+            said = BrickWallAlive.ResetLastThree(said, 4);
+            Assert.IsFalse(said, "되감겨 4개");
+            Assert.IsTrue(BrickWallAlive.ShouldSayLastThree(said, 3, true), "다시 3 → 두 번째도 알린다");
+        }
+
+        [Test]
+        public void 순위_글은_같은_등수에서_같은_문자열_인스턴스다()
+        {
+            Assert.AreEqual("2등", UI.BrickWallHudViewModel.RankLabel(2));
+            Assert.AreSame(UI.BrickWallHudViewModel.RankLabel(2), UI.BrickWallHudViewModel.RankLabel(2));
+            Assert.AreEqual("", UI.BrickWallHudViewModel.RankLabel(0));
+        }
+
+        [Test]
         public void 순위는_완주자_완주_틱_먼저_그다음_남은_수_같으면_자리()
         {
             var state = StateWith(4, 0);

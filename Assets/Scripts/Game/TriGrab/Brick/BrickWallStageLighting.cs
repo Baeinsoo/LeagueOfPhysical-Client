@@ -11,7 +11,7 @@ namespace LOP
     /// 맵 24 스코프에만 등록되고, 스코프가 사라지면(<see cref="Dispose"/>) 바꾼 값을 모두 처음대로 돌린다 — 맵 23·다른 모드·공용 프로파일은 건드리지 않는다.
     /// 블룸은 문턱을 1보다 높게 두어(HDR일 때) 보통 그림(얼굴판 글자 포함)은 번지지 않고, 1을 넘게 밝은 번개(더하기 섞기)·달아오른 망치·무대 조명 렌즈만 은은히 번진다.
     /// 카메라 후처리가 꺼져 있었으면 볼륨 마스크를 이 판 볼륨 층만으로 바꿔 다른 볼륨은 끼어들지 않는다.
-    /// 폰에서 무거우면 <see cref="HighFxKey"/>(기본 켜짐)를 끄면 그림자·블룸·비네팅이 모두 꺼진다.
+    /// 폰에서 무거우면 <see cref="HighFxKey"/>(기본 켜짐)를 끄면 이 판이 더하는 그림자 켜기·블룸·비네팅이 꺼진다(맵 원래의 그림자 설정은 그대로).
     /// </summary>
     public sealed class BrickWallStageLighting : IStartable, IDisposable
     {
@@ -137,15 +137,10 @@ namespace LOP
             sun = light;
             sunShadows = light.shadows;
             sunStrength = light.shadowStrength;
-            if (Enabled)
-            {
-                if (light.shadows == LightShadows.None) light.shadows = LightShadows.Soft;
-                light.shadowStrength = ShadowStrength;
-            }
-            else
-            {
-                light.shadows = LightShadows.None;
-            }
+            //  연출을 꺼도 맵 원래의 그림자는 그대로 둔다 — 이 판이 더하는 것(그림자 켜기·진하기)만 끈다.
+            if (!Enabled) return;
+            if (light.shadows == LightShadows.None) light.shadows = LightShadows.Soft;
+            light.shadowStrength = ShadowStrength;
         }
 
         private void ApplyCamera(Camera camera)
@@ -157,25 +152,35 @@ namespace LOP
             camPost = camData.renderPostProcessing;
             camShadows = camData.renderShadows;
             camMask = camData.volumeLayerMask;
-            camData.renderShadows = Enabled;
             if (!Enabled) return;
+            camData.renderShadows = true;
             //  후처리가 꺼져 있던 카메라는 이 판 볼륨만 보게 한다. 이미 켜져 있었으면 원래 보던 볼륨에 이 판 볼륨만 더한다.
             camData.volumeLayerMask = camPost ? camMask | (1 << VolumeLayer) : (LayerMask)(1 << VolumeLayer);
             camData.renderPostProcessing = true;
         }
 
-        private void MakeVolume()
+        /// <summary>이 판 볼륨 프로파일을 만든다. HDR이 아니면 블룸 없이 비네팅만(낮은 문턱이 흰 글자까지 번지게 하므로). 시험이 HDR 여부를 직접 넣는다.</summary>
+        internal static VolumeProfile BuildProfile(bool hdr)
         {
-            profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            profile.name = "BrickWallStage";
-            profile.hideFlags = HideFlags.DontSave;
-            var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(BloomThresholdFor(IsHdr(Camera)));
-            bloom.intensity.Override(BloomIntensity);
-            bloom.scatter.Override(BloomScatter);
-            var vignette = profile.Add<Vignette>(true);
+            var p = ScriptableObject.CreateInstance<VolumeProfile>();
+            p.name = "BrickWallStage";
+            p.hideFlags = HideFlags.DontSave;
+            if (hdr)
+            {
+                var bloom = p.Add<Bloom>(true);
+                bloom.threshold.Override(BloomThresholdFor(true));
+                bloom.intensity.Override(BloomIntensity);
+                bloom.scatter.Override(BloomScatter);
+            }
+            var vignette = p.Add<Vignette>(true);
             vignette.intensity.Override(VignetteIntensity);
             vignette.smoothness.Override(VignetteSmoothness);
+            return p;
+        }
+
+        private void MakeVolume()
+        {
+            profile = BuildProfile(IsHdr(Camera));
             volumeGo = new GameObject("BrickWallStageVolume") { layer = VolumeLayer };
             Volume = volumeGo.AddComponent<Volume>();
             Volume.isGlobal = true;

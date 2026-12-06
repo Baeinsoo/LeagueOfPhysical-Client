@@ -17,7 +17,7 @@ namespace LOP
         public const int MaxVisible = 5;
         public const float DropSeconds = 0.11f;
         /// <summary>앞면 판(얇은 상자)의 가운데 z와 두께. 벽돌 몸 앞면에서 살짝 띄운다.</summary>
-        public const float FrontZ = BrickD * 0.5f + 0.002f, FrontThickness = 0.01f;
+        public const float FrontZ = BrickD * 0.5f - 0.014f, FrontThickness = 0.01f;
         /// <summary>앞면 글자 패널의 z. 앞면 판 겉면보다 앞이어야 판에 가려지지 않는다.</summary>
         public const float FaceZ = BrickD * 0.5f + 0.015f;
 
@@ -418,6 +418,9 @@ namespace LOP
         public static bool ShouldSayLastThree(bool said, int remainingAfter, bool live)
             => !said && live && remainingAfter == TenseRemaining;
 
+        /// <summary>판이 되감겨 남은 수가 다시 4개 이상이 되면 "마지막 3개!"를 다시 말할 수 있게 푼다.</summary>
+        public static bool ResetLastThree(bool said, int remaining) => said && remaining <= TenseRemaining;
+
         /// <summary>박수 들썩 높이(m): 박자 뒤 0.15초 동안 줄어든다. 긴장이 0.3 넘을 때만.</summary>
         public static float Clap(float sinceBeat, float tension)
             => tension > 0.3f && sinceBeat >= 0f && sinceBeat < ClapSeconds ? (1f - sinceBeat / ClapSeconds) * ClapLift : 0f;
@@ -713,6 +716,8 @@ namespace LOP
             /// <summary>벽돌이 깨졌다(맨 아래가 한 칸 줄었다). 방해 벽돌 첫 방은 false.</summary>
             public bool Broke;
             public bool BrokenJunk;
+            /// <summary>이번에 깨진 벽돌 수(맞힘일 때). 남 선수는 스냅 하나에 쓸기가 여럿 실려 올 수 있다.</summary>
+            public int Broken;
             public int BrokenInk;
             public int BrokenEmoji;
             /// <summary>쓸기 전 맨 아래 벽돌의 판 배치 번호·순번(빠르기 판정이 "판 바뀐 첫 벽돌"을 가린다).</summary>
@@ -742,7 +747,7 @@ namespace LOP
             if (!had || p.LastTick < 0 || p.LastTick <= prev.Tick) return false;
             swing = new Swing
             {
-                Dir = p.LastDir, Ok = p.LastOk, Broke = p.LastOk && p.Idx > prev.Idx,
+                Dir = p.LastDir, Ok = p.LastOk, Broke = p.LastOk && p.Idx > prev.Idx, Broken = p.LastOk && p.Idx > prev.Idx ? p.Idx - prev.Idx : 0,
                 BrokenJunk = prev.Junk, BrokenInk = prev.Ink, BrokenEmoji = prev.Emoji,
                 CellLayout = prev.Layout, CellIdx = prev.Idx,
             };

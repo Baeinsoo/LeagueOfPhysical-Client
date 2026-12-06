@@ -198,7 +198,8 @@ namespace LOP.Tests
             }
             Assert.That(maxChroma, Is.LessThan(0.4f), "위험 지대 네온이 너무 진하다");
             Assert.That(maxChroma, Is.GreaterThan(0.2f), "물결 색이 다 빠지면 위험 지대로 안 읽힌다");
-            Assert.AreEqual(KnockbackTheme.RainbowTile(0, 0, 0f), KnockbackTheme.FromHsl(0f, 0.9f, 0.70f));
+            // 안전 칸(슬롯 0 = 색상 칸 0의 짝수 칸)은 처음 시안 색 그대로 — 위험 지대 톤 다운이 번지지 않았나.
+            Assert.AreEqual(KnockbackTheme.FromHsl(0.5f / KnockbackFloorView.HueSteps, 0.9f, 0.70f), KnockbackFloorView.SlotColor(arcade, 0));
         }
     }
 }

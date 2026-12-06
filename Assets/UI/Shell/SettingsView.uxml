@@ -31,7 +31,7 @@
             <ui:VisualElement name="settings-fx-row" class="settings-row">
                 <ui:VisualElement class="settings-row__text">
                     <ui:Label text="연출 효과" class="kit-title settings-row__label" />
-                    <ui:Label text="벽 허물기의 그림자·번짐·화면 가장자리 어둡힘 · 끄면 폰이 가벼워져요 · 다음 판부터" class="settings-row__hint" />
+                    <ui:Label text="벽 허물기의 추가 그림자·빛 번짐·화면 가장자리 어둡힘 · 끄면 폰이 가벼워져요 · 다음 판부터" class="settings-row__hint" />
                 </ui:VisualElement>
                 <ui:VisualElement class="kit-toggle">
                     <ui:Button name="settings-fx-on" text="켜기" class="kit-toggle__opt" />

@@ -16,9 +16,9 @@ namespace LOP.Tests
         private const string Uss = "Assets/UI/Shell/SettingsView.uss";
         private const string On = "kit-toggle__opt--on";
 
-        private static readonly string[] Keys = { FlappyDisplayPrefs.ShakeOffKey, FlappyDisplayPrefs.ShowOpponentNamesKey };
-        private readonly bool[] had = new bool[2];
-        private readonly int[] saved = new int[2];
+        private static readonly string[] Keys = { FlappyDisplayPrefs.ShakeOffKey, FlappyDisplayPrefs.ShowOpponentNamesKey, BrickWallStageLighting.HighFxKey };
+        private readonly bool[] had = new bool[3];
+        private readonly int[] saved = new int[3];
         private SettingsView view;
 
         [SetUp]
@@ -63,7 +63,7 @@ namespace LOP.Tests
         {
             string x = File.ReadAllText(Uxml);
             ShellFrameTests.AssertShellFrame(x);
-            foreach (var n in new[] { "settings-shake-row", "settings-shake-on", "settings-shake-off", "settings-names-row", "settings-names-hide", "settings-names-show" })
+            foreach (var n in new[] { "settings-shake-row", "settings-shake-on", "settings-shake-off", "settings-names-row", "settings-names-hide", "settings-names-show", "settings-fx-row", "settings-fx-on", "settings-fx-off" })
             {
                 StringAssert.Contains($"name=\"{n}\"", x);
             }
@@ -103,6 +103,23 @@ namespace LOP.Tests
             Assert.IsTrue(FlappyDisplayPrefs.ShowOpponentNames);
             Assert.IsTrue(root.Q("settings-names-show").ClassListContains(On));
             Assert.IsFalse(root.Q("settings-names-hide").ClassListContains(On));
+        }
+
+        [Test]
+        public void 연출_효과_버튼을_누르면_HighFx가_바뀌고_눌림이_옮겨간다()
+        {
+            var root = Open();
+            Assert.IsTrue(BrickWallStageLighting.HighFx, "기본 켜짐");
+            Assert.IsTrue(root.Q("settings-fx-on").ClassListContains(On));
+
+            view.SetHighFx(false);
+
+            Assert.IsFalse(BrickWallStageLighting.HighFx);
+            Assert.IsTrue(root.Q("settings-fx-off").ClassListContains(On));
+            Assert.IsFalse(root.Q("settings-fx-on").ClassListContains(On));
+
+            view.SetHighFx(true);
+            Assert.IsTrue(BrickWallStageLighting.HighFx);
         }
 
         [Test]

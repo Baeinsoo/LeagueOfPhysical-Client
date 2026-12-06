@@ -292,9 +292,16 @@ namespace LOP.Tests
                 Assert.AreEqual(1, StageVolumes());
                 var volume = lighting.Volume;
                 Assert.IsTrue(volume.isGlobal);
-                Assert.IsTrue(volume.sharedProfile.TryGet<Bloom>(out var bloom));
-                Assert.AreEqual(BrickWallStageLighting.BloomThresholdFor(BrickWallStageLighting.IsHdr(cam)), bloom.threshold.value, 1e-5f, "HDR 여부에 맞는 문턱");
-                Assert.LessOrEqual(bloom.intensity.value, 0.5f, "블룸은 약하게");
+                if (BrickWallStageLighting.IsHdr(cam))
+                {
+                    Assert.IsTrue(volume.sharedProfile.TryGet<Bloom>(out var bloom));
+                    Assert.AreEqual(BrickWallStageLighting.BloomThresholdHdr, bloom.threshold.value, 1e-5f, "HDR 문턱");
+                    Assert.LessOrEqual(bloom.intensity.value, 0.5f, "블룸은 약하게");
+                }
+                else
+                {
+                    Assert.IsFalse(volume.sharedProfile.TryGet<Bloom>(out _), "LDR이면 블룸 없음");
+                }
                 Assert.IsTrue(volume.sharedProfile.TryGet<Vignette>(out var vignette));
                 Assert.LessOrEqual(vignette.intensity.value, 0.25f, "비네팅은 약하게");
 
@@ -324,8 +331,8 @@ namespace LOP.Tests
             {
                 lighting.Apply(cam, sun, false);
                 var data = cam.GetUniversalAdditionalCameraData();
-                Assert.AreEqual(LightShadows.None, sun.shadows, "그림자 없음");
-                Assert.IsFalse(data.renderShadows);
+                Assert.AreEqual(LightShadows.Soft, sun.shadows, "맵 그림자는 건드리지 않는다");
+                Assert.IsTrue(data.renderShadows, "카메라 그림자도 그대로");
                 Assert.IsFalse(data.renderPostProcessing, "후처리를 켜지 않는다");
                 Assert.IsNull(lighting.Volume);
                 Assert.AreEqual(0, StageVolumes(), "볼륨 없음");
@@ -334,6 +341,50 @@ namespace LOP.Tests
                 lighting.Dispose();
                 Assert.AreEqual(LightShadows.Soft, sun.shadows, "원래 그림자로");
                 Assert.IsTrue(data.renderShadows);
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void 끈_채로_켜도_그림자_없는_맵은_없는_채_카메라_그림자_끔도_그대로이고_해제_뒤도_같다()
+        {
+            var (go, cam, sun) = Rig(LightShadows.None, 0.6f, false);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                var data = cam.GetUniversalAdditionalCameraData();
+                data.renderShadows = false;
+                lighting.Apply(cam, sun, false);
+                Assert.AreEqual(LightShadows.None, sun.shadows);
+                Assert.AreEqual(0.6f, sun.shadowStrength, 1e-5f, "진하기도 그대로");
+                Assert.IsFalse(data.renderShadows);
+                lighting.Dispose();
+                Assert.AreEqual(LightShadows.None, sun.shadows);
+                Assert.IsFalse(data.renderShadows);
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void LDR_카메라는_볼륨에_블룸이_없고_비네팅만_있다()
+        {
+            var (go, cam, sun) = Rig(LightShadows.Soft, 1f, false);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                cam.allowHDR = false;
+                lighting.Apply(cam, sun, true);
+                Assert.IsNotNull(lighting.Volume);
+                Assert.IsFalse(lighting.Volume.sharedProfile.TryGet<Bloom>(out _), "LDR: 블룸 없음");
+                Assert.IsTrue(lighting.Volume.sharedProfile.TryGet<Vignette>(out _), "비네팅은 있다");
             }
             finally
             {

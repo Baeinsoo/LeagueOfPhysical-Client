@@ -46,6 +46,29 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 아이템_맵은_원판_32에_원을_배율만큼_키운다()
+        {
+            var items = ConfigOf(15);
+            var plain = ConfigOf(21);
+            Assert.IsTrue(items.ItemsEnabled);
+            Assert.IsTrue(ConfigOf(16, 12).ItemsEnabled);
+            Assert.AreEqual(32f, items.ArenaRadius);
+            Assert.AreEqual(21f, items.SpawnRadius);
+            Assert.AreEqual(13f, items.Pillars.RingRadius);
+            Assert.AreEqual(1.39f, items.ZoneRadiusScale, 1e-5f);
+            Assert.AreEqual(plain.ZoneStages[0].endRadius * 1.39f, items.ZoneStages[0].endRadius, 1e-3f);
+        }
+
+        [Test]
+        public void 금_맵은_아이템이_없고_원도_그대로다()
+        {
+            var c = ConfigOf(21);
+            Assert.IsFalse(c.ItemsEnabled);
+            Assert.AreEqual(1f, c.ZoneRadiusScale);
+            Assert.IsFalse(ConfigOf(22, 12).ItemsEnabled);
+        }
+
+        [Test]
         public void 금_가는_바닥_맵만_금을_켠다()
         {
             Assert.IsTrue(ConfigOf(21).CrackEnabled);

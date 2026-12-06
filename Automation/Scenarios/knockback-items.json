@@ -1,0 +1,206 @@
+{
+  "name": "knockback-items",
+  "description": "넉백 아이템 맵(15) 확인 — 로컬 서버 에디터(픽스처 gameModeId 11·mapId 15, '넉백 시험 봇 채우기' 켜서 봇 7)에 붙는다. 매칭은 혼자 되는 피하기(9)로 잡고 select_game 뒤 8초 창에 EditorPrefs LOP.Debug.ForceGameModeId=11·ForceMapId=15를 켜서 바꿔 끼운다(select_game은 강제가 켜져 있으면 거절한다). GO 뒤 톡을 연달아 눌러(사거리 안에 적이 없으면 가장 가까운 캡슐을 자동 조준) 캡슐을 깨고, 캡슐·아이템·HUD 스탯 점·머리 위 표시를 찍는다. 필살기는 게이지가 차야 하므로 판 중간 '필살기 대기' 동안 서버 eval로 내 게이지를 100으로 올린 뒤 버튼(E 키)을 눌러 드는 망치·터짐 고리를 찍는다. 판정은 숫자로(서버 KnockbackMatchState.Capsules의 깨진 수, 내 KnockbackLoadout).",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 180
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 9,
+      "queue": "casual"
+    },
+    {
+      "op": "log",
+      "message": "강제 키 창 — select_game은 강제가 켜져 있으면 거절하므로, 지금 클라 eval로 LOP.Debug.ForceGameModeId=11·ForceMapId=15를 켠다(판 뒤 끈다)"
+    },
+    {
+      "op": "wait",
+      "seconds": 8
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "ui_wait",
+      "name": "super-button",
+      "timeout_s": 120
+    },
+    {
+      "op": "log",
+      "message": "판 화면이 떴다(맵 불러오기 끝) — 카운트다운 3초 + GO를 기다린다"
+    },
+    {
+      "op": "wait",
+      "seconds": 5
+    },
+    {
+      "op": "screenshot",
+      "as": "start-capsules"
+    },
+    {
+      "op": "log",
+      "message": "필살기 대기 — GO 직후(떨어지기 전) 서버 eval로 내 게이지를 100으로 올린다"
+    },
+    {
+      "op": "wait",
+      "seconds": 3
+    },
+    {
+      "op": "screenshot",
+      "as": "super-ready"
+    },
+    {
+      "op": "input_tap",
+      "key": "E",
+      "hold_ms": 120
+    },
+    {
+      "op": "wait",
+      "seconds": 0.15
+    },
+    {
+      "op": "screenshot",
+      "as": "super-windup"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.3
+    },
+    {
+      "op": "screenshot",
+      "as": "super-slam"
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.7,
+      "y": 0.75
+    },
+    {
+      "op": "wait",
+      "seconds": 0.4
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.7,
+      "y": 0.75
+    },
+    {
+      "op": "wait",
+      "seconds": 0.4
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.7,
+      "y": 0.75
+    },
+    {
+      "op": "wait",
+      "seconds": 0.3
+    },
+    {
+      "op": "screenshot",
+      "as": "after-taps"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.2
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.7,
+      "y": 0.75
+    },
+    {
+      "op": "wait",
+      "seconds": 0.4
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.7,
+      "y": 0.75
+    },
+    {
+      "op": "wait",
+      "seconds": 0.5
+    },
+    {
+      "op": "screenshot",
+      "as": "items"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "mid-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 8
+    },
+    {
+      "op": "screenshot",
+      "as": "mid-2"
+    },
+    {
+      "op": "wait_state",
+      "state": "PostMatch",
+      "scene": "Result",
+      "timeout_s": 300
+    },
+    {
+      "op": "ui_wait",
+      "name": "confirm-button",
+      "clickable": true,
+      "timeout_s": 30
+    },
+    {
+      "op": "screenshot",
+      "as": "result"
+    },
+    {
+      "op": "ui_click",
+      "name": "confirm-button",
+      "timeout_s": 10
+    },
+    {
+      "op": "wait_state",
+      "state": "FrontEnd",
+      "scene": "Lobby",
+      "timeout_s": 60
+    }
+  ],
+  "teardown": [
+    {
+      "op": "play_exit"
+    }
+  ]
+}

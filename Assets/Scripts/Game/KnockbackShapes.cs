@@ -244,13 +244,21 @@ namespace LOP
 
         public void Dispose()
         {
-            foreach (var m in materials.Values) if (m != null) Object.Destroy(m);
-            foreach (var m in meshes) if (m != null) Object.Destroy(m);
-            foreach (var m in owned) if (m != null) Object.Destroy(m);
+            foreach (var m in materials.Values) Kill(m);
+            foreach (var m in meshes) Kill(m);
+            foreach (var m in owned) Kill(m);
             owned.Clear();
             materials.Clear();
             meshes.Clear();
             meshCache.Clear();
+        }
+
+        //  편집 모드(EditMode 시험)에선 Destroy가 오류를 낸다.
+        private static void Kill(Object o)
+        {
+            if (o == null) return;
+            if (UnityEngine.Application.isPlaying) Object.Destroy(o);
+            else Object.DestroyImmediate(o);
         }
     }
 }

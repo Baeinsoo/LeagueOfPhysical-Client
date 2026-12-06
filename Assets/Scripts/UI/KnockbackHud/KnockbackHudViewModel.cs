@@ -30,6 +30,7 @@ namespace LOP.UI
         public ReadOnlyReactiveProperty<string> FinishText => finishText;
 
         private readonly ReactiveProperty<string> aliveText = new ReactiveProperty<string>("");
+        private readonly KnockbackTheme theme;
         private readonly ReactiveProperty<string> zoneText = new ReactiveProperty<string>("");
         private readonly ReactiveProperty<string> myDamageText = new ReactiveProperty<string>("");
         private readonly ReactiveProperty<Color> myDamageColor = new ReactiveProperty<Color>(Color.white);
@@ -63,8 +64,9 @@ namespace LOP.UI
         public KnockbackHudViewModel(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackConfig config,
                                      KnockbackClientState state, IGameDataStore gameDataStore,
                                      GameFramework.World.EntityRegistry entityRegistry,
-                                     KnockbackKoBroadcaster koBroadcaster)
+                                     KnockbackKoBroadcaster koBroadcaster, KnockbackTheme theme)
         {
+            this.theme = theme;
             this.runner = runner;
             this.world = world;
             this.config = config;
@@ -131,8 +133,10 @@ namespace LOP.UI
         /// 원 안내 문구. 정수 틱 하나로 정한다. 다음 단계 공개는 앞 단계 축소가 끝나는 순간이라 단계 사이에 빈 틈은 없다.
         /// </summary>
         public static string ZoneTextFor(IReadOnlyList<ZoneStage> stages, long tick, float interval,
-                                         long firstRevealTick, int lastStageIndex, bool hazardEdge = false)
+                                         long firstRevealTick, int lastStageIndex, bool hazardEdge = false,
+                                         KnockbackZoneWords words = null)
         {
+            words ??= KnockbackZoneWords.Plain;
             ZoneStage? latest = null;
             for (int i = stages.Count - 1; i >= 0; i--)
             {
@@ -141,20 +145,20 @@ namespace LOP.UI
             if (latest == null)
             {
                 if (firstRevealTick == long.MaxValue) return "";
-                return $"원 공개까지 {SecondsLeft(firstRevealTick - tick, interval)}초";
+                return string.Format(words.BeforeFirstReveal, SecondsLeft(firstRevealTick - tick, interval));
             }
             var s = latest.Value;
-            if (tick < s.shrinkStartTick) return $"원이 줄어들기까지 {SecondsLeft(s.shrinkStartTick - tick, interval)}초";
+            if (tick < s.shrinkStartTick) return string.Format(words.BeforeShrink, SecondsLeft(s.shrinkStartTick - tick, interval));
             if (s.index >= lastStageIndex && lastStageIndex > 0)
             {
                 if (!hazardEdge) return "마지막 원";
                 // 마지막 축소가 끝난 뒤에는 바닥이 바깥부터 무너진다(서든데스).
-                if (tick >= s.shrinkEndTick) return "바닥이 무너집니다 — 가운데로!";
+                if (tick >= s.shrinkEndTick) return words.SuddenDeath;
                 // 반지름이 0까지 가는 축소 중일 때만 "전부"가 사실이다.
-                if (s.toRadius <= 0f) return "마지막 — 전부 위험 지대";
+                if (s.toRadius <= 0f) return words.LastAll;
             }
             // 축소가 끝나도 다음 단계 메시지가 오기 전 한두 틱은 같은 문구 — 깜박이지 않게.
-            return hazardEdge ? "원이 줄어듭니다 — 바깥은 위험 지대" : "원이 줄어듭니다 — 바깥 칸이 무너져요";
+            return hazardEdge ? words.Shrinking : "원이 줄어듭니다 — 바깥 칸이 무너져요";
         }
 
         private static int SecondsLeft(long ticks, float interval)
@@ -204,7 +208,7 @@ namespace LOP.UI
                 double interval = tickUpdater.interval;
                 double renderTick = (tickUpdater.elapsedTime - interval) / interval;
                 zoneText.Value = ZoneTextFor(state.ZoneStages, (long)System.Math.Floor(renderTick), (float)interval,
-                                             FirstRevealTick(interval), config.ZoneStages.Count, config.EdgeMode == 1);
+                                             FirstRevealTick(interval), config.ZoneStages.Count, config.EdgeMode == 1, theme.Zone);
             }
 
             string myId = gameDataStore?.userEntityId;

@@ -18,6 +18,7 @@ namespace LOP
         private readonly GameFramework.Runner.IRunner runner;
         private readonly KnockbackWorld world;
         private readonly KnockbackClientState state;
+        private readonly KnockbackTheme theme;
 
         private LineRenderer current;
         private LineRenderer next;
@@ -26,8 +27,10 @@ namespace LOP
         private GameObject root;
         private readonly Vector3[] points = new Vector3[Segments];
 
-        public KnockbackZoneView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackClientState state)
+        public KnockbackZoneView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackClientState state,
+                                 KnockbackTheme theme)
         {
+            this.theme = theme;
             this.runner = runner;
             this.world = world;
             this.state = state;
@@ -62,7 +65,7 @@ namespace LOP
                 var circle = CircleAtRender(stages, renderTick, world.Floor.ZoneStartRadius);
                 Draw(current, circle.center, circle.radius);
                 bool blinkOff = IsShrinking(stages, lo) && ((int)(Time.unscaledTime / BlinkSeconds) & 1) == 1;
-                currentMaterial.color = new Color(1f, 0.15f, 0.15f, blinkOff ? 0.35f : 1f);
+                currentMaterial.color = RingColor(theme, Time.time, blinkOff);
             }
 
             bool hasNext = state.TryGetNextCircle(lo, out var nextCircle);
@@ -71,6 +74,16 @@ namespace LOP
             {
                 Draw(next, nextCircle.center, nextCircle.radius);
             }
+        }
+
+        /// <summary>지금 원 선 색. 오락실은 하늘색 근처에서 색이 돈다. 줄어드는 중엔 깜박인다.</summary>
+        public static Color RingColor(KnockbackTheme theme, float seconds, bool blinkOff)
+        {
+            var c = theme.CyclingRing
+                ? KnockbackTheme.FromHsl(Mathf.Repeat(0.5f + Mathf.Sin(seconds * 1.5f) * 0.05f, 1f), 1f, 0.75f)
+                : theme.CurrentRing;
+            c.a = blinkOff ? 0.35f : 1f;
+            return c;
         }
 
         /// <summary>식은 정수 틱만 받으므로 앞뒤 두 틱에서 구해 사이를 잇는다 — 안 그러면 원이 틱마다 계단으로 줄어든다.</summary>
@@ -114,7 +127,7 @@ namespace LOP
                 return;   // 없으면 선을 안 긋는다 — 판정은 서버가 한다
             }
             currentMaterial = new Material(shader) { color = new Color(1f, 0.15f, 0.15f, 1f) };
-            nextMaterial = new Material(shader) { color = Color.white };
+            nextMaterial = new Material(shader) { color = theme.NextRing };
 
             root = new GameObject("KnockbackZone");
             current = MakeLine("Current", currentMaterial, 0.35f);

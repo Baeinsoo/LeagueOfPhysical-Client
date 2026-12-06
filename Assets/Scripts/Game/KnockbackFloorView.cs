@@ -12,7 +12,13 @@ namespace LOP
     /// </summary>
     public class KnockbackFloorView : IStartable, ILateTickable, IDisposable
     {
-        private const float Thickness = 0.4f;
+        private readonly float Thickness;
+        // 무지개 파도·용암 일렁임은 초당 15번만 칠한다(칸이 1,400개쯤이라 매 프레임은 비싸다).
+        private const float PaintSeconds = 1f / 15f;
+        private static readonly Color[] ArcadeNeon =
+        {
+            KnockbackTheme.Hex(0x6FF3FF), KnockbackTheme.Hex(0xB466FF), KnockbackTheme.Hex(0xFF5FD0),
+        };
         private const float Gap = 0.96f;
         // 무너지기 1초 전부터 깜박인다(틱 간격 0.02초 기준 50틱).
         private const long WarningTicks = 50;
@@ -28,17 +34,20 @@ namespace LOP
         };
         private const float CrackWidth = 0.05f;
 
-        // 위험 지대 칸 색. 나중에 맵이 정할 값이라 한 곳에 모은다.
-        private static readonly Color32 HazardLightColor = new Color32(0xFF, 0x5A, 0x1F, 0xFF);
-        // 곧 무너질 위험 지대 칸의 깜박임. 주황 위에서 빨강은 안 보여서 거의 흰색으로 한다.
-        private static readonly Color32 CollapseWarningColor = new Color32(0xFF, 0xF4, 0xE0, 0xFF);
-        private static readonly Color32 HazardDarkColor = new Color32(0xE6, 0x4A, 0x14, 0xFF);
 
         public enum TileLook : byte { Hidden, Normal, WarningOn, WarningOff, Hazard, CollapseOn }
 
         private readonly GameFramework.Runner.IRunner runner;
         private readonly KnockbackWorld world;
         private readonly KnockbackClientState state;
+        private readonly KnockbackTheme theme;
+        // 일렁이는 색은 몇 단계로 나눠 단계마다 재질 하나를 돌려 쓴다 — 칸마다 색을 따로 넣으면(속성 블록)
+        // 같은 재질끼리 한 번에 그리는 묶음 처리가 깨져 칸 1,400개가 하나씩 따로 그려진다.
+        private readonly System.Collections.Generic.Dictionary<int, Material> paintMaterials =
+            new System.Collections.Generic.Dictionary<int, Material>();
+        private Shader tileShader;
+        private Texture2D tileTexture;
+        private float nextPaint;
         private Material light;
         private Material dark;
         private Material warning;
@@ -59,26 +68,32 @@ namespace LOP
             public TileLook look;
             public GameObject[] crackLines;   // 금이 처음 생길 때 한 번 만든다
             public bool crackShown;
+            public float distance;   // 판 가운데까지(물결용)
         }
         private Tile[] tiles = Array.Empty<Tile>();
 
-        public KnockbackFloorView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackClientState state)
+        public KnockbackFloorView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackClientState state,
+                                  KnockbackTheme theme)
         {
             this.runner = runner;
             this.world = world;
             this.state = state;
+            this.theme = theme;
+            Thickness = theme.TileThickness;
         }
 
         public void Start()
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit");
-            light = new Material(shader) { color = new Color32(0xE9, 0xC4, 0x6A, 0xFF) };
-            dark = new Material(shader) { color = new Color32(0xD4, 0xAE, 0x52, 0xFF) };
-            warning = new Material(shader) { color = new Color32(0xE0, 0x3A, 0x30, 0xFF) };
+            tileShader = shader;
+            if (theme.Kind != KnockbackThemeKind.Plain) tileTexture = TileTexture(theme.Kind);
+            light = TileMaterial(shader, theme.TileA);
+            dark = TileMaterial(shader, theme.TileB);
+            warning = TileMaterial(shader, theme.Warning);
 
-            collapseWarning = new Material(shader) { color = CollapseWarningColor };
-            hazardLight = new Material(shader) { color = HazardLightColor };
-            hazardDark = new Material(shader) { color = HazardDarkColor };
+            collapseWarning = TileMaterial(shader, theme.CollapseWarning);
+            hazardLight = TileMaterial(shader, theme.HazardA);
+            hazardDark = TileMaterial(shader, theme.Kind == KnockbackThemeKind.Plain ? theme.HazardB : theme.HazardA);
             crackMaterial = new Material(shader) { color = CrackColor };
 
             root = new GameObject("KnockbackFloor");
@@ -99,7 +114,8 @@ namespace LOP
                 var baseMaterial = ((x + z) & 1) == 0 ? light : dark;
                 renderer.sharedMaterial = baseMaterial;
                 list.Add(new Tile { go = tile, renderer = renderer, x = x, z = z, baseMaterial = baseMaterial,
-                    hazardMaterial = ((x + z) & 1) == 0 ? hazardLight : hazardDark, look = TileLook.Normal });
+                    hazardMaterial = ((x + z) & 1) == 0 ? hazardLight : hazardDark, look = TileLook.Normal,
+                    distance = new Vector2(c.x, c.z).magnitude });
             }
             tiles = list.ToArray();
         }
@@ -139,7 +155,108 @@ namespace LOP
                     : look == TileLook.CollapseOn ? collapseWarning
                     : look == TileLook.Hazard ? t.hazardMaterial
                     : t.baseMaterial;
+                if (Animated(look)) Paint(ref t, Time.time, i);
             }
+
+            if ((theme.RainbowFloor || theme.AnimatedHazard) && Time.time >= nextPaint)
+            {
+                nextPaint = Time.time + PaintSeconds;
+                float now = Time.time;
+                for (int i = 0; i < tiles.Length; i++)
+                {
+                    if (Animated(tiles[i].look)) Paint(ref tiles[i], now, i);
+                }
+            }
+        }
+
+        private bool Animated(TileLook look)
+            => (look == TileLook.Normal && theme.RainbowFloor) || (look == TileLook.Hazard && theme.AnimatedHazard);
+
+        private void Paint(ref Tile t, float now, int index)
+        {
+            int slot = PaintSlot(theme, t.look, t.x, t.z, t.distance, now);
+            if (!paintMaterials.TryGetValue(slot, out var m))
+            {
+                m = TileMaterial(tileShader, SlotColor(theme, slot));
+                paintMaterials[slot] = m;
+            }
+            if (t.renderer.sharedMaterial != m) t.renderer.sharedMaterial = m;
+        }
+
+        public const int HueSteps = 36;
+        public const int WaveSteps = 8;
+        private const int ArcadeHazardSlot = 100, LavaHazardSlot = 200;
+
+        /// <summary>
+        /// 일렁이는 칸의 지금 색 단계. 오락실 안전 칸 = 무지개 파도(색상 36단계 × 체크 2), 오락실 위험 칸 = 어둠 위 네온 물결
+        /// (네온 3색 × 밝기 8단계), 용암 위험 칸 = 두 주황 사이 8단계. 같은 단계 = 같은 재질.
+        /// </summary>
+        public static int PaintSlot(KnockbackTheme theme, TileLook look, int x, int z, float distance, float seconds)
+        {
+            if (look == TileLook.Normal)
+            {
+                int hue = Mathf.Clamp(Mathf.FloorToInt(KnockbackTheme.RainbowHue(x, z, seconds) * HueSteps), 0, HueSteps - 1);
+                return hue * 2 + ((x + z) & 1);
+            }
+            if (theme.Kind == KnockbackThemeKind.Arcade)
+            {
+                int level = Mathf.RoundToInt(KnockbackTheme.HazardWave(distance, seconds) * (WaveSteps - 1));
+                return ArcadeHazardSlot + NeonOf(x, z) * WaveSteps + level;
+            }
+            float k = 0.5f + 0.5f * Mathf.Sin(seconds * 3f + (x * 1.7f + z * 2.3f));
+            return LavaHazardSlot + Mathf.RoundToInt(k * (WaveSteps - 1));
+        }
+
+        public static Color SlotColor(KnockbackTheme theme, int slot)
+        {
+            if (slot >= LavaHazardSlot)
+                return Color.Lerp(theme.HazardA, theme.HazardB, (slot - LavaHazardSlot) / (float)(WaveSteps - 1));
+            if (slot >= ArcadeHazardSlot)
+            {
+                int n = (slot - ArcadeHazardSlot) / WaveSteps, level = (slot - ArcadeHazardSlot) % WaveSteps;
+                return Color.Lerp(theme.HazardA, ArcadeNeon[n], 0.15f + 0.85f * level / (WaveSteps - 1));
+            }
+            float hue = ((slot >> 1) + 0.5f) / HueSteps;
+            return KnockbackTheme.FromHsl(hue, 0.9f, (slot & 1) == 0 ? 0.70f : 0.76f);
+        }
+
+        private static int NeonOf(int x, int z) => ((x * 7 + z * 3) % 3 + 3) % 3;
+
+        private Material TileMaterial(Shader shader, Color color)
+        {
+            var m = new Material(shader) { color = color };
+            if (tileTexture != null) m.mainTexture = tileTexture;
+            return m;
+        }
+
+        // 칸 무늬: 돌(얼룩 + 흰 테두리) / 사탕(위쪽 광택 + 남색 테두리). 색은 재질 색이 곱해진다.
+        private static Texture2D TileTexture(KnockbackThemeKind kind)
+        {
+            const int size = 64;
+            var px = new Color[size * size];
+            var rng = new System.Random(7);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int edge = Mathf.Min(Mathf.Min(x, y), Mathf.Min(size - 1 - x, size - 1 - y));
+                Color c;
+                if (kind == KnockbackThemeKind.Lava)
+                {
+                    float n = 0.70f + (float)rng.NextDouble() * 0.12f;
+                    c = edge < 2 ? Color.white : new Color(n, n * 0.97f, n * 0.94f);
+                }
+                else
+                {
+                    float shine = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(x, y), new Vector2(size * 0.35f, size * 0.7f)) / (size * 0.3f));
+                    c = edge < 2 ? KnockbackTheme.Hex(0x2A1250) : Color.Lerp(Color.white * 0.84f, Color.white, shine);
+                }
+                c.a = 1f;
+                px[y * size + x] = c;
+            }
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            tex.SetPixels(px);
+            tex.Apply();
+            return tex;
         }
 
         /// <summary>금 무늬를 보일까: 칸이 서 있고 금이 하나라도 있을 때. 무너진 칸은 칸째 사라진다.</summary>
@@ -198,6 +315,9 @@ namespace LOP
             if (hazardLight != null) UnityEngine.Object.Destroy(hazardLight);
             if (hazardDark != null) UnityEngine.Object.Destroy(hazardDark);
             if (crackMaterial != null) UnityEngine.Object.Destroy(crackMaterial);
+            if (tileTexture != null) UnityEngine.Object.Destroy(tileTexture);
+            foreach (var m in paintMaterials.Values) if (m != null) UnityEngine.Object.Destroy(m);
+            paintMaterials.Clear();
         }
     }
 }

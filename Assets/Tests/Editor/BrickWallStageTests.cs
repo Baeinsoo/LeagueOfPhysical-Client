@@ -32,58 +32,29 @@ namespace LOP.Tests
         // ---------------------------------------------------------------- 망치
 
         [Test]
-        public void 망치_메시는_정점과_법선을_갖고_쇠머리_재질이_따로다()
+        public void 망치_열기는_쇠머리_렌더러_하나에만_칠하고_재질은_공유_자산이다()
         {
             var parent = new GameObject("HammerTest");
-            var kit = BrickWallLook.HammerKit.Create();
             try
             {
-                var parts = BrickWallLook.BuildHammer(parent.transform, kit, Color.red, new MaterialPropertyBlock());
-                var filters = parts.Root.GetComponentsInChildren<MeshFilter>();
-                Assert.GreaterOrEqual(filters.Length, 8, "자루·혹·감김 띠·고리·통·테 둘·띠·하이라이트");
-                foreach (var f in filters)
-                {
-                    var mesh = f.sharedMesh;
-                    Assert.Greater(mesh.vertexCount, 0, f.name);
-                    var n = mesh.normals;
-                    Assert.AreEqual(mesh.vertexCount, n.Length, f.name + " 정점마다 법선");
-                    foreach (var v in n) Assert.AreEqual(1f, v.magnitude, 1e-3f, f.name);
-                }
-                //  통은 둥근 모서리·가운데 부풂이 있는 돌림 메시(밋밋한 원기둥 아님).
-                var barrelMesh = parts.Barrel.GetComponent<MeshFilter>().sharedMesh;
-                Assert.Greater(barrelMesh.vertexCount, 200, "모서리를 둥글린 통");
-                //  열기는 쇠머리 재질에만 — 다른 어떤 부분과도 재질을 같이 쓰지 않는다.
+                var parts = BrickWallLook.BuildHammer(parent.transform, Color.red, new MaterialPropertyBlock());
+                var heated = new Color(0.9f, 0.4f, 0.1f);
+                var block = new MaterialPropertyBlock();
+                CardRushDraw.Tint(parts.Iron, block, heated, 1f);
                 foreach (var r in parts.Root.GetComponentsInChildren<Renderer>())
                 {
-                    if (r == parts.Barrel) continue;
-                    Assert.AreNotSame(parts.Barrel.sharedMaterial, r.sharedMaterial, r.name + "가 쇠머리 재질을 같이 쓴다");
+                    var mpb = new MaterialPropertyBlock();
+                    r.GetPropertyBlock(mpb);
+                    bool has = !mpb.isEmpty && mpb.GetColor("_BaseColor").r > 0.85f && mpb.GetColor("_BaseColor").g > 0.35f && mpb.GetColor("_BaseColor").g < 0.45f;
+                    Assert.AreEqual(r == parts.Iron, has, r.name + " 열기 칠");
+                    Assert.IsTrue(r.sharedMaterial == BrickWallModels.Prop || r.sharedMaterial == BrickWallModels.PropTint || r.sharedMaterial == BrickWallModels.PropIron, r.name);
                 }
-                Assert.AreEqual("Barrel", parts.Barrel.name);
-                Assert.IsTrue(parts.Barrel.transform.IsChildOf(parts.Head));
-                //  머리 전체가 망치 자세 식의 머리 크기 안(맞는 자리 계산이 그대로 맞게).
-                foreach (var f in parts.Head.GetComponentsInChildren<MeshFilter>())
-                {
-                    var l2h = parts.Head.worldToLocalMatrix * f.transform.localToWorldMatrix;
-                    foreach (var v in f.sharedMesh.vertices)
-                    {
-                        var p = l2h.MultiplyPoint3x4(v);
-                        Assert.LessOrEqual(Mathf.Abs(p.x), BrickWallHammerPose.HeadHalfLength + 1e-4f, f.name + " 길이");
-                        Assert.LessOrEqual(new Vector2(p.y, p.z).magnitude, BrickWallHammerPose.HeadRadius + 1e-4f, f.name + " 반지름");
-                    }
-                }
-                //  손잡이 감김 띠는 내 색, 그림자를 드리운다.
-                var block = new MaterialPropertyBlock();
-                parts.Scale.Find("Grip").GetComponent<Renderer>().GetPropertyBlock(block);
-                Assert.AreEqual(Color.red, block.GetColor("_BaseColor"));
-                Assert.AreEqual(ShadowCastingMode.On, parts.Barrel.shadowCastingMode);
-                //  나무 결·쇠 결 텍스처가 붙어 있다.
-                Assert.IsNotNull(kit.Wood.mainTexture);
-                Assert.IsNotNull(kit.Iron.mainTexture);
+                Assert.AreEqual(ShadowCastingMode.On, parts.Iron.shadowCastingMode);
+                Assert.AreEqual("Head", parts.Iron.name);
             }
             finally
             {
                 Object.DestroyImmediate(parent);
-                kit.Destroy();
             }
         }
 

@@ -83,12 +83,10 @@ namespace LOP
         //  내 "띠용~": 기절 끝 틱까지만 — 판이 끝나거나 보정으로 기절이 일찍 풀려도 남지 않게 매 프레임 확인한다.
         private bool boing;
         private int boingToken = -1;
-        private Material baseMat, columnMat, topMat, tintMat, stoneMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat;
-        private Texture2D stoneTex, crateTex, stonePlateTex, cratePlateTex, crackedPlateTex, stoneNormal;
+        private Material tintMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat;
+        private Texture2D stonePlateTex, cratePlateTex, crackedPlateTex;
         private Mesh plateMesh, ringMesh;
-        private Mesh[] brickMeshes;
         private int slotsMade;
-        private const int BrickVariants = 3;
         private GameObject worldRoot;
         private BrickWallFx fx;
         private BrickWallPopText pops;
@@ -133,28 +131,17 @@ namespace LOP
 
         public void Start()
         {
-            baseMat = CardRushDraw.Opaque("BrickWall_PedestalBase", BrickWallLook.PedestalBase);
-            columnMat = CardRushDraw.Opaque("BrickWall_PedestalColumn", BrickWallLook.PedestalColumn);
-            topMat = CardRushDraw.Opaque("BrickWall_PedestalTop", BrickWallLook.PedestalTop);
             tintMat = CardRushDraw.Opaque("BrickWall_SeatTint", Color.white);
-            stoneTex = BrickWallLook.StoneSpeckle();
-            crateTex = BrickWallLook.CrateSpeckle();
             stonePlateTex = BrickWallLook.PlateTexture(BrickWallLook.Plate.Stone);
             cratePlateTex = BrickWallLook.PlateTexture(BrickWallLook.Plate.Crate);
             crackedPlateTex = BrickWallLook.PlateTexture(BrickWallLook.Plate.CrateCracked);
-            stoneNormal = BrickWallLook.StoneNormalMap();
-            stoneMat = BrickWallLook.Toon("BrickWall_Stone", BrickWallLook.Stone, stoneTex, stoneNormal);
-            crateMat = BrickWallLook.Toon("BrickWall_Crate", BrickWallLook.Crate, crateTex);
-            //  뒤쪽 테두리 빛: 돌·받침대 가장자리가 은은히 밝아 입체가 산다.
-            foreach (var m in new[] { stoneMat, crateMat, baseMat, columnMat, topMat }) BrickWallLook.Rim(m, BrickWallLook.RimLight, 0.28f, 3f);
+            //  방해 상자는 돌과 같은 FBX 메시에 상자 색 재질 하나만 입힌다(돌은 FBX 재질 그대로).
+            crateMat = BrickWallLook.Toon("BrickWall_Crate", BrickWallLook.Crate);
+            BrickWallLook.Rim(crateMat, BrickWallLook.RimLight, 0.28f, 3f);
             stonePlateMat = BrickWallLook.Unlit("BrickWall_StonePlate", Color.white, stonePlateTex);
             cratePlateMat = BrickWallLook.Unlit("BrickWall_CratePlate", Color.white, cratePlateTex);
             crackedPlateMat = BrickWallLook.Unlit("BrickWall_CrackedPlate", Color.white, crackedPlateTex);
-            //  모서리 깨진 자국이 다른 벽돌 세 가지를 돌려 쓴다.
-            brickMeshes = new Mesh[BrickVariants];
-            for (int i = 0; i < BrickVariants; i++)
-                brickMeshes[i] = BrickWallLook.RoundedBoxMesh(new Vector3(BrickWallLayout.BrickW, BrickWallLayout.BrickH, BrickWallLayout.BrickD), BrickWallLook.BrickCorner, 3, 17 + i * 31);
-            plateMesh = BrickWallLook.PlateMesh(BrickWallLayout.BrickW - 0.05f, BrickWallLayout.BrickH - 0.04f);
+            plateMesh = BrickWallLook.PlateMesh(BrickWallLayout.BrickW - 0.072f, BrickWallLayout.BrickH - 0.066f);
             ringMesh = BrickWallLook.RingMesh(0.875f, 0.95f, 40);
             worldRoot = new GameObject("BrickWallTowers");
             fx = new BrickWallFx(worldRoot.transform);
@@ -216,13 +203,17 @@ namespace LOP
         {
             var root = new GameObject("Tower_" + p.Seat);
             root.transform.SetParent(worldRoot.transform, false);
-            //  층진 받침대: 넓은 밑판 → 기둥 → 내 색 띠 → 윗판(시안 비율). 띠는 머리와 맨 아래 벽돌 사이 보이는 높이에 둔다.
-            float w = BrickWallLayout.BrickW, d = BrickWallLayout.BrickD, top = BrickWallLayout.PedestalH;
-            CardRushDraw.Box("PedestalBase", root.transform, new Vector3(0f, 0.09f, 0f), new Vector3(w + 0.4f, 0.18f, d + 0.4f), baseMat);
-            CardRushDraw.Box("PedestalColumn", root.transform, new Vector3(0f, (0.18f + top - 0.06f) * 0.5f, 0f), new Vector3(w + 0.17f, top - 0.24f, d + 0.17f), columnMat);
-            var stripe = CardRushDraw.Box("PedestalStripe", root.transform, new Vector3(0f, top - 0.24f, 0f), new Vector3(w + 0.18f, 0.08f, d + 0.18f), tintMat);
-            CardRushDraw.Tint(stripe.GetComponent<Renderer>(), block, TriGrabPalette.Seat(p.Seat), 1f);
-            CardRushDraw.Box("PedestalTop", root.transform, new Vector3(0f, top - 0.03f, 0f), new Vector3(w + 0.25f, 0.06f, d + 0.25f), topMat);
+            //  받침대는 FBX 하나. 자리 색 띠는 자식 Trim에 칠한다.
+            var pedestal = UnityEngine.Object.Instantiate(BrickWallModels.Pedestal, root.transform);
+            pedestal.name = "Pedestal";
+            pedestal.transform.localPosition = Vector3.zero;
+            pedestal.transform.localRotation = Quaternion.identity;
+            foreach (var t in pedestal.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name != "Trim") continue;
+                var tr = t.GetComponent<Renderer>();
+                if (tr != null) CardRushDraw.Tint(tr, block, TriGrabPalette.Seat(p.Seat), 1f);
+            }
 
             var seat = TriGrabPalette.Seat(p.Seat);
             var pad = CardRushDraw.Primitive(PrimitiveType.Cylinder, "Pad", root.transform, tintMat);
@@ -233,7 +224,7 @@ namespace LOP
                 new Vector3(0f, BrickWallArenaDecor.CourtY + 0.022f, BrickWallSeats.BodyOffset), Quaternion.identity, Vector3.one);
             CardRushDraw.Tint(ring.GetComponent<Renderer>(), block, seat, 1f);
             //  받침대는 그림자를 드리우고 받는다. 바닥에 붙은 자리 판·고리는 받기만.
-            foreach (var name in new[] { "PedestalBase", "PedestalColumn", "PedestalStripe", "PedestalTop" }) BrickWallLook.ShadowsOn(root.transform.Find(name)?.gameObject, true, true);
+            BrickWallLook.ShadowsOn(pedestal, true, true);
             BrickWallLook.ShadowsOn(pad, false, true);
             BrickWallLook.ShadowsOn(ring, false, true);
             return new Tower { Root = root, WasDone = p.Done };
@@ -467,11 +458,20 @@ namespace LOP
             }
             slot = new Slot { Root = new GameObject("Brick") };
             slot.Root.transform.SetParent(parent, false);
-            slot.Body = BrickWallLook.MeshObject("Body", slot.Root.transform, brickMeshes[slotsMade++ % BrickVariants], stoneMat, Vector3.zero, Quaternion.identity, Vector3.one).GetComponent<Renderer>();
+            slot.Body = BrickWallLook.MeshObject("Body", slot.Root.transform, BrickWallModels.Brick(slotsMade++), BrickWallModels.Prop, Vector3.zero, Quaternion.identity, Vector3.one).GetComponent<Renderer>();
             BrickWallLook.ShadowsOn(slot.Body.gameObject, true, true);
             slot.Quad = BrickWallLook.MeshObject("Front", slot.Root.transform, plateMesh, stonePlateMat,
                 new Vector3(0f, 0f, BrickWallLayout.FrontZ), Quaternion.identity, Vector3.one).GetComponent<Renderer>();
             return slot;
+        }
+
+        //  벽돌 메시는 서브메시(돌·어두운 돌)가 둘이라 칸마다 같은 재질을 채운다.
+        private static Material[] BodyMaterials(Renderer body, Material m)
+        {
+            int n = Mathf.Max(1, body.GetComponent<MeshFilter>().sharedMesh.subMeshCount);
+            var list = new Material[n];
+            for (int i = 0; i < n; i++) list[i] = m;
+            return list;
         }
 
         private void Release(Slot slot)
@@ -491,7 +491,7 @@ namespace LOP
             slot.Emoji = c.Emoji;
             if (sig == slot.Signature) return;
             slot.Signature = sig;
-            slot.Body.sharedMaterial = c.Junk ? crateMat : stoneMat;
+            slot.Body.sharedMaterials = BodyMaterials(slot.Body, c.Junk ? crateMat : BrickWallModels.Prop);
             slot.Quad.sharedMaterial = !c.Junk ? stonePlateMat : c.Hp > 1 ? cratePlateMat : crackedPlateMat;
 
             if (!c.Junk && !bottom)
@@ -537,13 +537,12 @@ namespace LOP
             if (worldRoot != null) BrickWallLook.Kill(worldRoot);
             foreach (UnityEngine.Object o in new UnityEngine.Object[]
                      {
-                         baseMat, columnMat, topMat, tintMat, stoneMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat,
-                         stoneTex, crateTex, stonePlateTex, cratePlateTex, crackedPlateTex, plateMesh, ringMesh, stoneNormal,
+                         tintMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat,
+                         stonePlateTex, cratePlateTex, crackedPlateTex, plateMesh, ringMesh,
                      })
             {
                 BrickWallLook.Kill(o);
             }
-            if (brickMeshes != null) foreach (var m in brickMeshes) BrickWallLook.Kill(m);
         }
     }
 }

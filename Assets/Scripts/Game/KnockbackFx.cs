@@ -6,6 +6,10 @@ namespace LOP
     {
         ShotFired, Hit, Blast, SuperWindup, SuperSlam, CrateLanded, CratePicked, CapsuleBroken,
         ItemDropped, ItemPicked, OneUpUsed, ZoneRevealed,
+        /// <summary>새 상자가 떨어지기 시작함(휘파람).</summary>
+        CrateAnnounced,
+        /// <summary>날아가던 몸이 기둥·몸에 부딪힘(그려진 몸에서 — <see cref="KnockbackBumpFx"/>).</summary>
+        Bump,
     }
 
     /// <summary>연출 하나를 낼 사건. 소리·불꽃·글자·흔들림이 모두 이것만 본다(spec §5.2).</summary>

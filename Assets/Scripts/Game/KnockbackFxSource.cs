@@ -107,7 +107,12 @@ namespace LOP
             string me = myId();
             bool mine = shooterId == me;
             bool big = mine && state.DamageOf(victimId) >= BigDamagePercent;
-            Emit(new KnockbackFx(KnockbackFxKind.Hit, PositionOf(victimId), shooterId, victimId, mine, victimId == me, big));
+            var at = PositionOf(victimId);
+            var from = PositionOf(shooterId);
+            //  불꽃이 날아간 쪽으로 쏠린다(시안은 탄 방향 — 쏜 몸 → 맞은 몸으로 대신한다).
+            var dir = new Vector2(at.x - from.x, at.z - from.z);
+            dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector2.zero;
+            Emit(new KnockbackFx(KnockbackFxKind.Hit, at, shooterId, victimId, mine, victimId == me, big, direction: dir));
         }
 
         internal void OnRemoteShot(string shooterId, long fireTick, Vector2 origin, Vector2 direction, bool bomb)
@@ -230,7 +235,14 @@ namespace LOP
                                          mine: picker == myId(), itemKind: (int)KnockbackItemKind.Bomb));
                 }
             }
-            if (next is KnockbackCrateInfo n && (crate == null || crate.Value.Id != n.Id)) crateLanded = false;
+            if (next is KnockbackCrateInfo n && (crate == null || crate.Value.Id != n.Id))
+            {
+                crateLanded = false;
+                if (First(KnockbackFxKind.CrateAnnounced, null, n.Id))
+                {
+                    Emit(new KnockbackFx(KnockbackFxKind.CrateAnnounced, new Vector3(n.Position.x, 0f, n.Position.y)));
+                }
+            }
             crate = next;
 
             //  아이템: 생기면 떨어짐, 만료 전에 사라지면 가장 가까운 몸이 주운 것.

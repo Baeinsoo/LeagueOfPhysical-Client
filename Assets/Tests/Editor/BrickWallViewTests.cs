@@ -258,6 +258,27 @@ namespace LOP.Tests
             Assert.IsFalse(junkHit.Broke);
         }
 
+        [Test]
+        public void 한_번에_여러_칸이_줄면_깨진_수를_알린다()
+        {
+            var tracker = new BrickSwingTracker();
+            var p = Player(10, 3, true);
+            tracker.Detect(p, out _);
+            p.LastTick = 14;
+            p.Idx = 5;   //  남 선수: 스냅 하나에 쓸기 둘
+            Assert.IsTrue(tracker.Detect(p, out var two));
+            Assert.AreEqual(2, two.Broken);
+            Assert.AreEqual(3, two.CellIdx, "첫 깨진 벽돌의 순번");
+            p.LastTick = 16;
+            p.Idx = 6;
+            Assert.IsTrue(tracker.Detect(p, out var one));
+            Assert.AreEqual(1, one.Broken, "양성 대조: 한 칸");
+            p.LastTick = 18;
+            p.LastOk = false;
+            Assert.IsTrue(tracker.Detect(p, out var miss));
+            Assert.AreEqual(0, miss.Broken, "틀림은 0");
+        }
+
         private sealed class Store : IGameDataStore
         {
             public GameInfo gameInfo { get; set; }

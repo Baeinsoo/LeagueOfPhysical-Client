@@ -153,17 +153,23 @@ namespace LOP
             public int Grade;
             public int Zap;
             public float Heat;
-            /// <summary>최근 깬 맞힘들(되감기면 되돌린다). 오래된 것부터 버린다.</summary>
+            /// <summary>최근 깬 맞힘과 아직 서버가 확인하지 않은 틀림(되감기면 되돌린다). 오래된 것부터 버린다.</summary>
             public readonly List<Undo> History = new List<Undo>(HistoryMax);
         }
 
-        /// <summary>깬 맞힘 하나가 바꾼 것 — 깨진 뒤 순번과 그 전 값.</summary>
+        /// <summary>깬 맞힘이나 틀림 하나가 바꾼 것 — 그 뒤 순번과 그 전 값.</summary>
         public struct Undo
         {
             public int IdxAfter;
             public long ReadyTick;
             public int LastLayout, Zap;
             public float HeatGain;
+            /// <summary>틀림 기록. 틀림은 순번을 안 바꾸므로 IdxAfter = 그 벽돌 순번.</summary>
+            public bool Miss;
+            public float HeatBefore;
+            public long SwingTick;
+            /// <summary>그 틀림이 건 기절 끝 틱. 서버 기절이 여기 못 미치면 서버는 그 틀림을 받지 않은 것.</summary>
+            public long StunUntilTick;
         }
 
         public const int HistoryMax = 16;
@@ -174,7 +180,9 @@ namespace LOP
         /// 쓸기 하나. <paramref name="cellLayout"/>·<paramref name="cellIdx"/>는 쓸기 전 맨 아래 벽돌의 판 배치·순번.
         /// 벽돌을 맞혀 깼으면 판정(1~3), 아니면 0을 돌려준다.
         /// </summary>
-        public int OnSwing(string entityId, bool ok, bool broke, bool junk, int cellLayout, int cellIdx, long swingTick, long stunUntilTick, long openTick)
+        /// <param name="maxGrade">판정 상한 — 스냅 하나에 실려 온 둘째 깨짐부터는 반응 시간을 모르므로 좋음으로 묶는다.</param>
+        public int OnSwing(string entityId, bool ok, bool broke, bool junk, int cellLayout, int cellIdx, long swingTick, long stunUntilTick, long openTick,
+            int maxGrade = BrickWallHitGrade.Bolt)
         {
             if (!entries.TryGetValue(entityId, out var e))
             {
@@ -192,6 +200,12 @@ namespace LOP
             bool newRule = e.LastLayout >= 0 && cellLayout != e.LastLayout && cellIdx > 0;
             if (!ok)
             {
+                //  예측 틀림은 서버가 버릴 수 있다 — 되돌릴 값을 남긴다(RewindMiss).
+                Push(e, new Undo
+                {
+                    Miss = true, IdxAfter = cellIdx, ReadyTick = e.ReadyTick, LastLayout = e.LastLayout, Zap = e.Zap,
+                    HeatBefore = e.Heat, SwingTick = swingTick, StunUntilTick = stunUntilTick,
+                });
                 e.Grade = BrickWallHitGrade.None;
                 e.Zap = 0;
                 e.Heat = BrickWallHitGrade.HeatAfterMiss(e.Heat);
@@ -211,9 +225,9 @@ namespace LOP
             //  바닥에 오기 전(기절 끝 틱 전)에 깼다면 거절돼 되감긴 틀림이 기록에 남은 것 — 번개로 치지 않는다.
             e.Grade = ready < 0 || swingTick < ready ? BrickWallHitGrade.Good
                 : BrickWallHitGrade.Grade(Mathf.Max(0, swingTick - ready) * BrickConfig.TickSeconds, newRule);
-            if (e.History.Count >= HistoryMax) e.History.RemoveAt(0);
+            e.Grade = Mathf.Min(e.Grade, maxGrade);
             float before = e.Heat;
-            e.History.Add(new Undo { IdxAfter = cellIdx + 1, ReadyTick = e.ReadyTick, LastLayout = e.LastLayout, Zap = e.Zap });
+            Push(e, new Undo { IdxAfter = cellIdx + 1, ReadyTick = e.ReadyTick, LastLayout = e.LastLayout, Zap = e.Zap });
             e.Zap = BrickWallHitGrade.NextZap(e.Zap, e.Grade);
             e.Heat = BrickWallHitGrade.Heat(e.Heat, e.Grade);
             var last = e.History[e.History.Count - 1];
@@ -224,7 +238,6 @@ namespace LOP
             return e.Grade;
         }
 
-        /// <summary>예측이 되감겨 맨 아래 순번이 <paramref name="idx"/>로 돌아갔다.</summary>
         /// <summary>
         /// 예측이 되감겨(서버가 내 쓸기를 받지 않음) 맨 아래 순번이 <paramref name="idx"/>로 돌아갔다 —
         /// 그 뒤에 깬 맞힘들의 바닥 틱·번개 연속·열기 증가를 되돌린다. 이미 날아간 조각·알림은 그림이라 둔다.
@@ -237,12 +250,64 @@ namespace LOP
             {
                 var u = e.History[e.History.Count - 1];
                 e.History.RemoveAt(e.History.Count - 1);
-                e.ReadyTick = u.ReadyTick;
-                e.LastLayout = u.LastLayout;
-                e.Zap = u.Zap;
-                e.Heat = Mathf.Max(0f, e.Heat - u.HeatGain);
+                Restore(e, u);
             }
         }
+
+        /// <summary>
+        /// 내 예측 틀림을 서버 사실과 맞춘다. 서버가 그 쓸기 틱을 지났는데(<paramref name="serverSeenTick"/> — 서버가 본 내 입력 틱)
+        /// 기절이 그 틀림의 기절 끝에 못 미치면 서버는 그 틀림을 받지 않은 것(늦게 닿아 버렸거나 서버에선 기절 중이었다) —
+        /// 번개 연속·열기·바닥 틱을 되돌린다. 받았으면 기록만 지운다. 아직 그 틱 전이면 기다린다.
+        /// 서버 기절 끝은 틀릴 때만 (쓸기 틱 + 기절 길이)로 늘어나고 줄지 않으므로 "못 미침 = 안 받음"이다.
+        /// </summary>
+        public void RewindMiss(string entityId, long serverSeenTick, long serverStunUntilTick)
+        {
+            var e = Of(entityId);
+            if (e == null) return;
+            for (int i = 0; i < e.History.Count; i++)
+            {
+                var u = e.History[i];
+                if (!u.Miss || serverSeenTick < u.SwingTick) continue;
+                e.History.RemoveAt(i);
+                if (serverStunUntilTick >= u.StunUntilTick)
+                {
+                    i--;
+                    continue;
+                }
+                if (i == e.History.Count)
+                {
+                    Restore(e, u);
+                }
+                else
+                {
+                    //  뒤에 쌓인 맞힘이 있으면 지금 값은 그 맞힘이 정했다 — 열기만 돌려주고,
+                    //  그 맞힘이 되감길 때 틀림 전 값으로 돌아가도록 기록을 이어 붙인다.
+                    e.Heat = Mathf.Min(BrickWallHitGrade.HeatMax, e.Heat + MissLoss(u));
+                    var next = e.History[i];
+                    next.ReadyTick = u.ReadyTick;
+                    next.Zap = u.Zap;
+                    e.History[i] = next;
+                }
+                i--;
+            }
+        }
+
+        private static void Push(Entry e, Undo u)
+        {
+            if (e.History.Count >= HistoryMax) e.History.RemoveAt(0);
+            e.History.Add(u);
+        }
+
+        private static void Restore(Entry e, Undo u)
+        {
+            e.ReadyTick = u.ReadyTick;
+            e.LastLayout = u.LastLayout;
+            e.Zap = u.Zap;
+            //  틀림은 ×0.3이라 그때 잃은 양을 돌려준다(그 뒤 식은 만큼은 그대로 둔다).
+            e.Heat = u.Miss ? Mathf.Min(BrickWallHitGrade.HeatMax, e.Heat + MissLoss(u)) : Mathf.Max(0f, e.Heat - u.HeatGain);
+        }
+
+        private static float MissLoss(Undo u) => u.HeatBefore - BrickWallHitGrade.HeatAfterMiss(u.HeatBefore);
 
         public void Cool(float dt)
         {

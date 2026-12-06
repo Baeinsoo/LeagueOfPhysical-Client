@@ -716,6 +716,8 @@ namespace LOP
             /// <summary>벽돌이 깨졌다(맨 아래가 한 칸 줄었다). 방해 벽돌 첫 방은 false.</summary>
             public bool Broke;
             public bool BrokenJunk;
+            /// <summary>이번에 깨진 벽돌 수(맞힘일 때). 남 선수는 스냅 하나에 쓸기가 여럿 실려 올 수 있다.</summary>
+            public int Broken;
             public int BrokenInk;
             public int BrokenEmoji;
             /// <summary>쓸기 전 맨 아래 벽돌의 판 배치 번호·순번(빠르기 판정이 "판 바뀐 첫 벽돌"을 가린다).</summary>
@@ -745,7 +747,7 @@ namespace LOP
             if (!had || p.LastTick < 0 || p.LastTick <= prev.Tick) return false;
             swing = new Swing
             {
-                Dir = p.LastDir, Ok = p.LastOk, Broke = p.LastOk && p.Idx > prev.Idx,
+                Dir = p.LastDir, Ok = p.LastOk, Broke = p.LastOk && p.Idx > prev.Idx, Broken = p.LastOk && p.Idx > prev.Idx ? p.Idx - prev.Idx : 0,
                 BrokenJunk = prev.Junk, BrokenInk = prev.Ink, BrokenEmoji = prev.Emoji,
                 CellLayout = prev.Layout, CellIdx = prev.Idx,
             };

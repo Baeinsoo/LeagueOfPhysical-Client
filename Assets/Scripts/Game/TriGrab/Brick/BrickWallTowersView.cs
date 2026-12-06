@@ -235,6 +235,7 @@ namespace LOP
             tower.Root.transform.SetPositionAndRotation(BrickWallSeats.TowerPos(p.Seat, n), BrickWallLayout.FrameRotation(p.Seat, n));
 
             grades.Rewind(p.EntityId, p.Idx);
+            if (p.EntityId == state.MyEntityId) RewindMyMiss();
             if (tracker.Detect(p, out var swing)) OnSwing(tower, p, n, swing, now);
             if (tower.LastIdx >= 0 && p.Idx > tower.LastIdx) tower.DropStart = now;
             tower.LastIdx = p.Idx;
@@ -268,6 +269,16 @@ namespace LOP
                 slot.Root.transform.localScale = i == 0 ? Vector3.one : new Vector3(squash.x, squash.y, 1f);
                 Apply(slot, p.Queue[p.Idx + i], i == 0);
             }
+        }
+
+        /// <summary>서버가 받지 않은 내 예측 틀림을 되돌린다. 남 선수는 서버 값만 그리므로 되감을 것이 없다.</summary>
+        private void RewindMyMiss()
+        {
+            var server = state.Match.Get(state.MyEntityId);
+            if (server == null) return;
+            //  서버가 내 입력을 어디까지 봤나 — 예측 보정(BrickPrediction.Reconcile)과 같은 기준.
+            long seen = server.InputTick >= 0 ? server.InputTick : state.ServerTick;
+            grades.RewindMiss(state.MyEntityId, seen, server.StunUntilTick);
         }
 
         private void OnSwing(Tower tower, BrickPlayer p, int n, BrickSwingTracker.Swing swing, float now)
@@ -311,6 +322,7 @@ namespace LOP
                     MyPop(HitWords[NoiseIndex(HitWords.Length)], HitWordColor, popSide, now);
                     GradePop(grade, popSide, now);
                 }
+                for (int k = 1; k < swing.Broken; k++) BreakMore(tower, p, swing, k, e, mine);
             }
             else if (swing.BrokenJunk)
             {
@@ -318,6 +330,34 @@ namespace LOP
                 Emit(e, BrickWallFxKind.Crack);
                 if (mine) MyPop("쩍!", CrackWordColor, popSide, now);
             }
+        }
+
+        /// <summary>
+        /// 스냅 하나에 실려 온 둘째 깨짐부터(남 선수). 벽돌마다 깨짐 연출·판정을 내고, 판정은 반응 시간을 모르니 좋음 이하.
+        /// 벽돌은 큐에서 순서대로 읽는다(없으면 첫 벽돌 것). 망치는 한 번만 휘두른다(HammerView).
+        /// </summary>
+        private void BreakMore(Tower tower, BrickPlayer p, BrickSwingTracker.Swing swing, int k, BrickWallFxEvent e, bool mine)
+        {
+            int idx = swing.CellIdx + k;
+            var cell = idx >= 0 && idx < p.Queue.Count ? p.Queue[idx] : null;
+            bool junk = cell?.Junk ?? swing.BrokenJunk;
+            int ink = cell?.Ink ?? swing.BrokenInk;
+            int layout = cell?.Layout ?? swing.CellLayout;
+            int grade = grades.OnSwing(p.EntityId, true, true, junk, layout, idx, p.LastTick, p.StunUntilTick, state.OpenTick, BrickWallHitGrade.Good);
+            var towerPos = tower.Root.transform.position;
+            var frame = tower.Root.transform.rotation;
+            if (tower.Slots.Count > 0)
+            {
+                Release(tower.Slots[0]);
+                tower.Slots.RemoveAt(0);
+            }
+            fx.Break(towerPos, frame, swing.Dir, junk, TriGrabPalette.Ink(ink), mine, BrickWallHitGrade.BreakStrength(grade));
+            fx.Grade(towerPos, frame, swing.Dir, BrickWallHammerPose.DefaultBody, grade, mine);
+            e.Junk = junk;
+            e.Grade = grade;
+            e.Zap = grades.ZapOf(p.EntityId);
+            e.Ink = TriGrabPalette.Ink(ink);
+            Emit(e, BrickWallFxKind.Break);
         }
 
         private void OnIntroLand(Tower tower, BrickPlayer p, float now)

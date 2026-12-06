@@ -39,11 +39,23 @@ namespace LOP.Tests
             var t = new KnockbackRecordTracker();
             for (int i = 0; i < 3; i++) t.ObserveFx(new KnockbackFx(KnockbackFxKind.ShotFired, Vector3.zero, "me", mine: true));
             t.ObserveFx(new KnockbackFx(KnockbackFxKind.ShotFired, Vector3.zero, "you"));
-            t.ObserveFx(new KnockbackFx(KnockbackFxKind.Hit, Vector3.zero, "me", "you", mine: true));
+            t.ObserveFx(new KnockbackFx(KnockbackFxKind.Hit, Vector3.zero, "me", "you", mine: true, fireTick: 1));
             t.ObserveFx(new KnockbackFx(KnockbackFxKind.Hit, Vector3.zero, "you", "me", aboutMe: true));
             Assert.IsNull(t.Accuracy, "판이 끝나기 전엔 안 적는다");
             t.MarkFinished();
             Assert.AreEqual(33.3, t.Accuracy.Value, 1e-9);
+        }
+
+        [Test]
+        public void Accuracy_BombCatchingThree_IsOneHit()
+        {
+            var t = new KnockbackRecordTracker();
+            for (int i = 0; i < 4; i++) t.ObserveFx(new KnockbackFx(KnockbackFxKind.ShotFired, Vector3.zero, "me", mine: true, fireTick: 10 + i));
+            //  폭탄 한 발(fireTick 13)이 셋을 날림 — 서버는 맞은 사람마다 사건을 보낸다.
+            foreach (var victim in new[] { "a", "b", "c" })
+                t.ObserveFx(new KnockbackFx(KnockbackFxKind.Hit, Vector3.zero, "me", victim, mine: true, fireTick: 13));
+            t.MarkFinished();
+            Assert.AreEqual(25.0, t.Accuracy.Value, 1e-9);
         }
 
         [Test]

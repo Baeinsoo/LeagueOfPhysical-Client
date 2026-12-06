@@ -23,15 +23,17 @@ namespace LOP
     /// 넉백 효과음. 웹 시안의 소리를 그대로 런타임 합성한다 — 오락실은 시안 neon 세트, 용암·기본 맵은 시안 기본 세트.
     /// 시안은 크기 v를 조리법에 곱했지만 여기선 v=1로 지어 두고 재생 크기로 준다(클립 하나로 거리마다 다른 크기).
     /// 한 프레임에 같은 소리는 한 번, 전체는 <see cref="MaxPerFrame"/>개까지만 — 8명 판에서 소리가 뭉개지지 않게.
+    /// 프레임 동안 모았다가 끝에(LateTick) 큰 소리부터 낸다 — 먼저 온 먼 남의 소리가 내 소리(크기 1)를 밀어내지 않게.
     /// </summary>
-    public sealed class KnockbackAudio : IKnockbackSound, IInitializable, IDisposable
+    public sealed class KnockbackAudio : IKnockbackSound, IInitializable, ILateTickable, IDisposable
     {
         public const int MaxPerFrame = 4;
 
         private readonly KnockbackThemeKind kind;
         private readonly Dictionary<KnockbackSfx, AudioClip> clips = new Dictionary<KnockbackSfx, AudioClip>();
-        private readonly HashSet<KnockbackSfx> playedInFrame = new HashSet<KnockbackSfx>();
-        private int frameOfCount = -1, countInFrame;
+        private readonly Dictionary<KnockbackSfx, float> pending = new Dictionary<KnockbackSfx, float>();
+        private readonly List<KeyValuePair<KnockbackSfx, float>> order = new List<KeyValuePair<KnockbackSfx, float>>();
+        private int pendingFrame = -1;
         private GameObject root;
         private AudioSource source;
         private bool disposed;
@@ -63,15 +65,22 @@ namespace LOP
         {
             if (disposed || isMuted() || volume <= 0f) return;
             int f = frame();
-            if (f != frameOfCount)
-            {
-                frameOfCount = f;
-                countInFrame = 0;
-                playedInFrame.Clear();
-            }
-            if (countInFrame >= MaxPerFrame || !playedInFrame.Add(sfx)) return;
-            countInFrame++;
-            playOneShot(ClipOf(sfx), Mathf.Clamp01(volume));
+            if (f != pendingFrame) LateTick();
+            pendingFrame = f;
+            volume = Mathf.Clamp01(volume);
+            if (!pending.TryGetValue(sfx, out var had) || volume > had) pending[sfx] = volume;
+        }
+
+        public void LateTick()
+        {
+            if (pending.Count == 0) return;
+            order.Clear();
+            order.AddRange(pending);
+            pending.Clear();
+            //  크기가 같으면 먼저 정의된 소리(맞음·내 아픔 쪽)부터 — 순서가 프레임마다 흔들리지 않게.
+            order.Sort((a, b) => a.Value != b.Value ? b.Value.CompareTo(a.Value) : a.Key.CompareTo(b.Key));
+            if (disposed) return;
+            for (int i = 0; i < order.Count && i < MaxPerFrame; i++) playOneShot(ClipOf(order[i].Key), order[i].Value);
         }
 
         internal AudioClip ClipOf(KnockbackSfx sfx)

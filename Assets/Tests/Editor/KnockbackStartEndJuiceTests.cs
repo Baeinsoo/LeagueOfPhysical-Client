@@ -63,6 +63,27 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void MatchEnd_TimesOut_AtServerRule()
+        {
+            Assert.IsFalse(KnockbackMatchEnd.TimedOut(1100, 100, 1000), "서버도 > 로 잰다");
+            Assert.IsTrue(KnockbackMatchEnd.TimedOut(1101, 100, 1000));
+            Assert.IsFalse(KnockbackMatchEnd.TimedOut(99999, 100, 0), "시간 상한 없음");
+            Assert.IsFalse(KnockbackMatchEnd.TimedOut(99999, long.MaxValue, 1000), "출발 전");
+        }
+
+        [Test]
+        public void MatchEnd_FiresOnce()
+        {
+            var end = new KnockbackMatchEnd();
+            int count = 0;
+            end.Ended += () => count++;
+            end.Signal();
+            end.Signal();
+            Assert.AreEqual(1, count, "마지막 장외 뒤 유예 중 또 떨어져도 징·팡파르는 한 번");
+            Assert.IsTrue(end.HasEnded);
+        }
+
+        [Test]
         public void StartLook_DrumGongDuel()
         {
             var played = new System.Collections.Generic.List<KnockbackSfx>();

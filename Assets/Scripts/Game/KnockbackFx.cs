@@ -30,11 +30,14 @@ namespace LOP
         /// <summary>쏨: 폭탄 탄.</summary>
         public readonly bool Bomb;
         public readonly Vector2 Direction;
+        /// <summary>쏨·맞음의 탄 발사 틱(없으면 -1). 폭탄 하나가 여럿을 맞혀도 같은 탄이다.</summary>
+        public readonly long FireTick;
 
         public KnockbackFx(KnockbackFxKind kind, Vector3 position, string actorId = null, string targetId = null, bool mine = false,
                            bool aboutMe = false, bool big = false, int itemKind = 0, bool lastZone = false, bool bomb = false,
-                           Vector2 direction = default)
+                           Vector2 direction = default, long fireTick = -1)
         {
+            FireTick = fireTick;
             Kind = kind;
             Position = position;
             ActorId = actorId;

@@ -7,7 +7,7 @@ namespace LOP
 {
     /// <summary>
     /// 넉백 개인 기록을 센다(순수). 장외·연쇄는 서버 상태의 탈락자 중 "날린 사람 = 나"인 수, 쏜 수·맞힌 수는 연출 사건
-    /// (<see cref="KnockbackFxSource"/>)에서 내 쏨·내 탄의 맞힘. 폭발에 밀린 것은 맞힘으로 세지 않는다(누가 밀렸는지 사건이 없다).
+    /// (<see cref="KnockbackFxSource"/>)에서 내 쏨·내 탄의 맞힘. 맞힘은 탄(발사 틱)마다 한 번 — 서버는 폭탄에 날아간 사람마다 맞음 사건을 보낸다.
     /// 명중률은 비율이라 중도 나가기에 굳지 않게 판이 끝났을 때만 낸다(벽 허물기와 같은 이유).
     /// </summary>
     public sealed class KnockbackRecordTracker
@@ -15,7 +15,9 @@ namespace LOP
         public int Kos { get; private set; }
         public int ChainKos { get; private set; }
         public int Shots { get; private set; }
-        public int Hits { get; private set; }
+        private readonly HashSet<long> hitShots = new HashSet<long>();
+        /// <summary>무언가를 맞힌 내 탄 수(폭탄 하나가 여럿을 날려도 한 발).</summary>
+        public int Hits => hitShots.Count;
         public int PeakDanger { get; private set; }
         public bool Finished { get; private set; }
 
@@ -42,7 +44,7 @@ namespace LOP
         {
             if (!fx.Mine) return;
             if (fx.Kind == KnockbackFxKind.ShotFired) Shots++;
-            else if (fx.Kind == KnockbackFxKind.Hit) Hits++;
+            else if (fx.Kind == KnockbackFxKind.Hit) hitShots.Add(fx.FireTick);
         }
 
         public void ObserveDanger(int percent) => PeakDanger = Math.Max(PeakDanger, percent);
@@ -55,18 +57,18 @@ namespace LOP
     {
         private readonly KnockbackClientState state;
         private readonly KnockbackFxSource source;
-        private readonly KnockbackKoBroadcaster broadcaster;
+        private readonly KnockbackMatchEnd end;
         private readonly MatchRecordSheet sheet;
         private readonly IGameDataStore gameDataStore;
         private readonly KnockbackRecordTracker tracker = new KnockbackRecordTracker();
         private bool dirty;
 
-        public KnockbackRecordReporter(KnockbackClientState state, KnockbackFxSource source, KnockbackKoBroadcaster broadcaster,
+        public KnockbackRecordReporter(KnockbackClientState state, KnockbackFxSource source, KnockbackMatchEnd end,
                                        MatchRecordSheet sheet, IGameDataStore gameDataStore)
         {
             this.state = state;
             this.source = source;
-            this.broadcaster = broadcaster;
+            this.end = end;
             this.sheet = sheet;
             this.gameDataStore = gameDataStore;
         }
@@ -75,7 +77,7 @@ namespace LOP
         {
             source.Fx += OnFx;
             state.Changed += OnState;
-            broadcaster.Finished += OnFinished;
+            end.Ended += OnFinished;
         }
 
         private void OnFx(KnockbackFx fx)
@@ -92,7 +94,7 @@ namespace LOP
             dirty = true;
         }
 
-        private void OnFinished(Vector3? _)
+        private void OnFinished()
         {
             tracker.MarkFinished();
             dirty = true;
@@ -112,7 +114,7 @@ namespace LOP
         {
             source.Fx -= OnFx;
             state.Changed -= OnState;
-            broadcaster.Finished -= OnFinished;
+            end.Ended -= OnFinished;
         }
     }
 }

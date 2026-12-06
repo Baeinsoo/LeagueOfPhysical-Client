@@ -54,6 +54,7 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackJuice>().AsSelf();
             builder.RegisterEntryPoint<KnockbackHazardFx>();
             builder.RegisterEntryPoint<KnockbackBumpFx>();
+            builder.RegisterEntryPoint<KnockbackMatchEnd>().AsSelf();
             builder.RegisterEntryPoint<KnockbackKoJuice>();
             builder.RegisterEntryPoint<KnockbackIntroCamera>();
             builder.RegisterEntryPoint<KnockbackRecordReporter>();

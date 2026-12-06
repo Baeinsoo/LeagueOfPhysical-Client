@@ -91,16 +91,36 @@ namespace LOP.Tests
         {
             audio.Play(KnockbackSfx.Hit);
             audio.Play(KnockbackSfx.Hit);
+            audio.LateTick();
             Assert.AreEqual(1, played.Count, "같은 프레임 같은 소리는 한 번");
             audio.Play(KnockbackSfx.Shot);
             audio.Play(KnockbackSfx.Bump);
             audio.Play(KnockbackSfx.Ko);
             audio.Play(KnockbackSfx.Blast);
-            Assert.AreEqual(4, played.Count, "한 프레임 4개까지");
+            audio.Play(KnockbackSfx.Pick);
+            audio.LateTick();
+            Assert.AreEqual(5, played.Count, "한 프레임 4개까지");
             frame++;
             audio.Play(KnockbackSfx.Hit, 0.3f);
-            Assert.AreEqual(5, played.Count);
-            Assert.AreEqual(0.3f, played[4].volume, 1e-6f);
+            audio.LateTick();
+            Assert.AreEqual(6, played.Count);
+            Assert.AreEqual(0.3f, played[5].volume, 1e-6f);
+        }
+
+        [Test]
+        public void Play_MineWinsOverFaintOthers()
+        {
+            //  먼 남의 쏨이 먼저 와도 내 쏨(크기 1)이 묻히지 않는다.
+            audio.Play(KnockbackSfx.Shot, 0.07f);
+            audio.Play(KnockbackSfx.Shot, 1f);
+            audio.Play(KnockbackSfx.Bump, 0.1f);
+            audio.Play(KnockbackSfx.Ko, 0.1f);
+            audio.Play(KnockbackSfx.Blast, 0.1f);
+            audio.Play(KnockbackSfx.Hurt, 1f);
+            audio.LateTick();
+            Assert.AreEqual(4, played.Count);
+            Assert.AreEqual(1f, played[0].volume, 1e-6f);
+            Assert.AreEqual(1f, played[1].volume, 1e-6f, "4칸 다툼에서 내 소리가 이긴다");
         }
 
         [Test]
@@ -108,6 +128,7 @@ namespace LOP.Tests
         {
             audio.isMuted = () => true;
             audio.Play(KnockbackSfx.Hit);
+            audio.LateTick();
             Assert.AreEqual(0, played.Count);
         }
     }

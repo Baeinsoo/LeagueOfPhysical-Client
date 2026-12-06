@@ -112,14 +112,14 @@ namespace LOP
             //  불꽃이 날아간 쪽으로 쏠린다(시안은 탄 방향 — 쏜 몸 → 맞은 몸으로 대신한다).
             var dir = new Vector2(at.x - from.x, at.z - from.z);
             dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector2.zero;
-            Emit(new KnockbackFx(KnockbackFxKind.Hit, at, shooterId, victimId, mine, victimId == me, big, direction: dir));
+            Emit(new KnockbackFx(KnockbackFxKind.Hit, at, shooterId, victimId, mine, victimId == me, big, direction: dir, fireTick: fireTick));
         }
 
         internal void OnRemoteShot(string shooterId, long fireTick, Vector2 origin, Vector2 direction, bool bomb)
         {
             if (shooterId == myId()) return;
             if (!First(KnockbackFxKind.ShotFired, shooterId, fireTick)) return;
-            Emit(new KnockbackFx(KnockbackFxKind.ShotFired, ShotPosition(shooterId, origin), shooterId, bomb: bomb, direction: direction));
+            Emit(new KnockbackFx(KnockbackFxKind.ShotFired, ShotPosition(shooterId, origin), shooterId, bomb: bomb, direction: direction, fireTick: fireTick));
         }
 
         internal void OnBlast(string shooterId, long blastTick, Vector2 position)
@@ -140,7 +140,7 @@ namespace LOP
                 {
                     var s = list[i];
                     if (s.ShooterId != me || !First(KnockbackFxKind.ShotFired, me, s.FireTick)) continue;
-                    Emit(new KnockbackFx(KnockbackFxKind.ShotFired, ShotPosition(me, s.Origin), me, mine: true, bomb: s.IsBomb, direction: s.Direction));
+                    Emit(new KnockbackFx(KnockbackFxKind.ShotFired, ShotPosition(me, s.Origin), me, mine: true, bomb: s.IsBomb, direction: s.Direction, fireTick: s.FireTick));
                 }
             }
 

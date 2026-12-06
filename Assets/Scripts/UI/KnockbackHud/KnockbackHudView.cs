@@ -45,6 +45,12 @@ namespace LOP.UI
             viewModel.ZoneText.Subscribe(t => zoneText.text = t).AddTo(Disposables);
             viewModel.MyDamageText.Subscribe(t => damageText.text = t).AddTo(Disposables);
             viewModel.MyDamageColor.Subscribe(c => damageText.style.color = c).AddTo(Disposables);
+            var dangerFill = Root.Q<VisualElement>("danger-fill");
+            var rosterText = Root.Q<Label>("roster-text");
+            viewModel.MyDangerBar.Subscribe(w => dangerFill.style.width = Length.Percent(w)).AddTo(Disposables);
+            viewModel.MyDamageColor.Subscribe(c => dangerFill.style.backgroundColor = c).AddTo(Disposables);
+            viewModel.MyDamageText.Subscribe(t => dangerFill.parent.style.display = t.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex).AddTo(Disposables);
+            viewModel.RosterText.Subscribe(t => rosterText.text = t).AddTo(Disposables);
 
             var statsPanel = Root.Q<VisualElement>("stats-panel");
             statsPanel.style.display = viewModel.StatsVisible ? DisplayStyle.Flex : DisplayStyle.None;

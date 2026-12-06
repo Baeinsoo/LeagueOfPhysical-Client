@@ -42,6 +42,37 @@ namespace LOP.UI
         public ReadOnlyReactiveProperty<string> MyDamageText => myDamageText;
         public ReadOnlyReactiveProperty<Color> MyDamageColor => myDamageColor;
 
+        private readonly ReactiveProperty<float> myDangerBar = new ReactiveProperty<float>(0f);
+        private readonly ReactiveProperty<string> rosterText = new ReactiveProperty<string>("");
+        /// <summary>위험도 숫자 아래 막대 폭(0~100%).</summary>
+        public ReadOnlyReactiveProperty<float> MyDangerBar => myDangerBar;
+        /// <summary>남은 사람 점(살아 있으면 색, 떨어지면 회색).</summary>
+        public ReadOnlyReactiveProperty<string> RosterText => rosterText;
+
+        /// <summary>시안 #bar: 폭 = 위험도 / 1.5 %, 150에서 가득.</summary>
+        public static float DangerBarPercent(int damage) => Mathf.Clamp(damage / 1.5f, 0f, 100f);
+
+        private static readonly Color OutColor = new Color(0.45f, 0.45f, 0.5f);
+
+        /// <summary>사람마다 점 하나. 팀전은 팀 색, 개인전은 흰색, 탈락은 회색.</summary>
+        public static string RosterTextFor(IReadOnlyList<KoPlayer> players, int teamCount, int myTeam)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var p in players)
+            {
+                Color c = p.EliminatedTick >= 0 ? OutColor
+                    : teamCount >= 2 ? (KnockbackTeamRingView.RingColor(myTeam, p.Team) ?? Color.white) : Color.white;
+                sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(c)).Append(">●</color>");
+            }
+            return sb.ToString();
+        }
+
+        private void OnStateChanged()
+        {
+            int team = state.TeamCount >= 2 ? state.MyTeamOf(gameDataStore?.userEntityId, gameDataStore?.formerEntityId) : 0;
+            rosterText.Value = RosterTextFor(state.SnapshotKoPlayers(), state.TeamCount, team);
+        }
+
         private readonly ReactiveProperty<string> speedPips = new ReactiveProperty<string>("");
         private readonly ReactiveProperty<string> rangePips = new ReactiveProperty<string>("");
         private readonly ReactiveProperty<string> ammoPips = new ReactiveProperty<string>("");
@@ -79,6 +110,7 @@ namespace LOP.UI
         {
             this.fxSource = fxSource;
             fxSource.Fx += OnFx;
+            state.Changed += OnStateChanged;
             this.theme = theme;
             this.glow = glow;
             this.runner = runner;
@@ -233,6 +265,7 @@ namespace LOP.UI
         public void Tick()
         {
             hurtGlow.Value = glow.Hurt(Time.unscaledTime);
+            if (rosterText.Value.Length == 0) OnStateChanged();
             if (spectateAt >= 0f && Time.unscaledTime >= spectateAt)
             {
                 spectateAt = -1f;
@@ -279,13 +312,18 @@ namespace LOP.UI
                 return;
             }
             myDamageText.Value = $"{body.DamagePercent}%";
-            myDamageColor.Value = KnockbackDamageLabel.ColorFor(body.DamagePercent);
+            bool blinkOn = !KnockbackDamageLabel.IsBlinking(body.DamagePercent) || KnockbackDamageLabel.BlinkPhaseOn(Time.unscaledTime);
+            myDamageColor.Value = blinkOn ? KnockbackDamageLabel.ColorFor(body.DamagePercent) : Color.white;
+            myDangerBar.Value = DangerBarPercent(body.DamagePercent);
         }
 
         public void Dispose()
         {
             koBroadcaster.Ko -= OnKo;
             fxSource.Fx -= OnFx;
+            state.Changed -= OnStateChanged;
+            myDangerBar.Dispose();
+            rosterText.Dispose();
             koBroadcaster.Finished -= OnFinished;
             koText.Dispose();
             finishText.Dispose();

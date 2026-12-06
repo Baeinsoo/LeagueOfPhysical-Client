@@ -374,6 +374,26 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void HDR_볼륨은_블룸_문턱_1_25와_비네팅을_갖는다()
+        {
+            var profile = BrickWallStageLighting.BuildProfile(true);
+            try
+            {
+                Assert.IsTrue(profile.TryGet<Bloom>(out var bloom), "HDR: 블룸 있음");
+                Assert.AreEqual(1.25f, bloom.threshold.value, 1e-5f);
+                Assert.IsTrue(profile.TryGet<Vignette>(out _));
+                var ldr = BrickWallStageLighting.BuildProfile(false);
+                Assert.IsFalse(ldr.TryGet<Bloom>(out _), "LDR: 블룸 없음");
+                Assert.IsTrue(ldr.TryGet<Vignette>(out _));
+                Object.DestroyImmediate(ldr);
+            }
+            finally
+            {
+                Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
         public void LDR_카메라는_볼륨에_블룸이_없고_비네팅만_있다()
         {
             var (go, cam, sun) = Rig(LightShadows.Soft, 1f, false);

@@ -1,5 +1,6 @@
 using LOP.UI;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace LOP.Tests
 {
@@ -81,6 +82,22 @@ namespace LOP.Tests
             end.Signal();
             Assert.AreEqual(1, count, "마지막 장외 뒤 유예 중 또 떨어져도 징·팡파르는 한 번");
             Assert.IsTrue(end.HasEnded);
+        }
+
+        [Test]
+        public void Spectate_SelfKo_DoesNotBlameAnyone()
+        {
+            StringAssert.Contains("떨어뜨린 선수", KnockbackHudViewModel.SpectateTextFor(knockedByOther: true));
+            StringAssert.DoesNotContain("떨어뜨린", KnockbackHudViewModel.SpectateTextFor(knockedByOther: false));
+        }
+
+        [Test]
+        public void Listener_Spectating_UsesCameraTarget()
+        {
+            var at = new Vector3(3f, 0f, 4f);
+            Assert.AreEqual(5f, KnockbackJuice.ListenerDistance(at, Vector3.zero, null), 1e-5f);
+            Assert.AreEqual(5f, KnockbackJuice.ListenerDistance(at, null, Vector3.zero), 1e-5f, "몸이 없으면 카메라가 보는 곳에서 잰다");
+            Assert.Greater(KnockbackJuice.ListenerDistance(at, null, null), 100f);
         }
 
         [Test]

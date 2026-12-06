@@ -54,6 +54,14 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void Punch_ShakeOff_NoMotion()
+        {
+            shake.ShakeOff = true;
+            shake.Punch();
+            Assert.AreEqual(Vector3.zero, shake.Advance(0.5f / KnockbackCameraShake.PunchDecayPerSecond), "흔들림을 끄면 당김도 없다");
+        }
+
+        [Test]
         public void Punch_PeaksMidway_DecaysToZero()
         {
             shake.Punch();

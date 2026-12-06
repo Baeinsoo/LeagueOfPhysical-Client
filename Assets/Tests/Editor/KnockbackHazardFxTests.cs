@@ -58,5 +58,42 @@ namespace LOP.Tests
             KnockbackBumpFx.Step(slow, 0f, 6f, true);
             Assert.IsFalse(KnockbackBumpFx.Step(slow, 0.05f, 3f, true), "3 줄어든 것은 부딪힘이 아니다");
         }
+
+        [Test]
+        public void Bump_TeleportFrame_NotABump()
+        {
+            var t = new KnockbackBumpFx.Track();
+            KnockbackBumpFx.Step(t, 0f, 12f, true);
+            Assert.IsFalse(KnockbackBumpFx.Step(t, 0.016f, 400f, true), "보정 순간 이동은 속도로 안 본다");
+            Assert.IsFalse(KnockbackBumpFx.Step(t, 0.032f, 2f, true), "순간 이동 뒤 멈춘 것도 부딪힘이 아니다");
+            var u = new KnockbackBumpFx.Track();
+            KnockbackBumpFx.Step(u, 0f, 12f, true);
+            Assert.IsTrue(KnockbackBumpFx.Step(u, 0.032f, 2f, true), "양성 대조: 진짜 급정지는 부딪힘");
+        }
+
+        [Test]
+        public void Bump_VeryFastFlight_StillBumps()
+        {
+            var t = new KnockbackBumpFx.Track();
+            KnockbackBumpFx.Step(t, 0f, 80f, true);
+            KnockbackBumpFx.Step(t, 0.016f, 79f, true);
+            Assert.IsTrue(KnockbackBumpFx.Step(t, 0.032f, 10f, true), "위험도가 높아 아주 빠르게 날아도 부딪힘은 보인다");
+        }
+
+        [Test]
+        public void Bump_SmallSnapAtLowSpeed_NotABump()
+        {
+            var t = new KnockbackBumpFx.Track();
+            KnockbackBumpFx.Step(t, 0f, 8f, true);
+            KnockbackBumpFx.Step(t, 0.016f, 48f, true);
+            Assert.IsFalse(KnockbackBumpFx.Step(t, 0.032f, 8f, true), "0.8 m 보정 순간 이동(48 m/s로 읽힘) 뒤 제 속도로 돌아온 것");
+        }
+
+        [Test]
+        public void Bump_MyBodyUsesDrawnTick()
+        {
+            Assert.AreEqual(49, KnockbackBumpFx.FlyingCheckTick(mine: true, elapsed: 1.0, interval: 0.02, remoteTick: 7));
+            Assert.AreEqual(7, KnockbackBumpFx.FlyingCheckTick(mine: false, elapsed: 1.0, interval: 0.02, remoteTick: 7));
+        }
     }
 }

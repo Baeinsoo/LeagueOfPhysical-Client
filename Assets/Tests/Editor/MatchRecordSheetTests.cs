@@ -23,6 +23,38 @@ namespace LOP.Tests
         private static string KeyOf(RecordMetric m) => RecordKey.For(Mode, Map, m.Id);
 
         [Test]
+        public void 끝까지_간_판만의_값은_중간에_나가면_빠진다()
+        {
+            var sheet = Sheet();
+            sheet.Set(Streak, 3d);
+            sheet.SetIfCompleted(Time, 60d);
+            sheet.Dispose();
+            Assert.IsFalse(store.TryGetBest(KeyOf(Time), out _), "판이 안 끝났으면 저장하지 않는다");
+            Assert.IsTrue(store.TryGetBest(KeyOf(Streak), out _), "양성 대조: 보통 값은 남는다");
+        }
+
+        [Test]
+        public void 판이_끝난_걸_본_뒤_나가면_끝까지_간_판만의_값도_남는다()
+        {
+            var sheet = Sheet();
+            sheet.SetIfCompleted(Time, 60d);
+            sheet.MarkCompleted();
+            sheet.Dispose();
+            Assert.IsTrue(store.TryGetBest(KeyOf(Time), out _), "판 끝 통보 전에 나가도 판은 끝났다");
+        }
+
+        [Test]
+        public void 끝까지_간_판만의_값은_판_끝_확정에_실린다()
+        {
+            var sheet = Sheet();
+            sheet.SetIfCompleted(Time, 60d);
+            var outcomes = sheet.Commit();
+            Assert.AreEqual(1, outcomes.Count);
+            Assert.AreEqual(60d, outcomes[0].Value);
+            Assert.IsTrue(store.TryGetBest(KeyOf(Time), out _));
+        }
+
+        [Test]
         public void 처음_기록은_첫_기록으로_저장하고_결과에_싣는다()
         {
             var sheet = Sheet();

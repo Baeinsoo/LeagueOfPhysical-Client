@@ -51,8 +51,8 @@ namespace LOP
                 var side = Vector2.ClampMagnitude(new Vector2(random(), random()), 1f) * (Shake * MaxOffset);
                 offset = new Vector3(side.x, side.y, 0f);
             }
-            //  당김은 흔들림 끄기와 상관없이 낸다 — 부드러운 움직임이라 멀미 걱정이 없다.
-            offset.z += PunchOffset(PunchValue, distance());
+            //  흔들림을 끈 사람은 카메라가 제멋대로 움직이는 것 자체를 원치 않는다 — 당김도 끈다.
+            if (!ShakeOff) offset.z += PunchOffset(PunchValue, distance());
             applyOffset(offset);
             return offset;
         }

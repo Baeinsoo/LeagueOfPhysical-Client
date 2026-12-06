@@ -17,6 +17,8 @@ namespace LOP
         private readonly Func<(int gameModeId, int mapId)> _ids;
         private readonly List<RecordMetric> _metrics = new List<RecordMetric>();
         private readonly Dictionary<string, double> _values = new Dictionary<string, double>();
+        private readonly HashSet<string> _completedOnly = new HashSet<string>();
+        private bool _sawEnd;
         private int _gameModeId;
         private int _mapId;
         private IReadOnlyList<RecordOutcome> _committed;
@@ -51,8 +53,19 @@ namespace LOP
             _values[metric.Id] = value;
         }
 
-        /// <summary>판마다 한 번 비교·저장. 두 번째부터는 첫 결과를 그대로 돌려준다. 지표 순서(<see cref="RecordMetric.Order"/>)로.</summary>
-        public IReadOnlyList<RecordOutcome> Commit()
+        /// <summary>
+        /// 판이 끝까지 갔을 때만 남길 값(비율처럼 중간에 나가면 굳어 버리는 것). 서버의 판 끝 통보로 확정할 때만 실리고,
+        /// 중간에 나가 스코프가 치워질 때(<see cref="Dispose"/>)는 빠진다 — 종목이 "끝났나"를 스스로 잴 필요가 없다.
+        /// </summary>
+        public void SetIfCompleted(RecordMetric metric, double value)
+        {
+            Set(metric, value);
+            if (_committed == null && metric != null) _completedOnly.Add(metric.Id);
+        }
+
+        /// <summary>판마다 한 번 비교·저장. 두 번째부터는 첫 결과를 그대로 돌려준다. 지표 순서(<see cref="RecordMetric.Order"/>)로.
+        /// <paramref name="matchCompleted"/>가 거짓이면(중간에 나감) <see cref="SetIfCompleted"/> 값은 빼고 확정한다.</summary>
+        public IReadOnlyList<RecordOutcome> Commit(bool matchCompleted = true)
         {
             if (_committed != null)
             {
@@ -64,6 +77,10 @@ namespace LOP
             var outcomes = new List<RecordOutcome>(sorted.Count);
             foreach (var metric in sorted)
             {
+                if (!matchCompleted && _completedOnly.Contains(metric.Id))
+                {
+                    continue;
+                }
                 double value = _values[metric.Id];
                 string key = RecordKey.For(_gameModeId, _mapId, metric.Id);
                 double previous = 0d;
@@ -79,7 +96,10 @@ namespace LOP
             return _committed;
         }
 
-        public void Dispose() => Commit();
+        /// <summary>판이 끝난 것을 봤다(서버 판 끝 방송 등). 판 끝 통보가 오기 전에 나가도 <see cref="SetIfCompleted"/> 값이 남는다.</summary>
+        public void MarkCompleted() => _sawEnd = true;
+
+        public void Dispose() => Commit(matchCompleted: _sawEnd);
 
         //  한 번 알면 그대로 쥔다 — 판 끝에 방 정보가 비워져도 처음 안 값으로 저장한다.
         private void CatchIds()

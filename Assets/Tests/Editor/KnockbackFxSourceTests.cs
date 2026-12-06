@@ -36,7 +36,7 @@ namespace LOP.Tests
             capsules = new List<KnockbackCapsules.Capsule>();
             now = 100;
             version = 0;
-            source = new KnockbackFxSource(state, registry, () => "me", () => now, () => shots, () => capsules);
+            source = new KnockbackFxSource(state, registry, () => "me", () => now, () => shots);
             fx = new List<KnockbackFx>();
             source.Fx += f => fx.Add(f);
         }
@@ -81,14 +81,14 @@ namespace LOP.Tests
             source.OnRemoteShot("you", 5, Vector2.zero, Vector2.right, false);
             source.OnRemoteShot("you", 5, Vector2.zero, Vector2.right, false);
             Assert.AreEqual(1, Count(KnockbackFxKind.ShotFired));
-            Assert.IsFalse(fx[0].Mine);
+            Assert.IsFalse(fx.Find(f => f.Kind == KnockbackFxKind.ShotFired).Mine, "내 쏨은 다시 쏘는 연출을 내지 않는다");
         }
 
         [Test]
         public void Hit_SameMessageTwice_FiresOnce()
         {
-            source.OnHit("you", 50, "me");
-            source.OnHit("you", 50, "me");
+            source.OnHit("you", 50, "me", Vector2.zero);
+            source.OnHit("you", 50, "me", Vector2.zero);
             Assert.AreEqual(1, Count(KnockbackFxKind.Hit));
             Assert.IsTrue(fx[0].AboutMe);
             Assert.IsFalse(fx[0].Mine);
@@ -98,12 +98,12 @@ namespace LOP.Tests
         public void Hit_Big_WhenVictimAtLeast72AndMine()
         {
             state.Apply(Msg(youDamage: 71));
-            source.OnHit("me", 1, "you");
+            source.OnHit("me", 1, "you", Vector2.zero);
             state.Apply(Msg(youDamage: 72));
-            source.OnHit("me", 2, "you");
-            source.OnHit("you", 3, "me");
+            source.OnHit("me", 2, "you", Vector2.zero);
+            source.OnHit("you", 3, "me", Vector2.zero);
             state.Apply(Msg(meDamage: 90, youDamage: 72));
-            source.OnHit("you", 4, "me");
+            source.OnHit("you", 4, "me", Vector2.zero);
             Assert.IsFalse(fx[0].Big, "71");
             Assert.IsTrue(fx[1].Big, "72 + 내 탄");
             Assert.IsTrue(fx[1].Mine);
@@ -127,12 +127,79 @@ namespace LOP.Tests
 
             capsules.Add(new KnockbackCapsules.Capsule(2, new Vector2(0.5f, 0f), 0, 99));
             source.Tick();
+            Assert.AreEqual(0, Count(KnockbackFxKind.CapsuleBroken), "누가 깼는지는 서버 사건만 말한다 — 가까운 몸으로 짐작하지 않는다");
+            source.OnPickup("you", KnockbackPickupSource.Capsule, 0, new Vector2(0.5f, 0f), 2);
+            source.OnPickup("you", KnockbackPickupSource.Capsule, 0, new Vector2(0.5f, 0f), 2);
             Assert.AreEqual(1, Count(KnockbackFxKind.CapsuleBroken));
-            Assert.IsTrue(fx[0].Mine, "가장 가까운 몸이 나");
+            Assert.AreEqual("you", fx[0].ActorId, "나보다 멀어도 서버가 말한 사람");
+            Assert.IsFalse(fx[0].Mine);
         }
 
         [Test]
-        public void Crate_LandsThenPickedByNearest()
+        public void Crate_InAirAtJoin_StillLands()
+        {
+            var first = Msg();
+            first.Crate = new KnockbackCrateWire { Id = 3, LandTick = 150, X = 0, Z = 0 };
+            state.Apply(first);
+            source.Tick();
+            now = 150;
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.CrateLanded), "들어올 때 떨어지던 상자는 착지를 보여 준다");
+        }
+
+        [Test]
+        public void Hit_UsesServerDirection()
+        {
+            state.Apply(Msg());
+            source.OnHit("you", 10, "me", new Vector2(0f, 1f));
+            Assert.AreEqual(new Vector2(0f, 1f), fx[0].Direction, "쏜 몸 → 맞은 몸(−x)이 아니라 서버가 준 탄 방향");
+        }
+
+        [Test]
+        public void OwnShot_ServerEcho_IsConfirmedOnce_NotFiredAgain()
+        {
+            state.Apply(Msg());
+            source.OnRemoteShot("me", 40, Vector2.zero, Vector2.right, false);
+            source.OnRemoteShot("me", 40, Vector2.zero, Vector2.right, false);
+            Assert.AreEqual(0, Count(KnockbackFxKind.ShotFired), "내 쏨 연출은 예측 때 이미 났다");
+            Assert.AreEqual(1, Count(KnockbackFxKind.ShotConfirmed));
+            Assert.IsTrue(fx[0].Mine);
+            Assert.AreEqual(40, fx[0].FireTick);
+        }
+
+        [Test]
+        public void Super_SecondRealSuperAfterSlam_FiresAgain()
+        {
+            state.Apply(Msg());
+            state.OnSuper(new KnockbackSuperToC { UserId = "you", StartTick = 100, SlamTick = 115, X = 0, Z = 0 });
+            source.Tick();
+            now = 115;
+            source.Tick();
+            state.OnSuper(new KnockbackSuperToC { UserId = "you", StartTick = 118, SlamTick = 133, X = 0, Z = 0 });
+            source.Tick();
+            now = 133;
+            source.Tick();
+            Assert.AreEqual(2, Count(KnockbackFxKind.SuperWindup), "내려친 뒤 곧바로 다시 쓴 필살기는 새 필살기");
+            Assert.AreEqual(2, Count(KnockbackFxKind.SuperSlam));
+        }
+
+        [Test]
+        public void Super_PredictedThenServerStartDiffers_FiresOnce()
+        {
+            state.Apply(Msg());
+            state.PredictOwnSuper("me", 100, 15, Vector2.zero);
+            source.Tick();
+            state.OnSuper(new KnockbackSuperToC { UserId = "me", StartTick = 102, SlamTick = 117, X = 0, Z = 0 });
+            source.Tick();
+            now = 120;
+            source.Tick();
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.SuperWindup), "예측과 서버 시작 틱이 달라도 한 번");
+            Assert.AreEqual(1, Count(KnockbackFxKind.SuperSlam));
+        }
+
+        [Test]
+        public void Crate_LandsThenPickedByServerFact()
         {
             state.Apply(Msg());
             var m = Msg();
@@ -145,6 +212,8 @@ namespace LOP.Tests
             source.Tick();
             Assert.AreEqual(1, Count(KnockbackFxKind.CrateLanded));
             state.Apply(Msg());
+            Assert.AreEqual(0, Count(KnockbackFxKind.CratePicked), "사라지기만 한 상자는 짐작하지 않는다");
+            source.OnPickup("you", KnockbackPickupSource.Crate, (int)KnockbackItemKind.Bomb, new Vector2(9.5f, 0f), 1);
             Assert.AreEqual(1, Count(KnockbackFxKind.CratePicked));
             var picked = fx.Find(f => f.Kind == KnockbackFxKind.CratePicked);
             Assert.AreEqual("you", picked.ActorId);
@@ -152,7 +221,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void Item_DroppedThenPicked_ExpiredIsSilent()
+        public void Item_DroppedThenPickedByServerFact()
         {
             state.Apply(Msg());
             var m = Msg();
@@ -162,7 +231,10 @@ namespace LOP.Tests
             Assert.AreEqual(2, Count(KnockbackFxKind.ItemDropped));
             now = 200;
             state.Apply(Msg());
-            Assert.AreEqual(1, Count(KnockbackFxKind.ItemPicked), "8번은 만료로 사라졌다");
+            Assert.AreEqual(0, Count(KnockbackFxKind.ItemPicked), "사라지기만 해선 누가 주웠는지 모른다");
+            //  만료 직전(클라 틱이 앞서 이미 지났어도) 주운 것도 서버가 말하면 연출한다.
+            source.OnPickup("me", KnockbackPickupSource.Item, 2, new Vector2(0.5f, 0f), 7);
+            Assert.AreEqual(1, Count(KnockbackFxKind.ItemPicked));
             var picked = fx.Find(f => f.Kind == KnockbackFxKind.ItemPicked);
             Assert.IsTrue(picked.Mine);
             Assert.AreEqual(2, picked.ItemKind);

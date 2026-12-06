@@ -51,6 +51,7 @@ namespace LOP.UI
         public bool StatsVisible => config.ItemsEnabled;
 
         private readonly KnockbackScreenGlow glow;
+        private readonly KnockbackFxSource fxSource;
         private readonly ReactiveProperty<float> hurtGlow = new ReactiveProperty<float>(0f);
         private readonly ReactiveProperty<float> heatGlow = new ReactiveProperty<float>(0f);
         /// <summary>내가 맞았을 때 빨간 둘레 불투명도.</summary>
@@ -73,8 +74,11 @@ namespace LOP.UI
         public KnockbackHudViewModel(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackConfig config,
                                      KnockbackClientState state, IGameDataStore gameDataStore,
                                      GameFramework.World.EntityRegistry entityRegistry,
-                                     KnockbackKoBroadcaster koBroadcaster, KnockbackTheme theme, KnockbackScreenGlow glow)
+                                     KnockbackKoBroadcaster koBroadcaster, KnockbackTheme theme, KnockbackScreenGlow glow,
+                                     KnockbackFxSource fxSource)
         {
+            this.fxSource = fxSource;
+            fxSource.Fx += OnFx;
             this.theme = theme;
             this.glow = glow;
             this.runner = runner;
@@ -88,9 +92,40 @@ namespace LOP.UI
             koBroadcaster.Finished += OnFinished;
         }
 
-        private void OnFinished(Vector3? _) => finishText.Value = "경기 종료!";
+        private void OnFinished(Vector3? _)
+        {
+            finished = true;
+            spectateAt = -1f;
+            finishText.Value = "경기 종료!";
+        }
 
-        private void OnKo(KoAnnouncement a) => AddLine(KoLine(a), KoLineSeconds);
+        private void OnKo(KoAnnouncement a)
+        {
+            AddLine(KoLine(a, theme.Kind), KoLineSeconds);
+            if (a.VictimIsMe && !finished) spectateAt = Time.unscaledTime + SpectateDelay;
+        }
+
+        private void OnFx(KnockbackFx fx)
+        {
+            if (fx.Kind == KnockbackFxKind.ZoneRevealed) AddLine(RevealBanner(theme.Kind, fx.LastZone), RevealSeconds);
+        }
+
+        public const float RevealSeconds = 3f;
+        public const float SpectateDelay = 1.3f;
+        public const string SpectateText = "관전 중 — 나를 떨어뜨린 선수를 따라갑니다";
+        private float spectateAt = -1f;
+        private bool finished;
+
+        /// <summary>원 공개 띠(시안 ban·banLast).</summary>
+        public static string RevealBanner(KnockbackThemeKind kind, bool last)
+        {
+            switch (kind)
+            {
+                case KnockbackThemeKind.Arcade: return last ? "마지막 원 — 무대 불이 다 꺼진다" : "다음 원 공개 — 6초 뒤 바깥 불이 꺼진다";
+                case KnockbackThemeKind.Lava: return last ? "마지막 원 — 전부 용암이 된다" : "다음 원 공개 — 6초 뒤 용암이 차오른다";
+                default: return last ? "마지막 원" : "다음 원 공개 — 6초 뒤 원이 줄어든다";
+            }
+        }
 
         private void AddLine(string text, float seconds)
         {
@@ -125,12 +160,13 @@ namespace LOP.UI
         }
 
         /// <summary>문장에 팀 색을 입힌다. 이름 속 꺾쇠는 rich text로 읽히지 않게 뺀다.</summary>
-        public static string KoLine(KoAnnouncement a)
+        public static string KoLine(KoAnnouncement a, KnockbackThemeKind kind = KnockbackThemeKind.Plain)
         {
             string line = KnockbackKoFeed.Line(
                 a.KillerName == null ? null : Colorize(a.KillerName, a.KillerColor),
-                Colorize(a.VictimName, a.VictimColor), a.Chain, a.Streak);
-            return line;
+                Colorize(a.VictimName, a.VictimColor), a.Chain, a.Streak, KnockbackKoFeed.SelfPlace(kind));
+            //  내가 날렸거나 떨어진 줄은 금빛 바탕(시안 .ko.mine).
+            return a.KillerIsMe || a.VictimIsMe ? $"<mark=#FFC94A66>{line}</mark>" : line;
         }
 
         private static string Colorize(string name, Color? color)
@@ -197,6 +233,11 @@ namespace LOP.UI
         public void Tick()
         {
             hurtGlow.Value = glow.Hurt(Time.unscaledTime);
+            if (spectateAt >= 0f && Time.unscaledTime >= spectateAt)
+            {
+                spectateAt = -1f;
+                AddLine(SpectateText, RevealSeconds);
+            }
             heatGlow.Value = glow.Heat;
             if (koLines.RemoveAll(l => Time.unscaledTime >= l.expireAt) > 0) RenderKo();
 
@@ -244,6 +285,7 @@ namespace LOP.UI
         public void Dispose()
         {
             koBroadcaster.Ko -= OnKo;
+            fxSource.Fx -= OnFx;
             koBroadcaster.Finished -= OnFinished;
             koText.Dispose();
             finishText.Dispose();

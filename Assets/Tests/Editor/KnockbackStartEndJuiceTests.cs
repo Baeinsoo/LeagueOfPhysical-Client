@@ -1,0 +1,84 @@
+using LOP.UI;
+using NUnit.Framework;
+
+namespace LOP.Tests
+{
+    /// <summary>시작·원 공개·장외·끝 연출(spec §5): 문구·반응·시작 카메라.</summary>
+    public class KnockbackStartEndJuiceTests
+    {
+        private static KoAnnouncement Ko(bool killerMe, bool victimMe, bool self = false, bool chain = false, int streak = 1)
+            => new KoAnnouncement(self ? null : "A", null, "B", null, chain, streak, killerMe, victimMe);
+
+        [Test]
+        public void ZoneReveal_ShowsBanner()
+        {
+            Assert.AreEqual("다음 원 공개 — 6초 뒤 바깥 불이 꺼진다", KnockbackHudViewModel.RevealBanner(KnockbackThemeKind.Arcade, false));
+            Assert.AreEqual("마지막 원 — 전부 용암이 된다", KnockbackHudViewModel.RevealBanner(KnockbackThemeKind.Lava, true));
+            Assert.AreEqual(3f, KnockbackHudViewModel.RevealSeconds);
+        }
+
+        [Test]
+        public void Ko_Mine_BigTextAndPunch()
+        {
+            var mine = KnockbackKoJuice.ReactTo(Ko(true, false, chain: true));
+            Assert.AreEqual("연쇄 장외!", mine.BigWord);
+            Assert.IsTrue(mine.Punch);
+            Assert.AreEqual(KnockbackSfx.KoMine, mine.Sound);
+
+            var other = KnockbackKoJuice.ReactTo(Ko(false, false));
+            Assert.IsNull(other.BigWord);
+            Assert.IsFalse(other.Punch);
+            Assert.AreEqual(KnockbackSfx.Ko, other.Sound);
+
+            var fell = KnockbackKoJuice.ReactTo(Ko(false, true));
+            Assert.AreEqual(KnockbackSfx.KoMine, fell.Sound, "내가 떨어져도 화음");
+            Assert.IsNull(fell.BigWord);
+        }
+
+        [Test]
+        public void KoLine_MineIsGold_SelfUsesThemePlace()
+        {
+            StringAssert.StartsWith("<mark=", KnockbackHudViewModel.KoLine(Ko(true, false)));
+            Assert.AreEqual("A > B 장외!", KnockbackHudViewModel.KoLine(Ko(false, false)));
+            Assert.AreEqual("B 선수, 스스로 무대 밖으로", KnockbackHudViewModel.KoLine(Ko(false, false, self: true), KnockbackThemeKind.Arcade));
+        }
+
+        [Test]
+        public void IntroCamera_BeforeStart_Far()
+        {
+            Assert.AreEqual(1f, KnockbackIntroCamera.TargetBlend(3.0));
+            Assert.AreEqual(0f, KnockbackIntroCamera.TargetBlend(2.0));
+            Assert.AreEqual(20f * KnockbackIntroCamera.FarFactor, KnockbackIntroCamera.DistanceFor(1f, 20f).Value, 1e-4f);
+            Assert.Greater(KnockbackIntroCamera.FarFactor, 1.9f);
+            float b = KnockbackIntroCamera.Step(1f, 0f, 0.1f, false);
+            Assert.AreEqual(0.84f, b, 1e-4f, "카운트다운 중엔 초당 1.6 비율");
+        }
+
+        [Test]
+        public void IntroCamera_AfterStart_Null()
+        {
+            float b = 0.5f;
+            for (int i = 0; i < 60; i++) b = KnockbackIntroCamera.Step(b, 0f, 1f / 60f, true);
+            Assert.IsNull(KnockbackIntroCamera.DistanceFor(b, 20f), "출발 1초 안에 카메라를 돌려준다");
+        }
+
+        [Test]
+        public void StartLook_DrumGongDuel()
+        {
+            var played = new System.Collections.Generic.List<KnockbackSfx>();
+            var look = new KnockbackRaceStartLook(new SoundSpy(played));
+            look.Beat();
+            look.Go();
+            CollectionAssert.AreEqual(new[] { KnockbackSfx.Drum, KnockbackSfx.Gong }, played);
+            Assert.AreEqual("결투 시작!", look.GoText);
+            Assert.IsTrue(look.Animated, "박자 소리는 움직이는 모양일 때만 난다");
+        }
+
+        private sealed class SoundSpy : IKnockbackSound
+        {
+            private readonly System.Collections.Generic.List<KnockbackSfx> played;
+            public SoundSpy(System.Collections.Generic.List<KnockbackSfx> played) => this.played = played;
+            public void Play(KnockbackSfx sfx, float volume = 1f) => played.Add(sfx);
+        }
+    }
+}

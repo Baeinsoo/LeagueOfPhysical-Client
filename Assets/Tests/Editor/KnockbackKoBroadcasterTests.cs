@@ -46,7 +46,7 @@ namespace LOP.Tests
 
             state.Apply(Msg(2, 100, "a"));
             Assert.AreEqual(1, lines.Count);
-            Assert.AreEqual("철수의 한 방! 영희 장외", lines[0]);
+            Assert.AreEqual("철수 > 영희 장외!", lines[0]);
             Assert.AreEqual(1, finishes.Count, "둘 중 하나가 남아 판이 끝난다");
             Assert.AreEqual(new Vector3(3f, 0f, 4f), finishes[0].Value);
 

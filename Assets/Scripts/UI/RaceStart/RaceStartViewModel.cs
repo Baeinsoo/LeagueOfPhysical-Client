@@ -77,7 +77,7 @@ namespace LOP.UI
                     Alpha = 1f;
                     break;
                 case CountdownKind.Go:
-                    Text = "GO!";
+                    Text = look.GoText;
                     TextScale = RaceCountdown.Scale(frame.SecondsIn);
                     Alpha = RaceCountdown.GoAlpha(frame.SecondsIn);
                     break;

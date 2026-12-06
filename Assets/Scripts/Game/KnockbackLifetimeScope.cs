@@ -54,6 +54,8 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackJuice>().AsSelf();
             builder.RegisterEntryPoint<KnockbackHazardFx>();
             builder.RegisterEntryPoint<KnockbackBumpFx>();
+            builder.RegisterEntryPoint<KnockbackKoJuice>();
+            builder.RegisterEntryPoint<KnockbackIntroCamera>();
             builder.Register<KnockbackAudio>(Lifetime.Singleton).AsImplementedInterfaces().AsSelf();
 
             builder.RegisterEntryPoint<KnockbackBackdropView>();
@@ -81,7 +83,7 @@ namespace LOP
             builder.Register<KnockbackPadView>(Lifetime.Transient);
             builder.Register<KnockbackHudViewModel>(Lifetime.Transient);
             builder.Register<KnockbackHudView>(Lifetime.Transient);
-            builder.Register<IRaceStartLook, PlainRaceStartLook>(Lifetime.Singleton);
+            builder.Register<IRaceStartLook, KnockbackRaceStartLook>(Lifetime.Singleton);
             builder.Register<RaceStartViewModel>(Lifetime.Transient);
             builder.Register<RaceStartView>(Lifetime.Transient);
             builder.Register<RaceEliminatedView>(Lifetime.Transient);

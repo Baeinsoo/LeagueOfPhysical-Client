@@ -91,15 +91,20 @@ namespace LOP
             return events;
         }
 
-        public static string Line(string killerName, string victimName, bool chain, int streak)
+        /// <summary>시안 문구 "A ▶ B 장외!". 폰트에 ▶가 없어 &gt;로 쓴다.</summary>
+        public static string Line(string killerName, string victimName, bool chain, int streak, string selfPlace = "장외")
         {
-            if (killerName == null) return $"{victimName} 선수, 스스로 장외";
-            //  폰트에 ▶ 같은 기호가 없어 글자만 쓴다.
-            string text = $"{killerName}의 {(chain ? "연쇄" : "한 방")}! {victimName} 장외";
-            if (streak >= 3) return "트리플 장외! " + text;
-            if (streak == 2) return "더블 장외! " + text;
-            return text;
+            if (killerName == null) return $"{victimName} 선수, 스스로 {selfPlace}";
+            return $"{killerName} > {victimName} {Word(chain, streak)}";
         }
+
+        /// <summary>장외 한 단어(내가 날렸을 때 큰 글자로도 쓴다). 연속이 연쇄보다 먼저(시안).</summary>
+        public static string Word(bool chain, int streak)
+            => streak >= 3 ? "트리플 장외!" : streak == 2 ? "더블 장외!" : chain ? "연쇄 장외!" : "장외!";
+
+        /// <summary>스스로 떨어졌을 때 "선수, 스스로 ___"(시안 T.self).</summary>
+        public static string SelfPlace(KnockbackThemeKind kind)
+            => kind == KnockbackThemeKind.Arcade ? "무대 밖으로" : kind == KnockbackThemeKind.Lava ? "용암 속으로" : "장외";
 
         /// <summary>이 상태에서 판이 끝났는가: 개인전은 참가자 2명 이상에 살아남은 사람 ≤ 1, 팀전은 한 팀 전원 탈락.</summary>
         public static bool IsFinish(IReadOnlyList<KoPlayer> players, int teamCount)

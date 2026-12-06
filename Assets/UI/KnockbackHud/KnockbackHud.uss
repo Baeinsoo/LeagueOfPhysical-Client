@@ -86,3 +86,20 @@
     color: rgb(255, 214, 90);
     -unity-font-style: bold;
 }
+
+/* 화면 가장자리 빛(시안 #vig 빨강 · #heat 테마). 텍스처는 코드가 만들고, 불투명도는 부드럽게 바뀐다. */
+.edge-glow {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    opacity: 0;
+    -unity-background-scale-mode: stretch-to-fill;
+    transition-property: opacity;
+    transition-duration: 0.35s;
+}
+
+.edge-heat {
+    transition-duration: 0.4s;
+}

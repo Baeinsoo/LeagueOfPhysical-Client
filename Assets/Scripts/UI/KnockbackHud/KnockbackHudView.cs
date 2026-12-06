@@ -9,6 +9,7 @@ namespace LOP.UI
         private readonly KnockbackHudViewModel viewModel;
         private IVisualElementScheduledItem tick;
         private bool disposed;
+        private UnityEngine.Texture2D vigTexture, heatTexture;
 
         public KnockbackHudView(KnockbackHudViewModel viewModel)
         {
@@ -20,6 +21,17 @@ namespace LOP.UI
         public override void OnOpen()
         {
             base.OnOpen();
+
+            var vig = Root.Q<VisualElement>("vig");
+            var heat = Root.Q<VisualElement>("heat");
+            bool lava = viewModel.ThemeKind == LOP.KnockbackThemeKind.Lava;
+            vigTexture = LOP.KnockbackScreenGlow.EdgeTexture(LOP.KnockbackTheme.Hex(0xFF3B30), false);
+            //  시안: 오락실은 하늘색 둘레, 용암은 아래쪽 주황 열기.
+            heatTexture = LOP.KnockbackScreenGlow.EdgeTexture(lava ? LOP.KnockbackTheme.Hex(0xFF6A1F) : LOP.KnockbackTheme.Hex(0x6FF3FF), lava);
+            vig.style.backgroundImage = new StyleBackground(vigTexture);
+            heat.style.backgroundImage = new StyleBackground(heatTexture);
+            viewModel.HurtGlow.Subscribe(v => vig.style.opacity = v).AddTo(Disposables);
+            viewModel.HeatGlow.Subscribe(v => heat.style.opacity = v).AddTo(Disposables);
 
             var aliveText = Root.Q<Label>("alive-text");
             var zoneText = Root.Q<Label>("zone-text");
@@ -62,6 +74,8 @@ namespace LOP.UI
                     tick?.Pause();
                     tick = null;
                     viewModel.Dispose();
+                    if (vigTexture != null) UnityEngine.Object.Destroy(vigTexture);
+                    if (heatTexture != null) UnityEngine.Object.Destroy(heatTexture);
                 }
             }
             base.Dispose(disposing);

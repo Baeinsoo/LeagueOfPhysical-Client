@@ -49,6 +49,15 @@ namespace LOP.UI
 
         /// <summary>아이템 맵에서만 스탯 점·스킬 이름을 보인다.</summary>
         public bool StatsVisible => config.ItemsEnabled;
+
+        private readonly KnockbackScreenGlow glow;
+        private readonly ReactiveProperty<float> hurtGlow = new ReactiveProperty<float>(0f);
+        private readonly ReactiveProperty<float> heatGlow = new ReactiveProperty<float>(0f);
+        /// <summary>내가 맞았을 때 빨간 둘레 불투명도.</summary>
+        public ReadOnlyReactiveProperty<float> HurtGlow => hurtGlow;
+        /// <summary>위험 칸 위에 있는 동안 테마 둘레 불투명도.</summary>
+        public ReadOnlyReactiveProperty<float> HeatGlow => heatGlow;
+        public KnockbackThemeKind ThemeKind => theme.Kind;
         public ReadOnlyReactiveProperty<string> SpeedPips => speedPips;
         public ReadOnlyReactiveProperty<string> RangePips => rangePips;
         public ReadOnlyReactiveProperty<string> AmmoPips => ammoPips;
@@ -64,9 +73,10 @@ namespace LOP.UI
         public KnockbackHudViewModel(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackConfig config,
                                      KnockbackClientState state, IGameDataStore gameDataStore,
                                      GameFramework.World.EntityRegistry entityRegistry,
-                                     KnockbackKoBroadcaster koBroadcaster, KnockbackTheme theme)
+                                     KnockbackKoBroadcaster koBroadcaster, KnockbackTheme theme, KnockbackScreenGlow glow)
         {
             this.theme = theme;
+            this.glow = glow;
             this.runner = runner;
             this.world = world;
             this.config = config;
@@ -186,6 +196,8 @@ namespace LOP.UI
 
         public void Tick()
         {
+            hurtGlow.Value = glow.Hurt(Time.unscaledTime);
+            heatGlow.Value = glow.Heat;
             if (koLines.RemoveAll(l => Time.unscaledTime >= l.expireAt) > 0) RenderKo();
 
             if (ShouldAnnounceCrate(crateAnnounced, state.Crate.HasValue))

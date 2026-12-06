@@ -48,6 +48,9 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackRemoteShotHandler>();
             builder.RegisterEntryPoint<KnockbackFxSource>().AsSelf();
             builder.RegisterEntryPoint<KnockbackBurstFx>().AsSelf();
+            builder.RegisterEntryPoint<KnockbackCameraShake>().AsSelf();
+            builder.RegisterEntryPoint<KnockbackPopWords>().AsSelf();
+            builder.Register<KnockbackScreenGlow>(Lifetime.Singleton);
             builder.Register<KnockbackAudio>(Lifetime.Singleton).AsImplementedInterfaces().AsSelf();
 
             builder.RegisterEntryPoint<KnockbackBackdropView>();

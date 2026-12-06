@@ -17,7 +17,7 @@ namespace LOP
         public static readonly Color PedestalTop = Hex("#5a4d85");
         public static readonly Color HammerIron = Hex("#A9B7CC");
 
-        public enum Plate { Stone, Crate, CrateCracked }
+        public enum Plate { Crate, CrateCracked }
 
         // ---------------------------------------------------------------- 메시
 
@@ -417,30 +417,11 @@ namespace LOP
 
         // ---------------------------------------------------------------- 텍스처
 
-        /// <summary>
-        /// 벽돌 앞면 판. 돌 = 얼룩 돌 테 + 깨진 모서리 + 안쪽 어두운 둥근 판(위 벽돌들의 빈 얼굴, 맨 아래는 글자 패널이 덮는다).
-        /// 상자 = 판자 줄 + 굵은 테, 첫 방을 맞은 상자는 금이 간다. 글자·그림은 여기 없다(월드 UI가 그린다).
-        /// </summary>
+        /// <summary>방해 상자 앞면 판: 판자 줄 + 굵은 테, 첫 방을 맞은 상자는 금이 간다. 돌 벽돌은 FBX 판을 그대로 쓴다.</summary>
         public static Texture2D PlateTexture(Plate kind)
         {
             const int w = 256, h = 96;
-            var rng = new Rng(kind == Plate.Stone ? 5 : 7);
             Color[] px;
-            if (kind == Plate.Stone)
-            {
-                px = Canvas(w, h, Hex("#ddc6a3"));
-                for (int i = 0; i < 120; i++)
-                {
-                    var c = i % 3 != 0 ? new Color(120 / 255f, 96 / 255f, 70 / 255f, 0.25f) : new Color(1f, 248 / 255f, 230 / 255f, 0.35f);
-                    Disc(px, w, h, rng.Next() * w, rng.Next() * h, 0.7f + rng.Next() * 1.7f, c, true);
-                }
-                StrokeRect(px, w, h, 0, 0, w, h, 4, Hex("#9c8466"));
-                ChipCorners(px, w, h, Hex("#8a7358"));
-                RoundRect(px, w, h, 9, 8, w - 18, h - 16, 9, Hex("#33294a"));
-                RoundRect(px, w, h, 13, 12, w - 26, h - 24, 6, Hex("#4a4063"));
-                RoundRect(px, w, h, 16, 14, w - 32, 12, 5, new Color(1f, 1f, 1f, 0.06f), true);
-            }
-            else
             {
                 px = Canvas(w, h, Hex("#a8743f"));
                 for (int y = 24; y < h; y += 24) Line(px, w, h, 0, y, w, y, 1.2f, Hex("#7a4f26"));
@@ -516,7 +497,7 @@ namespace LOP
 
         /// <summary>
         /// <paramref name="root"/> 아래 렌더러들의 그림자 드리우기·받기. 실제로 그림자가 생기는지는 해(주 조명)가 정한다
-        /// — 이 판 조명(<see cref="BrickWallStageLighting"/>)이 끄면 아무것도 안 생긴다.
+        /// — 이 판 조명(<see cref="BrickWallStageLighting"/>)은 연출 켬일 때 해의 그림자를 켠다.
         /// </summary>
         public static void ShadowsOn(GameObject root, bool cast, bool receive)
         {
@@ -652,17 +633,6 @@ namespace LOP
 
         // ---------------------------------------------------------------- 픽셀 그리기 (y는 아래가 0 — 텍스처 그대로)
 
-        private struct Rng
-        {
-            private uint s;
-            public Rng(int seed) { s = (uint)seed * 2654435761u + 1u; }
-            public float Next()
-            {
-                s = s * 1664525u + 1013904223u;
-                return ((s >> 8) & 0xFFFF) / 65536f;
-            }
-        }
-
         private static Color[] Canvas(int w, int h, Color c)
         {
             var px = new Color[w * h];
@@ -699,21 +669,6 @@ namespace LOP
             FillRect(px, w, h, x, y + rh - width, rw, width, c);
             FillRect(px, w, h, x, y + width, width, rh - 2 * width, c);
             FillRect(px, w, h, x + rw - width, y + width, width, rh - 2 * width, c);
-        }
-
-        private static void RoundRect(Color[] px, int w, int h, int x, int y, int rw, int rh, float r, Color c, bool blend = false)
-        {
-            for (int j = y; j < y + rh; j++)
-            {
-                for (int i = x; i < x + rw; i++)
-                {
-                    float qx = Mathf.Max(Mathf.Max(x + r - (i + 0.5f), (i + 0.5f) - (x + rw - r)), 0f);
-                    float qy = Mathf.Max(Mathf.Max(y + r - (j + 0.5f), (j + 0.5f) - (y + rh - r)), 0f);
-                    if (qx * qx + qy * qy > r * r) continue;
-                    if (blend) Blend(px, w, h, i, j, c);
-                    else if (i >= 0 && j >= 0 && i < w && j < h) px[j * w + i] = c;
-                }
-            }
         }
 
         private static void Disc(Color[] px, int w, int h, float cx, float cy, float r, Color c, bool blend)
@@ -755,22 +710,6 @@ namespace LOP
                     var p = new Vector2(i + 0.5f, j + 0.5f);
                     float k = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
                     if ((a + ab * k - p).sqrMagnitude <= r * r) Blend(px, w, h, i, j, c);
-                }
-            }
-        }
-
-        private static void ChipCorners(Color[] px, int w, int h, Color c)
-        {
-            int[,] corners = { { 0, 0, 1, 1 }, { w, 0, -1, 1 }, { 0, h, 1, -1 }, { w, h, -1, -1 } };
-            for (int k = 0; k < 4; k++)
-            {
-                int x = corners[k, 0], y = corners[k, 1], sx = corners[k, 2], sy = corners[k, 3];
-                float a = (10 + (k * 7) % 9) * 0.66f, b = (8 + (k * 5) % 11) * 0.66f;
-                //  모서리에서 떨어져 나간 작은 삼각형
-                for (int j = 0; j < b; j++)
-                {
-                    float span = a * (1f - j / b);
-                    for (int i = 0; i < span; i++) Blend(px, w, h, sx > 0 ? x + i : x - 1 - i, sy > 0 ? y + j : y - 1 - j, c);
                 }
             }
         }

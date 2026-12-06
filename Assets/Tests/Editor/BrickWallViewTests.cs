@@ -1313,6 +1313,10 @@ namespace LOP.Tests
                     Assert.AreEqual(BrickWallLayout.FaceZ, slot.Find("Face").localPosition.z, 1e-5f, "글자 z");
                     Assert.AreEqual(0f, slot.Find("Front").localPosition.x, 1e-5f);
                     Assert.AreEqual(0f, slot.Find("Front").localPosition.y, 1e-5f);
+                    Assert.AreEqual(junk, slot.Find("Front").GetComponent<Renderer>().enabled, junk ? "상자는 판자 앞판을 그린다" : "돌은 앞판 없이 FBX 남색 판이 보인다");
+                    var upper = view.SlotOf("me", 1);
+                    if (upper != null && !state.Me.Queue[state.Me.Idx + 1].Junk)
+                        Assert.IsFalse(upper.Find("Front").GetComponent<Renderer>().enabled, "위쪽 돌 벽돌도 앞판 없음");
                 }
             }
             finally

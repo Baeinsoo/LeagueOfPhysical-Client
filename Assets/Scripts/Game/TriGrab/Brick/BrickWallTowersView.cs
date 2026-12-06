@@ -83,8 +83,8 @@ namespace LOP
         //  내 "띠용~": 기절 끝 틱까지만 — 판이 끝나거나 보정으로 기절이 일찍 풀려도 남지 않게 매 프레임 확인한다.
         private bool boing;
         private int boingToken = -1;
-        private Material tintMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat;
-        private Texture2D stonePlateTex, cratePlateTex, crackedPlateTex;
+        private Material tintMat, crateMat, cratePlateMat, crackedPlateMat;
+        private Texture2D cratePlateTex, crackedPlateTex;
         private Mesh plateMesh, ringMesh;
         private int slotsMade;
         private GameObject worldRoot;
@@ -132,13 +132,11 @@ namespace LOP
         public void Start()
         {
             tintMat = CardRushDraw.Opaque("BrickWall_SeatTint", Color.white);
-            stonePlateTex = BrickWallLook.PlateTexture(BrickWallLook.Plate.Stone);
             cratePlateTex = BrickWallLook.PlateTexture(BrickWallLook.Plate.Crate);
             crackedPlateTex = BrickWallLook.PlateTexture(BrickWallLook.Plate.CrateCracked);
             //  방해 상자는 돌과 같은 FBX 메시에 상자 색 재질 하나만 입힌다(돌은 FBX 재질 그대로).
             crateMat = BrickWallLook.Toon("BrickWall_Crate", BrickWallLook.Crate);
             BrickWallLook.Rim(crateMat, BrickWallLook.RimLight, 0.28f, 3f);
-            stonePlateMat = BrickWallLook.Unlit("BrickWall_StonePlate", Color.white, stonePlateTex);
             cratePlateMat = BrickWallLook.Unlit("BrickWall_CratePlate", Color.white, cratePlateTex);
             crackedPlateMat = BrickWallLook.Unlit("BrickWall_CrackedPlate", Color.white, crackedPlateTex);
             plateMesh = BrickWallLook.PlateMesh(BrickWallLayout.BrickW - 0.072f, BrickWallLayout.BrickH - 0.066f);
@@ -322,7 +320,7 @@ namespace LOP
                     MyPop(HitWords[NoiseIndex(HitWords.Length)], HitWordColor, popSide, now);
                     GradePop(grade, popSide, now);
                 }
-                for (int k = 1; k < swing.Broken; k++) BreakMore(tower, p, swing, k, e, mine);
+                for (int k = 1; k < swing.Broken; k++) BreakMore(tower, p, swing, k, e, mine, k < BreakFxMax);
             }
             else if (swing.BrokenJunk)
             {
@@ -336,7 +334,10 @@ namespace LOP
         /// 스냅 하나에 실려 온 둘째 깨짐부터(남 선수). 벽돌마다 깨짐 연출·판정을 내고, 판정은 반응 시간을 모르니 좋음 이하.
         /// 벽돌은 큐에서 순서대로 읽는다(없으면 첫 벽돌 것). 망치는 한 번만 휘두른다(HammerView).
         /// </summary>
-        private void BreakMore(Tower tower, BrickPlayer p, BrickSwingTracker.Swing swing, int k, BrickWallFxEvent e, bool mine)
+        //  한 스냅에 깨짐이 이만큼 넘게 실려 와도(멈췄다 돌아온 폰 등) 연출·사건은 이만큼만 낸다. 판정 기록·벽돌 치우기는 전부 센다.
+        public const int BreakFxMax = 3;
+
+        private void BreakMore(Tower tower, BrickPlayer p, BrickSwingTracker.Swing swing, int k, BrickWallFxEvent e, bool mine, bool withFx)
         {
             int idx = swing.CellIdx + k;
             var cell = idx >= 0 && idx < p.Queue.Count ? p.Queue[idx] : null;
@@ -351,6 +352,7 @@ namespace LOP
                 Release(tower.Slots[0]);
                 tower.Slots.RemoveAt(0);
             }
+            if (!withFx) return;
             fx.Break(towerPos, frame, swing.Dir, junk, TriGrabPalette.Ink(ink), mine, BrickWallHitGrade.BreakStrength(grade));
             fx.Grade(towerPos, frame, swing.Dir, BrickWallHammerPose.DefaultBody, grade, mine);
             e.Junk = junk;
@@ -500,7 +502,7 @@ namespace LOP
             slot.Root.transform.SetParent(parent, false);
             slot.Body = BrickWallLook.MeshObject("Body", slot.Root.transform, BrickWallModels.Brick(slotsMade++), BrickWallModels.Prop, Vector3.zero, Quaternion.identity, Vector3.one).GetComponent<Renderer>();
             BrickWallLook.ShadowsOn(slot.Body.gameObject, true, true);
-            slot.Quad = BrickWallLook.MeshObject("Front", slot.Root.transform, plateMesh, stonePlateMat,
+            slot.Quad = BrickWallLook.MeshObject("Front", slot.Root.transform, plateMesh, cratePlateMat,
                 new Vector3(0f, 0f, BrickWallLayout.FrontZ), Quaternion.identity, Vector3.one).GetComponent<Renderer>();
             return slot;
         }
@@ -532,7 +534,9 @@ namespace LOP
             if (sig == slot.Signature) return;
             slot.Signature = sig;
             slot.Body.sharedMaterials = BodyMaterials(slot.Body, c.Junk ? crateMat : BrickWallModels.Prop);
-            slot.Quad.sharedMaterial = !c.Junk ? stonePlateMat : c.Hp > 1 ? cratePlateMat : crackedPlateMat;
+            //  돌 벽돌은 FBX의 남색 판이 그대로 보여야 하니 앞판 쿼드를 그리지 않는다. 상자만 판자·금 그림을 얹는다.
+            slot.Quad.enabled = c.Junk;
+            if (c.Junk) slot.Quad.sharedMaterial = c.Hp > 1 ? cratePlateMat : crackedPlateMat;
 
             if (!c.Junk && !bottom)
             {
@@ -577,8 +581,8 @@ namespace LOP
             if (worldRoot != null) BrickWallLook.Kill(worldRoot);
             foreach (UnityEngine.Object o in new UnityEngine.Object[]
                      {
-                         tintMat, crateMat, stonePlateMat, cratePlateMat, crackedPlateMat,
-                         stonePlateTex, cratePlateTex, crackedPlateTex, plateMesh, ringMesh,
+                         tintMat, crateMat, cratePlateMat, crackedPlateMat,
+                         cratePlateTex, crackedPlateTex, plateMesh, ringMesh,
                      })
             {
                 BrickWallLook.Kill(o);

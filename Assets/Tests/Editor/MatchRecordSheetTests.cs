@@ -34,6 +34,16 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 판이_끝난_걸_본_뒤_나가면_끝까지_간_판만의_값도_남는다()
+        {
+            var sheet = Sheet();
+            sheet.SetIfCompleted(Time, 60d);
+            sheet.MarkCompleted();
+            sheet.Dispose();
+            Assert.IsTrue(store.TryGetBest(KeyOf(Time), out _), "판 끝 통보 전에 나가도 판은 끝났다");
+        }
+
+        [Test]
         public void 끝까지_간_판만의_값은_판_끝_확정에_실린다()
         {
             var sheet = Sheet();

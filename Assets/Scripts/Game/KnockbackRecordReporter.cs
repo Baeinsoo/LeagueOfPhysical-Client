@@ -56,13 +56,15 @@ namespace LOP
         private readonly KnockbackClientState state;
         private readonly KnockbackFxSource source;
         private readonly MatchRecordSheet sheet;
+        private readonly KnockbackMatchEnd end;
         private readonly IGameDataStore gameDataStore;
         private readonly KnockbackRecordTracker tracker = new KnockbackRecordTracker();
         private bool dirty;
 
-        public KnockbackRecordReporter(KnockbackClientState state, KnockbackFxSource source,
+        public KnockbackRecordReporter(KnockbackClientState state, KnockbackFxSource source, KnockbackMatchEnd end,
                                        MatchRecordSheet sheet, IGameDataStore gameDataStore)
         {
+            this.end = end;
             this.state = state;
             this.source = source;
             this.sheet = sheet;
@@ -73,6 +75,8 @@ namespace LOP
         {
             source.Fx += OnFx;
             state.Changed += OnState;
+            //  판 끝 방송을 봤으면 판 끝 통보(백엔드 보고 뒤라 몇 초 늦을 수 있다) 전에 나가도 명중률을 남긴다.
+            end.Ended += sheet.MarkCompleted;
         }
 
         private void OnFx(KnockbackFx fx)
@@ -103,6 +107,7 @@ namespace LOP
         {
             source.Fx -= OnFx;
             state.Changed -= OnState;
+            end.Ended -= sheet.MarkCompleted;
         }
     }
 }

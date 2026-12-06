@@ -198,9 +198,9 @@ namespace LOP
             }
         }
 
-        /// <summary>같은 사람의 두 필살기 시작 틱이 한 번의 필살기로 볼 만큼 가까운가.</summary>
+        /// <summary>같은 사람의 두 필살기 시작 틱이 한 번의 필살기인가 — 내려치기 전에 시작한 것만 같은 것(내려친 뒤 시작했으면 새 필살기).</summary>
         public static bool SameSuper(long knownStart, long knownSlam, long start)
-            => start <= knownSlam + SuperEpisodeSlackTicks && start >= knownStart - SuperEpisodeSlackTicks;
+            => start < knownSlam && start >= knownStart - SuperEpisodeSlackTicks;
 
         private void ScanOneUp(long now)
         {

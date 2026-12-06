@@ -168,10 +168,26 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void Super_SecondRealSuperAfterSlam_FiresAgain()
+        {
+            state.Apply(Msg());
+            state.OnSuper(new KnockbackSuperToC { UserId = "you", StartTick = 100, SlamTick = 115, X = 0, Z = 0 });
+            source.Tick();
+            now = 115;
+            source.Tick();
+            state.OnSuper(new KnockbackSuperToC { UserId = "you", StartTick = 118, SlamTick = 133, X = 0, Z = 0 });
+            source.Tick();
+            now = 133;
+            source.Tick();
+            Assert.AreEqual(2, Count(KnockbackFxKind.SuperWindup), "내려친 뒤 곧바로 다시 쓴 필살기는 새 필살기");
+            Assert.AreEqual(2, Count(KnockbackFxKind.SuperSlam));
+        }
+
+        [Test]
         public void Super_PredictedThenServerStartDiffers_FiresOnce()
         {
             state.Apply(Msg());
-            state.OnSuper(new KnockbackSuperToC { UserId = "me", StartTick = 100, SlamTick = 115, X = 0, Z = 0 });
+            state.PredictOwnSuper("me", 100, 15, Vector2.zero);
             source.Tick();
             state.OnSuper(new KnockbackSuperToC { UserId = "me", StartTick = 102, SlamTick = 117, X = 0, Z = 0 });
             source.Tick();

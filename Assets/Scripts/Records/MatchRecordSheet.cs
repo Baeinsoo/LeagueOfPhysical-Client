@@ -18,6 +18,7 @@ namespace LOP
         private readonly List<RecordMetric> _metrics = new List<RecordMetric>();
         private readonly Dictionary<string, double> _values = new Dictionary<string, double>();
         private readonly HashSet<string> _completedOnly = new HashSet<string>();
+        private bool _sawEnd;
         private int _gameModeId;
         private int _mapId;
         private IReadOnlyList<RecordOutcome> _committed;
@@ -95,7 +96,10 @@ namespace LOP
             return _committed;
         }
 
-        public void Dispose() => Commit(matchCompleted: false);
+        /// <summary>판이 끝난 것을 봤다(서버 판 끝 방송 등). 판 끝 통보가 오기 전에 나가도 <see cref="SetIfCompleted"/> 값이 남는다.</summary>
+        public void MarkCompleted() => _sawEnd = true;
+
+        public void Dispose() => Commit(matchCompleted: _sawEnd);
 
         //  한 번 알면 그대로 쥔다 — 판 끝에 방 정보가 비워져도 처음 안 값으로 저장한다.
         private void CatchIds()

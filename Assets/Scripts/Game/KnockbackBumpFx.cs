@@ -16,6 +16,8 @@ namespace LOP
         public const float Cooldown = 0.25f;
         /// <summary>맞은 직후 이만큼은 속도가 바뀌어도 부딪힘이 아니다(맞아서 바뀐 것).</summary>
         public const float HitGrace = 0.15f;
+        /// <summary>이보다 빠른 한 프레임은 보정 순간 이동이다 — 속도로 보지 않고 기록을 비운다.</summary>
+        public const float TeleportSpeed = 60f;
 
         internal sealed class Track
         {
@@ -32,11 +34,11 @@ namespace LOP
         private readonly ActorRegistry actors;
         private readonly GameFramework.World.EntityRegistry registry;
         private readonly IPlayerContext player;
-        private readonly GameFramework.Runner.IRunner runner;
+        private readonly EntityRenderClock renderClock;
         private readonly Dictionary<string, Track> tracks = new Dictionary<string, Track>();
 
         public KnockbackBumpFx(KnockbackFxSource source, KnockbackJuice juice, KnockbackTheme theme, ActorRegistry actors,
-                               GameFramework.World.EntityRegistry registry, IPlayerContext player, GameFramework.Runner.IRunner runner)
+                               GameFramework.World.EntityRegistry registry, IPlayerContext player, EntityRenderClock renderClock)
         {
             this.source = source;
             this.juice = juice;
@@ -44,7 +46,7 @@ namespace LOP
             this.actors = actors;
             this.registry = registry;
             this.player = player;
-            this.runner = runner;
+            this.renderClock = renderClock;
         }
 
         public void Start() => source.Fx += OnFx;
@@ -66,6 +68,11 @@ namespace LOP
         /// <summary>이번 프레임 속도를 넣고 부딪힘이면 참.</summary>
         internal static bool Step(Track t, float now, float speed, bool flying)
         {
+            if (speed > TeleportSpeed)
+            {
+                t.Speeds.Clear();
+                return false;
+            }
             t.Speeds.Add((now, speed));
             while (t.Speeds.Count > 0 && now - t.Speeds[0].time > Window) t.Speeds.RemoveAt(0);
             if (!flying || now < t.CooldownUntil || now - t.HitAt < HitGrace) return false;
@@ -81,7 +88,6 @@ namespace LOP
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
-            long tick = runner.tickUpdater.tick;
             foreach (var actor in actors.All)
             {
                 var model = actor.visualGameObject;
@@ -97,17 +103,12 @@ namespace LOP
                 var v = new Vector2(p.x - t.LastPosition.x, p.z - t.LastPosition.z) / dt;
                 t.LastPosition = p;
                 var body = registry.TryGet(actor.entityId, out var e) ? e.Get<KnockbackBody>() : null;
-                bool flying = body != null && tick < body.KnockbackEndTick;
+                //  그려진 몸과 같은 시각으로 — 남의 몸은 보간 시계(조금 과거), 내 몸은 예측 틱.
+                bool flying = body != null && renderClock.TickFor(actor.entityId) < body.KnockbackEndTick;
                 if (!Step(t, Time.time, v.magnitude, flying)) continue;
                 var fx = new KnockbackFx(KnockbackFxKind.Bump, p, actor.entityId, mine: actor.entityId == player.entityId);
-                juice.Play(KnockbackJuiceRules.CuesFor(fx, theme.Kind, Distance(p)));
+                juice.Play(KnockbackJuiceRules.CuesFor(fx, theme.Kind, juice.DistanceFromListener(p)));
             }
-        }
-
-        private float Distance(Vector3 at)
-        {
-            var t = player.entityId != null && registry.TryGet(player.entityId, out var e) ? e.Get<GameFramework.World.Transform>() : null;
-            return t == null ? 999f : new Vector2(at.x - t.Position.X, at.z - t.Position.Z).magnitude;
         }
 
         public void Dispose() => source.Fx -= OnFx;

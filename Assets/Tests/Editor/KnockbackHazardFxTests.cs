@@ -58,5 +58,17 @@ namespace LOP.Tests
             KnockbackBumpFx.Step(slow, 0f, 6f, true);
             Assert.IsFalse(KnockbackBumpFx.Step(slow, 0.05f, 3f, true), "3 줄어든 것은 부딪힘이 아니다");
         }
+
+        [Test]
+        public void Bump_TeleportFrame_NotABump()
+        {
+            var t = new KnockbackBumpFx.Track();
+            KnockbackBumpFx.Step(t, 0f, 12f, true);
+            Assert.IsFalse(KnockbackBumpFx.Step(t, 0.016f, 400f, true), "보정 순간 이동은 속도로 안 본다");
+            Assert.IsFalse(KnockbackBumpFx.Step(t, 0.032f, 2f, true), "순간 이동 뒤 멈춘 것도 부딪힘이 아니다");
+            var u = new KnockbackBumpFx.Track();
+            KnockbackBumpFx.Step(u, 0f, 12f, true);
+            Assert.IsTrue(KnockbackBumpFx.Step(u, 0.032f, 2f, true), "양성 대조: 진짜 급정지는 부딪힘");
+        }
     }
 }

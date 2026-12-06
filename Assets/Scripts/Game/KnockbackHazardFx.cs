@@ -82,7 +82,10 @@ namespace LOP
         public void LateTick()
         {
             float dt = Time.deltaTime;
-            long tick = runner.tickUpdater.tick;
+            //  화면에 그린 시각(한 틱 뒤)의 정수 틱 — tickUpdater.tick은 아직 오지 않은 틱이다.
+            double interval = runner.tickUpdater.interval;
+            if (interval <= 0d) return;
+            long tick = (long)System.Math.Floor((runner.tickUpdater.elapsedTime - interval) / interval);
             var floor = world.Floor;
             if (floor == null || !floor.HazardEdge) return;
             string me = player.entityId;

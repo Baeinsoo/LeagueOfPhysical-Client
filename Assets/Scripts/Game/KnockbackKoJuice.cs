@@ -75,6 +75,7 @@ namespace LOP
         private void OnFinished()
         {
             string me = gameDataStore?.userEntityId, former = gameDataStore?.formerEntityId;
+            //  서버 등수와 같은 규칙: 시간이 다 돼 끝나면 살아남은 사람(팀)은 모두 1위(DodgePlacements.Resolve) — 그래서 "살아 있음 = 이김".
             won = state.TeamCount >= 2
                 ? state.AliveCountOfTeam(state.MyTeamOf(me, former)) > 0
                 : me != null && !state.IsEliminated(me);

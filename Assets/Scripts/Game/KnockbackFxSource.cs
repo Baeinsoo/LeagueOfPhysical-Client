@@ -12,12 +12,13 @@ namespace LOP
     /// 연출 사건의 원천(spec §5.2). 서버가 확정해 보낸 메시지·상태와 내 예측 탄에서 사건을 뽑아 <see cref="Fx"/>로 한 번씩만 낸다.
     /// 내 몸은 예측·되감기로 같은 탄·같은 상태를 여러 번 지나므로, 사건마다 열쇠를 두고 한 번 낸 열쇠는 판이 끝날 때까지 기억한다.
     /// 첫 상태(재접속·판 중간 입장)에 이미 있던 것은 "본 것"으로만 적고 연출하지 않는다.
+    /// 누가 줍고 깼는지·어느 쪽으로 밀렸는지는 서버 사건이 말한 그대로만 쓴다 — 가까운 몸이나 몸 위치로 짐작하지 않는다.
     /// </summary>
     public sealed class KnockbackFxSource : ITickable, IDisposable
     {
         public const int BigDamagePercent = 72;
-        //  주인을 정할 때 이보다 멀면 "누가 주웠는지 모름"(사라짐)으로 본다.
-        public const float PickRadius = 3f;
+        //  예측 필살기와 서버 필살기는 시작 틱이 몇 틱 어긋날 수 있다 — 한 사람의 필살기는 이 틱 안에서 하나로 본다.
+        public const long SuperEpisodeSlackTicks = 25;
         //  1UP이 다시 참이 됐다 꺼지는(되감기) 흔들림을 한 번으로 — 같은 몸은 3초 안에 두 번 안 낸다.
         public const long OneUpCooldownTicks = 150;
 
@@ -28,15 +29,12 @@ namespace LOP
         private readonly Func<string> myId;
         private readonly Func<long> tick;
         private readonly Func<IReadOnlyList<KnockbackShot>> shots;
-        private readonly Func<IReadOnlyList<KnockbackCapsules.Capsule>> capsules;
         private IDisposable subscription;
 
         private readonly HashSet<(KnockbackFxKind, string, long, string)> fired = new HashSet<(KnockbackFxKind, string, long, string)>();
         private bool seeded;
-        private bool capsulesSeeded;
-        private readonly HashSet<int> brokenCapsules = new HashSet<int>();
-        private readonly Dictionary<int, KnockbackItemInfo> items = new Dictionary<int, KnockbackItemInfo>();
-        private readonly List<int> scratch = new List<int>();
+        private readonly HashSet<int> seenItems = new HashSet<int>();
+        private readonly Dictionary<string, (long start, long slam, bool slammed)> superEpisode = new Dictionary<string, (long, long, bool)>();
         private KnockbackCrateInfo? crate;
         private bool crateLanded;
         private int zoneCount;
@@ -46,22 +44,19 @@ namespace LOP
         [Inject]
         public KnockbackFxSource(KnockbackWorld world, KnockbackClientState state, GameFramework.World.EntityRegistry registry,
                                  IPlayerContext player, GameFramework.Runner.IRunner runner, ISubscriber<WorldEventBatchToC> batches)
-            : this(state, registry, () => player.entityId, () => runner.tickUpdater.tick,
-                   () => world.Shots.Shots, () => world.Capsules.All)
+            : this(state, registry, () => player.entityId, () => runner.tickUpdater.tick, () => world.Shots.Shots)
         {
             subscription = batches.Subscribe(OnBatch);
         }
 
         internal KnockbackFxSource(KnockbackClientState state, GameFramework.World.EntityRegistry registry, Func<string> myId,
-                                   Func<long> tick, Func<IReadOnlyList<KnockbackShot>> shots,
-                                   Func<IReadOnlyList<KnockbackCapsules.Capsule>> capsules)
+                                   Func<long> tick, Func<IReadOnlyList<KnockbackShot>> shots)
         {
             this.state = state;
             this.registry = registry;
             this.myId = myId;
             this.tick = tick;
             this.shots = shots;
-            this.capsules = capsules;
             state.Changed += OnStateChanged;
         }
 
@@ -79,8 +74,15 @@ namespace LOP
                 switch (rec.EventCase)
                 {
                     case WorldEventToC.EventOneofCase.KnockbackHit:
-                        OnHit(rec.KnockbackHit.ShooterId, rec.KnockbackHit.FireTick, rec.KnockbackHit.VictimId);
+                        OnHit(rec.KnockbackHit.ShooterId, rec.KnockbackHit.FireTick, rec.KnockbackHit.VictimId,
+                              new Vector2(rec.KnockbackHit.DirX, rec.KnockbackHit.DirZ));
                         break;
+                    case WorldEventToC.EventOneofCase.KnockbackPickup:
+                    {
+                        var e = (KnockbackPickupEvent)WorldEventWire.FromWire(rec);
+                        OnPickup(e.actorId, e.source, e.itemKind, e.position, e.id);
+                        break;
+                    }
                     case WorldEventToC.EventOneofCase.KnockbackShot:
                     {
                         var e = (KnockbackShotFiredEvent)WorldEventWire.FromWire(rec);
@@ -101,23 +103,36 @@ namespace LOP
 
         private void Emit(in KnockbackFx fx) => Fx?.Invoke(fx);
 
-        internal void OnHit(string shooterId, long fireTick, string victimId)
+        internal void OnHit(string shooterId, long fireTick, string victimId, Vector2 direction)
         {
             if (!First(KnockbackFxKind.Hit, shooterId, fireTick, victimId)) return;
             string me = myId();
             bool mine = shooterId == me;
             bool big = mine && state.DamageOf(victimId) >= BigDamagePercent;
-            var at = PositionOf(victimId);
-            var from = PositionOf(shooterId);
-            //  불꽃이 날아간 쪽으로 쏠린다(시안은 탄 방향 — 쏜 몸 → 맞은 몸으로 대신한다).
-            var dir = new Vector2(at.x - from.x, at.z - from.z);
-            dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector2.zero;
-            Emit(new KnockbackFx(KnockbackFxKind.Hit, at, shooterId, victimId, mine, victimId == me, big, direction: dir, fireTick: fireTick));
+            Emit(new KnockbackFx(KnockbackFxKind.Hit, PositionOf(victimId), shooterId, victimId, mine, victimId == me, big,
+                                 direction: direction, fireTick: fireTick));
+        }
+
+        internal void OnPickup(string actorId, KnockbackPickupSource source, int itemKind, Vector2 position, int id)
+        {
+            var kind = source == KnockbackPickupSource.Capsule ? KnockbackFxKind.CapsuleBroken
+                : source == KnockbackPickupSource.Crate ? KnockbackFxKind.CratePicked : KnockbackFxKind.ItemPicked;
+            if (!First(kind, null, id)) return;
+            bool mine = !string.IsNullOrEmpty(actorId) && actorId == myId();
+            Emit(new KnockbackFx(kind, new Vector3(position.x, 0f, position.y), actorId, mine: mine, itemKind: itemKind));
         }
 
         internal void OnRemoteShot(string shooterId, long fireTick, Vector2 origin, Vector2 direction, bool bomb)
         {
-            if (shooterId == myId()) return;
+            if (shooterId == myId())
+            {
+                //  내 쏨의 소리·불꽃은 예측 때 났다. 서버가 받아 줬다는 사실만 기록용으로 낸다.
+                if (First(KnockbackFxKind.ShotConfirmed, shooterId, fireTick))
+                {
+                    Emit(new KnockbackFx(KnockbackFxKind.ShotConfirmed, ShotPosition(shooterId, origin), shooterId, mine: true, fireTick: fireTick));
+                }
+                return;
+            }
             if (!First(KnockbackFxKind.ShotFired, shooterId, fireTick)) return;
             Emit(new KnockbackFx(KnockbackFxKind.ShotFired, ShotPosition(shooterId, origin), shooterId, bomb: bomb, direction: direction, fireTick: fireTick));
         }
@@ -146,7 +161,6 @@ namespace LOP
 
             if (!seeded) return;
 
-            ScanCapsules();
             ScanSupers(now, me);
 
             if (crate is KnockbackCrateInfo c && !crateLanded && now >= c.LandTick)
@@ -161,39 +175,32 @@ namespace LOP
             ScanOneUp(now);
         }
 
-        private void ScanCapsules()
-        {
-            var all = capsules();
-            if (all == null) return;
-            for (int i = 0; i < all.Count; i++)
-            {
-                var cap = all[i];
-                if (cap.BrokenTick == KnockbackCapsules.Unbroken || !brokenCapsules.Add(cap.Id)) continue;
-                if (!capsulesSeeded) continue;
-                var pos = new Vector3(cap.Position.x, 0f, cap.Position.y);
-                string breaker = NearestAlive(cap.Position);
-                Emit(new KnockbackFx(KnockbackFxKind.CapsuleBroken, pos, breaker, mine: breaker != null && breaker == myId()));
-            }
-            capsulesSeeded = true;
-        }
-
         private void ScanSupers(long now, string me)
         {
+            //  한 사람의 필살기는 "한 판"(episode)으로 센다: 예측(누른 틱)과 서버(받은 틱)가 몇 틱 어긋나도 같은 것.
             foreach (var kv in state.Supers)
             {
                 var s = kv.Value;
                 var pos = new Vector3(s.Position.x, 0f, s.Position.y);
                 bool mine = s.UserId == me;
-                if (First(KnockbackFxKind.SuperWindup, s.UserId, s.StartTick))
+                bool known = superEpisode.TryGetValue(s.UserId, out var ep) && SameSuper(ep.start, ep.slam, s.StartTick);
+                if (!known)
                 {
+                    ep = (s.StartTick, s.SlamTick, false);
                     Emit(new KnockbackFx(KnockbackFxKind.SuperWindup, pos, s.UserId, mine: mine));
                 }
-                if (now >= s.SlamTick && First(KnockbackFxKind.SuperSlam, s.UserId, s.StartTick))
+                if (!ep.slammed && now >= s.SlamTick)
                 {
+                    ep.slammed = true;
                     Emit(new KnockbackFx(KnockbackFxKind.SuperSlam, pos, s.UserId, mine: mine));
                 }
+                superEpisode[s.UserId] = ep;
             }
         }
+
+        /// <summary>같은 사람의 두 필살기 시작 틱이 한 번의 필살기로 볼 만큼 가까운가.</summary>
+        public static bool SameSuper(long knownStart, long knownSlam, long start)
+            => start <= knownSlam + SuperEpisodeSlackTicks && start >= knownStart - SuperEpisodeSlackTicks;
 
         private void ScanOneUp(long now)
         {
@@ -218,23 +225,15 @@ namespace LOP
                 seeded = true;
                 crate = state.Crate;
                 crateLanded = crate is KnockbackCrateInfo c0 && now >= c0.LandTick;
-                if (crate is KnockbackCrateInfo c1) fired.Add((KnockbackFxKind.CrateLanded, null, c1.Id, null));
-                foreach (var it in state.Items) items[it.Id] = it;
+                //  이미 내려앉은 상자만 "본 것" — 떨어지던 중이면 착지를 보여 준다.
+                if (crate is KnockbackCrateInfo c1 && crateLanded) fired.Add((KnockbackFxKind.CrateLanded, null, c1.Id, null));
+                foreach (var it in state.Items) seenItems.Add(it.Id);
                 zoneCount = state.ZoneStages.Count;
                 return;
             }
 
-            //  상자: 새 상자면 착지를 기다리고, 내려앉은 상자가 사라지면 누가 주운 것이다.
+            //  상자: 새 상자면 착지를 기다린다. 누가 주웠는지는 줍기 사건(OnPickup)이 말한다.
             var next = state.Crate;
-            if (crate is KnockbackCrateInfo prev && (next == null || next.Value.Id != prev.Id) && crateLanded)
-            {
-                string picker = NearestAlive(prev.Position);
-                if (picker != null && First(KnockbackFxKind.CratePicked, null, prev.Id))
-                {
-                    Emit(new KnockbackFx(KnockbackFxKind.CratePicked, new Vector3(prev.Position.x, 0f, prev.Position.y), picker,
-                                         mine: picker == myId(), itemKind: (int)KnockbackItemKind.Bomb));
-                }
-            }
             if (next is KnockbackCrateInfo n && (crate == null || crate.Value.Id != n.Id))
             {
                 crateLanded = false;
@@ -245,26 +244,10 @@ namespace LOP
             }
             crate = next;
 
-            //  아이템: 생기면 떨어짐, 만료 전에 사라지면 가장 가까운 몸이 주운 것.
-            scratch.Clear();
-            foreach (var id in items.Keys) scratch.Add(id);
-            foreach (var id in scratch)
-            {
-                bool still = false;
-                foreach (var it in state.Items) if (it.Id == id) { still = true; break; }
-                if (still) continue;
-                var gone = items[id];
-                items.Remove(id);
-                if (now >= gone.ExpireTick) continue;
-                string picker = NearestAlive(gone.Position);
-                if (picker == null || !First(KnockbackFxKind.ItemPicked, null, id)) continue;
-                Emit(new KnockbackFx(KnockbackFxKind.ItemPicked, new Vector3(gone.Position.x, 0f, gone.Position.y), picker,
-                                     mine: picker == myId(), itemKind: (int)gone.Kind));
-            }
+            //  아이템: 새로 생긴 것만 떨어짐으로. 사라짐(주움·만료)은 연출하지 않는다 — 주움은 줍기 사건이 말한다.
             foreach (var it in state.Items)
             {
-                if (items.ContainsKey(it.Id)) continue;
-                items[it.Id] = it;
+                if (!seenItems.Add(it.Id)) continue;
                 if (First(KnockbackFxKind.ItemDropped, null, it.Id))
                 {
                     Emit(new KnockbackFx(KnockbackFxKind.ItemDropped, new Vector3(it.Position.x, 0f, it.Position.y), itemKind: (int)it.Kind));
@@ -290,27 +273,6 @@ namespace LOP
         {
             var t = id != null && registry.TryGet(id, out var e) ? e.Get<GameFramework.World.Transform>() : null;
             return t == null ? Vector3.zero : new Vector3(t.Position.X, t.Position.Y, t.Position.Z);
-        }
-
-        private string NearestAlive(Vector2 at)
-        {
-            string best = null;
-            float bestSq = PickRadius * PickRadius;
-            foreach (var e in registry.All)
-            {
-                if (e.Get<KnockbackLoadout>() == null && e.Get<KnockbackGun>() == null) continue;
-                if (state.IsEliminated(e.Id)) continue;
-                var t = e.Get<GameFramework.World.Transform>();
-                if (t == null) continue;
-                float dx = t.Position.X - at.x, dz = t.Position.Z - at.y;
-                float sq = dx * dx + dz * dz;
-                if (sq <= bestSq)
-                {
-                    bestSq = sq;
-                    best = e.Id;
-                }
-            }
-            return best;
         }
     }
 }

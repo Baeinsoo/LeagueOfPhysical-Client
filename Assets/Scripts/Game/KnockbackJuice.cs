@@ -24,6 +24,7 @@ namespace LOP
         private readonly ActorRegistry actors;
         private readonly GameFramework.World.EntityRegistry registry;
         private readonly IPlayerContext player;
+        private readonly CameraController cameraController;
         private readonly System.Random rng = new System.Random(7);
         private readonly Dictionary<string, (Transform t, Vector3 baseScale, float until)> flashes =
             new Dictionary<string, (Transform, Vector3, float)>();
@@ -31,8 +32,9 @@ namespace LOP
 
         public KnockbackJuice(KnockbackFxSource source, KnockbackTheme theme, IKnockbackSound sound, KnockbackBurstFx burst,
                               KnockbackPopWords words, KnockbackCameraShake shake, KnockbackScreenGlow glow, ActorRegistry actors,
-                              GameFramework.World.EntityRegistry registry, IPlayerContext player)
+                              GameFramework.World.EntityRegistry registry, IPlayerContext player, CameraController cameraController)
         {
+            this.cameraController = cameraController;
             this.source = source;
             this.theme = theme;
             this.sound = sound;
@@ -47,13 +49,23 @@ namespace LOP
 
         public void Start() => source.Fx += OnFx;
 
-        /// <summary>사건 자리와 내 몸의 수평 거리. 내 몸이 없으면(탈락 뒤) 아주 멀다.</summary>
+        /// <summary>듣는 자리와 사건의 수평 거리 — 내 몸이 있으면 내 몸, 탈락해 관전 중이면 카메라가 따라가는 몸, 둘 다 없으면 아주 멀다.</summary>
+        public static float ListenerDistance(Vector3 at, Vector3? me, Vector3? cameraTarget)
+        {
+            var from = me ?? cameraTarget;
+            return from is Vector3 f ? new Vector2(at.x - f.x, at.z - f.z).magnitude : 999f;
+        }
+
         private float DistanceToMe(Vector3 at)
         {
             var t = player.entityId != null && registry.TryGet(player.entityId, out var e) ? e.Get<GameFramework.World.Transform>() : null;
-            if (t == null) return 999f;
-            return new Vector2(at.x - t.Position.X, at.z - t.Position.Z).magnitude;
+            Vector3? me = t == null ? (Vector3?)null : new Vector3(t.Position.X, t.Position.Y, t.Position.Z);
+            var target = cameraController != null && cameraController.Target != null ? cameraController.Target.position : (Vector3?)null;
+            return ListenerDistance(at, me, target);
         }
+
+        /// <summary>둘째 거리 재기(부딪힘 등)도 같은 듣는 자리를 쓴다.</summary>
+        public float DistanceFromListener(Vector3 at) => DistanceToMe(at);
 
         private void OnFx(KnockbackFx fx) => Play(KnockbackJuiceRules.CuesFor(fx, theme.Kind, DistanceToMe(fx.Position), rng.Next()));
 

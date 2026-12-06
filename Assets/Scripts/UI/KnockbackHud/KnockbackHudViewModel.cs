@@ -134,7 +134,11 @@ namespace LOP.UI
         private void OnKo(KoAnnouncement a)
         {
             AddLine(KoLine(a, theme.Kind), KoLineSeconds);
-            if (a.VictimIsMe && !finished) spectateAt = Time.unscaledTime + SpectateDelay;
+            if (a.VictimIsMe && !finished)
+            {
+                spectateAt = Time.unscaledTime + SpectateDelay;
+                spectateText = SpectateTextFor(knockedByOther: a.KillerName != null);
+            }
         }
 
         private void OnFx(KnockbackFx fx)
@@ -145,6 +149,11 @@ namespace LOP.UI
         public const float RevealSeconds = 3f;
         public const float SpectateDelay = 1.3f;
         public const string SpectateText = "관전 중 — 나를 떨어뜨린 선수를 따라갑니다";
+        public const string SpectateSelfText = "관전 중 — 남은 선수를 따라갑니다";
+        private string spectateText = SpectateText;
+
+        /// <summary>스스로 떨어졌으면(떨어뜨린 사람 없음) 누구를 탓하는 말을 쓰지 않는다.</summary>
+        public static string SpectateTextFor(bool knockedByOther) => knockedByOther ? SpectateText : SpectateSelfText;
         private float spectateAt = -1f;
         private bool finished;
 
@@ -269,7 +278,7 @@ namespace LOP.UI
             if (spectateAt >= 0f && Time.unscaledTime >= spectateAt)
             {
                 spectateAt = -1f;
-                AddLine(SpectateText, RevealSeconds);
+                AddLine(spectateText, RevealSeconds);
             }
             heatGlow.Value = glow.Heat;
             if (koLines.RemoveAll(l => Time.unscaledTime >= l.expireAt) > 0) RenderKo();

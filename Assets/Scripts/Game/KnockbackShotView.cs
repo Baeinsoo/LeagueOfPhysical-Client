@@ -41,12 +41,12 @@ namespace LOP
 
         public static Color TrailColorOf(bool isBomb) => isBomb ? BombTrailColor : Color.white;
 
-        private static Gradient MakeTrailGradient(Color color)
+        private static Gradient MakeTrailGradient(Color color, float headAlpha = TrailHeadAlpha)
         {
             var gradient = new Gradient();
             gradient.SetKeys(
                 new[] { new GradientColorKey(color, 0f), new GradientColorKey(color, 1f) },
-                new[] { new GradientAlphaKey(TrailHeadAlpha, 0f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(headAlpha, 0f), new GradientAlphaKey(0f, 1f) });
             return gradient;
         }
         private static readonly Gradient NormalTrailGradient = MakeTrailGradient(TrailColorOf(false));
@@ -346,7 +346,8 @@ namespace LOP
             coreMaterial = shapes.Unlit(theme.ShotCore);
             bombCoreMaterial = shapes.Unlit(theme.BombCore);
             bombRingMaterial = shapes.Unlit(KnockbackTheme.Hex(0xFFC94A));
-            normalTrail = MakeTrailGradient(theme.ShotShell);
+            // 화려한 바닥 위에선 바닥과 같은 색 꼬리가 묻힌다 — 테두리를 두는 테마는 진한 흰 꼬리로 지나간 길을 그린다.
+            normalTrail = theme.ShotOutline.a > 0f ? MakeTrailGradient(Color.white, 0.9f) : MakeTrailGradient(theme.ShotShell);
             if (theme.ShotOutline.a > 0f)
             {
                 outlineMaterial = shapes.Unlit(theme.ShotOutline);
@@ -380,7 +381,7 @@ namespace LOP
                                           name: "BombRing");
                     if (outlineMaterial != null)
                     {
-                        KnockbackShapes.Piece(shapes.Torus(0.16f, 24, 6), go.transform, Vector3.zero, Vector3.one * 0.56f, outlineMaterial,
+                        KnockbackShapes.Piece(shapes.Torus(0.24f, 24, 6), go.transform, Vector3.zero, Vector3.one * 0.56f, outlineMaterial,
                                               name: "Outline");
                         KnockbackShapes.Piece(shapes.FlatRing(0f, 24), go.transform, Vector3.zero, Vector3.one * 0.55f, shadowMaterial,
                                               name: "Shadow");

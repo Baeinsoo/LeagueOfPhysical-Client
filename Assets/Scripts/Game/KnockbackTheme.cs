@@ -81,7 +81,7 @@ namespace LOP
         public Color BombShell { get; private set; }
         public bool RainbowShots { get; private set; }
         public bool BombRing { get; private set; }
-        /// <summary>탄 둘레 테두리 색(알파 0 = 없음). 바닥이 화려하면 탄이 묻혀서 어두운 테두리·그림자로 떼어 낸다.</summary>
+        /// <summary>탄 둘레 테두리 색(알파 0 = 없음). 바닥이 화려하면 탄이 묻혀서 어두운 테두리·그림자·흰 꼬리로 떼어 낸다.</summary>
         public Color ShotOutline { get; private set; }
 
         // 필살기·캡슐
@@ -155,13 +155,13 @@ namespace LOP
             Zone = KnockbackZoneWords.Arcade,
         };
 
-        // 바닥은 배경이다 — 시선을 끄는 건 색보다 움직임이라, 색은 화사하게 두고(0.7) 흐름을 느리게·칸 밝기 차를 작게 한다.
-        // 탄은 테두리·그림자로 바닥에서 떼어 낸다(사용자 12-06: 0.45는 눈은 편한데 덜 예쁘다 → 둘 다 챙기기).
-        public const float RainbowSaturation = 0.7f;
-        public const float RainbowLightEven = 0.76f, RainbowLightOdd = 0.80f;
+        // 바닥은 처음 시안 그대로 화려하게 둔다(사용자 12-06: 차분하게 바꿔 보니 처음 느낌이 더 좋다).
+        // 탄은 바닥을 누르지 않고 탄 쪽을 키워서 떼어 낸다 — 남색 테두리·바닥 그림자·흰 꼬리.
+        public const float RainbowSaturation = 0.9f;
+        public const float RainbowLightEven = 0.70f, RainbowLightOdd = 0.76f;
 
-        /// <summary>오락실 안전 칸 색: 대각선으로 천천히 흐르는 무지개 파도, 체크 무늬는 밝기로만 가른다.</summary>
-        public static float RainbowHue(int x, int z, float seconds) => Mathf.Repeat((x - z) * 0.035f + seconds * 0.02f, 1f);
+        /// <summary>오락실 안전 칸 색: 대각선으로 흐르는 무지개 파도, 체크 무늬는 밝기로만 가른다.</summary>
+        public static float RainbowHue(int x, int z, float seconds) => Mathf.Repeat((x - z) * 0.035f + seconds * 0.07f, 1f);
 
         public static Color RainbowTile(int x, int z, float seconds)
         {

@@ -66,14 +66,14 @@ namespace LOP.Tests
         [Test]
         public void RainbowTile_FollowsFormula()
         {
-            // (x−z)·0.035 + t·0.02 = 0 → 색상 0(빨강 쪽), 밝기 0.76.
+            // (x−z)·0.035 + t·0.07 = 0 → 색상 0(빨강 쪽), 밝기 0.70.
             var c = KnockbackTheme.RainbowTile(0, 0, 0f);
-            var expected = KnockbackTheme.FromHsl(0f, 0.7f, 0.76f);
+            var expected = KnockbackTheme.FromHsl(0f, 0.9f, 0.70f);
             Assert.AreEqual(expected.r, c.r, 1e-4f);
             Assert.AreEqual(expected.g, c.g, 1e-4f);
-            // 체크 무늬의 다른 칸은 밝기만 0.80.
+            // 체크 무늬의 다른 칸은 밝기만 0.76.
             var odd = KnockbackTheme.RainbowTile(1, 0, 0f);
-            var oddExpected = KnockbackTheme.FromHsl(0.035f, 0.7f, 0.80f);
+            var oddExpected = KnockbackTheme.FromHsl(0.035f, 0.9f, 0.76f);
             Assert.AreEqual(oddExpected.r, odd.r, 1e-4f);
             Assert.AreEqual(oddExpected.b, odd.b, 1e-4f);
             // 시간이 흐르면 색이 바뀐다.
@@ -172,22 +172,14 @@ namespace LOP.Tests
             Assert.AreEqual(lava.HazardB, KnockbackFloorView.SlotColor(lava, 200 + KnockbackFloorView.WaveSteps - 1));
         }
 
-        // 오락실 바닥은 배경이라 탄보다 튀면 안 된다(사용자 12-06): 칸끼리 밝기 차는 작고, 한 칸이 1초에 바뀌는 색도 작다.
+        // 오락실 바닥은 처음 시안 그대로(사용자 12-06) — 탄은 바닥을 누르지 않고 테두리로 떼어 낸다. 테두리는 오락실만.
         [Test]
-        public void ArcadeFloor_StaysCalm_AndShotsGetOutline()
+        public void ArcadeFloor_KeepsFirstLook_AndShotsGetOutline()
         {
-            float maxStep = 0f, maxSat = 0f;
-            for (int x = -10; x <= 10; x++)
-            for (int z = -10; z <= 10; z++)
-            {
-                var a = KnockbackTheme.RainbowTile(x, z, 3f);
-                var b = KnockbackTheme.RainbowTile(x, z, 4f);
-                maxStep = Mathf.Max(maxStep, Mathf.Abs(a.r - b.r), Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b));
-                Color.RGBToHSV(a, out _, out var sat, out _);
-                maxSat = Mathf.Max(maxSat, sat);
-            }
-            Assert.That(maxStep, Is.LessThan(0.1f), "1초에 한 칸 색이 크게 바뀌면 바닥이 번쩍인다");
-            Assert.That(maxSat, Is.LessThan(0.38f), "바닥 채도가 높으면 탄이 묻힌다");
+            Assert.AreEqual(0.9f, KnockbackTheme.RainbowSaturation);
+            Assert.AreEqual(0.70f, KnockbackTheme.RainbowLightEven);
+            Assert.AreEqual(0.76f, KnockbackTheme.RainbowLightOdd);
+            Assert.AreEqual(0.07f, KnockbackTheme.RainbowHue(0, 0, 1f), 1e-5f);
             Assert.That(KnockbackTheme.Arcade().ShotOutline.a, Is.GreaterThan(0f));
             Assert.AreEqual(0f, KnockbackTheme.Plain().ShotOutline.a);
             Assert.AreEqual(0f, KnockbackTheme.Lava().ShotOutline.a);

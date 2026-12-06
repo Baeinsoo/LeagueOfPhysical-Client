@@ -370,26 +370,31 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 망치는_자루_끝에_내_색_띠를_두른_통머리()
+        public void 망치는_자루_끝에_내_색_띠를_두른_쇠머리()
         {
             var parent = new GameObject("HammerTest");
-            var kit = BrickWallLook.HammerKit.Create();
             try
             {
-                var parts = BrickWallLook.BuildHammer(parent.transform, kit, Color.red, new MaterialPropertyBlock());
-                Assert.AreEqual(BrickWallHammerPose.HandleLength, parts.Head.localPosition.y, 1e-5f, "머리는 자루 끝");
-                Assert.IsTrue(parts.Scale.IsChildOf(parts.Root) && parts.Head.IsChildOf(parts.Scale), "늘이고 줄일 때 머리도 같이");
-                var barrel = parts.Head.Find("Barrel").GetComponent<MeshRenderer>();
-                Assert.Greater(barrel.bounds.size.x, barrel.bounds.size.y * 1.3f, "통머리의 긴 축은 머리의 x축");
+                var parts = BrickWallLook.BuildHammer(parent.transform, Color.red, new MaterialPropertyBlock());
+                Assert.AreEqual(BrickWallHammerPose.HandleLength, parts.Head.localPosition.y, 1e-3f, "머리는 자루 끝");
+                var model = parts.Scale.Find("Hammer");
+                Assert.NotNull(model, "Scale 밑에 FBX 인스턴스");
+                Assert.IsTrue(parts.Scale.IsChildOf(parts.Root) && parts.Head.IsChildOf(model), "늘이고 줄일 때 머리도 같이");
+                Assert.AreEqual("Head", parts.Iron.name);
+                Assert.Greater(parts.Iron.bounds.size.x, parts.Iron.bounds.size.y * 1.3f, "쇠머리의 긴 축은 x축");
                 var block = new MaterialPropertyBlock();
-                parts.Head.Find("Band").GetComponent<Renderer>().GetPropertyBlock(block);
+                parts.Band.GetPropertyBlock(block);
                 Assert.AreEqual(Color.red, block.GetColor("_BaseColor"), "띠는 내 색");
+                parts.Grip.GetPropertyBlock(block);
+                Assert.AreEqual(Color.red, block.GetColor("_BaseColor"), "감김 띠는 내 색");
+                parts.Iron.GetPropertyBlock(block);
+                Assert.AreNotEqual(Color.red, block.GetColor("_BaseColor"), "쇠머리에는 내 색이 없다");
             }
             finally
             {
                 Object.DestroyImmediate(parent);
-                kit.Destroy();
             }
+            Assert.IsNotNull(BrickWallModels.Hammer, "공유 자산은 살아 있다");
         }
 
         private static BrickWallClientState StateWith(int n, int mySeat)

@@ -53,7 +53,6 @@ namespace LOP
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private BrickPhase? lastPhase;
         private uint noise = 13579u;
-        private BrickWallLook.HammerKit kit;
         private BrickWallStunFx stunFx;
         private GameObject worldRoot;
         private KnockbackLateUpdateDriver driver;
@@ -82,7 +81,6 @@ namespace LOP
 
         public void Start()
         {
-            kit = BrickWallLook.HammerKit.Create();
             worldRoot = new GameObject("BrickWallHammers");
             stunFx = new BrickWallStunFx(worldRoot.transform);
             driver = KnockbackLateUpdateDriver.Create("BrickWallHammerDriver", Refresh);
@@ -239,10 +237,10 @@ namespace LOP
             var heat = g != null ? BrickWallHitGrade.HeatColor(g.Heat, g.Zap, mine) : new Color(0f, 0f, 0f, 0f);
             //  1/100 단위로만 다시 칠한다 — 식는 동안 매 프레임 속성 블록을 바꾸지 않게.
             heat = new Color(Mathf.Round(heat.r * 100f) / 100f, Mathf.Round(heat.g * 100f) / 100f, Mathf.Round(heat.b * 100f) / 100f, 0f);
-            if (heat == h.Heat || h.Parts.Barrel == null) return;
+            if (heat == h.Heat || h.Parts.Iron == null) return;
             h.Heat = heat;
             var iron = BrickWallLook.HammerIron;
-            CardRushDraw.Tint(h.Parts.Barrel, block, new Color(iron.r + heat.r, iron.g + heat.g, iron.b + heat.b), 1f);
+            CardRushDraw.Tint(h.Parts.Iron, block, new Color(iron.r + heat.r, iron.g + heat.g, iron.b + heat.b), 1f);
         }
 
         private static void Look(Hammer h, int seat, float start, float duration)
@@ -269,7 +267,7 @@ namespace LOP
 
         private Hammer Build(Color seat)
         {
-            var parts = BrickWallLook.BuildHammer(worldRoot.transform, kit, seat, block);
+            var parts = BrickWallLook.BuildHammer(worldRoot.transform, seat, block);
             var root = parts.Root.gameObject;
 
             return new Hammer { Root = root, Parts = parts };
@@ -289,7 +287,6 @@ namespace LOP
             hammers.Clear();
             stunFx?.Dispose();
             if (worldRoot != null) Kill(worldRoot);
-            kit?.Destroy();
         }
     }
 }

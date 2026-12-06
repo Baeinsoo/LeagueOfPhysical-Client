@@ -15,9 +15,7 @@ namespace LOP
         public static readonly Color PedestalBase = Hex("#2e2647");
         public static readonly Color PedestalColumn = Hex("#4a3f6e");
         public static readonly Color PedestalTop = Hex("#5a4d85");
-        public static readonly Color HandleWood = Hex("#b07840");
-        public static readonly Color HammerIron = Hex("#9aa6bd");
-        public static readonly Color HammerCap = Hex("#e3e9f5");
+        public static readonly Color HammerIron = Hex("#A9B7CC");
 
         /// <summary>벽돌 모서리를 둥글린 반지름(m). 시안 0.07 + 0.07의 반.</summary>
         public const float BrickCorner = 0.06f;
@@ -466,164 +464,46 @@ namespace LOP
         {
             /// <summary>손잡이 뿌리(손) — 회전의 중심. 자루는 +y로 뻗는다.</summary>
             public Transform Root;
-            /// <summary>늘이고 납작하게 할 때 이것의 크기를 바꾼다.</summary>
+            /// <summary>늘이고 납작하게 할 때 이것의 크기를 바꾼다. FBX 인스턴스가 이 밑에 있다.</summary>
             public Transform Scale;
             /// <summary>쇠머리 가운데(자루 끝). 머리의 긴 축은 이것의 x축이다.</summary>
             public Transform Head;
-            /// <summary>쇠머리 통 — 열기(빠르게 칠수록 달아오름)를 이 렌더러에만 칠한다. 재질도 다른 부분과 따로다.</summary>
-            public Renderer Barrel;
+            /// <summary>쇠머리 — 열기(빠르게 칠수록 달아오름)를 이 렌더러에만 칠한다.</summary>
+            public Renderer Iron;
+            /// <summary>손잡이 감김 띠 — 내 색.</summary>
+            public Renderer Grip;
+            /// <summary>쇠머리 띠 — 내 색.</summary>
+            public Renderer Band;
         }
-
-        /// <summary>쇠머리 통의 반지름·반길이, 양끝 테의 반지름·두께(m). 망치 자세 식의 머리 크기(<see cref="BrickWallHammerPose.HeadRadius"/>) 안에 든다.</summary>
-        public const float BarrelRadius = 0.145f, BarrelHalf = 0.215f, CapRadius = 0.163f, CapThick = 0.05f;
 
         /// <summary>
-        /// 만화 망치(시안 비율의 반, 자루는 <see cref="BrickWallHammerPose.HandleLength"/>): 나무 결 자루 + 끝 손잡이 혹,
-        /// 내 색 손잡이 감김 띠, 자루가 머리에 박히는 쇠고리, 모서리를 둥글린 통 모양 쇠머리(가운데가 살짝 부푼다), 양끝 밝은 테, 내 색 띠, 금속 하이라이트.
-        /// 외곽선은 툰 재질이 그린다. 감김 띠·머리 띠는 <paramref name="seat"/> 색. <paramref name="kit"/>(재질·메시)는 부른 쪽이 갖는다.
+        /// 만화 망치: Blender FBX(<see cref="BrickWallModels.Hammer"/>)를 <c>Hammer/Scale</c> 밑에 세운다.
+        /// 감김 띠·머리 띠는 <paramref name="seat"/> 색. 재질은 공유 자산이라 지우지 않는다(인스턴스만 지운다).
         /// </summary>
-        public static HammerParts BuildHammer(Transform parent, HammerKit kit, Color seat, MaterialPropertyBlock block)
+        public static HammerParts BuildHammer(Transform parent, Color seat, MaterialPropertyBlock block)
         {
-            float len = BrickWallHammerPose.HandleLength;
             var root = CardRushDraw.Node("Hammer", parent).transform;
             var scale = CardRushDraw.Node("Scale", root).transform;
-            MeshObject("Handle", scale, kit.Handle, kit.Wood, new Vector3(0f, len * 0.5f, 0f), Quaternion.identity, Vector3.one);
-            MeshObject("Knob", scale, kit.Knob, kit.Wood, new Vector3(0f, -0.01f, 0f), Quaternion.identity, Vector3.one);
-            var grip = MeshObject("Grip", scale, kit.Grip, kit.Tinted, Vector3.zero, Quaternion.identity, Vector3.one);
-            CardRushDraw.Tint(grip.GetComponent<Renderer>(), block, seat, 1f);
-            MeshObject("Collar", scale, kit.Collar, kit.Cap, new Vector3(0f, len - BarrelRadius - 0.012f, 0f), Quaternion.identity, Vector3.one);
-            var head = CardRushDraw.Node("Head", scale).transform;
-            head.localPosition = new Vector3(0f, len, 0f);
-            var sideways = Quaternion.Euler(0f, 0f, 90f);
-            var barrel = MeshObject("Barrel", head, kit.Barrel, kit.Iron, Vector3.zero, sideways, Vector3.one);
-            foreach (float x in new[] { -1f, 1f })
+            var model = Object.Instantiate(BrickWallModels.Hammer, scale, false);
+            model.name = "Hammer";
+            var head = FindDeep(model.transform, "Head");
+            var parts = new HammerParts
             {
-                MeshObject("Cap", head, kit.Cap_, kit.Cap, new Vector3(x * (BarrelHalf + CapThick * 0.5f - 0.025f), 0f, 0f), sideways, Vector3.one);
-            }
-            var band = MeshObject("Band", head, kit.Band, kit.Tinted, Vector3.zero, sideways, Vector3.one);
-            CardRushDraw.Tint(band.GetComponent<Renderer>(), block, seat, 1f);
-            //  금속 하이라이트: 위쪽 앞으로 길게 한 줄 + 짧은 점 하나(빛을 받지 않는 흰색).
-            var shine = MeshObject("Shine", head, kit.ShineMesh, kit.Shine, new Vector3(-0.03f, 0.105f, 0.098f), Quaternion.Euler(43f, 0f, 0f), new Vector3(0.24f, 0.018f, 0.04f));
-            MeshObject("Shine2", head, kit.ShineMesh, kit.Shine, new Vector3(0.12f, 0.11f, 0.094f), Quaternion.Euler(43f, 0f, 0f), new Vector3(0.035f, 0.016f, 0.03f));
+                Root = root, Scale = scale, Head = head,
+                Iron = head.GetComponent<Renderer>(),
+                Grip = FindDeep(model.transform, "Grip").GetComponent<Renderer>(),
+                Band = FindDeep(model.transform, "HeadBand").GetComponent<Renderer>(),
+            };
+            CardRushDraw.Tint(parts.Grip, block, seat, 1f);
+            CardRushDraw.Tint(parts.Band, block, seat, 1f);
             ShadowsOn(root.gameObject, true, false);
-            shine.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return new HammerParts { Root = root, Scale = scale, Head = head, Barrel = barrel.GetComponent<Renderer>() };
+            return parts;
         }
 
-        /// <summary>망치들이 같이 쓰는 재질·메시. 내 색 부분(감개·띠)은 <see cref="Tinted"/>를 몸마다 칠한다. 쇠머리(<see cref="Iron"/>)는 열기를 칠하는 따로 재질.</summary>
-        public sealed class HammerKit
+        private static Transform FindDeep(Transform t, string name)
         {
-            public Material Wood, Iron, Cap, Tinted, Shine;
-            public Mesh Handle, Knob, Grip, Collar, Barrel, Cap_, Band, ShineMesh;
-            public Texture2D WoodTex, IronTex;
-
-            public static HammerKit Create()
-            {
-                var k = new HammerKit
-                {
-                    WoodTex = WoodGrainTexture(),
-                    IronTex = BrushedIronTexture(),
-                    Handle = CylinderMesh(0.035f, 0.0425f, BrickWallHammerPose.HandleLength, 12),
-                    Knob = RevolveMesh(new[] { V(0f, -0.04f), V(0.03f, -0.037f), V(0.05f, -0.022f), V(0.055f, 0f), V(0.05f, 0.02f), V(0.04f, 0.03f) }, 14, "BrickWall_HammerKnob"),
-                    Grip = GripMesh(),
-                    Collar = RevolveMesh(RoundedBand(0.034f, 0.052f, 0.06f, 0.012f), 16, "BrickWall_HammerCollar"),
-                    Barrel = RevolveMesh(BarrelProfile(), 24, "BrickWall_HammerBarrel"),
-                    Cap_ = RevolveMesh(RoundedDisc(CapRadius, CapThick, 0.018f), 24, "BrickWall_HammerCap"),
-                    Band = RevolveMesh(RoundedBand(BarrelRadius - 0.01f, BarrelRadius + 0.009f, 0.075f, 0.012f), 24, "BrickWall_HammerBand"),
-                    ShineMesh = SphereMesh(0.5f, 10, 6),
-                };
-                k.Wood = Toon("BrickWall_Handle", HandleWood, k.WoodTex);
-                k.Iron = Toon("BrickWall_HammerIron", HammerIron, k.IronTex);
-                Rim(k.Iron, new Color(0.9f, 0.95f, 1f), 0.55f, 2.2f);
-                k.Cap = CardRushDraw.Opaque("BrickWall_HammerCap", HammerCap);
-                Rim(k.Cap, Color.white, 0.4f, 2.5f);
-                k.Tinted = CardRushDraw.Opaque("BrickWall_HammerTint", Color.white);
-                k.Shine = Unlit("BrickWall_HammerShine", Color.white);
-                return k;
-            }
-
-            public void Destroy()
-            {
-                foreach (Object o in new Object[] { Wood, Iron, Cap, Tinted, Shine, Handle, Knob, Grip, Collar, Barrel, Cap_, Band, ShineMesh, WoodTex, IronTex }) Kill(o);
-            }
-        }
-
-        private static Vector2 V(float r, float y) => new Vector2(r, y);
-
-        //  통: 가운데가 살짝 부푼 원통, 양끝 모서리를 둥글리고 끝면은 닫는다(축은 y, 단면은 (반지름, 높이)).
-        private static Vector2[] BarrelProfile()
-        {
-            const float round = 0.04f, bulge = 0.006f;
-            var pts = new List<Vector2> { V(0f, -BarrelHalf) };
-            for (int k = 0; k <= 4; k++)
-            {
-                float a = k * Mathf.PI * 0.5f / 4f;
-                pts.Add(V(BarrelRadius - round + Mathf.Sin(a) * round, -BarrelHalf + round - Mathf.Cos(a) * round));
-            }
-            for (int k = 1; k < 6; k++)
-            {
-                float y = -BarrelHalf + round + (2f * (BarrelHalf - round)) * k / 6f;
-                pts.Add(V(BarrelRadius + bulge * Mathf.Cos(y / BarrelHalf * Mathf.PI * 0.5f), y));
-            }
-            for (int k = 0; k <= 4; k++)
-            {
-                float a = k * Mathf.PI * 0.5f / 4f;
-                pts.Add(V(BarrelRadius - round + Mathf.Cos(a) * round, BarrelHalf - round + Mathf.Sin(a) * round));
-            }
-            pts.Add(V(0f, BarrelHalf));
-            return pts.ToArray();
-        }
-
-        //  닫힌 원판(두께 <paramref name="thick"/>), 둘레 모서리를 둥글린다.
-        private static Vector2[] RoundedDisc(float radius, float thick, float round)
-        {
-            float h = thick * 0.5f;
-            var pts = new List<Vector2> { V(0f, -h) };
-            for (int k = 0; k <= 3; k++)
-            {
-                float a = k * Mathf.PI * 0.5f / 3f;
-                pts.Add(V(radius - round + Mathf.Sin(a) * round, -h + round - Mathf.Cos(a) * round));
-            }
-            for (int k = 0; k <= 3; k++)
-            {
-                float a = k * Mathf.PI * 0.5f / 3f;
-                pts.Add(V(radius - round + Mathf.Cos(a) * round, h - round + Mathf.Sin(a) * round));
-            }
-            pts.Add(V(0f, h));
-            return pts.ToArray();
-        }
-
-        //  가운데가 빈 고리 띠(안 반지름 → 바깥 반지름, 높이 <paramref name="height"/>), 바깥 모서리를 둥글린다.
-        private static Vector2[] RoundedBand(float inner, float outer, float height, float round)
-        {
-            float h = height * 0.5f;
-            var pts = new List<Vector2> { V(inner, -h) };
-            for (int k = 0; k <= 3; k++)
-            {
-                float a = k * Mathf.PI * 0.5f / 3f;
-                pts.Add(V(outer - round + Mathf.Sin(a) * round, -h + round - Mathf.Cos(a) * round));
-            }
-            for (int k = 0; k <= 3; k++)
-            {
-                float a = k * Mathf.PI * 0.5f / 3f;
-                pts.Add(V(outer - round + Mathf.Cos(a) * round, h - round + Mathf.Sin(a) * round));
-            }
-            pts.Add(V(inner, h));
-            return pts.ToArray();
-        }
-
-        //  손잡이 감김 띠: 자루 아래쪽에 살짝 기울인 고리 다섯을 엇갈려 감는다(한 메시 — 몸마다 색 하나로 칠한다).
-        private static Mesh GripMesh()
-        {
-            var b = new Builder();
-            var prof = RoundedBand(0.03f, 0.05f, 0.048f, 0.014f);
-            for (int i = 0; i < 5; i++)
-            {
-                float y = 0.04f + i * 0.044f;
-                var m = Matrix4x4.TRS(new Vector3(0f, y, 0f), Quaternion.Euler(i % 2 == 0 ? 9f : -9f, i * 37f, 0f), Vector3.one);
-                AddRevolve(b, m, prof, 14);
-            }
-            return b.Build("BrickWall_HammerGrip");
+            foreach (var c in t.GetComponentsInChildren<Transform>(true)) if (c.name == name) return c;
+            return null;
         }
 
         /// <summary>(반지름, 높이) 단면을 y축으로 돌린 매끈한 메시(법선은 단면 이웃 둘의 평균). 끝이 반지름 0이면 닫힌다.</summary>

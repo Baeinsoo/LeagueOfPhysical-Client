@@ -23,7 +23,6 @@ namespace LOP
         private readonly IPlayerContext playerContext;
         private readonly KnockbackTheme theme;
         private readonly KnockbackShapes shapes = new KnockbackShapes();
-        private Material eruptionMaterial;
 
         private GameObject root;
         private Mesh discMesh;
@@ -129,9 +128,11 @@ namespace LOP
                     float height = slam < 0f ? 0.25f + windup * 0.9f : Mathf.Lerp(4.5f, 0.2f, slam);
                     float radius = slam < 0f ? 0.5f + windup * 0.3f : Mathf.Lerp(1.2f, 2.2f, slam);
                     h.transform.localScale = new Vector3(radius, height, radius);
-                    var c = eruptionMaterial.color;
+                    // 필살기마다 자기 재질 — 동시에 둘이 뜨면 서로의 투명도를 덮지 않게.
+                    var m = h.transform.GetChild(0).GetComponent<MeshRenderer>().sharedMaterial;
+                    var c = m.color;
                     c.a = slam < 0f ? 0.75f : 0.9f * (1f - slam);
-                    eruptionMaterial.color = c;
+                    m.color = c;
                     break;
                 }
                 case KnockbackThemeKind.Arcade:
@@ -153,8 +154,8 @@ namespace LOP
             go.transform.SetParent(root.transform, false);
             if (theme.Kind == KnockbackThemeKind.Lava)
             {
-                eruptionMaterial ??= shapes.Clear(new Color(1f, 0.55f, 0.15f, 0.8f));
-                KnockbackShapes.Piece(shapes.Frustum(1f, 0.7f, 16), go.transform, Vector3.zero, Vector3.one, eruptionMaterial);
+                KnockbackShapes.Piece(shapes.Frustum(1f, 0.7f, 16), go.transform, Vector3.zero, Vector3.one,
+                                      shapes.FreshClear(new Color(1f, 0.55f, 0.15f, 0.8f)));
                 KnockbackShapes.Piece(shapes.Frustum(0.55f, 0.3f, 12), go.transform, Vector3.zero, new Vector3(1f, 1.15f, 1f),
                                       shapes.Unlit(KnockbackTheme.Hex(0xFFF1A8)));
             }

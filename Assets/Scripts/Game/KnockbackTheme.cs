@@ -154,9 +154,11 @@ namespace LOP
         };
 
         /// <summary>오락실 안전 칸 색: 대각선으로 흐르는 무지개 파도, 체크 무늬는 밝기로만 가른다.</summary>
+        public static float RainbowHue(int x, int z, float seconds) => Mathf.Repeat((x - z) * 0.035f + seconds * 0.07f, 1f);
+
         public static Color RainbowTile(int x, int z, float seconds)
         {
-            float hue = Mathf.Repeat((x - z) * 0.035f + seconds * 0.07f, 1f);
+            float hue = RainbowHue(x, z, seconds);
             float light = ((x + z) & 1) == 0 ? 0.70f : 0.76f;
             return FromHsl(hue, 0.9f, light);
         }

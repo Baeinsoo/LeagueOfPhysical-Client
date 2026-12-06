@@ -25,6 +25,10 @@ namespace LOP
             new List<(Transform, Vector3, float, float, float)>();
 
         private GameObject root;
+        // 바닥에 까는 반투명 무늬는 조준선·원 선(같은 반투명 줄)보다 먼저 그려야 그 위를 덮지 않는다.
+        private const int DecalQueue = 2999;
+        private readonly List<Material> decalMaterials = new List<Material>();
+        private Material runeMaterial;
         private Material lavaMaterial;
         private Material lavaOverlay;
         private Material gridMaterial;
@@ -32,12 +36,12 @@ namespace LOP
 
         // 판이 끝나면 원래 하늘로 돌려놓는다(같은 씬을 다른 모드가 쓸 수 있다).
         private bool savedRender;
-        private bool fog;
-        private FogMode fogMode;
-        private Color fogColor;
-        private float fogStart, fogEnd;
-        private UnityEngine.Rendering.AmbientMode ambientMode;
-        private Color ambientSky, ambientEquator, ambientGround;
+        private float farClip;
+        // 하늘을 지금 바꿔 둔 판. 다음 판 씬이 이전 판이 내려가기 전에 올라올 수 있어서(LOPGameFactory),
+        // 원래 하늘을 기억하는 것도 되돌리는 것도 이 주인 하나만 한다 — 안 그러면 테마 하늘을 "원래"로 기억해 로비에 남긴다.
+        private static KnockbackBackdropView skyOwner;
+        private static (bool fog, FogMode mode, Color color, float start, float end, UnityEngine.Rendering.AmbientMode ambient,
+                        Color sky, Color equator, Color ground, UnityEngine.Rendering.SphericalHarmonicsL2 probe, float intensity) baseline;
         private Camera savedCamera;
         private CameraClearFlags clearFlags;
         private Color cameraBackground;
@@ -62,15 +66,14 @@ namespace LOP
         private void ApplySky()
         {
             savedRender = true;
-            fog = RenderSettings.fog;
-            fogMode = RenderSettings.fogMode;
-            fogColor = RenderSettings.fogColor;
-            fogStart = RenderSettings.fogStartDistance;
-            fogEnd = RenderSettings.fogEndDistance;
-            ambientMode = RenderSettings.ambientMode;
-            ambientSky = RenderSettings.ambientSkyColor;
-            ambientEquator = RenderSettings.ambientEquatorColor;
-            ambientGround = RenderSettings.ambientGroundColor;
+            if (skyOwner == null)
+            {
+                baseline = (RenderSettings.fog, RenderSettings.fogMode, RenderSettings.fogColor, RenderSettings.fogStartDistance,
+                    RenderSettings.fogEndDistance, RenderSettings.ambientMode, RenderSettings.ambientSkyColor,
+                    RenderSettings.ambientEquatorColor, RenderSettings.ambientGroundColor, RenderSettings.ambientProbe,
+                    RenderSettings.ambientIntensity);
+            }
+            skyOwner = this;
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
@@ -92,6 +95,7 @@ namespace LOP
             savedCamera = cam;
             clearFlags = cam.clearFlags;
             cameraBackground = cam.backgroundColor;
+            farClip = cam.farClipPlane;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = theme.Background;
             if (cam.farClipPlane < 220f) cam.farClipPlane = 220f;
@@ -99,8 +103,10 @@ namespace LOP
 
         private void Restore(Camera cam)
         {
+            if (cam == null) return;
             cam.clearFlags = clearFlags;
             cam.backgroundColor = cameraBackground;
+            cam.farClipPlane = farClip;
         }
 
         // ---------------- 용암 결투장 ----------------
@@ -132,9 +138,10 @@ namespace LOP
                                   shapes.Lit(KnockbackTheme.Hex(0x2E2420)), name: "Underside");
 
             // 바닥 룬 고리.
-            var runeMat = KnockbackAimIndicatorView.CreateTransparentMaterial();
+            var runeMat = runeMaterial = KnockbackAimIndicatorView.CreateTransparentMaterial();
             runeMat.mainTexture = Track(RuneTexture());
             runeMat.color = Color.white;
+            runeMat.renderQueue = DecalQueue;
             KnockbackShapes.Prim(PrimitiveType.Quad, t, new Vector3(0f, 0.012f, 0f), new Vector3(R * 1.5f, R * 1.5f, 1f), runeMat,
                                  Quaternion.Euler(90f, 0f, 0f)).name = "Rune";
 
@@ -181,7 +188,7 @@ namespace LOP
 
         private static Texture2D RuneTexture()
         {
-            const int size = 512;
+            const int size = 256;
             var px = new Color[size * size];
             var ink = new Color(20f / 255f, 10f / 255f, 6f / 255f, 0.32f);
             float half = size * 0.5f;
@@ -220,12 +227,16 @@ namespace LOP
             KnockbackShapes.Piece(rim, t, new Vector3(0f, -1.9f, 0f), new Vector3(R + 0.1f, 1.75f, R + 0.1f),
                                   shapes.Lit(KnockbackTheme.Hex(0x4A3596)), name: "Rim");
             rimRingMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.white };
-            KnockbackShapes.Piece(shapes.Torus(0.012f, 96, 6), t, new Vector3(0f, 0.05f, 0f), Vector3.one * (R + 0.35f),
+            // 굵기를 m로 정한다(0.12 m) — 반지름으로 통째로 키우면 굵기도 커져 바깥 칸을 덮는다. 칸보다 조금 아래에 둔다.
+            KnockbackShapes.Piece(shapes.Torus(0.12f / (R + 0.35f), 96, 6), t, new Vector3(0f, -0.08f, 0f), Vector3.one * (R + 0.35f),
                                   rimRingMaterial, name: "RimRing");
 
             // 바닥 큰 고리 셋.
             var ringMesh = shapes.FlatRing(0.985f);
-            var ringMat = shapes.Clear(new Color(1f, 1f, 1f, 0.3f));
+            var ringMat = KnockbackAimIndicatorView.CreateTransparentMaterial();
+            ringMat.color = new Color(1f, 1f, 1f, 0.3f);
+            ringMat.renderQueue = DecalQueue;
+            decalMaterials.Add(ringMat);
             foreach (var f in new[] { 0.3f, 0.6f, 0.9f })
                 KnockbackShapes.Piece(ringMesh, t, new Vector3(0f, 0.015f, 0f), Vector3.one * (R * f), ringMat, name: "FloorRing");
 
@@ -351,17 +362,21 @@ namespace LOP
 
         public void Dispose()
         {
-            if (savedRender)
+            if (savedRender && skyOwner == this)
             {
-                RenderSettings.fog = fog;
-                RenderSettings.fogMode = fogMode;
-                RenderSettings.fogColor = fogColor;
-                RenderSettings.fogStartDistance = fogStart;
-                RenderSettings.fogEndDistance = fogEnd;
-                RenderSettings.ambientMode = ambientMode;
-                RenderSettings.ambientSkyColor = ambientSky;
-                RenderSettings.ambientEquatorColor = ambientEquator;
-                RenderSettings.ambientGroundColor = ambientGround;
+                RenderSettings.fog = baseline.fog;
+                RenderSettings.fogMode = baseline.mode;
+                RenderSettings.fogColor = baseline.color;
+                RenderSettings.fogStartDistance = baseline.start;
+                RenderSettings.fogEndDistance = baseline.end;
+                RenderSettings.ambientMode = baseline.ambient;
+                RenderSettings.ambientSkyColor = baseline.sky;
+                RenderSettings.ambientEquatorColor = baseline.equator;
+                RenderSettings.ambientGroundColor = baseline.ground;
+                // 세 가지 색 모드로 바꾸면 주변광 구가 다시 계산된다 — 모드만 되돌리면 로비가 주황·보라로 남는다.
+                RenderSettings.ambientProbe = baseline.probe;
+                RenderSettings.ambientIntensity = baseline.intensity;
+                skyOwner = null;
             }
             if (savedCamera != null) Restore(savedCamera);
             if (root != null) Object.Destroy(root);
@@ -369,6 +384,8 @@ namespace LOP
             if (lavaOverlay != null) Object.Destroy(lavaOverlay);
             if (gridMaterial != null) Object.Destroy(gridMaterial);
             if (rimRingMaterial != null) Object.Destroy(rimRingMaterial);
+            if (runeMaterial != null) Object.Destroy(runeMaterial);
+            foreach (var m in decalMaterials) if (m != null) Object.Destroy(m);
             foreach (var t in textures) if (t != null) Object.Destroy(t);
             shapes.Dispose();
         }

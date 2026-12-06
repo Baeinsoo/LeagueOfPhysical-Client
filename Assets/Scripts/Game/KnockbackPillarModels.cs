@@ -95,21 +95,21 @@ namespace LOP
         private static void ClawMachine(KnockbackShapes s, Transform p, List<Action<float>> animate, int index)
         {
             Base(s, p, animate, index);
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 0.5f, 0f), new Vector3(1.7f, 1f, 1.7f), s.Lit(Pastel(index)));
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 0.5f, 0f), new Vector3(1.36f, 1f, 1.36f), s.Lit(Pastel(index)));
             for (int k = 0; k < 4; k++)
             {
-                float x = (k & 1) == 0 ? -0.79f : 0.79f, z = k < 2 ? -0.79f : 0.79f;
+                float x = (k & 1) == 0 ? -0.62f : 0.62f, z = k < 2 ? -0.62f : 0.62f;
                 KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(x, 1.95f, z), new Vector3(0.12f, 1.9f, 0.12f),
                                      s.Lit(KnockbackTheme.Rainbow[k % 6]));
             }
             var bar = s.Lit(Color.white);
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 2.9f, -0.79f), new Vector3(1.7f, 0.12f, 0.12f), bar);
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 2.9f, 0.79f), new Vector3(1.7f, 0.12f, 0.12f), bar);
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(-0.79f, 2.9f, 0f), new Vector3(0.12f, 0.12f, 1.7f), bar);
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0.79f, 2.9f, 0f), new Vector3(0.12f, 0.12f, 1.7f), bar);
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 2.9f, -0.62f), new Vector3(1.36f, 0.12f, 0.12f), bar);
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 2.9f, 0.62f), new Vector3(1.36f, 0.12f, 0.12f), bar);
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(-0.62f, 2.9f, 0f), new Vector3(0.12f, 0.12f, 1.36f), bar);
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0.62f, 2.9f, 0f), new Vector3(0.12f, 0.12f, 1.36f), bar);
             for (int k = 0; k < 4; k++)
-                KnockbackShapes.Prim(PrimitiveType.Sphere, p, new Vector3(-0.4f + (k & 1) * 0.75f, 1.22f, -0.35f + (k >> 1) * 0.7f),
-                                     Vector3.one * 0.48f, s.Lit(KnockbackTheme.Rainbow[(k + index) % 6]));
+                KnockbackShapes.Prim(PrimitiveType.Sphere, p, new Vector3(-0.3f + (k & 1) * 0.6f, 1.22f, -0.28f + (k >> 1) * 0.56f),
+                                     Vector3.one * 0.4f, s.Lit(KnockbackTheme.Rainbow[(k + index) % 6]));
             var claw = new GameObject("Claw").transform;
             claw.SetParent(p, false);
             KnockbackShapes.Prim(PrimitiveType.Cube, claw, new Vector3(0f, 0.45f, 0f), new Vector3(0.04f, 0.9f, 0.04f), s.Lit(Color.white));
@@ -123,19 +123,19 @@ namespace LOP
         private static void RhythmButtons(KnockbackShapes s, Transform p, List<Action<float>> animate, int index)
         {
             Base(s, p, animate, index);
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 0.75f, 0f), new Vector3(1.7f, 1.5f, 1.7f), s.Lit(Pastel(index)));
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 1.53f, 0f), new Vector3(1.6f, 0.06f, 1.6f), s.Lit(Outline));
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 0.75f, 0f), new Vector3(1.36f, 1.5f, 1.36f), s.Lit(Pastel(index)));
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 1.53f, 0f), new Vector3(1.3f, 0.06f, 1.3f), s.Lit(Outline));
             var buttons = new Transform[4];
             var bright = new Material[4];
             for (int k = 0; k < 4; k++)
             {
                 bright[k] = s.Fresh(KnockbackTheme.Rainbow[k] * 0.85f);
-                buttons[k] = KnockbackShapes.Prim(PrimitiveType.Cylinder, p, new Vector3(-0.38f + (k & 1) * 0.76f, 1.64f, -0.38f + (k >> 1) * 0.76f),
-                                                  new Vector3(0.6f, 0.08f, 0.6f), bright[k]).transform;
+                buttons[k] = KnockbackShapes.Prim(PrimitiveType.Cylinder, p, new Vector3(-0.3f + (k & 1) * 0.6f, 1.64f, -0.3f + (k >> 1) * 0.6f),
+                                                  new Vector3(0.48f, 0.08f, 0.48f), bright[k]).transform;
             }
             var screen = s.Fresh(KnockbackTheme.Hex(0x6FF3FF));
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 2.2f, -0.8f), new Vector3(1.6f, 1.1f, 0.12f), s.Lit(Pastel(index + 2)));
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 2.2f, -0.73f), new Vector3(1.3f, 0.8f, 0.02f), screen);
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 2.2f, -0.62f), new Vector3(1.3f, 1.1f, 0.12f), s.Lit(Pastel(index + 2)));
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 2.2f, -0.55f), new Vector3(1.05f, 0.8f, 0.02f), screen);
             animate.Add(t =>
             {
                 int on = Mathf.FloorToInt(t * 3.2f) % 4;
@@ -153,10 +153,10 @@ namespace LOP
         private static void CoinTower(KnockbackShapes s, Transform p, List<Action<float>> animate, int index)
         {
             Base(s, p, animate, index);
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 1.05f, 0f), new Vector3(1.4f, 2.1f, 1.4f), s.Lit(Pastel(index)));
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 1.05f, 0f), new Vector3(1.36f, 2.1f, 1.36f), s.Lit(Pastel(index)));
             var band = s.Fresh(Color.white);
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 1.7f, 0f), new Vector3(1.44f, 0.16f, 1.44f), band);
-            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 1.2f, 0.71f), new Vector3(0.5f, 0.08f, 0.04f), s.Lit(Outline));
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 1.36f, 0f), new Vector3(1.4f, 0.16f, 1.4f), band);
+            KnockbackShapes.Prim(PrimitiveType.Cube, p, new Vector3(0f, 1.2f, 0.69f), new Vector3(0.5f, 0.08f, 0.04f), s.Lit(Outline));
             var coin = KnockbackShapes.Prim(PrimitiveType.Cylinder, p, new Vector3(0f, 2.95f, 0f), new Vector3(1.44f, 0.1f, 1.44f),
                                             s.Lit(KnockbackTheme.Hex(0xFFE45A)), Quaternion.Euler(90f, 0f, 0f)).transform;
             KnockbackShapes.Prim(PrimitiveType.Cube, coin, new Vector3(0f, 1.05f, 0f), new Vector3(0.3f, 0.2f, 0.5f), s.Unlit(Color.white));

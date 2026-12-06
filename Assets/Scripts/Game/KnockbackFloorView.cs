@@ -15,7 +15,6 @@ namespace LOP
         private readonly float Thickness;
         // 무지개 파도·용암 일렁임은 초당 15번만 칠한다(칸이 1,400개쯤이라 매 프레임은 비싸다).
         private const float PaintSeconds = 1f / 15f;
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly Color[] ArcadeNeon =
         {
             KnockbackTheme.Hex(0x6FF3FF), KnockbackTheme.Hex(0xB466FF), KnockbackTheme.Hex(0xFF5FD0),
@@ -42,7 +41,11 @@ namespace LOP
         private readonly KnockbackWorld world;
         private readonly KnockbackClientState state;
         private readonly KnockbackTheme theme;
-        private readonly MaterialPropertyBlock paintBlock = new MaterialPropertyBlock();
+        // 일렁이는 색은 몇 단계로 나눠 단계마다 재질 하나를 돌려 쓴다 — 칸마다 색을 따로 넣으면(속성 블록)
+        // 같은 재질끼리 한 번에 그리는 묶음 처리가 깨져 칸 1,400개가 하나씩 따로 그려진다.
+        private readonly System.Collections.Generic.Dictionary<int, Material> paintMaterials =
+            new System.Collections.Generic.Dictionary<int, Material>();
+        private Shader tileShader;
         private Texture2D tileTexture;
         private float nextPaint;
         private Material light;
@@ -82,6 +85,7 @@ namespace LOP
         public void Start()
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit");
+            tileShader = shader;
             if (theme.Kind != KnockbackThemeKind.Plain) tileTexture = TileTexture(theme.Kind);
             light = TileMaterial(shader, theme.TileA);
             dark = TileMaterial(shader, theme.TileB);
@@ -152,7 +156,6 @@ namespace LOP
                     : look == TileLook.Hazard ? t.hazardMaterial
                     : t.baseMaterial;
                 if (Animated(look)) Paint(ref t, Time.time, i);
-                else t.renderer.SetPropertyBlock(null);
             }
 
             if ((theme.RainbowFloor || theme.AnimatedHazard) && Time.time >= nextPaint)
@@ -171,22 +174,53 @@ namespace LOP
 
         private void Paint(ref Tile t, float now, int index)
         {
-            paintBlock.SetColor(BaseColorId, PaintColor(theme, t.look, t.x, t.z, t.distance, now, index));
-            t.renderer.SetPropertyBlock(paintBlock);
+            int slot = PaintSlot(theme, t.look, t.x, t.z, t.distance, now);
+            if (!paintMaterials.TryGetValue(slot, out var m))
+            {
+                m = TileMaterial(tileShader, SlotColor(theme, slot));
+                paintMaterials[slot] = m;
+            }
+            if (t.renderer.sharedMaterial != m) t.renderer.sharedMaterial = m;
         }
 
-        /// <summary>일렁이는 칸의 지금 색. 오락실 안전 칸 = 무지개 파도, 용암 위험 칸 = 두 주황 사이, 오락실 위험 칸 = 어둠 위 네온 물결.</summary>
-        public static Color PaintColor(KnockbackTheme theme, TileLook look, int x, int z, float distance, float seconds, int index)
+        public const int HueSteps = 36;
+        public const int WaveSteps = 8;
+        private const int ArcadeHazardSlot = 100, LavaHazardSlot = 200;
+
+        /// <summary>
+        /// 일렁이는 칸의 지금 색 단계. 오락실 안전 칸 = 무지개 파도(색상 36단계 × 체크 2), 오락실 위험 칸 = 어둠 위 네온 물결
+        /// (네온 3색 × 밝기 8단계), 용암 위험 칸 = 두 주황 사이 8단계. 같은 단계 = 같은 재질.
+        /// </summary>
+        public static int PaintSlot(KnockbackTheme theme, TileLook look, int x, int z, float distance, float seconds)
         {
-            if (look == TileLook.Normal) return KnockbackTheme.RainbowTile(x, z, seconds);
+            if (look == TileLook.Normal)
+            {
+                int hue = Mathf.Clamp(Mathf.FloorToInt(KnockbackTheme.RainbowHue(x, z, seconds) * HueSteps), 0, HueSteps - 1);
+                return hue * 2 + ((x + z) & 1);
+            }
             if (theme.Kind == KnockbackThemeKind.Arcade)
             {
-                float w = KnockbackTheme.HazardWave(distance, seconds);
-                return Color.Lerp(theme.HazardA, ArcadeNeon[((x * 7 + z * 3) % 3 + 3) % 3], 0.15f + 0.85f * w);
+                int level = Mathf.RoundToInt(KnockbackTheme.HazardWave(distance, seconds) * (WaveSteps - 1));
+                return ArcadeHazardSlot + NeonOf(x, z) * WaveSteps + level;
             }
             float k = 0.5f + 0.5f * Mathf.Sin(seconds * 3f + (x * 1.7f + z * 2.3f));
-            return Color.Lerp(theme.HazardA, theme.HazardB, k);
+            return LavaHazardSlot + Mathf.RoundToInt(k * (WaveSteps - 1));
         }
+
+        public static Color SlotColor(KnockbackTheme theme, int slot)
+        {
+            if (slot >= LavaHazardSlot)
+                return Color.Lerp(theme.HazardA, theme.HazardB, (slot - LavaHazardSlot) / (float)(WaveSteps - 1));
+            if (slot >= ArcadeHazardSlot)
+            {
+                int n = (slot - ArcadeHazardSlot) / WaveSteps, level = (slot - ArcadeHazardSlot) % WaveSteps;
+                return Color.Lerp(theme.HazardA, ArcadeNeon[n], 0.15f + 0.85f * level / (WaveSteps - 1));
+            }
+            float hue = ((slot >> 1) + 0.5f) / HueSteps;
+            return KnockbackTheme.FromHsl(hue, 0.9f, (slot & 1) == 0 ? 0.70f : 0.76f);
+        }
+
+        private static int NeonOf(int x, int z) => ((x * 7 + z * 3) % 3 + 3) % 3;
 
         private Material TileMaterial(Shader shader, Color color)
         {
@@ -282,6 +316,8 @@ namespace LOP
             if (hazardDark != null) UnityEngine.Object.Destroy(hazardDark);
             if (crackMaterial != null) UnityEngine.Object.Destroy(crackMaterial);
             if (tileTexture != null) UnityEngine.Object.Destroy(tileTexture);
+            foreach (var m in paintMaterials.Values) if (m != null) UnityEngine.Object.Destroy(m);
+            paintMaterials.Clear();
         }
     }
 }

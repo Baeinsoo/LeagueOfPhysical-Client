@@ -124,5 +124,52 @@ namespace LOP.Tests
             var arcade = KnockbackTheme.Arcade();
             Assert.AreNotEqual(KnockbackZoneView.RingColor(arcade, 0f, false), KnockbackZoneView.RingColor(arcade, 1f, false));
         }
+
+        // 금 가는 바닥(21·22)은 테마 전과 똑같이 보여야 한다 — 지운 상수값을 그대로 박아 둔다.
+        [Test]
+        public void Plain_KeepsOldLook()
+        {
+            var t = KnockbackTheme.Plain();
+            Assert.AreEqual(0.4f, t.TileThickness);
+            Assert.AreEqual((Color32)new Color32(0xE9, 0xC4, 0x6A, 0xFF), (Color32)t.TileA);
+            Assert.AreEqual((Color32)new Color32(0xD4, 0xAE, 0x52, 0xFF), (Color32)t.TileB);
+            Assert.AreEqual((Color32)new Color32(0xE0, 0x3A, 0x30, 0xFF), (Color32)t.Warning);
+            Assert.AreEqual((Color32)new Color32(0xFF, 0x5A, 0x1F, 0xFF), (Color32)t.HazardA);
+            Assert.AreEqual((Color32)new Color32(0xE6, 0x4A, 0x14, 0xFF), (Color32)t.HazardB);
+            Assert.AreEqual((Color32)new Color32(0xFF, 0xF4, 0xE0, 0xFF), (Color32)t.CollapseWarning);
+            Assert.AreEqual(new Color(1f, 0.15f, 0.15f), t.CurrentRing);
+            Assert.AreEqual(new Color(1f, 0.8f, 0.2f, 0.45f), t.SuperWindup);
+            Assert.AreEqual(new Color(1f, 0.95f, 0.6f, 0.8f), t.SuperSlam);
+            Assert.IsFalse(t.RainbowFloor);
+            Assert.IsFalse(t.AnimatedHazard);
+            Assert.IsFalse(t.RainbowShots);
+            Assert.IsFalse(t.BombRing);
+        }
+
+        [Test]
+        public void PaintSlot_SameSlotSameColor_AndStaysInRange()
+        {
+            var arcade = KnockbackTheme.Arcade();
+            var lava = KnockbackTheme.Lava();
+            for (float s = 0f; s < 20f; s += 0.37f)
+            for (int x = -12; x <= 12; x += 3)
+            for (int z = -12; z <= 12; z += 5)
+            {
+                int n = KnockbackFloorView.PaintSlot(arcade, KnockbackFloorView.TileLook.Normal, x, z, 5f, s);
+                Assert.That(n, Is.InRange(0, KnockbackFloorView.HueSteps * 2 - 1));
+                int h = KnockbackFloorView.PaintSlot(arcade, KnockbackFloorView.TileLook.Hazard, x, z, 5f, s);
+                Assert.That(h, Is.InRange(100, 100 + 3 * KnockbackFloorView.WaveSteps - 1));
+                int l = KnockbackFloorView.PaintSlot(lava, KnockbackFloorView.TileLook.Hazard, x, z, 5f, s);
+                Assert.That(l, Is.InRange(200, 200 + KnockbackFloorView.WaveSteps - 1));
+            }
+            // 오락실 체크 무늬: 이웃 칸은 같은 색상 단계라도 밝기가 달라야 한다.
+            int a = KnockbackFloorView.PaintSlot(arcade, KnockbackFloorView.TileLook.Normal, 0, 0, 0f, 0f);
+            int b = KnockbackFloorView.PaintSlot(arcade, KnockbackFloorView.TileLook.Normal, 1, 0, 0f, 0f);
+            Assert.AreNotEqual(a & 1, b & 1);
+            Assert.AreNotEqual(KnockbackFloorView.SlotColor(arcade, a), KnockbackFloorView.SlotColor(arcade, a ^ 1));
+            // 용암 위험 칸의 양 끝 단계는 두 주황 그대로.
+            Assert.AreEqual(lava.HazardA, KnockbackFloorView.SlotColor(lava, 200));
+            Assert.AreEqual(lava.HazardB, KnockbackFloorView.SlotColor(lava, 200 + KnockbackFloorView.WaveSteps - 1));
+        }
     }
 }

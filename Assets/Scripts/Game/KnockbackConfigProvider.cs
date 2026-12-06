@@ -38,7 +38,12 @@ namespace LOP
         {
             int mapId = CurrentMapId();
             var r = md.Tables.TbKnockbackConfig.GetOrDefault(mapId);
-            return ThemeOrPlain(r?.Theme ?? 0, mapId);
+            if (r == null)
+            {
+                UnityEngine.Debug.LogError($"TbKnockbackConfig에 맵 {mapId} 행이 없다 — 기본 그림으로 처리한다");
+                return KnockbackTheme.Plain();
+            }
+            return ThemeOrPlain(r.Theme, mapId);
         }
 
         /// <summary>모르는 테마 번호는 오류를 남기고 기본 그림으로 — 판은 그대로 돌아가게.</summary>

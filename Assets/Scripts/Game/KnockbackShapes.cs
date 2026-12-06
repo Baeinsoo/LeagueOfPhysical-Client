@@ -30,6 +30,15 @@ namespace LOP
             return m;
         }
 
+        /// <summary>알파를 따로 바꿀 반투명 재질. 돌려 쓰지 않는다.</summary>
+        public Material FreshClear(Color c)
+        {
+            var m = KnockbackAimIndicatorView.CreateTransparentMaterial();
+            m.color = c;
+            owned.Add(m);
+            return m;
+        }
+
         private readonly List<Material> owned = new List<Material>();
 
         private Material Get(int kind, Color c)
@@ -50,7 +59,8 @@ namespace LOP
                                       Quaternion? rotation = null)
         {
             var go = GameObject.CreatePrimitive(type);
-            Object.Destroy(go.GetComponent<Collider>());
+            // 바로 지운다 — 지연 삭제면 이번 프레임 틱의 충돌 질의(이동 sweep·범위 질의)가 장식에 걸릴 수 있다.
+            Object.DestroyImmediate(go.GetComponent<Collider>());
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
             go.transform.localRotation = rotation ?? Quaternion.identity;

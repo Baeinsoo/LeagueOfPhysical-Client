@@ -24,6 +24,7 @@ namespace LOP
             builder.Register<KnockbackConfigProvider>(Lifetime.Singleton);
             builder.Register<KnockbackConfig>(c => c.Resolve<KnockbackConfigProvider>().Get(), Lifetime.Singleton);
             builder.Register<KnockbackMatchMode>(c => c.Resolve<KnockbackConfigProvider>().GetMatchMode(), Lifetime.Singleton);
+            builder.Register<KnockbackTheme>(c => c.Resolve<KnockbackConfigProvider>().Theme(), Lifetime.Singleton);
 
             RegisterWorld(builder);
 
@@ -46,6 +47,7 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackStateHandler>();
             builder.RegisterEntryPoint<KnockbackRemoteShotHandler>();
 
+            builder.RegisterEntryPoint<KnockbackBackdropView>();
             builder.RegisterEntryPoint<KnockbackFloorView>();
             builder.RegisterEntryPoint<KnockbackPillarView>();
             builder.RegisterEntryPoint<KnockbackShotView>();
@@ -58,6 +60,7 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackDamageLabel>();
             builder.RegisterEntryPoint<KnockbackTeamRingView>();
             builder.RegisterEntryPoint<KnockbackFlightFxView>();
+            builder.RegisterEntryPoint<KnockbackFallFxView>();
             builder.Register<LOP.UI.KnockbackAimState>(Lifetime.Singleton);
             builder.Register<IHaptics>(_ => Haptics.ForThisDevice(), Lifetime.Singleton);
             builder.RegisterEntryPoint<KnockbackAimIndicatorView>();

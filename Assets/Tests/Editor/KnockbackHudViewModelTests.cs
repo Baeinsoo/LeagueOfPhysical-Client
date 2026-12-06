@@ -173,5 +173,22 @@ namespace LOP.Tests
             Assert.AreEqual("○", none.Ammo);
             Assert.AreEqual("", none.Skill);
         }
+
+        [Test]
+        public void ZoneText_ThemeWords_PerStage()
+        {
+            // 공개 전 / 줄기 전 / 줄어드는 중 — 같은 틱이 테마마다 다른 말이 된다.
+            string Words(long tick, KnockbackZoneWords w)
+                => KnockbackHudViewModel.ZoneTextFor(OneStage, tick, Interval, 400, 1, true, w);
+            Assert.AreEqual("용암 상승 6초", Words(400, KnockbackZoneWords.Lava));
+            Assert.AreEqual("불 꺼짐 6초", Words(400, KnockbackZoneWords.Arcade));
+            Assert.AreEqual("원이 줄어들기까지 6초", Words(400, KnockbackZoneWords.Plain));
+            Assert.AreEqual("용암이 차오른다!", Words(800, KnockbackZoneWords.Lava));
+            Assert.AreEqual("바깥 불이 꺼진다!", Words(800, KnockbackZoneWords.Arcade));
+            Assert.AreEqual("원 공개까지 2초", Words(300, KnockbackZoneWords.Lava));
+            // 기본값(문구 안 줌)은 기본 테마 말과 같다.
+            Assert.AreEqual(Words(800, KnockbackZoneWords.Plain),
+                            KnockbackHudViewModel.ZoneTextFor(OneStage, 800, Interval, 400, 1, true));
+        }
     }
 }

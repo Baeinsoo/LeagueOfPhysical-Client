@@ -59,6 +59,15 @@ namespace LOP
         private readonly KnockbackClientState state;
         private readonly KnockbackPillars pillars;
         private readonly IPlayerContext playerContext;
+        private readonly KnockbackTheme theme;
+        private readonly KnockbackShapes shapes = new KnockbackShapes();
+        private readonly MaterialPropertyBlock shellBlock = new MaterialPropertyBlock();
+        private Gradient normalTrail = NormalTrailGradient;
+        private Gradient bombTrail = BombTrailGradient;
+        private Material coreMaterial;
+        private Material bombCoreMaterial;
+        private Material bombRingMaterial;
+        private int shotCount;
 
         private readonly Dictionary<(string shooterId, long fireTick), GameObject> spheres =
             new Dictionary<(string, long), GameObject>();
@@ -98,8 +107,9 @@ namespace LOP
 
         public KnockbackShotView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackConfig config,
                                  ActorRegistry actors, KnockbackClientState state, KnockbackPillars pillars,
-                                 IPlayerContext playerContext)
+                                 IPlayerContext playerContext, KnockbackTheme theme)
         {
+            this.theme = theme;
             this.runner = runner;
             this.world = world;
             this.config = config;
@@ -322,6 +332,19 @@ namespace LOP
             // 사라지는 연출용 — 알파 혼합이 되는 재질(스프라이트 셰이더는 처음부터 알파 혼합이다).
             fadeMaterial = new Material(Shader.Find("Sprites/Default")) { color = Color.white };
             bombMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = ColorOf(true) };
+            if (theme.Kind == KnockbackThemeKind.Plain) return;
+            // 테마 탄: 밝은 속 + 반투명 겉(불덩이 / 무지개). 겉 색이 곧 꼬리 색.
+            Object.Destroy(material);
+            Object.Destroy(bombMaterial);
+            material = KnockbackAimIndicatorView.CreateTransparentMaterial();
+            material.color = new Color(theme.ShotShell.r, theme.ShotShell.g, theme.ShotShell.b, 0.85f);
+            bombMaterial = KnockbackAimIndicatorView.CreateTransparentMaterial();
+            bombMaterial.color = new Color(theme.BombShell.r, theme.BombShell.g, theme.BombShell.b, 0.85f);
+            coreMaterial = shapes.Unlit(theme.ShotCore);
+            bombCoreMaterial = shapes.Unlit(theme.BombCore);
+            bombRingMaterial = shapes.Unlit(KnockbackTheme.Hex(0xFFC94A));
+            normalTrail = MakeTrailGradient(theme.ShotShell);
+            bombTrail = MakeTrailGradient(theme.Kind == KnockbackThemeKind.Arcade ? Color.white : theme.BombShell);
         }
 
         // 풀에서 꺼낸 구는 보통 탄/폭탄 어느 쪽이었는지 모르니 꺼낼 때마다 크기·재질을 다시 정한다.
@@ -342,6 +365,12 @@ namespace LOP
                 var r = go.GetComponent<MeshRenderer>();
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.receiveShadows = false;
+                if (coreMaterial != null)
+                {
+                    KnockbackShapes.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * 0.72f, coreMaterial).name = "Core";
+                    KnockbackShapes.Piece(shapes.Torus(0.06f, 24, 6), go.transform, Vector3.zero, Vector3.one * 0.68f, bombRingMaterial,
+                                          name: "BombRing");
+                }
             }
             StyleSphere(go, isBomb);
             return go;
@@ -356,13 +385,28 @@ namespace LOP
         private void StyleSphere(GameObject go, bool isBomb)
         {
             go.transform.localScale = Vector3.one * DiameterOf(isBomb);
-            go.GetComponent<MeshRenderer>().sharedMaterial = isBomb ? bombMaterial : material;
+            var shell = go.GetComponent<MeshRenderer>();
+            shell.sharedMaterial = isBomb ? bombMaterial : material;
+            if (coreMaterial == null) return;
+            var core = go.transform.Find("Core");
+            if (core != null) core.GetComponent<MeshRenderer>().sharedMaterial = isBomb ? bombCoreMaterial : coreMaterial;
+            var ring = go.transform.Find("BombRing");
+            if (ring != null) ring.gameObject.SetActive(isBomb && theme.BombRing);
+            if (theme.RainbowShots && !isBomb)
+            {
+                // 오락실 탄은 한 발마다 무지개 색이 바뀐다(겉만 — 속은 흰색).
+                var c = KnockbackTheme.Rainbow[shotCount++ % KnockbackTheme.Rainbow.Length];
+                c.a = 0.85f;
+                shellBlock.SetColor("_BaseColor", c);
+                shell.SetPropertyBlock(shellBlock);
+            }
+            else shell.SetPropertyBlock(null);
         }
 
-        private static void StyleTrail(LineRenderer line, bool isBomb)
+        private void StyleTrail(LineRenderer line, bool isBomb)
         {
             line.startWidth = DiameterOf(isBomb) * TrailWidthRatio;
-            line.colorGradient = isBomb ? BombTrailGradient : NormalTrailGradient;
+            line.colorGradient = isBomb ? bombTrail : normalTrail;
         }
 
         private LineRenderer RentTrail(bool isBomb)
@@ -424,7 +468,8 @@ namespace LOP
                 float remaining = FadeRemaining(Time.unscaledTime - pair.Value.startedAt);
                 if (remaining <= 0f) { fadeDone.Add(pair.Key); continue; }
                 pair.Value.go.transform.localScale = Vector3.one * (DiameterOf(pair.Value.isBomb) * remaining);
-                var c = ColorOf(pair.Value.isBomb);
+                var c = theme.Kind == KnockbackThemeKind.Plain ? ColorOf(pair.Value.isBomb)
+                    : pair.Value.isBomb ? theme.BombShell : theme.ShotShell;
                 c.a = remaining;
                 pair.Value.renderer.GetPropertyBlock(fadeBlock);
                 fadeBlock.SetColor(BaseColorId, c);
@@ -468,6 +513,7 @@ namespace LOP
             if (trailMaterial != null) Object.Destroy(trailMaterial);
             if (fadeMaterial != null) Object.Destroy(fadeMaterial);
             if (bombMaterial != null) Object.Destroy(bombMaterial);
+            shapes.Dispose();
         }
     }
 }

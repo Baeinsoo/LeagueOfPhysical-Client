@@ -14,8 +14,6 @@ namespace LOP
         private const float HammerRise = 1.2f;
         private const float RingHeight = 0.04f;
         private const int RingSegments = 48;
-        private static readonly Color WindupColor = new Color(1f, 0.8f, 0.2f, 0.45f);
-        private static readonly Color SlamColor = new Color(1f, 0.95f, 0.6f, 0.8f);
 
         private readonly GameFramework.Runner.IRunner runner;
         private readonly KnockbackClientState state;
@@ -23,6 +21,9 @@ namespace LOP
         private readonly ActorRegistry actors;
         private readonly EntityRenderClock renderClock;
         private readonly IPlayerContext playerContext;
+        private readonly KnockbackTheme theme;
+        private readonly KnockbackShapes shapes = new KnockbackShapes();
+        private Material eruptionMaterial;
 
         private GameObject root;
         private Mesh discMesh;
@@ -37,8 +38,9 @@ namespace LOP
 
         public KnockbackSuperView(GameFramework.Runner.IRunner runner, KnockbackClientState state,
                                   KnockbackConfig config, ActorRegistry actors,
-                                  EntityRenderClock renderClock, IPlayerContext playerContext)
+                                  EntityRenderClock renderClock, IPlayerContext playerContext, KnockbackTheme theme)
         {
+            this.theme = theme;
             this.renderClock = renderClock;
             this.playerContext = playerContext;
             this.runner = runner;
@@ -93,21 +95,82 @@ namespace LOP
                 if (renderTick < s.SlamTick)
                 {
                     var h = NextHammer();
-                    h.transform.position = at + Vector3.up * (HammerBaseHeight + HammerRise * windup);
+                    Pose(h, at, windup, -1f);
                     var r = NextRing();
-                    SetRing(r, at, config.SuperRadius * windup, WindupColor);
+                    SetRing(r, at, config.SuperRadius * windup, theme.SuperWindup);
                 }
                 else if (flash > 0f)
                 {
+                    if (theme.Kind != KnockbackThemeKind.Plain) Pose(NextHammer(), at, 1f, 1f - flash);
                     var r = NextRing();
                     float expand = 1f - flash;
-                    var c = SlamColor;
-                    c.a *= flash;
+                    var c = theme.Kind == KnockbackThemeKind.Arcade
+                        ? KnockbackTheme.FromHsl(Mathf.Repeat(Time.time * 1.5f, 1f), 1f, 0.75f)
+                        : theme.SuperSlam;
+                    c.a = theme.SuperSlam.a * flash;
                     SetRing(r, at, config.SuperRadius * Mathf.Lerp(0.6f, 1f, expand), c);
                 }
             }
             HideUnused(hammers, hammersUsed);
             HideUnused(rings, ringsUsed);
+        }
+
+        /// <summary>
+        /// 망치 자세. windup = 드는 정도 0~1, slam = 터진 뒤 지난 정도 0~1(터지기 전이면 음수).
+        /// 기본 = 머리 위로 오르는 원기둥, 용암 분화 = 발밑에서 솟는 용암 기둥, 오락실 뿅망치 = 뒤로 젖혔다 앞으로 내리친다.
+        /// </summary>
+        private void Pose(GameObject h, Vector3 at, float windup, float slam)
+        {
+            switch (theme.Kind)
+            {
+                case KnockbackThemeKind.Lava:
+                {
+                    h.transform.position = at;
+                    float height = slam < 0f ? 0.25f + windup * 0.9f : Mathf.Lerp(4.5f, 0.2f, slam);
+                    float radius = slam < 0f ? 0.5f + windup * 0.3f : Mathf.Lerp(1.2f, 2.2f, slam);
+                    h.transform.localScale = new Vector3(radius, height, radius);
+                    var c = eruptionMaterial.color;
+                    c.a = slam < 0f ? 0.75f : 0.9f * (1f - slam);
+                    eruptionMaterial.color = c;
+                    break;
+                }
+                case KnockbackThemeKind.Arcade:
+                {
+                    h.transform.position = at + Vector3.up * 0.9f;
+                    float angle = slam < 0f ? Mathf.Lerp(-10f, -70f, windup) : Mathf.Lerp(-70f, 85f, Mathf.Clamp01(slam * 5f));
+                    h.transform.rotation = Quaternion.Euler(angle, 0f, 0f);
+                    break;
+                }
+                default:
+                    h.transform.position = at + Vector3.up * (HammerBaseHeight + HammerRise * windup);
+                    break;
+            }
+        }
+
+        private GameObject BuildThemedHammer()
+        {
+            var go = new GameObject(theme.Kind == KnockbackThemeKind.Lava ? "Eruption" : "PyoHammer");
+            go.transform.SetParent(root.transform, false);
+            if (theme.Kind == KnockbackThemeKind.Lava)
+            {
+                eruptionMaterial ??= shapes.Clear(new Color(1f, 0.55f, 0.15f, 0.8f));
+                KnockbackShapes.Piece(shapes.Frustum(1f, 0.7f, 16), go.transform, Vector3.zero, Vector3.one, eruptionMaterial);
+                KnockbackShapes.Piece(shapes.Frustum(0.55f, 0.3f, 12), go.transform, Vector3.zero, new Vector3(1f, 1.15f, 1f),
+                                      shapes.Unlit(KnockbackTheme.Hex(0xFFF1A8)));
+            }
+            else
+            {
+                // 손잡이(아래 끝이 회전축) + 눕힌 분홍 머리 + 양 끝 노란 캡.
+                KnockbackShapes.Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.9f, 0f), new Vector3(0.16f, 0.9f, 0.16f),
+                                     shapes.Lit(Color.white));
+                var headRot = Quaternion.Euler(0f, 0f, 90f);
+                KnockbackShapes.Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 1.95f, 0f), new Vector3(1f, 0.55f, 1f),
+                                     shapes.Lit(KnockbackTheme.Hex(0xFF5FA2)), headRot);
+                foreach (float side in new[] { -1f, 1f })
+                    KnockbackShapes.Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0.55f * side, 1.95f, 0f), new Vector3(1.04f, 0.07f, 1.04f),
+                                         shapes.Lit(KnockbackTheme.Hex(0xFFE45A)), headRot);
+            }
+            return go;
         }
 
         // 드는 동안은 쓴 사람 몸을 따라가고, 몸이 없으면 마지막 자리나 사건이 알려 준 자리를 쓴다.
@@ -125,6 +188,10 @@ namespace LOP
 
         private GameObject NextHammer()
         {
+            if (hammersUsed >= hammers.Count && theme.Kind != KnockbackThemeKind.Plain)
+            {
+                hammers.Add(BuildThemedHammer());
+            }
             if (hammersUsed >= hammers.Count)
             {
                 var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -203,6 +270,7 @@ namespace LOP
             if (discMesh != null) Object.Destroy(discMesh);
             if (hammerMaterial != null) Object.Destroy(hammerMaterial);
             if (ringMaterial != null) Object.Destroy(ringMaterial);
+            shapes.Dispose();
         }
     }
 }

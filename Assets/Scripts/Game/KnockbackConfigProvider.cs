@@ -33,6 +33,23 @@ namespace LOP
             return rounds[MatchSceneResolver.CurrentRoundIndex(rounds.Length)].mapId;
         }
 
+        /// <summary>이번 맵의 겉모습. 그림 전용 열(theme)이라 서버는 모른다. 모르는 값이면 알리고 기본 그림으로.</summary>
+        public KnockbackTheme Theme()
+        {
+            int mapId = CurrentMapId();
+            var r = md.Tables.TbKnockbackConfig.GetOrDefault(mapId);
+            return ThemeOrPlain(r?.Theme ?? 0, mapId);
+        }
+
+        /// <summary>모르는 테마 번호는 오류를 남기고 기본 그림으로 — 판은 그대로 돌아가게.</summary>
+        public static KnockbackTheme ThemeOrPlain(int id, int mapId)
+        {
+            var theme = KnockbackTheme.For(id);
+            if (theme != null) return theme;
+            UnityEngine.Debug.LogError($"TbKnockbackConfig theme는 0(기본)·1(용암)·2(오락실)이어야 한다: 맵 {mapId}의 {id} — 기본 그림으로 처리한다");
+            return KnockbackTheme.Plain();
+        }
+
         public KnockbackConfig Get()
         {
             //  설정은 맵마다 다르다 - 이번 라운드가 가리키는 맵의 행을 읽는다(씬을 고를 때와 같은 출처).

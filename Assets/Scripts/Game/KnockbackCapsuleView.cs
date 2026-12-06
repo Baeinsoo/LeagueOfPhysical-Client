@@ -42,10 +42,26 @@ namespace LOP
         private readonly List<Material> shellMaterials = new List<Material>();
         private KnockbackLateUpdateDriver driver;
 
-        public KnockbackCapsuleView(GameFramework.Runner.IRunner runner, KnockbackWorld world)
+        private readonly KnockbackTheme theme;
+        private readonly KnockbackShapes shapes = new KnockbackShapes();
+        private Color[] palette = Palette;
+
+        public KnockbackCapsuleView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackTheme theme)
         {
+            this.theme = theme;
             this.runner = runner;
             this.world = world;
+        }
+
+        private static Color[] ShellPalette(KnockbackTheme theme)
+        {
+            var colors = new Color[theme.CapsuleShells.Length];
+            for (int i = 0; i < colors.Length; i++)
+            {
+                colors[i] = theme.CapsuleShells[i];
+                colors[i].a = 0.6f;
+            }
+            return colors;
         }
 
         public void Start()
@@ -53,10 +69,12 @@ namespace LOP
             root = new GameObject("KnockbackCapsules");
             var unlit = Shader.Find("Universal Render Pipeline/Unlit");
             eggMaterial = new Material(unlit) { color = Color.white };
-            for (int i = 0; i < Palette.Length; i++)
+            //  껍데기 색은 맵이 정한다(기본은 하늘·분홍·연두·노랑).
+            palette = theme.Kind == KnockbackThemeKind.Plain ? Palette : ShellPalette(theme);
+            for (int i = 0; i < palette.Length; i++)
             {
                 var m = KnockbackAimIndicatorView.CreateTransparentMaterial();
-                m.color = Palette[i];
+                m.color = palette[i];
                 shellMaterials.Add(m);
             }
             driver = KnockbackLateUpdateDriver.Create("KnockbackCapsuleViewDriver", Place);
@@ -92,8 +110,10 @@ namespace LOP
                     piece = CreatePiece(c.Id, diameter);
                     pieces[c.Id] = piece;
                 }
+                float bob = theme.Kind == KnockbackThemeKind.Arcade
+                    ? Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f + c.Id)) * diameter * 0.35f : 0f;
                 piece.root.transform.SetPositionAndRotation(
-                    new Vector3(c.Position.x, diameter * 0.5f + 0.05f, c.Position.y),
+                    new Vector3(c.Position.x, diameter * 0.5f + 0.05f + bob, c.Position.y),
                     Quaternion.Euler(0f, Time.unscaledTime * SpinDegreesPerSecond + c.Id * 37f, 0f));
             }
 
@@ -106,7 +126,7 @@ namespace LOP
             {
                 var piece = pieces[scratch[i]];
                 // 깨져서 사라진 것만 터지는 고리를 남긴다(되감겨 잠깐 사라진 경우도 짧은 고리는 무해하다).
-                SpawnBurst(piece.root.transform.position, Palette[scratch[i] % Palette.Length]);
+                SpawnBurst(piece.root.transform.position, palette[scratch[i] % palette.Length]);
                 Object.Destroy(piece.root);
                 pieces.Remove(scratch[i]);
             }
@@ -118,6 +138,19 @@ namespace LOP
         {
             var go = new GameObject($"Capsule_{id}");
             go.transform.SetParent(root.transform, false);
+            if (theme.Kind == KnockbackThemeKind.Arcade)
+            {
+                // 뽑기 캡슐: 위 색 반구 + 아래 흰 반구 + 가운데 남색 띠.
+                float r = diameter * 0.5f;
+                var color = palette[id % palette.Length];
+                color.a = 1f;
+                KnockbackShapes.Piece(shapes.Dome(), go.transform, Vector3.zero, Vector3.one * r, shapes.Lit(color), name: "Top");
+                KnockbackShapes.Piece(shapes.Dome(), go.transform, Vector3.zero, Vector3.one * r, shapes.Lit(Color.white),
+                                      Quaternion.Euler(180f, 0f, 0f), "Bottom");
+                KnockbackShapes.Piece(shapes.Torus(0.08f, 32, 6), go.transform, Vector3.zero, Vector3.one * r * 1.01f,
+                                      shapes.Lit(KnockbackTheme.Hex(0x2A1250)), name: "Band");
+                return new Piece { root = go };
+            }
             var shell = CreateSphere("Shell", go.transform, shellMaterials[id % shellMaterials.Count], diameter);
             shell.transform.localPosition = Vector3.zero;
             var egg = CreateSphere("Egg", go.transform, eggMaterial, diameter * 0.55f);
@@ -177,6 +210,7 @@ namespace LOP
             bursts.Clear();
             if (root != null) Object.Destroy(root);
             if (eggMaterial != null) Object.Destroy(eggMaterial);
+            shapes.Dispose();
             foreach (var m in shellMaterials)
             {
                 if (m != null) Object.Destroy(m);

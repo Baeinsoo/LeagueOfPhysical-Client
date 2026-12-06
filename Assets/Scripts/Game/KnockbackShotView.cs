@@ -62,6 +62,7 @@ namespace LOP
         private readonly KnockbackTheme theme;
         private readonly KnockbackShapes shapes = new KnockbackShapes();
         private readonly MaterialPropertyBlock shellBlock = new MaterialPropertyBlock();
+        private Material outlineMaterial, shadowMaterial;
         private Gradient normalTrail = NormalTrailGradient;
         private Gradient bombTrail = BombTrailGradient;
         private Material coreMaterial;
@@ -344,6 +345,11 @@ namespace LOP
             bombCoreMaterial = shapes.Unlit(theme.BombCore);
             bombRingMaterial = shapes.Unlit(KnockbackTheme.Hex(0xFFC94A));
             normalTrail = MakeTrailGradient(theme.ShotShell);
+            if (theme.ShotOutline.a > 0f)
+            {
+                outlineMaterial = shapes.Unlit(theme.ShotOutline);
+                shadowMaterial = shapes.Clear(new Color(theme.ShotOutline.r, theme.ShotOutline.g, theme.ShotOutline.b, 0.45f));
+            }
             bombTrail = MakeTrailGradient(theme.Kind == KnockbackThemeKind.Arcade ? Color.white : theme.BombShell);
         }
 
@@ -370,6 +376,13 @@ namespace LOP
                     KnockbackShapes.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * 0.72f, coreMaterial).name = "Core";
                     KnockbackShapes.Piece(shapes.Torus(0.06f, 24, 6), go.transform, Vector3.zero, Vector3.one * 0.68f, bombRingMaterial,
                                           name: "BombRing");
+                    if (outlineMaterial != null)
+                    {
+                        KnockbackShapes.Piece(shapes.Torus(0.16f, 24, 6), go.transform, Vector3.zero, Vector3.one * 0.56f, outlineMaterial,
+                                              name: "Outline");
+                        KnockbackShapes.Piece(shapes.FlatRing(0f, 24), go.transform, Vector3.zero, Vector3.one * 0.55f, shadowMaterial,
+                                              name: "Shadow");
+                    }
                 }
             }
             StyleSphere(go, isBomb);
@@ -392,11 +405,14 @@ namespace LOP
             if (core != null) core.GetComponent<MeshRenderer>().sharedMaterial = isBomb ? bombCoreMaterial : coreMaterial;
             var ring = go.transform.Find("BombRing");
             if (ring != null) ring.gameObject.SetActive(isBomb && theme.BombRing);
+            var shadow = go.transform.Find("Shadow");
+            // 그림자는 바닥(높이 0) 바로 위에 — 탄은 높이 1을 날고 부모 크기가 탄 지름이라 그만큼 나눠 내린다.
+            if (shadow != null) shadow.localPosition = new Vector3(0f, (0.03f - 1f) / DiameterOf(isBomb), 0f);
             if (theme.RainbowShots && !isBomb)
             {
                 // 오락실 탄은 한 발마다 무지개 색이 바뀐다(겉만 — 속은 흰색).
                 var c = KnockbackTheme.Rainbow[shotCount++ % KnockbackTheme.Rainbow.Length];
-                c.a = 0.85f;
+                c.a = theme.ShotOutline.a > 0f ? 1f : 0.85f;
                 shellBlock.SetColor("_BaseColor", c);
                 shell.SetPropertyBlock(shellBlock);
             }

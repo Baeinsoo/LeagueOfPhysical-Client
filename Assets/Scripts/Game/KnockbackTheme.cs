@@ -81,6 +81,8 @@ namespace LOP
         public Color BombShell { get; private set; }
         public bool RainbowShots { get; private set; }
         public bool BombRing { get; private set; }
+        /// <summary>탄 둘레 테두리 색(알파 0 = 없음). 바닥이 화려하면 탄이 묻혀서 어두운 테두리·그림자로 떼어 낸다.</summary>
+        public Color ShotOutline { get; private set; }
 
         // 필살기·캡슐
         public string SuperName { get; private set; }
@@ -147,20 +149,24 @@ namespace LOP
             RainbowFloor = true, AnimatedHazard = true,
             CurrentRing = Hex(0x6FF3FF), NextRing = Hex(0xFFF1DC), CyclingRing = true,
             ShotCore = Color.white, ShotShell = Hex(0xFF5FA2), BombCore = Color.white, BombShell = Color.white,
-            RainbowShots = true, BombRing = true,
+            RainbowShots = true, BombRing = true, ShotOutline = Hex(0x1B1240),
             SuperName = "뿅망치", SuperWindup = new Color(1f, 0.37f, 0.64f, 0.45f), SuperSlam = new Color(1f, 1f, 1f, 0.9f),
             CapsuleShells = Rainbow,
             Zone = KnockbackZoneWords.Arcade,
         };
 
-        /// <summary>오락실 안전 칸 색: 대각선으로 흐르는 무지개 파도, 체크 무늬는 밝기로만 가른다.</summary>
-        public static float RainbowHue(int x, int z, float seconds) => Mathf.Repeat((x - z) * 0.035f + seconds * 0.07f, 1f);
+        // 바닥은 배경이다 — 채도·밝기 차이를 낮추고 천천히 흐르게 해서 탄·사람이 먼저 눈에 들어오게 한다(사용자 12-06: 바닥이 시선을 뺏는다).
+        public const float RainbowSaturation = 0.45f;
+        public const float RainbowLightEven = 0.76f, RainbowLightOdd = 0.80f;
+
+        /// <summary>오락실 안전 칸 색: 대각선으로 천천히 흐르는 무지개 파도, 체크 무늬는 밝기로만 가른다.</summary>
+        public static float RainbowHue(int x, int z, float seconds) => Mathf.Repeat((x - z) * 0.035f + seconds * 0.02f, 1f);
 
         public static Color RainbowTile(int x, int z, float seconds)
         {
             float hue = RainbowHue(x, z, seconds);
-            float light = ((x + z) & 1) == 0 ? 0.70f : 0.76f;
-            return FromHsl(hue, 0.9f, light);
+            float light = ((x + z) & 1) == 0 ? RainbowLightEven : RainbowLightOdd;
+            return FromHsl(hue, RainbowSaturation, light);
         }
 
         /// <summary>위험 지대 칸 일렁임 0~1. 가운데에서 바깥으로 물결이 지나간다(distance = 칸 중심까지 거리 m).</summary>

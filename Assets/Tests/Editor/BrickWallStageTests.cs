@@ -350,6 +350,27 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 켠_채면_그림자_끔인_카메라도_그림자를_켜고_해제하면_원래대로()
+        {
+            var (go, cam, sun) = Rig(LightShadows.Soft, 1f, false);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                var data = cam.GetUniversalAdditionalCameraData();
+                data.renderShadows = false;
+                lighting.Apply(cam, sun, true);
+                Assert.IsTrue(data.renderShadows, "연출 켬이면 카메라 그림자도 켠다");
+                lighting.Dispose();
+                Assert.IsFalse(data.renderShadows, "해제하면 원래 값(끔)");
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void 끈_채로_켜도_그림자_없는_맵은_없는_채_카메라_그림자_끔도_그대로이고_해제_뒤도_같다()
         {
             var (go, cam, sun) = Rig(LightShadows.None, 0.6f, false);

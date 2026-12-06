@@ -153,6 +153,7 @@ namespace LOP
             camShadows = camData.renderShadows;
             camMask = camData.volumeLayerMask;
             if (!Enabled) return;
+            camData.renderShadows = true;
             //  후처리가 꺼져 있던 카메라는 이 판 볼륨만 보게 한다. 이미 켜져 있었으면 원래 보던 볼륨에 이 판 볼륨만 더한다.
             camData.volumeLayerMask = camPost ? camMask | (1 << VolumeLayer) : (LayerMask)(1 << VolumeLayer);
             camData.renderPostProcessing = true;

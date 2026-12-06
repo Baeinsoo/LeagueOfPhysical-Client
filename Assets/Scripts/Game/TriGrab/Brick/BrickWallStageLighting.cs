@@ -137,15 +137,10 @@ namespace LOP
             sun = light;
             sunShadows = light.shadows;
             sunStrength = light.shadowStrength;
-            if (Enabled)
-            {
-                if (light.shadows == LightShadows.None) light.shadows = LightShadows.Soft;
-                light.shadowStrength = ShadowStrength;
-            }
-            else
-            {
-                light.shadows = LightShadows.None;
-            }
+            //  연출을 꺼도 맵 원래의 그림자는 그대로 둔다 — 이 판이 더하는 것(그림자 켜기·진하기)만 끈다.
+            if (!Enabled) return;
+            if (light.shadows == LightShadows.None) light.shadows = LightShadows.Soft;
+            light.shadowStrength = ShadowStrength;
         }
 
         private void ApplyCamera(Camera camera)
@@ -157,7 +152,6 @@ namespace LOP
             camPost = camData.renderPostProcessing;
             camShadows = camData.renderShadows;
             camMask = camData.volumeLayerMask;
-            camData.renderShadows = Enabled;
             if (!Enabled) return;
             //  후처리가 꺼져 있던 카메라는 이 판 볼륨만 보게 한다. 이미 켜져 있었으면 원래 보던 볼륨에 이 판 볼륨만 더한다.
             camData.volumeLayerMask = camPost ? camMask | (1 << VolumeLayer) : (LayerMask)(1 << VolumeLayer);
@@ -169,10 +163,14 @@ namespace LOP
             profile = ScriptableObject.CreateInstance<VolumeProfile>();
             profile.name = "BrickWallStage";
             profile.hideFlags = HideFlags.DontSave;
-            var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(BloomThresholdFor(IsHdr(Camera)));
-            bloom.intensity.Override(BloomIntensity);
-            bloom.scatter.Override(BloomScatter);
+            //  HDR이 아니면 블룸을 아예 안 넣는다 — 낮은 문턱이 흰 글자까지 번지게 한다.
+            if (IsHdr(Camera))
+            {
+                var bloom = profile.Add<Bloom>(true);
+                bloom.threshold.Override(BloomThresholdFor(true));
+                bloom.intensity.Override(BloomIntensity);
+                bloom.scatter.Override(BloomScatter);
+            }
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(VignetteIntensity);
             vignette.smoothness.Override(VignetteSmoothness);

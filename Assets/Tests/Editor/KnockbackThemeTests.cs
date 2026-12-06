@@ -187,7 +187,7 @@ namespace LOP.Tests
                 maxSat = Mathf.Max(maxSat, sat);
             }
             Assert.That(maxStep, Is.LessThan(0.1f), "1초에 한 칸 색이 크게 바뀌면 바닥이 번쩍인다");
-            Assert.That(maxSat, Is.LessThan(0.6f), "바닥 채도가 높으면 탄이 묻힌다");
+            Assert.That(maxSat, Is.LessThan(0.3f), "바닥 채도가 높으면 탄이 묻힌다");
             Assert.That(KnockbackTheme.Arcade().ShotOutline.a, Is.GreaterThan(0f));
             Assert.AreEqual(0f, KnockbackTheme.Plain().ShotOutline.a);
             Assert.AreEqual(0f, KnockbackTheme.Lava().ShotOutline.a);

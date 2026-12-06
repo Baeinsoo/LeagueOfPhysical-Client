@@ -97,6 +97,8 @@ namespace LOP
             public Renderer renderer;
             public float startedAt;
             public bool isBomb;
+            /// <summary>사라지는 동안의 색. 오락실 탄은 한 발마다 색이 달라 꺼낼 때의 색을 기억한다.</summary>
+            public Color color;
         }
         private readonly Dictionary<(string, long), Fading> fading = new Dictionary<(string, long), Fading>();
         private readonly List<(string, long)> fadeDone = new List<(string, long)>();
@@ -405,6 +407,7 @@ namespace LOP
             if (core != null) core.GetComponent<MeshRenderer>().sharedMaterial = isBomb ? bombCoreMaterial : coreMaterial;
             var ring = go.transform.Find("BombRing");
             if (ring != null) ring.gameObject.SetActive(isBomb && theme.BombRing);
+            SetDecor(go, true);
             var shadow = go.transform.Find("Shadow");
             // 그림자는 바닥(높이 0) 바로 위에 — 탄은 높이 1을 날고 부모 크기가 탄 지름이라 그만큼 나눠 내린다.
             if (shadow != null) shadow.localPosition = new Vector3(0f, (0.03f - 1f) / DiameterOf(isBomb), 0f);
@@ -417,6 +420,25 @@ namespace LOP
                 shell.SetPropertyBlock(shellBlock);
             }
             else shell.SetPropertyBlock(null);
+        }
+
+        private Color FadeColor(Renderer shell, bool isBomb)
+        {
+            if (theme.Kind == KnockbackThemeKind.Plain) return ColorOf(isBomb);
+            if (theme.RainbowShots && !isBomb)
+            {
+                shell.GetPropertyBlock(shellBlock);
+                if (!shellBlock.isEmpty) return shellBlock.GetColor("_BaseColor");
+            }
+            return isBomb ? theme.BombShell : theme.ShotShell;
+        }
+
+        private static void SetDecor(GameObject go, bool on)
+        {
+            var outline = go.transform.Find("Outline");
+            if (outline != null) outline.gameObject.SetActive(on);
+            var shadow = go.transform.Find("Shadow");
+            if (shadow != null) shadow.gameObject.SetActive(on);
         }
 
         private void StyleTrail(LineRenderer line, bool isBomb)
@@ -471,7 +493,10 @@ namespace LOP
             var renderer = go.GetComponent<Renderer>();
             // 목록에서 이미 빠진 탄이라 폭탄이었는지는 마지막으로 입혀 둔 모양으로 안다.
             var f = new Fading { go = go, renderer = renderer, startedAt = Time.unscaledTime, isBomb = bombSpheres.Remove(key) };
+            f.color = FadeColor(renderer, f.isBomb);
             f.renderer.sharedMaterial = fadeMaterial;
+            // 테두리·그림자는 작아지는 탄을 따라 떠오르고 흐려지지도 않으니 사라지는 동안엔 끈다(꺼낼 때 StyleSphere가 다시 켠다).
+            SetDecor(go, false);
             fading[key] = f;
         }
 
@@ -484,8 +509,7 @@ namespace LOP
                 float remaining = FadeRemaining(Time.unscaledTime - pair.Value.startedAt);
                 if (remaining <= 0f) { fadeDone.Add(pair.Key); continue; }
                 pair.Value.go.transform.localScale = Vector3.one * (DiameterOf(pair.Value.isBomb) * remaining);
-                var c = theme.Kind == KnockbackThemeKind.Plain ? ColorOf(pair.Value.isBomb)
-                    : pair.Value.isBomb ? theme.BombShell : theme.ShotShell;
+                var c = pair.Value.color;
                 c.a = remaining;
                 pair.Value.renderer.GetPropertyBlock(fadeBlock);
                 fadeBlock.SetColor(BaseColorId, c);

@@ -1,0 +1,47 @@
+using UnityEngine;
+
+namespace LOP
+{
+    public enum KnockbackFxKind
+    {
+        ShotFired, Hit, Blast, SuperWindup, SuperSlam, CrateLanded, CratePicked, CapsuleBroken,
+        ItemDropped, ItemPicked, OneUpUsed, ZoneRevealed,
+    }
+
+    /// <summary>연출 하나를 낼 사건. 소리·불꽃·글자·흔들림이 모두 이것만 본다(spec §5.2).</summary>
+    public readonly struct KnockbackFx
+    {
+        public readonly KnockbackFxKind Kind;
+        public readonly Vector3 Position;
+        public readonly string ActorId;
+        public readonly string TargetId;
+        /// <summary>내가 한 일(내가 쏨·내 탄이 맞힘·내가 주움).</summary>
+        public readonly bool Mine;
+        /// <summary>내가 당한 일(내가 맞음).</summary>
+        public readonly bool AboutMe;
+        /// <summary>맞음: 맞은 몸 위험도 72 이상 + 내 탄(시안 "크게 날아간다").</summary>
+        public readonly bool Big;
+        public readonly int ItemKind;
+        public readonly bool LastZone;
+        /// <summary>쏨: 폭탄 탄.</summary>
+        public readonly bool Bomb;
+        public readonly Vector2 Direction;
+
+        public KnockbackFx(KnockbackFxKind kind, Vector3 position, string actorId = null, string targetId = null, bool mine = false,
+                           bool aboutMe = false, bool big = false, int itemKind = 0, bool lastZone = false, bool bomb = false,
+                           Vector2 direction = default)
+        {
+            Kind = kind;
+            Position = position;
+            ActorId = actorId;
+            TargetId = targetId;
+            Mine = mine;
+            AboutMe = aboutMe;
+            Big = big;
+            ItemKind = itemKind;
+            LastZone = lastZone;
+            Bomb = bomb;
+            Direction = direction;
+        }
+    }
+}

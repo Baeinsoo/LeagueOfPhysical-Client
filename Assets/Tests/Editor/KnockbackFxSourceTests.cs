@@ -1,0 +1,222 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace LOP.Tests
+{
+    /// <summary>연출 사건 원천(spec §5.2): 열쇠로 한 번만, 첫 상태는 씨앗만, 상태·탄·캡슐 비교로 사건을 뽑는다.</summary>
+    public class KnockbackFxSourceTests
+    {
+        private KnockbackClientState state;
+        private GameFramework.World.EntityRegistry registry;
+        private List<KnockbackShot> shots;
+        private List<KnockbackCapsules.Capsule> capsules;
+        private long now;
+        private KnockbackFxSource source;
+        private List<KnockbackFx> fx;
+        private int version;
+
+        private static GameFramework.World.Entity Body(string id, float x, float z)
+        {
+            var e = new GameFramework.World.Entity(id);
+            e.Add(new GameFramework.World.Transform { Position = new System.Numerics.Vector3(x, 0f, z) });
+            e.Add(new KnockbackGun(3));
+            e.Add(new KnockbackLoadout());
+            return e;
+        }
+
+        [SetUp]
+        public void SetUp()
+        {
+            state = new KnockbackClientState();
+            registry = new GameFramework.World.EntityRegistry();
+            registry.Add(Body("me", 0f, 0f));
+            registry.Add(Body("you", 10f, 0f));
+            shots = new List<KnockbackShot>();
+            capsules = new List<KnockbackCapsules.Capsule>();
+            now = 100;
+            version = 0;
+            source = new KnockbackFxSource(state, registry, () => "me", () => now, () => shots, () => capsules);
+            fx = new List<KnockbackFx>();
+            source.Fx += f => fx.Add(f);
+        }
+
+        [TearDown]
+        public void TearDown() => source.Dispose();
+
+        private KnockbackStateToC Msg(int meDamage = 0, int youDamage = 0, long youGone = -1)
+        {
+            var m = new KnockbackStateToC { Version = ++version };
+            m.Players.Add(new KnockbackPlayerWire { EntityId = "me", EliminatedTick = -1, DamagePercent = meDamage });
+            m.Players.Add(new KnockbackPlayerWire { EntityId = "you", EliminatedTick = youGone, DamagePercent = youDamage });
+            return m;
+        }
+
+        private static MountedZoneStageWire Stage(int index, float toRadius)
+            => new MountedZoneStageWire { Index = index, RevealTick = 10, ShrinkStartTick = 20, ShrinkEndTick = 30, FromRadius = 20f, ToRadius = toRadius };
+
+        private int Count(KnockbackFxKind kind) => fx.FindAll(f => f.Kind == kind).Count;
+
+        [Test]
+        public void OwnShot_ReplayedSameKey_FiresOnce()
+        {
+            var shot = new KnockbackShot("me", 90, Vector2.zero, Vector2.right);
+            shots.Add(shot);
+            source.Tick();
+            shots.Clear();
+            source.Tick();
+            shots.Add(shot);
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.ShotFired));
+            Assert.IsTrue(fx[0].Mine);
+            shots.Add(new KnockbackShot("me", 95, Vector2.zero, Vector2.right));
+            source.Tick();
+            Assert.AreEqual(2, Count(KnockbackFxKind.ShotFired), "다른 틱 탄은 새 사건");
+        }
+
+        [Test]
+        public void RemoteShot_OwnIgnored_OthersOnce()
+        {
+            source.OnRemoteShot("me", 5, Vector2.zero, Vector2.right, false);
+            source.OnRemoteShot("you", 5, Vector2.zero, Vector2.right, false);
+            source.OnRemoteShot("you", 5, Vector2.zero, Vector2.right, false);
+            Assert.AreEqual(1, Count(KnockbackFxKind.ShotFired));
+            Assert.IsFalse(fx[0].Mine);
+        }
+
+        [Test]
+        public void Hit_SameMessageTwice_FiresOnce()
+        {
+            source.OnHit("you", 50, "me");
+            source.OnHit("you", 50, "me");
+            Assert.AreEqual(1, Count(KnockbackFxKind.Hit));
+            Assert.IsTrue(fx[0].AboutMe);
+            Assert.IsFalse(fx[0].Mine);
+        }
+
+        [Test]
+        public void Hit_Big_WhenVictimAtLeast72AndMine()
+        {
+            state.Apply(Msg(youDamage: 71));
+            source.OnHit("me", 1, "you");
+            state.Apply(Msg(youDamage: 72));
+            source.OnHit("me", 2, "you");
+            source.OnHit("you", 3, "me");
+            state.Apply(Msg(meDamage: 90, youDamage: 72));
+            source.OnHit("you", 4, "me");
+            Assert.IsFalse(fx[0].Big, "71");
+            Assert.IsTrue(fx[1].Big, "72 + 내 탄");
+            Assert.IsTrue(fx[1].Mine);
+            Assert.IsFalse(fx[3].Big, "남의 탄은 크게 아님");
+            Assert.AreEqual(new Vector3(10f, 0f, 0f), fx[1].Position, "맞은 몸 자리");
+        }
+
+        [Test]
+        public void FirstState_SeedsWithoutFx()
+        {
+            capsules.Add(new KnockbackCapsules.Capsule(1, new Vector2(10f, 0f), 0, 50));
+            var first = Msg(youGone: 40);
+            first.Crate = new KnockbackCrateWire { Id = 3, LandTick = 50, X = 0, Z = 0 };
+            first.Items.Add(new KnockbackItemWire { Id = 7, Kind = 1, X = 5, Z = 5, DropTick = 1, ExpireTick = 900 });
+            first.ZoneStages.Add(Stage(0, 10f));
+            first.ZoneStages.Add(Stage(1, 5f));
+            state.Apply(first);
+            source.Tick();
+            source.Tick();
+            Assert.AreEqual(0, fx.Count, "첫 상태에 이미 있던 것은 연출하지 않는다");
+
+            capsules.Add(new KnockbackCapsules.Capsule(2, new Vector2(0.5f, 0f), 0, 99));
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.CapsuleBroken));
+            Assert.IsTrue(fx[0].Mine, "가장 가까운 몸이 나");
+        }
+
+        [Test]
+        public void Crate_LandsThenPickedByNearest()
+        {
+            state.Apply(Msg());
+            var m = Msg();
+            m.Crate = new KnockbackCrateWire { Id = 1, LandTick = 120, X = 9.5f, Z = 0f };
+            state.Apply(m);
+            source.Tick();
+            Assert.AreEqual(0, Count(KnockbackFxKind.CrateLanded), "아직 떨어지는 중");
+            now = 120;
+            source.Tick();
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.CrateLanded));
+            state.Apply(Msg());
+            Assert.AreEqual(1, Count(KnockbackFxKind.CratePicked));
+            var picked = fx.Find(f => f.Kind == KnockbackFxKind.CratePicked);
+            Assert.AreEqual("you", picked.ActorId);
+            Assert.IsFalse(picked.Mine);
+        }
+
+        [Test]
+        public void Item_DroppedThenPicked_ExpiredIsSilent()
+        {
+            state.Apply(Msg());
+            var m = Msg();
+            m.Items.Add(new KnockbackItemWire { Id = 7, Kind = 2, X = 0.5f, Z = 0f, DropTick = 100, ExpireTick = 900 });
+            m.Items.Add(new KnockbackItemWire { Id = 8, Kind = 3, X = 10f, Z = 0f, DropTick = 100, ExpireTick = 150 });
+            state.Apply(m);
+            Assert.AreEqual(2, Count(KnockbackFxKind.ItemDropped));
+            now = 200;
+            state.Apply(Msg());
+            Assert.AreEqual(1, Count(KnockbackFxKind.ItemPicked), "8번은 만료로 사라졌다");
+            var picked = fx.Find(f => f.Kind == KnockbackFxKind.ItemPicked);
+            Assert.IsTrue(picked.Mine);
+            Assert.AreEqual(2, picked.ItemKind);
+        }
+
+        [Test]
+        public void OneUpUsed_TrueToFalse_NotEliminated()
+        {
+            state.Apply(Msg());
+            registry.Get("you").Get<KnockbackLoadout>().OneUp = true;
+            source.Tick();
+            registry.Get("you").Get<KnockbackLoadout>().OneUp = false;
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.OneUpUsed));
+
+            registry.Get("me").Get<KnockbackLoadout>().OneUp = true;
+            source.Tick();
+            state.Apply(Msg());
+            var gone = new KnockbackStateToC { Version = ++version };
+            gone.Players.Add(new KnockbackPlayerWire { EntityId = "me", EliminatedTick = 90 });
+            gone.Players.Add(new KnockbackPlayerWire { EntityId = "you", EliminatedTick = -1 });
+            state.Apply(gone);
+            registry.Get("me").Get<KnockbackLoadout>().OneUp = false;
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.OneUpUsed), "탈락과 함께 꺼진 것은 살아남음이 아니다");
+        }
+
+        [Test]
+        public void Zone_SecondStage_Reveal_Last()
+        {
+            var a = Msg();
+            a.ZoneStages.Add(Stage(0, 10f));
+            state.Apply(a);
+            var b = Msg();
+            b.ZoneStages.Add(Stage(0, 10f));
+            b.ZoneStages.Add(Stage(1, 0f));
+            state.Apply(b);
+            Assert.AreEqual(1, Count(KnockbackFxKind.ZoneRevealed));
+            Assert.IsTrue(fx[0].LastZone);
+        }
+
+        [Test]
+        public void Super_WindupThenSlamOnce()
+        {
+            state.Apply(Msg());
+            state.OnSuper(new KnockbackSuperToC { UserId = "you", StartTick = 100, SlamTick = 115, X = 1, Z = 1 });
+            source.Tick();
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.SuperWindup));
+            Assert.AreEqual(0, Count(KnockbackFxKind.SuperSlam));
+            now = 115;
+            source.Tick();
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.SuperSlam));
+        }
+    }
+}

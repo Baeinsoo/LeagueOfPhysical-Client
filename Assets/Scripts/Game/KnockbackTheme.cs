@@ -159,6 +159,15 @@ namespace LOP
         // 탄은 바닥을 누르지 않고 탄 쪽을 키워서 떼어 낸다 — 남색 테두리·바닥 그림자·흰 꼬리.
         public const float RainbowSaturation = 0.9f;
         public const float RainbowLightEven = 0.70f, RainbowLightOdd = 0.76f;
+        // 위험 지대 네온 물결은 채도를 낮춘다 — 그대로면 가운데 바닥보다 바깥이 더 화려해 시선이 판 밖으로 간다(사용자 12-06).
+        public const float ArcadeHazardSaturation = 0.55f;
+
+        /// <summary>밝기는 두고 회색 쪽으로 당겨 채도만 낮춘다(keep 1 = 그대로, 0 = 회색).</summary>
+        public static Color Desaturate(Color c, float keep)
+        {
+            float gray = c.r * 0.299f + c.g * 0.587f + c.b * 0.114f;
+            return new Color(Mathf.Lerp(gray, c.r, keep), Mathf.Lerp(gray, c.g, keep), Mathf.Lerp(gray, c.b, keep), c.a);
+        }
 
         /// <summary>오락실 안전 칸 색: 대각선으로 흐르는 무지개 파도, 체크 무늬는 밝기로만 가른다.</summary>
         public static float RainbowHue(int x, int z, float seconds) => Mathf.Repeat((x - z) * 0.035f + seconds * 0.07f, 1f);

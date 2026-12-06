@@ -184,5 +184,21 @@ namespace LOP.Tests
             Assert.AreEqual(0f, KnockbackTheme.Plain().ShotOutline.a);
             Assert.AreEqual(0f, KnockbackTheme.Lava().ShotOutline.a);
         }
+
+        // 위험 지대가 가운데 무지개 바닥보다 화려하면 시선이 판 밖으로 간다(사용자 12-06) — 네온 물결의 색 진하기(최대−최소 채널)를 묶는다.
+        [Test]
+        public void ArcadeHazard_IsToneDown_FloorUntouched()
+        {
+            var arcade = KnockbackTheme.Arcade();
+            float maxChroma = 0f;
+            for (int slot = 100; slot < 100 + 3 * KnockbackFloorView.WaveSteps; slot++)
+            {
+                var c = KnockbackFloorView.SlotColor(arcade, slot);
+                maxChroma = Mathf.Max(maxChroma, Mathf.Max(c.r, Mathf.Max(c.g, c.b)) - Mathf.Min(c.r, Mathf.Min(c.g, c.b)));
+            }
+            Assert.That(maxChroma, Is.LessThan(0.4f), "위험 지대 네온이 너무 진하다");
+            Assert.That(maxChroma, Is.GreaterThan(0.2f), "물결 색이 다 빠지면 위험 지대로 안 읽힌다");
+            Assert.AreEqual(KnockbackTheme.RainbowTile(0, 0, 0f), KnockbackTheme.FromHsl(0f, 0.9f, 0.70f));
+        }
     }
 }

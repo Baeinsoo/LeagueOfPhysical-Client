@@ -214,7 +214,8 @@ namespace LOP
             if (slot >= ArcadeHazardSlot)
             {
                 int n = (slot - ArcadeHazardSlot) / WaveSteps, level = (slot - ArcadeHazardSlot) % WaveSteps;
-                return Color.Lerp(theme.HazardA, ArcadeNeon[n], 0.15f + 0.85f * level / (WaveSteps - 1));
+                return KnockbackTheme.Desaturate(Color.Lerp(theme.HazardA, ArcadeNeon[n], 0.15f + 0.85f * level / (WaveSteps - 1)),
+                                                 KnockbackTheme.ArcadeHazardSaturation);
             }
             float hue = ((slot >> 1) + 0.5f) / HueSteps;
             return KnockbackTheme.FromHsl(hue, KnockbackTheme.RainbowSaturation,

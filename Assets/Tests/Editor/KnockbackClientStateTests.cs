@@ -149,5 +149,56 @@ namespace LOP.Tests
             Assert.AreEqual(0, state.TeamOf("x"));
             Assert.AreEqual(0, state.TeamOf(null));
         }
+
+        [Test]
+        public void State_ReplacesCapsulesInWorld()
+        {
+            var capsules = new KnockbackCapsules(0.55f);
+            var m = new KnockbackStateToC { Version = 1 };
+            m.Capsules.Add(new KnockbackCapsuleWire { Id = 1, X = 2f, Z = 3f, SpawnTick = 10, BrokenTick = -1 });
+            m.Capsules.Add(new KnockbackCapsuleWire { Id = 2, X = -2f, Z = 1f, SpawnTick = 10, BrokenTick = 200 });
+            KnockbackStateHandler.ApplyCapsules(capsules, m.Capsules);
+
+            Assert.AreEqual(2, capsules.All.Count);
+            Assert.IsTrue(capsules.IsAlive(1, 100000), "깨진 틱 -1은 안 깨진 것(MaxValue)");
+            Assert.IsTrue(capsules.IsAlive(2, 199));
+            Assert.IsFalse(capsules.IsAlive(2, 200), "깨진 틱부터 없다");
+            Assert.IsFalse(capsules.IsAlive(1, 9), "생긴 틱 전엔 없다");
+
+            //  전체 목록이라 빠진 캡슐은 지워진다.
+            var next = new KnockbackStateToC { Version = 2 };
+            next.Capsules.Add(new KnockbackCapsuleWire { Id = 2, X = -2f, Z = 1f, SpawnTick = 10, BrokenTick = 200 });
+            KnockbackStateHandler.ApplyCapsules(capsules, next.Capsules);
+            Assert.AreEqual(1, capsules.All.Count);
+        }
+
+        [Test]
+        public void State_KeepsItemsAndReplacesThemEveryMessage()
+        {
+            var state = new KnockbackClientState();
+            var m = new KnockbackStateToC { Version = 1 };
+            m.Items.Add(new KnockbackItemWire { Id = 7, Kind = (int)KnockbackItemKind.Bomb, X = 1f, Z = 2f, DropTick = 50, ExpireTick = 650 });
+            state.Apply(m);
+            Assert.AreEqual(1, state.Items.Count);
+            Assert.AreEqual(KnockbackItemKind.Bomb, state.Items[0].Kind);
+            Assert.AreEqual(new UnityEngine.Vector2(1f, 2f), state.Items[0].Position);
+            Assert.AreEqual(650L, state.Items[0].ExpireTick);
+
+            state.Apply(new KnockbackStateToC { Version = 2 });
+            Assert.AreEqual(0, state.Items.Count);
+        }
+
+        [Test]
+        public void State_RecordsSuperAndCancelRemovesIt()
+        {
+            var state = new KnockbackClientState();
+            state.OnSuper(new KnockbackSuperToC { UserId = "a", StartTick = 10, SlamTick = 25, X = 1f, Z = 2f });
+            Assert.IsTrue(state.TryGetSuper("a", out var s));
+            Assert.AreEqual(25L, s.SlamTick);
+            Assert.IsFalse(state.TryGetSuper("b", out _));
+
+            state.OnSuper(new KnockbackSuperToC { UserId = "a", StartTick = 10, SlamTick = 25, Cancelled = true });
+            Assert.IsFalse(state.TryGetSuper("a", out _), "취소되면 그림이 남지 않는다");
+        }
     }
 }

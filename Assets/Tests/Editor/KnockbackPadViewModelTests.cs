@@ -1,3 +1,6 @@
+using System;
+using System.Reflection;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -218,6 +221,226 @@ namespace LOP.Tests
         public void 발사_영역은_빌드_PC에선_마우스를_받지_않는다(string pointerType, bool mouseActsAsTouch, bool expected)
         {
             Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.AcceptsFirePointer(pointerType, mouseActsAsTouch));
+        }
+    }
+
+    public class KnockbackPadSuperTests
+    {
+        private sealed class FakeTickUpdater : GameFramework.Runner.ITickUpdater
+        {
+            public event Action<long> onTick { add { } remove { } }
+            public long tick { get; set; }
+            public double interval { get; set; } = 0.02;
+            public double elapsedTime { get; set; }
+            public long processibleTick => 0;
+            public double deltaTime => interval;
+            public int catchUpCappedCount => 0;
+            public long maxTicksBehind => 0;
+            public bool isFaulted => false;
+            public long faultedTick => 0;
+            public void Run(long tick, double interval, double elapsedTime) { }
+            public void Stop() { }
+        }
+
+        private sealed class FakeRunner : GameFramework.Runner.IRunner
+        {
+            public event Action<GameFramework.Runner.RunnerState> onGameStateChanged { add { } remove { } }
+            public GameFramework.Runner.RunnerState gameState => GameFramework.Runner.RunnerState.Playing;
+            public GameFramework.Runner.ITickUpdater tickUpdater { get; set; }
+            public GameFramework.Netcode.INetworkTime networkTime => null;
+            public bool initialized => true;
+            public Task InitializeAsync() => Task.CompletedTask;
+            public Task DeinitializeAsync() => Task.CompletedTask;
+            public void Run(long tick, double interval, double elapsedTime) { }
+            public void Stop() { }
+            public void RegisterSystem<TPhase>(GameFramework.Runner.ITickSystem system) { }
+            public void UnregisterSystem(GameFramework.Runner.ITickSystem system) { }
+        }
+
+        private sealed class FakeSession : GameFramework.ISession
+        {
+            public string sessionId => "s";
+            public string userId => "u";
+            public bool isConnected => true;
+            public void Send<T>(T message, bool reliable = true) where T : GameFramework.IMessage { }
+            public GameFramework.IMessage Receive() => null;
+            public void Dispose() { }
+        }
+
+        private sealed class NoopMotionBridge : GameFramework.World.IMotionBridge
+        {
+            public void SyncTransforms() { }
+            public System.Numerics.Vector3 Depenetrate(GameFramework.World.Entity entity) => System.Numerics.Vector3.Zero;
+            public void Separate(GameFramework.World.Entity entity) { }
+            public void PushMotion(GameFramework.World.Entity entity) { }
+        }
+
+        private sealed class NoHaptics : IHaptics
+        {
+            public void Play(HapticPulse pulse) { }
+        }
+
+        private sealed class Rig
+        {
+            public PlayerInputManager Input;
+            public InputBuffer Buffer;
+            public FakeTickUpdater Clock;
+            public KnockbackLoadout Loadout;
+            public KnockbackBody Body;
+            public KnockbackWorld World;
+            public LOP.UI.KnockbackPadViewModel Vm;
+        }
+
+        private readonly System.Collections.Generic.List<GameObject> spawned = new System.Collections.Generic.List<GameObject>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (var go in spawned) if (go != null) UnityEngine.Object.DestroyImmediate(go);
+            spawned.Clear();
+        }
+
+        private Rig Build(int gauge)
+        {
+            var config = KnockbackServerCorrectionHandlerTests.Config;
+            var registry = new GameFramework.World.EntityRegistry();
+            var me = new GameFramework.World.Entity("me");
+            var buffer = new InputBuffer();
+            var loadout = new KnockbackLoadout { SuperGauge = gauge };
+            var body = new KnockbackBody();
+            me.Add(buffer);
+            me.Add(new GameFramework.World.Transform());
+            me.Add(new GameFramework.World.Velocity());
+            me.Add(new GameFramework.World.CapsuleShape(BodySizes.CharacterRadius, BodySizes.CharacterHeight));
+            me.Add(new GameFramework.World.GroundState { IsGrounded = true });
+            me.Add(new GameFramework.World.Simulated());
+            me.Add(new KnockbackGun(config.AmmoMax));
+            me.Add(body);
+            me.Add(loadout);
+            me.Add(new EntityKind(EntityType.Character));
+            registry.Add(me);
+
+            var floor = config.CreateFloor();
+            var world = new KnockbackWorld(registry, new GameFramework.World.WorldEventBuffer(),
+                config.CreateMoveSystem(floor, FlappyCorrectionFixture.NeverHit, ~0),
+                new NoopMotionBridge(), floor, new KnockbackFireSystem(config),
+                new BodyCollisionSystem(BodySizes.CharacterRadius, BodySizes.CharacterHeight,
+                    config.BodyRestitution, new Vector3(1, 0, 1)),
+                config) { GameplayStartTick = 0 };
+
+            var clock = new FakeTickUpdater { tick = 300, elapsedTime = 300 * 0.02 };
+            var runner = new FakeRunner { tickUpdater = clock };
+            var context = new PlayerContext { entityId = "me", session = new FakeSession() };
+            var input = new PlayerInputManager(runner, context, null, registry, new InputBufferSystem(),
+                new GameFramework.Netcode.SequenceBuffer<InputCommand>(128));
+
+            var go = new GameObject("knockback-pad-camera");
+            spawned.Add(go);
+            var camera = go.AddComponent<Camera>();
+            var controller = go.AddComponent<CameraController>();
+            typeof(CameraController).GetField("mainCamera", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(controller, camera);
+
+            var vm = new LOP.UI.KnockbackPadViewModel(input, controller, new ActorRegistry(), context, registry,
+                new KnockbackClientState(), config, runner, new LOP.UI.KnockbackAimState(), new NoHaptics(), world);
+            return new Rig { Input = input, Buffer = buffer, Clock = clock, Loadout = loadout, Body = body, World = world, Vm = vm };
+        }
+
+        private static InputCommand Step(Rig rig)
+        {
+            rig.Input.Tick(rig.Clock.tick, 0.02f);
+            var command = rig.Buffer.Current;
+            rig.Clock.tick++;
+            rig.Clock.elapsedTime += 0.02;
+            return command;
+        }
+
+        [Test]
+        public void Pad_SuperButtonFillsWithGauge_PressSendsSuperOnce()
+        {
+            Assert.AreEqual(0f, LOP.UI.KnockbackPadViewModel.SuperFill01Of(0), 1e-4f);
+            Assert.AreEqual(0.34f, LOP.UI.KnockbackPadViewModel.SuperFill01Of(34), 1e-4f);
+            Assert.AreEqual(1f, LOP.UI.KnockbackPadViewModel.SuperFill01Of(100), 1e-4f);
+            Assert.AreEqual(1f, LOP.UI.KnockbackPadViewModel.SuperFill01Of(140), 1e-4f, "넘쳐도 1");
+
+            //  게이지가 덜 찼으면 눌러도 안 간다(음성 대조)
+            var half = Build(gauge: 50);
+            Assert.AreEqual(0.5f, half.Vm.SuperFill01, 1e-4f);
+            Assert.IsFalse(half.Vm.SuperReady);
+            Assert.IsFalse(half.Vm.PressSuper());
+            Assert.IsFalse(Step(half).Super, "덜 찬 게이지로는 보내지 않는다");
+
+            //  가득이면 한 번만 간다
+            var full = Build(gauge: 100);
+            Assert.IsTrue(full.Vm.SuperReady);
+            Assert.IsTrue(full.Vm.PressSuper());
+            Assert.IsTrue(Step(full).Super, "누른 틱에 Super");
+            Assert.IsFalse(Step(full).Super, "다음 틱엔 다시 안 간다");
+        }
+
+        [Test]
+        public void Pad_SuperDoesNotSendWhileKnockedBack()
+        {
+            var rig = Build(gauge: 100);
+            rig.Body.KnockbackEndTick = rig.Clock.tick + 20;
+            Assert.IsFalse(rig.Vm.SuperReady);
+            Assert.IsFalse(rig.Vm.PressSuper());
+            Assert.IsFalse(Step(rig).Super);
+        }
+
+        [Test]
+        public void Pad_TapAimsAtCapsuleWhenNoEnemyInRange()
+        {
+            var rig = Build(gauge: 0);
+            rig.World.Capsules.Add(1, new Vector2(0f, 6f), 0);       // 앞쪽 6 m
+            rig.World.Capsules.Add(2, new Vector2(9f, 0f), 0);       // 옆 9 m (더 멀다)
+            Assert.IsTrue(rig.Vm.FireAuto(), "적이 없어도 캡슐이 사거리 안이면 쏜다");
+            var command = Step(rig);
+            Assert.IsTrue(command.Fire);
+            Assert.AreEqual(0f, command.AimYaw, 1e-3f, "가장 가까운 캡슐(+z) 쪽");
+        }
+
+        [Test]
+        public void Pad_TapIgnoresBrokenAndOutOfRangeCapsules()
+        {
+            var rig = Build(gauge: 0);
+            rig.World.Capsules.Add(1, new Vector2(0f, 6f), 0);
+            rig.World.Capsules.SetBroken(1, 100);                     // 이미 깨졌다
+            rig.World.Capsules.Add(2, new Vector2(0f, 40f), 0);       // 사거리 밖
+            Assert.IsFalse(rig.Vm.FireAuto());
+            Assert.IsFalse(Step(rig).Fire);
+        }
+
+        [Test]
+        public void Pad_TapPrefersEnemyInRange()
+        {
+            var me = Vector2.zero;
+            var enemies = new System.Collections.Generic.List<Vector2> { new Vector2(8f, 0f) };
+            var capsules = new System.Collections.Generic.List<Vector2> { new Vector2(0f, 3f) };
+            var target = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, enemies, null, 0, capsules, 15f);
+            Assert.AreEqual(new Vector2(8f, 0f), target.Value, "가까운 캡슐보다 사거리 안의 적이 먼저");
+
+            var far = new System.Collections.Generic.List<Vector2> { new Vector2(30f, 0f) };
+            var fallback = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, capsules, 15f);
+            Assert.AreEqual(new Vector2(0f, 3f), fallback.Value, "적이 사거리 밖이면 캡슐");
+
+            Assert.IsNull(LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, new System.Collections.Generic.List<Vector2>(), 15f));
+        }
+
+        [Test]
+        public void Pad_AutoAimRangeGrowsWithRangeItems()
+        {
+            Assert.AreEqual(15f, LOP.UI.KnockbackPadViewModel.AutoAimRangeFor(13f), 1e-4f);
+            Assert.AreEqual(18f, LOP.UI.KnockbackPadViewModel.AutoAimRangeFor(16f), 1e-4f);
+        }
+
+        [Test]
+        public void Pad_AimLineRangeFollowsMyLoadout()
+        {
+            var rig = Build(gauge: 0);
+            float baseRange = rig.Vm.MyShotRange();
+            rig.Loadout.RangeLevel = 2;
+            Assert.AreEqual(baseRange + 2f * KnockbackServerCorrectionHandlerTests.Config.RangePerLevel, rig.Vm.MyShotRange(), 1e-4f);
+            Assert.Greater(rig.Vm.MyShotRange(), baseRange);
         }
     }
 }

@@ -41,6 +41,25 @@ namespace LOP.UI
         public ReadOnlyReactiveProperty<string> MyDamageText => myDamageText;
         public ReadOnlyReactiveProperty<Color> MyDamageColor => myDamageColor;
 
+        private readonly ReactiveProperty<string> speedPips = new ReactiveProperty<string>("");
+        private readonly ReactiveProperty<string> rangePips = new ReactiveProperty<string>("");
+        private readonly ReactiveProperty<string> ammoPips = new ReactiveProperty<string>("");
+        private readonly ReactiveProperty<string> skillText = new ReactiveProperty<string>("");
+
+        /// <summary>아이템 맵에서만 스탯 점·스킬 이름을 보인다.</summary>
+        public bool StatsVisible => config.ItemsEnabled;
+        public ReadOnlyReactiveProperty<string> SpeedPips => speedPips;
+        public ReadOnlyReactiveProperty<string> RangePips => rangePips;
+        public ReadOnlyReactiveProperty<string> AmmoPips => ammoPips;
+        public ReadOnlyReactiveProperty<string> SkillText => skillText;
+
+        /// <summary>스탯 점 세 줄과 스킬 이름. 몸이 없으면 모두 빈 칸·빈 글자.</summary>
+        public static (string Speed, string Range, string Ammo, string Skill) StatsOf(KnockbackLoadout loadout, KnockbackGun gun)
+            => (KnockbackItemDisplay.Pips(loadout?.SpeedLevel ?? 0, KnockbackLoadout.MaxSpeedLevel),
+                KnockbackItemDisplay.Pips(loadout?.RangeLevel ?? 0, KnockbackLoadout.MaxRangeLevel),
+                KnockbackItemDisplay.Pips(loadout?.AmmoBonus ?? 0, KnockbackLoadout.MaxAmmoBonus),
+                KnockbackItemDisplay.SkillName(loadout != null && loadout.OneUp, gun != null && gun.HasBomb));
+
         public KnockbackHudViewModel(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackConfig config,
                                      KnockbackClientState state, IGameDataStore gameDataStore,
                                      GameFramework.World.EntityRegistry entityRegistry,
@@ -189,7 +208,14 @@ namespace LOP.UI
             }
 
             string myId = gameDataStore?.userEntityId;
-            var body = string.IsNullOrEmpty(myId) ? null : entityRegistry?.Get(myId)?.Get<KnockbackBody>();
+            var myEntity = string.IsNullOrEmpty(myId) ? null : entityRegistry?.Get(myId);
+            var stats = StatsOf(myEntity?.Get<KnockbackLoadout>(), myEntity?.Get<KnockbackGun>());
+            speedPips.Value = stats.Speed;
+            rangePips.Value = stats.Range;
+            ammoPips.Value = stats.Ammo;
+            skillText.Value = stats.Skill;
+
+            var body = myEntity?.Get<KnockbackBody>();
             if (body == null)
             {
                 myDamageText.Value = "";
@@ -209,6 +235,10 @@ namespace LOP.UI
             zoneText.Dispose();
             myDamageText.Dispose();
             myDamageColor.Dispose();
+            speedPips.Dispose();
+            rangePips.Dispose();
+            ammoPips.Dispose();
+            skillText.Dispose();
         }
     }
 }

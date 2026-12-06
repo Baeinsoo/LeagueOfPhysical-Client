@@ -149,5 +149,29 @@ namespace LOP.Tests
             Assert.AreEqual(0, noFormer.MyTeamOf("", ""));
             Assert.AreEqual(0, noFormer.MyTeamOf("", "모르는몸"));
         }
+
+        [Test]
+        public void Hud_ShowsStatPipsAndSkill()
+        {
+            var loadout = new KnockbackLoadout { SpeedLevel = 2, RangeLevel = 1, AmmoBonus = 1, OneUp = true };
+            var gun = new KnockbackGun(3);
+            var stats = KnockbackHudViewModel.StatsOf(loadout, gun);
+            Assert.AreEqual("●●○", stats.Speed);
+            Assert.AreEqual("●○○", stats.Range);
+            Assert.AreEqual("●", stats.Ammo);
+            Assert.AreEqual("되살아남", stats.Skill);
+
+            loadout.OneUp = false;
+            gun.HasBomb = true;
+            Assert.AreEqual("폭탄", KnockbackHudViewModel.StatsOf(loadout, gun).Skill);
+
+            gun.HasBomb = false;
+            Assert.AreEqual("", KnockbackHudViewModel.StatsOf(loadout, gun).Skill, "양성 대조 — 스킬이 없으면 빈 글자");
+
+            var none = KnockbackHudViewModel.StatsOf(null, null);
+            Assert.AreEqual("○○○", none.Speed);
+            Assert.AreEqual("○", none.Ammo);
+            Assert.AreEqual("", none.Skill);
+        }
     }
 }

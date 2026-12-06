@@ -226,6 +226,7 @@ namespace LOP
                 knockbackBody.DamagePercent = entitySnap.damagePercent;
                 knockbackBody.KnockbackEndTick = entitySnap.knockbackEndTick;
             }
+            KnockbackServerCorrectionHandler.ApplyLoadout(targetEntity, entitySnap);
 
             //  남의 카드 러시 상태도 스냅에서 온다 — 남의 몸은 굴리지 않으니 이게 화면(카드·몸개그)이 읽는 값이다.
             var cardRunner = targetEntity?.Get<CardRushRunner>();

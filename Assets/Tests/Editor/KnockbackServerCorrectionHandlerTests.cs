@@ -7,7 +7,7 @@ namespace LOP.Tests
     {
         const long Tick = 100;
 
-        static readonly KnockbackConfig Config = new KnockbackConfig(120f, 6.2f, 14f, 17f, 1.5f, 0f, 5f, 11f,
+        internal static readonly KnockbackConfig Config = new KnockbackConfig(120f, 6.2f, 14f, 17f, 1.5f, 0f, 5f, 11f,
             30f, 18f, 0.3f, 0.55f, 3, 0.95f, 0.26f, 1.2f, 1, 6f, 0.5f, 0.5f, 0.3f, 0.1f, 0.2f, 0.8f, 5f,
             new System.Collections.Generic.List<MountedArcheryZoneStageConfig>());
 
@@ -32,6 +32,7 @@ namespace LOP.Tests
             body.Add(new InputBuffer());
             body.Add(new GameFramework.World.Simulated());
             body.Add(new KnockbackGun(Config.AmmoMax));
+            body.Add(new KnockbackLoadout());
             body.Add(new KnockbackBody { KnockbackEndTick = predictedEnd, DamagePercent = predictedPercent });
             body.Add(new EntityKind(EntityType.Character));
 
@@ -49,12 +50,15 @@ namespace LOP.Tests
         }
 
         //  총 값은 새 총(가득, 충전 시계 멈춤, 연사 대기 없음)과 같게 둔다 — 날림·피해 시험이 총 차이로 갈리지 않게.
-        static EntitySnap Snap(long endTick, int percent, int ammo = 3, long nextReload = long.MaxValue, long cooldownEnd = 0, bool hasBomb = false)
+        static EntitySnap Snap(long endTick, int percent, int ammo = 3, long nextReload = long.MaxValue, long cooldownEnd = 0, bool hasBomb = false,
+            int speed = 0, int range = 0, int ammoBonus = 0, bool oneUp = false, int gauge = 0)
             => new EntitySnap
             {
                 entityId = "body-1", tick = Tick, knockbackEndTick = endTick, damagePercent = percent,
                 knockbackAmmo = ammo, knockbackNextReloadTick = nextReload, knockbackCooldownEndTick = cooldownEnd,
                 knockbackHasBomb = hasBomb,
+                knockbackSpeedLevel = speed, knockbackRangeLevel = range, knockbackAmmoBonus = ammoBonus,
+                knockbackOneUp = oneUp, knockbackSuperGauge = gauge,
             };
 
         [Test]
@@ -168,6 +172,38 @@ namespace LOP.Tests
             var b = body.Get<KnockbackBody>();
             Assert.AreEqual(Tick + 10, b.KnockbackEndTick);
             Assert.AreEqual(35, b.DamagePercent);
+        }
+
+        [Test]
+        public void Correction_DetectsLoadoutMismatch()
+        {
+            var handler = Make(long.MinValue, 0, out var body);
+            Assert.IsTrue(handler.Matches(Tick, Snap(long.MinValue, 0)), "양성 대조 — 스탯이 같으면 그대로");
+            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, speed: 1)), "서버만 속도를 주웠다");
+            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, range: 1)));
+            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, ammoBonus: 1)));
+            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, oneUp: true)));
+            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, gauge: 34)));
+
+            var loadout = body.Get<KnockbackLoadout>();
+            loadout.SpeedLevel = 2;
+            loadout.OneUp = true;
+            world.SaveState(Tick);
+            Assert.IsTrue(handler.Matches(Tick, Snap(long.MinValue, 0, speed: 2, oneUp: true)), "둘 다 같으면 그대로");
+            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, speed: 2)), "나만 되살아남을 든다");
+        }
+
+        [Test]
+        public void Correction_AppliesLoadout()
+        {
+            var handler = Make(long.MinValue, 0, out var body);
+            handler.ApplyAuthoritative(body, Snap(long.MinValue, 0, speed: 3, range: 2, ammoBonus: 1, oneUp: true, gauge: 68), 0.02f);
+            var l = body.Get<KnockbackLoadout>();
+            Assert.AreEqual(3, l.SpeedLevel);
+            Assert.AreEqual(2, l.RangeLevel);
+            Assert.AreEqual(1, l.AmmoBonus);
+            Assert.IsTrue(l.OneUp);
+            Assert.AreEqual(68, l.SuperGauge);
         }
     }
 }

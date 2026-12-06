@@ -34,6 +34,21 @@ namespace LOP.UI
             viewModel.MyDamageText.Subscribe(t => damageText.text = t).AddTo(Disposables);
             viewModel.MyDamageColor.Subscribe(c => damageText.style.color = c).AddTo(Disposables);
 
+            var statsPanel = Root.Q<VisualElement>("stats-panel");
+            statsPanel.style.display = viewModel.StatsVisible ? DisplayStyle.Flex : DisplayStyle.None;
+            var speedText = Root.Q<Label>("speed-text");
+            var rangeText = Root.Q<Label>("range-text");
+            var ammoText = Root.Q<Label>("ammo-text");
+            var skillText = Root.Q<Label>("skill-text");
+            viewModel.SpeedPips.Subscribe(t => speedText.text = "속도 " + t).AddTo(Disposables);
+            viewModel.RangePips.Subscribe(t => rangeText.text = "사거리 " + t).AddTo(Disposables);
+            viewModel.AmmoPips.Subscribe(t => ammoText.text = "탄 +1 " + t).AddTo(Disposables);
+            viewModel.SkillText.Subscribe(t =>
+            {
+                skillText.text = t.Length == 0 ? "" : "스킬 " + t;
+                skillText.style.display = t.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            }).AddTo(Disposables);
+
             tick = Root.schedule.Execute(_ => viewModel.Tick()).Every(0);
         }
 

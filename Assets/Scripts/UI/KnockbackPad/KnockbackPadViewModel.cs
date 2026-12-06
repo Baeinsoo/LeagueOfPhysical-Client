@@ -12,8 +12,12 @@ namespace LOP.UI
         public const float DragThreshold = 0.3f;
         /// <summary>누른 뒤 이 시간 안에 뗐고 안 끌었으면 톡이다.</summary>
         public const float TapSeconds = 0.25f;
-        /// <summary>자동 조준이 보는 거리. 탄 사거리(13)에 몸 크기 여유를 더했다.</summary>
+        /// <summary>자동 조준이 보는 거리의 기본값(사거리 13 + 몸 크기 여유). 사거리 아이템을 먹으면 <see cref="AutoAimRangeFor"/>가 더 길다.</summary>
         public const float AutoAimRange = 15f;
+        public const float AutoAimMargin = 2f;
+
+        /// <summary>자동 조준이 보는 거리 = 내 탄 사거리 + 몸 크기 여유.</summary>
+        public static float AutoAimRangeFor(float shotRange) => shotRange + AutoAimMargin;
 
         private readonly PlayerInputManager input;
         private readonly CameraController cameraController;
@@ -25,18 +29,23 @@ namespace LOP.UI
         private readonly GameFramework.Runner.IRunner runner;
         private readonly KnockbackAimState aimState;
         private readonly IHaptics haptics;
+        private readonly KnockbackWorld world;
         // 직전 프레임에 "지금 놓으면"의 결과. 취소 구간에 막 들어간 순간을 알아내려고 든다.
         private ReleaseOutcome previousOutcome = ReleaseOutcome.Nothing;
 
         private readonly List<Vector2> bodyScratch = new List<Vector2>();
         private readonly List<int> teamScratch = new List<int>();
+        private readonly List<Vector2> capsuleScratch = new List<Vector2>();
+        private readonly List<(int id, Vector2 pos)> aliveCapsuleScratch = new List<(int, Vector2)>();
 
         public KnockbackPadViewModel(PlayerInputManager input, CameraController cameraController,
                                      ActorRegistry actors, IPlayerContext playerContext,
                                      GameFramework.World.EntityRegistry entityRegistry,
                                      KnockbackClientState state, KnockbackConfig config,
-                                     GameFramework.Runner.IRunner runner, KnockbackAimState aimState, IHaptics haptics)
+                                     GameFramework.Runner.IRunner runner, KnockbackAimState aimState, IHaptics haptics,
+                                     KnockbackWorld world)
         {
+            this.world = world;
             this.haptics = haptics;
             this.aimState = aimState;
             this.input = input;
@@ -57,6 +66,40 @@ namespace LOP.UI
         /// <summary>폭탄을 든 동안 발사 버튼이 빛나는 정도(0~1). 1.6초 주기로 천천히 깜박인다. 없으면 0.</summary>
         public static float FireGlow01(bool hasBomb, float seconds)
             => hasBomb ? 0.5f + 0.5f * Mathf.Sin(seconds * Mathf.PI * 2f / 1.6f) : 0f;
+
+        /// <summary>필살기 버튼을 보일 맵인가(아이템 맵만).</summary>
+        public bool SuperVisible => config.ItemsEnabled;
+
+        /// <summary>필살기 게이지 0~1. 100이면 가득.</summary>
+        public float SuperFill01 => SuperFill01Of(MyLoadout()?.SuperGauge ?? 0);
+
+        /// <summary>게이지가 가득 차 있고 날려지는 중·떨어지는 중이 아니라 지금 눌러 볼 만한가.</summary>
+        public bool SuperReady => CanPressSuper(MyLoadout()?.SuperGauge ?? 0, IsStunned);
+
+        public static float SuperFill01Of(int gauge) => Mathf.Clamp01(gauge / (float)KnockbackLoadout.MaxSuperGauge);
+
+        public static bool CanPressSuper(int gauge, bool stunned) => gauge >= KnockbackLoadout.MaxSuperGauge && !stunned;
+
+        /// <summary>필살기 버튼. 준비됐을 때만 입력을 한 번 보낸다(터짐 판정은 서버·월드 몫).</summary>
+        public bool PressSuper()
+        {
+            if (!SuperReady)
+            {
+                return false;
+            }
+            input.SetSuper();
+            return true;
+        }
+
+        /// <summary>데스크톱 E 키.</summary>
+        public void PollSuperKey()
+        {
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && keyboard.eKey.wasPressedThisFrame)
+            {
+                PressSuper();
+            }
+        }
 
         /// <summary>지금 쏠 수 있는 탄 수.</summary>
         public int Ammo => MyGun()?.Ammo ?? 0;
@@ -185,7 +228,13 @@ namespace LOP.UI
                 bodyScratch.Add(new Vector2(p.x, p.z));
                 teamScratch.Add(state.TeamOf(actor.entityId));
             }
-            var offset = AutoAimOffset(me, bodyScratch, teamScratch, myTeam, AutoAimRange);
+            capsuleScratch.Clear();
+            if (world != null && runner?.tickUpdater != null)
+            {
+                world.Capsules.CollectAlive(runner.tickUpdater.tick, aliveCapsuleScratch);
+                for (int i = 0; i < aliveCapsuleScratch.Count; i++) capsuleScratch.Add(aliveCapsuleScratch[i].pos);
+            }
+            var offset = AutoAimTarget(me, bodyScratch, teamScratch, myTeam, capsuleScratch, AutoAimRangeFor(MyShotRange()));
             if (!offset.HasValue)
             {
                 return false;
@@ -202,6 +251,7 @@ namespace LOP.UI
         {
             var camera = cameraController.MainCamera;
             aimState.HasBomb = HasBomb;
+            aimState.Range = MyShotRange();
             if (!held || camera == null || IsStunned)
             {
                 previousOutcome = ReleaseOutcome.Nothing;
@@ -321,6 +371,12 @@ namespace LOP.UI
             return true;
         }
 
+        private KnockbackLoadout MyLoadout()
+            => string.IsNullOrEmpty(playerContext.entityId) ? null : entityRegistry.Get(playerContext.entityId)?.Get<KnockbackLoadout>();
+
+        /// <summary>내 탄이 날아가는 거리(사거리 아이템 반영).</summary>
+        public float MyShotRange() => config.ShotRangeFor(MyLoadout());
+
         private KnockbackGun MyGun()
             => string.IsNullOrEmpty(playerContext.entityId) ? null : entityRegistry.Get(playerContext.entityId)?.Get<KnockbackGun>();
 
@@ -354,6 +410,21 @@ namespace LOP.UI
                 target = d;
             }
             return target;
+        }
+
+        /// <summary>
+        /// 자동 조준 대상까지의 차이. 사거리 안의 적이 있으면 가장 가까운 적, 없으면 사거리 안에서 가장 가까운 캡슐
+        /// (적이 있는데 캡슐을 쏘면 사람을 못 맞히니 적이 먼저다).
+        /// </summary>
+        public static Vector2? AutoAimTarget(Vector2 me, IReadOnlyList<Vector2> bodies, IReadOnlyList<int> teams, int myTeam,
+                                             IReadOnlyList<Vector2> capsules, float maxRange)
+        {
+            var enemy = AutoAimOffset(me, bodies, teams, myTeam, maxRange);
+            if (enemy.HasValue)
+            {
+                return enemy;
+            }
+            return AutoAimOffset(me, capsules, null, 0, maxRange);
         }
 
         public static float? AutoAimYaw(Vector2 me, IReadOnlyList<Vector2> bodies, IReadOnlyList<int> teams, int myTeam, float maxRange)

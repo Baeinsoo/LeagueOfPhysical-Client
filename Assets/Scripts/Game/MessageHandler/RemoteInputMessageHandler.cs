@@ -91,6 +91,7 @@ namespace LOP
                 Release = inputCommand.Release,
                 Fire = inputCommand.Fire,
                 Grab = inputCommand.Grab,
+                Super = inputCommand.Super,
                 DrawRatio = inputCommand.DrawRatio,
                 ViewTick = inputCommand.ViewTick,
             };

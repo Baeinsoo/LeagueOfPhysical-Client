@@ -44,6 +44,7 @@ namespace LOP
             // 서버와 같은 부품 — 탄 수 계산(예측)과 피해 %가 이 둘에 산다. 충전 시계는 처음 쏠 때 시작한다.
             worldEntity.Add(new KnockbackGun(config.AmmoMax) { Ammo = config.AmmoMax, NextReloadTick = long.MaxValue });
             worldEntity.Add(new KnockbackBody());
+            worldEntity.Add(new KnockbackLoadout());
 
             // 서버와 같은 값이어야 예측이 안 어긋난다. 이 모양이 없으면 키네마틱 이동이 몸을 조용히 건너뛴다.
             worldEntity.Add(new GameFramework.World.CapsuleShape(BodySizes.CharacterRadius, BodySizes.CharacterHeight));

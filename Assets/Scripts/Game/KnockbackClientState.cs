@@ -19,6 +19,42 @@ namespace LOP
         }
     }
 
+    /// <summary>바닥에 떨어져 있는 아이템 하나. ExpireTick에 사라지고 마지막 3초는 깜박인다.</summary>
+    public readonly struct KnockbackItemInfo
+    {
+        public readonly int Id;
+        public readonly KnockbackItemKind Kind;
+        public readonly Vector2 Position;
+        public readonly long DropTick;
+        public readonly long ExpireTick;
+
+        public KnockbackItemInfo(int id, KnockbackItemKind kind, Vector2 position, long dropTick, long expireTick)
+        {
+            Id = id;
+            Kind = kind;
+            Position = position;
+            DropTick = dropTick;
+            ExpireTick = expireTick;
+        }
+    }
+
+    /// <summary>필살기 한 번. 든 틱부터 터지는 틱까지가 "드는 중"이다.</summary>
+    public readonly struct KnockbackSuperInfo
+    {
+        public readonly string UserId;
+        public readonly long StartTick;
+        public readonly long SlamTick;
+        public readonly Vector2 Position;
+
+        public KnockbackSuperInfo(string userId, long startTick, long slamTick, Vector2 position)
+        {
+            UserId = userId;
+            StartTick = startTick;
+            SlamTick = slamTick;
+            Position = position;
+        }
+    }
+
     /// <summary>금이 간 칸 하나. CollapseTick이 -1이면 아직 무너질 때가 안 정해졌다.</summary>
     public readonly struct KnockbackCrackInfo
     {
@@ -46,7 +82,40 @@ namespace LOP
         private readonly List<KnockbackCrackInfo> cracks = new List<KnockbackCrackInfo>();
         private readonly Dictionary<int, int> crackCountByTile = new Dictionary<int, int>();
 
+        private readonly List<KnockbackItemInfo> items = new List<KnockbackItemInfo>();
+        private readonly Dictionary<string, KnockbackSuperInfo> supers = new Dictionary<string, KnockbackSuperInfo>();
+        private readonly List<string> scratchIds = new List<string>();
+
         public int Version { get; private set; }
+
+        /// <summary>바닥에 떨어진 아이템(전체 목록).</summary>
+        public IReadOnlyList<KnockbackItemInfo> Items => items;
+
+        /// <summary>필살기 사건을 받는다. 취소면 그 사람의 기록을 지워 그림이 안 남게 한다. 같은 사건이 또 와도 덮어쓸 뿐이다.</summary>
+        public void OnSuper(KnockbackSuperToC message)
+        {
+            if (message.Cancelled)
+            {
+                supers.Remove(message.UserId);
+                return;
+            }
+            supers[message.UserId] = new KnockbackSuperInfo(message.UserId, message.StartTick, message.SlamTick, new Vector2(message.X, message.Z));
+        }
+
+        public bool TryGetSuper(string userId, out KnockbackSuperInfo info) => supers.TryGetValue(userId, out info);
+
+        /// <summary>터진 지 <paramref name="keepTicks"/>틱이 지난 기록을 치운다.</summary>
+        public void PruneSupers(long tick, long keepTicks)
+        {
+            scratchIds.Clear();
+            foreach (var kv in supers)
+            {
+                if (tick > kv.Value.SlamTick + keepTicks) scratchIds.Add(kv.Key);
+            }
+            for (int i = 0; i < scratchIds.Count; i++) supers.Remove(scratchIds[i]);
+        }
+
+        public IReadOnlyDictionary<string, KnockbackSuperInfo> Supers => supers;
 
         /// <summary>지금 있는 상자. 없으면 null(아직 안 나왔거나 주워졌다).</summary>
         public KnockbackCrateInfo? Crate { get; private set; }
@@ -177,6 +246,12 @@ namespace LOP
             {
                 zoneStages.Add(new ZoneStage(z.Index, z.RevealTick, z.ShrinkStartTick, z.ShrinkEndTick,
                     new Vector2(z.FromX, z.FromZ), z.FromRadius, new Vector2(z.ToX, z.ToZ), z.ToRadius, z.DamagePerSecond));
+            }
+
+            items.Clear();
+            foreach (var w in message.Items)
+            {
+                items.Add(new KnockbackItemInfo(w.Id, (KnockbackItemKind)w.Kind, new Vector2(w.X, w.Z), w.DropTick, w.ExpireTick));
             }
 
             cracks.Clear();

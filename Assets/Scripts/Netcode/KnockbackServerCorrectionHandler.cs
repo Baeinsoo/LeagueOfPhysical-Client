@@ -5,6 +5,7 @@ namespace LOP
     ///
     /// 내 몸은 클라가 굴리므로 위치는 위치 판정이 맞춘다. 하지만 "맞았나"는 서버만 아는 사건이라
     /// 위치가 아직 비슷해도 날림 여부·피해 %가 갈렸으면 되돌려야 한다.
+    /// 아이템 스탯(속도·사거리·탄 보너스·되살아남)과 게이지도 비교한다 — 예측한 걷기 속도·탄 칸·되살아남이 서버와 갈리면 되감아야 한다.
     /// 총(남은 탄·충전·연사 대기)도 비교한다 — 발사 입력이 서버에 못 닿으면 나만 쏜 것이 되어 탄 수가 갈리고,
     /// 그대로 두면 탄이 가득 찰 때까지 "나는 못 쏘는데 서버는 쏘는" 어긋남이 이어진다.
     /// </summary>
@@ -30,7 +31,12 @@ namespace LOP
                 && predicted.Ammo == snap.knockbackAmmo
                 && predicted.NextReloadTick == snap.knockbackNextReloadTick
                 && predicted.CooldownEndTick == snap.knockbackCooldownEndTick
-                && predicted.HasBomb == snap.knockbackHasBomb;
+                && predicted.HasBomb == snap.knockbackHasBomb
+                && predicted.SpeedLevel == snap.knockbackSpeedLevel
+                && predicted.RangeLevel == snap.knockbackRangeLevel
+                && predicted.AmmoBonus == snap.knockbackAmmoBonus
+                && predicted.OneUp == snap.knockbackOneUp
+                && predicted.SuperGauge == snap.knockbackSuperGauge;
         }
 
         public void ApplyAuthoritative(GameFramework.World.Entity entity, EntitySnap snap, float deltaTime)
@@ -49,6 +55,22 @@ namespace LOP
                 gun.CooldownEndTick = snap.knockbackCooldownEndTick;
                 gun.HasBomb = snap.knockbackHasBomb;
             }
+            ApplyLoadout(entity, snap);
+        }
+
+        /// <summary>스탯 단계·되살아남·게이지를 서버 값으로. 남의 몸(스냅 보간)도 같이 쓴다.</summary>
+        public static void ApplyLoadout(GameFramework.World.Entity entity, EntitySnap snap)
+        {
+            var loadout = entity?.Get<KnockbackLoadout>();
+            if (loadout == null)
+            {
+                return;
+            }
+            loadout.SpeedLevel = snap.knockbackSpeedLevel;
+            loadout.RangeLevel = snap.knockbackRangeLevel;
+            loadout.AmmoBonus = snap.knockbackAmmoBonus;
+            loadout.OneUp = snap.knockbackOneUp;
+            loadout.SuperGauge = snap.knockbackSuperGauge;
         }
     }
 }

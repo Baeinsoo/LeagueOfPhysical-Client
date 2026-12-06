@@ -105,11 +105,12 @@ namespace LOP
             else
             {
                 line.transform.SetPositionAndRotation(new Vector3(body.x, Height, body.z), Quaternion.Euler(0f, aim.AimYaw, 0f));
+                line.transform.localScale = new Vector3(1f, 1f, aim.Range > 0f ? aim.Range : config.ShotRange);
                 line.SetActive(true);
             }
         }
 
-        // +z 방향으로 사거리만큼 뻗는 납작한 띠. 시작점이 원점이라 몸 발밑에 놓고 yaw만 돌리면 된다.
+        // +z 방향으로 길이 1짜리 납작한 띠. 몸 발밑에 놓고 yaw를 돌리고 z 크기를 내 사거리로 늘린다(사거리 아이템 반영).
         private Mesh BuildLineMesh()
         {
             float half = LineWidth * 0.5f;
@@ -117,7 +118,7 @@ namespace LOP
             mesh.vertices = new[]
             {
                 new Vector3(-half, 0f, 0f), new Vector3(half, 0f, 0f),
-                new Vector3(half, 0f, config.ShotRange), new Vector3(-half, 0f, config.ShotRange),
+                new Vector3(half, 0f, 1f), new Vector3(-half, 0f, 1f),
             };
             mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
             mesh.RecalculateBounds();

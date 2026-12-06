@@ -25,6 +25,7 @@ namespace LOP
         private bool pendingRelease;  // 이산 — 소비 후 리셋
         private bool pendingFire;     // 이산 — 소비 후 리셋
         private bool pendingGrab;     // 이산 — 소비 후 리셋(카드 잡기)
+        private bool pendingSuper;    // 이산 — 소비 후 리셋(넉백 필살기)
         private long lastTaggedTick = long.MinValue;   // 마지막으로 명령을 단 틱
         private IRunner runner;
         private IPlayerContext playerContext;
@@ -107,6 +108,7 @@ namespace LOP
                 Release = pendingRelease,
                 Fire = pendingFire,
                 Grab = pendingGrab,
+                Super = pendingSuper,
             };
 
             // 대시 등 조작 불가 상태에선 이동 입력을 무시한다(전송·예측 모두 0 → 보정 간섭 방지).
@@ -134,6 +136,7 @@ namespace LOP
             pendingRelease = false;
             pendingFire = false;
             pendingGrab = false;
+            pendingSuper = false;
         }
 
         // 와이어(proto) 변환은 여기(송신 어댑터)부터 — 도메인은 InputCommand만 다룬다.
@@ -180,6 +183,7 @@ namespace LOP
                 Release = command.Release,
                 Fire = command.Fire,
                 Grab = command.Grab,
+                Super = command.Super,
                 DrawRatio = command.DrawRatio,
                 ViewTick = command.ViewTick,
             };
@@ -266,6 +270,12 @@ namespace LOP
         public void SetGrab()
         {
             pendingGrab = true;
+        }
+
+        /// <summary>필살기를 누른 순간 한 번 부른다. 다음 틱 커맨드에 한 번만 실린다 — 게이지가 찼는지는 시뮬이 판정한다.</summary>
+        public void SetSuper()
+        {
+            pendingSuper = true;
         }
 
         /// <summary>슬롯으로 어빌리티 입력을 예약한다. 슬롯을 내 부여 기록으로 풀어 id를 와이어에 싣는다

@@ -218,6 +218,46 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 거절된_틀림_뒤에_맞힘이_쌓였어도_번개_연속은_틀림_전_값_위에_이어진다()
+        {
+            var t = FiveBoltsThenMiss(out float heat);
+            Assert.AreEqual(BrickWallHitGrade.Bolt, t.OnSwing("me", true, true, false, 0, 5, 240, -1, 100));
+            Assert.AreEqual(1, t.ZapOf("me"), "틀림 뒤 맞힘 하나");
+            t.RewindMiss("me", 245, 0);   //  서버는 틀림을 받지 않았다
+            Assert.AreEqual(6, t.ZapOf("me"), "틀림 전 5 위에 맞힘 1");
+            Assert.Greater(t.HeatOf("me"), heat * 0.3f + 0.01f, "열기도 틀림 손실이 돌아왔다");
+            t.Rewind("me", 5);   //  그 맞힘도 되감기면 틀림 전 값으로
+            Assert.AreEqual(5, t.ZapOf("me"));
+            Assert.AreEqual(heat, t.HeatOf("me"), 1e-4f);
+        }
+
+        [Test]
+        public void 틀림이_둘이면_앞_틀림은_거절_뒤_틀림은_수락으로_따로_가린다()
+        {
+            var t = FiveBoltsThenMiss(out float heat);
+            t.OnSwing("me", false, false, false, 0, 5, 240, 270, 100);   //  둘째 틀림
+            Assert.AreEqual(2, t.Of("me").History.FindAll(u => u.Miss).Count);
+            int before = t.Of("me").History.Count - 2;
+            t.RewindMiss("me", 250, 270);   //  서버 기절 끝은 둘째 것 — 첫째는 받지 않았다
+            Assert.AreEqual(0, t.ZapOf("me"), "둘째 틀림은 받았다");
+            Assert.AreEqual(heat * 0.3f, t.HeatOf("me"), 1e-4f, "첫째가 없었던 것처럼 둘째 틀림 하나만큼");
+            Assert.AreEqual(270, t.Of("me").ReadyTick);
+            Assert.AreEqual(0, t.Of("me").History.FindAll(u => u.Miss).Count, "둘 다 가려졌다");
+            Assert.AreEqual(before, t.Of("me").History.Count, "맞힘 기록은 그대로");
+        }
+
+        [Test]
+        public void 앞_틀림만_가려졌으면_뒤_틀림은_기다린다()
+        {
+            var t = FiveBoltsThenMiss(out _);
+            t.OnSwing("me", false, false, false, 0, 5, 240, 270, 100);
+            t.RewindMiss("me", 205, 230);   //  첫째만 지나갔고 받았다
+            var misses = t.Of("me").History.FindAll(u => u.Miss);
+            Assert.AreEqual(1, misses.Count, "둘째는 아직 모른다");
+            Assert.AreEqual(270, misses[0].StunUntilTick);
+        }
+
+        [Test]
         public void 서버가_받은_예측_틀림은_그대로_두고_기록만_지운다()
         {
             var t = FiveBoltsThenMiss(out float heat);
@@ -254,6 +294,29 @@ namespace LOP.Tests
                 server.InputTick = 40;   //  서버는 봤는데 기절이 없다(늦게 닿아 버렸다)
                 view.Refresh(0.14f, 0f);
                 Assert.AreEqual(3, view.Grades.ZapOf("me"));
+            }
+            finally
+            {
+                view.Dispose();
+            }
+        }
+
+        [Test]
+        public void 남_탑이_스냅_하나에_많이_줄어도_깨짐_사건은_셋까지_판정_기록은_전부()
+        {
+            var state = StateWith(2, 0);
+            var view = new BrickWallTowersView(state);
+            var events = new List<BrickWallFxEvent>();
+            view.Fx += e => events.Add(e);
+            try
+            {
+                view.Start();
+                view.Refresh(0f, 0f);
+                var o = state.Match.Get("p1");
+                for (int i = 0; i < 6; i++) BrickMatch.ApplySwipe(o, o.Current.Answer, 10 + i * 10);
+                view.Refresh(0.02f, 0f);
+                Assert.AreEqual(BrickWallTowersView.BreakFxMax, events.FindAll(e => e.Kind == BrickWallFxKind.Break && e.EntityId == "p1").Count, "깨짐 사건 상한");
+                Assert.AreEqual(6, view.Grades.Of("p1").History.Count, "판정 집계는 전부");
             }
             finally
             {

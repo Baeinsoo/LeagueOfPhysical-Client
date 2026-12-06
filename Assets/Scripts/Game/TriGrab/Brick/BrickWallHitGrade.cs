@@ -259,6 +259,7 @@ namespace LOP
         /// 기절이 그 틀림의 기절 끝에 못 미치면 서버는 그 틀림을 받지 않은 것(늦게 닿아 버렸거나 서버에선 기절 중이었다) —
         /// 번개 연속·열기·바닥 틱을 되돌린다. 받았으면 기록만 지운다. 아직 그 틱 전이면 기다린다.
         /// 서버 기절 끝은 틀릴 때만 (쓸기 틱 + 기절 길이)로 늘어나고 줄지 않으므로 "못 미침 = 안 받음"이다.
+        /// 한꺼번에 둘 이상 가려질 땐 서버 기절 끝은 가장 나중 틀림의 것이라, 앞 틀림은 자기 끝과 정확히 같을 때만 받은 것으로 본다.
         /// </summary>
         public void RewindMiss(string entityId, long serverSeenTick, long serverStunUntilTick)
         {
@@ -268,28 +269,75 @@ namespace LOP
             {
                 var u = e.History[i];
                 if (!u.Miss || serverSeenTick < u.SwingTick) continue;
+                bool lastDecided = true;
+                for (int j = i + 1; j < e.History.Count; j++)
+                {
+                    if (e.History[j].Miss && serverSeenTick >= e.History[j].SwingTick) { lastDecided = false; break; }
+                }
+                bool accepted = lastDecided ? serverStunUntilTick >= u.StunUntilTick : serverStunUntilTick == u.StunUntilTick;
                 e.History.RemoveAt(i);
-                if (serverStunUntilTick >= u.StunUntilTick)
+                if (!accepted)
                 {
-                    i--;
-                    continue;
-                }
-                if (i == e.History.Count)
-                {
-                    Restore(e, u);
-                }
-                else
-                {
-                    //  뒤에 쌓인 맞힘이 있으면 지금 값은 그 맞힘이 정했다 — 열기만 돌려주고,
-                    //  그 맞힘이 되감길 때 틀림 전 값으로 돌아가도록 기록을 이어 붙인다.
-                    e.Heat = Mathf.Min(BrickWallHitGrade.HeatMax, e.Heat + MissLoss(u));
-                    var next = e.History[i];
-                    next.ReadyTick = u.ReadyTick;
-                    next.Zap = u.Zap;
-                    e.History[i] = next;
+                    if (i == e.History.Count) Restore(e, u);
+                    else SpliceOutMiss(e, u, i);
                 }
                 i--;
             }
+        }
+
+        //  틀림 u가 거절됐는데 그 뒤에 기록(맞힘·다른 틀림)이 쌓여 있다 — 그 뒤 값들을 u가 없었던 것처럼 이어 붙인다.
+        //  기록 [i..]가 u 뒤 것이다. 그 맞힘이 되감길 때 틀림 전 값으로 돌아가도록 되돌림 값도 함께 고친다.
+        private static void SpliceOutMiss(Entry e, Undo u, int i)
+        {
+            //  열기: 틀림 전 값에서 뒤 기록을 다시 쌓아 본다(틀림이 있던 때와 없던 때의 차를 지금 값에 더한다 — 그 뒤 식은 만큼은 그대로).
+            float withMiss = BrickWallHitGrade.HeatAfterMiss(u.HeatBefore);
+            float without = u.HeatBefore;
+            for (int j = i; j < e.History.Count; j++)
+            {
+                var n = e.History[j];
+                if (n.Miss)
+                {
+                    withMiss = BrickWallHitGrade.HeatAfterMiss(withMiss);
+                    n.HeatBefore = without;
+                    without = BrickWallHitGrade.HeatAfterMiss(without);
+                    e.History[j] = n;
+                }
+                else
+                {
+                    withMiss = Mathf.Min(BrickWallHitGrade.HeatMax, withMiss + n.HeatGain);
+                    float next = Mathf.Min(BrickWallHitGrade.HeatMax, without + n.HeatGain);
+                    n.HeatGain = next - without;   //  상한에 걸리는 양이 달라지니 이 맞힘이 되감길 때 빼는 양도 맞춘다
+                    without = next;
+                    e.History[j] = n;
+                }
+            }
+            e.Heat = Mathf.Clamp(e.Heat + without - withMiss, 0f, BrickWallHitGrade.HeatMax);
+
+            //  번개 연속: 틀림 바로 뒤의 맞힘 묶음(다음 틀림 앞까지)이 번개로만 이어졌다면 틀림 전 값 위에 이어 붙인다.
+            int end = i;
+            while (end < e.History.Count && !e.History[end].Miss) end++;
+            int run = end - i;
+            int zapAfterRun = end < e.History.Count ? e.History[end].Zap : e.Zap;
+            bool unbroken = zapAfterRun == run;
+            for (int j = i; j < end; j++)
+            {
+                var n = e.History[j];
+                n.Zap = unbroken || j == i ? u.Zap + (unbroken ? j - i : 0) : n.Zap;
+                e.History[j] = n;
+            }
+            if (unbroken)
+            {
+                if (end < e.History.Count)
+                {
+                    var m = e.History[end];
+                    m.Zap += u.Zap;
+                    e.History[end] = m;
+                }
+                else e.Zap += u.Zap;
+            }
+            var first = e.History[i];
+            first.ReadyTick = u.ReadyTick;
+            e.History[i] = first;
         }
 
         private static void Push(Entry e, Undo u)

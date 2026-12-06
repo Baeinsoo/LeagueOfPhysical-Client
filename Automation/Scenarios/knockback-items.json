@@ -93,6 +93,35 @@
       "as": "super-slam"
     },
     {
+      "op": "log",
+      "message": "누를 때 날아가는 중이었으면 필살기는 거절된다 — 한 번 더 누른다(이미 썼으면 게이지가 0이라 아무 일 없다)"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.8
+    },
+    {
+      "op": "input_tap",
+      "key": "E",
+      "hold_ms": 120
+    },
+    {
+      "op": "wait",
+      "seconds": 0.15
+    },
+    {
+      "op": "screenshot",
+      "as": "super-windup-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.3
+    },
+    {
+      "op": "screenshot",
+      "as": "super-slam-2"
+    },
+    {
       "op": "touch",
       "device": "touch",
       "x": 0.7,

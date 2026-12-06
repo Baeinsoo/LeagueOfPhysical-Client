@@ -418,6 +418,9 @@ namespace LOP
         public static bool ShouldSayLastThree(bool said, int remainingAfter, bool live)
             => !said && live && remainingAfter == TenseRemaining;
 
+        /// <summary>판이 되감겨 남은 수가 다시 4개 이상이 되면 "마지막 3개!"를 다시 말할 수 있게 푼다.</summary>
+        public static bool ResetLastThree(bool said, int remaining) => said && remaining <= TenseRemaining;
+
         /// <summary>박수 들썩 높이(m): 박자 뒤 0.15초 동안 줄어든다. 긴장이 0.3 넘을 때만.</summary>
         public static float Clap(float sinceBeat, float tension)
             => tension > 0.3f && sinceBeat >= 0f && sinceBeat < ClapSeconds ? (1f - sinceBeat / ClapSeconds) * ClapLift : 0f;

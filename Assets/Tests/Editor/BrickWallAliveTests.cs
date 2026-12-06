@@ -205,6 +205,45 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 순위_글과_순위표와_알림은_같은_서버_등수를_본다()
+        {
+            var state = StateWith(3, 0);
+            var sound = new Sound();
+            var vm = new UI.BrickWallHudViewModel(state, null, null, null, null, null, null, null, sound);
+            try
+            {
+                // 서버: 나는 3등(다른 둘이 더 나아감). 예측만 내가 1등.
+                state.Match.Players[1].Idx = 3;
+                state.Match.Players[2].Idx = 2;
+                state.Me.Idx = 9;
+                vm.Tick(1f);
+                Assert.AreEqual(3, vm.MyRank, "예측이 앞서도 등수는 서버 기준");
+                Assert.AreEqual("3등", vm.RankText);
+                Assert.AreEqual("me", vm.Ranks[2].EntityId, "순위표 맨 아래 줄이 나");
+                Assert.IsTrue(vm.Ranks[2].Mine);
+                Assert.AreEqual(0, sound.Up + sound.Down, "알림 없음");
+                state.Match.Players[0].Idx = 9;
+                vm.Tick(2f);
+                Assert.AreEqual(1, vm.MyRank, "서버가 확정하면 1등");
+                Assert.AreEqual("1등", vm.RankText);
+                Assert.IsTrue(vm.Ranks[0].Mine);
+            }
+            finally
+            {
+                vm.Dispose();
+            }
+        }
+
+        [Test]
+        public void 연출을_끄면_막판_가장자리_어둠도_그리지_않는다()
+        {
+            float a = BrickWallAlive.VignetteAlpha(1f, 0f);
+            Assert.Greater(a, 0f, "양성: 긴장이 있으면 어둠이 있다");
+            Assert.AreEqual(a, UI.BrickWallHudViewModel.ShownVignette(true, a));
+            Assert.AreEqual(0f, UI.BrickWallHudViewModel.ShownVignette(false, a));
+        }
+
+        [Test]
         public void 마지막_3개는_되감겨_다시_4개_이상이_되면_다시_말한다()
         {
             bool said = false;

@@ -54,9 +54,9 @@ namespace LOP
         private GameObject worldRoot, cone, disc;
         private Renderer coneRenderer, discRenderer;
         private Mesh coneMesh, discMesh;
-        private readonly Mesh[] chunkMeshes = new Mesh[BrickWallLook.ChunkVariants];
+        private readonly Mesh[] chunkMeshes = new Mesh[BrickWallModels.ChunkVariants];
         private Material stoneMat, crateMat, shardMat, coneMat, discMat;
-        private Texture2D stoneTex, crateTex, coneTex;
+        private Texture2D coneTex;
         private KnockbackLateUpdateDriver driver;
         private BrickPhase? lastPhase;
         private float lastIntro = 1f;
@@ -103,12 +103,10 @@ namespace LOP
         public void Start()
         {
             worldRoot = new GameObject("BrickWallAlive");
-            stoneTex = BrickWallLook.StoneSpeckle();
-            crateTex = BrickWallLook.CrateSpeckle();
-            stoneMat = BrickWallLook.Toon("BrickWallAlive_Rubble", BrickWallLook.Stone, stoneTex);
-            crateMat = BrickWallLook.Toon("BrickWallAlive_RubbleCrate", BrickWallLook.Crate, crateTex);
+            stoneMat = BrickWallModels.Prop;
+            crateMat = BrickWallLook.Toon("BrickWallAlive_RubbleCrate", BrickWallLook.Crate);
             shardMat = BrickWallLook.Toon("BrickWallAlive_Shard", ShardColor);
-            for (int i = 0; i < chunkMeshes.Length; i++) chunkMeshes[i] = BrickWallLook.ChunkMesh(i);
+            for (int i = 0; i < chunkMeshes.Length; i++) chunkMeshes[i] = BrickWallModels.Chunk(i);
             if (towers != null) towers.Fx += OnFx;
             driver = KnockbackLateUpdateDriver.Create("BrickWallAliveDriver", Refresh);
         }
@@ -216,7 +214,7 @@ namespace LOP
                     BrickWallLook.ShadowsOn(go, true, true);
                     r = new Rubble { T = go.transform, R = go.GetComponent<Renderer>() };
                 }
-                r.R.sharedMaterial = junk ? crateMat : k > 0 && Rand() < 0.18f ? shardMat : stoneMat;
+                BrickWallLook.SetMaterial(r.R, r.R.GetComponent<MeshFilter>().sharedMesh, junk ? crateMat : k > 0 && Rand() < 0.18f ? shardMat : stoneMat);
                 //  대부분 망치가 친 반대쪽(조각이 튄 쪽)에 쌓인다.
                 int side = Rand() < 0.75f ? sg : -sg;
                 //  옆으로 퍼지는 폭은 시안(1.3의 반 0.65)보다 좁게 0.4 — 넓은 화면에서 바깥 끝이 아래쪽 판 뒤로 들어간다(시험이 잡았다).
@@ -370,15 +368,11 @@ namespace LOP
             if (worldRoot != null) BrickWallLook.Kill(worldRoot);
             rubble.Clear();
             foreach (UnityEngine.Object o in new UnityEngine.Object[]
-                     { stoneMat, crateMat, shardMat, coneMat, discMat, stoneTex, crateTex, coneTex, coneMesh, discMesh })
+                     { crateMat, shardMat, coneMat, discMat, coneTex, coneMesh, discMesh })
             {
                 BrickWallLook.Kill(o);
             }
-            for (int i = 0; i < chunkMeshes.Length; i++)
-            {
-                BrickWallLook.Kill(chunkMeshes[i]);
-                chunkMeshes[i] = null;
-            }
+            for (int i = 0; i < chunkMeshes.Length; i++) chunkMeshes[i] = null;
         }
     }
 }

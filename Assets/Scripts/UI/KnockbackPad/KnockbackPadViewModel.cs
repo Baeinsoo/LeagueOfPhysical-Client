@@ -58,7 +58,7 @@ namespace LOP.UI
             this.runner = runner;
         }
 
-        public int AmmoMax => config.AmmoMax;
+        public int AmmoMax => config.AmmoMaxFor(MyLoadout());
 
         /// <summary>다음 탄이 충격파 폭탄인가.</summary>
         public bool HasBomb => MyGun()?.HasBomb ?? false;
@@ -88,6 +88,12 @@ namespace LOP.UI
                 return false;
             }
             input.SetSuper();
+            var me = string.IsNullOrEmpty(playerContext.entityId) ? null : entityRegistry.Get(playerContext.entityId);
+            var p = me?.Get<GameFramework.World.Transform>()?.Position;
+            if (p.HasValue && runner?.tickUpdater != null)
+            {
+                state.PredictOwnSuper(playerContext.entityId, runner.tickUpdater.tick, config.SuperWindupTicks, new Vector2(p.Value.X, p.Value.Z));
+            }
             return true;
         }
 
@@ -110,14 +116,23 @@ namespace LOP.UI
             get
             {
                 var gun = MyGun();
-                if (gun == null || gun.Ammo >= config.AmmoMax || gun.NextReloadTick == long.MaxValue || runner?.tickUpdater == null)
+                if (gun == null || runner?.tickUpdater == null)
                 {
                     return 0f;
                 }
-                float total = config.Ticks(config.ReloadSeconds);
-                float left = gun.NextReloadTick - runner.tickUpdater.tick;
-                return Mathf.Clamp01(1f - left / Mathf.Max(1f, total));
+                return ReloadProgress01Of(gun.Ammo, AmmoMax, gun.NextReloadTick, runner.tickUpdater.tick, config.Ticks(config.ReloadSeconds));
             }
+        }
+
+        /// <summary>다음 탄이 차기까지 0~1. 가득 찼거나 충전 중이 아니면 0. 최대는 탄 +1을 반영한 값이다.</summary>
+        public static float ReloadProgress01Of(int ammo, int ammoMax, long nextReloadTick, long tick, float totalTicks)
+        {
+            if (ammo >= ammoMax || nextReloadTick == long.MaxValue)
+            {
+                return 0f;
+            }
+            float left = nextReloadTick - tick;
+            return Mathf.Clamp01(1f - left / Mathf.Max(1f, totalTicks));
         }
 
         /// <summary>내 몸이 맞아서 날아가는 중이거나 바닥에 서 있지 않은가. 이동·발사 입력은 월드가 버리니 화면도 쏜 것처럼 보이지 않게 한다.</summary>

@@ -174,6 +174,22 @@ namespace LOP.Tests
             Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.AutoTarget, LOP.UI.KnockbackPadViewModel.AimIndicatorState(0.1f, 0f, 0f, true));
         }
 
+        // 탄 +1을 먹으면 칸이 하나 늘고, 3발을 들고 있어도 넷째 칸은 차오른다.
+        [Test]
+        public void 탄_칸_수와_충전은_탄_더하기를_반영한다()
+        {
+            Assert.AreEqual(0.5f, LOP.UI.KnockbackPadViewModel.ReloadProgress01Of(3, 4, 110, 100, 20f), 1e-4f, "3/4발이면 넷째 칸이 찬다");
+            Assert.AreEqual(0f, LOP.UI.KnockbackPadViewModel.ReloadProgress01Of(4, 4, 110, 100, 20f), "가득이면 0");
+            Assert.AreEqual(0f, LOP.UI.KnockbackPadViewModel.ReloadProgress01Of(2, 4, long.MaxValue, 100, 20f), "충전 안 하는 중이면 0");
+
+            var path = System.IO.Path.Combine(UnityEngine.Application.dataPath, "Scripts/UI/KnockbackPad/KnockbackPadViewModel.cs");
+            var src = System.IO.File.ReadAllText(path);
+            StringAssert.Contains("public int AmmoMax => config.AmmoMaxFor(MyLoadout());", src, "칸 수는 내 장비를 본다");
+            StringAssert.DoesNotContain("config.AmmoMax ||", src, "충전 판정도 장비를 본 최대를 쓴다");
+            var view = System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Scripts/UI/KnockbackPad/KnockbackPadView.cs"));
+            StringAssert.Contains("_ammoFills.Count != _viewModel.AmmoMax", view, "최대가 바뀌면 칸을 다시 만든다");
+        }
+
         // 발사 경로와 조준선 경로가 같은 방향 함수(AimYaw)를 거치는지 소스로 지킨다 — 한쪽이 자기 식을 쓰기 시작하면 빨강.
         [Test]
         public void 발사와_조준선은_둘_다_AimYaw를_거친다()

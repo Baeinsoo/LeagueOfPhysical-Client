@@ -21,6 +21,8 @@ namespace LOP
         private readonly KnockbackClientState state;
         private readonly KnockbackConfig config;
         private readonly ActorRegistry actors;
+        private readonly EntityRenderClock renderClock;
+        private readonly IPlayerContext playerContext;
 
         private GameObject root;
         private Mesh discMesh;
@@ -34,8 +36,11 @@ namespace LOP
         private int ringsUsed;
 
         public KnockbackSuperView(GameFramework.Runner.IRunner runner, KnockbackClientState state,
-                                  KnockbackConfig config, ActorRegistry actors)
+                                  KnockbackConfig config, ActorRegistry actors,
+                                  EntityRenderClock renderClock, IPlayerContext playerContext)
         {
+            this.renderClock = renderClock;
+            this.playerContext = playerContext;
             this.runner = runner;
             this.state = state;
             this.config = config;
@@ -62,15 +67,20 @@ namespace LOP
             {
                 return;
             }
-            double renderTick = (runner.tickUpdater.elapsedTime - interval) / interval;
+            double ownRenderTick = (runner.tickUpdater.elapsedTime - interval) / interval;
+            double secondsPerTick = renderClock.SecondsPerTick;
+            //  지우기는 늦은 쪽 시계(남을 그리는 보간 시계)로 한다 — 내 시계로 지우면 남의 터짐이 보이기 전에 사라진다.
+            double oldestTick = KnockbackItemDisplay.SuperRenderTick(false, ownRenderTick, renderClock.TimeFor(null), secondsPerTick);
             long slamTicks = (long)(KnockbackItemDisplay.SlamFlashSeconds / interval) + 5;
-            state.PruneSupers((long)System.Math.Floor(renderTick), slamTicks);
+            state.PruneSupers((long)System.Math.Floor(System.Math.Min(ownRenderTick, oldestTick)), slamTicks);
 
             hammersUsed = 0;
             ringsUsed = 0;
             foreach (var kv in state.Supers)
             {
                 var s = kv.Value;
+                bool mine = s.UserId == playerContext.entityId;
+                double renderTick = KnockbackItemDisplay.SuperRenderTick(mine, ownRenderTick, renderClock.TimeFor(s.UserId), secondsPerTick);
                 float windup = KnockbackItemDisplay.WindupProgress01(renderTick, s.StartTick, s.SlamTick);
                 float flash = KnockbackItemDisplay.SlamFlash01(renderTick, s.SlamTick, (float)interval);
                 if (renderTick < s.StartTick)

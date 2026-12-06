@@ -39,6 +39,21 @@ namespace LOP.Tests
             Assert.IsFalse(KnockbackItemDisplay.IsOnFloor(700, 100, 700));
         }
 
+        // 남의 필살기는 남의 몸과 같은 시계(보간 재생, 과거)로 그린다. 내 예측 시계로 그리면 사건이 왕복만큼 늦게 와서
+        // 예고(0.3초)를 거의 다 건너뛴다.
+        [Test]
+        public void 남의_필살기는_보간_시계로_그린다()
+        {
+            //  내 시계 120틱, 남을 그리는 시계 2.0초(간격 0.02 → 100틱). 사건은 100틱에 들어 115틱에 터진다.
+            double mine = KnockbackItemDisplay.SuperRenderTick(true, 120.0, 2.0, 0.02);
+            double other = KnockbackItemDisplay.SuperRenderTick(false, 120.0, 2.0, 0.02);
+            Assert.AreEqual(120.0, mine, 1e-6);
+            Assert.AreEqual(100.0, other, 1e-6);
+            Assert.AreEqual(0f, KnockbackItemDisplay.WindupProgress01(other, 100, 115), 1e-4f, "남에겐 예고가 처음부터 보인다");
+            Assert.AreEqual(1f, KnockbackItemDisplay.WindupProgress01(mine, 100, 115), 1e-4f, "대조 — 내 시계로는 이미 다 지났다");
+            Assert.AreEqual(120.0, KnockbackItemDisplay.SuperRenderTick(false, 120.0, 2.0, 0.0), 1e-6, "간격을 모르면 내 시계");
+        }
+
         [Test]
         public void 드는_진행은_든_틱에서_터지는_틱까지_0에서_1()
         {

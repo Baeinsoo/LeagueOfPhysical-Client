@@ -102,6 +102,19 @@ namespace LOP
             supers[message.UserId] = new KnockbackSuperInfo(message.UserId, message.StartTick, message.SlamTick, new Vector2(message.X, message.Z));
         }
 
+        /// <summary>
+        /// 내가 필살기를 누른 순간 내 화면에 먼저 그릴 기록을 넣는다. 서버 사건은 왕복만큼 늦어 예고(0.3초)를 놓치기 때문이다.
+        /// 이미 기록이 있으면(서버가 먼저 알렸거나 아직 터짐 연출 중) 덮지 않는다. 서버가 취소하면 <see cref="OnSuper"/>가 지운다.
+        /// </summary>
+        public void PredictOwnSuper(string userId, long startTick, long windupTicks, Vector2 position)
+        {
+            if (string.IsNullOrEmpty(userId) || supers.ContainsKey(userId))
+            {
+                return;
+            }
+            supers[userId] = new KnockbackSuperInfo(userId, startTick, startTick + windupTicks, position);
+        }
+
         public bool TryGetSuper(string userId, out KnockbackSuperInfo info) => supers.TryGetValue(userId, out info);
 
         /// <summary>터진 지 <paramref name="keepTicks"/>틱이 지난 기록을 치운다.</summary>

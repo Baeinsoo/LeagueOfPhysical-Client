@@ -176,6 +176,8 @@ namespace LOP.UI
         private void BuildAmmoBar()
         {
             var bar = Root.Q<VisualElement>("ammo-bar");
+            bar.Clear();
+            _ammoFills.Clear();
             for (int i = 0; i < _viewModel.AmmoMax; i++)
             {
                 var cell = new VisualElement();
@@ -193,6 +195,11 @@ namespace LOP.UI
         // 찬 칸은 가득, 충전 중인 칸(다음 칸)은 진행만큼, 나머지는 빈 칸.
         private void UpdateAmmoBar()
         {
+            //  탄 +1을 먹으면 최대가 늘어난다 — 칸을 다시 만든다.
+            if (_ammoFills.Count != _viewModel.AmmoMax)
+            {
+                BuildAmmoBar();
+            }
             int ammo = _viewModel.Ammo;
             float progress = _viewModel.ReloadProgress01;
             for (int i = 0; i < _ammoFills.Count; i++)

@@ -49,6 +49,13 @@ namespace LOP
             => renderTick >= dropTick && renderTick < expireTick;
 
         /// <summary>필살기를 드는 동안 0 → 1. 든 틱 전은 0, 터지는 틱 이후는 1.</summary>
+        /// <summary>
+        /// 필살기를 몇 틱 시점으로 그릴지. 내 것은 내 예측 시계, 남의 것은 남의 몸을 그리는 보간 시계(초)를 틱으로 바꾼 값 —
+        /// 고리가 몸을 따라가니 같은 시계여야 예고가 몸과 함께 보인다. 간격을 모르면 내 시계를 쓴다.
+        /// </summary>
+        public static double SuperRenderTick(bool mine, double ownRenderTick, double remoteRenderSeconds, double secondsPerTick)
+            => mine || secondsPerTick <= 0d ? ownRenderTick : remoteRenderSeconds / secondsPerTick;
+
         public static float WindupProgress01(double renderTick, long startTick, long slamTick)
         {
             if (slamTick <= startTick) return renderTick >= slamTick ? 1f : 0f;

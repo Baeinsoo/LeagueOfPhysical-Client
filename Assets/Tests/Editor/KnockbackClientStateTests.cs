@@ -200,5 +200,27 @@ namespace LOP.Tests
             state.OnSuper(new KnockbackSuperToC { UserId = "a", StartTick = 10, SlamTick = 25, Cancelled = true });
             Assert.IsFalse(state.TryGetSuper("a", out _), "취소되면 그림이 남지 않는다");
         }
+
+        // 내 필살기는 누른 순간 내 화면에 먼저 그린다(서버 사건은 왕복만큼 늦어 예고 0.3초를 다 놓친다).
+        [Test]
+        public void State_PredictsOwnSuperUntilServerSays()
+        {
+            var state = new KnockbackClientState();
+            state.PredictOwnSuper("me", 100, 15, new UnityEngine.Vector2(3f, 4f));
+            Assert.IsTrue(state.TryGetSuper("me", out var s), "누르자마자 생긴다");
+            Assert.AreEqual(100L, s.StartTick);
+            Assert.AreEqual(115L, s.SlamTick);
+
+            state.OnSuper(new KnockbackSuperToC { UserId = "me", StartTick = 101, SlamTick = 116, X = 3f, Z = 4f });
+            Assert.IsTrue(state.TryGetSuper("me", out s));
+            Assert.AreEqual(116L, s.SlamTick, "서버 사실이 덮는다");
+
+            state.PredictOwnSuper("me", 105, 15, UnityEngine.Vector2.zero);
+            Assert.IsTrue(state.TryGetSuper("me", out s));
+            Assert.AreEqual(116L, s.SlamTick, "진행 중인 기록이 있으면 예측이 덮지 않는다");
+
+            state.OnSuper(new KnockbackSuperToC { UserId = "me", StartTick = 101, SlamTick = 116, Cancelled = true });
+            Assert.IsFalse(state.TryGetSuper("me", out _), "취소되면 예측 그림도 지운다");
+        }
     }
 }

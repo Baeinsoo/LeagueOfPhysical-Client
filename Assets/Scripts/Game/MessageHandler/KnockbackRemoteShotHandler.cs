@@ -42,7 +42,7 @@ namespace LOP
                         {
                             break;
                         }
-                        world.IngestRemoteShot(new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, rec.KnockbackShot.Range),
+                        world.IngestRemoteShot(new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, fired.range),
                                                reconciler.ConfirmedTick, out long? replayFrom);
                         if (replayFrom is long from)
                         {

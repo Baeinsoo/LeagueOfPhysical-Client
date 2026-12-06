@@ -54,6 +54,7 @@ namespace LOP.Tests
             t.ObserveDanger(120);
             t.ObserveDanger(0);
             Assert.AreEqual(120, t.PeakDanger);
+            Assert.AreEqual(RecordFormat.Percent, KnockbackRecordMetrics.PeakDanger.Format, "위험도는 %로 보인다 — '90회'가 아니다");
         }
 
         [Test]

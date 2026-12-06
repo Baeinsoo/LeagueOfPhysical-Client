@@ -17,6 +17,6 @@ namespace LOP
 
         /// <summary>내 위험도의 최댓값(시안 "버틴 기록").</summary>
         public static readonly RecordMetric PeakDanger =
-            new RecordMetric("knockback.v1.peakDanger", "최고 위험도", RecordDirection.HigherIsBetter, RecordFormat.Count, 3);
+            new RecordMetric("knockback.v1.peakDanger", "최고 위험도", RecordDirection.HigherIsBetter, RecordFormat.Percent, 3);
     }
 }

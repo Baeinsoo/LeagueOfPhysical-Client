@@ -86,5 +86,26 @@ namespace LOP.Tests
                         Assert.That(m == BrickWallModels.Prop || m == BrickWallModels.PropTint || m == BrickWallModels.PropIron,
                             r.name + " 재질 " + (m ? m.name : "null"));
         }
+
+        [Test]
+        public void 메시를_하나라도_못_읽으면_캐시하지_않고_다음에_다시_읽는다()
+        {
+            Mesh[] cache = null;
+            var good = new Mesh();
+            try
+            {
+                int calls = 0;
+                Mesh Load(int i) { calls++; return i == 1 && calls <= 3 ? null : good; }
+                Assert.IsNull(BrickWallModels.Pick(ref cache, 3, 1, Load), "첫 호출: 1번을 못 읽음");
+                Assert.IsNull(cache, "실패는 캐시하지 않는다");
+                Assert.AreSame(good, BrickWallModels.Pick(ref cache, 3, 1, Load), "다음 호출에 다시 읽어 성공");
+                Assert.IsNotNull(cache);
+                Assert.AreSame(good, BrickWallModels.Pick(ref cache, 3, int.MinValue, Load), "int.MinValue도 넘치지 않는다");
+            }
+            finally
+            {
+                Object.DestroyImmediate(good);
+            }
+        }
     }
 }

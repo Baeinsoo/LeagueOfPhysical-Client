@@ -31,19 +31,29 @@ namespace LOP
         public static Material PropIron => propIron != null ? propIron : propIron = Resources.Load<Material>(Dir + "Materials/BrickWall_PropIron");
 
         private static Mesh Pick(ref Mesh[] cache, string prefix, int count, int variant)
+            => Pick(ref cache, count, variant, i =>
+            {
+                var go = Resources.Load<GameObject>(Dir + prefix + i);
+                var mf = go != null ? go.GetComponentInChildren<MeshFilter>() : null;
+                return mf != null ? mf.sharedMesh : null;
+            });
+
+        //  하나라도 못 읽었으면 캐시하지 않는다 — 다음 호출에 다시 읽는다(실패가 판을 넘어 남지 않게).
+        internal static Mesh Pick(ref Mesh[] cache, int count, int variant, System.Func<int, Mesh> load)
         {
             if (cache == null)
             {
                 var list = new Mesh[count];
+                bool all = true;
                 for (int i = 0; i < count; i++)
                 {
-                    var go = Resources.Load<GameObject>(Dir + prefix + i);
-                    var mf = go != null ? go.GetComponentInChildren<MeshFilter>() : null;
-                    list[i] = mf != null ? mf.sharedMesh : null;
+                    list[i] = load(i);
+                    if (list[i] == null) all = false;
                 }
+                if (!all) return list[((variant % count) + count) % count];
                 cache = list;
             }
-            return cache[Mathf.Abs(variant) % count];
+            return cache[((variant % count) + count) % count];
         }
     }
 }

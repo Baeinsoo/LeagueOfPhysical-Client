@@ -137,7 +137,7 @@ namespace LOP
             KnockbackShapes.Piece(under, t, new Vector3(0f, -9f, 0f), new Vector3(R - 0.6f, 4.8f, R - 0.6f),
                                   shapes.Lit(KnockbackTheme.Hex(0x2E2420)), name: "Underside");
 
-            // 바닥 룬 고리.
+            // 바닥 룬 무늬.
             var runeMat = runeMaterial = KnockbackAimIndicatorView.CreateTransparentMaterial();
             runeMat.mainTexture = Track(RuneTexture());
             runeMat.color = Color.white;
@@ -192,7 +192,6 @@ namespace LOP
             var px = new Color[size * size];
             var ink = new Color(20f / 255f, 10f / 255f, 6f / 255f, 0.32f);
             float half = size * 0.5f;
-            float[] rings = { 0.92f, 0.84f, 0.36f, 0.28f };
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
@@ -200,8 +199,7 @@ namespace LOP
                 float d = Mathf.Sqrt(dx * dx + dy * dy);
                 float a = Mathf.Atan2(dy, dx);
                 bool on = false;
-                foreach (var r in rings) if (Mathf.Abs(d - r) < 0.012f) on = true;
-                // 바깥 두 고리 사이의 눈금(글자 자리) 24개, 안쪽 둘을 잇는 살 6개.
+                // 눈금 24개와 살 6개만 — 동심원 선은 줄어드는 원 선과 헷갈려서 그리지 않는다(오락실 바닥 고리와 같은 이유, 12-06).
                 if (d > 0.85f && d < 0.91f && Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, Mathf.Round(a * Mathf.Rad2Deg / 15f) * 15f)) < 2.2f) on = true;
                 if (d > 0.36f && d < 0.84f && Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, Mathf.Round(a * Mathf.Rad2Deg / 60f) * 60f)) * Mathf.Deg2Rad * d < 0.01f) on = true;
                 px[y * size + x] = on ? ink : Color.clear;

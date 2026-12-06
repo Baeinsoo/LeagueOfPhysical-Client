@@ -38,13 +38,16 @@ namespace LOP.UI
         private readonly List<Vector2> capsuleScratch = new List<Vector2>();
         private readonly List<(int id, Vector2 pos)> aliveCapsuleScratch = new List<(int, Vector2)>();
 
+        private readonly IKnockbackSound sound;
+
         public KnockbackPadViewModel(PlayerInputManager input, CameraController cameraController,
                                      ActorRegistry actors, IPlayerContext playerContext,
                                      GameFramework.World.EntityRegistry entityRegistry,
                                      KnockbackClientState state, KnockbackConfig config,
                                      GameFramework.Runner.IRunner runner, KnockbackAimState aimState, IHaptics haptics,
-                                     KnockbackWorld world)
+                                     KnockbackWorld world, IKnockbackSound sound)
         {
+            this.sound = sound;
             this.world = world;
             this.haptics = haptics;
             this.aimState = aimState;
@@ -186,8 +189,20 @@ namespace LOP.UI
             float? yaw = AimYaw(drag, cameraController.MainCamera.transform.eulerAngles.y);
             if (yaw.HasValue && !IsStunned)
             {
-                input.SetFire(yaw.Value);
+                Fire(yaw.Value);
             }
+        }
+
+        private void Fire(float yaw) => Fire(yaw, MyGun() != null ? Ammo : -1, input.SetFire, sound);
+
+        /// <summary>
+        /// 쏘기를 넘긴다. 탄이 0이면 내 귀에만 딸깍(시안 L512). 발사 입력은 그대로 보낸다 — 쏠지 말지는 월드가 정한다.
+        /// <paramref name="ammo"/>가 음수면 총이 아직 없다(소리 없음).
+        /// </summary>
+        internal static void Fire(float yaw, int ammo, System.Action<float> setFire, IKnockbackSound sound)
+        {
+            if (ammo == 0) sound?.Play(KnockbackSfx.Empty);
+            setFire(yaw);
         }
 
         /// <summary>
@@ -218,7 +233,7 @@ namespace LOP.UI
             {
                 return false;
             }
-            input.SetFire(YawOf(target - me));
+            Fire(YawOf(target - me));
             return true;
         }
 
@@ -362,7 +377,7 @@ namespace LOP.UI
             var dir = new Vector2(hit.x - me.x, hit.z - me.y);
             if (dir.sqrMagnitude > 1e-6f)
             {
-                input.SetFire(YawOf(dir));
+                Fire(YawOf(dir));
             }
         }
 

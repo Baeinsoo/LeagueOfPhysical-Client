@@ -14,9 +14,16 @@ namespace LOP
         public readonly Color? VictimColor;
         public readonly bool Chain;
         public readonly int Streak;
+        /// <summary>내가 날렸다.</summary>
+        public readonly bool KillerIsMe;
+        /// <summary>내가 떨어졌다.</summary>
+        public readonly bool VictimIsMe;
 
-        public KoAnnouncement(string killerName, Color? killerColor, string victimName, Color? victimColor, bool chain, int streak)
+        public KoAnnouncement(string killerName, Color? killerColor, string victimName, Color? victimColor, bool chain, int streak,
+                              bool killerIsMe = false, bool victimIsMe = false)
         {
+            KillerIsMe = killerIsMe;
+            VictimIsMe = victimIsMe;
             KillerName = killerName;
             KillerColor = killerColor;
             VictimName = victimName;
@@ -90,11 +97,12 @@ namespace LOP
                 ? state.MyTeamOf(gameDataStore?.userEntityId, gameDataStore?.formerEntityId) : 0;
             Color? ColorOf(string id) => state.TeamCount >= 2 ? KnockbackTeamRingView.RingColor(myTeam, state.TeamOf(id)) : null;
 
+            bool IsMe(string id) => id != null && (id == gameDataStore?.userEntityId || id == gameDataStore?.formerEntityId);
             foreach (var e in events)
             {
                 Ko?.Invoke(new KoAnnouncement(
                     e.KillerId == null ? null : NameOf(e.KillerId), e.KillerId == null ? null : ColorOf(e.KillerId),
-                    NameOf(e.VictimId), ColorOf(e.VictimId), e.Chain, e.Streak));
+                    NameOf(e.VictimId), ColorOf(e.VictimId), e.Chain, e.Streak, IsMe(e.KillerId), IsMe(e.VictimId)));
             }
 
             if (KnockbackKoFeed.IsFinish(players, state.TeamCount))

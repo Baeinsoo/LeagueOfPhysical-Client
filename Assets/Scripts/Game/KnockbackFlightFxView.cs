@@ -17,12 +17,15 @@ namespace LOP
         public const float LeanReleaseSeconds = 0.15f;
         public const float LeanAttackSeconds = 0.08f;
         private const float DustInterval = 0.06f;
-        private const float DustLife = 0.4f;
+        private const float DustLife = 0.5f;
         private const float DustHeight = 0.05f;
         private const float DustStartSize = 0.45f;
         private const float DustEndSize = 0.83f;
         private const float DustAlpha = 0.8f;
         private const float FallingY = -0.05f;
+        private const float FastTrailSpeed = 9f;
+        private static readonly Color[] FastTrailColor = { new Color(1f, 0.945f, 0.863f) };
+        private readonly KnockbackBurstFx burst;
         private const int StartPoolSize = 32;
         private static readonly Color DustColor = new Color(0.97f, 0.95f, 0.88f);
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -101,8 +104,9 @@ namespace LOP
 
         public KnockbackFlightFxView(ActorRegistry actors, GameFramework.World.EntityRegistry entityRegistry,
             GameFramework.Runner.IRunner runner, IPlayerContext playerContext, EntityRenderClock renderClock,
-            KnockbackConfig config)
+            KnockbackConfig config, KnockbackBurstFx burst)
         {
+            this.burst = burst;
             this.actors = actors;
             this.entityRegistry = entityRegistry;
             this.runner = runner;
@@ -236,6 +240,11 @@ namespace LOP
                     {
                         entry.dustTimer = DustInterval;
                         Spawn(new Vector3(drawn.x, DustHeight, drawn.z));
+                        //  시안 L599: 아주 빠르면 몸 높이에 흰 점 하나 더.
+                        if (velocity.magnitude > FastTrailSpeed)
+                        {
+                            burst.Burst(new Vector3(drawn.x, drawn.y + 1f, drawn.z), 1, FastTrailColor, 0.2f, 0f, 0.07f, 0f, 0.25f);
+                        }
                     }
                 }
             }

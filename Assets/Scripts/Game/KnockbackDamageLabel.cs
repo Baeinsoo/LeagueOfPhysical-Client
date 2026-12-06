@@ -18,17 +18,18 @@ namespace LOP
         private static readonly Vector3 HeadOffset = new Vector3(0f, 2.7f, 0f);
         private const float ScreenSizeFactor = 0.075f;
 
-        public const int YellowAt = 60;
-        public const int OrangeAt = 120;
-        public const int RedAt = 180;
-        private const float BlinkPerSecond = 3f;
+        public const int YellowAt = 40;
+        public const int OrangeAt = 80;
+        public const int RedAt = 120;
+        public const int BlinkAt = 150;
+        private const float BlinkPerSecond = 8f;
         private const string ToonShaderName = "LOP/Toon";
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
         private static readonly int RimStrengthId = Shader.PropertyToID("_RimStrength");
 
-        public static readonly Color YellowColor = new Color(1f, 0.85f, 0.2f);
-        public static readonly Color OrangeColor = new Color(1f, 0.55f, 0.15f);
-        public static readonly Color RedColor = new Color(1f, 0.2f, 0.18f);
+        public static readonly Color YellowColor = KnockbackTheme.Hex(0xFFD54A);
+        public static readonly Color OrangeColor = KnockbackTheme.Hex(0xFF8C1A);
+        public static readonly Color RedColor = KnockbackTheme.Hex(0xFF3B30);
 
         private class Entry
         {
@@ -62,7 +63,7 @@ namespace LOP
             this.state = state;
         }
 
-        /// <summary>위험도 색: 0 흰색 → 60 노랑 → 120 주황 → 180 이상 빨강, 사이는 이어서 섞는다.</summary>
+        /// <summary>위험도 색(시안 DC): 0 흰색 → 40 노랑 → 80 주황 → 120 이상 빨강, 사이는 이어서 섞는다. HUD·몸·머리 위 숫자가 같이 쓴다.</summary>
         public static Color ColorFor(int percent)
         {
             if (percent <= 0) return Color.white;
@@ -85,13 +86,13 @@ namespace LOP
                 loadout != null && loadout.SuperGauge >= KnockbackLoadout.MaxSuperGauge);
         }
 
-        /// <summary>180 이상이면 숫자와 몸이 깜박인다(그림만).</summary>
-        public static bool IsBlinking(int percent) => percent >= RedAt;
+        /// <summary>150 이상이면 숫자와 몸이 초당 8번 깜박인다(그림만).</summary>
+        public static bool IsBlinking(int percent) => percent >= BlinkAt;
 
-        /// <summary>몸 가장자리 빛을 원래 값에서 위험도 색으로 얼마나 옮길지(0이면 원래 그대로, 180 이상 1).</summary>
+        /// <summary>몸 가장자리 빛을 원래 값에서 위험도 색으로 얼마나 옮길지(0이면 원래 그대로, 120 이상 1).</summary>
         public static float BodyTintAmount(int percent) => Mathf.Clamp01(percent / (float)RedAt);
 
-        private static bool BlinkPhaseOn(float time) => ((int)(time * BlinkPerSecond * 2f) & 1) == 0;
+        public static bool BlinkPhaseOn(float time) => ((int)(time * BlinkPerSecond * 2f) & 1) == 0;
 
         // 몸(보간기 0)과 카메라(3000)가 다 움직인 뒤에 놓아야 한 프레임 늦어 떨리지 않는다.
         public void Start()

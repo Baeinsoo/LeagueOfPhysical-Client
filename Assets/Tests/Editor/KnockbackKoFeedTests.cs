@@ -46,17 +46,21 @@ namespace LOP.Tests
         [Test]
         public void 문장_셋()
         {
-            Assert.AreEqual("A의 한 방! B 장외", KnockbackKoFeed.Line("A", "B", false, 1));
-            Assert.AreEqual("A의 연쇄! B 장외", KnockbackKoFeed.Line("A", "B", true, 1));
+            Assert.AreEqual("A > B 장외!", KnockbackKoFeed.Line("A", "B", false, 1));
+            Assert.AreEqual("A > B 연쇄 장외!", KnockbackKoFeed.Line("A", "B", true, 1));
             Assert.AreEqual("B 선수, 스스로 장외", KnockbackKoFeed.Line(null, "B", false, 1));
+            Assert.AreEqual("B 선수, 스스로 무대 밖으로", KnockbackKoFeed.Line(null, "B", false, 1, KnockbackKoFeed.SelfPlace(KnockbackThemeKind.Arcade)));
+            Assert.AreEqual("B 선수, 스스로 용암 속으로", KnockbackKoFeed.Line(null, "B", false, 1, KnockbackKoFeed.SelfPlace(KnockbackThemeKind.Lava)));
         }
 
         [Test]
         public void 더블_트리플_문장()
         {
-            Assert.AreEqual("더블 장외! A의 한 방! B 장외", KnockbackKoFeed.Line("A", "B", false, 2));
-            Assert.AreEqual("트리플 장외! A의 한 방! B 장외", KnockbackKoFeed.Line("A", "B", false, 3));
-            Assert.AreEqual("트리플 장외! A의 한 방! B 장외", KnockbackKoFeed.Line("A", "B", false, 5));
+            Assert.AreEqual("A > B 더블 장외!", KnockbackKoFeed.Line("A", "B", false, 2));
+            Assert.AreEqual("A > B 트리플 장외!", KnockbackKoFeed.Line("A", "B", false, 3));
+            Assert.AreEqual("트리플 장외!", KnockbackKoFeed.Word(true, 3), "연쇄여도 연속이 먼저");
+            Assert.AreEqual("연쇄 장외!", KnockbackKoFeed.Word(true, 1));
+            Assert.AreEqual("A > B 트리플 장외!", KnockbackKoFeed.Line("A", "B", false, 5));
         }
 
         [Test]

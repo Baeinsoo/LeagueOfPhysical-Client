@@ -26,7 +26,7 @@ namespace LOP
 
         internal enum Wave { Sine, Square, Triangle, Saw }
 
-        internal enum Filter { BandPass, LowPass }
+        internal enum Filter { BandPass, LowPass, HighPass }
 
         /// <summary>소리 한 겹: 발진기 하나(tone) 또는 걸러 낸 잡음 하나(noise). 인자 순서는 시제품 함수와 같다.</summary>
         internal readonly struct Part
@@ -59,8 +59,8 @@ namespace LOP
                 => new Part(false, wave, Filter.BandPass, f, d, v, when, slide, 0f);
 
             /// <summary>시제품 <c>noise(d, v, f, q, when, type)</c> — 점점 작아지는 흰 잡음을 2차 필터로 거른다.</summary>
-            public static Part Noise(float d, float v, float f, float q, float when = 0f, Filter type = Filter.BandPass)
-                => new Part(true, Wave.Sine, type, f, d, v, when, 0f, q);
+            public static Part Noise(float d, float v, float f, float q, float when = 0f, Filter type = Filter.BandPass, float slide = 0f)
+                => new Part(true, Wave.Sine, type, f, d, v, when, slide, q);
         }
 
         internal static Part[] Recipe(FlappySfx sfx)
@@ -244,6 +244,11 @@ namespace LOP
             var filter = Biquad.Make(p.Filter, p.Freq, p.Q);
             for (int i = 0; i < n; i++)
             {
+                //  slide: 거르개 가운데가 f → f×slide로 지수 이동(시안 frequency.exponentialRamp). 64표본마다 계수만 바꾼다.
+                if (p.Slide > 0f && i % 64 == 0 && i > 0)
+                {
+                    filter.Retune(p.Filter, p.Freq * Mathf.Pow(p.Slide, i / (float)n), p.Q);
+                }
                 //  시제품: 흰 잡음 × (1 − i/n) — 점점 작아진다.
                 float white = (float)(rng.NextDouble() * 2d - 1d) * (1f - i / (float)n);
                 Put(data, start + i, filter.Next(white) * p.Volume * Master, wrap);
@@ -257,26 +262,38 @@ namespace LOP
 
             public static Biquad Make(Filter type, float freq, float q)
             {
+                var f = new Biquad();
+                f.Retune(type, freq, q);
+                return f;
+            }
+
+            //  계수만 바꾸고 지난 표본(x1·y1…)은 둔다 — 미끄럼 중에 소리가 끊기지 않게.
+            public void Retune(Filter type, float freq, float q)
+            {
                 float w0 = 2f * Mathf.PI * Mathf.Min(freq, Rate * 0.45f) / Rate;
                 float alpha = Mathf.Sin(w0) / (2f * Mathf.Max(1e-3f, q));
                 float cos = Mathf.Cos(w0);
                 float a0 = 1f + alpha;
-                var f = new Biquad();
                 if (type == Filter.LowPass)
                 {
-                    f.b0 = (1f - cos) / 2f / a0;
-                    f.b1 = (1f - cos) / a0;
-                    f.b2 = f.b0;
+                    b0 = (1f - cos) / 2f / a0;
+                    b1 = (1f - cos) / a0;
+                    b2 = b0;
+                }
+                else if (type == Filter.HighPass)
+                {
+                    b0 = (1f + cos) / 2f / a0;
+                    b1 = -(1f + cos) / a0;
+                    b2 = b0;
                 }
                 else
                 {
-                    f.b0 = alpha / a0;
-                    f.b1 = 0f;
-                    f.b2 = -alpha / a0;
+                    b0 = alpha / a0;
+                    b1 = 0f;
+                    b2 = -alpha / a0;
                 }
-                f.a1 = -2f * cos / a0;
-                f.a2 = (1f - alpha) / a0;
-                return f;
+                a1 = -2f * cos / a0;
+                a2 = (1f - alpha) / a0;
             }
 
             public float Next(float x)

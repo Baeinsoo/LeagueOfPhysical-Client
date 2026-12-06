@@ -1,0 +1,54 @@
+using UnityEngine;
+
+namespace LOP
+{
+    public enum KnockbackFxKind
+    {
+        ShotFired, Hit, Blast, SuperWindup, SuperSlam, CrateLanded, CratePicked, CapsuleBroken,
+        ItemDropped, ItemPicked, OneUpUsed, ZoneRevealed,
+        /// <summary>새 상자가 떨어지기 시작함(휘파람).</summary>
+        CrateAnnounced,
+        /// <summary>날아가던 몸이 기둥·몸에 부딪힘(그려진 몸에서 — <see cref="KnockbackBumpFx"/>).</summary>
+        Bump,
+    }
+
+    /// <summary>연출 하나를 낼 사건. 소리·불꽃·글자·흔들림이 모두 이것만 본다(spec §5.2).</summary>
+    public readonly struct KnockbackFx
+    {
+        public readonly KnockbackFxKind Kind;
+        public readonly Vector3 Position;
+        public readonly string ActorId;
+        public readonly string TargetId;
+        /// <summary>내가 한 일(내가 쏨·내 탄이 맞힘·내가 주움).</summary>
+        public readonly bool Mine;
+        /// <summary>내가 당한 일(내가 맞음).</summary>
+        public readonly bool AboutMe;
+        /// <summary>맞음: 맞은 몸 위험도 72 이상 + 내 탄(시안 "크게 날아간다").</summary>
+        public readonly bool Big;
+        public readonly int ItemKind;
+        public readonly bool LastZone;
+        /// <summary>쏨: 폭탄 탄.</summary>
+        public readonly bool Bomb;
+        public readonly Vector2 Direction;
+        /// <summary>쏨·맞음의 탄 발사 틱(없으면 -1). 폭탄 하나가 여럿을 맞혀도 같은 탄이다.</summary>
+        public readonly long FireTick;
+
+        public KnockbackFx(KnockbackFxKind kind, Vector3 position, string actorId = null, string targetId = null, bool mine = false,
+                           bool aboutMe = false, bool big = false, int itemKind = 0, bool lastZone = false, bool bomb = false,
+                           Vector2 direction = default, long fireTick = -1)
+        {
+            FireTick = fireTick;
+            Kind = kind;
+            Position = position;
+            ActorId = actorId;
+            TargetId = targetId;
+            Mine = mine;
+            AboutMe = aboutMe;
+            Big = big;
+            ItemKind = itemKind;
+            LastZone = lastZone;
+            Bomb = bomb;
+            Direction = direction;
+        }
+    }
+}

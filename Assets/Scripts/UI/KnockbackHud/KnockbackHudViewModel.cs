@@ -42,6 +42,37 @@ namespace LOP.UI
         public ReadOnlyReactiveProperty<string> MyDamageText => myDamageText;
         public ReadOnlyReactiveProperty<Color> MyDamageColor => myDamageColor;
 
+        private readonly ReactiveProperty<float> myDangerBar = new ReactiveProperty<float>(0f);
+        private readonly ReactiveProperty<string> rosterText = new ReactiveProperty<string>("");
+        /// <summary>위험도 숫자 아래 막대 폭(0~100%).</summary>
+        public ReadOnlyReactiveProperty<float> MyDangerBar => myDangerBar;
+        /// <summary>남은 사람 점(살아 있으면 색, 떨어지면 회색).</summary>
+        public ReadOnlyReactiveProperty<string> RosterText => rosterText;
+
+        /// <summary>시안 #bar: 폭 = 위험도 / 1.5 %, 150에서 가득.</summary>
+        public static float DangerBarPercent(int damage) => Mathf.Clamp(damage / 1.5f, 0f, 100f);
+
+        private static readonly Color OutColor = new Color(0.45f, 0.45f, 0.5f);
+
+        /// <summary>사람마다 점 하나. 팀전은 팀 색, 개인전은 흰색, 탈락은 회색.</summary>
+        public static string RosterTextFor(IReadOnlyList<KoPlayer> players, int teamCount, int myTeam)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var p in players)
+            {
+                Color c = p.EliminatedTick >= 0 ? OutColor
+                    : teamCount >= 2 ? (KnockbackTeamRingView.RingColor(myTeam, p.Team) ?? Color.white) : Color.white;
+                sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(c)).Append(">●</color>");
+            }
+            return sb.ToString();
+        }
+
+        private void OnStateChanged()
+        {
+            int team = state.TeamCount >= 2 ? state.MyTeamOf(gameDataStore?.userEntityId, gameDataStore?.formerEntityId) : 0;
+            rosterText.Value = RosterTextFor(state.SnapshotKoPlayers(), state.TeamCount, team);
+        }
+
         private readonly ReactiveProperty<string> speedPips = new ReactiveProperty<string>("");
         private readonly ReactiveProperty<string> rangePips = new ReactiveProperty<string>("");
         private readonly ReactiveProperty<string> ammoPips = new ReactiveProperty<string>("");
@@ -49,6 +80,16 @@ namespace LOP.UI
 
         /// <summary>아이템 맵에서만 스탯 점·스킬 이름을 보인다.</summary>
         public bool StatsVisible => config.ItemsEnabled;
+
+        private readonly KnockbackScreenGlow glow;
+        private readonly KnockbackFxSource fxSource;
+        private readonly ReactiveProperty<float> hurtGlow = new ReactiveProperty<float>(0f);
+        private readonly ReactiveProperty<float> heatGlow = new ReactiveProperty<float>(0f);
+        /// <summary>내가 맞았을 때 빨간 둘레 불투명도.</summary>
+        public ReadOnlyReactiveProperty<float> HurtGlow => hurtGlow;
+        /// <summary>위험 칸 위에 있는 동안 테마 둘레 불투명도.</summary>
+        public ReadOnlyReactiveProperty<float> HeatGlow => heatGlow;
+        public KnockbackThemeKind ThemeKind => theme.Kind;
         public ReadOnlyReactiveProperty<string> SpeedPips => speedPips;
         public ReadOnlyReactiveProperty<string> RangePips => rangePips;
         public ReadOnlyReactiveProperty<string> AmmoPips => ammoPips;
@@ -64,9 +105,14 @@ namespace LOP.UI
         public KnockbackHudViewModel(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackConfig config,
                                      KnockbackClientState state, IGameDataStore gameDataStore,
                                      GameFramework.World.EntityRegistry entityRegistry,
-                                     KnockbackKoBroadcaster koBroadcaster, KnockbackTheme theme)
+                                     KnockbackKoBroadcaster koBroadcaster, KnockbackTheme theme, KnockbackScreenGlow glow,
+                                     KnockbackFxSource fxSource)
         {
+            this.fxSource = fxSource;
+            fxSource.Fx += OnFx;
+            state.Changed += OnStateChanged;
             this.theme = theme;
+            this.glow = glow;
             this.runner = runner;
             this.world = world;
             this.config = config;
@@ -78,9 +124,40 @@ namespace LOP.UI
             koBroadcaster.Finished += OnFinished;
         }
 
-        private void OnFinished(Vector3? _) => finishText.Value = "경기 종료!";
+        private void OnFinished(Vector3? _)
+        {
+            finished = true;
+            spectateAt = -1f;
+            finishText.Value = "경기 종료!";
+        }
 
-        private void OnKo(KoAnnouncement a) => AddLine(KoLine(a), KoLineSeconds);
+        private void OnKo(KoAnnouncement a)
+        {
+            AddLine(KoLine(a, theme.Kind), KoLineSeconds);
+            if (a.VictimIsMe && !finished) spectateAt = Time.unscaledTime + SpectateDelay;
+        }
+
+        private void OnFx(KnockbackFx fx)
+        {
+            if (fx.Kind == KnockbackFxKind.ZoneRevealed) AddLine(RevealBanner(theme.Kind, fx.LastZone), RevealSeconds);
+        }
+
+        public const float RevealSeconds = 3f;
+        public const float SpectateDelay = 1.3f;
+        public const string SpectateText = "관전 중 — 나를 떨어뜨린 선수를 따라갑니다";
+        private float spectateAt = -1f;
+        private bool finished;
+
+        /// <summary>원 공개 띠(시안 ban·banLast).</summary>
+        public static string RevealBanner(KnockbackThemeKind kind, bool last)
+        {
+            switch (kind)
+            {
+                case KnockbackThemeKind.Arcade: return last ? "마지막 원 — 무대 불이 다 꺼진다" : "다음 원 공개 — 6초 뒤 바깥 불이 꺼진다";
+                case KnockbackThemeKind.Lava: return last ? "마지막 원 — 전부 용암이 된다" : "다음 원 공개 — 6초 뒤 용암이 차오른다";
+                default: return last ? "마지막 원" : "다음 원 공개 — 6초 뒤 원이 줄어든다";
+            }
+        }
 
         private void AddLine(string text, float seconds)
         {
@@ -115,12 +192,13 @@ namespace LOP.UI
         }
 
         /// <summary>문장에 팀 색을 입힌다. 이름 속 꺾쇠는 rich text로 읽히지 않게 뺀다.</summary>
-        public static string KoLine(KoAnnouncement a)
+        public static string KoLine(KoAnnouncement a, KnockbackThemeKind kind = KnockbackThemeKind.Plain)
         {
             string line = KnockbackKoFeed.Line(
                 a.KillerName == null ? null : Colorize(a.KillerName, a.KillerColor),
-                Colorize(a.VictimName, a.VictimColor), a.Chain, a.Streak);
-            return line;
+                Colorize(a.VictimName, a.VictimColor), a.Chain, a.Streak, KnockbackKoFeed.SelfPlace(kind));
+            //  내가 날렸거나 떨어진 줄은 금빛 바탕(시안 .ko.mine).
+            return a.KillerIsMe || a.VictimIsMe ? $"<mark=#FFC94A66>{line}</mark>" : line;
         }
 
         private static string Colorize(string name, Color? color)
@@ -186,6 +264,14 @@ namespace LOP.UI
 
         public void Tick()
         {
+            hurtGlow.Value = glow.Hurt(Time.unscaledTime);
+            if (rosterText.Value.Length == 0) OnStateChanged();
+            if (spectateAt >= 0f && Time.unscaledTime >= spectateAt)
+            {
+                spectateAt = -1f;
+                AddLine(SpectateText, RevealSeconds);
+            }
+            heatGlow.Value = glow.Heat;
             if (koLines.RemoveAll(l => Time.unscaledTime >= l.expireAt) > 0) RenderKo();
 
             if (ShouldAnnounceCrate(crateAnnounced, state.Crate.HasValue))
@@ -226,12 +312,18 @@ namespace LOP.UI
                 return;
             }
             myDamageText.Value = $"{body.DamagePercent}%";
-            myDamageColor.Value = KnockbackDamageLabel.ColorFor(body.DamagePercent);
+            bool blinkOn = !KnockbackDamageLabel.IsBlinking(body.DamagePercent) || KnockbackDamageLabel.BlinkPhaseOn(Time.unscaledTime);
+            myDamageColor.Value = blinkOn ? KnockbackDamageLabel.ColorFor(body.DamagePercent) : Color.white;
+            myDangerBar.Value = DangerBarPercent(body.DamagePercent);
         }
 
         public void Dispose()
         {
             koBroadcaster.Ko -= OnKo;
+            fxSource.Fx -= OnFx;
+            state.Changed -= OnStateChanged;
+            myDangerBar.Dispose();
+            rosterText.Dispose();
             koBroadcaster.Finished -= OnFinished;
             koText.Dispose();
             finishText.Dispose();

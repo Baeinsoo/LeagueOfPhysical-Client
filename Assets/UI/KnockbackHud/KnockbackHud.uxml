@@ -1,14 +1,20 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="hud-root" class="hud-root" picking-mode="Ignore">
+        <ui:VisualElement name="vig" class="edge-glow" picking-mode="Ignore" />
+        <ui:VisualElement name="heat" class="edge-glow edge-heat" picking-mode="Ignore" />
         <ui:VisualElement name="top-panel" class="top-panel" picking-mode="Ignore">
             <ui:Label name="alive-text" class="info-text" picking-mode="Ignore" />
             <ui:Label name="zone-text" class="info-text" picking-mode="Ignore" />
+            <ui:Label name="roster-text" class="roster-text" enable-rich-text="true" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:VisualElement name="ko-panel" class="ko-panel" picking-mode="Ignore">
             <ui:Label name="ko-text" class="ko-text" enable-rich-text="true" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:Label name="finish-text" class="finish-text" picking-mode="Ignore" />
         <ui:Label name="damage-text" class="damage-text" picking-mode="Ignore" />
+        <ui:VisualElement name="danger-bar" class="danger-bar" picking-mode="Ignore">
+            <ui:VisualElement name="danger-fill" class="danger-fill" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:VisualElement name="stats-panel" class="stats-panel" picking-mode="Ignore">
             <ui:Label name="skill-text" class="stat-text stat-skill" picking-mode="Ignore" />
             <ui:Label name="speed-text" class="stat-text" picking-mode="Ignore" />

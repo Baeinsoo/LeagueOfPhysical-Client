@@ -12,6 +12,8 @@ namespace LOP
 
         public bool Animated => true;
 
+        public string GoText => "GO!";
+
         public void Beat() => audio.Play(FlappySfx.CountBeat);
 
         public void Go() => audio.Play(FlappySfx.Go);

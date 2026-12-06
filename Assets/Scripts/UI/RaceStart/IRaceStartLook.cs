@@ -10,6 +10,9 @@ namespace LOP.UI
         /// <summary>참이면 플래피 개편 모양(팝·GO 초록·사라짐·박자). 거짓이면 예전 모양 그대로.</summary>
         bool Animated { get; }
 
+        /// <summary>출발 순간 문구(기본 "GO!", 넉백은 "결투 시작!").</summary>
+        string GoText { get; }
+
         void Beat();
 
         void Go();
@@ -19,6 +22,7 @@ namespace LOP.UI
     public sealed class PlainRaceStartLook : IRaceStartLook
     {
         public bool Animated => false;
+        public string GoText => "GO!";
         public void Beat() { }
         public void Go() { }
     }

@@ -45,6 +45,7 @@ namespace LOP.Tests
         private sealed class FakeLook : IRaceStartLook
         {
             public bool Animated { get; set; } = true;
+            public string GoText { get; set; } = "GO!";
             public int Beats;
             public int Gos;
             public void Beat() => Beats++;

@@ -357,7 +357,7 @@ namespace LOP.Tests
             typeof(CameraController).GetField("mainCamera", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(controller, camera);
 
             var vm = new LOP.UI.KnockbackPadViewModel(input, controller, new ActorRegistry(), context, registry,
-                new KnockbackClientState(), config, runner, new LOP.UI.KnockbackAimState(), new NoHaptics(), world);
+                new KnockbackClientState(), config, runner, new LOP.UI.KnockbackAimState(), new NoHaptics(), world, null);
             return new Rig { Input = input, Buffer = buffer, Clock = clock, Loadout = loadout, Body = body, World = world, Vm = vm };
         }
 

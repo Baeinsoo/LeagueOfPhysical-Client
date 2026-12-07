@@ -282,7 +282,7 @@ namespace LOP.UI
                     ui.Chip.style.visibility = c.Scale > 0f ? Visibility.Visible : Visibility.Hidden;
                 Show(ui.Chip, true);
                 SetScale(ui.Chip, Mathf.Round(Mathf.Max(0.01f, c.Scale) * 40f) / 40f);
-                if (ui.Name.text != c.Text) ui.Name.text = c.Text;
+                SetName(ui.Name, c.Text);
                 SetColor(ui.Name, c.Mine ? new Color(1f, 0.824f, 0.247f) : Color.white);
                 if (ui.Dot.style.backgroundColor.value != c.Seat)
                 {
@@ -564,7 +564,7 @@ namespace LOP.UI
                 else if (ui.Row.style.backgroundColor.keyword != StyleKeyword.Null) ui.Row.style.backgroundColor = StyleKeyword.Null;
                 var seatColor = TriGrabPalette.Seat(r.Seat);
                 if (ui.Dot.style.backgroundColor.value != seatColor) { ui.Dot.style.backgroundColor = seatColor; ui.Fill.style.backgroundColor = seatColor; }
-                if (ui.Name.text != r.Name) ui.Name.text = r.Name;
+                SetName(ui.Name, r.Name);
                 float pct = Mathf.Round(r.Progress * 100f);
                 if (!Mathf.Approximately(ui.Fill.style.width.value.value, pct)) ui.Fill.style.width = Length.Percent(pct);
                 string count = r.Done ? "🏁" : BrickWallHudViewModel.Num(r.Remaining);
@@ -825,6 +825,14 @@ namespace LOP.UI
                 }
             }
             base.Dispose(disposing);
+        }
+
+        //  긴 이름은 USS max-width에서 "..."으로 자른다. 라벨 글자는 잘린 글자라 원문은 userData로 비교한다.
+        private static void SetName(Label label, string full)
+        {
+            if (Equals(label.userData, full)) return;
+            label.userData = full;
+            LOP.UI.KitEllipsis.SetText(label, full);
         }
     }
 }

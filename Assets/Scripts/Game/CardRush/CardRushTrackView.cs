@@ -178,6 +178,9 @@ namespace LOP
         public GameObject Finish => finish;
         public CardRushSullaeFace Sullae => sullae;
 
+        /// <summary>이 뷰가 만든 뿌리(시험용 — 이름으로 찾으면 다른 시험이 남긴 같은 이름을 잡을 수 있다).</summary>
+        internal Transform Root => root != null ? root.transform : null;
+
         public void Start()
         {
             materials = new CardRushStageMaterials();

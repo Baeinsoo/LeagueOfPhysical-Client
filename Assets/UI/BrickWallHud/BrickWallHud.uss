@@ -73,7 +73,7 @@
 .rank-num { width: 14px; color: rgb(207, 198, 239); font-size: 13px; -unity-text-align: middle-center; }
 .rank-num--first { color: rgb(255, 210, 63); }
 .rank-dot { width: 10px; height: 10px; border-radius: 5px; margin-left: 4px; margin-right: 4px; }
-.rank-name { width: 40px; color: rgb(255, 255, 255); font-size: 12px; overflow: hidden; white-space: nowrap; }
+.rank-name { width: 40px; max-width: 40px; color: rgb(255, 255, 255); font-size: 12px; overflow: hidden; white-space: nowrap; }
 .rank-bar { width: 38px; height: 8px; border-radius: 4px; background-color: rgb(42, 35, 64); margin-left: 2px; }
 .rank-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; min-width: 8px; border-radius: 4px; }
 .rank-count { width: 22px; color: rgb(207, 198, 239); font-size: 12px; -unity-text-align: middle-right; }
@@ -171,7 +171,7 @@
 }
 .intro-chip-dot { width: 16px; height: 16px; border-radius: 8px; flex-shrink: 0; }
 .intro-chip-name {
-    flex-grow: 1; color: rgb(255, 255, 255); font-size: 22px; -unity-text-align: middle-center; white-space: nowrap; overflow: hidden;
+    flex-grow: 1; color: rgb(255, 255, 255); font-size: 22px; -unity-text-align: middle-center; white-space: nowrap; overflow: hidden; max-width: 84px;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
     -unity-text-outline-width: 2px; -unity-text-outline-color: rgb(13, 11, 22);
 }

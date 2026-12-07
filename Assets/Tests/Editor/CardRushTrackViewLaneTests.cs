@@ -27,17 +27,19 @@ namespace LOP.Tests
             world.Tick(1, 0.02f);
 
             var view = new CardRushTrackView(world, registry, null, null, null);
-            view.Start();
             try
             {
+                view.Start();
                 view.PostLateTick();
                 Assert.AreEqual(1, view.LaneCount);
-                var lane = GameObject.Find("CardRushTrack").transform.Find("Lane runner-2");
+                var lane = view.Root.Find("Lane runner-2");
+                Assert.IsNotNull(lane, "레인이 깔렸다");
                 Assert.AreEqual(runner.LaneOrigin, lane.position);
 
                 runner.LaneOrigin = rules.LaneOrigin(6);   // 월드가 규칙으로 다시 구한 자리
                 view.PostLateTick();
-                lane = GameObject.Find("CardRushTrack").transform.Find("Lane runner-2");
+                lane = view.Root.Find("Lane runner-2");
+                Assert.IsNotNull(lane, "다시 깔린 레인");
                 Assert.AreEqual(1, view.LaneCount);
                 Assert.Less((lane.position - rules.LaneOrigin(6)).magnitude, 1e-4f, "새 출발점에 다시 깔렸다");
             }

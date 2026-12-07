@@ -27,9 +27,9 @@ namespace LOP.Tests
             world.Tick(1, 0.02f);
 
             var view = new CardRushTrackView(world, registry, null, null, null);
-            view.Start();
             try
             {
+                view.Start();
                 view.PostLateTick();
                 Assert.AreEqual(1, view.LaneCount);
                 var lane = view.Root.Find("Lane runner-2");

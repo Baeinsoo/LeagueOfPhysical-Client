@@ -47,5 +47,27 @@ namespace LOP.Tests
             Assert.IsTrue(KnockbackOffscreenMarkers.TryEdge(new Vector3(0.7f, 0.5f, -5f), 16f / 9f, Margin, out var edge, out _));
             Assert.Less(edge.x, 0.5f);
         }
+
+        [Test]
+        public void 카메라가_선수_몸을_따라갈_때만_화살표를_낸다()
+        {
+            //  피니시 줌은 빈 물체를 따라간다 — 그때 나를 '화면 밖 선수'로 잘못 가리키지 않는다.
+            var me = new GameObject("me").transform;
+            var other = new GameObject("other").transform;
+            var dummy = new GameObject("focus").transform;
+            try
+            {
+                var bodies = new[] { me, other };
+                Assert.IsTrue(KnockbackOffscreenMarkers.FollowsBody(me, bodies));
+                Assert.IsFalse(KnockbackOffscreenMarkers.FollowsBody(dummy, bodies));
+                Assert.IsFalse(KnockbackOffscreenMarkers.FollowsBody(null, bodies));
+            }
+            finally
+            {
+                Object.DestroyImmediate(me.gameObject);
+                Object.DestroyImmediate(other.gameObject);
+                Object.DestroyImmediate(dummy.gameObject);
+            }
+        }
     }
 }

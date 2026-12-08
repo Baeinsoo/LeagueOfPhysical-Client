@@ -35,6 +35,7 @@ namespace LOP
         private readonly KnockbackClientState state;
         private readonly IGameDataStore gameDataStore;
         private readonly List<KnockbackOffscreenMarker> markers = new List<KnockbackOffscreenMarker>();
+        private readonly List<Transform> bodies = new List<Transform>();
 
         public KnockbackOffscreenMarkers(ActorRegistry actors, CameraController cameraController,
                                          KnockbackClientState state, IGameDataStore gameDataStore)
@@ -57,9 +58,19 @@ namespace LOP
                 return;
             }
 
+            bodies.Clear();
+            foreach (var actor in actors.Values)
+            {
+                if (actor.visualGameObject != null) bodies.Add(actor.visualGameObject.transform);
+            }
+            if (!FollowsBody(focus, bodies))
+            {
+                return;   // 피니시 줌 등 빈 물체를 따라가는 중 — 누가 '나'인지 모르니 그리지 않는다
+            }
+
             int myTeam = state.TeamCount >= 2 ? state.MyTeamOf(gameDataStore?.userEntityId, gameDataStore?.formerEntityId) : 0;
             float aspect = camera.pixelHeight > 0 ? camera.pixelWidth / (float)camera.pixelHeight : 16f / 9f;
-            foreach (var actor in actors.All)
+            foreach (var actor in actors.Values)
             {
                 var model = actor.visualGameObject;
                 if (model == null || model.transform == focus || state.IsEliminated(actor.entityId)
@@ -77,6 +88,17 @@ namespace LOP
                 flat.y = 0f;
                 markers.Add(new KnockbackOffscreenMarker(edge, degrees, ally ? Ally : Enemy, flat.magnitude));
             }
+        }
+
+        /// <summary>카메라가 선수 몸 하나를 따라가고 있는가(나 또는 관전 대상). 아니면 화살표를 내지 않는다.</summary>
+        public static bool FollowsBody(Transform focus, IReadOnlyList<Transform> bodies)
+        {
+            if (focus == null) return false;
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                if (bodies[i] == focus) return true;
+            }
+            return false;
         }
 
         /// <summary>

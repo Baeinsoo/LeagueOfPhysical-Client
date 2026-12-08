@@ -79,6 +79,9 @@ namespace LOP.UI
         private VisualElement offscreenLayer;
         private readonly System.Collections.Generic.List<(VisualElement root, VisualElement arrow, Label meters)> offscreenPool
             = new System.Collections.Generic.List<(VisualElement, VisualElement, Label)>();
+        //  같은 값이면 다시 쓰지 않는다(글자 만들기·다시 그리기를 줄인다).
+        private readonly System.Collections.Generic.List<(int meters, Color color)> offscreenShown
+            = new System.Collections.Generic.List<(int, Color)>();
 
         //  화살표는 몸 수만큼만 쓰므로 만든 것을 숨겼다 다시 쓴다.
         private void DrawOffscreen()
@@ -98,6 +101,7 @@ namespace LOP.UI
                 root.Add(meters);
                 offscreenLayer.Add(root);
                 offscreenPool.Add((root, arrow, meters));
+                offscreenShown.Add((-1, Color.clear));
             }
             for (int i = 0; i < offscreenPool.Count; i++)
             {
@@ -113,9 +117,15 @@ namespace LOP.UI
                 root.style.top = Length.Percent((1f - m.Viewport.y) * 100f);
                 //  화면 각은 반시계(위가 +)인데 UI 회전은 시계 방향이 + 라 부호를 뒤집는다.
                 arrow.style.rotate = new Rotate(-m.Degrees);
-                arrow.userData = m.Color;
-                arrow.MarkDirtyRepaint();
-                meters.text = Mathf.RoundToInt(m.Meters) + "m";
+                int whole = Mathf.RoundToInt(m.Meters);
+                var shown = offscreenShown[i];
+                if (shown.color != m.Color)
+                {
+                    arrow.userData = m.Color;
+                    arrow.MarkDirtyRepaint();
+                }
+                if (shown.meters != whole) meters.text = whole + "m";
+                offscreenShown[i] = (whole, m.Color);
             }
         }
 

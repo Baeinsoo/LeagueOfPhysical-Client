@@ -49,8 +49,9 @@ namespace LOP.Tests
         {
             Assert.AreEqual(1f, KnockbackIntroCamera.TargetBlend(3.0));
             Assert.AreEqual(0f, KnockbackIntroCamera.TargetBlend(2.0));
-            Assert.AreEqual(20f * KnockbackIntroCamera.FarFactor, KnockbackIntroCamera.DistanceFor(1f, 20f).Value, 1e-4f);
-            Assert.Greater(KnockbackIntroCamera.FarFactor, 1.9f);
+            Assert.AreEqual(KnockbackIntroCamera.FarDistance, KnockbackIntroCamera.DistanceFor(1f, 16f).Value, 1e-4f);
+            Assert.AreEqual(KnockbackIntroCamera.FarDistance, KnockbackIntroCamera.DistanceFor(1f, 22f).Value, 1e-4f, "평소 줌이 바뀌어도 멀리 본 거리는 같다");
+            Assert.Greater(KnockbackIntroCamera.FarDistance, 43f);
             float b = KnockbackIntroCamera.Step(1f, 0f, 0.1f, false);
             Assert.AreEqual(0.84f, b, 1e-4f, "카운트다운 중엔 초당 1.6 비율");
         }

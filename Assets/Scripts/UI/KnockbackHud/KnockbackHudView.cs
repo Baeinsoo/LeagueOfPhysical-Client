@@ -1,4 +1,5 @@
 using R3;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace LOP.UI
@@ -67,7 +68,73 @@ namespace LOP.UI
                 skillText.style.display = t.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             }).AddTo(Disposables);
 
-            tick = Root.schedule.Execute(_ => viewModel.Tick()).Every(0);
+            offscreenLayer = Root.Q<VisualElement>("offscreen-layer");
+            tick = Root.schedule.Execute(_ =>
+            {
+                viewModel.Tick();
+                DrawOffscreen();
+            }).Every(0);
+        }
+
+        private VisualElement offscreenLayer;
+        private readonly System.Collections.Generic.List<(VisualElement root, VisualElement arrow, Label meters)> offscreenPool
+            = new System.Collections.Generic.List<(VisualElement, VisualElement, Label)>();
+
+        //  화살표는 몸 수만큼만 쓰므로 만든 것을 숨겼다 다시 쓴다.
+        private void DrawOffscreen()
+        {
+            var markers = viewModel.OffscreenMarkers;
+            while (offscreenPool.Count < markers.Count)
+            {
+                var root = new VisualElement { pickingMode = PickingMode.Ignore };
+                root.AddToClassList("offscreen-marker");
+                //  글꼴에 화살표 글자가 없을 수 있어 삼각형을 직접 그린다(오른쪽을 가리키는 모양, 색은 userData).
+                var arrow = new VisualElement { pickingMode = PickingMode.Ignore };
+                arrow.AddToClassList("offscreen-arrow");
+                arrow.generateVisualContent += DrawArrow;
+                var meters = new Label { pickingMode = PickingMode.Ignore };
+                meters.AddToClassList("offscreen-meters");
+                root.Add(arrow);
+                root.Add(meters);
+                offscreenLayer.Add(root);
+                offscreenPool.Add((root, arrow, meters));
+            }
+            for (int i = 0; i < offscreenPool.Count; i++)
+            {
+                var (root, arrow, meters) = offscreenPool[i];
+                if (i >= markers.Count)
+                {
+                    root.style.display = DisplayStyle.None;
+                    continue;
+                }
+                var m = markers[i];
+                root.style.display = DisplayStyle.Flex;
+                root.style.left = Length.Percent(m.Viewport.x * 100f);
+                root.style.top = Length.Percent((1f - m.Viewport.y) * 100f);
+                //  화면 각은 반시계(위가 +)인데 UI 회전은 시계 방향이 + 라 부호를 뒤집는다.
+                arrow.style.rotate = new Rotate(-m.Degrees);
+                arrow.userData = m.Color;
+                arrow.MarkDirtyRepaint();
+                meters.text = Mathf.RoundToInt(m.Meters) + "m";
+            }
+        }
+
+        private static void DrawArrow(MeshGenerationContext context)
+        {
+            var element = context.visualElement;
+            float w = element.contentRect.width, h = element.contentRect.height;
+            var p = context.painter2D;
+            p.fillColor = element.userData is Color c ? c : Color.red;
+            p.strokeColor = new Color(0f, 0f, 0f, 0.85f);
+            p.lineWidth = 3f;
+            p.BeginPath();
+            //  가운데(거리 글자 자리)를 비우고 바깥쪽에 큼직한 삼각형.
+            p.MoveTo(new Vector2(w, h * 0.5f));
+            p.LineTo(new Vector2(w * 0.66f, h * 0.26f));
+            p.LineTo(new Vector2(w * 0.66f, h * 0.74f));
+            p.ClosePath();
+            p.Fill();
+            p.Stroke();
         }
 
         protected override void Dispose(bool disposing)

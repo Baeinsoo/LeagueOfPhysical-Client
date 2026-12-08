@@ -455,7 +455,7 @@ Transform:
   m_GameObject: {fileID: 1625307423}
   serializedVersion: 2
   m_LocalRotation: {x: 0.5, y: 0, z: 0, w: 0.8660254}
-  m_LocalPosition: {x: 0, y: 19, z: -11}
+  m_LocalPosition: {x: 0, y: 13.856406, z: -8}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -513,6 +513,7 @@ MonoBehaviour:
   maxPitch: 80
   minDistance: 2
   maxDistance: 25
+  fixedFollowDistance: 16
 --- !u!4 &1835644558
 Transform:
   m_ObjectHideFlags: 0

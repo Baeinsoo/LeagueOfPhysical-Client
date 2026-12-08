@@ -11,8 +11,8 @@ namespace LOP
     /// </summary>
     public sealed class KnockbackIntroCamera : ITickable, IDisposable
     {
-        /// <summary>시안 멀리(36, 24)와 평소(19, 11) 거리의 비.</summary>
-        public static readonly float FarFactor = Mathf.Sqrt(36f * 36f + 24f * 24f) / Mathf.Sqrt(19f * 19f + 11f * 11f);
+        /// <summary>출발 전 멀리 본 거리(시안 높이 36·뒤 24). 평소 거리와 따로 둔다 — 평소 줌을 당겨도 출발 전 전경은 그대로.</summary>
+        public static readonly float FarDistance = Mathf.Sqrt(36f * 36f + 24f * 24f);
         public const double FarUntilSeconds = 2.4;
         public const float CountdownRate = 1.6f;
         public const float PlayRate = 5f;
@@ -44,7 +44,8 @@ namespace LOP
             => Mathf.Lerp(blend, target, Mathf.Min(1f, dt * (started ? PlayRate : CountdownRate)));
 
         /// <summary>섞임 정도별 카메라 거리. 0이면 null(카메라를 놓아 준다).</summary>
-        public static float? DistanceFor(float blend, float normal) => blend <= Done ? (float?)null : normal * Mathf.Lerp(1f, FarFactor, blend);
+        public static float? DistanceFor(float blend, float normal)
+            => blend <= Done ? (float?)null : Mathf.Lerp(normal, Mathf.Max(normal, FarDistance), blend);
 
         public void Tick()
         {

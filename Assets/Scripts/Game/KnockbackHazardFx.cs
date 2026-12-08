@@ -83,9 +83,11 @@ namespace LOP
         {
             float dt = Time.deltaTime;
             //  화면에 그린 시각(한 틱 뒤)의 정수 틱 — tickUpdater.tick은 아직 오지 않은 틱이다.
-            double interval = runner.tickUpdater.interval;
+            var ticker = runner.tickUpdater;
+            if (ticker == null) return;   // 방에 붙기 전 — 틱이 아직 없다
+            double interval = ticker.interval;
             if (interval <= 0d) return;
-            long tick = (long)System.Math.Floor((runner.tickUpdater.elapsedTime - interval) / interval);
+            long tick = (long)System.Math.Floor((ticker.elapsedTime - interval) / interval);
             var floor = world.Floor;
             if (floor == null || !floor.HazardEdge) return;
             string me = player.entityId;

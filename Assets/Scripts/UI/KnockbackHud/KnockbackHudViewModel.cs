@@ -106,8 +106,9 @@ namespace LOP.UI
                                      KnockbackClientState state, IGameDataStore gameDataStore,
                                      GameFramework.World.EntityRegistry entityRegistry,
                                      KnockbackKoBroadcaster koBroadcaster, KnockbackTheme theme, KnockbackScreenGlow glow,
-                                     KnockbackFxSource fxSource)
+                                     KnockbackFxSource fxSource, KnockbackOffscreenMarkers offscreen)
         {
+            this.offscreen = offscreen;
             this.fxSource = fxSource;
             fxSource.Fx += OnFx;
             state.Changed += OnStateChanged;
@@ -271,8 +272,14 @@ namespace LOP.UI
                 : TeamAliveText(state.AliveCountOfTeam(team), state.AliveCountOfOtherTeams(team));
         }
 
+        private readonly KnockbackOffscreenMarkers offscreen;
+
+        /// <summary>화면 밖 선수 화살표(매 프레임 Tick에서 새로 잰다).</summary>
+        public System.Collections.Generic.IReadOnlyList<KnockbackOffscreenMarker> OffscreenMarkers => offscreen.Current;
+
         public void Tick()
         {
+            offscreen.Refresh();
             hurtGlow.Value = glow.Hurt(Time.unscaledTime);
             if (rosterText.Value.Length == 0) OnStateChanged();
             if (spectateAt >= 0f && Time.unscaledTime >= spectateAt)

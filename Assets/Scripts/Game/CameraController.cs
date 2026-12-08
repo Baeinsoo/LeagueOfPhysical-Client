@@ -40,6 +40,9 @@ namespace LOP
         // 나와도 겨눈 선 위에 그대로 있으므로, 자기 몸에 시야가 가리지 않으면서 조준은 정직하다.
         [SerializeField] private float minDistance = 2f;
         [SerializeField] private float maxDistance = 20f;
+        // 0보다 크면 대상을 잡을 때 이 거리로 선다. 0이면 씬에 놓인 카메라와 대상 사이 거리를 쓴다 —
+        // 그러면 대상이 어디서 태어났는지에 따라 줌이 달라진다(넉백은 출발 자리가 원 둘레라 판마다 달랐다).
+        [SerializeField] private float fixedFollowDistance = 0f;
 
         public Camera MainCamera => mainCamera;
         public Transform Target { get; private set; }
@@ -106,6 +109,10 @@ namespace LOP
         private float pitchVelocity;
         private float zoomVelocity;
 
+        /// <summary>대상을 잡을 때 설 거리: 고정 거리가 있으면 그것, 없으면 지금 떨어진 거리. 둘 다 한계 안으로.</summary>
+        public static float FollowDistance(float fixedDistance, float currentOffset, float min, float max)
+            => Mathf.Clamp(fixedDistance > 0f ? fixedDistance : currentOffset, min, max);
+
         public void SetTarget(Transform target)
         {
             Target = target;
@@ -113,7 +120,7 @@ namespace LOP
             if (target != null)
             {
                 Vector3 offset = mainCamera.transform.position - Pivot(target);
-                distance = Mathf.Clamp(offset.magnitude, minDistance, maxDistance);
+                distance = FollowDistance(fixedFollowDistance, offset.magnitude, minDistance, maxDistance);
                 yaw = alignYawToTarget ? target.eulerAngles.y : mainCamera.transform.eulerAngles.y;
 
                 // eulerAngles는 0~360으로 돌려준다 — 위를 보는 각(-10도)이 350으로 읽힌다.

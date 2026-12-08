@@ -83,6 +83,7 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackHudCoordinator>();
             builder.Register<KnockbackPadViewModel>(Lifetime.Transient);
             builder.Register<KnockbackPadView>(Lifetime.Transient);
+            builder.Register<KnockbackOffscreenMarkers>(Lifetime.Singleton);
             builder.Register<KnockbackHudViewModel>(Lifetime.Transient);
             builder.Register<KnockbackHudView>(Lifetime.Transient);
             builder.Register<IRaceStartLook, KnockbackRaceStartLook>(Lifetime.Singleton);

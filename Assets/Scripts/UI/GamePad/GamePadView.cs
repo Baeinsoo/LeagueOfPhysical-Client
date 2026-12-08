@@ -56,6 +56,8 @@ namespace LOP.UI
             _joystickArea.RegisterCallback<PointerDownEvent>(OnJoystickPointerDown);
             _joystickArea.RegisterCallback<PointerMoveEvent>(OnJoystickPointerMove);
             _joystickArea.RegisterCallback<PointerUpEvent>(OnJoystickPointerUp);
+            //  운영체제 제스처·팝업으로 터치가 끊기면 Up이 안 온다 — 그때도 놓은 것으로 친다(안 그러면 계속 걷고 조이스틱이 죽는다).
+            _joystickArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetJoystick());
 
             Root.Q<Button>("attack-button").clicked += _viewModel.Attack;
             Root.Q<Button>("jump-button").clicked += _viewModel.Jump;
@@ -118,6 +120,15 @@ namespace LOP.UI
             }
 
             _joystickArea.ReleasePointer(evt.pointerId);
+            ResetJoystick();
+        }
+
+        private void ResetJoystick()
+        {
+            if (_joystickPointerId == -1)
+            {
+                return;
+            }
             _joystickPointerId = -1;
             _viewModel.ClearMove();
 
@@ -127,18 +138,15 @@ namespace LOP.UI
 
         private void UpdateJoystick(Vector2 localPosition)
         {
-            Vector2 delta = localPosition - _joystickCenter;
-            if (delta.magnitude > MaxRadius)
-            {
-                delta = delta.normalized * MaxRadius;
-            }
-
-            PlaceHandle(delta);
+            //  중심이 손가락을 따라온다 — 고정이면 원 밖으로 민 만큼 되돌아와야 반대로 꺾여 "한 번 더 가는" 유격이 생긴다.
+            Vector2 push = FloatingStick.Follow(ref _joystickCenter, localPosition, MaxRadius);
+            _joystickBg.style.left = _joystickCenter.x - BackgroundOuter / 2f;
+            _joystickBg.style.top = _joystickCenter.y - BackgroundOuter / 2f;
+            PlaceHandle(push * MaxRadius);
 
             // 중심에서 얼마나 벗어났나를 0~1로 넘긴다 — 살짝 밀면 걷고 끝까지 밀면 뛴다.
             // (예전엔 normalized라 1mm를 밀어도 최고 속도였다.)
             // UI Toolkit Y는 아래로 증가 → 위로 드래그 = 전진이 되도록 Y 반전.
-            Vector2 push = delta / MaxRadius;
             _viewModel.SetMove(new Vector2(push.x, -push.y));
         }
 

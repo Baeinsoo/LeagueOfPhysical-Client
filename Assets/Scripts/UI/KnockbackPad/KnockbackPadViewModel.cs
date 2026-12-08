@@ -186,7 +186,7 @@ namespace LOP.UI
         /// <summary>화면 기준으로 끈 방향(위 = 화면 위쪽, y는 이미 뒤집음)으로 쏜다.</summary>
         public void FireTowardScreenDirection(Vector2 drag)
         {
-            float? yaw = AimYaw(drag, cameraController.MainCamera.transform.eulerAngles.y);
+            float? yaw = ScreenAimYaw(drag);
             if (yaw.HasValue && !IsStunned)
             {
                 Fire(yaw.Value);
@@ -217,6 +217,72 @@ namespace LOP.UI
             }
             Vector3 world = Quaternion.Euler(0f, cameraYawDegrees, 0f) * new Vector3(drag.x, 0f, drag.y);
             return new Vector2(world.x, world.z);
+        }
+
+        /// <summary>떼기 직전 이만큼의 움직임은 버린다 — 손을 떼며 닿은 면이 줄어 좌표가 몇 px 미끄러진다.</summary>
+        public const float ReleaseSettleSeconds = 0.06f;
+
+        /// <summary>그 사이 이보다 크게 움직였으면(끌기 반경 대비) 미끄러짐이 아니라 다시 겨눈 것으로 본다 — 약 13px.</summary>
+        public const float ReleaseSlipMax = 0.15f;
+
+        /// <summary>
+        /// 놓을 때 쓸 끌기. 떼기 <see cref="ReleaseSettleSeconds"/> 전까지의 마지막 끌기(조준선에 보이던 방향)를 쓴다.
+        /// 그 전 기록이 없거나(끌자마자 튕김), 그때 아직 조준이 아니었거나, 그 뒤로 크게 옮겼으면 지금 끌기를 그대로 쓴다.
+        /// </summary>
+        public static Vector2 SettledDrag(IReadOnlyList<(float time, Vector2 drag)> samples, float releaseTime, Vector2 current)
+        {
+            for (int i = samples.Count - 1; i >= 0; i--)
+            {
+                if (samples[i].time <= releaseTime - ReleaseSettleSeconds)
+                {
+                    var settled = samples[i].drag;
+                    //  그때 아직 조준이 아니었거나(가운데 근처), 마지막에 크게 옮겼으면(다시 겨눔) 지금 끌기를 쓴다.
+                    bool wasAiming = settled.magnitude >= DragThreshold;
+                    bool onlySlipped = (current - settled).magnitude <= ReleaseSlipMax;
+                    return wasAiming && onlySlipped ? settled : current;
+                }
+            }
+            return current;
+        }
+
+        /// <summary>
+        /// 화면 끌기 → 바닥 방향(길이 1). 화면에서 내 발밑부터 끈 방향으로 그은 선을 바닥에 비춰 얻는다 —
+        /// 비스듬한 카메라라도 대각선이 "화면에 보이는 각도 그대로" 나간다. 카메라가 없으면 좌우 회전만 본 옛 식.
+        /// </summary>
+        public static Vector2 ProjectedAimDirection(Camera camera, Vector3 me, Vector2 drag)
+        {
+            if (drag.sqrMagnitude <= 1e-8f)
+            {
+                return Vector2.zero;
+            }
+            if (camera != null)
+            {
+                Vector3 from = camera.WorldToScreenPoint(me);
+                if (from.z > 0f)
+                {
+                    // 화면 위에서 짧게(화면 높이의 5%) 뻗은 점 — 원근이 있어도 바닥의 직선은 화면에서도 직선이라 길이는 상관없다.
+                    Vector3 to = from + (Vector3)(drag.normalized * (camera.pixelHeight * 0.05f));
+                    var ray = camera.ScreenPointToRay(to);
+                    if (new Plane(Vector3.up, me).Raycast(ray, out float distance))
+                    {
+                        Vector3 hit = ray.GetPoint(distance);
+                        var dir = new Vector2(hit.x - me.x, hit.z - me.z);
+                        if (dir.sqrMagnitude > 1e-8f) return dir.normalized;
+                    }
+                }
+            }
+            return AimDirection(drag, camera != null ? camera.transform.eulerAngles.y : 0f).normalized;
+        }
+
+        // 발사와 조준선이 같은 방향을 쓰도록 이 함수 하나만 거친다.
+        private float? ScreenAimYaw(Vector2 drag)
+        {
+            var camera = cameraController.MainCamera;
+            //  바닥 높이는 0(넉백 원판). 내 자리를 모르면 좌우 회전만 본 옛 식.
+            var dir = TryGetMyPosition(out var xz)
+                ? ProjectedAimDirection(camera, new Vector3(xz.x, 0f, xz.y), drag)
+                : AimDirection(drag, camera != null ? camera.transform.eulerAngles.y : 0f);
+            return dir.sqrMagnitude > 1e-6f ? YawOf(dir) : (float?)null;
         }
 
         /// <summary>끈 방향의 yaw. 방향이 없으면 null.</summary>
@@ -295,7 +361,7 @@ namespace LOP.UI
             }
             previousOutcome = outcome;
             bool hasTarget = TryFindAutoTarget(out var me, out var target);
-            float? yaw = AimYaw(drag, camera.transform.eulerAngles.y);
+            float? yaw = ScreenAimYaw(drag);
             var kind = AimIndicatorState(heldSeconds, maxDrag01, drag.magnitude, hasTarget);
             // 방향이 없으면(끌기 0) 조준선을 그릴 수 없다.
             if (kind == AimKind.Aim && !yaw.HasValue)
@@ -411,7 +477,7 @@ namespace LOP.UI
             => string.IsNullOrEmpty(playerContext.entityId) ? null : entityRegistry.Get(playerContext.entityId)?.Get<KnockbackGun>();
 
         /// <summary>yaw 0 = +z, 90 = +x (도).</summary>
-        internal static float YawOf(Vector2 dir) => Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+        public static float YawOf(Vector2 dir) => Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
 
         /// <summary>사거리 안에서 가장 가까운 적 쪽의 yaw. 없으면 null. 같은 자리의 적은 방향이 없어 거른다.</summary>
         public static float? AutoAimYaw(Vector2 me, IReadOnlyList<Vector2> enemies, float maxRange)

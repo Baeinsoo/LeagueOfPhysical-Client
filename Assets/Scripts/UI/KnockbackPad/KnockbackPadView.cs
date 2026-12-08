@@ -32,6 +32,10 @@ namespace LOP.UI
         private Vector2 _fireDrag;      // 마지막 끌기 벡터(화면 기준 위 = +y, 버튼 반경 대비 −1~1)
         private float _fireMaxDrag01;
         private float _fireDownTime;
+        private const float FireHandleMaxOffset = 70f;
+        //  최근 끌기 기록 — 놓을 때 떼는 순간의 미끄러짐을 버리려고(KnockbackPadViewModel.SettledDrag).
+        private readonly System.Collections.Generic.List<(float time, Vector2 drag)> _fireSamples
+            = new System.Collections.Generic.List<(float, Vector2)>();
         private int _stickPointer = -1;
         private Vector2 _stickOrigin;
         private IVisualElementScheduledItem _tick;
@@ -221,6 +225,7 @@ namespace LOP.UI
             _fireDrag = Vector2.zero;
             _fireMaxDrag01 = 0f;
             _fireDownTime = Time.unscaledTime;
+            _fireSamples.Clear();
             ((VisualElement)evt.currentTarget).CapturePointer(evt.pointerId);
             evt.StopPropagation();
         }
@@ -236,7 +241,13 @@ namespace LOP.UI
             // UI의 y는 아래가 양수라 뒤집어야 "위로 끌면 화면 위쪽"이 된다.
             _fireDrag = new Vector2(clamped.x, -clamped.y) / FireDragRadius;
             _fireMaxDrag01 = Mathf.Max(_fireMaxDrag01, _fireDrag.magnitude);
-            _fireHandle.style.translate = new Translate(clamped.x * 0.5f, clamped.y * 0.5f);
+            //  손잡이는 손가락과 1:1 — 절반만 움직이면 눈으로 맞춘 조준과 실제 입력이 어긋난다.
+            //  단, 고리 밖으로 빠져나가지 않게 고리 반경(70px)에서 멈춘다.
+            Vector2 handle = Vector2.ClampMagnitude(clamped, FireHandleMaxOffset);
+            _fireHandle.style.translate = new Translate(handle.x, handle.y);
+            float now = Time.unscaledTime;
+            _fireSamples.Add((now, _fireDrag));
+            while (_fireSamples.Count > 2 && _fireSamples[1].time < now - 0.3f) _fireSamples.RemoveAt(0);
         }
 
         private void OnFireUp(PointerUpEvent evt)
@@ -247,7 +258,8 @@ namespace LOP.UI
             }
             // 놓는 순간의 값을 먼저 챙긴다 — 캡처를 풀면 CaptureOut이 ResetFire로 값을 지운다.
             var outcome = KnockbackPadViewModel.OutcomeOnRelease(Time.unscaledTime - _fireDownTime, _fireMaxDrag01, _fireDrag.magnitude);
-            Vector2 drag = _fireDrag;
+            //  쏠지 말지(취소)는 지금 손가락 자리로, 방향은 떼기 직전 멈춰 있던 끌기로.
+            Vector2 drag = KnockbackPadViewModel.SettledDrag(_fireSamples, Time.unscaledTime, _fireDrag);
             ((VisualElement)evt.currentTarget).ReleasePointer(evt.pointerId);
 
             // 끌다가 가운데로 돌아와 놓으면 취소(Cancel)라 아무것도 안 쏜다.
@@ -266,6 +278,7 @@ namespace LOP.UI
         {
             _firePointer = -1;
             _fireDrag = Vector2.zero;
+            _fireSamples.Clear();
             _fireMaxDrag01 = 0f;
             _viewModel.UpdateAim(false, 0f, 0f, Vector2.zero);
             if (_fireHandle != null)

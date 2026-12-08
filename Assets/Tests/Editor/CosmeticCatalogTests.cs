@@ -12,9 +12,9 @@ namespace LOP.Tests
             new CosmeticCatalog(TestEconomyTables.Cosmetics, TestEconomyTables.CosmeticSlots, TestEconomyTables.Currencies);
 
         [Test]
-        public void 꾸밈_슬롯은_7개다()
+        public void 꾸밈_슬롯은_8개다()
         {
-            Assert.AreEqual(7, TestEconomyTables.CosmeticSlots.DataList.Count);
+            Assert.AreEqual(8, TestEconomyTables.CosmeticSlots.DataList.Count);   // 8번째 = 날개 탈것(wing_mount)
         }
 
         [Test]

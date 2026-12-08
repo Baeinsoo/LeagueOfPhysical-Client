@@ -59,6 +59,10 @@ namespace LOP
         // 전혀 안 생긴다.
         private Material[] originalMaterials;
 
+        //  originalMaterials 등 배열의 칸 → 렌더러: 렌더러 i의 칸은 slotStart[i]부터 다음 렌더러의 시작(마지막은 slotEnd) 전까지.
+        private int[] slotStart;
+        private int slotEnd;
+
         // 상태 전용 복제본. 그 상태가 실제로 처음 필요할 때만 만들고 그 뒤로는 재사용한다 —
         // 새는 레이스에서 여러 번 부딪히므로 매번 새로 만들면 계속 새는(leak) 셈이 된다.
         private Material[] stunMaterials;
@@ -144,11 +148,17 @@ namespace LOP
             //  다르므로(StunAppearanceIgnore) 걸러낸다. 안 걸러내면 기절색·칠이 장식에도 묻고, 장식이 먼저
             //  사라지면(Destroy) Cleanup이 죽은 렌더러에 쓰려다 죽는다.
             renderers = FilterIgnored(visual.GetComponentsInChildren<Renderer>(true));
-            originalMaterials = new Material[renderers.Length];
+            //  렌더러 하나에 재질이 여럿일 수 있다(치비 몸 = 몸·얼굴 피부·얼굴 그림). 칸마다 하나씩 펼쳐 둔다 —
+            //  첫 칸(sharedMaterial)만 다루면 나머지 칸은 기절해도 원래 색 그대로다.
+            slotStart = new int[renderers.Length];
+            var flat = new List<Material>();
             for (int i = 0; i < renderers.Length; i++)
             {
-                originalMaterials[i] = renderers[i].sharedMaterial;
+                slotStart[i] = flat.Count;
+                flat.AddRange(renderers[i].sharedMaterials);
             }
+            slotEnd = flat.Count;
+            originalMaterials = flat.ToArray();
 
             //  새 모델은 원본 머티리얼을 달고 온다. 칠이 있으면 여기서 바로 입힌다 — 상태는 방금 None으로 돌렸으므로
             //  보간기가 SetState(None)을 불러도 "같은 상태"라 아무것도 안 한다.
@@ -255,8 +265,8 @@ namespace LOP
             }
             if (tintedMaterials == null)
             {
-                tintedMaterials = new Material[renderers.Length];
-                for (int i = 0; i < renderers.Length; i++)
+                tintedMaterials = new Material[originalMaterials.Length];
+                for (int i = 0; i < originalMaterials.Length; i++)
                 {
                     Material original = originalMaterials[i];
                     tintedMaterials[i] = original != null && baseTintTarget(original)
@@ -269,10 +279,10 @@ namespace LOP
 
         private Material[] Tinted(Color color)
         {
-            var tinted = new Material[renderers.Length];
-            for (int i = 0; i < renderers.Length; i++)
+            var tinted = new Material[originalMaterials.Length];
+            for (int i = 0; i < originalMaterials.Length; i++)
             {
-                tinted[i] = new Material(originalMaterials[i]) { color = color };
+                tinted[i] = originalMaterials[i] != null ? new Material(originalMaterials[i]) { color = color } : null;
             }
             return tinted;
         }
@@ -291,7 +301,11 @@ namespace LOP
                 // sharedMaterial "쓰기"는 그 렌더러가 참조할 에셋을 바꿀 뿐 복제를 유발하지 않는다
                 // (복제는 오직 .material을 "읽을" 때만 일어난다) — 원래대로 되돌릴 때도 복사본이
                 // 아니라 진짜 원본 레퍼런스로 되돌아간다.
-                renderers[i].sharedMaterial = materials[i];
+                int start = slotStart[i];
+                int end = i + 1 < renderers.Length ? slotStart[i + 1] : slotEnd;
+                var slots = new Material[end - start];
+                System.Array.Copy(materials, start, slots, 0, slots.Length);
+                renderers[i].sharedMaterials = slots;
             }
         }
 

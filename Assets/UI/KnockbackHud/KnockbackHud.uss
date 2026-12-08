@@ -132,3 +132,17 @@
     -unity-text-outline-width: 1px;
     -unity-text-outline-color: rgba(0, 0, 0, 0.7);
 }
+
+/* 화면 밖 선수 화살표 — 가장자리에 놓고 가리키는 쪽으로 돌린다. 좌표는 코드가 % 로 준다. */
+.offscreen-layer { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.offscreen-marker {
+    position: absolute; width: 96px; height: 96px; margin-left: -48px; margin-top: -48px;
+    align-items: center; justify-content: center;
+}
+.offscreen-arrow {
+    position: absolute; left: 0; top: 0; width: 96px; height: 96px;
+}
+.offscreen-meters {
+    font-size: 22px; -unity-font-style: bold; color: rgb(255, 255, 255);
+    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.85);
+}

@@ -176,10 +176,10 @@ namespace LOP.UI
             {
                 return;
             }
-            Vector2 delta = (Vector2)evt.localPosition - _stickOrigin;
-            Vector2 clamped = Vector2.ClampMagnitude(delta, StickRadius);
-            CenterInParent(_joystickHandle, _joystickBg, clamped);
-            _viewModel.Move(new Vector2(clamped.x / StickRadius, -clamped.y / StickRadius));
+            Vector2 stick = FloatingStick.Follow(ref _stickOrigin, evt.localPosition, StickRadius);
+            Place(_joystickBg, _stickOrigin);
+            CenterInParent(_joystickHandle, _joystickBg, stick * StickRadius);
+            _viewModel.Move(new Vector2(stick.x, -stick.y));
         }
 
         private void OnStickUp(PointerUpEvent evt)

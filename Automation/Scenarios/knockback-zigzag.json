@@ -1,0 +1,121 @@
+{
+  "name": "knockback-zigzag",
+  "description": "넉백 판에서 좌우로 빠르게 방향을 바꿔 내 캐릭터 예측 보정(ReconSpike)을 모은다 — 폰 '반박자 늦게 반대로 한 번 더 감' 재현용",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 180
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 9,
+      "queue": "casual"
+    },
+    {
+      "op": "log",
+      "message": "강제 키 창 — 지금 클라 eval로 LOP.Debug.ForceGameModeId=11·ForceMapId=(15|25)를 켠다(판 뒤 끈다)"
+    },
+    {
+      "op": "wait",
+      "seconds": 8
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "ui_wait",
+      "name": "super-button",
+      "timeout_s": 120
+    },
+    {
+      "op": "log",
+      "message": "판 화면이 떴다(맵 불러오기 끝) — 카운트다운 3초 + GO를 기다린다"
+    },
+    {
+      "op": "wait",
+      "seconds": 5
+    },
+    {
+      "op": "screenshot",
+      "as": "go"
+    },
+    {
+      "op": "input_tap",
+      "key": "D",
+      "hold_ms": 450
+    },
+    {
+      "op": "input_tap",
+      "key": "A",
+      "hold_ms": 450
+    },
+    {
+      "op": "input_tap",
+      "key": "D",
+      "hold_ms": 450
+    },
+    {
+      "op": "input_tap",
+      "key": "A",
+      "hold_ms": 450
+    },
+    {
+      "op": "input_tap",
+      "key": "D",
+      "hold_ms": 450
+    },
+    {
+      "op": "input_tap",
+      "key": "A",
+      "hold_ms": 450
+    },
+    {
+      "op": "input_tap",
+      "key": "D",
+      "hold_ms": 450
+    },
+    {
+      "op": "input_tap",
+      "key": "A",
+      "hold_ms": 450
+    },
+    {
+      "op": "input_tap",
+      "key": "D",
+      "hold_ms": 450
+    },
+    {
+      "op": "input_tap",
+      "key": "A",
+      "hold_ms": 450
+    },
+    {
+      "op": "screenshot",
+      "as": "after-zigzag"
+    },
+    {
+      "op": "log",
+      "message": "지그재그 끝"
+    }
+  ]
+}

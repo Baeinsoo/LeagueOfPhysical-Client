@@ -16,8 +16,9 @@
     border-radius: 32px; background-color: rgba(255, 255, 255, 0.45);
 }
 
+/* 엄지가 쉬는 자리 — 모서리에 붙이면 폰에서 손이 멀다(12-08 폰 판). */
 .fire-button {
-    position: absolute; right: 48px; bottom: 56px; width: 140px; height: 140px;
+    position: absolute; right: 140px; bottom: 120px; width: 140px; height: 140px;
     border-radius: 70px; background-color: rgba(255, 90, 70, 0.35);
     border-width: 4px; border-color: rgba(255, 255, 255, 0.55);
     align-items: center; justify-content: center;
@@ -28,7 +29,7 @@
 
 /* 탄 수 막대 — 버튼 위에 칸마다 하나. 차는 중인 칸은 아래부터 채운다. */
 .ammo-bar {
-    position: absolute; right: 48px; bottom: 212px; width: 140px; height: 16px;
+    position: absolute; right: 140px; bottom: 276px; width: 140px; height: 16px;
     flex-direction: row; justify-content: space-between;
 }
 .ammo-cell {
@@ -41,7 +42,7 @@
 
 /* 필살기 버튼 — 발사 버튼 왼쪽. 채움은 아래에서 위로. */
 .super-button {
-    position: absolute; right: 214px; bottom: 56px; width: 104px; height: 104px;
+    position: absolute; right: 306px; bottom: 138px; width: 104px; height: 104px;
     border-radius: 52px; background-color: rgba(0, 0, 0, 0.4);
     border-width: 4px; border-color: rgba(255, 255, 255, 0.55);
     overflow: hidden; justify-content: flex-end; align-items: center;

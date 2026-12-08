@@ -2,6 +2,7 @@
     <ui:VisualElement name="hud-root" class="hud-root" picking-mode="Ignore">
         <ui:VisualElement name="vig" class="edge-glow" picking-mode="Ignore" />
         <ui:VisualElement name="heat" class="edge-glow edge-heat" picking-mode="Ignore" />
+        <ui:VisualElement name="offscreen-layer" class="offscreen-layer" picking-mode="Ignore" />
         <ui:VisualElement name="top-panel" class="top-panel" picking-mode="Ignore">
             <ui:Label name="alive-text" class="info-text" picking-mode="Ignore" />
             <ui:Label name="zone-text" class="info-text" picking-mode="Ignore" />

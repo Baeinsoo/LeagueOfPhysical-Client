@@ -50,7 +50,8 @@ namespace LOP
             to = position.Value;
             focus.transform.position = from;
             startDistance = camera.DistanceOverride ?? camera.Distance;
-            camera.SetTarget(focus.transform);   // 지금 카메라 자리에서 이어받는다 — 튀지 않는다
+            camera.SetTarget(focus.transform);   // 지금 카메라 자리에서 이어받는다
+            camera.DistanceOverride = startDistance;   // SetTarget이 고정 거리로 되돌려도 첫 프레임에 튀지 않게
             elapsed = 0f;
             Active = true;
         }

@@ -10,15 +10,15 @@ namespace LOP.Tests
         [Test]
         public void 떼는_순간_미끄러진_좌표는_버리고_직전에_멈춰_있던_방향으로_쏜다()
         {
-            //  3시로 겨눠 0.1초 멈췄다가, 떼는 순간 손가락 면이 줄며 아래로 몇 px 밀렸다.
+            //  3시로 겨눠 0.1초 멈췄다가, 떼는 순간 손가락 면이 줄며 아래로 7px쯤 밀렸다(옛 식이면 약 5° 틀어진다).
             var samples = new List<(float, Vector2)>
             {
                 (0.00f, new Vector2(0.5f, 0f)),
                 (0.10f, new Vector2(1f, 0f)),
                 (0.20f, new Vector2(1f, 0f)),
-                (0.28f, new Vector2(0.95f, -0.2f)),
+                (0.28f, new Vector2(0.97f, -0.08f)),
             };
-            var drag = KnockbackPadViewModel.SettledDrag(samples, 0.29f, new Vector2(0.95f, -0.2f));
+            var drag = KnockbackPadViewModel.SettledDrag(samples, 0.29f, new Vector2(0.97f, -0.08f));
             Assert.AreEqual(90f, KnockbackPadViewModel.YawOf(drag), 0.01f);
         }
 
@@ -30,6 +30,24 @@ namespace LOP.Tests
             var current = new Vector2(0.4f, 0.9f);
             Assert.AreEqual(current, KnockbackPadViewModel.SettledDrag(samples, 1.04f, current));
             Assert.AreEqual(current, KnockbackPadViewModel.SettledDrag(new List<(float, Vector2)>(), 1.04f, current));
+        }
+
+        [Test]
+        public void 직전_끌기가_가운데_근처면_지금_끌기로_쏜다()
+        {
+            //  가운데에서 빠르게 튕겨 낸 손가락 — 0.06초 전엔 아직 조준 문턱(0.3) 안이었다.
+            var samples = new List<(float, Vector2)> { (0.00f, new Vector2(0.05f, 0.02f)), (0.05f, new Vector2(-0.8f, 0.1f)) };
+            var current = new Vector2(-0.8f, 0.1f);
+            Assert.AreEqual(current, KnockbackPadViewModel.SettledDrag(samples, 0.07f, current));
+        }
+
+        [Test]
+        public void 마지막에_크게_다시_겨눈_것은_미끄러짐이_아니다()
+        {
+            //  3시에 두었다가 마지막 0.05초에 12시로 크게 옮겼다 — 일부러 다시 겨눈 것.
+            var samples = new List<(float, Vector2)> { (0.00f, new Vector2(1f, 0f)), (0.25f, new Vector2(0f, 1f)) };
+            var current = new Vector2(0f, 1f);
+            Assert.AreEqual(current, KnockbackPadViewModel.SettledDrag(samples, 0.29f, current));
         }
 
         [Test]

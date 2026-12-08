@@ -222,9 +222,12 @@ namespace LOP.UI
         /// <summary>떼기 직전 이만큼의 움직임은 버린다 — 손을 떼며 닿은 면이 줄어 좌표가 몇 px 미끄러진다.</summary>
         public const float ReleaseSettleSeconds = 0.06f;
 
+        /// <summary>그 사이 이보다 크게 움직였으면(끌기 반경 대비) 미끄러짐이 아니라 다시 겨눈 것으로 본다 — 약 13px.</summary>
+        public const float ReleaseSlipMax = 0.15f;
+
         /// <summary>
         /// 놓을 때 쓸 끌기. 떼기 <see cref="ReleaseSettleSeconds"/> 전까지의 마지막 끌기(조준선에 보이던 방향)를 쓴다.
-        /// 그 전 기록이 없거나(끌자마자 튕김) 방향이 없으면 지금 끌기를 그대로 쓴다.
+        /// 그 전 기록이 없거나(끌자마자 튕김), 그때 아직 조준이 아니었거나, 그 뒤로 크게 옮겼으면 지금 끌기를 그대로 쓴다.
         /// </summary>
         public static Vector2 SettledDrag(IReadOnlyList<(float time, Vector2 drag)> samples, float releaseTime, Vector2 current)
         {
@@ -232,7 +235,11 @@ namespace LOP.UI
             {
                 if (samples[i].time <= releaseTime - ReleaseSettleSeconds)
                 {
-                    return samples[i].drag.sqrMagnitude > 1e-6f ? samples[i].drag : current;
+                    var settled = samples[i].drag;
+                    //  그때 아직 조준이 아니었거나(가운데 근처), 마지막에 크게 옮겼으면(다시 겨눔) 지금 끌기를 쓴다.
+                    bool wasAiming = settled.magnitude >= DragThreshold;
+                    bool onlySlipped = (current - settled).magnitude <= ReleaseSlipMax;
+                    return wasAiming && onlySlipped ? settled : current;
                 }
             }
             return current;

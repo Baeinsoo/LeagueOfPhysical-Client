@@ -32,6 +32,7 @@ namespace LOP.UI
         private Vector2 _fireDrag;      // 마지막 끌기 벡터(화면 기준 위 = +y, 버튼 반경 대비 −1~1)
         private float _fireMaxDrag01;
         private float _fireDownTime;
+        private const float FireHandleMaxOffset = 70f;
         //  최근 끌기 기록 — 놓을 때 떼는 순간의 미끄러짐을 버리려고(KnockbackPadViewModel.SettledDrag).
         private readonly System.Collections.Generic.List<(float time, Vector2 drag)> _fireSamples
             = new System.Collections.Generic.List<(float, Vector2)>();
@@ -241,7 +242,9 @@ namespace LOP.UI
             _fireDrag = new Vector2(clamped.x, -clamped.y) / FireDragRadius;
             _fireMaxDrag01 = Mathf.Max(_fireMaxDrag01, _fireDrag.magnitude);
             //  손잡이는 손가락과 1:1 — 절반만 움직이면 눈으로 맞춘 조준과 실제 입력이 어긋난다.
-            _fireHandle.style.translate = new Translate(clamped.x, clamped.y);
+            //  단, 고리 밖으로 빠져나가지 않게 고리 반경(70px)에서 멈춘다.
+            Vector2 handle = Vector2.ClampMagnitude(clamped, FireHandleMaxOffset);
+            _fireHandle.style.translate = new Translate(handle.x, handle.y);
             float now = Time.unscaledTime;
             _fireSamples.Add((now, _fireDrag));
             while (_fireSamples.Count > 2 && _fireSamples[1].time < now - 0.3f) _fireSamples.RemoveAt(0);

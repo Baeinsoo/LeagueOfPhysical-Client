@@ -15,11 +15,14 @@ namespace LOP
     /// </summary>
     public class FlappyWingMountView : ILateTickable, System.IDisposable
     {
-        //  기수 자리(시안 D에서 잡은 시작값 — 폰에서 맞춘다). 엉덩이를 새 안장보다 조금 아래로 묻어 다리가 몸통에 가리게 한다.
-        public const float RiderScale = 0.8f;
-        public const float HipHeight = 0.34f;     // 치비 발에서 엉덩이까지(원래 크기 기준)
-        public const float HipDrop = 0.15f;       // 안장 자리에서 엉덩이를 더 내리는 만큼
-        public const float LeanDegrees = 35f;     // 엎드림(앞으로 숙임)
+        //  기수 자리(시안 D — 머리만 공 위로 조금 나온다). 치비는 키 1.5 m에 머리가 절반이라 그대로는 새보다 크다 —
+        //  절반으로 줄이고, 엉덩이를 안장 아래로 묻어 다리·몸통이 새 몸통에 가리게 한다.
+        public const float RiderScale = 0.5f;
+        public const float HipHeight = 0.40f;     // 치비 발에서 엉덩이까지(원래 크기 기준, 실측)
+        public const float HipDrop = 0.08f;       // 안장 자리에서 엉덩이를 더 내리는 만큼
+        public const float LeanDegrees = 22f;     // 엎드림(앞으로 숙임)
+        private static readonly Quaternion BirdFacing = Quaternion.Euler(0f, -90f, 0f);   // 새 +x(앞) → 틀의 +z
+        private static readonly Quaternion RaceFrame = Quaternion.Euler(0f, 90f, 0f);     // 틀의 +z → 진행 방향 +x
         private const float TiltSharpness = 18f;
         private const float LeanSharpness = 8f;
         private const float SpeedSharpness = 25f;
@@ -204,17 +207,19 @@ namespace LOP
             seat.Tilt = Mathf.Lerp(seat.Tilt, targetTilt, 1f - Mathf.Exp(-TiltSharpness * dt));
             seat.Lean = Mathf.Lerp(seat.Lean, targetLean, 1f - Mathf.Exp(-LeanSharpness * dt));
 
-            // 공 중심을 축으로 새와 기수를 함께 돌린다(+z 회전 = 부리가 위로).
+            // 아래 계산은 "치비가 보는 쪽(뿌리 +z)이 앞"인 틀에서 한다. 레이스 중엔 뿌리가 돌지 않으므로(+z = 화면 안쪽)
+            // 틀째 y로 90° 돌려 진행 방향(+x)을 보게 한다. 시상식처럼 다른 코드가 뿌리를 돌려 두면 치비가 보는 쪽을 따른다.
+            var frame = Mathf.Abs(Mathf.DeltaAngle(seat.Visual.transform.eulerAngles.y, 0f)) < 1f ? RaceFrame : Quaternion.identity;
             var pivot = new Vector3(0f, config.BodyRadius, 0f);
-            var tilt = Quaternion.Euler(0f, 0f, seat.Tilt);
+            var tilt = frame * Quaternion.Euler(-seat.Tilt, 0f, 0f);   // −x 회전 = 부리가 위로
             seat.Bird.localPosition = pivot;
-            seat.Bird.localRotation = tilt;
+            seat.Bird.localRotation = tilt * BirdFacing;
 
-            // 엉덩이를 축으로 앞(+x)으로 숙인다. 치비는 +z를 보므로 y로 90° 돌려 앞을 보게 한다.
-            var hip = pivot + tilt * (seat.SaddleLocal + new Vector3(0f, -HipDrop, 0f));
-            var body = tilt * Quaternion.Euler(0f, 0f, -seat.Lean);
+            // 엉덩이를 축으로 앞(+z)으로 숙인다.
+            var hip = pivot + tilt * BirdFacing * (seat.SaddleLocal + new Vector3(0f, -HipDrop, 0f));
+            var body = tilt * Quaternion.Euler(seat.Lean, 0f, 0f);
             seat.Model.localPosition = hip + body * new Vector3(0f, -HipHeight * RiderScale, 0f);
-            seat.Model.localRotation = body * Quaternion.Euler(0f, 90f, 0f) * seat.RestRotation;
+            seat.Model.localRotation = body * seat.RestRotation;
 
             // 날개 — 오를 때 빠르게, 평소 느리게 퍼덕인다.
             seat.WingPhase += dt * (seat.SmoothVy > 1f ? 24f : 9f);

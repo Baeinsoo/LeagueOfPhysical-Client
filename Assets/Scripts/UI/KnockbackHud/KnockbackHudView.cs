@@ -53,20 +53,9 @@ namespace LOP.UI
             viewModel.MyDamageText.Subscribe(t => dangerFill.parent.style.display = t.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex).AddTo(Disposables);
             viewModel.RosterText.Subscribe(t => rosterText.text = t).AddTo(Disposables);
 
-            var statsPanel = Root.Q<VisualElement>("stats-panel");
-            statsPanel.style.display = viewModel.StatsVisible ? DisplayStyle.Flex : DisplayStyle.None;
-            var speedText = Root.Q<Label>("speed-text");
-            var rangeText = Root.Q<Label>("range-text");
-            var ammoText = Root.Q<Label>("ammo-text");
-            var skillText = Root.Q<Label>("skill-text");
-            viewModel.SpeedPips.Subscribe(t => speedText.text = "속도 " + t).AddTo(Disposables);
-            viewModel.RangePips.Subscribe(t => rangeText.text = "사거리 " + t).AddTo(Disposables);
-            viewModel.AmmoPips.Subscribe(t => ammoText.text = "탄 +1 " + t).AddTo(Disposables);
-            viewModel.SkillText.Subscribe(t =>
-            {
-                skillText.text = t.Length == 0 ? "" : "스킬 " + t;
-                skillText.style.display = t.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
-            }).AddTo(Disposables);
+            var itemSlots = Root.Q<VisualElement>("item-slots");
+            itemSlots.style.display = viewModel.StatsVisible ? DisplayStyle.Flex : DisplayStyle.None;
+            viewModel.ItemSlots.Subscribe(slots => DrawSlots(itemSlots, slots)).AddTo(Disposables);
 
             offscreenLayer = Root.Q<VisualElement>("offscreen-layer");
             tick = Root.schedule.Execute(_ =>
@@ -162,6 +151,35 @@ namespace LOP.UI
                 }
             }
             base.Dispose(disposing);
+        }
+
+        /// <summary>가진 아이템을 오른쪽 위에 아이콘 칸으로 — 단계가 있는 것은 아래에 점.</summary>
+        private static void DrawSlots(VisualElement container, System.Collections.Generic.IReadOnlyList<KnockbackItemSlot> slots)
+        {
+            container.Clear();
+            for (int i = 0; i < slots.Count; i++)
+            {
+                var slot = slots[i];
+                var box = new VisualElement { pickingMode = PickingMode.Ignore };
+                box.AddToClassList("item-slot");
+                var icon = new KnockbackItemIcon { Kind = slot.Kind };
+                icon.AddToClassList("item-slot-icon");
+                box.Add(icon);
+                if (slot.Max > 1)
+                {
+                    var pips = new VisualElement { pickingMode = PickingMode.Ignore };
+                    pips.AddToClassList("item-slot-pips");
+                    for (int k = 0; k < slot.Max; k++)
+                    {
+                        var pip = new VisualElement { pickingMode = PickingMode.Ignore };
+                        pip.AddToClassList("item-slot-pip");
+                        if (k < slot.Level) pip.style.backgroundColor = KnockbackItemDisplay.ColorOf(slot.Kind);
+                        pips.Add(pip);
+                    }
+                    box.Add(pips);
+                }
+                container.Add(box);
+            }
         }
     }
 }

@@ -73,10 +73,9 @@ namespace LOP.UI
             rosterText.Value = RosterTextFor(state.SnapshotKoPlayers(), state.TeamCount, team);
         }
 
-        private readonly ReactiveProperty<string> speedPips = new ReactiveProperty<string>("");
-        private readonly ReactiveProperty<string> rangePips = new ReactiveProperty<string>("");
-        private readonly ReactiveProperty<string> ammoPips = new ReactiveProperty<string>("");
-        private readonly ReactiveProperty<string> skillText = new ReactiveProperty<string>("");
+        private readonly ReactiveProperty<IReadOnlyList<KnockbackItemSlot>> itemSlots
+            = new ReactiveProperty<IReadOnlyList<KnockbackItemSlot>>(Array.Empty<KnockbackItemSlot>());
+        private readonly List<KnockbackItemSlot> slotScratch = new List<KnockbackItemSlot>();
 
         /// <summary>아이템 맵에서만 스탯 점·스킬 이름을 보인다.</summary>
         public bool StatsVisible => config.ItemsEnabled;
@@ -90,17 +89,33 @@ namespace LOP.UI
         /// <summary>위험 칸 위에 있는 동안 테마 둘레 불투명도.</summary>
         public ReadOnlyReactiveProperty<float> HeatGlow => heatGlow;
         public KnockbackThemeKind ThemeKind => theme.Kind;
-        public ReadOnlyReactiveProperty<string> SpeedPips => speedPips;
-        public ReadOnlyReactiveProperty<string> RangePips => rangePips;
-        public ReadOnlyReactiveProperty<string> AmmoPips => ammoPips;
-        public ReadOnlyReactiveProperty<string> SkillText => skillText;
+        /// <summary>내가 가진 아이템 칸(오른쪽 위). 바뀔 때만 새 목록이 나간다.</summary>
+        public ReadOnlyReactiveProperty<IReadOnlyList<KnockbackItemSlot>> ItemSlots => itemSlots;
 
         /// <summary>스탯 점 세 줄과 스킬 이름. 몸이 없으면 모두 빈 칸·빈 글자.</summary>
-        public static (string Speed, string Range, string Ammo, string Skill) StatsOf(KnockbackLoadout loadout, KnockbackGun gun)
-            => (KnockbackItemDisplay.Pips(loadout?.SpeedLevel ?? 0, KnockbackLoadout.MaxSpeedLevel),
-                KnockbackItemDisplay.Pips(loadout?.RangeLevel ?? 0, KnockbackLoadout.MaxRangeLevel),
-                KnockbackItemDisplay.Pips(loadout?.AmmoBonus ?? 0, KnockbackLoadout.MaxAmmoBonus),
-                KnockbackItemDisplay.SkillName(loadout != null && loadout.OneUp, gun != null && gun.HasBomb));
+        /// <summary>가진 아이템 칸 — 속도·사거리·탄·되살아남·폭탄 순, 없는 것은 뺀다.</summary>
+        public static List<KnockbackItemSlot> SlotsOf(KnockbackLoadout loadout, bool hasBomb)
+        {
+            var slots = new List<KnockbackItemSlot>();
+            FillSlots(loadout, hasBomb, slots);
+            return slots;
+        }
+
+        private static void FillSlots(KnockbackLoadout loadout, bool hasBomb, List<KnockbackItemSlot> into)
+        {
+            into.Clear();
+            if (loadout != null)
+            {
+                if (loadout.SpeedLevel > 0)
+                    into.Add(new KnockbackItemSlot(KnockbackItemKind.Speed, loadout.SpeedLevel, KnockbackLoadout.MaxSpeedLevel));
+                if (loadout.RangeLevel > 0)
+                    into.Add(new KnockbackItemSlot(KnockbackItemKind.Range, loadout.RangeLevel, KnockbackLoadout.MaxRangeLevel));
+                if (loadout.AmmoBonus > 0)
+                    into.Add(new KnockbackItemSlot(KnockbackItemKind.Ammo, loadout.AmmoBonus, KnockbackLoadout.MaxAmmoBonus));
+                if (loadout.OneUp) into.Add(new KnockbackItemSlot(KnockbackItemKind.OneUp, 1, 1));
+            }
+            if (hasBomb) into.Add(new KnockbackItemSlot(KnockbackItemKind.Bomb, 1, 1));
+        }
 
         public KnockbackHudViewModel(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackConfig config,
                                      KnockbackClientState state, IGameDataStore gameDataStore,
@@ -315,11 +330,8 @@ namespace LOP.UI
 
             string myId = gameDataStore?.userEntityId;
             var myEntity = string.IsNullOrEmpty(myId) ? null : entityRegistry?.Get(myId);
-            var stats = StatsOf(myEntity?.Get<KnockbackLoadout>(), myEntity?.Get<KnockbackGun>());
-            speedPips.Value = stats.Speed;
-            rangePips.Value = stats.Range;
-            ammoPips.Value = stats.Ammo;
-            skillText.Value = stats.Skill;
+            FillSlots(myEntity?.Get<KnockbackLoadout>(), myEntity?.Get<KnockbackGun>()?.HasBomb ?? false, slotScratch);
+            if (!SameSlots(itemSlots.Value, slotScratch)) itemSlots.Value = slotScratch.ToArray();
 
             var body = myEntity?.Get<KnockbackBody>();
             if (body == null)
@@ -347,10 +359,36 @@ namespace LOP.UI
             zoneText.Dispose();
             myDamageText.Dispose();
             myDamageColor.Dispose();
-            speedPips.Dispose();
-            rangePips.Dispose();
-            ammoPips.Dispose();
-            skillText.Dispose();
+            itemSlots.Dispose();
         }
+
+        private static bool SameSlots(IReadOnlyList<KnockbackItemSlot> a, List<KnockbackItemSlot> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (!a[i].Equals(b[i])) return false;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>오른쪽 위 아이템 칸 하나: 종류와 단계(가득 = Max).</summary>
+    public readonly struct KnockbackItemSlot : IEquatable<KnockbackItemSlot>
+    {
+        public readonly KnockbackItemKind Kind;
+        public readonly int Level;
+        public readonly int Max;
+
+        public KnockbackItemSlot(KnockbackItemKind kind, int level, int max)
+        {
+            Kind = kind;
+            Level = level;
+            Max = max;
+        }
+
+        public bool Equals(KnockbackItemSlot other) => Kind == other.Kind && Level == other.Level && Max == other.Max;
+        public override bool Equals(object obj) => obj is KnockbackItemSlot o && Equals(o);
+        public override int GetHashCode() => ((int)Kind * 31 + Level) * 31 + Max;
     }
 }

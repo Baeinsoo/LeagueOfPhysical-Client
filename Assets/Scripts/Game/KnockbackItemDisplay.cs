@@ -80,8 +80,5 @@ namespace LOP
             level = Mathf.Clamp(level, 0, max);
             return new string('●', level) + new string('○', max - level);
         }
-
-        /// <summary>들고 있는 스킬 이름. 없으면 빈 글자.</summary>
-        public static string SkillName(bool oneUp, bool hasBomb) => oneUp ? "되살아남" : hasBomb ? "폭탄" : "";
     }
 }

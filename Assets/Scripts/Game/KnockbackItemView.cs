@@ -6,25 +6,32 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 바닥에 떨어진 아이템 그림. 서버 상태의 아이템 목록만으로 그린다 — 종류 색의 공과 고리가 떠다니며 돌고,
+    /// 바닥에 떨어진 아이템 그림. 서버 상태의 아이템 목록만으로 그린다 — 종류를 알아볼 모양(<see cref="KnockbackItemModels"/>)이
+    /// 떠다니며 돌고 발밑에 종류 색 고리가 깔리며,
     /// 머리 위에 기능 이름이 뜬다. 사라지기 3초 전부터 깜박인다. 주운 아이템은 목록에서 빠져 바로 사라진다.
     /// </summary>
     public class KnockbackItemView : IStartable, System.IDisposable
     {
         private const string PanelSettingsResource = "UI/WorldSpaceNameplatePanelSettings";
         private const string UxmlResource = "UI/KnockbackDamageLabel";
-        private const float BallDiameter = 0.6f;
+        private const float ModelScale = 1.5f;
+        // 위에서 비스듬히 보는 카메라 쪽으로 눕힌다 — 세운 납작한 모양(조준경·화살표)이 옆으로 납작해 보이지 않게.
+        private const float TiltTowardCamera = 40f;
+        private const float SwayDegrees = 30f;
+        private const float GroundRingRadius = 0.55f;
+        private const float SparkBlinkSpeed = 14f;
         private const float HoverHeight = 0.9f;
         private const float HoverAmplitude = 0.12f;
         private const float HoverSpeed = 2.5f;
-        private const float SpinDegreesPerSecond = 70f;
-        private const float LabelHeight = 1.7f;
+        private const float SwaySpeed = 1.6f;
+        private const float LabelHeight = 2.3f;
         private const float LabelScreenFactor = 0.05f;
 
         private sealed class Entry
         {
             public GameObject root;
-            public Material material;
+            public Transform model;
+            public Transform spark;
             public GameObject label;
             public Label text;
             public KnockbackItemKind kind;
@@ -33,6 +40,7 @@ namespace LOP
         private readonly GameFramework.Runner.IRunner runner;
         private readonly KnockbackClientState state;
 
+        private readonly KnockbackShapes shapes = new KnockbackShapes();
         private readonly Dictionary<int, Entry> entries = new Dictionary<int, Entry>();
         private readonly HashSet<int> seen = new HashSet<int>();
         private readonly List<int> scratch = new List<int>();
@@ -91,9 +99,15 @@ namespace LOP
                 if (!on) continue;
 
                 float hover = HoverHeight + HoverAmplitude * Mathf.Sin(Time.unscaledTime * HoverSpeed + item.Id);
-                entry.root.transform.SetPositionAndRotation(
-                    new Vector3(item.Position.x, hover, item.Position.y),
-                    Quaternion.Euler(0f, Time.unscaledTime * SpinDegreesPerSecond, 0f));
+                entry.root.transform.position = new Vector3(item.Position.x, 0f, item.Position.y);
+                entry.model.localPosition = new Vector3(0f, hover, 0f);
+                //  한 바퀴 돌면 납작한 모양이 반은 옆면만 보인다 — 앞을 보며 좌우로만 흔든다.
+                float sway = SwayDegrees * Mathf.Sin(Time.unscaledTime * SwaySpeed + item.Id);
+                entry.model.localRotation = Quaternion.Euler(TiltTowardCamera, 0f, 0f) * Quaternion.Euler(0f, sway, 0f);
+                if (entry.spark != null)
+                {
+                    entry.spark.localScale = Vector3.one * (0.12f + 0.06f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * SparkBlinkSpeed)));
+                }
 
                 if (entry.label != null && camera != null)
                 {
@@ -116,34 +130,19 @@ namespace LOP
             var color = KnockbackItemDisplay.ColorOf(item.Kind);
             var go = new GameObject($"Item_{item.Id}");
             go.transform.SetParent(root.transform, false);
-            var material = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = color };
+            var model = KnockbackItemModels.Build(item.Kind, shapes, go.transform);
+            model.transform.localScale = Vector3.one * ModelScale;
+            // 발밑 종류 색 고리 — 멀리서도 아이템 자리와 종류 색이 보이게.
+            KnockbackShapes.Piece(shapes.FlatRing(0.75f), go.transform, new Vector3(0f, 0.03f, 0f),
+                                  Vector3.one * GroundRingRadius, shapes.Unlit(color), null, "GroundRing");
 
-            var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Object.Destroy(ball.GetComponent<Collider>());
-            ball.name = "Ball";
-            ball.transform.SetParent(go.transform, false);
-            ball.transform.localScale = Vector3.one * BallDiameter;
-            Style(ball, material);
-
-            // 공 둘레를 감싸는 납작한 고리(속이 찬 얇은 원판)로 멀리서도 아이템임을 알린다.
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Object.Destroy(ring.GetComponent<Collider>());
-            ring.name = "Ring";
-            ring.transform.SetParent(go.transform, false);
-            ring.transform.localScale = new Vector3(BallDiameter * 1.7f, 0.02f, BallDiameter * 1.7f);
-            Style(ring, material);
-
-            var entry = new Entry { root = go, material = material, kind = item.Kind };
+            var entry = new Entry
+            {
+                root = go, model = model.transform, kind = item.Kind,
+                spark = model.transform.Find(KnockbackItemModels.SparkName),
+            };
             CreateLabel(entry, KnockbackItemDisplay.NameOf(item.Kind), color);
             return entry;
-        }
-
-        private static void Style(GameObject go, Material material)
-        {
-            var r = go.GetComponent<MeshRenderer>();
-            r.sharedMaterial = material;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
         }
 
         private void CreateLabel(Entry entry, string text, Color color)
@@ -178,7 +177,6 @@ namespace LOP
             if (!entries.TryGetValue(id, out var entry)) return;
             if (entry.root != null) Object.Destroy(entry.root);
             if (entry.label != null) Object.Destroy(entry.label);
-            if (entry.material != null) Object.Destroy(entry.material);
             entries.Remove(id);
         }
 
@@ -189,6 +187,7 @@ namespace LOP
             scratch.AddRange(entries.Keys);
             for (int i = 0; i < scratch.Count; i++) Remove(scratch[i]);
             if (root != null) Object.Destroy(root);
+            shapes.Dispose();
         }
     }
 }

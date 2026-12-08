@@ -83,28 +83,28 @@ class Mesh:
 
 
 def body():
-    b = Mesh('Body')
-    b.blob('Body', (0, 0, 0), (0.46, 0.41, 0.40))
-    b.blob('Belly', (0.15, -0.10, 0), (0.30, 0.27, 0.37))
+    """재질마다 물체 하나 — 기절 깜빡임(StunAppearance)이 렌더러마다 재질 하나만 갈아 끼우기 때문이다."""
+    parts = {n: Mesh(n) for n in ('Body', 'Belly', 'SaddlePad', 'Beak', 'Eye', 'Pupil', 'Cheek', 'Plume')}
+    parts['Body'].blob('Body', (0, 0, 0), (0.46, 0.41, 0.40))
+    parts['Belly'].blob('Belly', (0.15, -0.10, 0), (0.30, 0.27, 0.37))
     # 안장 — 등에 납작하게 얹힌 가죽 깔개(치비가 엎드리는 자리)
-    b.blob('Saddle', (-0.10, 0.36, 0), (0.22, 0.07, 0.24))
+    parts['SaddlePad'].blob('Saddle', (-0.10, 0.36, 0), (0.22, 0.07, 0.24))
     # 부리 — 위아래 두 쪽
-    b.cone('Beak', (0.40, 0.02, 0), (0.60, 0.01, 0), 0.085)
-    b.cone('Beak', (0.40, -0.05, 0), (0.55, -0.05, 0), 0.06)
+    parts['Beak'].cone('Beak', (0.40, 0.02, 0), (0.60, 0.01, 0), 0.085)
+    parts['Beak'].cone('Beak', (0.40, -0.05, 0), (0.55, -0.05, 0), 0.06)
     # 눈·볼 (양쪽)
     for z in (0.27, -0.27):
         s = 1 if z > 0 else -1
-        b.blob('Eye', (0.27, 0.13, z), (0.085, 0.095, 0.06))
-        b.blob('Pupil', (0.30, 0.13, z + s * 0.045), (0.045, 0.055, 0.025))
-        b.blob('Cheek', (0.25, -0.02, z + s * 0.05), (0.06, 0.035, 0.03))
-    # 머리 깃 — 앞쪽에 작게(기수 머리보다 낮게)
-    b.cone('Wing', (0.18, 0.36, 0), (0.30, 0.50, 0), 0.05)
-    b.cone('Wing', (0.12, 0.37, 0), (0.18, 0.52, 0), 0.04)
-    # 꼬리 — 뒤로 세 갈래
+        parts['Eye'].blob('Eye', (0.27, 0.13, z), (0.085, 0.095, 0.06))
+        parts['Pupil'].blob('Pupil', (0.30, 0.13, z + s * 0.045), (0.045, 0.055, 0.025))
+        parts['Cheek'].blob('Cheek', (0.25, -0.02, z + s * 0.05), (0.06, 0.035, 0.03))
+    # 머리 깃 — 앞쪽에 작게(기수 머리보다 낮게), 꼬리 — 뒤로 세 갈래. 날개 색.
+    parts['Plume'].cone('Wing', (0.18, 0.36, 0), (0.30, 0.50, 0), 0.05)
+    parts['Plume'].cone('Wing', (0.12, 0.37, 0), (0.18, 0.52, 0), 0.04)
     for y, ang in ((0.08, 0.35), (0.0, 0.0), (-0.07, -0.3)):
         tip = (-0.66, y + math.sin(ang) * 0.12, 0)
-        b.cone('Wing', (-0.36, y * 0.5, 0), tip, 0.07)
-    return b.build()
+        parts['Plume'].cone('Wing', (-0.36, y * 0.5, 0), tip, 0.07)
+    return [m.build() for m in parts.values()]
 
 
 def wing(name, z):
@@ -151,7 +151,7 @@ def render_side(path):
 def main():
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    objs = [body(), wing('WingL', 0.40), wing('WingR', -0.40)]
+    objs = body() + [wing('WingL', 0.40), wing('WingR', -0.40)]
     export_fbx(objs, os.path.join(OUT, 'WingBird.fbx'))
     render_side(os.path.join(OUT, 'WingBird.png'))
     for o in objs:

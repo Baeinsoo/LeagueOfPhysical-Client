@@ -56,6 +56,8 @@ namespace LOP.UI
             _joystickArea.RegisterCallback<PointerDownEvent>(OnJoystickPointerDown);
             _joystickArea.RegisterCallback<PointerMoveEvent>(OnJoystickPointerMove);
             _joystickArea.RegisterCallback<PointerUpEvent>(OnJoystickPointerUp);
+            //  운영체제 제스처·팝업으로 터치가 끊기면 Up이 안 온다 — 그때도 놓은 것으로 친다(안 그러면 계속 걷고 조이스틱이 죽는다).
+            _joystickArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetJoystick());
 
             Root.Q<Button>("attack-button").clicked += _viewModel.Attack;
             Root.Q<Button>("jump-button").clicked += _viewModel.Jump;
@@ -118,6 +120,15 @@ namespace LOP.UI
             }
 
             _joystickArea.ReleasePointer(evt.pointerId);
+            ResetJoystick();
+        }
+
+        private void ResetJoystick()
+        {
+            if (_joystickPointerId == -1)
+            {
+                return;
+            }
             _joystickPointerId = -1;
             _viewModel.ClearMove();
 

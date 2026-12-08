@@ -99,5 +99,33 @@ namespace LOP.Tests
             Assert.AreSame(mount, mountRenderer.sharedMaterial);
             Assert.AreSame(body, bodyRenderer.sharedMaterial);
         }
+
+        //  치비 몸 렌더러는 재질이 여럿이다(몸·얼굴 피부·얼굴 그림). 기절색은 칸 전부에, 풀리면 칸 전부 원본으로.
+        [Test]
+        public void 재질이_여럿인_렌더러는_칸_전부가_기절색이_되고_풀리면_원본으로()
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var a = new Material(shader) { name = "A", color = Color.red };
+            var b = new Material(shader) { name = "B", color = Color.green };
+            var c = new Material(shader) { name = "C", color = Color.blue };
+            try
+            {
+                var go = new GameObject("Multi");
+                go.transform.SetParent(visual.transform, false);
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterials = new[] { a, b, c };
+
+                appearance.SetState(StunVisual.Stunned);
+                foreach (var m in r.sharedMaterials) AreClose(StunColor, m.color);
+                Assert.AreEqual(3, r.sharedMaterials.Length);
+
+                appearance.SetState(StunVisual.None);
+                CollectionAssert.AreEqual(new[] { a, b, c }, r.sharedMaterials);
+            }
+            finally
+            {
+                Object.DestroyImmediate(a); Object.DestroyImmediate(b); Object.DestroyImmediate(c);
+            }
+        }
     }
 }

@@ -126,6 +126,7 @@ namespace LOP
             //  같은 값을 읽어야 숫자와 그림이 어긋나지 않는다.
             builder.RegisterEntryPoint<FlappyChaserView>().AsSelf();
             // 몸은 치비, 새는 꾸미기 칸 wing_mount의 그림 탈것(spec 2026-12-08-flappy-wing-mount).
+            builder.Register<IWingMountAssets, AddressablesWingMountAssets>(Lifetime.Singleton);
             builder.RegisterEntryPoint<FlappyWingMountView>().AsSelf();
 
             //  안개·하늘은 씬이 아니라 여기가 소유한다 — 맵이 additive라 씬의 RenderSettings는 무시된다.

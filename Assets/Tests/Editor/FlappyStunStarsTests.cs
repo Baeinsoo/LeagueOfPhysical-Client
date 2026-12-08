@@ -41,6 +41,15 @@ namespace LOP.Tests
             looks.Birds.Add(new FlappyBirdLook("a", false, stunned, visual.transform));
         }
 
+        //  새에 탄 기수의 머리 꼭대기(공 꼭대기 + HeadTopAboveBall) 둘레를 돈다 — 얼굴을 가로지르지 않게.
+        [Test]
+        public void 별은_기수_머리_꼭대기_높이를_돈다()
+        {
+            float orbitCenterAboveBallCenter = FlappyStunStars.Lift * R;
+            float headTopAboveBallCenter = R + FlappyWingMountView.HeadTopAboveBall;
+            Assert.AreEqual(headTopAboveBallCenter, orbitCenterAboveBallCenter, 0.1f);
+        }
+
         [Test]
         public void 기절한_새_머리_위에_별_셋()
         {
@@ -52,7 +61,7 @@ namespace LOP.Tests
             for (int i = 0; i < FlappyStunStars.StarCount; i++)
             {
                 Vector3 p = stars.StarOf("a", i).position;
-                Assert.That(p.y, Is.InRange(centerY + 1.25f * R - 0.35f * R - 1e-4f, centerY + 1.25f * R + 0.35f * R + 1e-4f), $"별 {i} 높이");
+                Assert.That(p.y, Is.InRange(centerY + FlappyStunStars.Lift * R - 0.35f * R - 1e-4f, centerY + FlappyStunStars.Lift * R + 0.35f * R + 1e-4f), $"별 {i} 높이");
                 Assert.That(Mathf.Abs(p.x - 10f), Is.LessThanOrEqualTo(1.3f * R + 1e-4f), $"별 {i} 가로");
             }
         }

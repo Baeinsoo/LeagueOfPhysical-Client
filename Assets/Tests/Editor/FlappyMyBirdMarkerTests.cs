@@ -146,5 +146,14 @@ namespace LOP.Tests
                 empty.Dispose();
             }
         }
+
+        //  화살표는 기절 별(기수 머리 둘레)보다 위 — 출렁여 가장 내려와도 별과 겹치지 않는다.
+        [Test]
+        public void 화살표는_기절_별보다_위에_있다()
+        {
+            float starTop = FlappyStunStars.Lift * R + FlappyStunStars.OrbitY * R;
+            float arrowLowest = R + FlappyMyBirdMarker.ArrowGap - FlappyMyBirdMarker.BobAmplitude;
+            Assert.Greater(arrowLowest, starTop);
+        }
     }
 }

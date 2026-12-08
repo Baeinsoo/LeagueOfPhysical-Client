@@ -20,8 +20,10 @@ namespace LOP
         public const float HipHeight = 0.40f;     // 치비 발에서 엉덩이까지(원래 크기 기준, 실측)
         public const float HipDrop = 0.08f;       // 안장 자리에서 엉덩이를 더 내리는 만큼
         public const float LeanDegrees = 22f;     // 엎드림(앞으로 숙임)
+        /// <summary>엎드린 기수의 머리 꼭대기가 판정 공 꼭대기보다 높은 만큼(판에서 잰 값, 약). 기절 별·내 표시가 이 위를 피한다.</summary>
+        public const float HeadTopAboveBall = 0.30f;
         private static readonly Quaternion BirdFacing = Quaternion.Euler(0f, -90f, 0f);   // 새 +x(앞) → 틀의 +z
-        private static readonly Quaternion RaceFrame = Quaternion.Euler(0f, 90f, 0f);     // 틀의 +z → 진행 방향 +x
+        private static readonly Quaternion RaceFrame = Quaternion.Euler(0f, 90f, 0f);     // 틀의 +z → 월드 진행 방향 +x
         /// <summary>고른 새를 못 불러올 때 대신 태우는 새(이미 배포된 옛 플래피 새).</summary>
         private static readonly Vector3 DefaultSaddle = new Vector3(-0.12f, 0.40f, 0f);   // 안장 자리가 없는 새·새 없음
         public const string FallbackAddress = "Assets/Art/Characters/FlappyBird/Bird.prefab";
@@ -221,9 +223,9 @@ namespace LOP
             seat.Tilt = Mathf.Lerp(seat.Tilt, targetTilt, 1f - Mathf.Exp(-TiltSharpness * dt));
             seat.Lean = Mathf.Lerp(seat.Lean, targetLean, 1f - Mathf.Exp(-LeanSharpness * dt));
 
-            // 아래 계산은 "치비가 보는 쪽(뿌리 +z)이 앞"인 틀에서 한다. 레이스 중엔 뿌리가 돌지 않으므로(+z = 화면 안쪽)
-            // 틀째 y로 90° 돌려 진행 방향(+x)을 보게 한다. 시상식처럼 다른 코드가 뿌리를 돌려 두면 치비가 보는 쪽을 따른다.
-            var frame = Mathf.Abs(Mathf.DeltaAngle(seat.Visual.transform.eulerAngles.y, 0f)) < 1f ? RaceFrame : Quaternion.identity;
+            // 아래 계산은 "치비가 보는 쪽(+z)이 앞"인 틀에서 한다. 그 틀을 월드에서 진행 방향(+x)으로 돌리고, 뿌리의 회전을
+            // 되돌려 뿌리 기준 값으로 쓴다 — 뿌리가 어느 쪽을 보든 새와 기수는 늘 진행 방향을 본다.
+            var frame = Quaternion.Inverse(seat.Visual.transform.rotation) * RaceFrame;
             var pivot = new Vector3(0f, config.BodyRadius, 0f);
             var tilt = frame * Quaternion.Euler(-seat.Tilt, 0f, 0f);   // −x 회전 = 부리가 위로
             if (seat.Bird != null)
@@ -253,14 +255,8 @@ namespace LOP
                 {
                     continue;
                 }
-                if (UnityEngine.Application.isPlaying)   // LOP 네임스페이스의 Application과 이름이 겹친다
-                {
-                    Object.Destroy(pair.Value.Bird.gameObject);
-                }
-                else
-                {
-                    Object.DestroyImmediate(pair.Value.Bird.gameObject);
-                }
+                //  바로 지운다 — 다음 줄에서 에셋을 놓으면 미뤄진 Destroy 사이 한 프레임 동안 메시·재질이 빠진다.
+                Object.DestroyImmediate(pair.Value.Bird.gameObject);
             }
             seats.Clear();
             assets.ReleaseAll();

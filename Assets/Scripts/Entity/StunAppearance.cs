@@ -173,6 +173,24 @@ namespace LOP
             return kept.ToArray();
         }
 
+        /// <summary>
+        /// 그림이 붙은 뒤 자식 렌더러가 늘었을 때(날개 탈것 새처럼 늦게 붙는 것) 부른다. 옛 렌더러를 원본으로 돌려 둔 뒤
+        /// 다시 모으고, 지금 상태(기절·깜빡임)를 새 목록 전체에 다시 칠한다.
+        /// </summary>
+        public void InvalidateRenderers()
+        {
+            StunVisual keep = state;
+            if (renderers != null && originalMaterials != null && shown != originalMaterials)
+            {
+                Show(originalMaterials);
+            }
+            capturedVisual = null;
+            if (TryResolveRenderers() && keep != StunVisual.None)
+            {
+                SetState(keep);
+            }
+        }
+
         /// <summary>지금 그릴 상태. 같은 값을 매 틱 다시 넣어도 된다.</summary>
         public void SetState(StunVisual next)
         {

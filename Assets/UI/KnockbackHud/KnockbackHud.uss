@@ -67,24 +67,40 @@
     -unity-text-outline-color: rgba(0, 0, 0, 0.8);
 }
 
-/* 아이템 스탯 점과 들고 있는 스킬 — 왼쪽 아래. 아이템 없는 맵에선 코드가 통째로 숨긴다. */
-.stats-panel {
+/* 내가 가진 아이템 — 오른쪽 위 아이콘 칸(내 화면에만). 아이템 없는 맵에선 코드가 통째로 숨긴다. */
+.item-slots {
     position: absolute;
-    left: 20px;
-    bottom: 20px;
-    padding: 6px 12px;
-    background-color: rgba(0, 0, 0, 0.45);
-    border-radius: 6px;
+    right: 20px;
+    top: 20px;
+    flex-direction: row;
 }
 
-.stat-text {
-    font-size: 22px;
-    color: rgb(255, 255, 255);
+.item-slot {
+    width: 64px;
+    height: 76px;
+    margin-left: 8px;
+    padding-top: 6px;
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0.5);
+    border-radius: 10px;
 }
 
-.stat-skill {
-    color: rgb(255, 214, 90);
-    -unity-font-style: bold;
+.item-slot-icon {
+    width: 46px;
+    height: 46px;
+}
+
+.item-slot-pips {
+    flex-direction: row;
+    margin-top: 6px;
+}
+
+.item-slot-pip {
+    width: 8px;
+    height: 8px;
+    margin: 0 2px;
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.25);
 }
 
 /* 화면 가장자리 빛(시안 #vig 빨강 · #heat 테마). 텍스처는 코드가 만들고, 불투명도는 부드럽게 바뀐다. */

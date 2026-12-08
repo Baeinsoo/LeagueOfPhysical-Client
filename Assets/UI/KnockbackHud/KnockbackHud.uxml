@@ -16,11 +16,6 @@
         <ui:VisualElement name="danger-bar" class="danger-bar" picking-mode="Ignore">
             <ui:VisualElement name="danger-fill" class="danger-fill" picking-mode="Ignore" />
         </ui:VisualElement>
-        <ui:VisualElement name="stats-panel" class="stats-panel" picking-mode="Ignore">
-            <ui:Label name="skill-text" class="stat-text stat-skill" picking-mode="Ignore" />
-            <ui:Label name="speed-text" class="stat-text" picking-mode="Ignore" />
-            <ui:Label name="range-text" class="stat-text" picking-mode="Ignore" />
-            <ui:Label name="ammo-text" class="stat-text" picking-mode="Ignore" />
-        </ui:VisualElement>
+        <ui:VisualElement name="item-slots" class="item-slots" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

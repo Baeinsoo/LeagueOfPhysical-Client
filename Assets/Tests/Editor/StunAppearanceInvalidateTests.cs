@@ -98,6 +98,10 @@ namespace LOP.Tests
 
             Assert.AreSame(mount, mountRenderer.sharedMaterial);
             Assert.AreSame(body, bodyRenderer.sharedMaterial);
+
+            //  다시 모았으므로 이후 기절에 탈것도 같이 칠해진다(다시 모으기가 아무 일도 안 하면 여기서 깨진다).
+            appearance.SetState(StunVisual.Stunned);
+            AreClose(StunColor, mountRenderer.sharedMaterial.color);
         }
 
         //  치비 몸 렌더러는 재질이 여럿이다(몸·얼굴 피부·얼굴 그림). 기절색은 칸 전부에, 풀리면 칸 전부 원본으로.

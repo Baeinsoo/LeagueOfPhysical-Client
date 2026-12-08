@@ -176,5 +176,21 @@ namespace LOP.Tests
             foreach (var t in visual.GetComponentsInChildren<Transform>(true)) if (t.name == "Look_hat") hat = t;
             Assert.AreEqual(StunColor.r, hat.GetComponent<Renderer>().sharedMaterial.color.r, 1e-3f);
         }
+
+        //  뿌리 방향과 상관없이 새는 진행 방향(+x)을 본다 — 뿌리 각도에 따라 갑자기 튀지 않는다.
+        [TestCase(0f)]
+        [TestCase(0.5f)]
+        [TestCase(30f)]
+        [TestCase(180f)]
+        public void 뿌리가_어느_쪽을_봐도_새는_진행_방향을_본다(float rootYaw)
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            visual.transform.rotation = Quaternion.Euler(0f, rootYaw, 0f);
+            assets.State[Blue] = MountLoad.Ready;
+            view.LateTick();
+            view.LateTick();
+            Assert.Less(Vector3.Angle(Mount.right, Vector3.right), 1f, "새의 앞(+x)이 진행 방향");
+            Assert.Less(Vector3.Angle(Model.forward, Vector3.right), 1f, "기수(치비 +z)도 진행 방향");
+        }
     }
 }

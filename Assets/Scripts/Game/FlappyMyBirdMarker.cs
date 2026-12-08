@@ -21,7 +21,8 @@ namespace LOP
         //  몸 뒤 0.6 m 떨어진 평면이 화면에서 ~0.15 m나 옆으로 밀려 보여 테두리 한쪽이 지워졌다(원판이 몸 밖으로
         //  나가 가려지는 역할을 못 함). 0.05 m로 줄여 그 밀림을 테두리 폭(0.15 m)보다 훨씬 작게 둔다.
         internal const float BehindZ = 0.05f;
-        internal const float ArrowGap = 0.27f;
+        //  기수 머리 둘레를 도는 기절 별보다 위(별 꼭대기 공 중심 + 약 0.97 m).
+        internal const float ArrowGap = 0.6f;
         internal const float ArrowWidth = 0.47f;
         internal const float ArrowHeight = 0.33f;
         internal const float BobAmplitude = 0.067f;

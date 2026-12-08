@@ -127,18 +127,15 @@ namespace LOP.UI
 
         private void UpdateJoystick(Vector2 localPosition)
         {
-            Vector2 delta = localPosition - _joystickCenter;
-            if (delta.magnitude > MaxRadius)
-            {
-                delta = delta.normalized * MaxRadius;
-            }
-
-            PlaceHandle(delta);
+            //  중심이 손가락을 따라온다 — 고정이면 원 밖으로 민 만큼 되돌아와야 반대로 꺾여 "한 번 더 가는" 유격이 생긴다.
+            Vector2 push = FloatingStick.Follow(ref _joystickCenter, localPosition, MaxRadius);
+            _joystickBg.style.left = _joystickCenter.x - BackgroundOuter / 2f;
+            _joystickBg.style.top = _joystickCenter.y - BackgroundOuter / 2f;
+            PlaceHandle(push * MaxRadius);
 
             // 중심에서 얼마나 벗어났나를 0~1로 넘긴다 — 살짝 밀면 걷고 끝까지 밀면 뛴다.
             // (예전엔 normalized라 1mm를 밀어도 최고 속도였다.)
             // UI Toolkit Y는 아래로 증가 → 위로 드래그 = 전진이 되도록 Y 반전.
-            Vector2 push = delta / MaxRadius;
             _viewModel.SetMove(new Vector2(push.x, -push.y));
         }
 

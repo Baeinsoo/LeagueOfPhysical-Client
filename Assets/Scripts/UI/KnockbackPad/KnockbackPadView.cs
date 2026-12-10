@@ -27,6 +27,8 @@ namespace LOP.UI
         private VisualElement _superButton;
         private VisualElement _superFill;
         private VisualElement _superRing;
+        private VisualElement _ammoBar;
+        private const float AmmoBarGap = 10f;
         private readonly List<VisualElement> _ammoFills = new List<VisualElement>();
         private int _firePointer = -1;
         private Vector2 _fireOrigin;
@@ -72,6 +74,9 @@ namespace LOP.UI
             _fireArea.RegisterCallback<PointerUpEvent>(OnFireUp);
             _fireArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetFire());
             BuildAmmoBar();
+            // 버튼 자리가 실제로 바뀐 뒤(레이아웃 직후) 따라간다 — 매 프레임 읽으면 누르고 뗀 프레임에 한 프레임 늦는다.
+            _fireButton.RegisterCallback<GeometryChangedEvent>(_ => PlaceAmmoBar());
+            _ammoBar.RegisterCallback<GeometryChangedEvent>(_ => PlaceAmmoBar());
 
             _superButton = Root.Q<VisualElement>("super-button");
             _superFill = Root.Q<VisualElement>("super-fill");
@@ -186,6 +191,7 @@ namespace LOP.UI
         private void BuildAmmoBar()
         {
             var bar = Root.Q<VisualElement>("ammo-bar");
+            _ammoBar = bar;
             bar.Clear();
             _ammoFills.Clear();
             for (int i = 0; i < _viewModel.AmmoMax; i++)
@@ -217,6 +223,28 @@ namespace LOP.UI
                 float fill = i < ammo ? 1f : i == ammo ? progress : 0f;
                 _ammoFills[i].style.width = Length.Percent(fill * 100f);
             }
+        }
+
+        // 막대와 버튼은 같은 부모라 버튼의 layout을 그대로 막대 자리 계산에 쓴다.
+        //  막대 자신의 자리가 바뀌어도 다시 불리므로 같은 자리면 다시 쓰지 않는다 — 안 그러면 서로 부르며 돈다.
+        private void PlaceAmmoBar()
+        {
+            var button = _fireButton.layout;
+            var size = new Vector2(_ammoBar.resolvedStyle.width, _ammoBar.resolvedStyle.height);
+            if (float.IsNaN(button.width) || button.width <= 0f || float.IsNaN(size.x) || float.IsNaN(size.y) || float.IsNaN(Root.layout.width))
+            {
+                return;
+            }
+            var at = KnockbackPadViewModel.AmmoBarTopLeft(button, size, AmmoBarGap, Root.layout.width);
+            var now = _ammoBar.layout;
+            if (Mathf.Approximately(now.x, at.x) && Mathf.Approximately(now.y, at.y))
+            {
+                return;
+            }
+            _ammoBar.style.right = StyleKeyword.Auto;
+            _ammoBar.style.bottom = StyleKeyword.Auto;
+            _ammoBar.style.left = at.x;
+            _ammoBar.style.top = at.y;
         }
 
         private void OnFireDown(PointerDownEvent evt)

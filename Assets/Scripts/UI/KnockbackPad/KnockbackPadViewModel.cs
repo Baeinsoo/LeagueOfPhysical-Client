@@ -592,6 +592,16 @@ namespace LOP.UI
         public static TapOrDrag Classify(float maxDrag01)
             => maxDrag01 >= DragThreshold ? TapOrDrag.Drag : TapOrDrag.Tap;
 
+        /// <summary>
+        /// 탄 막대의 왼쪽 위 자리(패널 좌표). 발사 버튼 위 <paramref name="gap"/>만큼 떨어진 가운데에 두고,
+        /// 버튼을 화면 끝에서 누르면 막대가 화면 밖으로 잘리지 않게 위·왼쪽은 0, 오른쪽은 패널 끝에서 멈춘다.
+        /// </summary>
+        public static Vector2 AmmoBarTopLeft(Rect button, Vector2 barSize, float gap, float panelWidth)
+        {
+            float x = Mathf.Clamp(button.center.x - barSize.x * 0.5f, 0f, Mathf.Max(0f, panelWidth - barSize.x));
+            return new Vector2(x, Mathf.Max(0f, button.yMin - gap - barSize.y));
+        }
+
         /// <summary>누른 키들을 한 방향으로. 대각선도 길이 1이라 빨라지지 않는다.</summary>
         internal static Vector2 Combine(bool w, bool a, bool s, bool d)
         {

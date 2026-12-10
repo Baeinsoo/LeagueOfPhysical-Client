@@ -211,8 +211,11 @@ namespace LOP.Tests
             view.LateTick();
             view.LateTick();
 
-            // 새 원점 = 판정 공 중심(발밑 + 0.45), 새의 앞(+x) = 진행 방향.
-            var expected = visual.transform.position + new Vector3(-0.10f, 0.45f + 0.25f, 0f);
+            // 새 원점 = 판정 공 중심(발밑 + 0.45), 새의 앞(+x) = 진행 방향. 새는 0.9배라 안장 자리도 0.9배,
+            // 엉덩이는 안장보다 HipDrop만큼 묻는다(머리가 새 등에 얹혀 전체가 동그랗게 보이게).
+            var seatLocal = (new Vector3(-0.10f, 0.25f, 0f) - new Vector3(0f, FlappyWingMountView.HipDrop, 0f)) * FlappyWingMountView.BirdScale;
+            var expected = visual.transform.position + new Vector3(0f, 0.45f, 0f) + seatLocal;
+            Assert.AreEqual(0.9f, Mount.localScale.x, 1e-4f, "새는 0.9배");
             var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
             Assert.Less(Vector3.Distance(hips, expected), 0.03f, "엉덩이 " + hips.ToString("F3") + " / 안장 " + expected.ToString("F3"));
         }
@@ -230,6 +233,20 @@ namespace LOP.Tests
             var head = RiderAnimator.GetBoneTransform(HumanBodyBones.Head).position;
             Assert.Greater(head.y - hips.y, 0.1f, "머리가 엉덩이 위 " + head.ToString("F3") + " / " + hips.ToString("F3"));
             Assert.Greater(head.x - hips.x, 0.05f, "머리가 엉덩이보다 앞(+x)");
+        }
+
+        //  출발 전(카운트다운)에도 같은 숙인 자세 — 허리를 펴면 머리가 불쑥 솟아 둥근 모양이 깨진다(사용자 12-10).
+        //  새가 붙자마자 숙인 채로 나타난다(서 있다가 숙이는 장면 없이).
+        [Test]
+        public void 출발_전에도_새가_붙자마자_숙여_앉아_있다()
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });   // GameplayStartTick = 아직 안 옴
+            assets.State[Blue] = MountLoad.Ready;
+            view.LateTick(1f / 30f);
+
+            var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
+            var head = RiderAnimator.GetBoneTransform(HumanBodyBones.Head).position;
+            Assert.Greater(head.x - hips.x, 0.05f, "머리가 엉덩이보다 앞(+x) " + head.ToString("F3") + " / " + hips.ToString("F3"));
         }
 
         //  애니메이터가 뼈를 안 움직이는 프레임(화면 밖 컬링, 에디터 시험)에도 앉은 자세를 되읽어 쌓지 않는다 —
@@ -268,7 +285,8 @@ namespace LOP.Tests
             view.LateTick();
             view.LateTick();
             Assert.Less(Vector3.Angle(Mount.right, Vector3.right), 1f, "새의 앞(+x)이 진행 방향");
-            Assert.Less(Vector3.Angle(Model.forward, Vector3.right), 1f, "기수(치비 +z)도 진행 방향");
+            // 기수는 늘 앞으로 숙여 있으니 수평으로 눕혀 방향만 본다.
+            Assert.Less(Vector3.Angle(Vector3.ProjectOnPlane(Model.forward, Vector3.up), Vector3.right), 1f, "기수(치비 +z)도 진행 방향");
         }
     }
 }

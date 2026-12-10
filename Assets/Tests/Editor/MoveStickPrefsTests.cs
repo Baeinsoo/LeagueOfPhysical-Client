@@ -25,10 +25,10 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 기본은_따라오고_반경만큼까지만_끌려간다()
+        public void 기본은_한도_없이_따라온다()
         {
             Assert.IsFalse(MoveStickPrefs.Locked);
-            Assert.AreEqual(80f, MoveStickPrefs.MaxDrift(80f), 1e-5f);
+            Assert.IsTrue(float.IsPositiveInfinity(MoveStickPrefs.MaxDrift(80f)));
         }
 
         [Test]

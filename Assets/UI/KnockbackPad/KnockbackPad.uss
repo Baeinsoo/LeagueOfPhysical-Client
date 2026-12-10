@@ -3,9 +3,10 @@
     left: 0; right: 0; top: 0; bottom: 0;
 }
 
-.joystick-area { position: absolute; left: 0; width: 50%; bottom: 0; height: 50%; }
+.joystick-area { position: absolute; left: 0; width: 50%; bottom: 0; height: 100%; }
 /* 위쪽 HUD를 가리지 않게 화면 아래 65%만 받는다. */
-.fire-area { position: absolute; right: 0; width: 50%; bottom: 0; height: 65%; }
+/* 브롤스타즈처럼 화면 왼쪽 절반 = 이동, 오른쪽 절반 = 발사(위아래 전부). 위쪽 HUD는 이 패드보다 나중에 열려 위에 있다. */
+.fire-area { position: absolute; right: 0; width: 50%; bottom: 0; height: 100%; }
 
 /* 크기·자리는 브롤스타즈를 아이폰 17 Pro 화면에서 잰 비율에 맞췄다(12-10, 화면 높이 기준): 바깥 원 27%, 가운데 버튼·손잡이 13%.
    발사 중심은 오른쪽에서 33%·아래에서 36%, 필살기 중심은 오른쪽에서 60%·아래에서 25%. */

@@ -7,30 +7,31 @@
 /* 위쪽 HUD를 가리지 않게 화면 아래 65%만 받는다. */
 .fire-area { position: absolute; right: 0; width: 50%; bottom: 0; height: 65%; }
 
-/* 크기는 브롤스타즈 화면 높이 비율에 맞췄다(12-10 원본 3840×2160 스크린샷 측정): 원 17.8%, 손잡이 7.4%, 필살기 12.6%, 발사 바깥 원 약 18%·안쪽 약 9%. */
+/* 크기·자리는 브롤스타즈를 아이폰 17 Pro 화면에서 잰 비율에 맞췄다(12-10, 화면 높이 기준): 바깥 원 27%, 가운데 버튼·손잡이 13%.
+   발사 중심은 오른쪽에서 33%·아래에서 36%, 필살기 중심은 오른쪽에서 60%·아래에서 25%. */
 .joystick-bg {
-    position: absolute; width: 192px; height: 192px;
-    border-radius: 96px; background-color: rgba(255, 255, 255, 0.12);
+    position: absolute; width: 294px; height: 294px;
+    border-radius: 147px; background-color: rgba(255, 255, 255, 0.12);
 }
 .joystick-handle {
-    position: absolute; width: 80px; height: 80px;
-    border-radius: 40px; background-color: rgba(255, 255, 255, 0.45);
+    position: absolute; width: 140px; height: 140px;
+    border-radius: 70px; background-color: rgba(255, 255, 255, 0.45);
 }
 
 /* 엄지가 쉬는 자리 — 모서리에 붙이면 폰에서 손이 멀다(12-08 폰 판). */
 .fire-button {
-    position: absolute; right: 113px; bottom: 93px; width: 194px; height: 194px;
-    border-radius: 97px; background-color: rgba(255, 90, 70, 0.35);
+    position: absolute; right: 212px; bottom: 241px; width: 294px; height: 294px;
+    border-radius: 147px; background-color: rgba(255, 90, 70, 0.35);
     border-width: 4px; border-color: rgba(255, 255, 255, 0.55);
     align-items: center; justify-content: center;
 }
 .fire-handle {
-    width: 97px; height: 97px; border-radius: 48px; background-color: rgba(255, 255, 255, 0.7);
+    width: 140px; height: 140px; border-radius: 70px; background-color: rgba(255, 255, 255, 0.7);
 }
 
 /* 탄 수 막대 — 버튼 위에 칸마다 하나. 차는 중인 칸은 아래부터 채운다. */
 .ammo-bar {
-    position: absolute; right: 140px; bottom: 297px; width: 140px; height: 16px;
+    position: absolute; right: 289px; bottom: 545px; width: 140px; height: 16px;
     flex-direction: row; justify-content: space-between;
 }
 .ammo-cell {
@@ -43,8 +44,8 @@
 
 /* 필살기 버튼 — 발사 버튼 왼쪽. 채움은 아래에서 위로. */
 .super-button {
-    position: absolute; right: 319px; bottom: 122px; width: 136px; height: 136px;
-    border-radius: 68px; background-color: rgba(0, 0, 0, 0.4);
+    position: absolute; right: 582px; bottom: 202px; width: 140px; height: 140px;
+    border-radius: 70px; background-color: rgba(0, 0, 0, 0.4);
     border-width: 4px; border-color: rgba(255, 255, 255, 0.55);
     overflow: hidden; justify-content: flex-end; align-items: center;
 }
@@ -53,7 +54,7 @@
     background-color: rgba(255, 190, 40, 0.85);
 }
 .super-label {
-    position: absolute; left: 0; right: 0; top: 50px;
+    position: absolute; left: 0; right: 0; top: 52px;
     font-size: 28px; -unity-font-style: bold; -unity-text-align: middle-center;
     color: rgb(255, 255, 255);
     -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.85);

@@ -51,9 +51,6 @@ namespace LOP
             public float WingPhase;
             public HumanPoseHandler PoseHandler;   // 앉은 자세를 뼈에 덮어쓴다. 사람형 뼈대가 아니면 없다
             public HumanPose PoseBuffer;
-            public Vector3 BodyPosition;           // 앉힐 때 한 번 읽어 둔 몸통 자리 — 매 프레임 되읽으면 오차가 쌓여 달아난다
-            public Quaternion BodyRotation;
-            public bool HasBody;
             public Transform Hips;
         }
 
@@ -84,7 +81,10 @@ namespace LOP
             this.assets = assets;
         }
 
-        public void LateTick()
+        public void LateTick() => LateTick(Time.deltaTime);
+
+        /// <summary>시험용 — 에디터 시험에선 프레임 시간이 0이라 숙임·기울기가 다가가지 않는다.</summary>
+        public void LateTick(float dt)
         {
             scratch.Clear();
             foreach (var pair in seats)
@@ -100,7 +100,6 @@ namespace LOP
                 seats.Remove(id);
             }
 
-            float dt = Time.deltaTime;
             foreach (var actor in actorRegistry.All)
             {
                 if (actor == null)
@@ -249,19 +248,14 @@ namespace LOP
             // 엉덩이를 축으로 앞(+z)으로 숙인다. 애니메이터가 뼈를 다 움직인 뒤(LateTick)라 앉은 자세를 덮어쓸 수 있다.
             var hip = pivot + tilt * BirdFacing * seat.SaddleLocal;
             var body = tilt * Quaternion.Euler(seat.Lean, 0f, 0f);
-            seat.Model.localRotation = body * seat.RestRotation;
             var hipsLocal = new Vector3(0f, StandingHipHeight, 0f);
             if (seat.PoseHandler != null)
             {
+                // 뼈 자세를 읽고 쓰는 동안만 모델을 기준 자리(원점, 회전 없음)에 둔다. 사람형 자세의 몸통 값은 모델의 자리·기울기를
+                // 섞어 읽으므로, 기울인 채 읽고 쓰면 프레임마다 어긋남이 쌓여 달아나거나(판에서 수백만 m) 뒤로 젖혀졌다.
+                seat.Model.localPosition = Vector3.zero;
+                seat.Model.localRotation = Quaternion.identity;
                 seat.PoseHandler.GetHumanPose(ref seat.PoseBuffer);
-                if (seat.HasBody == false)
-                {
-                    seat.BodyPosition = seat.PoseBuffer.bodyPosition;
-                    seat.BodyRotation = seat.PoseBuffer.bodyRotation;
-                    seat.HasBody = true;
-                }
-                seat.PoseBuffer.bodyPosition = seat.BodyPosition;
-                seat.PoseBuffer.bodyRotation = seat.BodyRotation;
                 RidePose.Apply(seat.PoseBuffer.muscles);
                 seat.PoseHandler.SetHumanPose(ref seat.PoseBuffer);
                 var measured = seat.Hips != null ? seat.Model.InverseTransformPoint(seat.Hips.position) : hipsLocal;
@@ -270,6 +264,7 @@ namespace LOP
                     hipsLocal = measured;
                 }
             }
+            seat.Model.localRotation = body * seat.RestRotation;
             seat.Model.localPosition = hip - seat.Model.localRotation * Vector3.Scale(seat.Model.localScale, hipsLocal);
 
             // 날개 — 오를 때 빠르게, 평소 느리게 퍼덕인다.

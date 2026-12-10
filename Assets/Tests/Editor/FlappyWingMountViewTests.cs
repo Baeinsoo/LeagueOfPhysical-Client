@@ -217,6 +217,21 @@ namespace LOP.Tests
             Assert.Less(Vector3.Distance(hips, expected), 0.03f, "엉덩이 " + hips.ToString("F3") + " / 안장 " + expected.ToString("F3"));
         }
 
+        //  출발 뒤엔 앞(+x, 진행 방향)으로 숙여 앉는다. 몸통 기준을 기울기가 섞인 값으로 잡았을 땐 뒤로 젖혀 홈 위로 떠 있었다(판에서 겪음).
+        [Test]
+        public void 출발하면_기수가_앞으로_숙여_앉는다()
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            world.GameplayStartTick = 0;
+            assets.State[Blue] = MountLoad.Ready;
+            for (int i = 0; i < 60; i++) view.LateTick(1f / 30f);   // 숙임은 시간에 걸쳐 다가간다 — 2초
+
+            var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
+            var head = RiderAnimator.GetBoneTransform(HumanBodyBones.Head).position;
+            Assert.Greater(head.y - hips.y, 0.1f, "머리가 엉덩이 위 " + head.ToString("F3") + " / " + hips.ToString("F3"));
+            Assert.Greater(head.x - hips.x, 0.05f, "머리가 엉덩이보다 앞(+x)");
+        }
+
         //  애니메이터가 뼈를 안 움직이는 프레임(화면 밖 컬링, 에디터 시험)에도 앉은 자세를 되읽어 쌓지 않는다 —
         //  쌓이면 몸통 위치가 프레임마다 밀려 수백만 m까지 달아났다(판에서 겪음).
         [Test]

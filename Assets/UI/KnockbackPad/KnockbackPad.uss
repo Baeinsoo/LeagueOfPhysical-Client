@@ -29,9 +29,9 @@
     width: 140px; height: 140px; border-radius: 70px; background-color: rgba(255, 255, 255, 0.7);
 }
 
-/* 탄 수 막대 — 발사 버튼의 자식, 버튼 위 10px에 가운데. 자리는 버튼 테두리(4px) 안쪽 기준이다. */
+/* 탄 수 막대 — 발사 버튼 위 10px 가운데. 자리는 코드가 매 프레임 버튼을 따라 다시 잡는다(아래 값은 첫 프레임용). */
 .ammo-bar {
-    position: absolute; left: 73px; top: -30px; width: 140px; height: 16px;
+    position: absolute; right: 289px; bottom: 545px; width: 140px; height: 16px;
     flex-direction: row; justify-content: space-between;
 }
 .ammo-cell {

@@ -27,6 +27,8 @@ namespace LOP.UI
         private VisualElement _superButton;
         private VisualElement _superFill;
         private VisualElement _superRing;
+        private VisualElement _ammoBar;
+        private const float AmmoBarGap = 10f;
         private readonly List<VisualElement> _ammoFills = new List<VisualElement>();
         private int _firePointer = -1;
         private Vector2 _fireOrigin;
@@ -97,6 +99,7 @@ namespace LOP.UI
             // 날아가는 동안엔 못 쏜다는 걸 버튼이 흐려져서 알려 준다.
             _fireButton.style.opacity = _viewModel.IsStunned ? StunnedFireOpacity : 1f;
             UpdateAmmoBar();
+            PlaceAmmoBar();
             UpdateBombGlow();
             _viewModel.PollSuperKey();
             UpdateSuperButton();
@@ -186,6 +189,7 @@ namespace LOP.UI
         private void BuildAmmoBar()
         {
             var bar = Root.Q<VisualElement>("ammo-bar");
+            _ammoBar = bar;
             bar.Clear();
             _ammoFills.Clear();
             for (int i = 0; i < _viewModel.AmmoMax; i++)
@@ -217,6 +221,22 @@ namespace LOP.UI
                 float fill = i < ammo ? 1f : i == ammo ? progress : 0f;
                 _ammoFills[i].style.width = Length.Percent(fill * 100f);
             }
+        }
+
+        // 막대와 버튼은 같은 부모라 버튼의 layout을 그대로 막대 자리 계산에 쓴다.
+        private void PlaceAmmoBar()
+        {
+            var button = _fireButton.layout;
+            var size = new Vector2(_ammoBar.resolvedStyle.width, _ammoBar.resolvedStyle.height);
+            if (float.IsNaN(button.width) || button.width <= 0f || float.IsNaN(size.x))
+            {
+                return;
+            }
+            var at = KnockbackPadViewModel.AmmoBarTopLeft(button, size, AmmoBarGap);
+            _ammoBar.style.right = StyleKeyword.Auto;
+            _ammoBar.style.bottom = StyleKeyword.Auto;
+            _ammoBar.style.left = at.x;
+            _ammoBar.style.top = at.y;
         }
 
         private void OnFireDown(PointerDownEvent evt)

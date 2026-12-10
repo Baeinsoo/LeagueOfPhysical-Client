@@ -238,6 +238,20 @@ namespace LOP.Tests
             Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.AcceptsPadPointer(pointerType, mouseActsAsTouch));
         }
 
+        // 탄 막대는 발사 버튼 위 10px 가운데. 버튼을 화면 맨 위로 옮겨도 막대는 화면 안(위 0)에 멈춘다.
+        [Test]
+        public void 탄_막대는_버튼_위_가운데에_서고_화면_위로_넘어가지_않는다()
+        {
+            var size = new Vector2(140f, 16f);
+            var normal = LOP.UI.KnockbackPadViewModel.AmmoBarTopLeft(new Rect(1000f, 500f, 294f, 294f), size, 10f);
+            Assert.AreEqual(1077f, normal.x, 1e-3f);
+            Assert.AreEqual(474f, normal.y, 1e-3f);
+
+            var top = LOP.UI.KnockbackPadViewModel.AmmoBarTopLeft(new Rect(1000f, -100f, 294f, 294f), size, 10f);
+            Assert.AreEqual(1077f, top.x, 1e-3f);
+            Assert.AreEqual(0f, top.y, 1e-3f);
+        }
+
         // 빌드 PC의 마우스 클릭은 패드 위(이동 영역 포함)나 빈 화면이면 쏜다. 필살기·다른 UI(나가기·모달) 위 클릭은 그 UI 몫이다.
         [TestCase(false, true, false, true)]   // 패드의 이동·발사 영역 — 예전엔 이동 영역이 막혔다
         [TestCase(true, false, false, true)]   // 받는 UI가 없는 빈 화면

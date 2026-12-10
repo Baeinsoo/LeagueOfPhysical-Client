@@ -109,7 +109,7 @@ namespace LOP.UI
 
         private void OnFireDown(PointerDownEvent evt)
         {
-            if (_firePointer != -1 || !KnockbackPadViewModel.AcceptsFirePointer(evt.pointerType, MouseActsAsTouch))
+            if (_firePointer != -1 || !KnockbackPadViewModel.AcceptsPadPointer(evt.pointerType, MouseActsAsTouch))
             {
                 return;
             }

@@ -98,22 +98,21 @@ namespace LOP.Tests
         [Test]
         public void 짧게_누르면_톡()
         {
-            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Tap, LOP.UI.KnockbackPadViewModel.Classify(0.1f, 0.1f));
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Tap, LOP.UI.KnockbackPadViewModel.Classify(0.1f));
         }
 
         [Test]
         public void 끌면_조준()
         {
-            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Drag, LOP.UI.KnockbackPadViewModel.Classify(0.1f, 0.5f));
-            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Drag, LOP.UI.KnockbackPadViewModel.Classify(1.0f, 0.35f));
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Drag, LOP.UI.KnockbackPadViewModel.Classify(0.5f));
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Drag, LOP.UI.KnockbackPadViewModel.Classify(0.35f));
         }
 
         [Test]
         public void 오래_눌러도_안_끌었으면_톡()
         {
-            // 브롤스타즈: 2초 눌렀다 안 끌고 떼도 자동 조준으로 쏜다.
-            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Tap, LOP.UI.KnockbackPadViewModel.Classify(2.0f, 0.1f));
-            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.ReleaseOutcome.Auto, LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(2.0f, 0.1f, 0.1f));
+            // 브롤스타즈: 2초 눌렀다 안 끌고 떼도 자동 조준으로 쏜다 — 그래서 분류에 누른 시간이 아예 들어가지 않는다.
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.ReleaseOutcome.Auto, LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(0.1f, 0.1f));
         }
 
         [Test]
@@ -153,28 +152,25 @@ namespace LOP.Tests
         }
 
         // 표시 상태와 놓을 때의 결과가 모든 경계에서 일치해야 한다.
-        //  끌기 경계(DragThreshold 0.35) 바로 아래 0.34, 경계 0.35, 위 0.5. 누른 시간은 결과를 바꾸지 않는다.
-        [TestCase(0.2f, 0.1f, 0.1f, 1, 3)]
-        [TestCase(2.0f, 0.1f, 0.1f, 1, 3)]
-        [TestCase(0.2f, 0.5f, 0.1f, 3, 1)]
-        [TestCase(2.0f, 0.5f, 0.1f, 3, 1)]
-        [TestCase(0.2f, 0.5f, 0.5f, 2, 2)]
-        [TestCase(2.0f, 0.5f, 0.5f, 2, 2)]
-        [TestCase(0.2f, 0.34f, 0.34f, 1, 3)]
-        [TestCase(0.2f, 0.35f, 0.35f, 2, 2)]
-        [TestCase(0.2f, 0.9f, 0.34f, 3, 1)]
-        public void 조준표시는_놓을_때의_결과와_일치(float held, float max, float cur, int release, int aim)
+        //  끌기 경계(DragThreshold 0.35) 바로 아래 0.34, 경계 0.35, 위 0.5.
+        [TestCase(0.1f, 0.1f, 1, 3)]
+        [TestCase(0.5f, 0.1f, 3, 1)]
+        [TestCase(0.5f, 0.5f, 2, 2)]
+        [TestCase(0.34f, 0.34f, 1, 3)]
+        [TestCase(0.35f, 0.35f, 2, 2)]
+        [TestCase(0.9f, 0.34f, 3, 1)]
+        public void 조준표시는_놓을_때의_결과와_일치(float max, float cur, int release, int aim)
         {
-            Assert.AreEqual(release, (int)LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(held, max, cur));
-            Assert.AreEqual(aim, (int)LOP.UI.KnockbackPadViewModel.AimIndicatorState(held, max, cur, true));
+            Assert.AreEqual(release, (int)LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(max, cur));
+            Assert.AreEqual(aim, (int)LOP.UI.KnockbackPadViewModel.AimIndicatorState(max, cur, true));
         }
 
         [Test]
         public void 조준표시_대상이_없으면_고리_없음()
         {
-            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.None, LOP.UI.KnockbackPadViewModel.AimIndicatorState(0.1f, 0f, 0f, false));
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.None, LOP.UI.KnockbackPadViewModel.AimIndicatorState(0f, 0f, false));
             // 양성 대조: 같은 입력에 대상이 있으면 고리.
-            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.AutoTarget, LOP.UI.KnockbackPadViewModel.AimIndicatorState(0.1f, 0f, 0f, true));
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.AutoTarget, LOP.UI.KnockbackPadViewModel.AimIndicatorState(0f, 0f, true));
         }
 
         // 탄 +1을 먹으면 칸이 하나 늘고, 3발을 들고 있어도 넷째 칸은 차오른다.
@@ -232,14 +228,24 @@ namespace LOP.Tests
                 (LOP.UI.KnockbackPadViewModel.ReleaseOutcome)prev, (LOP.UI.KnockbackPadViewModel.ReleaseOutcome)now));
         }
 
-        // 마우스는 PC 클릭 발사 경로가 따로 처리하므로 발사 영역은 터치·펜만 받는다 — 에디터에선 마우스도 손가락처럼.
+        // 마우스는 PC 클릭 발사 경로가 따로 처리하므로 이동·발사 영역은 터치·펜만 받는다 — 에디터에선 마우스도 손가락처럼.
         [TestCase("mouse", false, false)]
         [TestCase("mouse", true, true)]
         [TestCase("touch", false, true)]
         [TestCase("pen", false, true)]
-        public void 발사_영역은_빌드_PC에선_마우스를_받지_않는다(string pointerType, bool mouseActsAsTouch, bool expected)
+        public void 조작_영역은_빌드_PC에선_마우스를_받지_않는다(string pointerType, bool mouseActsAsTouch, bool expected)
         {
-            Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.AcceptsFirePointer(pointerType, mouseActsAsTouch));
+            Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.AcceptsPadPointer(pointerType, mouseActsAsTouch));
+        }
+
+        // 빌드 PC의 마우스 클릭은 패드 위(이동 영역 포함)나 빈 화면이면 쏜다. 필살기·다른 UI(나가기·모달) 위 클릭은 그 UI 몫이다.
+        [TestCase(false, true, false, true)]   // 패드의 이동·발사 영역 — 예전엔 이동 영역이 막혔다
+        [TestCase(true, false, false, true)]   // 받는 UI가 없는 빈 화면
+        [TestCase(false, true, true, false)]   // 필살기 버튼
+        [TestCase(false, false, false, false)] // 다른 화면의 버튼(나가기·모달·결과)
+        public void PC_클릭은_패드나_빈_화면이면_쏘고_다른_UI면_안_쏜다(bool hitNothing, bool hitPad, bool hitSuper, bool expected)
+        {
+            Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.DesktopClickFires(hitNothing, hitPad, hitSuper));
         }
     }
 
@@ -452,7 +458,7 @@ namespace LOP.Tests
         {
             var rig = Build(gauge: 0);
             rig.Vm.Move(new Vector2(1f, 0f));
-            rig.Vm.UpdateAim(true, 0.1f, 0f, Vector2.zero);
+            rig.Vm.UpdateAim(true, 0f, Vector2.zero);
             Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.Aim, rig.Aim.Kind, "놓으면 쏘니 쏠 쪽을 보여 준다");
             Assert.AreEqual(90f, rig.Aim.AimYaw, 1e-3f);
         }

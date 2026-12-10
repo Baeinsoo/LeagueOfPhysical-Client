@@ -4,7 +4,6 @@
 }
 
 .joystick-area { position: absolute; left: 0; width: 50%; bottom: 0; height: 100%; }
-/* 위쪽 HUD를 가리지 않게 화면 아래 65%만 받는다. */
 /* 브롤스타즈처럼 화면 왼쪽 절반 = 이동, 오른쪽 절반 = 발사(위아래 전부). 위쪽 HUD는 이 패드보다 나중에 열려 위에 있다. */
 .fire-area { position: absolute; right: 0; width: 50%; bottom: 0; height: 100%; }
 
@@ -30,9 +29,9 @@
     width: 140px; height: 140px; border-radius: 70px; background-color: rgba(255, 255, 255, 0.7);
 }
 
-/* 탄 수 막대 — 버튼 위에 칸마다 하나. 차는 중인 칸은 아래부터 채운다. */
+/* 탄 수 막대 — 발사 버튼의 자식, 버튼 위 10px에 가운데. 자리는 버튼 테두리(4px) 안쪽 기준이다. */
 .ammo-bar {
-    position: absolute; right: 289px; bottom: 545px; width: 140px; height: 16px;
+    position: absolute; left: 73px; top: -30px; width: 140px; height: 16px;
     flex-direction: row; justify-content: space-between;
 }
 .ammo-cell {

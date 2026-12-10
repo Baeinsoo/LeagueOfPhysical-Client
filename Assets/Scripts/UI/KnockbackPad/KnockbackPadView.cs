@@ -32,7 +32,6 @@ namespace LOP.UI
         private Vector2 _fireOrigin;
         private Vector2 _fireDrag;      // 마지막 끌기 벡터(화면 기준 위 = +y, 버튼 반경 대비 −1~1)
         private float _fireMaxDrag01;
-        private float _fireDownTime;
         private const float FireHandleMaxOffset = 147f;
         //  최근 끌기 기록 — 놓을 때 떼는 순간의 미끄러짐을 버리려고(KnockbackPadViewModel.SettledDrag).
         private readonly System.Collections.Generic.List<(float time, Vector2 drag)> _fireSamples
@@ -94,7 +93,7 @@ namespace LOP.UI
             }
 
             PollDesktopFire();
-            _viewModel.UpdateAim(_firePointer != -1, Time.unscaledTime - _fireDownTime, _fireMaxDrag01, _fireDrag);
+            _viewModel.UpdateAim(_firePointer != -1, _fireMaxDrag01, _fireDrag);
             // 날아가는 동안엔 못 쏜다는 걸 버튼이 흐려져서 알려 준다.
             _fireButton.style.opacity = _viewModel.IsStunned ? StunnedFireOpacity : 1f;
             UpdateAmmoBar();
@@ -154,8 +153,8 @@ namespace LOP.UI
         // 에디터에선 마우스를 손가락처럼 — 발사 영역이 마우스를 받고, 아래 PC 클릭 발사는 쓰지 않는다.
         private static bool MouseActsAsTouch => UnityEngine.Application.isEditor;
 
-        // PC 빌드: 스페이스 = 자동 조준, 마우스 왼쪽 = 마우스 바닥점 방향. 이동 스틱 영역의 클릭은 스틱 조작이라 거른다.
-        // 발사 영역은 거르지 않는다 — 빌드 PC에선 마우스를 그 영역이 받지 않고 여기서 쏜다. 에디터는 폰과 같다(영역 밖 클릭은 아무 일 없음).
+        // PC 빌드: 스페이스 = 자동 조준, 마우스 왼쪽 = 마우스 바닥점 방향(이동은 WASD라 화면 어디를 눌러도 쏜다).
+        // 필살기 버튼과 다른 UI 위 클릭은 거른다 — 그건 그 버튼 몫이다. 에디터는 폰과 같다(마우스가 손가락).
         private void PollDesktopFire()
         {
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
@@ -165,21 +164,23 @@ namespace LOP.UI
             }
 
             var mouse = UnityEngine.InputSystem.Mouse.current;
-            if (!MouseActsAsTouch && mouse != null && mouse.leftButton.wasPressedThisFrame && !IsOverPad(mouse.position.ReadValue()))
+            if (MouseActsAsTouch || mouse == null || !mouse.leftButton.wasPressedThisFrame)
             {
-                _viewModel.FireAtGroundPoint(mouse.position.ReadValue());
+                return;
             }
-        }
-
-        private bool IsOverPad(Vector2 screen)
-        {
-            var layout = Root.layout;
-            if (layout.width <= 0f || Screen.width <= 0)
+            Vector2 at = mouse.position.ReadValue();
+            var panel = Root.panel;
+            if (panel == null)
             {
-                return false;
+                return;
             }
-            var panel = new Vector2(screen.x * layout.width / Screen.width, (Screen.height - screen.y) * layout.height / Screen.height);
-            return _stickArea.worldBound.Contains(panel);
+            // 클릭 자리의 맨 위 UI를 집는다 — 다른 화면의 버튼을 누른 클릭으로 쏘지 않게.
+            var picked = panel.Pick(RuntimePanelUtils.ScreenToPanel(panel, new Vector2(at.x, Screen.height - at.y)));
+            bool hitSuper = picked != null && (picked == _superButton || _superButton.Contains(picked));
+            if (KnockbackPadViewModel.DesktopClickFires(picked == null, picked != null && Root.Contains(picked), hitSuper))
+            {
+                _viewModel.FireAtGroundPoint(at);
+            }
         }
 
         private void BuildAmmoBar()
@@ -220,7 +221,7 @@ namespace LOP.UI
 
         private void OnFireDown(PointerDownEvent evt)
         {
-            if (_firePointer != -1 || !KnockbackPadViewModel.AcceptsFirePointer(evt.pointerType, MouseActsAsTouch))
+            if (_firePointer != -1 || !KnockbackPadViewModel.AcceptsPadPointer(evt.pointerType, MouseActsAsTouch))
             {
                 return;
             }
@@ -229,7 +230,6 @@ namespace LOP.UI
             MoveFireButtonTo(_fireButton.parent.WorldToLocal(evt.position));
             _fireDrag = Vector2.zero;
             _fireMaxDrag01 = 0f;
-            _fireDownTime = Time.unscaledTime;
             _fireSamples.Clear();
             ((VisualElement)evt.currentTarget).CapturePointer(evt.pointerId);
             evt.StopPropagation();
@@ -262,7 +262,7 @@ namespace LOP.UI
                 return;
             }
             // 놓는 순간의 값을 먼저 챙긴다 — 캡처를 풀면 CaptureOut이 ResetFire로 값을 지운다.
-            var outcome = KnockbackPadViewModel.OutcomeOnRelease(Time.unscaledTime - _fireDownTime, _fireMaxDrag01, _fireDrag.magnitude);
+            var outcome = KnockbackPadViewModel.OutcomeOnRelease(_fireMaxDrag01, _fireDrag.magnitude);
             //  쏠지 말지(취소)는 지금 손가락 자리로, 방향은 떼기 직전 멈춰 있던 끌기로.
             Vector2 drag = KnockbackPadViewModel.SettledDrag(_fireSamples, Time.unscaledTime, _fireDrag);
             ((VisualElement)evt.currentTarget).ReleasePointer(evt.pointerId);
@@ -285,7 +285,7 @@ namespace LOP.UI
             _fireDrag = Vector2.zero;
             _fireSamples.Clear();
             _fireMaxDrag01 = 0f;
-            _viewModel.UpdateAim(false, 0f, 0f, Vector2.zero);
+            _viewModel.UpdateAim(false, 0f, Vector2.zero);
             if (_fireHandle != null)
             {
                 _fireHandle.style.translate = new Translate(0, 0);
@@ -321,7 +321,7 @@ namespace LOP.UI
         private void OnStickDown(PointerDownEvent evt)
         {
             // 이미 이동 중인 손가락이 있으면 두 번째 손가락이 스틱을 빼앗지 않는다(영역이 위아래 전부라 엄지가 넘어오기 쉽다).
-            if (_stickPointer != -1)
+            if (_stickPointer != -1 || !KnockbackPadViewModel.AcceptsPadPointer(evt.pointerType, MouseActsAsTouch))
             {
                 return;
             }

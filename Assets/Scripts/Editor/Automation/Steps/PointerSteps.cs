@@ -108,6 +108,7 @@ namespace LOP.EditorTools.Automation
 
     /// <summary>
     /// (x,y)에서 눌러 duration_ms 동안 (to_x,to_y)로 끌고 뗀다. 움직임은 에디터 틱(초당 10번)마다 한 번 — 그보다 고운 궤적은 없다.
+    /// (via_x,via_y)를 주면 앞 절반에 거기까지 갔다가 뒤 절반에 끝점으로 간다 — "끌었다 되돌려 놓기(취소)" 같은 왕복을 만든다.
     /// 끝점에 한 틱 머문 뒤 뗀다: 같은 프레임에 움직임과 뗌이 오면 끝점을 못 보는 코드가 있다.
     /// </summary>
     public sealed class DragStep : IStepHandler
@@ -122,6 +123,7 @@ namespace LOP.EditorTools.Automation
         {
             InputRules.ValidatePoint(step, "x", "y", errors);
             InputRules.ValidatePoint(step, "to_x", "to_y", errors);
+            if (step.Has("via_x") || step.Has("via_y")) InputRules.ValidatePoint(step, "via_x", "via_y", errors);
             InputRules.ValidateDevice(step, errors);
             if (step.Has("duration_ms") && !(step.Int("duration_ms") > 0)) errors.Add($"{step}: duration_ms는 0보다 큰 정수");
         }
@@ -152,9 +154,16 @@ namespace LOP.EditorTools.Automation
                 ctx.Scratch["at_end"] = true;
                 return StepResult.Running;
             }
-            if (!ctx.Driver.QueuePointer(device, Vector2.Lerp(from, to, (float)t), PointerPhase.Move, out why)) return StepResult.Fail(why);
+            if (!ctx.Driver.QueuePointer(device, PathAt(ctx.Step, from, to, (float)t), PointerPhase.Move, out why)) return StepResult.Fail(why);
             ctx.Waiting = "끄는 중";
             return StepResult.Running;
+        }
+
+        private static Vector2 PathAt(ScenarioStep step, Vector2 from, Vector2 to, float t)
+        {
+            if (!step.Has("via_x")) return Vector2.Lerp(from, to, t);
+            var via = InputRules.Point(step, "via_x", "via_y");
+            return t < 0.5f ? Vector2.Lerp(from, via, t * 2f) : Vector2.Lerp(via, to, t * 2f - 1f);
         }
     }
 }

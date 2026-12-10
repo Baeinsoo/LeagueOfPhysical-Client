@@ -14,15 +14,18 @@ namespace LOP
     /// </summary>
     public class FlappyWingMountView : ILateTickable, System.IDisposable
     {
-        //  기수 자리 — 새 등의 홈에 깔린 안장에 걸터앉아, 엉덩이를 묻고 앞으로 깊이 숙인다. 머리가 새 몸통 위에 모자처럼 얹혀
-        //  새와 기수를 합친 모양이 동그랗게 보이게(꼬리깃이 머리 뒤를 감싼다). 새는 조금 줄이고 기수는 키워 둘이 비슷한 존재감.
+        //  기수 자리 — 새 등의 안장 위에 걸터앉아 다리로 새를 끼고, 손에 쥔 고삐가 새 목으로 이어진다. 옆에서 볼 때
+        //  몸통·팔·고삐가 보여야 "새를 탄" 것으로 읽힌다(엉덩이를 묻었더니 새와 얼굴만 붙은 한 몸처럼 보였다).
+        //  새는 조금 줄이고 기수는 키워 둘이 비슷한 존재감. 꼬리깃이 위로 말려 머리 뒤를 감싸 둥근 모양을 돕는다.
         public const float BirdScale = 0.9f;
         public const float RiderScale = 0.8f;
-        public const float LeanDegrees = 55f;     // 앞으로 숙임
-        public const float HipDrop = 0.16f;       // 안장 자리보다 엉덩이를 묻는 깊이(새 원래 크기 기준)
+        public const float LeanDegrees = 30f;     // 앞으로 숙임
+        public const float SeatLift = 0.06f;      // 안장 자리보다 엉덩이를 올리는 높이(새 원래 크기 기준) — 몸통이 등 위로 드러나게
+        private static readonly Vector3 ReinAnchor = new Vector3(0.30f, 0.20f, 0.10f);   // 고삐가 새에 닿는 자리(목 양옆, 새 기준)
+        private const float ReinRadius = 0.0075f;
         private const float StandingHipHeight = 0.40f;   // 사람형 뼈대가 없는 몸이면 서 있는 치비의 엉덩이 높이로(원래 크기 기준)
         /// <summary>앉은 기수의 머리 꼭대기가 판정 공 꼭대기보다 높은 만큼(판에서 잰 값, 약). 기절 별·내 표시가 이 위를 피한다.</summary>
-        public const float HeadTopAboveBall = 0.50f;
+        public const float HeadTopAboveBall = 0.80f;
         private static readonly Quaternion BirdFacing = Quaternion.Euler(0f, -90f, 0f);   // 새 +x(앞) → 틀의 +z
         private static readonly Quaternion RaceFrame = Quaternion.Euler(0f, 90f, 0f);     // 틀의 +z → 월드 진행 방향 +x
         /// <summary>고른 새를 못 불러올 때 대신 태우는 새(이미 배포된 옛 플래피 새).</summary>
@@ -52,6 +55,8 @@ namespace LOP
             public HumanPoseHandler PoseHandler;   // 앉은 자세를 뼈에 덮어쓴다. 사람형 뼈대가 아니면 없다
             public HumanPose PoseBuffer;
             public Transform Hips;
+            public Transform HandL, HandR;
+            public Transform ReinL, ReinR;
         }
 
         private readonly ActorRegistry actorRegistry;
@@ -193,6 +198,8 @@ namespace LOP
             {
                 seat.PoseHandler = new HumanPoseHandler(animator.avatar, animator.transform);
                 seat.Hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                seat.HandL = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                seat.HandR = animator.GetBoneTransform(HumanBodyBones.RightHand);
             }
             seat.Model.gameObject.SetActive(true);
             // 새·코스튬 렌더러가 늘었다 — 기절색·깜빡임이 전부에 걸리게 다시 모은다.
@@ -211,6 +218,9 @@ namespace LOP
             seat.WingR = bird.Find("WingR");
             seat.WingLRest = seat.WingL != null ? seat.WingL.localRotation : Quaternion.identity;
             seat.WingRRest = seat.WingR != null ? seat.WingR.localRotation : Quaternion.identity;
+            var leather = bird.Find("SaddlePad")?.GetComponent<Renderer>()?.sharedMaterial;
+            seat.ReinL = MakeRein(bird, leather);
+            seat.ReinR = MakeRein(bird, leather);
             var saddle = bird.Find("Saddle");
             seat.SaddleLocal = saddle != null ? saddle.localPosition : DefaultSaddle;
         }
@@ -229,7 +239,7 @@ namespace LOP
 
             bool beforeStart = renderClock.TickFor(entity.Id) < world.GameplayStartTick;
             bool finished = entity.Get<FinishState>()?.Finished ?? false;
-            // 출발 전·결승 뒤엔 새를 기울이지 않는다. 기수는 늘 숙인 채 — 허리를 펴면 머리가 솟아 둥근 모양이 깨진다.
+            // 출발 전·결승 뒤엔 새를 기울이지 않는다. 기수는 늘 같은 자세 — 허리를 펴면 머리가 솟아 둥근 모양이 깨진다.
             bool still = FlappyRiderPose.Upright(beforeStart, finished);
             float targetTilt = still ? 0f : FlappyRiderPose.TiltDegrees(seat.SmoothVy, config.FlapImpulse, config.MaxFallSpeed);
             seat.Tilt = Mathf.Lerp(seat.Tilt, targetTilt, 1f - Mathf.Exp(-TiltSharpness * dt));
@@ -246,7 +256,7 @@ namespace LOP
             }
 
             // 엉덩이를 축으로 앞(+z)으로 숙인다. 애니메이터가 뼈를 다 움직인 뒤(LateTick)라 앉은 자세를 덮어쓸 수 있다.
-            var hip = pivot + tilt * BirdFacing * ((seat.SaddleLocal - new Vector3(0f, HipDrop, 0f)) * BirdScale);
+            var hip = pivot + tilt * BirdFacing * ((seat.SaddleLocal + new Vector3(0f, SeatLift, 0f)) * BirdScale);
             var body = tilt * Quaternion.Euler(LeanDegrees, 0f, 0f);
             var hipsLocal = new Vector3(0f, StandingHipHeight, 0f);
             if (seat.PoseHandler != null)
@@ -266,12 +276,50 @@ namespace LOP
             }
             seat.Model.localRotation = body * seat.RestRotation;
             seat.Model.localPosition = hip - seat.Model.localRotation * Vector3.Scale(seat.Model.localScale, hipsLocal);
+            if (seat.Bird != null)
+            {
+                StretchRein(seat.ReinL, seat.HandL, seat.Bird.TransformPoint(ReinAnchor));
+                StretchRein(seat.ReinR, seat.HandR, seat.Bird.TransformPoint(new Vector3(ReinAnchor.x, ReinAnchor.y, -ReinAnchor.z)));
+            }
 
             // 날개 — 오를 때 빠르게, 평소 느리게 퍼덕인다.
             seat.WingPhase += dt * (seat.SmoothVy > 1f ? 24f : 9f);
             float wing = Mathf.Sin(seat.WingPhase) * 28f;
             if (seat.WingL != null) seat.WingL.localRotation = seat.WingLRest * Quaternion.Euler(0f, 0f, wing);
             if (seat.WingR != null) seat.WingR.localRotation = seat.WingRRest * Quaternion.Euler(0f, 0f, wing);
+        }
+
+        // 고삐 한 가닥 — 새의 자식이라 새와 함께 사라지고 기절색도 같이 입는다. 손이 없는 몸이면 숨긴다.
+        private static Transform MakeRein(Transform bird, Material leather)
+        {
+            var rein = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            rein.name = "Rein";
+            Object.DestroyImmediate(rein.GetComponent<Collider>());
+            if (leather != null)
+            {
+                rein.GetComponent<Renderer>().sharedMaterial = leather;
+            }
+            rein.transform.SetParent(bird, false);
+            return rein.transform;
+        }
+
+        // 원기둥(높이 2, 가운데 원점)을 손 → 새 목 사이로 늘린다. 아래 끝이 손에 닿는다.
+        private static void StretchRein(Transform rein, Transform hand, Vector3 anchor)
+        {
+            if (rein == null)
+            {
+                return;
+            }
+            rein.gameObject.SetActive(hand != null);
+            if (hand == null)
+            {
+                return;
+            }
+            var span = anchor - hand.position;
+            float scale = rein.parent.lossyScale.x;
+            rein.position = (hand.position + anchor) * 0.5f;
+            rein.up = span.normalized;
+            rein.localScale = new Vector3(ReinRadius * 2f, span.magnitude * 0.5f, ReinRadius * 2f) / scale;
         }
 
         public void Dispose()
@@ -295,14 +343,15 @@ namespace LOP
         {
             private static readonly (string Muscle, float Value)[] Values =
             {
-                ("Left Upper Leg Front-Back", 0.8f), ("Right Upper Leg Front-Back", 0.8f),   // 허벅지를 앞으로 바짝 — 무릎이 새 몸통 안에
-                ("Left Upper Leg In-Out", 0.3f), ("Right Upper Leg In-Out", 0.3f),
-                ("Left Lower Leg Stretch", -1f), ("Right Lower Leg Stretch", -1f),           // 무릎 접기
+                // 이 치비 뼈대는 허벅지 앞뒤 값이 음수일 때 앞으로 든다(양수면 뒤로 — 무릎 꿇은 자세가 된다).
+                ("Left Upper Leg Front-Back", -1f), ("Right Upper Leg Front-Back", -1f),     // 허벅지를 앞으로 — 새를 걸터앉음
+                ("Left Upper Leg In-Out", 1f), ("Right Upper Leg In-Out", 1f),               // 새 몸통을 끼고 벌림
+                ("Left Lower Leg Stretch", -0.6f), ("Right Lower Leg Stretch", -0.6f),       // 무릎 접기
                 ("Left Shoulder Down-Up", 0.3f), ("Right Shoulder Down-Up", 0.3f),
-                ("Left Arm Down-Up", 0f), ("Right Arm Down-Up", 0f),
-                ("Left Arm Front-Back", -1f), ("Right Arm Front-Back", -1f),                 // 팔을 앞으로 — 안장 손잡이 쪽
-                ("Left Forearm Stretch", 0.3f), ("Right Forearm Stretch", 0.3f),
-                ("Neck Nod Down-Up", 0.9f), ("Head Nod Down-Up", 0.9f),                      // 깊이 숙인 몸에서 고개를 들어 앞을 본다
+                ("Left Arm Down-Up", -0.3f), ("Right Arm Down-Up", -0.3f),
+                ("Left Arm Front-Back", -0.7f), ("Right Arm Front-Back", -0.7f),             // 팔을 앞으로 — 고삐를 쥠
+                ("Left Forearm Stretch", 0.4f), ("Right Forearm Stretch", 0.4f),
+                ("Neck Nod Down-Up", 0.5f), ("Head Nod Down-Up", 0.5f),                      // 숙인 몸에서 고개를 들어 앞을 본다
             };
             private static int[] indices;
 

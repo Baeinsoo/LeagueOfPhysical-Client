@@ -212,8 +212,8 @@ namespace LOP.Tests
             view.LateTick();
 
             // 새 원점 = 판정 공 중심(발밑 + 0.45), 새의 앞(+x) = 진행 방향. 새는 0.9배라 안장 자리도 0.9배,
-            // 엉덩이는 안장보다 HipDrop만큼 묻는다(머리가 새 등에 얹혀 전체가 동그랗게 보이게).
-            var seatLocal = (new Vector3(-0.10f, 0.25f, 0f) - new Vector3(0f, FlappyWingMountView.HipDrop, 0f)) * FlappyWingMountView.BirdScale;
+            // 엉덩이는 안장보다 SeatLift만큼 위 — 몸통이 새 등 위로 드러나 "탄" 것으로 보이게.
+            var seatLocal = (new Vector3(-0.10f, 0.25f, 0f) + new Vector3(0f, FlappyWingMountView.SeatLift, 0f)) * FlappyWingMountView.BirdScale;
             var expected = visual.transform.position + new Vector3(0f, 0.45f, 0f) + seatLocal;
             Assert.AreEqual(0.9f, Mount.localScale.x, 1e-4f, "새는 0.9배");
             var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
@@ -233,6 +233,34 @@ namespace LOP.Tests
             var head = RiderAnimator.GetBoneTransform(HumanBodyBones.Head).position;
             Assert.Greater(head.y - hips.y, 0.1f, "머리가 엉덩이 위 " + head.ToString("F3") + " / " + hips.ToString("F3"));
             Assert.Greater(head.x - hips.x, 0.05f, "머리가 엉덩이보다 앞(+x)");
+        }
+
+        //  기수 다리는 앞으로 걸쳐 새를 낀다 — 이 치비 뼈대는 허벅지 근육값이 음수일 때 앞이다(양수로 넣어 무릎 꿇은 자세가 됐었다).
+        [Test]
+        public void 기수_무릎은_엉덩이보다_앞에_있다()
+        {
+            Ride();
+            var a = RiderAnimator;
+            var hips = a.GetBoneTransform(HumanBodyBones.Hips).position;
+            var knee = a.GetBoneTransform(HumanBodyBones.LeftLowerLeg).position;
+            Assert.Greater(knee.x - hips.x, 0.03f, "무릎 " + knee.ToString("F3") + " / 엉덩이 " + hips.ToString("F3"));
+        }
+
+        //  손에서 새 목까지 고삐 두 가닥 — 옆에서 볼 때 "새를 타고 있다"로 읽히는 신호.
+        [Test]
+        public void 고삐가_양손에서_새_목으로_이어진다()
+        {
+            Ride();
+            var a = RiderAnimator;
+            var reins = new List<Transform>();
+            foreach (var t in Mount.GetComponentsInChildren<Transform>()) if (t.name == "Rein") reins.Add(t);
+            Assert.AreEqual(2, reins.Count, "고삐 두 가닥");
+            foreach (var (bone, rein) in new[] { (HumanBodyBones.LeftHand, reins[0]), (HumanBodyBones.RightHand, reins[1]) })
+            {
+                var hand = a.GetBoneTransform(bone).position;
+                var end = rein.position - rein.up * rein.lossyScale.y;   // 원기둥 아래 끝 = 손 쪽
+                Assert.Less(Vector3.Distance(end, hand), 0.03f, bone + " 손 " + hand.ToString("F3") + " / 고삐 끝 " + end.ToString("F3"));
+            }
         }
 
         //  출발 전(카운트다운)에도 같은 숙인 자세 — 허리를 펴면 머리가 불쑥 솟아 둥근 모양이 깨진다(사용자 12-10).

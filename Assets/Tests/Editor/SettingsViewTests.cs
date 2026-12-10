@@ -16,9 +16,9 @@ namespace LOP.Tests
         private const string Uss = "Assets/UI/Shell/SettingsView.uss";
         private const string On = "kit-toggle__opt--on";
 
-        private static readonly string[] Keys = { FlappyDisplayPrefs.ShakeOffKey, FlappyDisplayPrefs.ShowOpponentNamesKey, BrickWallStageLighting.HighFxKey };
-        private readonly bool[] had = new bool[3];
-        private readonly int[] saved = new int[3];
+        private static readonly string[] Keys = { FlappyDisplayPrefs.ShakeOffKey, FlappyDisplayPrefs.ShowOpponentNamesKey, BrickWallStageLighting.HighFxKey, MoveStickPrefs.LockedKey };
+        private readonly bool[] had = new bool[4];
+        private readonly int[] saved = new int[4];
         private SettingsView view;
 
         [SetUp]
@@ -53,6 +53,20 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 이동_조이스틱은_기본_따라오기이고_고정을_고르면_저장된다()
+        {
+            var root = Open();
+            Assert.IsTrue(root.Q("settings-stick-follow").ClassListContains(On), "기본 따라오기");
+            Assert.IsFalse(root.Q("settings-stick-locked").ClassListContains(On));
+
+            view.SetMoveStickLocked(true);
+
+            Assert.IsTrue(MoveStickPrefs.Locked);
+            Assert.IsTrue(root.Q("settings-stick-locked").ClassListContains(On));
+            Assert.IsFalse(root.Q("settings-stick-follow").ClassListContains(On));
+        }
+
+        [Test]
         public void 흔들림은_기본으로_켜져_있다()
         {
             Assert.IsFalse(FlappyDisplayPrefs.ShakeOff);
@@ -63,7 +77,7 @@ namespace LOP.Tests
         {
             string x = File.ReadAllText(Uxml);
             ShellFrameTests.AssertShellFrame(x);
-            foreach (var n in new[] { "settings-shake-row", "settings-shake-on", "settings-shake-off", "settings-names-row", "settings-names-hide", "settings-names-show", "settings-fx-row", "settings-fx-on", "settings-fx-off" })
+            foreach (var n in new[] { "settings-shake-row", "settings-shake-on", "settings-shake-off", "settings-names-row", "settings-names-hide", "settings-names-show", "settings-fx-row", "settings-fx-on", "settings-fx-off", "settings-stick-row", "settings-stick-follow", "settings-stick-locked" })
             {
                 StringAssert.Contains($"name=\"{n}\"", x);
             }

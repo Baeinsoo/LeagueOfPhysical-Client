@@ -20,6 +20,8 @@ namespace LOP.UI
 
         private int _joystickPointerId = -1;
         private Vector2 _joystickCenter; // joystick-area 로컬 좌표 기준 중심
+        private Vector2 _joystickAnchor;
+        private float _joystickMaxDrift;
 
         public GamePadView(GamePadViewModel viewModel)
         {
@@ -94,6 +96,8 @@ namespace LOP.UI
 
             // 누른 위치에 조이스틱 배경을 띄운다(플로팅 조이스틱).
             _joystickCenter = (Vector2)evt.localPosition;
+            _joystickAnchor = _joystickCenter;
+            _joystickMaxDrift = MoveStickPrefs.MaxDrift(MaxRadius);
             _joystickBg.style.visibility = Visibility.Visible;
             _joystickBg.style.left = _joystickCenter.x - BackgroundOuter / 2f;
             _joystickBg.style.top = _joystickCenter.y - BackgroundOuter / 2f;
@@ -139,7 +143,7 @@ namespace LOP.UI
         private void UpdateJoystick(Vector2 localPosition)
         {
             //  중심이 손가락을 따라온다 — 고정이면 원 밖으로 민 만큼 되돌아와야 반대로 꺾여 "한 번 더 가는" 유격이 생긴다.
-            Vector2 push = FloatingStick.Follow(ref _joystickCenter, localPosition, MaxRadius);
+            Vector2 push = FloatingStick.Follow(ref _joystickCenter, _joystickAnchor, localPosition, MaxRadius, _joystickMaxDrift);
             _joystickBg.style.left = _joystickCenter.x - BackgroundOuter / 2f;
             _joystickBg.style.top = _joystickCenter.y - BackgroundOuter / 2f;
             PlaceHandle(push * MaxRadius);

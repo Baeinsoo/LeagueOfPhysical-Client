@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace LOP.UI
 {
     /// <summary>
-    /// 설정 셸. 항목: "연출 효과"(벽 허물기 조명) · "화면 흔들림"(spec §3 "흔들림 끄기" — 충돌·대시 흔들림 모두) · "상대 이름 보기"(spec §2).
+    /// 설정 셸. 항목: "이동 조이스틱"(따라오기/고정 — 다음에 누를 때부터) · "연출 효과"(벽 허물기 조명) · "화면 흔들림"(spec §3 "흔들림 끄기" — 충돌·대시 흔들림 모두) · "상대 이름 보기"(spec §2).
     /// 값은 기기(PlayerPrefs)에 남고 다음 판부터 적용된다 — 경기 스코프가 지어질 때 읽는다(설정은 로비에서만 열린다).
     /// <para>셸 틀만 있는 UXML(ShellView.uxml)로 열려도 깨지지 않게 항목이 없으면 건너뛴다 — 셸 틀 시험이 그렇게 연다.</para>
     /// </summary>
@@ -18,6 +18,8 @@ namespace LOP.UI
         private Button _namesShow;
         private Button _fxOn;
         private Button _fxOff;
+        private Button _stickFollow;
+        private Button _stickLocked;
 
         protected override string Title => "설정";
 
@@ -31,6 +33,10 @@ namespace LOP.UI
             _namesShow = Root.Q<Button>("settings-names-show");
             _fxOn = Root.Q<Button>("settings-fx-on");
             _fxOff = Root.Q<Button>("settings-fx-off");
+            _stickFollow = Root.Q<Button>("settings-stick-follow");
+            _stickLocked = Root.Q<Button>("settings-stick-locked");
+            if (_stickFollow != null) _stickFollow.clicked += OnStickFollow;
+            if (_stickLocked != null) _stickLocked.clicked += OnStickLocked;
             if (_fxOn != null) _fxOn.clicked += OnFxOn;
             if (_fxOff != null) _fxOff.clicked += OnFxOff;
             if (_shakeOn != null) _shakeOn.clicked += OnShakeOn;
@@ -42,6 +48,8 @@ namespace LOP.UI
 
         public override void OnClose()
         {
+            if (_stickFollow != null) _stickFollow.clicked -= OnStickFollow;
+            if (_stickLocked != null) _stickLocked.clicked -= OnStickLocked;
             if (_fxOn != null) _fxOn.clicked -= OnFxOn;
             if (_fxOff != null) _fxOff.clicked -= OnFxOff;
             if (_shakeOn != null) _shakeOn.clicked -= OnShakeOn;
@@ -51,6 +59,8 @@ namespace LOP.UI
             base.OnClose();
         }
 
+        private void OnStickFollow() => SetMoveStickLocked(false);
+        private void OnStickLocked() => SetMoveStickLocked(true);
         private void OnShakeOn() => SetShakeOff(false);
         private void OnShakeOff() => SetShakeOff(true);
         private void OnFxOn() => SetHighFx(true);
@@ -59,6 +69,13 @@ namespace LOP.UI
         private void OnNamesShow() => SetShowOpponentNames(true);
 
         //  누르는 즉시 디스크에 쓴다 — 폰에서 앱을 날리면(스와이프 종료) 저장 안 된 PlayerPrefs가 사라진다.
+        internal void SetMoveStickLocked(bool locked)
+        {
+            MoveStickPrefs.SetLocked(locked);
+            PlayerPrefs.Save();
+            Refresh();
+        }
+
         internal void SetShakeOff(bool off)
         {
             FlappyDisplayPrefs.SetShakeOff(off);
@@ -85,6 +102,9 @@ namespace LOP.UI
             bool shakeOff = FlappyDisplayPrefs.ShakeOff;
             bool showNames = FlappyDisplayPrefs.ShowOpponentNames;
             bool fx = BrickWallStageLighting.HighFx;
+            bool locked = MoveStickPrefs.Locked;
+            _stickFollow?.EnableInClassList(OnClass, !locked);
+            _stickLocked?.EnableInClassList(OnClass, locked);
             _fxOn?.EnableInClassList(OnClass, fx);
             _fxOff?.EnableInClassList(OnClass, !fx);
             _shakeOn?.EnableInClassList(OnClass, !shakeOff);

@@ -19,6 +19,8 @@ namespace LOP.UI
         private VisualElement _joystickHandle;
         private int _stickPointer = -1;
         private Vector2 _stickOrigin;
+        private Vector2 _stickAnchor;
+        private float _stickMaxDrift;
         private IVisualElementScheduledItem _tick;
         private bool _disposed;
 
@@ -105,6 +107,8 @@ namespace LOP.UI
         {
             _stickPointer = evt.pointerId;
             _stickOrigin = evt.localPosition;
+            _stickAnchor = _stickOrigin;
+            _stickMaxDrift = MoveStickPrefs.MaxDrift(StickRadius);
             Show(_joystickBg);
             Place(_joystickBg, _stickOrigin);
             CenterInParent(_joystickHandle, _joystickBg, Vector2.zero);
@@ -118,7 +122,7 @@ namespace LOP.UI
                 return;
             }
 
-            Vector2 stick = FloatingStick.Follow(ref _stickOrigin, evt.localPosition, StickRadius);
+            Vector2 stick = FloatingStick.Follow(ref _stickOrigin, _stickAnchor, evt.localPosition, StickRadius, _stickMaxDrift);
             Place(_joystickBg, _stickOrigin);
             CenterInParent(_joystickHandle, _joystickBg, stick * StickRadius);
 

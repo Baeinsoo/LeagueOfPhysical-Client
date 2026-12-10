@@ -5,8 +5,8 @@ using UnityEngine;
 namespace LOP.Tests
 {
     /// <summary>
-    /// 내 새 둘레 흰 테두리(뒤에 한 겹 큰 흰 원판)와 머리 위 노란 화살표(spec §2). 외곽선 셰이더 대신 스프라이트 —
-    /// 모바일 비용과 머티리얼 주인 문제(StunAppearance)를 피한다.
+    /// 내 새 표시 = 머리 위 노란 화살표(짙은 테두리, 위아래로 흔들림) 하나. 몸 뒤 흰 원판은 12-10 사용자 선택으로 뺐다
+    /// (업계 관례 — 브롤할라 "나만 보이는 화살표").
     /// </summary>
     public class FlappyMyBirdMarkerTests
     {
@@ -60,18 +60,40 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 원판은_몸_중심_뒤에_테두리만큼_크게()
+        public void 몸_둘레_원판은_없고_화살표_하나뿐()
         {
             MyBird(new Vector3(10f, 2f, 0f));
 
             marker.LateTick(0f);
 
             Assert.IsTrue(marker.Visible);
-            Vector3 p = marker.Silhouette.position;
-            Assert.AreEqual(10f, p.x, 1e-4f);
-            Assert.AreEqual(2f + R, p.y, 1e-4f, "그림 뿌리는 발밑 — 몸 중심은 반지름만큼 위");
-            Assert.AreEqual(FlappyMyBirdMarker.BehindZ, p.z, 1e-4f, "카메라 반대쪽(+z)이라 몸에 가려 테두리만 보인다");
-            Assert.AreEqual(2f * (R + FlappyMyBirdMarker.RingWidth), marker.Silhouette.lossyScale.x, 1e-4f);
+            var renderers = visual.GetComponentsInChildren<SpriteRenderer>();
+            Assert.AreEqual(1, renderers.Length, "흰 원판을 뺐다 — 화살표만 남는다");
+            Assert.AreSame(marker.Arrow, renderers[0].transform);
+        }
+
+        [Test]
+        public void 화살표는_가운데_노랗고_가장자리는_짙다()
+        {
+            //  하늘·나무 벽 어느 배경에서도 읽히게 짙은 테두리를 두른다(12-10 사용자 선택 B).
+            MyBird(Vector3.zero);
+            marker.LateTick(0f);
+
+            var r = marker.Arrow.GetComponent<SpriteRenderer>();
+            Color Seen(float u, float v)
+            {
+                var tex = r.sprite.texture;
+                return tex.GetPixelBilinear(u, v) * r.color;
+            }
+
+            Color center = Seen(0.5f, 0.6f);
+            Assert.Greater(center.r, 0.9f);
+            Assert.Greater(center.g, 0.7f);
+            Assert.Less(center.b, 0.5f, "가운데는 노랑");
+
+            Color topEdge = Seen(0.5f, 0.97f);   // 위 변(넓은 쪽) 바로 안쪽 띠
+            Assert.Greater(topEdge.a, 0.9f);
+            Assert.Less(topEdge.r + topEdge.g + topEdge.b, 0.8f, "가장자리는 짙은 테두리");
         }
 
         [Test]
@@ -96,7 +118,6 @@ namespace LOP.Tests
 
             visual.position = new Vector3(20f, 3f, 0f);   // 보간기가 하는 일
 
-            Assert.AreEqual(20f, marker.Silhouette.position.x, 1e-4f);
             Assert.AreEqual(20f, marker.Arrow.position.x, 1e-4f);
         }
 

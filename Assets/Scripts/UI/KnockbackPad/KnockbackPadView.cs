@@ -11,9 +11,9 @@ namespace LOP.UI
     public class KnockbackPadView : UIView
     {
         // 스틱을 끝까지 민 것으로 치는 거리(px). 손 크기 기준이라 화면 크기와 무관하다.
-        private const float StickRadius = 96f;
+        private const float StickRadius = 147f;
         // 발사 버튼을 끌 때 끝까지 끈 것으로 치는 거리(px).
-        private const float FireDragRadius = 97f;
+        private const float FireDragRadius = 147f;
         private const float StunnedFireOpacity = 0.35f;
 
         private readonly KnockbackPadViewModel _viewModel;
@@ -26,13 +26,14 @@ namespace LOP.UI
         private VisualElement _stickArea;
         private VisualElement _superButton;
         private VisualElement _superFill;
+        private VisualElement _superRing;
         private readonly List<VisualElement> _ammoFills = new List<VisualElement>();
         private int _firePointer = -1;
         private Vector2 _fireOrigin;
         private Vector2 _fireDrag;      // 마지막 끌기 벡터(화면 기준 위 = +y, 버튼 반경 대비 −1~1)
         private float _fireMaxDrag01;
         private float _fireDownTime;
-        private const float FireHandleMaxOffset = 97f;
+        private const float FireHandleMaxOffset = 147f;
         //  최근 끌기 기록 — 놓을 때 떼는 순간의 미끄러짐을 버리려고(KnockbackPadViewModel.SettledDrag).
         private readonly System.Collections.Generic.List<(float time, Vector2 drag)> _fireSamples
             = new System.Collections.Generic.List<(float, Vector2)>();
@@ -77,6 +78,8 @@ namespace LOP.UI
             _superFill = Root.Q<VisualElement>("super-fill");
             _superButton.RegisterCallback<PointerDownEvent>(OnSuperDown);
             _superButton.style.display = _viewModel.SuperVisible ? DisplayStyle.Flex : DisplayStyle.None;
+            _superRing = Root.Q<VisualElement>("super-ring");
+            if (_superRing != null) _superRing.style.display = _superButton.style.display;
 
             // UIView는 MonoBehaviour가 아니라 Update가 없다 — 패널 스케줄러로 매 프레임 돈다.
             _tick = Root.schedule.Execute(_ => Tick()).Every(0);

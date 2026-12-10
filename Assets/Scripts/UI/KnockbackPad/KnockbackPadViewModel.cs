@@ -8,8 +8,8 @@ namespace LOP.UI
     {
         public enum TapOrDrag { None, Tap, Drag }
 
-        /// <summary>끌기로 치는 최소 거리(버튼 반경 대비 0~1).</summary>
-        public const float DragThreshold = 0.3f;
+        /// <summary>끌기로 치는 최소 거리(버튼 반경 대비 0~1). 반경 147에서 약 27px — 반경을 키워도 손가락 거리는 그대로 둔다.</summary>
+        public const float DragThreshold = 0.18f;
         /// <summary>누른 뒤 이 시간 안에 뗐고 안 끌었으면 톡이다.</summary>
         public const float TapSeconds = 0.25f;
         /// <summary>자동 조준이 보는 거리의 기본값(사거리 13 + 몸 크기 여유). 사거리 아이템을 먹으면 <see cref="AutoAimRangeFor"/>가 더 길다.</summary>
@@ -222,8 +222,8 @@ namespace LOP.UI
         /// <summary>떼기 직전 이만큼의 움직임은 버린다 — 손을 떼며 닿은 면이 줄어 좌표가 몇 px 미끄러진다.</summary>
         public const float ReleaseSettleSeconds = 0.06f;
 
-        /// <summary>그 사이 이보다 크게 움직였으면(끌기 반경 대비) 미끄러짐이 아니라 다시 겨눈 것으로 본다 — 약 13px.</summary>
-        public const float ReleaseSlipMax = 0.15f;
+        /// <summary>그 사이 이보다 크게 움직였으면(끌기 반경 대비) 미끄러짐이 아니라 다시 겨눈 것으로 본다 — 반경 147에서 약 13px.</summary>
+        public const float ReleaseSlipMax = 0.09f;
 
         /// <summary>
         /// 놓을 때 쓸 끌기. 떼기 <see cref="ReleaseSettleSeconds"/> 전까지의 마지막 끌기(조준선에 보이던 방향)를 쓴다.

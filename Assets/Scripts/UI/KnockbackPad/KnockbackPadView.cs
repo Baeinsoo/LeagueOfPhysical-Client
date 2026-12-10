@@ -244,7 +244,7 @@ namespace LOP.UI
             _fireDrag = new Vector2(clamped.x, -clamped.y) / FireDragRadius;
             _fireMaxDrag01 = Mathf.Max(_fireMaxDrag01, _fireDrag.magnitude);
             //  손잡이는 손가락과 1:1 — 절반만 움직이면 눈으로 맞춘 조준과 실제 입력이 어긋난다.
-            //  단, 고리 밖으로 빠져나가지 않게 고리 반경(70px)에서 멈춘다.
+            //  단, 고리 밖으로 빠져나가지 않게 고리 반경(FireHandleMaxOffset)에서 멈춘다.
             Vector2 handle = Vector2.ClampMagnitude(clamped, FireHandleMaxOffset);
             _fireHandle.style.translate = new Translate(handle.x, handle.y);
             float now = Time.unscaledTime;

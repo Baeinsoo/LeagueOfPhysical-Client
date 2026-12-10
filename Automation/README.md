@@ -46,6 +46,7 @@ unity cmd automation_step --project-path $P --step '{"op":"log","message":"여�
 # 매크로(재생 중) — 좌표·글자·화면 비교
 unity cmd automation_step --project-path $P --step '{"op":"touch","x":0.5,"y":0.5}'
 unity cmd automation_step --project-path $P --step '{"op":"drag","x":0.2,"y":0.8,"to_x":0.8,"to_y":0.8,"duration_ms":400}'
+unity cmd automation_step --project-path $P --step '{"op":"drag","x":0.8,"y":0.6,"via_x":0.9,"via_y":0.6,"to_x":0.8,"to_y":0.6,"duration_ms":800}'  # 갔다가 되돌아오기(앞 절반 via까지, 뒤 절반 끝점까지)
 unity cmd automation_step --project-path $P --step '{"op":"ui_type","name":"cdn-input","value":"봇01","submit":true}'
 unity cmd automation_step --project-path $P --step '{"op":"snapshot_compare","baseline":"lobby/home","ignore":[[0.8,0,0.2,0.1]]}'
 

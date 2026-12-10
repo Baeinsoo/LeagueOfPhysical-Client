@@ -6,7 +6,7 @@ namespace LOP.UI
     /// <summary>Knockback 조작 — 이동 스틱과 발사 버튼. 스틱·화면 방향은 카메라 기준 월드 방향으로 돌려 입력 매니저로 넘긴다.</summary>
     public class KnockbackPadViewModel : System.IDisposable
     {
-        public enum TapOrDrag { None, Tap, Drag }
+        public enum TapOrDrag { Tap, Drag }
 
         /// <summary>
         /// 끌기로 치는 최소 거리(버튼 반경 대비 0~1). 이보다 안쪽에서 떼면 취소(끈 적이 있을 때) 또는 톡이다.
@@ -382,7 +382,7 @@ namespace LOP.UI
         /// 발사 버튼을 잡고 있는 동안 매 프레임 불러 조준 표시 상태를 갱신한다. 손을 떼면 held=false로 불러 끈다.
         /// 표시는 "지금 놓으면 무슨 일이 일어나나"(<see cref="OutcomeOnRelease"/>)를 그대로 보여 준다.
         /// </summary>
-        public void UpdateAim(bool held, float heldSeconds, float maxDrag01, Vector2 drag)
+        public void UpdateAim(bool held, float maxDrag01, Vector2 drag)
         {
             var camera = cameraController.MainCamera;
             aimState.HasBomb = HasBomb;
@@ -393,7 +393,7 @@ namespace LOP.UI
                 aimState.Clear();
                 return;
             }
-            var outcome = OutcomeOnRelease(heldSeconds, maxDrag01, drag.magnitude);
+            var outcome = OutcomeOnRelease(maxDrag01, drag.magnitude);
             if (ShouldPulseOnCancelEntry(previousOutcome, outcome))
             {
                 haptics.Play(HapticPulse.Light);
@@ -401,7 +401,7 @@ namespace LOP.UI
             previousOutcome = outcome;
             bool hasTarget = TryFindAutoTarget(out var me, out var target);
             float? yaw = ScreenAimYaw(drag);
-            var kind = AimIndicatorState(heldSeconds, maxDrag01, drag.magnitude, hasTarget);
+            var kind = AimIndicatorState(maxDrag01, drag.magnitude, hasTarget);
             // 방향이 없으면(끌기 0) 조준선을 그릴 수 없다.
             if (kind == AimKind.Aim && !yaw.HasValue)
             {
@@ -433,17 +433,13 @@ namespace LOP.UI
         /// 끌기(최대 끌기가 임계 이상)면 현재 끌기가 임계 이상일 때만 발사, 아니면 취소.
         /// 안 끌었으면 누른 시간과 상관없이 자동 조준 발사(브롤스타즈와 같다).
         /// </summary>
-        public static ReleaseOutcome OutcomeOnRelease(float heldSeconds, float maxDrag01, float currentDrag01)
+        public static ReleaseOutcome OutcomeOnRelease(float maxDrag01, float currentDrag01)
         {
-            switch (Classify(heldSeconds, maxDrag01))
+            if (Classify(maxDrag01) == TapOrDrag.Tap)
             {
-                case TapOrDrag.Drag:
-                    return currentDrag01 >= DragThreshold ? ReleaseOutcome.Fire : ReleaseOutcome.Cancel;
-                case TapOrDrag.Tap:
-                    return ReleaseOutcome.Auto;
-                default:
-                    return ReleaseOutcome.Nothing;
+                return ReleaseOutcome.Auto;
             }
+            return currentDrag01 >= DragThreshold ? ReleaseOutcome.Fire : ReleaseOutcome.Cancel;
         }
 
         /// <summary>
@@ -454,16 +450,30 @@ namespace LOP.UI
             => previous == ReleaseOutcome.Fire && current == ReleaseOutcome.Cancel;
 
         /// <summary>
-        /// 발사 영역이 받는 포인터인가. 마우스는 PC 클릭 발사 경로가 따로 처리해서 거르지만,
+        /// 이동·발사 영역이 받는 포인터인가. 마우스는 PC 클릭 발사 경로(<see cref="DesktopClickFires"/>)가 따로 처리해서 거르지만,
         /// <paramref name="mouseActsAsTouch"/>(에디터)면 마우스도 손가락처럼 받아 폰 조작을 PC에서 그대로 해 볼 수 있다.
         /// </summary>
-        public static bool AcceptsFirePointer(string pointerType, bool mouseActsAsTouch)
+        public static bool AcceptsPadPointer(string pointerType, bool mouseActsAsTouch)
             => pointerType != "mouse" || mouseActsAsTouch;
 
-        /// <summary>조준 표시 종류. 놓았을 때의 결과(<see cref="OutcomeOnRelease"/>)를 표시로 옮긴 것.</summary>
-        public static AimKind AimIndicatorState(float heldSeconds, float maxDrag01, float currentDrag01, bool hasTarget)
+        /// <summary>
+        /// 빌드 PC에서 이 마우스 클릭이 바닥 쪽으로 쏘는가. 이동은 WASD라 화면 어디를 눌러도 쏘고, 필살기 버튼 위만 뺀다(그건 필살기).
+        /// <paramref name="screen"/>은 입력 시스템 좌표(왼쪽 아래 원점), <paramref name="superBounds"/>는 패널 좌표(왼쪽 위 원점).
+        /// </summary>
+        public static bool DesktopClickFires(Vector2 screen, Vector2 screenSize, Vector2 panelSize, Rect superBounds, bool superVisible)
         {
-            switch (OutcomeOnRelease(heldSeconds, maxDrag01, currentDrag01))
+            if (!superVisible || screenSize.x <= 0f || screenSize.y <= 0f)
+            {
+                return true;
+            }
+            var panel = new Vector2(screen.x * panelSize.x / screenSize.x, (screenSize.y - screen.y) * panelSize.y / screenSize.y);
+            return !superBounds.Contains(panel);
+        }
+
+        /// <summary>조준 표시 종류. 놓았을 때의 결과(<see cref="OutcomeOnRelease"/>)를 표시로 옮긴 것.</summary>
+        public static AimKind AimIndicatorState(float maxDrag01, float currentDrag01, bool hasTarget)
+        {
+            switch (OutcomeOnRelease(maxDrag01, currentDrag01))
             {
                 case ReleaseOutcome.Fire: return AimKind.Aim;
                 case ReleaseOutcome.Cancel: return AimKind.Cancel;
@@ -582,9 +592,8 @@ namespace LOP.UI
 
         /// <summary>
         /// 버튼에서 뗀 순간의 분류. 한 번이라도 끌었으면 끌기, 아니면 톡 — 오래 눌렀다 떼도 톡이다(브롤스타즈에서 2초 눌렀다 떼도 쏜다).
-        /// <paramref name="heldSeconds"/>는 보지 않는다(호출부 모양을 지키려고 남겨 둔다).
         /// </summary>
-        public static TapOrDrag Classify(float heldSeconds, float maxDrag01)
+        public static TapOrDrag Classify(float maxDrag01)
             => maxDrag01 >= DragThreshold ? TapOrDrag.Drag : TapOrDrag.Tap;
 
         /// <summary>누른 키들을 한 방향으로. 대각선도 길이 1이라 빨라지지 않는다.</summary>

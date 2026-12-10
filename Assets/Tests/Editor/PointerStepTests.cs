@@ -113,6 +113,37 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void drag는_via가_있으면_앞_절반에_거기까지_가고_뒤_절반에_끝점으로_돌아온다()
+        {
+            const string args = "{\"x\":0.5,\"y\":0.5,\"via_x\":0.9,\"via_y\":0.5,\"to_x\":0.5,\"to_y\":0.5,\"duration_ms\":400}";
+            var step = new DragStep();
+
+            step.Tick(_kit.Ctx("drag", args, elapsed: 0));
+            step.Tick(_kit.Ctx("drag", args, elapsed: 0.1));
+            step.Tick(_kit.Ctx("drag", args, elapsed: 0.2));
+            step.Tick(_kit.Ctx("drag", args, elapsed: 0.3));
+            step.Tick(_kit.Ctx("drag", args, elapsed: 0.4));
+            Assert.AreEqual(StepStatus.Done, step.Tick(_kit.Ctx("drag", args, elapsed: 0.5)).Status);
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "mouse(0.5,0.5):down", "mouse(0.7,0.5):move", "mouse(0.9,0.5):move", "mouse(0.7,0.5):move",
+                "mouse(0.5,0.5):move", "mouse(0.5,0.5):up",
+            }, _kit.Driver.Inputs);
+        }
+
+        [Test]
+        public void drag의_via는_둘_다_있거나_둘_다_없다()
+        {
+            var errors = new List<string>();
+
+            new DragStep().Validate(StepTestKit.Step("drag", "{\"x\":0.1,\"y\":0.5,\"to_x\":0.2,\"to_y\":0.5,\"via_x\":0.3}"), errors);
+
+            Assert.AreEqual(1, errors.Count);
+            StringAssert.Contains("via_x", errors[0]);
+        }
+
+        [Test]
         public void drag는_끝점이_있어야_한다()
         {
             var errors = new List<string>();

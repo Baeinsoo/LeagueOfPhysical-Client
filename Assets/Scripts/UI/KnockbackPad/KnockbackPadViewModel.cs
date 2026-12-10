@@ -8,11 +8,12 @@ namespace LOP.UI
     {
         public enum TapOrDrag { None, Tap, Drag }
 
-        /// <summary>끌기로 치는 최소 거리(버튼 반경 대비 0~1). 반경 147에서 약 27px — 반경을 키워도 손가락 거리는 그대로 둔다.</summary>
-        public const float DragThreshold = 0.18f;
-        /// <summary>누른 뒤 이 시간 안에 뗐고 안 끌었으면 톡이다.</summary>
-        public const float TapSeconds = 0.25f;
-        /// <summary>자동 조준이 보는 거리의 기본값(사거리 13 + 몸 크기 여유). 사거리 아이템을 먹으면 <see cref="AutoAimRangeFor"/>가 더 길다.</summary>
+        /// <summary>
+        /// 끌기로 치는 최소 거리(버튼 반경 대비 0~1). 이보다 안쪽에서 떼면 취소(끈 적이 있을 때) 또는 톡이다.
+        /// 브롤스타즈를 폰에서 재 보니 화면 높이의 약 4.8%(1080 기준 52px) — 반경 147에서 0.35.
+        /// </summary>
+        public const float DragThreshold = 0.35f;
+        /// <summary>자동 조준이 캡슐을 찾는 거리의 기본값(사거리 13 + 몸 크기 여유). 적은 거리와 상관없이 고른다. 사거리 아이템을 먹으면 <see cref="AutoAimRangeFor"/>가 더 길다.</summary>
         public const float AutoAimRange = 15f;
         public const float AutoAimMargin = 2f;
 
@@ -32,6 +33,8 @@ namespace LOP.UI
         private readonly KnockbackWorld world;
         // 직전 프레임에 "지금 놓으면"의 결과. 취소 구간에 막 들어간 순간을 알아내려고 든다.
         private ReleaseOutcome previousOutcome = ReleaseOutcome.Nothing;
+        // 겨눌 것이 없을 때 쏘는 쪽. 몸의 회전은 맞아 날아간 쪽도 따라가서, 내가 마지막으로 민 이동 방향을 따로 기억한다.
+        private float? lastMoveYaw;
 
         private readonly List<Vector2> bodyScratch = new List<Vector2>();
         private readonly List<int> teamScratch = new List<int>();
@@ -166,6 +169,10 @@ namespace LOP.UI
         {
             var world = DodgePadViewModel.CameraRelative(stick, cameraController.MainCamera);
             input.SetMovement(world.x, world.y);
+            if (world.sqrMagnitude > 0.01f)
+            {
+                lastMoveYaw = YawOf(world);
+            }
         }
 
         /// <summary>데스크톱용 WASD. 안 누르면 0을 밀어 선다.</summary>
@@ -292,14 +299,46 @@ namespace LOP.UI
             return dir.sqrMagnitude > 1e-6f ? YawOf(dir) : (float?)null;
         }
 
-        /// <summary>가장 가까운 살아 있는 적의 그려진 자리로 쏜다. 적이 없으면 아무 일도 없다.</summary>
+        /// <summary>
+        /// 가장 가까운 살아 있는 적의 그려진 자리로 쏜다(사거리 밖이어도). 적이 없으면 사거리 안의 캡슐, 그것도 없으면
+        /// 바라보는 쪽으로 쏜다 — 브롤스타즈처럼 톡은 언제나 나간다.
+        /// </summary>
         public bool FireAuto()
         {
-            if (IsStunned || !TryFindAutoTarget(out var me, out var target))
+            if (IsStunned)
             {
                 return false;
             }
-            Fire(YawOf(target - me));
+            if (TryFindAutoTarget(out var me, out var target))
+            {
+                Fire(YawOf(target - me));
+                return true;
+            }
+            if (!TryGetMyFacingYaw(out var facing))
+            {
+                return false;
+            }
+            Fire(facing);
+            return true;
+        }
+
+        private bool TryGetMyFacingYaw(out float yaw)
+        {
+            if (lastMoveYaw.HasValue)
+            {
+                yaw = lastMoveYaw.Value;
+                return true;
+            }
+            yaw = 0f;
+            var body = string.IsNullOrEmpty(playerContext.entityId) ? null : entityRegistry.Get(playerContext.entityId);
+            var t = body?.Get<GameFramework.World.Transform>();
+            if (t == null)
+            {
+                return false;
+            }
+            var forward = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitZ, t.Rotation);
+            var dir = new Vector2(forward.X, forward.Z);
+            yaw = dir.sqrMagnitude > 1e-6f ? YawOf(dir) : 0f;
             return true;
         }
 
@@ -368,6 +407,18 @@ namespace LOP.UI
             {
                 kind = AimKind.None;
             }
+            // 톡 표시를 실제로 나갈 탄과 맞춘다: 사거리 밖 적은 고리 대신 그쪽 조준선(탄은 사거리에서 멈춘다),
+            //  겨눌 것이 없으면 바라보는 쪽 조준선.
+            if (kind == AimKind.AutoTarget && (target - me).sqrMagnitude > aimState.Range * aimState.Range)
+            {
+                kind = AimKind.Aim;
+                yaw = YawOf(target - me);
+            }
+            else if (kind == AimKind.None && outcome == ReleaseOutcome.Auto && !hasTarget && TryGetMyFacingYaw(out var facing))
+            {
+                kind = AimKind.Aim;
+                yaw = facing;
+            }
             aimState.Kind = kind;
             aimState.AimYaw = yaw ?? 0f;
             aimState.TargetXZ = target;
@@ -380,7 +431,7 @@ namespace LOP.UI
         /// <summary>
         /// 지금 손을 떼면 일어날 일. 놓는 처리(OnFireUp)와 조준 표시가 같은 함수를 쓴다.
         /// 끌기(최대 끌기가 임계 이상)면 현재 끌기가 임계 이상일 때만 발사, 아니면 취소.
-        /// 안 끌고 짧게 눌렀으면 자동 조준 발사, 오래 눌렀으면 아무 일도 없다.
+        /// 안 끌었으면 누른 시간과 상관없이 자동 조준 발사(브롤스타즈와 같다).
         /// </summary>
         public static ReleaseOutcome OutcomeOnRelease(float heldSeconds, float maxDrag01, float currentDrag01)
         {
@@ -509,18 +560,18 @@ namespace LOP.UI
         }
 
         /// <summary>
-        /// 자동 조준 대상까지의 차이. 사거리 안의 적이 있으면 가장 가까운 적, 없으면 사거리 안에서 가장 가까운 캡슐
-        /// (적이 있는데 캡슐을 쏘면 사람을 못 맞히니 적이 먼저다).
+        /// 자동 조준 대상까지의 차이. 적이 있으면 거리와 상관없이 가장 가까운 적(브롤스타즈처럼 직선거리만 본다),
+        /// 적이 없으면 사거리(<paramref name="capsuleRange"/>) 안에서 가장 가까운 캡슐.
         /// </summary>
         public static Vector2? AutoAimTarget(Vector2 me, IReadOnlyList<Vector2> bodies, IReadOnlyList<int> teams, int myTeam,
-                                             IReadOnlyList<Vector2> capsules, float maxRange)
+                                             IReadOnlyList<Vector2> capsules, float capsuleRange)
         {
-            var enemy = AutoAimOffset(me, bodies, teams, myTeam, maxRange);
+            var enemy = AutoAimOffset(me, bodies, teams, myTeam, float.PositiveInfinity);
             if (enemy.HasValue)
             {
                 return enemy;
             }
-            return AutoAimOffset(me, capsules, null, 0, maxRange);
+            return AutoAimOffset(me, capsules, null, 0, capsuleRange);
         }
 
         public static float? AutoAimYaw(Vector2 me, IReadOnlyList<Vector2> bodies, IReadOnlyList<int> teams, int myTeam, float maxRange)
@@ -530,17 +581,11 @@ namespace LOP.UI
         }
 
         /// <summary>
-        /// 버튼에서 뗀 순간의 분류. 한 번이라도 끌었으면 끌기, 안 끌고 짧게 눌렀으면 톡,
-        /// 안 끌고 오래 눌렀으면 아무것도 아니다(망설이다 뗀 것이라 쏘지 않는다).
+        /// 버튼에서 뗀 순간의 분류. 한 번이라도 끌었으면 끌기, 아니면 톡 — 오래 눌렀다 떼도 톡이다(브롤스타즈에서 2초 눌렀다 떼도 쏜다).
+        /// <paramref name="heldSeconds"/>는 보지 않는다(호출부 모양을 지키려고 남겨 둔다).
         /// </summary>
         public static TapOrDrag Classify(float heldSeconds, float maxDrag01)
-        {
-            if (maxDrag01 >= DragThreshold)
-            {
-                return TapOrDrag.Drag;
-            }
-            return heldSeconds <= TapSeconds ? TapOrDrag.Tap : TapOrDrag.None;
-        }
+            => maxDrag01 >= DragThreshold ? TapOrDrag.Drag : TapOrDrag.Tap;
 
         /// <summary>누른 키들을 한 방향으로. 대각선도 길이 1이라 빨라지지 않는다.</summary>
         internal static Vector2 Combine(bool w, bool a, bool s, bool d)

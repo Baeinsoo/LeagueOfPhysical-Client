@@ -105,13 +105,15 @@ namespace LOP.Tests
         public void 끌면_조준()
         {
             Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Drag, LOP.UI.KnockbackPadViewModel.Classify(0.1f, 0.5f));
-            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Drag, LOP.UI.KnockbackPadViewModel.Classify(1.0f, 0.3f));
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Drag, LOP.UI.KnockbackPadViewModel.Classify(1.0f, 0.35f));
         }
 
         [Test]
-        public void 오래_눌러도_안_끌면_아무것도_아님()
+        public void 오래_눌러도_안_끌었으면_톡()
         {
-            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.None, LOP.UI.KnockbackPadViewModel.Classify(1.0f, 0.1f));
+            // 브롤스타즈: 2초 눌렀다 안 끌고 떼도 자동 조준으로 쏜다.
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.TapOrDrag.Tap, LOP.UI.KnockbackPadViewModel.Classify(2.0f, 0.1f));
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.ReleaseOutcome.Auto, LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(2.0f, 0.1f, 0.1f));
         }
 
         [Test]
@@ -151,16 +153,16 @@ namespace LOP.Tests
         }
 
         // 표시 상태와 놓을 때의 결과가 모든 경계에서 일치해야 한다.
-        //  끌기 경계(DragThreshold 0.18) 바로 아래 0.17, 경계 0.18, 위 0.25.
+        //  끌기 경계(DragThreshold 0.35) 바로 아래 0.34, 경계 0.35, 위 0.5. 누른 시간은 결과를 바꾸지 않는다.
         [TestCase(0.2f, 0.1f, 0.1f, 1, 3)]
-        [TestCase(0.3f, 0.1f, 0.1f, 0, 0)]
-        [TestCase(0.2f, 0.25f, 0.1f, 3, 1)]
-        [TestCase(0.3f, 0.25f, 0.1f, 3, 1)]
-        [TestCase(0.2f, 0.25f, 0.25f, 2, 2)]
-        [TestCase(0.3f, 0.25f, 0.25f, 2, 2)]
-        [TestCase(0.2f, 0.17f, 0.17f, 1, 3)]
-        [TestCase(0.2f, 0.18f, 0.18f, 2, 2)]
-        [TestCase(0.2f, 0.9f, 0.17f, 3, 1)]
+        [TestCase(2.0f, 0.1f, 0.1f, 1, 3)]
+        [TestCase(0.2f, 0.5f, 0.1f, 3, 1)]
+        [TestCase(2.0f, 0.5f, 0.1f, 3, 1)]
+        [TestCase(0.2f, 0.5f, 0.5f, 2, 2)]
+        [TestCase(2.0f, 0.5f, 0.5f, 2, 2)]
+        [TestCase(0.2f, 0.34f, 0.34f, 1, 3)]
+        [TestCase(0.2f, 0.35f, 0.35f, 2, 2)]
+        [TestCase(0.2f, 0.9f, 0.34f, 3, 1)]
         public void 조준표시는_놓을_때의_결과와_일치(float held, float max, float cur, int release, int aim)
         {
             Assert.AreEqual(release, (int)LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(held, max, cur));
@@ -306,6 +308,7 @@ namespace LOP.Tests
             public KnockbackBody Body;
             public KnockbackWorld World;
             public LOP.UI.KnockbackPadViewModel Vm;
+            public LOP.UI.KnockbackAimState Aim;
         }
 
         private readonly System.Collections.Generic.List<GameObject> spawned = new System.Collections.Generic.List<GameObject>();
@@ -357,9 +360,10 @@ namespace LOP.Tests
             var controller = go.AddComponent<CameraController>();
             typeof(CameraController).GetField("mainCamera", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(controller, camera);
 
+            var aim = new LOP.UI.KnockbackAimState();
             var vm = new LOP.UI.KnockbackPadViewModel(input, controller, new ActorRegistry(), context, registry,
-                new KnockbackClientState(), config, runner, new LOP.UI.KnockbackAimState(), new NoHaptics(), world, null);
-            return new Rig { Input = input, Buffer = buffer, Clock = clock, Loadout = loadout, Body = body, World = world, Vm = vm };
+                new KnockbackClientState(), config, runner, aim, new NoHaptics(), world, null);
+            return new Rig { Input = input, Buffer = buffer, Clock = clock, Loadout = loadout, Body = body, World = world, Vm = vm, Aim = aim };
         }
 
         private static InputCommand Step(Rig rig)
@@ -417,14 +421,40 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void Pad_TapIgnoresBrokenAndOutOfRangeCapsules()
+        public void Pad_TapWithNothingToAimFiresWhereIFace()
         {
             var rig = Build(gauge: 0);
             rig.World.Capsules.Add(1, new Vector2(0f, 6f), 0);
             rig.World.Capsules.SetBroken(1, 100);                     // 이미 깨졌다
             rig.World.Capsules.Add(2, new Vector2(0f, 40f), 0);       // 사거리 밖
-            Assert.IsFalse(rig.Vm.FireAuto());
-            Assert.IsFalse(Step(rig).Fire);
+            rig.Body.Owner.Get<GameFramework.World.Transform>().Rotation =
+                System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, Mathf.PI / 2f); // +x를 본다
+            Assert.IsTrue(rig.Vm.FireAuto(), "브롤스타즈처럼 겨눌 것이 없어도 톡은 나간다");
+            var command = Step(rig);
+            Assert.IsTrue(command.Fire);
+            Assert.AreEqual(90f, command.AimYaw, 1e-3f, "바라보는 쪽(+x)으로");
+        }
+
+        [Test]
+        public void Pad_TapWithNothingToAimUsesLastMoveDirectionNotKnockbackSpin()
+        {
+            var rig = Build(gauge: 0);
+            rig.Vm.Move(new Vector2(1f, 0f));                         // 오른쪽(+x)으로 걷다가
+            rig.Vm.Move(Vector2.zero);                                // 멈췄고
+            rig.Body.Owner.Get<GameFramework.World.Transform>().Rotation =
+                System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, -Mathf.PI / 2f); // 맞아서 몸이 −x로 돌았다
+            Assert.IsTrue(rig.Vm.FireAuto());
+            Assert.AreEqual(90f, Step(rig).AimYaw, 1e-3f, "마지막으로 민 이동 방향(+x)으로 — 날아간 쪽이 아니라");
+        }
+
+        [Test]
+        public void Pad_AimShowsLineWhenTapWouldFireWithoutTarget()
+        {
+            var rig = Build(gauge: 0);
+            rig.Vm.Move(new Vector2(1f, 0f));
+            rig.Vm.UpdateAim(true, 0.1f, 0f, Vector2.zero);
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.Aim, rig.Aim.Kind, "놓으면 쏘니 쏠 쪽을 보여 준다");
+            Assert.AreEqual(90f, rig.Aim.AimYaw, 1e-3f);
         }
 
         [Test]
@@ -434,13 +464,15 @@ namespace LOP.Tests
             var enemies = new System.Collections.Generic.List<Vector2> { new Vector2(8f, 0f) };
             var capsules = new System.Collections.Generic.List<Vector2> { new Vector2(0f, 3f) };
             var target = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, enemies, null, 0, capsules, 15f);
-            Assert.AreEqual(new Vector2(8f, 0f), target.Value, "가까운 캡슐보다 사거리 안의 적이 먼저");
+            Assert.AreEqual(new Vector2(8f, 0f), target.Value, "가까운 캡슐보다 적이 먼저");
 
             var far = new System.Collections.Generic.List<Vector2> { new Vector2(30f, 0f) };
-            var fallback = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, capsules, 15f);
-            Assert.AreEqual(new Vector2(0f, 3f), fallback.Value, "적이 사거리 밖이면 캡슐");
+            var stillEnemy = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, capsules, 15f);
+            Assert.AreEqual(new Vector2(30f, 0f), stillEnemy.Value, "브롤스타즈처럼 사거리 밖이어도 가장 가까운 적");
 
-            Assert.IsNull(LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, new System.Collections.Generic.List<Vector2>(), 15f));
+            var none = new System.Collections.Generic.List<Vector2>();
+            Assert.AreEqual(new Vector2(0f, 3f), LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, none, null, 0, capsules, 15f).Value, "적이 없으면 캡슐");
+            Assert.IsNull(LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, none, null, 0, new System.Collections.Generic.List<Vector2> { new Vector2(0f, 40f) }, 15f), "사거리 밖 캡슐은 안 고른다");
         }
 
         [Test]

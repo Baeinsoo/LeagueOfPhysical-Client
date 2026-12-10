@@ -320,6 +320,11 @@ namespace LOP.UI
 
         private void OnStickDown(PointerDownEvent evt)
         {
+            // 이미 이동 중인 손가락이 있으면 두 번째 손가락이 스틱을 빼앗지 않는다(영역이 위아래 전부라 엄지가 넘어오기 쉽다).
+            if (_stickPointer != -1)
+            {
+                return;
+            }
             _stickPointer = evt.pointerId;
             _stickOrigin = evt.localPosition;
             _stickAnchor = _stickOrigin;

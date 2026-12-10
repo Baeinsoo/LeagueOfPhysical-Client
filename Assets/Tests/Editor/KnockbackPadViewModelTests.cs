@@ -498,8 +498,20 @@ namespace LOP.Tests
             Assert.AreEqual(new Vector2(8f, 0f), target.Value, "가까운 캡슐보다 적이 먼저");
 
             var far = new System.Collections.Generic.List<Vector2> { new Vector2(30f, 0f) };
-            var stillEnemy = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, capsules, 15f);
-            Assert.AreEqual(new Vector2(30f, 0f), stillEnemy.Value, "브롤스타즈처럼 사거리 밖이어도 가장 가까운 적");
+            var capsuleFirst = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, capsules, 15f);
+            Assert.AreEqual(new Vector2(0f, 3f), capsuleFirst.Value, "사거리 밖 적보다 사거리 안 캡슐이 먼저");
+            var noCapsule = new System.Collections.Generic.List<Vector2>();
+            var stillEnemy = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, noCapsule, 15f);
+            Assert.AreEqual(new Vector2(30f, 0f), stillEnemy.Value, "캡슐이 없으면 브롤스타즈처럼 사거리 밖이어도 가장 가까운 적");
+
+            var mixed = new System.Collections.Generic.List<Vector2> { new Vector2(30f, 0f), new Vector2(-12f, 0f) };
+            Assert.AreEqual(new Vector2(-12f, 0f), LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, mixed, null, 0, capsules, 15f).Value,
+                "사거리 안 적이 하나라도 있으면 캡슐보다 먼저");
+
+            var mateNear = new System.Collections.Generic.List<Vector2> { new Vector2(2f, 0f), new Vector2(30f, 0f) };
+            var teams = new System.Collections.Generic.List<int> { 1, 2 };
+            Assert.AreEqual(new Vector2(0f, 3f), LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, mateNear, teams, 1, capsules, 15f).Value,
+                "사거리 안의 우리 팀은 적으로 치지 않는다");
 
             var none = new System.Collections.Generic.List<Vector2>();
             Assert.AreEqual(new Vector2(0f, 3f), LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, none, null, 0, capsules, 15f).Value, "적이 없으면 캡슐");

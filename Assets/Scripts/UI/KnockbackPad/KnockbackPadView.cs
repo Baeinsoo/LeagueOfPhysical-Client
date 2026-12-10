@@ -26,6 +26,7 @@ namespace LOP.UI
         private VisualElement _stickArea;
         private VisualElement _superButton;
         private VisualElement _superFill;
+        private VisualElement _superRing;
         private readonly List<VisualElement> _ammoFills = new List<VisualElement>();
         private int _firePointer = -1;
         private Vector2 _fireOrigin;
@@ -77,6 +78,8 @@ namespace LOP.UI
             _superFill = Root.Q<VisualElement>("super-fill");
             _superButton.RegisterCallback<PointerDownEvent>(OnSuperDown);
             _superButton.style.display = _viewModel.SuperVisible ? DisplayStyle.Flex : DisplayStyle.None;
+            _superRing = Root.Q<VisualElement>("super-ring");
+            if (_superRing != null) _superRing.style.display = _superButton.style.display;
 
             // UIView는 MonoBehaviour가 아니라 Update가 없다 — 패널 스케줄러로 매 프레임 돈다.
             _tick = Root.schedule.Execute(_ => Tick()).Every(0);

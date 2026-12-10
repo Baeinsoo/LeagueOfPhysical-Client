@@ -151,15 +151,16 @@ namespace LOP.Tests
         }
 
         // 표시 상태와 놓을 때의 결과가 모든 경계에서 일치해야 한다.
+        //  끌기 경계(DragThreshold 0.18) 바로 아래 0.17, 경계 0.18, 위 0.25.
         [TestCase(0.2f, 0.1f, 0.1f, 1, 3)]
         [TestCase(0.3f, 0.1f, 0.1f, 0, 0)]
-        [TestCase(0.2f, 0.35f, 0.1f, 3, 1)]
-        [TestCase(0.3f, 0.35f, 0.1f, 3, 1)]
-        [TestCase(0.2f, 0.35f, 0.35f, 2, 2)]
-        [TestCase(0.3f, 0.35f, 0.35f, 2, 2)]
-        [TestCase(0.2f, 0.29f, 0.29f, 1, 3)]
-        [TestCase(0.2f, 0.3f, 0.3f, 2, 2)]
-        [TestCase(0.2f, 0.9f, 0.29f, 3, 1)]
+        [TestCase(0.2f, 0.25f, 0.1f, 3, 1)]
+        [TestCase(0.3f, 0.25f, 0.1f, 3, 1)]
+        [TestCase(0.2f, 0.25f, 0.25f, 2, 2)]
+        [TestCase(0.3f, 0.25f, 0.25f, 2, 2)]
+        [TestCase(0.2f, 0.17f, 0.17f, 1, 3)]
+        [TestCase(0.2f, 0.18f, 0.18f, 2, 2)]
+        [TestCase(0.2f, 0.9f, 0.17f, 3, 1)]
         public void 조준표시는_놓을_때의_결과와_일치(float held, float max, float cur, int release, int aim)
         {
             Assert.AreEqual(release, (int)LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(held, max, cur));

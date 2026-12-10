@@ -42,6 +42,12 @@
 .ammo-fill { width: 0%; height: 100%; background-color: rgb(255, 214, 90); }
 .ammo-fill--full { width: 100%; }
 
+/* 필살기 바깥 원 — 브롤스타즈 필살기 원(화면 높이 27.5%)과 같은 크기, 버튼과 같은 중심. 그림만이다. */
+.super-ring {
+    position: absolute; right: 504px; bottom: 124px; width: 296px; height: 296px;
+    border-radius: 148px; background-color: rgba(255, 190, 40, 0.10);
+    border-width: 3px; border-color: rgba(255, 210, 90, 0.45);
+}
 /* 필살기 버튼 — 발사 버튼 왼쪽. 채움은 아래에서 위로. */
 .super-button {
     position: absolute; right: 582px; bottom: 202px; width: 140px; height: 140px;

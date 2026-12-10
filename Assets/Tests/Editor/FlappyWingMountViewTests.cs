@@ -23,6 +23,7 @@ namespace LOP.Tests
         private GameObject visual;
         private FakeAssets assets;
         private FlappyWingMountView view;
+        private FakeWorld world;
 
         private sealed class FakeAssets : IWingMountAssets
         {
@@ -96,7 +97,8 @@ namespace LOP.Tests
             var config = new FlappyConfig(forwardSpeed: 4.5f, flapImpulse: 10.125f, gravity: 33.75f, maxFallSpeed: 11.25f,
                                           bodyRadius: 0.45f, bodyHeight: 0.9f, restitution: 0.35f, stunTime: 1.2f, invulnTime: 0.6f,
                                           dashMult: 2.2f, dashDuration: 0.48f, dashChargeBase: 0f, dashChargeDive: 1.3f);
-            view = new FlappyWingMountView(actors, registry, new FakeWorld(), new FixedRenderClock(new FakePlayerContext { entityId = "1" }),
+            world = new FakeWorld();
+            view = new FlappyWingMountView(actors, registry, world, new FixedRenderClock(new FakePlayerContext { entityId = "1" }),
                                            catalog, palette, config, assets);
         }
 
@@ -175,6 +177,67 @@ namespace LOP.Tests
             Transform hat = null;
             foreach (var t in visual.GetComponentsInChildren<Transform>(true)) if (t.name == "Look_hat") hat = t;
             Assert.AreEqual(StunColor.r, hat.GetComponent<Renderer>().sharedMaterial.color.r, 1e-3f);
+        }
+
+        private Animator RiderAnimator => ChibiRig.AnimatorOf(visual);
+
+        private void Ride()
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            assets.State[Blue] = MountLoad.Ready;
+            view.LateTick();
+            view.LateTick();
+        }
+
+        [Test]
+        public void 기수는_무릎을_굽혀_새_등에_앉는다()
+        {
+            Ride();
+            var a = RiderAnimator;
+            var thigh = a.GetBoneTransform(HumanBodyBones.LeftUpperLeg).position;
+            var knee = a.GetBoneTransform(HumanBodyBones.LeftLowerLeg).position;
+            var foot = a.GetBoneTransform(HumanBodyBones.LeftFoot).position;
+            Assert.Less(Vector3.Angle(thigh - knee, foot - knee), 140f, "서 있으면 무릎이 거의 펴진다(180°) — 앉으면 접힌다");
+        }
+
+        [Test]
+        public void 기수_엉덩이는_새의_안장_자리에_온다()
+        {
+            var saddle = new GameObject("Saddle").transform;
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            saddle.SetParent(birdPrefab.transform, false);
+            saddle.localPosition = new Vector3(-0.10f, 0.25f, 0f);
+            assets.State[Blue] = MountLoad.Ready;
+            view.LateTick();
+            view.LateTick();
+
+            // 새 원점 = 판정 공 중심(발밑 + 0.45), 새의 앞(+x) = 진행 방향.
+            var expected = visual.transform.position + new Vector3(-0.10f, 0.45f + 0.25f, 0f);
+            var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
+            Assert.Less(Vector3.Distance(hips, expected), 0.03f, "엉덩이 " + hips.ToString("F3") + " / 안장 " + expected.ToString("F3"));
+        }
+
+        //  애니메이터가 뼈를 안 움직이는 프레임(화면 밖 컬링, 에디터 시험)에도 앉은 자세를 되읽어 쌓지 않는다 —
+        //  쌓이면 몸통 위치가 프레임마다 밀려 수백만 m까지 달아났다(판에서 겪음).
+        [Test]
+        public void 숙인_채로_오래_타도_엉덩이가_안장에서_달아나지_않는다()
+        {
+            var saddle = new GameObject("Saddle").transform;
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            world.GameplayStartTick = 0;   // 출발 뒤 — 앞으로 숙인 자세
+            saddle.SetParent(birdPrefab.transform, false);
+            saddle.localPosition = new Vector3(-0.10f, 0.25f, 0f);
+            assets.State[Blue] = MountLoad.Ready;
+            for (int i = 0; i < 200; i++)
+            {
+                visual.transform.position = new Vector3(0f, Mathf.Sin(i * 0.4f) * 0.5f, 0f);   // 오르내림 — 새 기울기가 매 프레임 바뀐다
+                view.LateTick();
+            }
+
+            // 기울기만큼 안장 자리도 돌지만 공 중심에서 0.3 m 안이다 — 달아나면 수 m를 넘는다.
+            var ballCenter = visual.transform.position + new Vector3(0f, 0.45f, 0f);
+            var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
+            Assert.Less(Vector3.Distance(hips, ballCenter), 0.35f, "엉덩이 " + hips.ToString("F3"));
         }
 
         //  뿌리 방향과 상관없이 새는 진행 방향(+x)을 본다 — 뿌리 각도에 따라 갑자기 튀지 않는다.

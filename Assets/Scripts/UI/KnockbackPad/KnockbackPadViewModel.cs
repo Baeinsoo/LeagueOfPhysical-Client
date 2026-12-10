@@ -14,10 +14,12 @@ namespace LOP.UI
         /// </summary>
         public const float DragThreshold = 0.35f;
         /// <summary>
-        /// 자동 조준이 "사거리 안"으로 치는 거리: 탄이 사거리 끝까지 가서도 그 대상에 닿는, 대상 가운데까지의 거리.
-        /// 탄 사거리(사거리 아이템 포함) + 대상 반지름 + 탄 반지름.
+        /// 자동 조준이 "사거리 안"으로 치는 거리: 이번에 쏠 탄이 그 대상에 닿는, 대상 가운데까지의 거리.
+        /// 직접 맞음(대상 반지름 + 탄 반지름)과 사거리 끝 터짐(<paramref name="blastReach"/>, 폭탄만 — 보통 탄은 0) 중 먼 쪽에 사거리를 더한다.
+        /// 서버 판정(<c>KnockbackHits</c>, 폭탄 터짐)과 같은 거리라야 쏘는 종류와 상관없이 닿는 대상만 고른다.
         /// </summary>
-        public static float AutoAimReach(float shotRange, float targetRadius, float shotRadius) => shotRange + targetRadius + shotRadius;
+        public static float AutoAimReach(float shotRange, float targetRadius, float shotRadius, float blastReach = 0f)
+            => shotRange + Mathf.Max(targetRadius + shotRadius, blastReach);
 
         private readonly PlayerInputManager input;
         private readonly CameraController cameraController;
@@ -369,9 +371,10 @@ namespace LOP.UI
                 for (int i = 0; i < aliveCapsuleScratch.Count; i++) capsuleScratch.Add(aliveCapsuleScratch[i].pos);
             }
             float shotRange = MyShotRange();
+            bool bomb = HasBomb;
             var offset = AutoAimTarget(me, bodyScratch, teamScratch, myTeam, capsuleScratch,
-                                       AutoAimReach(shotRange, config.HitRadius, config.ShotRadius),
-                                       AutoAimReach(shotRange, config.CapsuleRadius, config.ShotRadius));
+                                       AutoAimReach(shotRange, config.HitRadius, config.ShotRadius, bomb ? config.BlastRadius : 0f),
+                                       AutoAimReach(shotRange, config.CapsuleRadius, config.ShotRadius, bomb ? config.BlastRadius + config.CapsuleRadius : 0f));
             if (!offset.HasValue)
             {
                 return false;

@@ -243,13 +243,24 @@ namespace LOP.Tests
         public void 탄_막대는_버튼_위_가운데에_서고_화면_위로_넘어가지_않는다()
         {
             var size = new Vector2(140f, 16f);
-            var normal = LOP.UI.KnockbackPadViewModel.AmmoBarTopLeft(new Rect(1000f, 500f, 294f, 294f), size, 10f);
+            var normal = LOP.UI.KnockbackPadViewModel.AmmoBarTopLeft(new Rect(1000f, 500f, 294f, 294f), size, 10f, 1920f);
             Assert.AreEqual(1077f, normal.x, 1e-3f);
             Assert.AreEqual(474f, normal.y, 1e-3f);
 
-            var top = LOP.UI.KnockbackPadViewModel.AmmoBarTopLeft(new Rect(1000f, -100f, 294f, 294f), size, 10f);
+            var top = LOP.UI.KnockbackPadViewModel.AmmoBarTopLeft(new Rect(1000f, -100f, 294f, 294f), size, 10f, 1920f);
             Assert.AreEqual(1077f, top.x, 1e-3f);
             Assert.AreEqual(0f, top.y, 1e-3f);
+        }
+
+        // 화면 오른쪽 끝을 눌러 버튼이 반쯤 나가도 막대는 화면 안(오른쪽 끝에 붙음)에 있다. 왼쪽도 0에서 멈춘다.
+        [Test]
+        public void 탄_막대는_화면_옆으로도_넘어가지_않는다()
+        {
+            var size = new Vector2(140f, 16f);
+            var right = LOP.UI.KnockbackPadViewModel.AmmoBarTopLeft(new Rect(1800f, 500f, 294f, 294f), size, 10f, 1920f);
+            Assert.AreEqual(1780f, right.x, 1e-3f);
+            var left = LOP.UI.KnockbackPadViewModel.AmmoBarTopLeft(new Rect(-200f, 500f, 294f, 294f), size, 10f, 1920f);
+            Assert.AreEqual(0f, left.x, 1e-3f);
         }
 
         // 빌드 PC의 마우스 클릭은 패드 위(이동 영역 포함)나 빈 화면이면 쏜다. 필살기·다른 UI(나가기·모달) 위 클릭은 그 UI 몫이다.

@@ -74,6 +74,9 @@ namespace LOP.UI
             _fireArea.RegisterCallback<PointerUpEvent>(OnFireUp);
             _fireArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetFire());
             BuildAmmoBar();
+            // 버튼 자리가 실제로 바뀐 뒤(레이아웃 직후) 따라간다 — 매 프레임 읽으면 누르고 뗀 프레임에 한 프레임 늦는다.
+            _fireButton.RegisterCallback<GeometryChangedEvent>(_ => PlaceAmmoBar());
+            _ammoBar.RegisterCallback<GeometryChangedEvent>(_ => PlaceAmmoBar());
 
             _superButton = Root.Q<VisualElement>("super-button");
             _superFill = Root.Q<VisualElement>("super-fill");
@@ -99,7 +102,6 @@ namespace LOP.UI
             // 날아가는 동안엔 못 쏜다는 걸 버튼이 흐려져서 알려 준다.
             _fireButton.style.opacity = _viewModel.IsStunned ? StunnedFireOpacity : 1f;
             UpdateAmmoBar();
-            PlaceAmmoBar();
             UpdateBombGlow();
             _viewModel.PollSuperKey();
             UpdateSuperButton();
@@ -224,15 +226,21 @@ namespace LOP.UI
         }
 
         // 막대와 버튼은 같은 부모라 버튼의 layout을 그대로 막대 자리 계산에 쓴다.
+        //  막대 자신의 자리가 바뀌어도 다시 불리므로 같은 자리면 다시 쓰지 않는다 — 안 그러면 서로 부르며 돈다.
         private void PlaceAmmoBar()
         {
             var button = _fireButton.layout;
             var size = new Vector2(_ammoBar.resolvedStyle.width, _ammoBar.resolvedStyle.height);
-            if (float.IsNaN(button.width) || button.width <= 0f || float.IsNaN(size.x))
+            if (float.IsNaN(button.width) || button.width <= 0f || float.IsNaN(size.x) || float.IsNaN(size.y) || float.IsNaN(Root.layout.width))
             {
                 return;
             }
-            var at = KnockbackPadViewModel.AmmoBarTopLeft(button, size, AmmoBarGap);
+            var at = KnockbackPadViewModel.AmmoBarTopLeft(button, size, AmmoBarGap, Root.layout.width);
+            var now = _ammoBar.layout;
+            if (Mathf.Approximately(now.x, at.x) && Mathf.Approximately(now.y, at.y))
+            {
+                return;
+            }
             _ammoBar.style.right = StyleKeyword.Auto;
             _ammoBar.style.bottom = StyleKeyword.Auto;
             _ammoBar.style.left = at.x;

@@ -337,6 +337,7 @@ namespace LOP.Tests
             public FakeTickUpdater Clock;
             public KnockbackLoadout Loadout;
             public KnockbackBody Body;
+            public KnockbackGun Gun;
             public KnockbackWorld World;
             public LOP.UI.KnockbackPadViewModel Vm;
             public LOP.UI.KnockbackAimState Aim;
@@ -365,7 +366,8 @@ namespace LOP.Tests
             me.Add(new GameFramework.World.CapsuleShape(BodySizes.CharacterRadius, BodySizes.CharacterHeight));
             me.Add(new GameFramework.World.GroundState { IsGrounded = true });
             me.Add(new GameFramework.World.Simulated());
-            me.Add(new KnockbackGun(config.AmmoMax));
+            var gun = new KnockbackGun(config.AmmoMax);
+            me.Add(gun);
             me.Add(body);
             me.Add(loadout);
             me.Add(new EntityKind(EntityType.Character));
@@ -394,7 +396,25 @@ namespace LOP.Tests
             var aim = new LOP.UI.KnockbackAimState();
             var vm = new LOP.UI.KnockbackPadViewModel(input, controller, new ActorRegistry(), context, registry,
                 new KnockbackClientState(), config, runner, aim, new NoHaptics(), world, null);
-            return new Rig { Input = input, Buffer = buffer, Clock = clock, Loadout = loadout, Body = body, World = world, Vm = vm, Aim = aim };
+            return new Rig { Input = input, Buffer = buffer, Clock = clock, Loadout = loadout, Body = body, Gun = gun, World = world, Vm = vm, Aim = aim };
+        }
+
+        [Test]
+        public void Pad_TapWithBombAimsAtCapsuleOnlyTheBlastReaches()
+        {
+            //  시험 설정: 사거리 18, 탄 반지름 0.3, 캡슐 0.55, 터짐 2.5. 나는 원점, 캡슐은 20 m —
+            //  보통 탄(닿는 거리 19.55 m)은 못 깨고, 폭탄(사거리 끝 터짐, 21.75 m)은 깬다.
+            var rig = Build(gauge: 0);
+            rig.World.Capsules.Add(1, new Vector2(20f, 0f), 0);
+
+            rig.Vm.UpdateAim(true, 0f, Vector2.zero);
+            Assert.IsFalse(rig.Aim.Kind == LOP.UI.KnockbackPadViewModel.AimKind.Aim && Mathf.Abs(rig.Aim.AimYaw - 90f) < 1e-3f,
+                "보통 탄은 닿지 않는 캡슐 쪽을 노리지 않는다");
+
+            rig.Gun.HasBomb = true;
+            rig.Vm.UpdateAim(true, 0f, Vector2.zero);
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.Aim, rig.Aim.Kind, "사거리 밖이라 고리 대신 그쪽 조준선");
+            Assert.AreEqual(90f, rig.Aim.AimYaw, 1e-3f, "폭탄은 터짐이 닿는 캡슐 쪽을 노린다");
         }
 
         private static InputCommand Step(Rig rig)
@@ -521,9 +541,18 @@ namespace LOP.Tests
         [Test]
         public void Pad_AutoAimReachIsWhereTheShotStillTouches()
         {
-            // 탄 사거리 13, 탄 반지름 0.28, 몸 반지름 0.6이면 가운데가 13.88 m까지인 적만 탄이 닿는다.
-            Assert.AreEqual(13.88f, LOP.UI.KnockbackPadViewModel.AutoAimReach(13f, 0.6f, 0.28f), 1e-4f);
-            Assert.AreEqual(16.88f, LOP.UI.KnockbackPadViewModel.AutoAimReach(16f, 0.6f, 0.28f), 1e-4f, "사거리 아이템만큼 늘어난다");
+            // 총구 0.7 + 탄 사거리 13 + 탄 반지름 0.28 + 몸 반지름 0.6 = 가운데가 14.58 m까지인 적만 탄이 닿는다.
+            Assert.AreEqual(14.58f, LOP.UI.KnockbackPadViewModel.AutoAimReach(13f, 0.6f, 0.28f), 1e-4f);
+            Assert.AreEqual(17.58f, LOP.UI.KnockbackPadViewModel.AutoAimReach(16f, 0.6f, 0.28f), 1e-4f, "사거리 아이템만큼 늘어난다");
+        }
+
+        [Test]
+        public void Pad_BombReachIncludesTheBlastAtRangeEnd()
+        {
+            // 폭탄은 못 맞혀도 사거리 끝에서 터져 반경 2.5 m 안의 몸을 날리고, 반경 + 캡슐 반지름 안의 캡슐을 깬다.
+            Assert.AreEqual(16.2f, LOP.UI.KnockbackPadViewModel.AutoAimReach(13f, 0.6f, 0.28f, 2.5f), 1e-4f, "적: 총구 + 사거리 + 터짐 반경");
+            Assert.AreEqual(16.75f, LOP.UI.KnockbackPadViewModel.AutoAimReach(13f, 0.55f, 0.28f, 2.5f + 0.55f), 1e-4f, "캡슐: 총구 + 사거리 + 터짐 반경 + 캡슐 반지름");
+            Assert.AreEqual(14.58f, LOP.UI.KnockbackPadViewModel.AutoAimReach(13f, 0.6f, 0.28f, 0f), 1e-4f, "보통 탄은 터짐이 없다");
         }
 
         [Test]
@@ -534,15 +563,15 @@ namespace LOP.Tests
             float enemyReach = LOP.UI.KnockbackPadViewModel.AutoAimReach(13f, 0.6f, 0.28f);
             float capsuleReach = LOP.UI.KnockbackPadViewModel.AutoAimReach(13f, 0.55f, 0.28f);
 
-            var unreachable = new System.Collections.Generic.List<Vector2> { new Vector2(14.5f, 0f) };
+            var unreachable = new System.Collections.Generic.List<Vector2> { new Vector2(14.8f, 0f) };
             Assert.AreEqual(new Vector2(0f, 2f),
                 LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, unreachable, null, 0, capsules, enemyReach, capsuleReach).Value,
-                "탄이 닿지 않는 14.5 m 적보다 2 m 캡슐");
+                "탄이 닿지 않는 14.8 m 적보다 2 m 캡슐");
 
-            var reachable = new System.Collections.Generic.List<Vector2> { new Vector2(13.5f, 0f) };
-            Assert.AreEqual(new Vector2(13.5f, 0f),
+            var reachable = new System.Collections.Generic.List<Vector2> { new Vector2(14.3f, 0f) };
+            Assert.AreEqual(new Vector2(14.3f, 0f),
                 LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, reachable, null, 0, capsules, enemyReach, capsuleReach).Value,
-                "몸 가장자리에 탄이 닿는 13.5 m 적은 캡슐보다 먼저");
+                "총구에서 나간 탄이 몸 가장자리에 닿는 14.3 m 적은 캡슐보다 먼저");
         }
 
         [Test]

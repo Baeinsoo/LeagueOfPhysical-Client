@@ -494,35 +494,55 @@ namespace LOP.Tests
             var me = Vector2.zero;
             var enemies = new System.Collections.Generic.List<Vector2> { new Vector2(8f, 0f) };
             var capsules = new System.Collections.Generic.List<Vector2> { new Vector2(0f, 3f) };
-            var target = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, enemies, null, 0, capsules, 15f);
+            var target = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, enemies, null, 0, capsules, 15f, 15f);
             Assert.AreEqual(new Vector2(8f, 0f), target.Value, "가까운 캡슐보다 적이 먼저");
 
             var far = new System.Collections.Generic.List<Vector2> { new Vector2(30f, 0f) };
-            var capsuleFirst = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, capsules, 15f);
+            var capsuleFirst = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, capsules, 15f, 15f);
             Assert.AreEqual(new Vector2(0f, 3f), capsuleFirst.Value, "사거리 밖 적보다 사거리 안 캡슐이 먼저");
             var noCapsule = new System.Collections.Generic.List<Vector2>();
-            var stillEnemy = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, noCapsule, 15f);
+            var stillEnemy = LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, far, null, 0, noCapsule, 15f, 15f);
             Assert.AreEqual(new Vector2(30f, 0f), stillEnemy.Value, "캡슐이 없으면 브롤스타즈처럼 사거리 밖이어도 가장 가까운 적");
 
             var mixed = new System.Collections.Generic.List<Vector2> { new Vector2(30f, 0f), new Vector2(-12f, 0f) };
-            Assert.AreEqual(new Vector2(-12f, 0f), LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, mixed, null, 0, capsules, 15f).Value,
+            Assert.AreEqual(new Vector2(-12f, 0f), LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, mixed, null, 0, capsules, 15f, 15f).Value,
                 "사거리 안 적이 하나라도 있으면 캡슐보다 먼저");
 
             var mateNear = new System.Collections.Generic.List<Vector2> { new Vector2(2f, 0f), new Vector2(30f, 0f) };
             var teams = new System.Collections.Generic.List<int> { 1, 2 };
-            Assert.AreEqual(new Vector2(0f, 3f), LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, mateNear, teams, 1, capsules, 15f).Value,
+            Assert.AreEqual(new Vector2(0f, 3f), LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, mateNear, teams, 1, capsules, 15f, 15f).Value,
                 "사거리 안의 우리 팀은 적으로 치지 않는다");
 
             var none = new System.Collections.Generic.List<Vector2>();
-            Assert.AreEqual(new Vector2(0f, 3f), LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, none, null, 0, capsules, 15f).Value, "적이 없으면 캡슐");
-            Assert.IsNull(LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, none, null, 0, new System.Collections.Generic.List<Vector2> { new Vector2(0f, 40f) }, 15f), "사거리 밖 캡슐은 안 고른다");
+            Assert.AreEqual(new Vector2(0f, 3f), LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, none, null, 0, capsules, 15f, 15f).Value, "적이 없으면 캡슐");
+            Assert.IsNull(LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, none, null, 0, new System.Collections.Generic.List<Vector2> { new Vector2(0f, 40f) }, 15f, 15f), "사거리 밖 캡슐은 안 고른다");
         }
 
         [Test]
-        public void Pad_AutoAimRangeGrowsWithRangeItems()
+        public void Pad_AutoAimReachIsWhereTheShotStillTouches()
         {
-            Assert.AreEqual(15f, LOP.UI.KnockbackPadViewModel.AutoAimRangeFor(13f), 1e-4f);
-            Assert.AreEqual(18f, LOP.UI.KnockbackPadViewModel.AutoAimRangeFor(16f), 1e-4f);
+            // 탄 사거리 13, 탄 반지름 0.28, 몸 반지름 0.6이면 가운데가 13.88 m까지인 적만 탄이 닿는다.
+            Assert.AreEqual(13.88f, LOP.UI.KnockbackPadViewModel.AutoAimReach(13f, 0.6f, 0.28f), 1e-4f);
+            Assert.AreEqual(16.88f, LOP.UI.KnockbackPadViewModel.AutoAimReach(16f, 0.6f, 0.28f), 1e-4f, "사거리 아이템만큼 늘어난다");
+        }
+
+        [Test]
+        public void Pad_TapSkipsEnemyTheShotCannotReach()
+        {
+            var me = Vector2.zero;
+            var capsules = new System.Collections.Generic.List<Vector2> { new Vector2(0f, 2f) };
+            float enemyReach = LOP.UI.KnockbackPadViewModel.AutoAimReach(13f, 0.6f, 0.28f);
+            float capsuleReach = LOP.UI.KnockbackPadViewModel.AutoAimReach(13f, 0.55f, 0.28f);
+
+            var unreachable = new System.Collections.Generic.List<Vector2> { new Vector2(14.5f, 0f) };
+            Assert.AreEqual(new Vector2(0f, 2f),
+                LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, unreachable, null, 0, capsules, enemyReach, capsuleReach).Value,
+                "탄이 닿지 않는 14.5 m 적보다 2 m 캡슐");
+
+            var reachable = new System.Collections.Generic.List<Vector2> { new Vector2(13.5f, 0f) };
+            Assert.AreEqual(new Vector2(13.5f, 0f),
+                LOP.UI.KnockbackPadViewModel.AutoAimTarget(me, reachable, null, 0, capsules, enemyReach, capsuleReach).Value,
+                "몸 가장자리에 탄이 닿는 13.5 m 적은 캡슐보다 먼저");
         }
 
         [Test]

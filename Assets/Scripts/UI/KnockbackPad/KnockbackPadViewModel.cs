@@ -13,12 +13,11 @@ namespace LOP.UI
         /// 브롤스타즈를 폰에서 재 보니 화면 높이의 약 4.8%(1080 기준 52px) — 반경 147에서 0.35.
         /// </summary>
         public const float DragThreshold = 0.35f;
-        /// <summary>자동 조준이 "사거리 안"으로 치는 거리의 기본값(사거리 13 + 몸 크기 여유). 이 안의 적, 그다음 이 안의 캡슐, 그다음 먼 적 순서로 고른다. 사거리 아이템을 먹으면 <see cref="AutoAimRangeFor"/>가 더 길다.</summary>
-        public const float AutoAimRange = 15f;
-        public const float AutoAimMargin = 2f;
-
-        /// <summary>자동 조준이 보는 거리 = 내 탄 사거리 + 몸 크기 여유.</summary>
-        public static float AutoAimRangeFor(float shotRange) => shotRange + AutoAimMargin;
+        /// <summary>
+        /// 자동 조준이 "사거리 안"으로 치는 거리: 탄이 사거리 끝까지 가서도 그 대상에 닿는, 대상 가운데까지의 거리.
+        /// 탄 사거리(사거리 아이템 포함) + 대상 반지름 + 탄 반지름.
+        /// </summary>
+        public static float AutoAimReach(float shotRange, float targetRadius, float shotRadius) => shotRange + targetRadius + shotRadius;
 
         private readonly PlayerInputManager input;
         private readonly CameraController cameraController;
@@ -369,7 +368,10 @@ namespace LOP.UI
                 world.Capsules.CollectAlive(runner.tickUpdater.tick, aliveCapsuleScratch);
                 for (int i = 0; i < aliveCapsuleScratch.Count; i++) capsuleScratch.Add(aliveCapsuleScratch[i].pos);
             }
-            var offset = AutoAimTarget(me, bodyScratch, teamScratch, myTeam, capsuleScratch, AutoAimRangeFor(MyShotRange()));
+            float shotRange = MyShotRange();
+            var offset = AutoAimTarget(me, bodyScratch, teamScratch, myTeam, capsuleScratch,
+                                       AutoAimReach(shotRange, config.HitRadius, config.ShotRadius),
+                                       AutoAimReach(shotRange, config.CapsuleRadius, config.ShotRadius));
             if (!offset.HasValue)
             {
                 return false;
@@ -566,15 +568,15 @@ namespace LOP.UI
         }
 
         /// <summary>
-        /// 자동 조준 대상까지의 차이. 고르는 순서: 사거리(<paramref name="range"/>) 안 가장 가까운 적 →
-        /// 사거리 안 가장 가까운 캡슐 → 거리와 상관없이 가장 가까운 적(브롤스타즈처럼 직선거리만 본다).
+        /// 자동 조준 대상까지의 차이. 고르는 순서: 탄이 닿는(<paramref name="enemyReach"/>) 가장 가까운 적 →
+        /// 탄이 닿는(<paramref name="capsuleReach"/>) 가장 가까운 캡슐 → 거리와 상관없이 가장 가까운 적(브롤스타즈처럼 직선거리만 본다).
         /// 브롤스타즈도 쇼다운에서 적을 상자보다 먼저 노리되, 사거리 안에 적이 없을 때는 상자를 쏜다.
         /// </summary>
         public static Vector2? AutoAimTarget(Vector2 me, IReadOnlyList<Vector2> bodies, IReadOnlyList<int> teams, int myTeam,
-                                             IReadOnlyList<Vector2> capsules, float range)
+                                             IReadOnlyList<Vector2> capsules, float enemyReach, float capsuleReach)
         {
-            return AutoAimOffset(me, bodies, teams, myTeam, range)
-                ?? AutoAimOffset(me, capsules, null, 0, range)
+            return AutoAimOffset(me, bodies, teams, myTeam, enemyReach)
+                ?? AutoAimOffset(me, capsules, null, 0, capsuleReach)
                 ?? AutoAimOffset(me, bodies, teams, myTeam, float.PositiveInfinity);
         }
 

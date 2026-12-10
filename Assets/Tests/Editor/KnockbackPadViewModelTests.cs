@@ -308,6 +308,7 @@ namespace LOP.Tests
             public KnockbackBody Body;
             public KnockbackWorld World;
             public LOP.UI.KnockbackPadViewModel Vm;
+            public LOP.UI.KnockbackAimState Aim;
         }
 
         private readonly System.Collections.Generic.List<GameObject> spawned = new System.Collections.Generic.List<GameObject>();
@@ -359,9 +360,10 @@ namespace LOP.Tests
             var controller = go.AddComponent<CameraController>();
             typeof(CameraController).GetField("mainCamera", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(controller, camera);
 
+            var aim = new LOP.UI.KnockbackAimState();
             var vm = new LOP.UI.KnockbackPadViewModel(input, controller, new ActorRegistry(), context, registry,
-                new KnockbackClientState(), config, runner, new LOP.UI.KnockbackAimState(), new NoHaptics(), world, null);
-            return new Rig { Input = input, Buffer = buffer, Clock = clock, Loadout = loadout, Body = body, World = world, Vm = vm };
+                new KnockbackClientState(), config, runner, aim, new NoHaptics(), world, null);
+            return new Rig { Input = input, Buffer = buffer, Clock = clock, Loadout = loadout, Body = body, World = world, Vm = vm, Aim = aim };
         }
 
         private static InputCommand Step(Rig rig)
@@ -431,6 +433,28 @@ namespace LOP.Tests
             var command = Step(rig);
             Assert.IsTrue(command.Fire);
             Assert.AreEqual(90f, command.AimYaw, 1e-3f, "바라보는 쪽(+x)으로");
+        }
+
+        [Test]
+        public void Pad_TapWithNothingToAimUsesLastMoveDirectionNotKnockbackSpin()
+        {
+            var rig = Build(gauge: 0);
+            rig.Vm.Move(new Vector2(1f, 0f));                         // 오른쪽(+x)으로 걷다가
+            rig.Vm.Move(Vector2.zero);                                // 멈췄고
+            rig.Body.Owner.Get<GameFramework.World.Transform>().Rotation =
+                System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, -Mathf.PI / 2f); // 맞아서 몸이 −x로 돌았다
+            Assert.IsTrue(rig.Vm.FireAuto());
+            Assert.AreEqual(90f, Step(rig).AimYaw, 1e-3f, "마지막으로 민 이동 방향(+x)으로 — 날아간 쪽이 아니라");
+        }
+
+        [Test]
+        public void Pad_AimShowsLineWhenTapWouldFireWithoutTarget()
+        {
+            var rig = Build(gauge: 0);
+            rig.Vm.Move(new Vector2(1f, 0f));
+            rig.Vm.UpdateAim(true, 0.1f, 0f, Vector2.zero);
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.Aim, rig.Aim.Kind, "놓으면 쏘니 쏠 쪽을 보여 준다");
+            Assert.AreEqual(90f, rig.Aim.AimYaw, 1e-3f);
         }
 
         [Test]

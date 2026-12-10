@@ -33,6 +33,8 @@ namespace LOP.UI
         private readonly KnockbackWorld world;
         // 직전 프레임에 "지금 놓으면"의 결과. 취소 구간에 막 들어간 순간을 알아내려고 든다.
         private ReleaseOutcome previousOutcome = ReleaseOutcome.Nothing;
+        // 겨눌 것이 없을 때 쏘는 쪽. 몸의 회전은 맞아 날아간 쪽도 따라가서, 내가 마지막으로 민 이동 방향을 따로 기억한다.
+        private float? lastMoveYaw;
 
         private readonly List<Vector2> bodyScratch = new List<Vector2>();
         private readonly List<int> teamScratch = new List<int>();
@@ -167,6 +169,10 @@ namespace LOP.UI
         {
             var world = DodgePadViewModel.CameraRelative(stick, cameraController.MainCamera);
             input.SetMovement(world.x, world.y);
+            if (world.sqrMagnitude > 0.01f)
+            {
+                lastMoveYaw = YawOf(world);
+            }
         }
 
         /// <summary>데스크톱용 WASD. 안 누르면 0을 밀어 선다.</summary>
@@ -318,6 +324,11 @@ namespace LOP.UI
 
         private bool TryGetMyFacingYaw(out float yaw)
         {
+            if (lastMoveYaw.HasValue)
+            {
+                yaw = lastMoveYaw.Value;
+                return true;
+            }
             yaw = 0f;
             var body = string.IsNullOrEmpty(playerContext.entityId) ? null : entityRegistry.Get(playerContext.entityId);
             var t = body?.Get<GameFramework.World.Transform>();
@@ -395,6 +406,18 @@ namespace LOP.UI
             if (kind == AimKind.Aim && !yaw.HasValue)
             {
                 kind = AimKind.None;
+            }
+            // 톡 표시를 실제로 나갈 탄과 맞춘다: 사거리 밖 적은 고리 대신 그쪽 조준선(탄은 사거리에서 멈춘다),
+            //  겨눌 것이 없으면 바라보는 쪽 조준선.
+            if (kind == AimKind.AutoTarget && (target - me).sqrMagnitude > aimState.Range * aimState.Range)
+            {
+                kind = AimKind.Aim;
+                yaw = YawOf(target - me);
+            }
+            else if (kind == AimKind.None && outcome == ReleaseOutcome.Auto && !hasTarget && TryGetMyFacingYaw(out var facing))
+            {
+                kind = AimKind.Aim;
+                yaw = facing;
             }
             aimState.Kind = kind;
             aimState.AimYaw = yaw ?? 0f;

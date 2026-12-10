@@ -11,9 +11,9 @@ namespace LOP.UI
     public class KnockbackPadView : UIView
     {
         // 스틱을 끝까지 민 것으로 치는 거리(px). 손 크기 기준이라 화면 크기와 무관하다.
-        private const float StickRadius = 80f;
+        private const float StickRadius = 96f;
         // 발사 버튼을 끌 때 끝까지 끈 것으로 치는 거리(px).
-        private const float FireDragRadius = 90f;
+        private const float FireDragRadius = 97f;
         private const float StunnedFireOpacity = 0.35f;
 
         private readonly KnockbackPadViewModel _viewModel;
@@ -32,7 +32,7 @@ namespace LOP.UI
         private Vector2 _fireDrag;      // 마지막 끌기 벡터(화면 기준 위 = +y, 버튼 반경 대비 −1~1)
         private float _fireMaxDrag01;
         private float _fireDownTime;
-        private const float FireHandleMaxOffset = 70f;
+        private const float FireHandleMaxOffset = 97f;
         //  최근 끌기 기록 — 놓을 때 떼는 순간의 미끄러짐을 버리려고(KnockbackPadViewModel.SettledDrag).
         private readonly System.Collections.Generic.List<(float time, Vector2 drag)> _fireSamples
             = new System.Collections.Generic.List<(float, Vector2)>();

@@ -11,7 +11,7 @@
             <ui:VisualElement name="settings-stick-row" class="settings-row">
                 <ui:VisualElement class="settings-row__text">
                     <ui:Label text="이동 조이스틱" class="kit-title settings-row__label" />
-                    <ui:Label text="따라오기: 손가락을 따라오되 처음 누른 자리 근처에 머물러요 · 고정: 손을 뗄 때까지 그 자리에 있어요" class="settings-row__hint" />
+                    <ui:Label text="따라오기: 원 밖으로 밀면 손가락을 따라와요 · 고정: 손을 뗄 때까지 그 자리에 있어요" class="settings-row__hint" />
                 </ui:VisualElement>
                 <ui:VisualElement class="kit-toggle">
                     <ui:Button name="settings-stick-follow" text="따라오기" class="kit-toggle__opt" />

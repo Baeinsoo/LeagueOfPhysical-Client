@@ -5,7 +5,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 치비 밑에 날개 탈것(새)을 붙이고, 치비를 경마 기수처럼 새 등에 엎드리게 앉힌다. 새는 그림일 뿐이다 —
+    /// 치비 밑에 날개 탈것(새)을 붙이고, 치비를 새 등의 안장에 걸터앉힌다. 새는 그림일 뿐이다 —
     /// 판정은 시뮬의 공(지름 0.9 m)이 하고, 여기서는 위치를 하나도 바꾸지 않는다(회전·자리만 그림 안에서).
     /// <para>뿌리(visual)는 보간기가 매 프레임 덮어쓰므로 건드리지 않는다. 새는 뿌리의 자식, 기수는 뿌리 아래
     /// 모델 자식(<see cref="ChibiRig.ModelChildName"/>)만 옮긴다(<see cref="MountedHorseView"/>와 같은 방식).
@@ -14,14 +14,13 @@ namespace LOP
     /// </summary>
     public class FlappyWingMountView : ILateTickable, System.IDisposable
     {
-        //  기수 자리(시안 D — 머리만 공 위로 조금 나온다). 치비는 키 1.5 m에 머리가 절반이라 그대로는 새보다 크다 —
-        //  절반으로 줄이고, 엉덩이를 안장 아래로 묻어 다리·몸통이 새 몸통에 가리게 한다.
-        public const float RiderScale = 0.5f;
-        public const float HipHeight = 0.40f;     // 치비 발에서 엉덩이까지(원래 크기 기준, 실측)
-        public const float HipDrop = 0.08f;       // 안장 자리에서 엉덩이를 더 내리는 만큼
-        public const float LeanDegrees = 22f;     // 엎드림(앞으로 숙임)
-        /// <summary>엎드린 기수의 머리 꼭대기가 판정 공 꼭대기보다 높은 만큼(판에서 잰 값, 약). 기절 별·내 표시가 이 위를 피한다.</summary>
-        public const float HeadTopAboveBall = 0.30f;
+        //  기수 자리 — 새 등의 홈에 깔린 안장에 걸터앉는다(초코보식). 치비는 키 1.5 m에 머리가 절반이라 그대로는 새보다 크다 —
+        //  0.55배로 줄이고, 엉덩이(골반 뼈)를 안장 자리에 맞춘다. 무릎을 접은 다리는 새 날개에 가린다.
+        public const float RiderScale = 0.55f;
+        public const float LeanDegrees = 35f;     // 앞으로 숙임
+        private const float StandingHipHeight = 0.40f;   // 사람형 뼈대가 없는 몸이면 서 있는 치비의 엉덩이 높이로(원래 크기 기준)
+        /// <summary>앉은 기수의 머리 꼭대기가 판정 공 꼭대기보다 높은 만큼(판에서 잰 값, 약). 기절 별·내 표시가 이 위를 피한다.</summary>
+        public const float HeadTopAboveBall = 0.44f;
         private static readonly Quaternion BirdFacing = Quaternion.Euler(0f, -90f, 0f);   // 새 +x(앞) → 틀의 +z
         private static readonly Quaternion RaceFrame = Quaternion.Euler(0f, 90f, 0f);     // 틀의 +z → 월드 진행 방향 +x
         /// <summary>고른 새를 못 불러올 때 대신 태우는 새(이미 배포된 옛 플래피 새).</summary>
@@ -50,6 +49,12 @@ namespace LOP
             public float Tilt;
             public float Lean;
             public float WingPhase;
+            public HumanPoseHandler PoseHandler;   // 앉은 자세를 뼈에 덮어쓴다. 사람형 뼈대가 아니면 없다
+            public HumanPose PoseBuffer;
+            public Vector3 BodyPosition;           // 앉힐 때 한 번 읽어 둔 몸통 자리 — 매 프레임 되읽으면 오차가 쌓여 달아난다
+            public Quaternion BodyRotation;
+            public bool HasBody;
+            public Transform Hips;
         }
 
         private readonly ActorRegistry actorRegistry;
@@ -91,6 +96,7 @@ namespace LOP
             }
             foreach (var id in scratch)
             {
+                seats[id].PoseHandler?.Dispose();
                 seats.Remove(id);
             }
 
@@ -183,6 +189,12 @@ namespace LOP
 
             seat.Settled = true;
             seat.Model.localScale = seat.RestScale * RiderScale;
+            var animator = ChibiRig.AnimatorOf(seat.Visual);
+            if (animator != null && animator.isHuman && animator.avatar != null)
+            {
+                seat.PoseHandler = new HumanPoseHandler(animator.avatar, animator.transform);
+                seat.Hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            }
             seat.Model.gameObject.SetActive(true);
             // 새·코스튬 렌더러가 늘었다 — 기절색·깜빡임이 전부에 걸리게 다시 모은다.
             actor.GetComponent<StunAppearance>()?.InvalidateRenderers();
@@ -234,11 +246,31 @@ namespace LOP
                 seat.Bird.localRotation = tilt * BirdFacing;
             }
 
-            // 엉덩이를 축으로 앞(+z)으로 숙인다.
-            var hip = pivot + tilt * BirdFacing * (seat.SaddleLocal + new Vector3(0f, -HipDrop, 0f));
+            // 엉덩이를 축으로 앞(+z)으로 숙인다. 애니메이터가 뼈를 다 움직인 뒤(LateTick)라 앉은 자세를 덮어쓸 수 있다.
+            var hip = pivot + tilt * BirdFacing * seat.SaddleLocal;
             var body = tilt * Quaternion.Euler(seat.Lean, 0f, 0f);
-            seat.Model.localPosition = hip + body * new Vector3(0f, -HipHeight * RiderScale, 0f);
             seat.Model.localRotation = body * seat.RestRotation;
+            var hipsLocal = new Vector3(0f, StandingHipHeight, 0f);
+            if (seat.PoseHandler != null)
+            {
+                seat.PoseHandler.GetHumanPose(ref seat.PoseBuffer);
+                if (seat.HasBody == false)
+                {
+                    seat.BodyPosition = seat.PoseBuffer.bodyPosition;
+                    seat.BodyRotation = seat.PoseBuffer.bodyRotation;
+                    seat.HasBody = true;
+                }
+                seat.PoseBuffer.bodyPosition = seat.BodyPosition;
+                seat.PoseBuffer.bodyRotation = seat.BodyRotation;
+                RidePose.Apply(seat.PoseBuffer.muscles);
+                seat.PoseHandler.SetHumanPose(ref seat.PoseBuffer);
+                var measured = seat.Hips != null ? seat.Model.InverseTransformPoint(seat.Hips.position) : hipsLocal;
+                if (float.IsFinite(measured.x) && float.IsFinite(measured.y) && float.IsFinite(measured.z))
+                {
+                    hipsLocal = measured;
+                }
+            }
+            seat.Model.localPosition = hip - seat.Model.localRotation * Vector3.Scale(seat.Model.localScale, hipsLocal);
 
             // 날개 — 오를 때 빠르게, 평소 느리게 퍼덕인다.
             seat.WingPhase += dt * (seat.SmoothVy > 1f ? 24f : 9f);
@@ -251,6 +283,7 @@ namespace LOP
         {
             foreach (var pair in seats)
             {
+                pair.Value.PoseHandler?.Dispose();
                 if (pair.Value.Bird == null)
                 {
                     continue;
@@ -260,6 +293,42 @@ namespace LOP
             }
             seats.Clear();
             assets.ReleaseAll();
+        }
+
+        /// <summary>새 등에 걸터앉은 자세 — 사람형 뼈대 근육값(-1~1, 0이 기본 자세). 앉기 애니메이션 클립이 없어 매 프레임 덮어쓴다.</summary>
+        private static class RidePose
+        {
+            private static readonly (string Muscle, float Value)[] Values =
+            {
+                ("Left Upper Leg Front-Back", 0.3f), ("Right Upper Leg Front-Back", 0.3f),   // 허벅지를 앞으로
+                ("Left Upper Leg In-Out", 0.5f), ("Right Upper Leg In-Out", 0.5f),           // 새 몸통을 끼고 벌림
+                ("Left Lower Leg Stretch", -0.9f), ("Right Lower Leg Stretch", -0.9f),       // 무릎 접기
+                ("Left Shoulder Down-Up", 0.3f), ("Right Shoulder Down-Up", 0.3f),
+                ("Left Arm Down-Up", 0.2f), ("Right Arm Down-Up", 0.2f),
+                ("Left Arm Front-Back", -1f), ("Right Arm Front-Back", -1f),                 // 팔을 앞으로 — 안장 손잡이 쪽
+                ("Left Forearm Stretch", 0.3f), ("Right Forearm Stretch", 0.3f),
+                ("Neck Nod Down-Up", 0.3f), ("Head Nod Down-Up", 0.3f),                      // 숙인 몸에서 고개를 들어 앞을 본다
+            };
+            private static int[] indices;
+
+            public static void Apply(float[] muscles)
+            {
+                if (indices == null)
+                {
+                    indices = new int[Values.Length];
+                    for (int i = 0; i < Values.Length; i++)
+                    {
+                        indices[i] = System.Array.IndexOf(HumanTrait.MuscleName, Values[i].Muscle);
+                    }
+                }
+                for (int i = 0; i < Values.Length; i++)
+                {
+                    if (indices[i] >= 0 && indices[i] < muscles.Length)
+                    {
+                        muscles[indices[i]] = Values[i].Value;
+                    }
+                }
+            }
         }
     }
 }

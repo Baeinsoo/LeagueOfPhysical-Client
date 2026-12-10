@@ -15,11 +15,12 @@ namespace LOP.UI
         public const float DragThreshold = 0.35f;
         /// <summary>
         /// 자동 조준이 "사거리 안"으로 치는 거리: 이번에 쏠 탄이 그 대상에 닿는, 대상 가운데까지의 거리.
-        /// 직접 맞음(대상 반지름 + 탄 반지름)과 사거리 끝 터짐(<paramref name="blastReach"/>, 폭탄만 — 보통 탄은 0) 중 먼 쪽에 사거리를 더한다.
+        /// 탄은 몸 앞 <see cref="KnockbackFireSystem.MuzzleOffset"/>에서 출발해 사거리만큼 가고, 거기에 직접 맞음(대상 반지름 + 탄 반지름)과
+        /// 사거리 끝 터짐(<paramref name="blastReach"/>, 폭탄만 — 보통 탄은 0) 중 먼 쪽을 더한다.
         /// 서버 판정(<c>KnockbackHits</c>, 폭탄 터짐)과 같은 거리라야 쏘는 종류와 상관없이 닿는 대상만 고른다.
         /// </summary>
         public static float AutoAimReach(float shotRange, float targetRadius, float shotRadius, float blastReach = 0f)
-            => shotRange + Mathf.Max(targetRadius + shotRadius, blastReach);
+            => KnockbackFireSystem.MuzzleOffset + shotRange + Mathf.Max(targetRadius + shotRadius, blastReach);
 
         private readonly PlayerInputManager input;
         private readonly CameraController cameraController;

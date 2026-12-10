@@ -238,17 +238,14 @@ namespace LOP.Tests
             Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.AcceptsPadPointer(pointerType, mouseActsAsTouch));
         }
 
-        // 빌드 PC의 마우스 클릭은 화면 어디서든 쏜다 — 이동 영역(왼쪽 절반)도. 필살기 버튼 위 클릭만 필살기라 쏘지 않는다.
-        //  화면 1000×500, y는 아래가 0(입력 시스템), 패널은 2000×1000(y는 위가 0). 필살기 버튼 = 패널 (1200,700)~(1340,840).
-        [TestCase(100f, 450f, true, true)]    // 왼쪽 위(이동 영역) — 예전엔 막혔다
-        [TestCase(100f, 50f, true, true)]     // 왼쪽 아래
-        [TestCase(635f, 115f, true, false)]   // 필살기 버튼 위
-        [TestCase(635f, 115f, false, true)]   // 필살기를 안 쓰는 판(버튼 숨김)
-        public void PC_클릭은_필살기_버튼_밖이면_어디서든_쏜다(float x, float y, bool superVisible, bool expected)
+        // 빌드 PC의 마우스 클릭은 패드 위(이동 영역 포함)나 빈 화면이면 쏜다. 필살기·다른 UI(나가기·모달) 위 클릭은 그 UI 몫이다.
+        [TestCase(false, true, false, true)]   // 패드의 이동·발사 영역 — 예전엔 이동 영역이 막혔다
+        [TestCase(true, false, false, true)]   // 받는 UI가 없는 빈 화면
+        [TestCase(false, true, true, false)]   // 필살기 버튼
+        [TestCase(false, false, false, false)] // 다른 화면의 버튼(나가기·모달·결과)
+        public void PC_클릭은_패드나_빈_화면이면_쏘고_다른_UI면_안_쏜다(bool hitNothing, bool hitPad, bool hitSuper, bool expected)
         {
-            var superBounds = new Rect(1200f, 700f, 140f, 140f);
-            Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.DesktopClickFires(
-                new Vector2(x, y), new Vector2(1000f, 500f), new Vector2(2000f, 1000f), superBounds, superVisible));
+            Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.DesktopClickFires(hitNothing, hitPad, hitSuper));
         }
     }
 

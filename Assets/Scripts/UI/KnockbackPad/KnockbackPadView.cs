@@ -154,7 +154,7 @@ namespace LOP.UI
         private static bool MouseActsAsTouch => UnityEngine.Application.isEditor;
 
         // PC 빌드: 스페이스 = 자동 조준, 마우스 왼쪽 = 마우스 바닥점 방향(이동은 WASD라 화면 어디를 눌러도 쏜다).
-        // 필살기 버튼 위 클릭만 거른다 — 그건 필살기다. 에디터는 폰과 같다(마우스가 손가락).
+        // 필살기 버튼과 다른 UI 위 클릭은 거른다 — 그건 그 버튼 몫이다. 에디터는 폰과 같다(마우스가 손가락).
         private void PollDesktopFire()
         {
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
@@ -169,9 +169,15 @@ namespace LOP.UI
                 return;
             }
             Vector2 at = mouse.position.ReadValue();
-            var layout = Root.layout;
-            if (KnockbackPadViewModel.DesktopClickFires(at, new Vector2(Screen.width, Screen.height), new Vector2(layout.width, layout.height),
-                    _superButton.worldBound, _viewModel.SuperVisible))
+            var panel = Root.panel;
+            if (panel == null)
+            {
+                return;
+            }
+            // 클릭 자리의 맨 위 UI를 집는다 — 다른 화면의 버튼을 누른 클릭으로 쏘지 않게.
+            var picked = panel.Pick(RuntimePanelUtils.ScreenToPanel(panel, new Vector2(at.x, Screen.height - at.y)));
+            bool hitSuper = picked != null && (picked == _superButton || _superButton.Contains(picked));
+            if (KnockbackPadViewModel.DesktopClickFires(picked == null, picked != null && Root.Contains(picked), hitSuper))
             {
                 _viewModel.FireAtGroundPoint(at);
             }

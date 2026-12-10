@@ -457,18 +457,14 @@ namespace LOP.UI
             => pointerType != "mouse" || mouseActsAsTouch;
 
         /// <summary>
-        /// 빌드 PC에서 이 마우스 클릭이 바닥 쪽으로 쏘는가. 이동은 WASD라 화면 어디를 눌러도 쏘고, 필살기 버튼 위만 뺀다(그건 필살기).
-        /// <paramref name="screen"/>은 입력 시스템 좌표(왼쪽 아래 원점), <paramref name="superBounds"/>는 패널 좌표(왼쪽 위 원점).
+        /// 빌드 PC에서 이 마우스 클릭이 바닥 쪽으로 쏘는가. 이동은 WASD라 패드 위(이동·발사 영역)나 빈 화면이면 어디든 쏜다.
+        /// 필살기 버튼과 다른 UI(나가기·모달·결과 버튼)를 누른 클릭은 그 UI 몫이라 쏘지 않는다.
         /// </summary>
-        public static bool DesktopClickFires(Vector2 screen, Vector2 screenSize, Vector2 panelSize, Rect superBounds, bool superVisible)
-        {
-            if (!superVisible || screenSize.x <= 0f || screenSize.y <= 0f)
-            {
-                return true;
-            }
-            var panel = new Vector2(screen.x * panelSize.x / screenSize.x, (screenSize.y - screen.y) * panelSize.y / screenSize.y);
-            return !superBounds.Contains(panel);
-        }
+        /// <param name="hitNothing">클릭 자리에 받는 UI가 없다.</param>
+        /// <param name="hitPad">클릭을 받은 UI가 이 패드 안의 것이다.</param>
+        /// <param name="hitSuper">클릭을 받은 UI가 필살기 버튼(또는 그 안)이다.</param>
+        public static bool DesktopClickFires(bool hitNothing, bool hitPad, bool hitSuper)
+            => (hitNothing || hitPad) && !hitSuper;
 
         /// <summary>조준 표시 종류. 놓았을 때의 결과(<see cref="OutcomeOnRelease"/>)를 표시로 옮긴 것.</summary>
         public static AimKind AimIndicatorState(float maxDrag01, float currentDrag01, bool hasTarget)

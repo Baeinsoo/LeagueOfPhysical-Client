@@ -42,7 +42,7 @@ namespace LOP
                         {
                             break;
                         }
-                        world.IngestRemoteShot(new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, fired.range),
+                        world.IngestRemoteShot(new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, fired.range, fired.lane),
                                                reconciler.ConfirmedTick, out long? replayFrom);
                         if (replayFrom is long from)
                         {
@@ -55,7 +55,7 @@ namespace LOP
                         break;
                     case WorldEventToC.EventOneofCase.KnockbackHit:
                         //  내 몸이 맞았다는 확인이면 예측 기록을 남긴다 — 맞기 전으로 되감는 재생이 같은 맞음을 다시 넣게.
-                        world.RemoveShot(rec.KnockbackHit.ShooterId, rec.KnockbackHit.FireTick,
+                        world.RemoveShot(rec.KnockbackHit.ShooterId, rec.KnockbackHit.FireTick, rec.KnockbackHit.Lane,
                                          hitOwnBody: rec.KnockbackHit.VictimId == playerContext.entityId);
                         break;
                 }

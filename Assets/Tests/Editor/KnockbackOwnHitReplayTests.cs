@@ -195,7 +195,7 @@ namespace LOP.Tests
             //  늦게 온 탄 사실. 확정된 틱까지의 맞음은 서버가 이미 넣었다 — 되감지도, 두 번째 맞음을 만들지도 않는다.
             Assert.IsNull(late.Ingest(Shot()), "확정된 과거로 되감으면 서버 보정이 지워진다");
             late.Reconciler.Reconcile(Now, Dt);
-            late.World.RemoveShot("foe", FireTick, hitOwnBody: true);
+            late.World.RemoveShot("foe", FireTick, 0, hitOwnBody: true);
             for (long t = Now; t < Now + 5; t++) { late.Live(t); server.Live(t); }
 
             Assert.AreEqual(12, late.Body.DamagePercent, "보정된 날림이 그대로이고 두 번 맞지 않는다");

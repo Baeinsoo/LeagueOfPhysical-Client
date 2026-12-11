@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 namespace LOP.Tests
 {
@@ -114,6 +115,22 @@ namespace LOP.Tests
             Assert.AreEqual(KnockbackItemKind.Shield, KnockbackDamageLabel.HeadIconOf(KnockbackSkill.Shield));
             Assert.IsNull(KnockbackDamageLabel.HeadIconOf(KnockbackSkill.Bomb), "폭탄은 ● 글자");
             Assert.IsNull(KnockbackDamageLabel.HeadIconOf(KnockbackSkill.None));
+        }
+
+        [Test]
+        public void Pull_MovesFromItemToBody_Shrinking_Accelerating()
+        {
+            var from = new Vector3(0f, 1f, 0f);
+            var to = new Vector3(4f, 1f, 0f);
+            var start = KnockbackItemDisplay.PullPose(from, to, 0f);
+            var mid = KnockbackItemDisplay.PullPose(from, to, 0.5f);
+            var end = KnockbackItemDisplay.PullPose(from, to, 1f);
+            Assert.AreEqual(from, start.position);
+            Assert.AreEqual(1f, start.scale, 1e-5f);
+            Assert.Less(Vector3.Distance(end.position, to), 1e-4f);
+            Assert.Less(end.scale, 0.2f, "몸에 닿으면 거의 사라진다");
+            Assert.Less(mid.position.x, 2f, "처음엔 천천히, 끝에 빨리 — 빨려 드는 느낌");
+            Assert.Less(mid.scale, 1f);
         }
 }
 }

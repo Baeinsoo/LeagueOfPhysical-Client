@@ -158,11 +158,31 @@ namespace LOP.Tests
         [Test]
         public void Juice_ItemToGauge_Text()
         {
-            var mine = Cues(new KnockbackFx(KnockbackFxKind.ItemToGauge, Vector3.zero, "me", mine: true, itemKind: (int)KnockbackItemKind.Speed));
+            var mine = Cues(new KnockbackFx(KnockbackFxKind.ItemToGauge, Vector3.zero, "me", mine: true, itemKind: (int)KnockbackItemKind.Speed, amount: 15));
             Assert.IsTrue(mine.HasPop("+15"));
             Assert.IsFalse(mine.HasPop("속도 UP!"), "올라가지 않았으니 UP 글자는 없다");
-            var others = Cues(new KnockbackFx(KnockbackFxKind.ItemToGauge, Vector3.zero, "a", itemKind: (int)KnockbackItemKind.Speed));
+            var others = Cues(new KnockbackFx(KnockbackFxKind.ItemToGauge, Vector3.zero, "a", itemKind: (int)KnockbackItemKind.Speed, amount: 15));
             Assert.IsFalse(others.HasPop("+15"));
+        }
+
+        [Test]
+        public void Juice_ItemToGauge_ShowsActualGain()
+        {
+            Assert.IsTrue(Cues(new KnockbackFx(KnockbackFxKind.ItemToGauge, Vector3.zero, "me", mine: true, amount: 9)).HasPop("+9"),
+                "100에서 멈춘 만큼만");
+            var full = Cues(new KnockbackFx(KnockbackFxKind.ItemToGauge, Vector3.zero, "me", mine: true, amount: 0));
+            Assert.IsTrue(full.HasPop("가득!"), "이미 가득이면 +0 대신");
+            Assert.IsFalse(full.HasPop("+0"));
+        }
+
+        [Test]
+        public void Juice_GaugeAndBlockWords_AboveHeadLabel()
+        {
+            //  머리 위 위험도 숫자(몸 위 2.7 m)와 겹치지 않게 그 위에 띄운다.
+            var gauge = Cues(new KnockbackFx(KnockbackFxKind.ItemToGauge, Vector3.zero, "me", mine: true, amount: 15));
+            var block = Cues(new KnockbackFx(KnockbackFxKind.ShieldBlocked, Vector3.zero, "a", "me", aboutMe: true));
+            Assert.Greater(gauge.Pops[0].At.y, 3.1f);
+            Assert.Greater(block.Pops[0].At.y, 3.1f);
         }
 }
 }

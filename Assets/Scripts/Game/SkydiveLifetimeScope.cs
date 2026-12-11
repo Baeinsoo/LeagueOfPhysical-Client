@@ -108,6 +108,7 @@ namespace LOP
             builder.Register<IExtrapolationAcceleration, ZeroExtrapolationAcceleration>(Lifetime.Singleton);
 
             builder.RegisterEntryPoint<SkydiveHudCoordinator>();
+            builder.RegisterEntryPoint<SkydiveRespawnHandler>().AsSelf();
             builder.RegisterEntryPoint<SkydiveAtmosphere>().AsSelf();
             builder.RegisterEntryPoint<SkydiveChibiView>().AsSelf();
             builder.RegisterEntryPoint<SkydiveLightningView>().AsSelf();

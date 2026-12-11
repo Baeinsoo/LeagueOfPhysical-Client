@@ -65,6 +65,68 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void PostureIcons_NotInsideHandleSpan()
+        {
+            var (_, _, root) = Open();
+            var handle = root.Q("posture-handle");
+            foreach (var name in new[] { "posture-icon-glide", "posture-icon-spread", "posture-icon-dive" })
+            {
+                var icon = root.Q(name);
+                Assert.IsNotNull(icon);
+                // 손잡이는 트랙 직속이고 아이콘은 그 위의 별도 줄에 있다 — 손잡이와 겹치는 부모가 아니다.
+                Assert.AreEqual("posture-icon-row", icon.parent.name, name);
+                Assert.AreNotSame(handle.parent, icon.parent, name);
+                Assert.AreEqual(PickingMode.Ignore, icon.pickingMode);
+            }
+        }
+
+        [Test]
+        public void Radii_MatchKnockbackScale()
+        {
+            var (_, _, root) = Open();
+            Assert.AreEqual(147f, SkydivePadView.StickRadius);
+            Assert.AreEqual(200f, SkydivePadView.SliderRadius);
+        }
+
+        [Test]
+        public void SliderFullRight_PlacesHandleAtTrackRightEnd()
+        {
+            var (view, _, root) = Open();
+            var handle = root.Q("posture-handle");
+            view.PressSlider(new Vector2(500f, 300f));
+            view.MoveSlider(1f);
+            // 패널 밖이라 크기는 0으로 본다 — 중심이 트랙 중심에서 반지름만큼 오른쪽이다.
+            float expectedLeft = root.Q("posture-track").contentRect.width * 0.5f + SkydivePadView.SliderRadius;
+            Assert.AreEqual(expectedLeft, handle.style.left.value.value, 0.01f);
+        }
+
+        [Test]
+        public void Refresh_WithoutEntity_ClearsRing()
+        {
+            var registry = new GameFramework.World.EntityRegistry();
+            var ctx = new FakeContext { entityId = "me" };
+            var diver = new GameFramework.World.Entity("me");
+            diver.Add(new LOP.Posture { Gliding = true });
+            registry.Add(diver);
+            var vm = new SkydivePadViewModel(null, null, ctx, registry, default, null, null, null, null, null);
+
+            vm.Refresh(0.1f);
+            Assert.IsTrue(vm.RingVisible);
+
+            registry.Remove("me");
+            vm.Refresh(0.1f);
+            Assert.IsFalse(vm.RingVisible);
+            Assert.IsFalse(vm.RingWarning);
+        }
+
+        private class FakeContext : IPlayerContext
+        {
+            public GameFramework.ISession session { get; set; }
+            public string entityId { get; set; }
+            public LOPActor actor { get; set; }
+        }
+
+        [Test]
         public void NoStatusLabel()
         {
             var (_, _, root) = Open();
@@ -87,9 +149,9 @@ namespace LOP.Tests
             Assert.AreEqual("B", band.text);
 
             view.Advance(1.0f);   // A였다면 지났을 시각 — B는 아직 보인다
-            Assert.AreEqual(1f, band.resolvedStyleOrInline());
+            Assert.AreEqual(1f, band.InlineOpacity());
             view.Advance(1.5f);
-            Assert.AreEqual(0f, band.resolvedStyleOrInline());
+            Assert.AreEqual(0f, band.InlineOpacity());
         }
 
         [Test]
@@ -107,6 +169,6 @@ namespace LOP.Tests
 
     internal static class OpacityExt
     {
-        public static float resolvedStyleOrInline(this VisualElement e) => e.style.opacity.value;
+        public static float InlineOpacity(this VisualElement e) => e.style.opacity.value;
     }
 }

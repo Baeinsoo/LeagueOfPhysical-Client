@@ -28,6 +28,7 @@ namespace LOP.UI
         private readonly R3.CompositeDisposable subscriptions = new R3.CompositeDisposable();
         private readonly Subject<SkydiveNotice> noticeSubject = new Subject<SkydiveNotice>();
         private readonly Subject<Unit> flashSubject = new Subject<Unit>();
+        private readonly System.Func<int, string> savePadLabel;
         private float sinceFull = 999f;
 
         //  정령이 이보다 가까우면 "잡기!"를 띄운다 — 대자로 2초 안에 닿을 거리쯤.
@@ -76,6 +77,7 @@ namespace LOP.UI
             this.playerContext = playerContext;
             this.entityRegistry = entityRegistry;
             this.config = config;
+            savePadLabel = id => this.savePads.TryGetLabel(id, out string label) ? label : null;
         }
 
         /// <summary>방향 스틱. 값은 −1~1로 정규화된 것이 들어온다.</summary>
@@ -118,6 +120,7 @@ namespace LOP.UI
         {
             bool glide = slider <= -GlideThreshold;
             glideActive.Value = glide;
+            // input?.는 입력 매니저 없이 여는 시험용이다.
             input?.SetPosing(true);
             input?.SetGlide(glide);
             input?.SetPosture(slider > 0f ? slider : 0f);
@@ -165,6 +168,8 @@ namespace LOP.UI
                 : entityRegistry.Get(playerContext.entityId);
             if (entity == null)
             {
+                RingVisible = false;
+                RingWarning = false;
                 return;
             }
 
@@ -191,7 +196,7 @@ namespace LOP.UI
             if (save != null && savePads != null)
             {
                 var n = notices.ObserveSave(save.PadId, save.Received,
-                    id => savePads.TryGetLabel(id, out string label) ? label : null);
+                    savePadLabel);
                 if (n.HasValue) { Notify(n.Value); }
             }
 

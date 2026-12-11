@@ -22,6 +22,10 @@ namespace LOP.UI
         public bool HasCourse;
         /// <summary>맵의 구간 표식(x 오름차순). 표식이 없는 맵(전통)이면 비어 있다.</summary>
         public readonly List<CourseSection> Sections = new List<CourseSection>();
+        /// <summary>진행 막대를 세로로 그린다(위 = 출발). 가로 소스는 false.</summary>
+        public bool Vertical;
+        /// <summary>막대 위 눈금(진행 좌표). 가로 소스는 비워 둔다.</summary>
+        public readonly List<float> Marks = new List<float>();
 
         public void Clear()
         {
@@ -35,6 +39,8 @@ namespace LOP.UI
             FinishX = 0f;
             HasCourse = false;
             Sections.Clear();
+            Vertical = false;
+            Marks.Clear();
         }
     }
 

@@ -1,0 +1,28 @@
+{
+  "name": "knockback-bot-measure",
+  "description": "넉백 봇 판 측정 — 판 길이·필살기 횟수. 로컬 서버 에디터(픽스처 gameModeId 11·mapId 25, '넉백 시험 봇 채우기' 7)에 붙고 나는 가만히 선다. 판마다 서버 재생을 다시 켜야 하므로 바깥 드라이버가 '서버 재시작 창'에서 서버를 다시 켜고 강제 키(ForceGameModeId=11·ForceMapId)를 켠다. 숫자는 드라이버가 서버 eval로 0.5초마다 읽는다(게이지가 100에서 떨어지면 필살기 한 번).",
+  "repeat": 10,
+  "setup": [
+    { "op": "play_exit" },
+    { "op": "set_environment", "env": "local" },
+    { "op": "play_enter" },
+    { "op": "boot_to_lobby", "timeout_s": 180 }
+  ],
+  "loop": [
+    { "op": "select_game", "game_mode_id": 9, "queue": "casual" },
+    { "op": "log", "message": "서버 재시작 창 — 드라이버가 서버 재생을 다시 켜고 강제 키를 켠다" },
+    { "op": "wait", "seconds": 30 },
+    { "op": "ui_click", "name": "play-button", "timeout_s": 20 },
+    { "op": "wait_state", "state": "InMatch", "timeout_s": 180 },
+    { "op": "log", "message": "판 시작" },
+    { "op": "wait_state", "state": "PostMatch", "scene": "Result", "timeout_s": 420 },
+    { "op": "ui_wait", "name": "confirm-button", "clickable": true, "timeout_s": 60 },
+    { "op": "screenshot", "as": "result" },
+    { "op": "ui_click", "name": "confirm-button", "timeout_s": 10 },
+    { "op": "wait_state", "state": "FrontEnd", "scene": "Lobby", "timeout_s": 60 },
+    { "op": "ui_wait", "name": "play-button", "clickable": true, "timeout_s": 60 }
+  ],
+  "teardown": [
+    { "op": "play_exit" }
+  ]
+}

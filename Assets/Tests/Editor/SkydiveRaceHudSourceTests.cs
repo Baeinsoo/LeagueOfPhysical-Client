@@ -140,5 +140,40 @@ namespace LOP.Tests
 
             Assert.IsFalse(Fill().HasCourse);
         }
+
+        [Test]
+        public void SpawnLookup_WaitsForFinish_AndRunsOnce_WithValue()
+        {
+            finish.Unregister();
+            int calls = 0;
+            source.spawnTopY = () => { calls++; return 3000f; };
+            Diver("me", 1500f);
+
+            Fill();
+            Assert.AreEqual(0, calls, "맵(결승선)이 오기 전엔 찾지 않는다");
+
+            finish.Register(new Bounds(new Vector3(0f, -1f, 0f), new Vector3(10f, 2f, 10f)));
+            Fill();
+            var frame = Fill();
+            Fill();
+
+            Assert.AreEqual(1, calls);
+            Assert.IsTrue(frame.HasCourse);
+        }
+
+        [Test]
+        public void SpawnLookup_RunsOnce_EvenWhenNull()
+        {
+            int calls = 0;
+            source.spawnTopY = () => { calls++; return null; };
+            Diver("me", 1500f);
+
+            Fill();
+            var frame = Fill();
+            Fill();
+
+            Assert.AreEqual(1, calls);
+            Assert.IsFalse(frame.HasCourse);
+        }
     }
 }

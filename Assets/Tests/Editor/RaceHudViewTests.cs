@@ -126,5 +126,21 @@ namespace LOP.Tests
             Assert.AreEqual(0, root.Q("race-progress-marks").childCount);
             view.Dispose();
         }
+
+        [Test]
+        public void FlippingOrientation_LeavesNoInlineTop()
+        {
+            bool vertical = true;
+            var (view, root) = Open(f => Course(f, vertical));
+            var dot = root.Q("race-progress-dots")[0];
+            Assert.AreEqual(LengthUnit.Percent, dot.style.top.value.unit);
+
+            vertical = false;
+            view.Redraw();
+
+            Assert.AreEqual(StyleKeyword.Null, dot.style.top.keyword);
+            Assert.AreEqual(40f, dot.style.left.value.value, 1e-3f);
+            view.Dispose();
+        }
     }
 }

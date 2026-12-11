@@ -23,6 +23,7 @@ namespace LOP.UI
 
         //  한 번 정하면 판 내내 그대로 둔다 — 떨어지면서 출발 높이가 따라오면 막대가 줄어든다.
         private float? _startY;
+        private bool _spawnLookedUp;
 
         public SkydiveRaceHudSource(GameFramework.World.EntityRegistry entityRegistry,
                                     ActorRegistry actorRegistry,
@@ -73,13 +74,15 @@ namespace LOP.UI
                 }
             }
 
-            if (_startY == null)
+            bool hasFinish = _finishLine.TryGet(out var bounds);
+            //  맵이 올라온 뒤(결승선이 스스로 등록한 뒤) 판마다 한 번만 찾는다. 없어도 다시 찾지 않는다 —
+            //  매 프레임 씬을 훑으면 낭비고, 못 찾은 판은 막대를 숨긴 채 간다.
+            if (_spawnLookedUp == false && hasFinish)
             {
-                //  SpawnPoint가 없으면 출발 높이를 모른다 — 짐작으로 막대를 그리느니 숨긴다.
+                _spawnLookedUp = true;
                 _startY = spawnTopY();
             }
 
-            bool hasFinish = _finishLine.TryGet(out var bounds);
             frame.StartX = _startY.HasValue ? -_startY.Value : 0f;
             //  위에서 떨어지니 결승 판정이 먼저 닿는 면은 윗면(max.y)이다.
             frame.FinishX = hasFinish ? -bounds.max.y : 0f;

@@ -47,6 +47,12 @@ namespace LOP
             // 겹침 밀어내기가 시뮬이 모르는 위치 점프를 만든다. BodyLength가 지름보다 크면 누운
             // 캡슐이다(FlappyBodyShape — 클·서가 같은 식을 쓴다).
             worldEntity.Add(FlappyBodyShape.For(config));
+            //  기수 머리 판정 원 — 클·서가 같은 식으로 붙여야 머리가 닿는 장면에서 예측과 권위가 안 갈린다.
+            FlappyHead head = FlappyBodyShape.HeadFor(config);
+            if (head.Exists)
+            {
+                worldEntity.Add(new FlappyHeadShape(head));
+            }
             worldEntity.Add(new FinishState());
             worldEntity.Add(new FinishPlacement());
             // 지금까지 EntityBinder가 하드코딩하던 값을 그대로 옮긴 것 — 거동 변화 없음.

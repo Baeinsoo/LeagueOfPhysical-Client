@@ -12,8 +12,8 @@ namespace LOP.UI
     public class SkydivePadView : UIView
     {
         // 스틱을 끝까지 민 것으로 치는 거리(px). 화면 크기와 무관한 고정값이라 손 크기 기준이다.
-        private const float StickRadius = 80f;
-        private const float SliderRadius = 110f;
+        internal const float StickRadius = 147f;
+        internal const float SliderRadius = 200f;
 
         private readonly SkydivePadViewModel _viewModel;
 
@@ -155,7 +155,7 @@ namespace LOP.UI
         {
             var panel = Root.panel;
             var cam = Camera.main;
-            if (panel == null || cam == null || !_viewModel.TryGetRingAnchor(out var world) || !_viewModel.RingVisible)
+            if (!_viewModel.RingVisible || panel == null || cam == null || !_viewModel.TryGetRingAnchor(out var world))
             {
                 _ring.style.display = DisplayStyle.None;
                 return;

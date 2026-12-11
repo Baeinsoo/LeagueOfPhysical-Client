@@ -23,21 +23,35 @@ namespace LOP.UI
         private readonly SavePadField savePads;
         private readonly CatchTargetField catchTargets;
         private readonly GameFramework.Runner.IRunner runner;
+        private readonly ActorRegistry actorRegistry;
+        private readonly SkydiveNotices notices = new SkydiveNotices();
+        private readonly R3.CompositeDisposable subscriptions = new R3.CompositeDisposable();
+        private readonly Subject<SkydiveNotice> noticeSubject = new Subject<SkydiveNotice>();
+        private readonly Subject<Unit> flashSubject = new Subject<Unit>();
+        private float sinceFull = 999f;
 
         //  정령이 이보다 가까우면 "잡기!"를 띄운다 — 대자로 2초 안에 닿을 거리쯤.
         private const float CatchHintDistance = 40f;
 
         private readonly ReactiveProperty<float> staminaRatio = new ReactiveProperty<float>(1f);
         private readonly ReactiveProperty<bool> grounded = new ReactiveProperty<bool>(false);
-        private readonly ReactiveProperty<string> statusText = new ReactiveProperty<string>("-");
+        private readonly ReactiveProperty<bool> glideActive = new ReactiveProperty<bool>(false);
 
         public ReadOnlyReactiveProperty<float> StaminaRatio => staminaRatio;
 
-        /// <summary>
-        /// 지금 상태 한 줄. 몸 기울기만으로는 "선 채로 낙하"와 "활공 중 대자"가 구분되지 않아
-        /// 상태 이름을 직접 띄우고, 공중일 때만 낙하 속도를 붙인다(자세별 종단 속도 확인용).
-        /// </summary>
-        public ReadOnlyReactiveProperty<string> StatusText => statusText;
+        /// <summary>슬라이더가 패러세일 구간까지 밀렸나. 아이콘을 키우는 데 쓴다.</summary>
+        public ReadOnlyReactiveProperty<bool> GlideActive => glideActive;
+
+        /// <summary>띄울 알림(저장됨·정령 근처·되돌려짐). 한 번에 하나만 보이는 건 View가 정한다.</summary>
+        public Observable<SkydiveNotice> Notices => noticeSubject;
+
+        /// <summary>내 몸이 되돌려졌을 때 한 번 — 하얀 번쩍임용.</summary>
+        public Observable<Unit> Flash => flashSubject;
+
+        /// <summary>고리에 채울 비율(0~1).</summary>
+        public float RingFill => staminaRatio.Value;
+        public bool RingVisible { get; private set; }
+        public bool RingWarning { get; private set; }
 
         /// <summary>발 딛고 있나. 점프 버튼은 이때만 보인다 — 낙하 중엔 뜰 곳이 없다.</summary>
         public ReadOnlyReactiveProperty<bool> Grounded => grounded;
@@ -48,8 +62,12 @@ namespace LOP.UI
                                    SkydiveConfig config,
                                    SavePadField savePads,
                                    CatchTargetField catchTargets,
-                                   GameFramework.Runner.IRunner runner)
+                                   GameFramework.Runner.IRunner runner,
+                                   ActorRegistry actorRegistry,
+                                   SkydiveRespawnHandler respawnHandler)
         {
+            this.actorRegistry = actorRegistry;
+            respawnHandler?.Respawned.Subscribe(NotifyRespawn).AddTo(subscriptions);
             this.savePads = savePads;
             this.catchTargets = catchTargets;
             this.runner = runner;
@@ -98,24 +116,49 @@ namespace LOP.UI
         /// </summary>
         public void Posture(float slider)
         {
-            input.SetPosing(true);
-            input.SetGlide(slider <= -GlideThreshold);
-            input.SetPosture(slider > 0f ? slider : 0f);
+            bool glide = slider <= -GlideThreshold;
+            glideActive.Value = glide;
+            input?.SetPosing(true);
+            input?.SetGlide(glide);
+            input?.SetPosture(slider > 0f ? slider : 0f);
         }
 
         /// <summary>손을 떼면 대자로 돌아온다. 스카이다이빙 상태 자체는 착지 전까지 유지된다.</summary>
         public void ReleasePosture()
         {
-            input.SetPosing(false);
-            input.SetGlide(false);
-            input.SetPosture(0f);
+            glideActive.Value = false;
+            input?.SetPosing(false);
+            input?.SetGlide(false);
+            input?.SetPosture(0f);
         }
 
         /// <summary>매 프레임 월드에서 읽어 화면 값을 갱신한다(연속 상태는 pull).</summary>
         /// <summary>낙하 속도선 세기(0~1) — 떨어지는 속도로 정한다(<see cref="SkydiveLookRules.SpeedLines"/>).</summary>
         public float SpeedLines { get; private set; }
 
-        public void Refresh()
+        public void Notify(SkydiveNotice notice) => noticeSubject.OnNext(notice);
+
+        public void NotifyRespawn(SkydiveRespawnCause cause)
+        {
+            Notify(notices.Respawned(cause));
+            flashSubject.OnNext(Unit.Default);
+        }
+
+        /// <summary>내 몸 머리 오른쪽 위 월드 좌표. 몸 그림이 아직 없으면 false.</summary>
+        public bool TryGetRingAnchor(out UnityEngine.Vector3 world)
+        {
+            world = default;
+            if (actorRegistry == null || playerContext == null || string.IsNullOrEmpty(playerContext.entityId)
+                || !actorRegistry.TryGet(playerContext.entityId, out var actor) || actor == null
+                || actor.visualGameObject == null)
+            {
+                return false;
+            }
+            world = actor.visualGameObject.transform.TransformPoint(new UnityEngine.Vector3(0.6f, 1.8f, 0f));
+            return true;
+        }
+
+        public void Refresh(float deltaTime)
         {
             var entity = string.IsNullOrEmpty(playerContext.entityId)
                 ? null
@@ -130,50 +173,42 @@ namespace LOP.UI
             {
                 staminaRatio.Value = stamina.Current / config.StaminaMax;
             }
+            sinceFull = staminaRatio.Value < 1f ? 0f : sinceFull + deltaTime;
+            bool gliding = entity.Get<LOP.Posture>()?.Gliding ?? false;
+            RingVisible = StaminaRingRules.Visible(staminaRatio.Value, gliding, sinceFull);
+            RingWarning = StaminaRingRules.Warning(staminaRatio.Value);
 
             grounded.Value = entity.Get<GameFramework.World.GroundState>()?.IsGrounded ?? false;
             var velocity = entity.Get<GameFramework.World.Velocity>();
             SpeedLines = velocity == null ? 0f : LOP.SkydiveLookRules.SpeedLines(-velocity.Linear.Y);
 
-            statusText.Value = Describe(entity.Get<LOP.MotionState>(),
-                                        entity.Get<LOP.Posture>(),
-                                        entity.Get<GameFramework.World.Velocity>())
-                               + SaveSuffix(entity.Get<LOP.SkydiveSave>())
-                               + CatchSuffix(entity);
+            PollNotices(entity);
         }
 
-        private static string Describe(LOP.MotionState motion, LOP.Posture posture,
-                                       GameFramework.World.Velocity velocity)
+        private void PollNotices(GameFramework.World.Entity entity)
         {
-            if (motion == null)
+            var save = entity.Get<LOP.SkydiveServerSave>();
+            if (save != null && savePads != null)
             {
-                return "-";
+                var n = notices.ObserveSave(save.PadId, save.Received,
+                    id => savePads.TryGetLabel(id, out string label) ? label : null);
+                if (n.HasValue) { Notify(n.Value); }
             }
 
-            // 아래로 갈수록 커 보이는 편이 읽기 쉬워 부호를 뒤집는다.
-            float fall = velocity == null ? 0f : -velocity.Linear.Y;
-
-            switch (motion.Value)
-            {
-                case LOP.SkydiveMotionState.Walking:
-                    return "걷기";
-                case LOP.SkydiveMotionState.Falling:
-                    return $"낙하  {fall:F0}";
-                default:
-                    return $"{PoseName(posture)}  {fall:F0}";
-            }
+            var near = notices.ObserveCatch(IsCatchNear(entity));
+            if (near.HasValue) { Notify(near.Value); }
         }
 
-        //  정령이 가까우면 "잡기!" — 결승 전에만. 정령 자리는 시뮬과 같은 식(틱)으로 구한다.
-        private string CatchSuffix(GameFramework.World.Entity entity)
+        //  정령이 가까운가 — 결승 전에만. 정령 자리는 시뮬과 같은 식(틱)으로 구한다.
+        private bool IsCatchNear(GameFramework.World.Entity entity)
         {
             if (catchTargets == null || catchTargets.All.Count == 0 || runner?.tickUpdater == null)
             {
-                return string.Empty;
+                return false;
             }
             if (entity.Get<LOP.FinishState>()?.Finished ?? false)
             {
-                return string.Empty;
+                return false;
             }
             var me = GameFramework.World.EntityMotionExtensions.GetPosition(entity);
             long tick = runner.tickUpdater.tick;
@@ -181,29 +216,10 @@ namespace LOP.UI
             {
                 if (UnityEngine.Vector3.Distance(LOP.CatchTargetGeometry.PositionAt(t, tick), me) <= CatchHintDistance)
                 {
-                    return "   ★ 정령에 닿으면 끝!";
+                    return true;
                 }
             }
-            return string.Empty;
-        }
-
-        //  발판 맵에서만 — 저장했으면 어디인지, 안 했으면 죽으면 출발로 간다는 것을 늘 보이게.
-        private string SaveSuffix(LOP.SkydiveSave save)
-        {
-            if (savePads == null || savePads.Count == 0 || save == null)
-            {
-                return string.Empty;
-            }
-            return savePads.TryGetLabel(save.PadId, out string label) ? $"   저장: {label}" : "   저장 없음";
-        }
-
-        private static string PoseName(LOP.Posture posture)
-        {
-            if (posture == null)
-            {
-                return "대자";
-            }
-            return posture.Gliding ? "패러세일" : (posture.Axis > 0.5f ? "다이브" : "대자");
+            return false;
         }
 
         /// <summary>카메라 드래그. 화면에서 끈 거리를 그대로 넘긴다.</summary>
@@ -245,7 +261,10 @@ namespace LOP.UI
         {
             staminaRatio.Dispose();
             grounded.Dispose();
-            statusText.Dispose();
+            glideActive.Dispose();
+            subscriptions.Dispose();
+            noticeSubject.Dispose();
+            flashSubject.Dispose();
         }
     }
 }

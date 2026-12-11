@@ -21,12 +21,29 @@
     border-radius: 32px; background-color: rgba(255, 255, 255, 0.45);
 }
 
+/* 늘 보인다. 쉴 때는 영역 오른쪽 아래 기본 자리에서 반투명, 누르면 그 자리로 옮겨 또렷해진다. */
 .posture-track {
-    position: absolute; width: 220px; height: 44px;
+    position: absolute; width: 220px; height: 44px; right: 16px; bottom: 24px;
     border-radius: 22px; background-color: rgba(0, 0, 0, 0.35);
+    opacity: 0.6;
 }
+.posture-track--active { opacity: 1; right: auto; bottom: auto; }
+/* 패러세일 구간: 손잡이 중심이 이 안에 들어오면 펴진다 — (1 − 0.45) / 2 = 27.5% */
+.posture-glide-zone {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 27.5%;
+    border-top-left-radius: 22px; border-bottom-left-radius: 22px;
+    background-color: rgba(140, 220, 255, 0.35);
+}
+.posture-icon {
+    position: absolute; top: 0; bottom: 0; width: 36px;
+    -unity-text-align: middle-center; font-size: 22px; color: rgb(255, 255, 255);
+}
+.posture-icon-glide  { left: 4px; }
+.posture-icon-spread { left: 92px; }
+.posture-icon-dive   { right: 4px; }
+.posture-icon-glide--on { scale: 1.35 1.35; }
 .posture-handle {
-    position: absolute; width: 44px; height: 44px;
+    position: absolute; left: 88px; top: 0; width: 44px; height: 44px;
     border-radius: 22px; background-color: rgba(255, 255, 255, 0.85);
 }
 
@@ -38,25 +55,22 @@
     color: rgb(240, 244, 250); font-size: 20px;
 }
 
-.status { position: absolute; left: 16px; top: 16px; width: 300px; }
-/* 상태 이름 + 낙하 속도 한 줄. 하늘 배경이 밝아서 배경판을 깔지 않으면 글자가 묻힌다. */
-.status-label {
-    align-self: flex-start;
-    padding: 4px 10px;
-    margin-bottom: 8px;
-    border-radius: 5px;
-    background-color: rgba(10, 10, 14, 0.7);
-    color: rgb(255, 224, 130);
-    font-size: 28px;
-    -unity-font-style: bold;
+/* 알림 띠 — 가운데 위, 한 번에 하나 */
+.notice-band {
+    position: absolute; top: 90px; left: 50%; translate: -50% 0;
+    padding: 8px 22px; border-radius: 22px;
+    background-color: rgba(255, 214, 64, 0.95);
+    color: rgb(40, 28, 0); font-size: 30px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    opacity: 0;
 }
-.stamina-track {
-    height: 14px; border-radius: 7px; background-color: rgba(0, 0, 0, 0.4);
+
+.respawn-flash {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+    background-color: rgb(255, 255, 255); opacity: 0;
 }
-.stamina-fill {
-    height: 14px; border-radius: 7px; width: 100%;
-    background-color: rgb(52, 211, 153);
-}
+
+.stamina-ring { position: absolute; width: 44px; height: 44px; display: none; }
 
 /* 낙하 속도선 — 화면 전체, 맨 뒤 */
 .speed-lines { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }

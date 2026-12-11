@@ -2076,7 +2076,8 @@ namespace LOP.EditorTools
                 row.ChaserStartX, row.ChaserInitialSpeed, row.ChaserAcceleration, row.ChaserMaxSpeed,
                 row.FinishBrake, row.DashChargeMinFall,
                 row.AirflowUpAccel, row.AirflowRiseCap, row.ShaftGravityMult,
-                bodyLength: row.BodyLength);
+                bodyLength: row.BodyLength,
+                headRadius: row.HeadRadius, headUp: row.HeadUp, headBack: row.HeadBack);
             return true;
         }
 

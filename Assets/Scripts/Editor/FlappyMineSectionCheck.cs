@@ -94,7 +94,8 @@ namespace LOP.EditorTools
             try
             {
                 //  게임과 같은 두 원(몸통 + 기수 머리) 판정.
-                LOP.FlappyHead head = LOP.FlappyBodyShape.HeadFor(cfg);
+                //  표 행(MasterData)을 그대로 읽는 도구라 FlappyBodyShape.HeadFor와 같은 규칙을 여기서 편다: 반지름 0이면 머리 없음.
+                LOP.FlappyHead head = cfg.HeadRadius > 0f ? new LOP.FlappyHead(cfg.HeadRadius, cfg.HeadUp, cfg.HeadBack) : LOP.FlappyHead.None;
                 var query = new LOP.FlappyTwoCircleQuery().Reset(new GameFramework.Physics.UnityCollisionQuery(), head);
                 int mask = LayerMask.GetMask("Default", FlappyHologram.LayerName);
                 //  게임과 같은 몸: 지름보다 길면 누운 캡슐(FlappyBodyShape.IsLying), 아니면 공(세운 캡슐 높이 = 지름).
@@ -117,7 +118,7 @@ namespace LOP.EditorTools
                 }
 
                 sb.AppendLine($"[광산 구간 검사] 몸 {(lying > 0f ? $"누운 캡슐 {lying}" : $"공 지름 {cfg.BodyRadius * 2f}")}"
-                              + (head.Exists ? $" + 머리 원 r{head.Radius:F2}(위 {head.Up:F2}·뒤 {head.Back:F2}, 키 {LOP.FlappyBodyShape.TopHeight(cfg):F2})" : "")
+                              + (head.Exists ? $" + 머리 원 r{head.Radius:F2}(위 {head.Up:F2}·뒤 {head.Back:F2}, 키 {cfg.BodyHeight * 0.5f + head.Up + head.Radius:F2})" : "")
                               + $" · 코스 {course.Length:F1} m"
                               + $" · 움직이는 장애물 승강기 {movers.Lifts}·광차 {movers.Pendulums}·낙석 {movers.Rockfalls}");
                 failures = 0;

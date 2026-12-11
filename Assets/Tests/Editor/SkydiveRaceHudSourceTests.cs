@@ -175,5 +175,24 @@ namespace LOP.Tests
             Assert.AreEqual(1, calls);
             Assert.IsFalse(frame.HasCourse);
         }
+
+        [Test]
+        public void SpawnLookup_RetriesAfterOneSecond_WhenMapLate()
+        {
+            float? spawn = null;
+            source.spawnTopY = () => spawn;
+            Diver("me", 1500f);
+            var ticker = (FakeTickUpdater)((FakeRunner)typeof(SkydiveRaceHudSource)
+                .GetField("_runner", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .GetValue(source)).tickUpdater;
+
+            Assert.IsFalse(Fill().HasCourse, "맵이 아직 없다");
+
+            spawn = 3000f;
+            Assert.IsFalse(Fill().HasCourse, "1초가 안 지났으면 다시 찾지 않는다");
+
+            ticker.elapsedTime += 1.0d;
+            Assert.IsTrue(Fill().HasCourse, "1초 뒤엔 다시 찾아 막대가 선다");
+        }
     }
 }

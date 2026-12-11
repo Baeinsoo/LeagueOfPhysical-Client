@@ -8,5 +8,8 @@ namespace LOP
     {
         public int PadId = SkydiveSave.None;
         public bool Received;
+
+        /// <summary>마지막으로 적용한 스냅의 틱. 순서가 뒤바뀌어 온 옛 스냅이 새 값을 되돌리지 못하게 한다.</summary>
+        public long LastTick = long.MinValue;
     }
 }

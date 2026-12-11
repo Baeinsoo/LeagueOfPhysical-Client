@@ -31,6 +31,9 @@ namespace LOP.UI
         private readonly System.Func<int, string> savePadLabel;
         private float sinceFull = 999f;
 
+        //  시험 이음매 — 고리가 따라갈 카메라. 화면(View)이 쓰는 카메라와 같은 것이어야 "화면 오른쪽 위"가 맞다.
+        internal System.Func<UnityEngine.Camera> cameraProvider;
+
         //  정령이 이보다 가까우면 "잡기!"를 띄운다 — 대자로 2초 안에 닿을 거리쯤.
         private const float CatchHintDistance = 40f;
 
@@ -77,6 +80,9 @@ namespace LOP.UI
             this.playerContext = playerContext;
             this.entityRegistry = entityRegistry;
             this.config = config;
+            cameraProvider = () => this.cameraController != null && this.cameraController.MainCamera != null
+                ? this.cameraController.MainCamera
+                : UnityEngine.Camera.main;
             savePadLabel = id => this.savePads.TryGetLabel(id, out string label) ? label : null;
         }
 
@@ -147,7 +153,7 @@ namespace LOP.UI
             flashSubject.OnNext(Unit.Default);
         }
 
-        /// <summary>내 몸 머리 오른쪽 위 월드 좌표. 몸 그림이 아직 없으면 false.</summary>
+        /// <summary>내 몸 머리 화면 오른쪽 위 월드 좌표(몸이 어디를 보든 카메라 기준). 몸 그림이나 카메라가 아직 없으면 false.</summary>
         public bool TryGetRingAnchor(out UnityEngine.Vector3 world)
         {
             world = default;
@@ -157,7 +163,12 @@ namespace LOP.UI
             {
                 return false;
             }
-            world = actor.visualGameObject.transform.TransformPoint(new UnityEngine.Vector3(0.6f, 1.8f, 0f));
+            var cam = cameraProvider?.Invoke();
+            if (cam == null)
+            {
+                return false;
+            }
+            world = actor.visualGameObject.transform.position + cam.transform.right * 0.6f + UnityEngine.Vector3.up * 1.8f;
             return true;
         }
 

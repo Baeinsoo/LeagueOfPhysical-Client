@@ -23,7 +23,10 @@ namespace LOP.UI
 
         //  한 번 정하면 판 내내 그대로 둔다 — 떨어지면서 출발 높이가 따라오면 막대가 줄어든다.
         private float? _startY;
-        private bool _spawnLookedUp;
+        private double _lastLookupAt = double.NegativeInfinity;
+
+        //  출발 높이를 못 찾았을 때 다시 찾는 최소 간격(초) — 맵 씬이 아직 안 떴을 수 있다.
+        private const double SpawnRetrySeconds = 1d;
 
         public SkydiveRaceHudSource(GameFramework.World.EntityRegistry entityRegistry,
                                     ActorRegistry actorRegistry,
@@ -75,11 +78,11 @@ namespace LOP.UI
             }
 
             bool hasFinish = _finishLine.TryGet(out var bounds);
-            //  맵이 올라온 뒤(결승선이 스스로 등록한 뒤) 판마다 한 번만 찾는다. 없어도 다시 찾지 않는다 —
-            //  매 프레임 씬을 훑으면 낭비고, 못 찾은 판은 막대를 숨긴 채 간다.
-            if (_spawnLookedUp == false && hasFinish)
+            //  맵이 올라온 뒤(결승선이 스스로 등록한 뒤) 찾는다. 못 찾으면 1초에 한 번만 다시 찾는다 —
+            //  매 프레임 씬을 훑으면 낭비고, 스카이다이브 결승선은 맵 없이도 등록돼 맵이 늦게 뜰 수 있다.
+            if (_startY == null && hasFinish && frame.NowSeconds - _lastLookupAt >= SpawnRetrySeconds)
             {
-                _spawnLookedUp = true;
+                _lastLookupAt = frame.NowSeconds;
                 _startY = spawnTopY();
             }
 

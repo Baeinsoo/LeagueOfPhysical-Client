@@ -66,6 +66,7 @@ namespace LOP.UI
                 SkydiveRespawnCause.Laser => "레이저! 저장 지점으로",
                 SkydiveRespawnCause.Landing => "착지 실패! 저장 지점으로",
                 SkydiveRespawnCause.Door => "문에 끼었다! 저장 지점으로",
+                SkydiveRespawnCause.Retry => "다시 떨어지기!",
                 _ => "저장 지점으로",
             };
             return new SkydiveNotice(SkydiveNoticeKind.Respawned, text);

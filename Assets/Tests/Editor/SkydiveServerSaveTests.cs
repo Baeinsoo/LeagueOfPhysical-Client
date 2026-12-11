@@ -18,7 +18,7 @@ namespace LOP.Tests
         {
             var e = DiverWithSave();
             GameEntityMessageHandler.ApplyServerOnlyValues(e, new EntitySnap { savePadId = 5 });
-            Assert.AreEqual(5, e.Get<SkydiveServerSave>().PadId);
+            Assert.AreEqual(4, e.Get<SkydiveServerSave>().PadId, "와이어 값은 발판 번호 + 1");
             Assert.IsTrue(e.Get<SkydiveServerSave>().Received);
         }
 
@@ -67,6 +67,32 @@ namespace LOP.Tests
             public string userEntityId { get; set; }
             public string formerEntityId { get; set; }
             public void Clear() { }
+        }
+
+        [Test]
+        public void ApplyServerOnlyValues_DecodesPlusOne_ZeroIsNone()
+        {
+            var e = DiverWithSave();
+            GameEntityMessageHandler.ApplyServerOnlyValues(e, new EntitySnap { tick = 1, savePadId = 3 });
+            Assert.AreEqual(2, e.Get<SkydiveServerSave>().PadId);
+
+            GameEntityMessageHandler.ApplyServerOnlyValues(e, new EntitySnap { tick = 2, savePadId = 0 });
+            Assert.AreEqual(SkydiveSave.None, e.Get<SkydiveServerSave>().PadId);
+
+            GameEntityMessageHandler.ApplyServerOnlyValues(e, new EntitySnap { tick = 3, savePadId = 1 });
+            Assert.AreEqual(0, e.Get<SkydiveServerSave>().PadId, "발판 0번은 없음과 다르다");
+        }
+
+        [Test]
+        public void ApplyServerOnlyValues_IgnoresOlderTick()
+        {
+            var e = DiverWithSave();
+            GameEntityMessageHandler.ApplyServerOnlyValues(e, new EntitySnap { tick = 10, savePadId = 3 });
+            GameEntityMessageHandler.ApplyServerOnlyValues(e, new EntitySnap { tick = 9, savePadId = 2 });
+            Assert.AreEqual(2, e.Get<SkydiveServerSave>().PadId, "옛 스냅이 새 값을 되돌렸다");
+
+            GameEntityMessageHandler.ApplyServerOnlyValues(e, new EntitySnap { tick = 10, savePadId = 4 });
+            Assert.AreEqual(3, e.Get<SkydiveServerSave>().PadId, "같은 틱은 적용한다");
         }
     }
 }

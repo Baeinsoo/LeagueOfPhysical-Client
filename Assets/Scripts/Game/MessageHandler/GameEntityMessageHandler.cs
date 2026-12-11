@@ -181,10 +181,13 @@ namespace LOP
             }
 
             var serverSave = targetEntity?.Get<SkydiveServerSave>();
-            if (serverSave != null)
+            //  스냅은 신뢰 없는 전송이라 순서가 뒤바뀔 수 있다 — 더 옛 틱은 무시한다(같은 틱은 적용).
+            if (serverSave != null && entitySnap.tick >= serverSave.LastTick)
             {
-                serverSave.PadId = entitySnap.savePadId;
+                //  와이어는 발판 번호 + 1, 0 = 없음.
+                serverSave.PadId = entitySnap.savePadId > 0 ? entitySnap.savePadId - 1 : SkydiveSave.None;
                 serverSave.Received = true;
+                serverSave.LastTick = entitySnap.tick;
             }
 
             var archeryScore = targetEntity?.Get<ArcheryScore>();

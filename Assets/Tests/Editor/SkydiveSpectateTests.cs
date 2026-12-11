@@ -49,7 +49,6 @@ namespace LOP.Tests
             var registry = new EntityRegistry();
             registry.Add(Diver("me", 500f));
             registry.Add(Diver("done", 0f, placement: 1));
-            registry.Add(Diver("pred", 1f, finished: true));
             registry.Add(Diver("a", 300f));
             var spectate = new SkydiveSpectate(registry, new FakeGameDataStore { userEntityId = "me" });
 
@@ -88,6 +87,19 @@ namespace LOP.Tests
             Assert.AreEqual("a", spectate.Current);
             spectate.Refresh(0.02f);
             Assert.AreEqual("a", spectate.Current, "수동 선택 유지");
+        }
+
+        [Test]
+        public void OtherDiver_PredictedFinishedButNoPlacement_StaysCandidate()
+        {
+            var registry = new EntityRegistry();
+            registry.Add(Diver("me", 500f));
+            registry.Add(Diver("pred", 1f, finished: true));
+            var spectate = new SkydiveSpectate(registry, new FakeGameDataStore { userEntityId = "me" });
+
+            spectate.Refresh(0f);
+
+            CollectionAssert.AreEqual(new[] { "pred", "me" }, spectate.Candidates, "남의 예측 결승은 서버 등수가 아니라 믿지 않는다");
         }
     }
 }

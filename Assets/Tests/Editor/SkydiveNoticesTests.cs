@@ -55,8 +55,16 @@ namespace LOP.Tests
             Assert.AreEqual("레이저! 저장 지점으로", n.Respawned(SkydiveRespawnCause.Laser).Text);
             Assert.AreEqual("착지 실패! 저장 지점으로", n.Respawned(SkydiveRespawnCause.Landing).Text);
             Assert.AreEqual("문에 끼었다! 저장 지점으로", n.Respawned(SkydiveRespawnCause.Door).Text);
-            Assert.AreEqual("저장 지점으로", n.Respawned(SkydiveRespawnCause.Retry).Text);
+            Assert.AreEqual("다시 떨어지기!", n.Respawned(SkydiveRespawnCause.Retry).Text);
             Assert.AreEqual(SkydiveNoticeKind.Respawned, n.Respawned(SkydiveRespawnCause.Laser).Kind);
+        }
+
+        [Test]
+        public void Retry_HasOwnText_NotSavePoint()
+        {
+            var text = new SkydiveNotices().Respawned(SkydiveRespawnCause.Retry).Text;
+            Assert.AreEqual("다시 떨어지기!", text);
+            Assert.AreEqual("레이저! 저장 지점으로", new SkydiveNotices().Respawned(SkydiveRespawnCause.Laser).Text);
         }
     }
 }

@@ -45,7 +45,7 @@ namespace LOP
 
             string mine = gameDataStore.userEntityId;
             var mineEntity = string.IsNullOrEmpty(mine) ? null : entityRegistry.Get(mine);
-            bool mineFinishedNow = mineEntity != null && Finished(mineEntity);
+            bool mineFinishedNow = mineEntity != null && Finished(mineEntity, true);
 
             elapsedSinceFinish = mineFinishedNow && wasMineFinished ? elapsedSinceFinish + deltaTime : 0f;
             wasMineFinished = mineFinishedNow;
@@ -104,7 +104,7 @@ namespace LOP
                 }
 
                 var body = entity.Get<GameFramework.World.Transform>();
-                if (body == null || Finished(entity))
+                if (body == null || Finished(entity, entity.Id == gameDataStore.userEntityId))
                 {
                     continue;
                 }
@@ -121,11 +121,12 @@ namespace LOP
             }
         }
 
-        //  클라 시뮬은 내 몸만 굴려 FinishState는 내 몸에만 정확하다. 남의 착지는 서버 등수로만 안다.
-        private static bool Finished(GameFramework.World.Entity entity)
+        //  스카이다이브는 남의 몸도 클라가 예측하지만(CharactersPredictedSyncPolicy) 예측한 FinishState는 틀릴 수 있다.
+        //  남의 결승은 서버가 보낸 등수로만 믿는다. 내 몸은 내 예측(FinishState)도 같이 본다.
+        private static bool Finished(GameFramework.World.Entity entity, bool mine)
         {
-            return (entity.Get<FinishState>()?.Finished ?? false)
-                || (entity.Get<FinishPlacement>()?.Value ?? 0) > 0;
+            bool placed = (entity.Get<FinishPlacement>()?.Value ?? 0) > 0;
+            return placed || (mine && (entity.Get<FinishState>()?.Finished ?? false));
         }
 
         private static int CompareLowestFirst(Ranked a, Ranked b)

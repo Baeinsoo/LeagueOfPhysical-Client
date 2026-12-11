@@ -10,61 +10,57 @@ namespace LOP.Tests
         private static readonly KnockbackItemKind[] Kinds =
         {
             KnockbackItemKind.Speed, KnockbackItemKind.Range, KnockbackItemKind.Ammo,
-            KnockbackItemKind.OneUp, KnockbackItemKind.Bomb,
+            KnockbackItemKind.Bomb, KnockbackItemKind.Spread, KnockbackItemKind.Shield,
         };
 
         [Test]
-        public void 종류마다_여러_조각으로_된_모양을_짓고_크기는_한_칸_안이다()
+        public void AddressOf_AllSixExist()
         {
-            var shapes = new KnockbackShapes();
-            var parent = new GameObject("items").transform;
-            try
+            var settings = UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings;
+            Assert.IsNotNull(settings);
+            foreach (var kind in Kinds)
             {
-                foreach (var kind in Kinds)
-                {
-                    var model = KnockbackItemModels.Build(kind, shapes, parent);
-                    var renderers = model.GetComponentsInChildren<Renderer>();
-                    Assert.GreaterOrEqual(renderers.Length, 3, $"{kind}: 공 하나가 아니라 알아볼 모양");
-                    var bounds = renderers[0].bounds;
-                    foreach (var r in renderers) bounds.Encapsulate(r.bounds);
-                    Assert.LessOrEqual(bounds.size.x, 1.3f, kind.ToString());
-                    Assert.LessOrEqual(bounds.size.y, 1.3f, kind.ToString());
-                    Assert.LessOrEqual(bounds.size.z, 1.3f, kind.ToString());
-                    Assert.Greater(bounds.size.magnitude, 0.4f, $"{kind}: 너무 작으면 안 보인다");
-                }
-            }
-            finally
-            {
-                Object.DestroyImmediate(parent.gameObject);
-                shapes.Dispose();
+                string address = KnockbackItemModelLibrary.AddressOf(kind);
+                Assert.IsNotNull(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(address), $"{kind}: 프리팹이 있어야 한다");
+                var entry = settings.FindAssetEntry(UnityEditor.AssetDatabase.AssetPathToGUID(address));
+                Assert.IsNotNull(entry, $"{kind}: 어드레서블에 올라 있어야 한다");
+                Assert.AreEqual(address, entry.address, $"{kind}: 주소 = 에셋 경로");
+                Assert.AreEqual("Item", entry.parentGroup.Name, $"{kind}: 원격 Item 그룹");
             }
         }
 
         [Test]
-        public void 폭탄은_불꽃_조각이_있다()
+        public void Prefabs_HaveNoScripts()
         {
-            var shapes = new KnockbackShapes();
-            var parent = new GameObject("items").transform;
-            try
+            foreach (var kind in Kinds)
             {
-                var bomb = KnockbackItemModels.Build(KnockbackItemKind.Bomb, shapes, parent);
-                Assert.IsNotNull(bomb.transform.Find(KnockbackItemModels.SparkName), "심지 끝 불꽃이 깜박인다");
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(KnockbackItemModelLibrary.AddressOf(kind));
+                Assert.IsEmpty(prefab.GetComponentsInChildren<MonoBehaviour>(true), $"{kind}: 아트 프리팹엔 스크립트를 두지 않는다");
             }
-            finally
+        }
+
+        [Test]
+        public void Icon_ClassPerKind()
+        {
+            var icon = new KnockbackItemIcon { Kind = KnockbackItemKind.Shield };
+            Assert.IsTrue(icon.ClassListContains("kb-item-icon--shield"));
+            icon.Kind = KnockbackItemKind.Spread;
+            Assert.IsTrue(icon.ClassListContains("kb-item-icon--spread"));
+            Assert.IsFalse(icon.ClassListContains("kb-item-icon--shield"), "한 번에 한 종류만");
+            foreach (var kind in Kinds)
             {
-                Object.DestroyImmediate(parent.gameObject);
-                shapes.Dispose();
+                Assert.IsTrue(System.IO.File.Exists(KnockbackItemIcon.IconPathOf(kind)), $"{kind}: 구운 아이콘이 있어야 한다");
             }
         }
 
         [Test]
         public void 장착_칸은_가진_것만_정해진_순서로()
         {
-            var loadout = new KnockbackLoadout { SpeedLevel = 2, RangeLevel = 0, AmmoBonus = 1, OneUp = true };
-            var slots = KnockbackHudViewModel.SlotsOf(loadout, hasBomb: false);
+            var loadout = new KnockbackLoadout { SpeedLevel = 2, RangeLevel = 0, AmmoBonus = 1 };
+            var slots = KnockbackHudViewModel.SlotsOf(loadout, KnockbackSkill.Spread);
 
             CollectionAssert.AreEqual(
-                new[] { KnockbackItemKind.Speed, KnockbackItemKind.Ammo, KnockbackItemKind.OneUp },
+                new[] { KnockbackItemKind.Speed, KnockbackItemKind.Ammo, KnockbackItemKind.Spread },
                 slots.Select(s => s.Kind).ToArray());
             Assert.AreEqual(2, slots[0].Level);
             Assert.AreEqual(KnockbackLoadout.MaxSpeedLevel, slots[0].Max);
@@ -73,9 +69,9 @@ namespace LOP.Tests
         [Test]
         public void 아무것도_없으면_빈_칸이고_폭탄은_스킬_칸에()
         {
-            Assert.IsEmpty(KnockbackHudViewModel.SlotsOf(new KnockbackLoadout(), hasBomb: false));
-            Assert.IsEmpty(KnockbackHudViewModel.SlotsOf(null, hasBomb: false));
-            var bombOnly = KnockbackHudViewModel.SlotsOf(new KnockbackLoadout(), hasBomb: true);
+            Assert.IsEmpty(KnockbackHudViewModel.SlotsOf(new KnockbackLoadout(), KnockbackSkill.None));
+            Assert.IsEmpty(KnockbackHudViewModel.SlotsOf(null, KnockbackSkill.None));
+            var bombOnly = KnockbackHudViewModel.SlotsOf(new KnockbackLoadout(), KnockbackSkill.Bomb);
             Assert.AreEqual(KnockbackItemKind.Bomb, bombOnly.Single().Kind);
         }
     }

@@ -93,15 +93,15 @@ namespace LOP.UI
         public ReadOnlyReactiveProperty<IReadOnlyList<KnockbackItemSlot>> ItemSlots => itemSlots;
 
         /// <summary>스탯 점 세 줄과 스킬 이름. 몸이 없으면 모두 빈 칸·빈 글자.</summary>
-        /// <summary>가진 아이템 칸 — 속도·사거리·탄·되살아남·폭탄 순, 없는 것은 뺀다.</summary>
-        public static List<KnockbackItemSlot> SlotsOf(KnockbackLoadout loadout, bool hasBomb)
+        /// <summary>가진 아이템 칸 — 속도·사거리·탄·스킬 순, 없는 것은 뺀다.</summary>
+        public static List<KnockbackItemSlot> SlotsOf(KnockbackLoadout loadout, KnockbackSkill skill)
         {
             var slots = new List<KnockbackItemSlot>();
-            FillSlots(loadout, hasBomb, slots);
+            FillSlots(loadout, skill, slots);
             return slots;
         }
 
-        private static void FillSlots(KnockbackLoadout loadout, bool hasBomb, List<KnockbackItemSlot> into)
+        private static void FillSlots(KnockbackLoadout loadout, KnockbackSkill skill, List<KnockbackItemSlot> into)
         {
             into.Clear();
             if (loadout != null)
@@ -112,9 +112,10 @@ namespace LOP.UI
                     into.Add(new KnockbackItemSlot(KnockbackItemKind.Range, loadout.RangeLevel, KnockbackLoadout.MaxRangeLevel));
                 if (loadout.AmmoBonus > 0)
                     into.Add(new KnockbackItemSlot(KnockbackItemKind.Ammo, loadout.AmmoBonus, KnockbackLoadout.MaxAmmoBonus));
-                if (loadout.OneUp) into.Add(new KnockbackItemSlot(KnockbackItemKind.OneUp, 1, 1));
             }
-            if (hasBomb) into.Add(new KnockbackItemSlot(KnockbackItemKind.Bomb, 1, 1));
+            if (skill == KnockbackSkill.Bomb) into.Add(new KnockbackItemSlot(KnockbackItemKind.Bomb, 1, 1));
+            else if (skill == KnockbackSkill.Spread) into.Add(new KnockbackItemSlot(KnockbackItemKind.Spread, 1, 1));
+            else if (skill == KnockbackSkill.Shield) into.Add(new KnockbackItemSlot(KnockbackItemKind.Shield, 1, 1));
         }
 
         public KnockbackHudViewModel(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackConfig config,
@@ -330,7 +331,7 @@ namespace LOP.UI
 
             string myId = gameDataStore?.userEntityId;
             var myEntity = string.IsNullOrEmpty(myId) ? null : entityRegistry?.Get(myId);
-            FillSlots(myEntity?.Get<KnockbackLoadout>(), myEntity?.Get<KnockbackGun>()?.HasBomb ?? false, slotScratch);
+            FillSlots(myEntity?.Get<KnockbackLoadout>(), myEntity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None, slotScratch);
             if (!SameSlots(itemSlots.Value, slotScratch)) itemSlots.Value = slotScratch.ToArray();
 
             var body = myEntity?.Get<KnockbackBody>();

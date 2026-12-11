@@ -19,8 +19,6 @@ namespace LOP
         public const int BigDamagePercent = 72;
         //  예측 필살기와 서버 필살기는 시작 틱이 몇 틱 어긋날 수 있다 — 한 사람의 필살기는 이 틱 안에서 하나로 본다.
         public const long SuperEpisodeSlackTicks = 25;
-        //  1UP이 다시 참이 됐다 꺼지는(되감기) 흔들림을 한 번으로 — 같은 몸은 3초 안에 두 번 안 낸다.
-        public const long OneUpCooldownTicks = 150;
 
         public event Action<KnockbackFx> Fx;
 
@@ -29,6 +27,8 @@ namespace LOP
         private readonly Func<string> myId;
         private readonly Func<long> tick;
         private readonly Func<IReadOnlyList<KnockbackShot>> shots;
+        private readonly Action<List<(string blockerId, KnockbackShot shot, Vector2 direction)>> collectPredictedBlocks;
+        private readonly List<(string blockerId, KnockbackShot shot, Vector2 direction)> predictedBlocks = new List<(string, KnockbackShot, Vector2)>();
         private IDisposable subscription;
 
         private readonly HashSet<(KnockbackFxKind, string, long, string)> fired = new HashSet<(KnockbackFxKind, string, long, string)>();
@@ -38,20 +38,21 @@ namespace LOP
         private KnockbackCrateInfo? crate;
         private bool crateLanded;
         private int zoneCount;
-        private readonly Dictionary<string, bool> oneUp = new Dictionary<string, bool>();
-        private readonly Dictionary<string, long> oneUpFiredAt = new Dictionary<string, long>();
 
         [Inject]
         public KnockbackFxSource(KnockbackWorld world, KnockbackClientState state, GameFramework.World.EntityRegistry registry,
                                  IPlayerContext player, GameFramework.Runner.IRunner runner, ISubscriber<WorldEventBatchToC> batches)
-            : this(state, registry, () => player.entityId, () => runner.tickUpdater.tick, () => world.Shots.Shots)
+            : this(state, registry, () => player.entityId, () => runner.tickUpdater.tick, () => world.Shots.Shots,
+                   world.CollectPredictedShieldBlocks)
         {
             subscription = batches.Subscribe(OnBatch);
         }
 
         internal KnockbackFxSource(KnockbackClientState state, GameFramework.World.EntityRegistry registry, Func<string> myId,
-                                   Func<long> tick, Func<IReadOnlyList<KnockbackShot>> shots)
+                                   Func<long> tick, Func<IReadOnlyList<KnockbackShot>> shots,
+                                   Action<List<(string blockerId, KnockbackShot shot, Vector2 direction)>> collectPredictedBlocks = null)
         {
+            this.collectPredictedBlocks = collectPredictedBlocks;
             this.state = state;
             this.registry = registry;
             this.myId = myId;
@@ -80,13 +81,19 @@ namespace LOP
                     case WorldEventToC.EventOneofCase.KnockbackPickup:
                     {
                         var e = (KnockbackPickupEvent)WorldEventWire.FromWire(rec);
-                        OnPickup(e.actorId, e.source, e.itemKind, e.position, e.id);
+                        OnPickup(e.actorId, e.source, e.itemKind, e.position, e.id, e.toGauge);
                         break;
                     }
                     case WorldEventToC.EventOneofCase.KnockbackShot:
                     {
                         var e = (KnockbackShotFiredEvent)WorldEventWire.FromWire(rec);
                         OnRemoteShot(e.shooterId, e.fireTick, e.origin, e.direction, e.isBomb);
+                        break;
+                    }
+                    case WorldEventToC.EventOneofCase.KnockbackShieldBlock:
+                    {
+                        var e = (KnockbackShieldBlockEvent)WorldEventWire.FromWire(rec);
+                        OnShieldBlock(e.blockerId, e.shooterId, e.fireTick, e.lane, e.direction, e.super);
                         break;
                     }
                     case WorldEventToC.EventOneofCase.KnockbackBlast:
@@ -113,13 +120,23 @@ namespace LOP
                                  direction: direction, fireTick: fireTick));
         }
 
-        internal void OnPickup(string actorId, KnockbackPickupSource source, int itemKind, Vector2 position, int id)
+        internal void OnPickup(string actorId, KnockbackPickupSource source, int itemKind, Vector2 position, int id, bool toGauge = false)
         {
             var kind = source == KnockbackPickupSource.Capsule ? KnockbackFxKind.CapsuleBroken
-                : source == KnockbackPickupSource.Crate ? KnockbackFxKind.CratePicked : KnockbackFxKind.ItemPicked;
+                : source == KnockbackPickupSource.Crate ? KnockbackFxKind.CratePicked
+                : toGauge ? KnockbackFxKind.ItemToGauge : KnockbackFxKind.ItemPicked;
             if (!First(kind, null, id)) return;
             bool mine = !string.IsNullOrEmpty(actorId) && actorId == myId();
             Emit(new KnockbackFx(kind, new Vector3(position.x, 0f, position.y), actorId, mine: mine, itemKind: itemKind));
+        }
+
+        //  서버 사건과 내 예측이 같은 탄(쏜 사람·쏜 틱·갈래, 필살기면 시작 틱)을 가리키면 한 번만 낸다.
+        internal void OnShieldBlock(string blockerId, string shooterId, long fireTick, int lane, Vector2 direction, bool super = false)
+        {
+            if (!First(KnockbackFxKind.ShieldBlocked, blockerId, fireTick, (super ? "super/" : "shot/") + shooterId + "/" + lane)) return;
+            string me = myId();
+            Emit(new KnockbackFx(KnockbackFxKind.ShieldBlocked, PositionOf(blockerId), shooterId, blockerId, mine: shooterId == me,
+                                 aboutMe: blockerId == me, direction: direction, fireTick: fireTick));
         }
 
         internal void OnRemoteShot(string shooterId, long fireTick, Vector2 origin, Vector2 direction, bool bomb)
@@ -159,6 +176,15 @@ namespace LOP
                 }
             }
 
+            if (collectPredictedBlocks != null)
+            {
+                collectPredictedBlocks(predictedBlocks);
+                foreach (var (blockerId, shot, direction) in predictedBlocks)
+                {
+                    OnShieldBlock(blockerId, shot.ShooterId, shot.FireTick, shot.Lane, direction);
+                }
+            }
+
             if (!seeded) return;
 
             ScanSupers(now, me);
@@ -172,7 +198,6 @@ namespace LOP
                 }
             }
 
-            ScanOneUp(now);
         }
 
         private void ScanSupers(long now, string me)
@@ -201,21 +226,6 @@ namespace LOP
         /// <summary>같은 사람의 두 필살기 시작 틱이 한 번의 필살기인가 — 내려치기 전에 시작한 것만 같은 것(내려친 뒤 시작했으면 새 필살기).</summary>
         public static bool SameSuper(long knownStart, long knownSlam, long start)
             => start < knownSlam && start >= knownStart - SuperEpisodeSlackTicks;
-
-        private void ScanOneUp(long now)
-        {
-            foreach (var e in registry.All)
-            {
-                var loadout = e.Get<KnockbackLoadout>();
-                if (loadout == null) continue;
-                bool had = oneUp.TryGetValue(e.Id, out var prev) && prev;
-                oneUp[e.Id] = loadout.OneUp;
-                if (!had || loadout.OneUp || state.IsEliminated(e.Id)) continue;
-                if (oneUpFiredAt.TryGetValue(e.Id, out var at) && now - at < OneUpCooldownTicks) continue;
-                oneUpFiredAt[e.Id] = now;
-                Emit(new KnockbackFx(KnockbackFxKind.OneUpUsed, PositionOf(e.Id), e.Id, mine: e.Id == myId()));
-            }
-        }
 
         private void OnStateChanged()
         {

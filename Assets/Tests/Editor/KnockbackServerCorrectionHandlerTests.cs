@@ -50,40 +50,41 @@ namespace LOP.Tests
         }
 
         //  총 값은 새 총(가득, 충전 시계 멈춤, 연사 대기 없음)과 같게 둔다 — 날림·피해 시험이 총 차이로 갈리지 않게.
-        static EntitySnap Snap(long endTick, int percent, int ammo = 3, long nextReload = long.MaxValue, long cooldownEnd = 0, bool hasBomb = false,
-            int speed = 0, int range = 0, int ammoBonus = 0, bool oneUp = false, int gauge = 0)
+        static EntitySnap Snap(long endTick, int percent, int ammo = 3, long nextReload = long.MaxValue, long cooldownEnd = 0, KnockbackSkill skill = KnockbackSkill.None,
+            int speed = 0, int range = 0, int ammoBonus = 0, int gauge = 0)
             => new EntitySnap
             {
                 entityId = "body-1", tick = Tick, knockbackEndTick = endTick, damagePercent = percent,
                 knockbackAmmo = ammo, knockbackNextReloadTick = nextReload, knockbackCooldownEndTick = cooldownEnd,
-                knockbackHasBomb = hasBomb,
+                knockbackSkill = (int)skill,
                 knockbackSpeedLevel = speed, knockbackRangeLevel = range, knockbackAmmoBonus = ammoBonus,
-                knockbackOneUp = oneUp, knockbackSuperGauge = gauge,
+                knockbackSuperGauge = gauge,
             };
 
         [Test]
-        public void 폭탄_보유가_다르면_되감는다()
+        public void Correction_DetectsSkillMismatch()
         {
-            //  서버는 상자를 주워 폭탄을 줬는데 나는 모른다 — 그대로 두면 다음 탄이 보통 탄이 된다.
+            //  서버는 방패를 줬는데(또는 막아서 비웠는데) 나는 모른다 — 그대로 두면 맞을 때 예측이 갈린다.
             var handler = Make(long.MinValue, 0, out var body);
             Assert.IsTrue(handler.Matches(Tick, Snap(long.MinValue, 0)), "양성 대조 — 둘 다 없으면 그대로");
-            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, hasBomb: true)), "서버만 들었다");
+            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, skill: KnockbackSkill.Shield)), "서버만 들었다");
 
-            body.Get<KnockbackGun>().HasBomb = true;
+            body.Get<KnockbackGun>().Skill = KnockbackSkill.Shield;
             world.SaveState(Tick);
-            Assert.IsTrue(handler.Matches(Tick, Snap(long.MinValue, 0, hasBomb: true)), "둘 다 들었으면 그대로");
+            Assert.IsTrue(handler.Matches(Tick, Snap(long.MinValue, 0, skill: KnockbackSkill.Shield)), "둘 다 같으면 그대로");
+            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, skill: KnockbackSkill.Spread)), "다른 스킬");
             Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0)), "나만 들었다");
         }
 
         [Test]
-        public void 적용하면_폭탄_보유도_서버_값이_된다()
+        public void 적용하면_스킬_칸도_서버_값이_된다()
         {
             var handler = Make(long.MinValue, 0, out var body);
             var gun = body.Get<KnockbackGun>();
-            handler.ApplyAuthoritative(body, Snap(long.MinValue, 0, hasBomb: true), 0.02f);
-            Assert.IsTrue(gun.HasBomb);
-            handler.ApplyAuthoritative(body, Snap(long.MinValue, 0, hasBomb: false), 0.02f);
-            Assert.IsFalse(gun.HasBomb);
+            handler.ApplyAuthoritative(body, Snap(long.MinValue, 0, skill: KnockbackSkill.Bomb), 0.02f);
+            Assert.AreEqual(KnockbackSkill.Bomb, gun.Skill);
+            handler.ApplyAuthoritative(body, Snap(long.MinValue, 0), 0.02f);
+            Assert.AreEqual(KnockbackSkill.None, gun.Skill);
         }
 
         [Test]
@@ -182,27 +183,24 @@ namespace LOP.Tests
             Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, speed: 1)), "서버만 속도를 주웠다");
             Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, range: 1)));
             Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, ammoBonus: 1)));
-            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, oneUp: true)));
             Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, gauge: 34)));
 
             var loadout = body.Get<KnockbackLoadout>();
             loadout.SpeedLevel = 2;
-            loadout.OneUp = true;
             world.SaveState(Tick);
-            Assert.IsTrue(handler.Matches(Tick, Snap(long.MinValue, 0, speed: 2, oneUp: true)), "둘 다 같으면 그대로");
-            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, speed: 2)), "나만 되살아남을 든다");
+            Assert.IsTrue(handler.Matches(Tick, Snap(long.MinValue, 0, speed: 2)), "둘 다 같으면 그대로");
+            Assert.IsFalse(handler.Matches(Tick, Snap(long.MinValue, 0, speed: 1)), "단계가 다르다");
         }
 
         [Test]
         public void Correction_AppliesLoadout()
         {
             var handler = Make(long.MinValue, 0, out var body);
-            handler.ApplyAuthoritative(body, Snap(long.MinValue, 0, speed: 3, range: 2, ammoBonus: 1, oneUp: true, gauge: 68), 0.02f);
+            handler.ApplyAuthoritative(body, Snap(long.MinValue, 0, speed: 3, range: 2, ammoBonus: 1, gauge: 68), 0.02f);
             var l = body.Get<KnockbackLoadout>();
             Assert.AreEqual(3, l.SpeedLevel);
             Assert.AreEqual(2, l.RangeLevel);
             Assert.AreEqual(1, l.AmmoBonus);
-            Assert.IsTrue(l.OneUp);
             Assert.AreEqual(68, l.SuperGauge);
         }
     }

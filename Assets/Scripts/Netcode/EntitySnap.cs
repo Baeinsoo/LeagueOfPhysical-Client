@@ -27,12 +27,11 @@ namespace LOP
         public int knockbackAmmo { get; set; }     // Knockback: 남은 탄
         public long knockbackNextReloadTick { get; set; }   // Knockback: 다음 탄이 차는 틱. 가득이면 long.MaxValue
         public long knockbackCooldownEndTick { get; set; }  // Knockback: 다시 쏠 수 있는 틱
-        public bool knockbackHasBomb { get; set; }          // Knockback: 다음 탄이 충격파 폭탄인가
         public int knockbackSpeedLevel { get; set; }        // Knockback: 속도 아이템 단계
         public int knockbackRangeLevel { get; set; }        // Knockback: 사거리 아이템 단계
         public int knockbackAmmoBonus { get; set; }         // Knockback: 탄 +1 아이템
-        public bool knockbackOneUp { get; set; }            // Knockback: 되살아남을 들고 있다
         public int knockbackSuperGauge { get; set; }        // Knockback: 필살기 게이지 0~100
+        public int knockbackSkill { get; set; }             // Knockback: 들고 있는 스킬(KnockbackSkill)
         public long cardStunEndTick { get; set; }       // CardRush: 기절이 끝나는 틱. 0 = 없음
         public long cardSpinStartTick { get; set; }     // CardRush: 카드가 (다시) 도는 틱. 0 = 아직 안 씀
         public int cardPosMm { get; set; }              // CardRush: 출발선에서 간 거리(mm)

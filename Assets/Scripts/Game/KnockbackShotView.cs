@@ -70,20 +70,20 @@ namespace LOP
         private Material bombRingMaterial;
         private int shotCount;
 
-        private readonly Dictionary<(string shooterId, long fireTick), GameObject> spheres =
-            new Dictionary<(string, long), GameObject>();
-        private readonly HashSet<(string, long)> hidden = new HashSet<(string, long)>();
-        private readonly HashSet<(string, long)> alive = new HashSet<(string, long)>();
-        private readonly List<(string, long)> scratch = new List<(string, long)>();
+        private readonly Dictionary<(string shooterId, long fireTick, int lane), GameObject> spheres =
+            new Dictionary<(string, long, int), GameObject>();
+        private readonly HashSet<(string, long, int)> hidden = new HashSet<(string, long, int)>();
+        private readonly HashSet<(string, long, int)> alive = new HashSet<(string, long, int)>();
+        private readonly List<(string, long, int)> scratch = new List<(string, long, int)>();
         private readonly List<Vector2> standingPillars = new List<Vector2>();
         private readonly List<(string id, Vector2 position)> drawnBodies = new List<(string, Vector2)>();
         private readonly Stack<GameObject> pool = new Stack<GameObject>();
-        private readonly Dictionary<(string, long), LineRenderer> trails = new Dictionary<(string, long), LineRenderer>();
+        private readonly Dictionary<(string, long, int), LineRenderer> trails = new Dictionary<(string, long, int), LineRenderer>();
         //  지금 폭탄 모양으로 입혀 둔 구와 꼬리의 키. 없으면 보통 모양이다.
-        private readonly HashSet<(string, long)> bombSpheres = new HashSet<(string, long)>();
-        private readonly HashSet<(string, long)> bombTrails = new HashSet<(string, long)>();
+        private readonly HashSet<(string, long, int)> bombSpheres = new HashSet<(string, long, int)>();
+        private readonly HashSet<(string, long, int)> bombTrails = new HashSet<(string, long, int)>();
         private readonly Stack<LineRenderer> trailPool = new Stack<LineRenderer>();
-        private readonly Dictionary<(string, long), float> firstSeenSeconds = new Dictionary<(string, long), float>();
+        private readonly Dictionary<(string, long, int), float> firstSeenSeconds = new Dictionary<(string, long, int), float>();
         private readonly List<(KnockbackShot shot, long hitTick)> pendingBombs = new List<(KnockbackShot, long)>();
         private readonly Vector3[] trailPoints = new Vector3[2];
         private Material trailMaterial;
@@ -100,8 +100,8 @@ namespace LOP
             /// <summary>사라지는 동안의 색. 오락실 탄은 한 발마다 색이 달라 꺼낼 때의 색을 기억한다.</summary>
             public Color color;
         }
-        private readonly Dictionary<(string, long), Fading> fading = new Dictionary<(string, long), Fading>();
-        private readonly List<(string, long)> fadeDone = new List<(string, long)>();
+        private readonly Dictionary<(string, long, int), Fading> fading = new Dictionary<(string, long, int), Fading>();
+        private readonly List<(string, long, int)> fadeDone = new List<(string, long, int)>();
 
         private Material material;
         private Material bombMaterial;
@@ -151,7 +151,7 @@ namespace LOP
             for (int i = 0; i < shots.Count; i++)
             {
                 var shot = shots[i];
-                var key = (shot.ShooterId, shot.FireTick);
+                var key = shot.Key;
                 alive.Add(key);
                 if (hidden.Contains(key))
                 {
@@ -188,7 +188,7 @@ namespace LOP
             for (int i = 0; i < pendingBombs.Count; i++)
             {
                 var (bomb, hitTick) = pendingBombs[i];
-                var key = (bomb.ShooterId, bomb.FireTick);
+                var key = bomb.Key;
                 if (alive.Add(key) == false)
                 {
                     continue;
@@ -227,7 +227,7 @@ namespace LOP
         }
 
         // 남의 탄은 비행 중간에 처음 보인다. 그때 이미 흘러 있던 시간을 적어 두고 꼬리를 총구부터 그어 순간이동처럼 안 보이게 한다.
-        private void UpdateTrail((string, long) key, in KnockbackShot shot, double renderTick)
+        private void UpdateTrail((string, long, int) key, in KnockbackShot shot, double renderTick)
         {
             float seconds = Mathf.Max(0f, (float)(renderTick - shot.FireTick)) * KnockbackConfig.TickInterval;
             if (!firstSeenSeconds.TryGetValue(key, out float firstSeen))
@@ -392,7 +392,7 @@ namespace LOP
             return go;
         }
 
-        private static void SetBombMark(HashSet<(string, long)> marks, (string, long) key, bool isBomb)
+        private static void SetBombMark(HashSet<(string, long, int)> marks, (string, long, int) key, bool isBomb)
         {
             if (isBomb) marks.Add(key);
             else marks.Remove(key);
@@ -472,7 +472,7 @@ namespace LOP
             return line;
         }
 
-        private void ReleaseTrail((string, long) key)
+        private void ReleaseTrail((string, long, int) key)
         {
             if (trails.TryGetValue(key, out var line))
             {
@@ -486,7 +486,7 @@ namespace LOP
         /// <summary>사라지는 연출의 진행. 0.12초 동안 크기와 불투명도가 1에서 0으로 줄어든다.</summary>
         public static float FadeRemaining(float elapsedSeconds) => 1f - Mathf.Clamp01(elapsedSeconds / FadeSeconds);
 
-        private void StartFade((string, long) key)
+        private void StartFade((string, long, int) key)
         {
             ReleaseTrail(key);
             if (!spheres.TryGetValue(key, out var go)) return;
@@ -534,7 +534,7 @@ namespace LOP
             pool.Push(f.go);
         }
 
-        private void Release((string, long) key)
+        private void Release((string, long, int) key)
         {
             ReleaseTrail(key);
             if (spheres.TryGetValue(key, out var go))

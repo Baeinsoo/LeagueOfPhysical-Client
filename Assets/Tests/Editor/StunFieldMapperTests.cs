@@ -30,14 +30,14 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 폭탄_보유가_와이어와_AutoMapper를_건넌다()
+        public void 스킬_칸이_와이어와_AutoMapper를_건넌다()
         {
-            var sent = new global::EntitySnap { KnockbackHasBomb = true };
+            var sent = new global::EntitySnap { KnockbackSkill = (int)KnockbackSkill.Shield };
             var proto = global::EntitySnap.Parser.ParseFrom(Google.Protobuf.MessageExtensions.ToByteArray(sent));
 
             EntitySnap mapped = MapperConfig.mapper.Map<EntitySnap>(proto);
 
-            Assert.IsTrue(mapped.knockbackHasBomb);
+            Assert.AreEqual((int)KnockbackSkill.Shield, mapped.knockbackSkill);
         }
 
         [Test]

@@ -35,6 +35,7 @@ namespace LOP
         {
             public GameObject go;
             public Label label;
+            public LOP.UI.KnockbackItemIcon icon;
             public string shownText;
             public Renderer[] bodyRenderers;
             public Color[] baseRimColors;
@@ -76,15 +77,20 @@ namespace LOP
         /// <summary>머리 위 글자: 위험도 뒤에 표시(있으면 한 칸 띄워서).</summary>
         public static string TextFor(int percent, string marks) => marks.Length == 0 ? percent + "%" : percent + "% " + marks;
 
-        /// <summary>그 몸의 표시: 되살아남 ✚, 폭탄 ●, 필살기 준비 ★.</summary>
+        /// <summary>그 몸의 표시: 폭탄 ●, 필살기 준비 ★.</summary>
         public static string MarksOf(GameFramework.World.Entity entity)
         {
             var loadout = entity?.Get<KnockbackLoadout>();
             return KnockbackItemDisplay.HeadMarks(
-                loadout != null && loadout.OneUp,
-                entity?.Get<KnockbackGun>()?.HasBomb ?? false,
+                entity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None,
                 loadout != null && loadout.SuperGauge >= KnockbackLoadout.MaxSuperGauge);
         }
+
+        /// <summary>머리 위 숫자 옆에 띄울 아이템 그림 — 산탄·방패만(폭탄은 ● 글자).</summary>
+        public static KnockbackItemKind? HeadIconOf(KnockbackSkill skill)
+            => skill == KnockbackSkill.Spread ? KnockbackItemKind.Spread
+             : skill == KnockbackSkill.Shield ? KnockbackItemKind.Shield
+             : (KnockbackItemKind?)null;
 
         /// <summary>150 이상이면 숫자와 몸이 초당 8번 깜박인다(그림만).</summary>
         public static bool IsBlinking(int percent) => percent >= BlinkAt;
@@ -143,6 +149,9 @@ namespace LOP
                     entry.label.text = text;
                 }
                 entry.label.style.color = blinkOn ? ColorFor(percent) : Color.white;
+                var headIcon = HeadIconOf(worldEntity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None);
+                entry.icon.style.display = headIcon.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+                if (headIcon.HasValue) entry.icon.Kind = headIcon.Value;
                 ApplyBodyTint(entry, model, percent, blinkOn);
 
                 var position = model.transform.position + HeadOffset;
@@ -220,7 +229,12 @@ namespace LOP
             document.visualTreeAsset = uxml;
             document.worldSpaceSize = new Vector2(160f, 60f);
             go.SetActive(true);
-            return new Entry { go = go, label = document.rootVisualElement.Q<Label>("percent-text") };
+            var icon = new LOP.UI.KnockbackItemIcon();
+            icon.AddToClassList("head-icon");
+            icon.style.display = DisplayStyle.None;
+            var label = document.rootVisualElement.Q<Label>("percent-text");
+            label.parent.Add(icon);
+            return new Entry { go = go, label = label, icon = icon };
         }
 
         public void Dispose()

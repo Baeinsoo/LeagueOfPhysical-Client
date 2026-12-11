@@ -68,8 +68,11 @@ namespace LOP.UI
 
         public int AmmoMax => config.AmmoMaxFor(MyLoadout());
 
+        /// <summary>들고 있는 스킬.</summary>
+        public KnockbackSkill Skill => MyGun()?.Skill ?? KnockbackSkill.None;
+
         /// <summary>다음 탄이 충격파 폭탄인가.</summary>
-        public bool HasBomb => MyGun()?.HasBomb ?? false;
+        public bool HasBomb => Skill == KnockbackSkill.Bomb;
 
         /// <summary>폭탄을 든 동안 발사 버튼이 빛나는 정도(0~1). 1.6초 주기로 천천히 깜박인다. 없으면 0.</summary>
         public static float FireGlow01(bool hasBomb, float seconds)
@@ -392,6 +395,7 @@ namespace LOP.UI
         {
             var camera = cameraController.MainCamera;
             aimState.HasBomb = HasBomb;
+            aimState.HasSpread = Skill == KnockbackSkill.Spread;
             aimState.Range = MyShotRange();
             if (!held || camera == null || IsStunned)
             {

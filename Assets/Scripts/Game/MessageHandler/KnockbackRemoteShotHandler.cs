@@ -27,6 +27,16 @@ namespace LOP
             this.state = state;
         }
 
+        /// <summary>서버가 방패로 막은 탄을 장부에서 뺀다(맞음 사건은 오지 않는다). 필살기 막음엔 뺄 탄이 없다.</summary>
+        public static void ApplyShieldBlock(KnockbackWorld world, KnockbackShieldBlockEvent block, string myId)
+        {
+            if (block.super)
+            {
+                return;
+            }
+            world.RemoveShot(block.shooterId, block.fireTick, block.lane, hitOwnBody: block.blockerId == myId);
+        }
+
         protected override void Subscribe() => Track(batchSubscriber.Subscribe(OnWorldEventBatchToC));
 
         private void OnWorldEventBatchToC(WorldEventBatchToC msg)
@@ -42,7 +52,7 @@ namespace LOP
                         {
                             break;
                         }
-                        world.IngestRemoteShot(new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, fired.range),
+                        world.IngestRemoteShot(new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, fired.range, fired.lane),
                                                reconciler.ConfirmedTick, out long? replayFrom);
                         if (replayFrom is long from)
                         {
@@ -53,9 +63,12 @@ namespace LOP
                     case WorldEventToC.EventOneofCase.KnockbackSuper:
                         state.OnSuper(rec.KnockbackSuper);
                         break;
+                    case WorldEventToC.EventOneofCase.KnockbackShieldBlock:
+                        ApplyShieldBlock(world, (KnockbackShieldBlockEvent)WorldEventWire.FromWire(rec), playerContext.entityId);
+                        break;
                     case WorldEventToC.EventOneofCase.KnockbackHit:
                         //  내 몸이 맞았다는 확인이면 예측 기록을 남긴다 — 맞기 전으로 되감는 재생이 같은 맞음을 다시 넣게.
-                        world.RemoveShot(rec.KnockbackHit.ShooterId, rec.KnockbackHit.FireTick,
+                        world.RemoveShot(rec.KnockbackHit.ShooterId, rec.KnockbackHit.FireTick, rec.KnockbackHit.Lane,
                                          hitOwnBody: rec.KnockbackHit.VictimId == playerContext.entityId);
                         break;
                 }

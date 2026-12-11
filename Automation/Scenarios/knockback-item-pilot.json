@@ -1,0 +1,91 @@
+{
+  "name": "knockback-item-pilot",
+  "description": "임시 — 아이템 외형·오른쪽 위 칸 확인(서버 eval로 주입)",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 180
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 9,
+      "queue": "casual"
+    },
+    {
+      "op": "log",
+      "message": "강제 키 창 — 지금 클라 eval로 LOP.Debug.ForceGameModeId=11·ForceMapId=(15|25)를 켠다(판 뒤 끈다)"
+    },
+    {
+      "op": "wait",
+      "seconds": 8
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "ui_wait",
+      "name": "super-button",
+      "timeout_s": 120
+    },
+    {
+      "op": "log",
+      "message": "판 화면이 떴다(맵 불러오기 끝) — 카운트다운 3초 + GO를 기다린다"
+    },
+    {
+      "op": "wait",
+      "seconds": 4
+    },
+    {
+      "op": "log",
+      "message": "아이템 주입 창"
+    },
+    {
+      "op": "wait",
+      "seconds": 4
+    },
+    {
+      "op": "log",
+      "message": "모델 교체 창"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "pilot-a"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "screenshot",
+      "as": "pilot-b"
+    },
+    {
+      "op": "log",
+      "message": "지그재그 끝"
+    }
+  ]
+}

@@ -5,13 +5,17 @@ namespace LOP
     public enum KnockbackFxKind
     {
         ShotFired, Hit, Blast, SuperWindup, SuperSlam, CrateLanded, CratePicked, CapsuleBroken,
-        ItemDropped, ItemPicked, OneUpUsed, ZoneRevealed,
+        ItemDropped, ItemPicked, ZoneRevealed,
         /// <summary>새 상자가 떨어지기 시작함(휘파람).</summary>
         CrateAnnounced,
         /// <summary>날아가던 몸이 기둥·몸에 부딪힘(그려진 몸에서 — <see cref="KnockbackBumpFx"/>).</summary>
         Bump,
         /// <summary>서버가 받아 준 내 쏨(그림·소리 없음 — 기록용. 예측 쏨은 되감기로 지워질 수 있다).</summary>
         ShotConfirmed,
+        /// <summary>방패가 밀림 하나를 막음(서버 사건 또는 내 몸 예측 — 같은 탄이면 한 번). ActorId = 쏜 사람, TargetId = 막은 몸.</summary>
+        ShieldBlocked,
+        /// <summary>장착하지 못한 아이템을 주워 필살기 게이지로 바뀜.</summary>
+        ItemToGauge,
     }
 
     /// <summary>연출 하나를 낼 사건. 소리·불꽃·글자·흔들림이 모두 이것만 본다(spec §5.2).</summary>

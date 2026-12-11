@@ -133,7 +133,7 @@ namespace LOP.Tests
                 grounded = body.IsGrounded,
                 knockbackEndTick = body.KnockbackEndTick, damagePercent = body.DamagePercent,
                 knockbackAmmo = body.Ammo, knockbackNextReloadTick = body.NextReloadTick,
-                knockbackCooldownEndTick = body.CooldownEndTick, knockbackHasBomb = body.HasBomb,
+                knockbackCooldownEndTick = body.CooldownEndTick, knockbackSkill = (int)body.Skill,
             };
         }
 
@@ -195,7 +195,7 @@ namespace LOP.Tests
             //  늦게 온 탄 사실. 확정된 틱까지의 맞음은 서버가 이미 넣었다 — 되감지도, 두 번째 맞음을 만들지도 않는다.
             Assert.IsNull(late.Ingest(Shot()), "확정된 과거로 되감으면 서버 보정이 지워진다");
             late.Reconciler.Reconcile(Now, Dt);
-            late.World.RemoveShot("foe", FireTick, hitOwnBody: true);
+            late.World.RemoveShot("foe", FireTick, 0, hitOwnBody: true);
             for (long t = Now; t < Now + 5; t++) { late.Live(t); server.Live(t); }
 
             Assert.AreEqual(12, late.Body.DamagePercent, "보정된 날림이 그대로이고 두 번 맞지 않는다");
@@ -296,5 +296,32 @@ namespace LOP.Tests
                 Assert.AreEqual(12, me.Get<KnockbackBody>().DamagePercent, "클라 스코프는 예측을 켠다");
             }
         }
-    }
+    
+        [Test]
+        public void ShieldBlock_RemovesShotFromBook()
+        {
+            var client = new Client();
+            client.Ingest(Shot());
+            Assert.AreEqual(1, client.World.Shots.Shots.Count);
+
+            KnockbackRemoteShotHandler.ApplyShieldBlock(client.World,
+                new KnockbackShieldBlockEvent("foe", "foe", FireTick, 0, Vector2.right, super: true), "me");
+            Assert.AreEqual(1, client.World.Shots.Shots.Count, "필살기 막음엔 뺄 탄이 없다");
+
+            KnockbackRemoteShotHandler.ApplyShieldBlock(client.World,
+                new KnockbackShieldBlockEvent("other", "foe", FireTick, 0, Vector2.right), "me");
+            Assert.AreEqual(0, client.World.Shots.Shots.Count, "막힌 탄이 남으면 뒤에 선 내 몸을 헛맞힌다");
+            Assert.IsFalse(client.Ingest(Shot()) != null || client.World.Shots.Shots.Count > 0, "재전송도 되살리지 않는다");
+        }
+
+        [Test]
+        public void RemoteSnap_CarriesSkill()
+        {
+            var foe = Body("foe", 0f, false);
+            foe.Add(new KnockbackLoadout());
+            KnockbackServerCorrectionHandler.ApplyRemote(foe, new EntitySnap { entityId = "foe", damagePercent = 24, knockbackSkill = (int)KnockbackSkill.Shield });
+            Assert.AreEqual(24, foe.Get<KnockbackBody>().DamagePercent);
+            Assert.AreEqual(KnockbackSkill.Shield, foe.Get<KnockbackGun>().Skill, "남의 방패가 보여야 먼저 깨러 온다");
+        }
+}
 }

@@ -17,8 +17,9 @@ namespace LOP
                 case KnockbackItemKind.Speed: return "속도";
                 case KnockbackItemKind.Range: return "사거리";
                 case KnockbackItemKind.Ammo: return "탄 +1";
-                case KnockbackItemKind.OneUp: return "되살아남";
                 case KnockbackItemKind.Bomb: return "폭탄";
+                case KnockbackItemKind.Spread: return "산탄";
+                case KnockbackItemKind.Shield: return "방패";
                 default: return "";
             }
         }
@@ -30,8 +31,9 @@ namespace LOP
                 case KnockbackItemKind.Speed: return new Color(0.3f, 0.8f, 1f);
                 case KnockbackItemKind.Range: return new Color(0.4f, 1f, 0.45f);
                 case KnockbackItemKind.Ammo: return new Color(1f, 0.85f, 0.2f);
-                case KnockbackItemKind.OneUp: return new Color(1f, 0.45f, 0.75f);
                 case KnockbackItemKind.Bomb: return new Color(1f, 0.45f, 0.1f);
+                case KnockbackItemKind.Spread: return new Color(0.95f, 0.78f, 0.2f);
+                case KnockbackItemKind.Shield: return new Color(0.35f, 0.75f, 1f);
                 default: return Color.white;
             }
         }
@@ -71,8 +73,8 @@ namespace LOP
         }
 
         /// <summary>머리 위 표시: 되살아남 ✚, 폭탄 ●, 필살기 준비 ★. 없으면 빈 글자.</summary>
-        public static string HeadMarks(bool oneUp, bool hasBomb, bool superReady)
-            => (oneUp ? "✚" : "") + (hasBomb ? "●" : "") + (superReady ? "★" : "");
+        public static string HeadMarks(KnockbackSkill skill, bool superReady)
+            => (skill == KnockbackSkill.Bomb ? "●" : "") + (superReady ? "★" : "");
 
         /// <summary>스탯 점: 찬 단계 ●, 빈 단계 ○.</summary>
         public static string Pips(int level, int max)

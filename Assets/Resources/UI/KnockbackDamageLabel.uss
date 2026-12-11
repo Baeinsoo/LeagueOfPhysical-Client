@@ -1,5 +1,8 @@
+@import url("/Assets/UI/KnockbackHud/KnockbackItemIcon.uss");
+
 .label-root {
     flex-grow: 1;
+    flex-direction: row;
     justify-content: center;
     align-items: center;
 }
@@ -12,4 +15,11 @@
     -unity-text-align: middle-center;
     -unity-text-outline-width: 3px;
     -unity-text-outline-color: rgba(30, 10, 5, 0.95);
+}
+
+/* 산탄·방패를 든 몸: 숫자 옆 작은 아이템 그림 */
+.head-icon {
+    width: 40px;
+    height: 40px;
+    margin-left: 4px;
 }

@@ -19,8 +19,6 @@ namespace LOP
         public const int BigDamagePercent = 72;
         //  예측 필살기와 서버 필살기는 시작 틱이 몇 틱 어긋날 수 있다 — 한 사람의 필살기는 이 틱 안에서 하나로 본다.
         public const long SuperEpisodeSlackTicks = 25;
-        //  1UP이 다시 참이 됐다 꺼지는(되감기) 흔들림을 한 번으로 — 같은 몸은 3초 안에 두 번 안 낸다.
-        public const long OneUpCooldownTicks = 150;
 
         public event Action<KnockbackFx> Fx;
 
@@ -38,8 +36,6 @@ namespace LOP
         private KnockbackCrateInfo? crate;
         private bool crateLanded;
         private int zoneCount;
-        private readonly Dictionary<string, bool> oneUp = new Dictionary<string, bool>();
-        private readonly Dictionary<string, long> oneUpFiredAt = new Dictionary<string, long>();
 
         [Inject]
         public KnockbackFxSource(KnockbackWorld world, KnockbackClientState state, GameFramework.World.EntityRegistry registry,
@@ -172,7 +168,6 @@ namespace LOP
                 }
             }
 
-            ScanOneUp(now);
         }
 
         private void ScanSupers(long now, string me)
@@ -201,21 +196,6 @@ namespace LOP
         /// <summary>같은 사람의 두 필살기 시작 틱이 한 번의 필살기인가 — 내려치기 전에 시작한 것만 같은 것(내려친 뒤 시작했으면 새 필살기).</summary>
         public static bool SameSuper(long knownStart, long knownSlam, long start)
             => start < knownSlam && start >= knownStart - SuperEpisodeSlackTicks;
-
-        private void ScanOneUp(long now)
-        {
-            foreach (var e in registry.All)
-            {
-                var loadout = e.Get<KnockbackLoadout>();
-                if (loadout == null) continue;
-                bool had = oneUp.TryGetValue(e.Id, out var prev) && prev;
-                oneUp[e.Id] = loadout.OneUp;
-                if (!had || loadout.OneUp || state.IsEliminated(e.Id)) continue;
-                if (oneUpFiredAt.TryGetValue(e.Id, out var at) && now - at < OneUpCooldownTicks) continue;
-                oneUpFiredAt[e.Id] = now;
-                Emit(new KnockbackFx(KnockbackFxKind.OneUpUsed, PositionOf(e.Id), e.Id, mine: e.Id == myId()));
-            }
-        }
 
         private void OnStateChanged()
         {

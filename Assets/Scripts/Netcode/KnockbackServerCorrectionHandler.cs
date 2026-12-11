@@ -31,11 +31,10 @@ namespace LOP
                 && predicted.Ammo == snap.knockbackAmmo
                 && predicted.NextReloadTick == snap.knockbackNextReloadTick
                 && predicted.CooldownEndTick == snap.knockbackCooldownEndTick
-                && predicted.HasBomb == snap.knockbackHasBomb
+                && (int)predicted.Skill == snap.knockbackSkill
                 && predicted.SpeedLevel == snap.knockbackSpeedLevel
                 && predicted.RangeLevel == snap.knockbackRangeLevel
                 && predicted.AmmoBonus == snap.knockbackAmmoBonus
-                && predicted.OneUp == snap.knockbackOneUp
                 && predicted.SuperGauge == snap.knockbackSuperGauge;
         }
 
@@ -53,12 +52,12 @@ namespace LOP
                 gun.Ammo = snap.knockbackAmmo;
                 gun.NextReloadTick = snap.knockbackNextReloadTick;
                 gun.CooldownEndTick = snap.knockbackCooldownEndTick;
-                gun.HasBomb = snap.knockbackHasBomb;
+                gun.Skill = (KnockbackSkill)snap.knockbackSkill;
             }
             ApplyLoadout(entity, snap);
         }
 
-        /// <summary>스탯 단계·되살아남·게이지를 서버 값으로. 남의 몸(스냅 보간)도 같이 쓴다.</summary>
+        /// <summary>스탯 단계·게이지를 서버 값으로. 남의 몸(스냅 보간)도 같이 쓴다.</summary>
         public static void ApplyLoadout(GameFramework.World.Entity entity, EntitySnap snap)
         {
             var loadout = entity?.Get<KnockbackLoadout>();
@@ -69,7 +68,6 @@ namespace LOP
             loadout.SpeedLevel = snap.knockbackSpeedLevel;
             loadout.RangeLevel = snap.knockbackRangeLevel;
             loadout.AmmoBonus = snap.knockbackAmmoBonus;
-            loadout.OneUp = snap.knockbackOneUp;
             loadout.SuperGauge = snap.knockbackSuperGauge;
         }
     }

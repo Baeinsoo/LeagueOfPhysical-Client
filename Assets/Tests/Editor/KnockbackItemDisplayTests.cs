@@ -12,8 +12,10 @@ namespace LOP.Tests
             Assert.AreEqual("속도", KnockbackItemDisplay.NameOf(KnockbackItemKind.Speed));
             Assert.AreEqual("사거리", KnockbackItemDisplay.NameOf(KnockbackItemKind.Range));
             Assert.AreEqual("탄 +1", KnockbackItemDisplay.NameOf(KnockbackItemKind.Ammo));
-            Assert.AreEqual("되살아남", KnockbackItemDisplay.NameOf(KnockbackItemKind.OneUp));
             Assert.AreEqual("폭탄", KnockbackItemDisplay.NameOf(KnockbackItemKind.Bomb));
+            Assert.AreEqual("산탄", KnockbackItemDisplay.NameOf(KnockbackItemKind.Spread));
+            Assert.AreEqual("방패", KnockbackItemDisplay.NameOf(KnockbackItemKind.Shield));
+            Assert.AreEqual("", KnockbackItemDisplay.NameOf((KnockbackItemKind)4), "4는 옛 되살아남 자리 — 비어 있다");
         }
 
         [Test]
@@ -73,13 +75,12 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 머리_위_표시는_되살아남_폭탄_필살기_순서()
+        public void 머리_위_표시는_폭탄_필살기_순서()
         {
-            Assert.AreEqual("", KnockbackItemDisplay.HeadMarks(false, false, false));
-            Assert.AreEqual("✚", KnockbackItemDisplay.HeadMarks(true, false, false));
-            Assert.AreEqual("●", KnockbackItemDisplay.HeadMarks(false, true, false));
-            Assert.AreEqual("★", KnockbackItemDisplay.HeadMarks(false, false, true));
-            Assert.AreEqual("✚★", KnockbackItemDisplay.HeadMarks(true, false, true));
+            Assert.AreEqual("", KnockbackItemDisplay.HeadMarks(KnockbackSkill.None, false));
+            Assert.AreEqual("●", KnockbackItemDisplay.HeadMarks(KnockbackSkill.Bomb, false));
+            Assert.AreEqual("★", KnockbackItemDisplay.HeadMarks(KnockbackSkill.None, true));
+            Assert.AreEqual("●★", KnockbackItemDisplay.HeadMarks(KnockbackSkill.Bomb, true));
         }
 
         [Test]
@@ -95,14 +96,14 @@ namespace LOP.Tests
         public void 머리_위_글자는_위험도_뒤에_표시가_붙는다()
         {
             Assert.AreEqual("24%", KnockbackDamageLabel.TextFor(24, ""));
-            Assert.AreEqual("24% ✚★", KnockbackDamageLabel.TextFor(24, "✚★"));
+            Assert.AreEqual("24% ●★", KnockbackDamageLabel.TextFor(24, "●★"));
 
             var entity = new GameFramework.World.Entity("e");
-            entity.Add(new KnockbackLoadout { OneUp = true, SuperGauge = 100 });
-            entity.Add(new KnockbackGun(3) { HasBomb = true });
-            Assert.AreEqual("✚●★", KnockbackDamageLabel.MarksOf(entity));
+            entity.Add(new KnockbackLoadout { SuperGauge = 100 });
+            entity.Add(new KnockbackGun(3) { Skill = KnockbackSkill.Bomb });
+            Assert.AreEqual("●★", KnockbackDamageLabel.MarksOf(entity));
             entity.Get<KnockbackLoadout>().SuperGauge = 99;
-            Assert.AreEqual("✚●", KnockbackDamageLabel.MarksOf(entity), "게이지가 덜 차면 ★이 없다");
+            Assert.AreEqual("●", KnockbackDamageLabel.MarksOf(entity), "게이지가 덜 차면 ★이 없다");
             Assert.AreEqual("", KnockbackDamageLabel.MarksOf(null));
         }
     }

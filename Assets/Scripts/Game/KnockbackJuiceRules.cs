@@ -134,7 +134,8 @@ namespace LOP
                 case KnockbackItemKind.Speed: return "속도 UP!";
                 case KnockbackItemKind.Range: return "사거리 UP!";
                 case KnockbackItemKind.Ammo: return "탄 +1!";
-                case KnockbackItemKind.OneUp: return "1UP 획득!";
+                case KnockbackItemKind.Spread: return "산탄 획득!";
+                case KnockbackItemKind.Shield: return "방패 획득!";
                 case KnockbackItemKind.Bomb: return look.BombPickWord;
                 default: return null;
             }
@@ -258,13 +259,6 @@ namespace LOP
                         string w = ItemWord(fx.ItemKind, look);
                         if (w != null) c.Pops.Add(new PopSpec(Up(p, 2.4f), w, KnockbackPopStyle.Hit, 0.8f));
                     }
-                    break;
-
-                case KnockbackFxKind.OneUpUsed:
-                    c.Sounds.Add((KnockbackSfx.Pick, near));
-                    c.Bursts.Add(new BurstSpec(Up(p, 1f), 20, new[] { Color.white, KnockbackTheme.Hex(0x5FC8FF) }, 4f, 5f, 0.12f, 10f, 0.5f));
-                    c.Rings.Add(new RingSpec(p, 0.3f, 2.2f, 0.4f, Color.white, 1f));
-                    if (fx.Mine) c.Pops.Add(new PopSpec(Up(p, 2.4f), "1UP!", KnockbackPopStyle.Hit, 0.8f));
                     break;
 
                 case KnockbackFxKind.ZoneRevealed:

@@ -84,19 +84,6 @@ namespace LOP.UI
                     }
                     break;
 
-                case KnockbackItemKind.OneUp:
-                    p.strokeColor = new Color(0.75f, 0.72f, 0.8f);
-                    p.BeginPath(); p.MoveTo(P(0.06f, 0.5f)); p.LineTo(P(0.56f, 0.5f)); p.Stroke();
-                    p.strokeColor = color;
-                    p.BeginPath();
-                    p.MoveTo(P(0.66f, 0.94f));
-                    p.BezierCurveTo(P(0.98f, 0.8f), P(0.98f, 0.26f), P(0.5f, 0.26f));
-                    p.Stroke();
-                    p.BeginPath();
-                    p.MoveTo(P(0.3f, 0.26f)); p.LineTo(P(0.52f, 0.1f)); p.LineTo(P(0.52f, 0.42f));
-                    p.ClosePath(); p.Fill();
-                    break;
-
                 default:
                     p.fillColor = new Color(0.12f, 0.12f, 0.16f);
                     p.strokeColor = Color.white;

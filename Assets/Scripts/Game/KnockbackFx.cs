@@ -5,7 +5,7 @@ namespace LOP
     public enum KnockbackFxKind
     {
         ShotFired, Hit, Blast, SuperWindup, SuperSlam, CrateLanded, CratePicked, CapsuleBroken,
-        ItemDropped, ItemPicked, OneUpUsed, ZoneRevealed,
+        ItemDropped, ItemPicked, ZoneRevealed,
         /// <summary>새 상자가 떨어지기 시작함(휘파람).</summary>
         CrateAnnounced,
         /// <summary>날아가던 몸이 기둥·몸에 부딪힘(그려진 몸에서 — <see cref="KnockbackBumpFx"/>).</summary>

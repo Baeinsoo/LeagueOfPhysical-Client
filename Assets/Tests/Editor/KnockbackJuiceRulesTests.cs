@@ -103,7 +103,8 @@ namespace LOP.Tests
             Assert.AreEqual("속도 UP!", Word(1));
             Assert.AreEqual("사거리 UP!", Word(2));
             Assert.AreEqual("탄 +1!", Word(3));
-            Assert.AreEqual("1UP 획득!", Word(4));
+            Assert.AreEqual("산탄 획득!", Word(6));
+            Assert.AreEqual("방패 획득!", Word(7));
             Assert.AreEqual("무지개탄 장전!", Word(5));
             Assert.AreEqual("용암탄 장전!", Word(5, KnockbackThemeKind.Lava));
         }
@@ -115,13 +116,6 @@ namespace LOP.Tests
             Assert.AreEqual(0, c.Pops.Count);
             Assert.AreEqual(0, c.Sounds.Count);
             Assert.AreEqual(14, c.Bursts[0].Count, "불꽃은 모두");
-        }
-
-        [Test]
-        public void OneUpUsed_Word1UP()
-        {
-            Assert.IsTrue(Cues(new KnockbackFx(KnockbackFxKind.OneUpUsed, Vector3.zero, "me", mine: true)).HasPop("1UP!"));
-            Assert.IsFalse(Cues(new KnockbackFx(KnockbackFxKind.OneUpUsed, Vector3.zero, "you")).HasPop("1UP!"));
         }
 
         [Test]

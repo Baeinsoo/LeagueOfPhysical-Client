@@ -133,7 +133,7 @@ namespace LOP.Tests
                 grounded = body.IsGrounded,
                 knockbackEndTick = body.KnockbackEndTick, damagePercent = body.DamagePercent,
                 knockbackAmmo = body.Ammo, knockbackNextReloadTick = body.NextReloadTick,
-                knockbackCooldownEndTick = body.CooldownEndTick, knockbackHasBomb = body.HasBomb,
+                knockbackCooldownEndTick = body.CooldownEndTick, knockbackSkill = (int)body.Skill,
             };
         }
 

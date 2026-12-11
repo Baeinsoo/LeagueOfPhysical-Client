@@ -241,28 +241,6 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void OneUpUsed_TrueToFalse_NotEliminated()
-        {
-            state.Apply(Msg());
-            registry.Get("you").Get<KnockbackLoadout>().OneUp = true;
-            source.Tick();
-            registry.Get("you").Get<KnockbackLoadout>().OneUp = false;
-            source.Tick();
-            Assert.AreEqual(1, Count(KnockbackFxKind.OneUpUsed));
-
-            registry.Get("me").Get<KnockbackLoadout>().OneUp = true;
-            source.Tick();
-            state.Apply(Msg());
-            var gone = new KnockbackStateToC { Version = ++version };
-            gone.Players.Add(new KnockbackPlayerWire { EntityId = "me", EliminatedTick = 90 });
-            gone.Players.Add(new KnockbackPlayerWire { EntityId = "you", EliminatedTick = -1 });
-            state.Apply(gone);
-            registry.Get("me").Get<KnockbackLoadout>().OneUp = false;
-            source.Tick();
-            Assert.AreEqual(1, Count(KnockbackFxKind.OneUpUsed), "탈락과 함께 꺼진 것은 살아남음이 아니다");
-        }
-
-        [Test]
         public void Zone_SecondStage_Reveal_Last()
         {
             var a = Msg();

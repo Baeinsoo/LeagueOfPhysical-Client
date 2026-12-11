@@ -10,7 +10,7 @@ namespace LOP.Tests
         private static readonly KnockbackItemKind[] Kinds =
         {
             KnockbackItemKind.Speed, KnockbackItemKind.Range, KnockbackItemKind.Ammo,
-            KnockbackItemKind.OneUp, KnockbackItemKind.Bomb,
+            KnockbackItemKind.Bomb, KnockbackItemKind.Spread, KnockbackItemKind.Shield,
         };
 
         [Test]
@@ -60,11 +60,11 @@ namespace LOP.Tests
         [Test]
         public void 장착_칸은_가진_것만_정해진_순서로()
         {
-            var loadout = new KnockbackLoadout { SpeedLevel = 2, RangeLevel = 0, AmmoBonus = 1, OneUp = true };
-            var slots = KnockbackHudViewModel.SlotsOf(loadout, hasBomb: false);
+            var loadout = new KnockbackLoadout { SpeedLevel = 2, RangeLevel = 0, AmmoBonus = 1 };
+            var slots = KnockbackHudViewModel.SlotsOf(loadout, KnockbackSkill.Spread);
 
             CollectionAssert.AreEqual(
-                new[] { KnockbackItemKind.Speed, KnockbackItemKind.Ammo, KnockbackItemKind.OneUp },
+                new[] { KnockbackItemKind.Speed, KnockbackItemKind.Ammo, KnockbackItemKind.Spread },
                 slots.Select(s => s.Kind).ToArray());
             Assert.AreEqual(2, slots[0].Level);
             Assert.AreEqual(KnockbackLoadout.MaxSpeedLevel, slots[0].Max);
@@ -73,9 +73,9 @@ namespace LOP.Tests
         [Test]
         public void 아무것도_없으면_빈_칸이고_폭탄은_스킬_칸에()
         {
-            Assert.IsEmpty(KnockbackHudViewModel.SlotsOf(new KnockbackLoadout(), hasBomb: false));
-            Assert.IsEmpty(KnockbackHudViewModel.SlotsOf(null, hasBomb: false));
-            var bombOnly = KnockbackHudViewModel.SlotsOf(new KnockbackLoadout(), hasBomb: true);
+            Assert.IsEmpty(KnockbackHudViewModel.SlotsOf(new KnockbackLoadout(), KnockbackSkill.None));
+            Assert.IsEmpty(KnockbackHudViewModel.SlotsOf(null, KnockbackSkill.None));
+            var bombOnly = KnockbackHudViewModel.SlotsOf(new KnockbackLoadout(), KnockbackSkill.Bomb);
             Assert.AreEqual(KnockbackItemKind.Bomb, bombOnly.Single().Kind);
         }
     }

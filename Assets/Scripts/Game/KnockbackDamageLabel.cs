@@ -76,13 +76,12 @@ namespace LOP
         /// <summary>머리 위 글자: 위험도 뒤에 표시(있으면 한 칸 띄워서).</summary>
         public static string TextFor(int percent, string marks) => marks.Length == 0 ? percent + "%" : percent + "% " + marks;
 
-        /// <summary>그 몸의 표시: 되살아남 ✚, 폭탄 ●, 필살기 준비 ★.</summary>
+        /// <summary>그 몸의 표시: 폭탄 ●, 필살기 준비 ★.</summary>
         public static string MarksOf(GameFramework.World.Entity entity)
         {
             var loadout = entity?.Get<KnockbackLoadout>();
             return KnockbackItemDisplay.HeadMarks(
-                loadout != null && loadout.OneUp,
-                entity?.Get<KnockbackGun>()?.HasBomb ?? false,
+                entity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None,
                 loadout != null && loadout.SuperGauge >= KnockbackLoadout.MaxSuperGauge);
         }
 

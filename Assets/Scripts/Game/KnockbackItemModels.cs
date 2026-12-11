@@ -21,7 +21,6 @@ namespace LOP
                 case KnockbackItemKind.Speed: WingedShoe(shapes, root.transform); break;
                 case KnockbackItemKind.Range: Scope(shapes, root.transform); break;
                 case KnockbackItemKind.Ammo: Bullets(shapes, root.transform); break;
-                case KnockbackItemKind.OneUp: ComeBackArrow(shapes, root.transform); break;
                 default: Bomb(shapes, root.transform); break;
             }
             return root;

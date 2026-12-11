@@ -411,7 +411,7 @@ namespace LOP.Tests
             Assert.IsFalse(rig.Aim.Kind == LOP.UI.KnockbackPadViewModel.AimKind.Aim && Mathf.Abs(rig.Aim.AimYaw - 90f) < 1e-3f,
                 "보통 탄은 닿지 않는 캡슐 쪽을 노리지 않는다");
 
-            rig.Gun.HasBomb = true;
+            rig.Gun.Skill = KnockbackSkill.Bomb;
             rig.Vm.UpdateAim(true, 0f, Vector2.zero);
             Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.Aim, rig.Aim.Kind, "사거리 밖이라 고리 대신 그쪽 조준선");
             Assert.AreEqual(90f, rig.Aim.AimYaw, 1e-3f, "폭탄은 터짐이 닿는 캡슐 쪽을 노린다");

@@ -40,7 +40,8 @@ namespace LOP
                 airflowUpAccel: r.AirflowUpAccel,
                 airflowRiseCap: r.AirflowRiseCap,
                 shaftGravityMult: r.ShaftGravityMult,
-                bodyLength: r.BodyLength);
+                bodyLength: r.BodyLength,
+                headRadius: r.HeadRadius, headUp: r.HeadUp, headBack: r.HeadBack);
         }
     }
 }

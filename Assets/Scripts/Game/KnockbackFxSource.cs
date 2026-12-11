@@ -27,6 +27,8 @@ namespace LOP
         private readonly Func<string> myId;
         private readonly Func<long> tick;
         private readonly Func<IReadOnlyList<KnockbackShot>> shots;
+        private readonly Action<List<(string blockerId, KnockbackShot shot, Vector2 direction)>> collectPredictedBlocks;
+        private readonly List<(string blockerId, KnockbackShot shot, Vector2 direction)> predictedBlocks = new List<(string, KnockbackShot, Vector2)>();
         private IDisposable subscription;
 
         private readonly HashSet<(KnockbackFxKind, string, long, string)> fired = new HashSet<(KnockbackFxKind, string, long, string)>();
@@ -40,14 +42,17 @@ namespace LOP
         [Inject]
         public KnockbackFxSource(KnockbackWorld world, KnockbackClientState state, GameFramework.World.EntityRegistry registry,
                                  IPlayerContext player, GameFramework.Runner.IRunner runner, ISubscriber<WorldEventBatchToC> batches)
-            : this(state, registry, () => player.entityId, () => runner.tickUpdater.tick, () => world.Shots.Shots)
+            : this(state, registry, () => player.entityId, () => runner.tickUpdater.tick, () => world.Shots.Shots,
+                   world.CollectPredictedShieldBlocks)
         {
             subscription = batches.Subscribe(OnBatch);
         }
 
         internal KnockbackFxSource(KnockbackClientState state, GameFramework.World.EntityRegistry registry, Func<string> myId,
-                                   Func<long> tick, Func<IReadOnlyList<KnockbackShot>> shots)
+                                   Func<long> tick, Func<IReadOnlyList<KnockbackShot>> shots,
+                                   Action<List<(string blockerId, KnockbackShot shot, Vector2 direction)>> collectPredictedBlocks = null)
         {
+            this.collectPredictedBlocks = collectPredictedBlocks;
             this.state = state;
             this.registry = registry;
             this.myId = myId;
@@ -76,13 +81,19 @@ namespace LOP
                     case WorldEventToC.EventOneofCase.KnockbackPickup:
                     {
                         var e = (KnockbackPickupEvent)WorldEventWire.FromWire(rec);
-                        OnPickup(e.actorId, e.source, e.itemKind, e.position, e.id);
+                        OnPickup(e.actorId, e.source, e.itemKind, e.position, e.id, e.toGauge);
                         break;
                     }
                     case WorldEventToC.EventOneofCase.KnockbackShot:
                     {
                         var e = (KnockbackShotFiredEvent)WorldEventWire.FromWire(rec);
                         OnRemoteShot(e.shooterId, e.fireTick, e.origin, e.direction, e.isBomb);
+                        break;
+                    }
+                    case WorldEventToC.EventOneofCase.KnockbackShieldBlock:
+                    {
+                        var e = (KnockbackShieldBlockEvent)WorldEventWire.FromWire(rec);
+                        OnShieldBlock(e.blockerId, e.shooterId, e.fireTick, e.lane, e.direction, e.super);
                         break;
                     }
                     case WorldEventToC.EventOneofCase.KnockbackBlast:
@@ -109,13 +120,23 @@ namespace LOP
                                  direction: direction, fireTick: fireTick));
         }
 
-        internal void OnPickup(string actorId, KnockbackPickupSource source, int itemKind, Vector2 position, int id)
+        internal void OnPickup(string actorId, KnockbackPickupSource source, int itemKind, Vector2 position, int id, bool toGauge = false)
         {
             var kind = source == KnockbackPickupSource.Capsule ? KnockbackFxKind.CapsuleBroken
-                : source == KnockbackPickupSource.Crate ? KnockbackFxKind.CratePicked : KnockbackFxKind.ItemPicked;
+                : source == KnockbackPickupSource.Crate ? KnockbackFxKind.CratePicked
+                : toGauge ? KnockbackFxKind.ItemToGauge : KnockbackFxKind.ItemPicked;
             if (!First(kind, null, id)) return;
             bool mine = !string.IsNullOrEmpty(actorId) && actorId == myId();
             Emit(new KnockbackFx(kind, new Vector3(position.x, 0f, position.y), actorId, mine: mine, itemKind: itemKind));
+        }
+
+        //  서버 사건과 내 예측이 같은 탄(쏜 사람·쏜 틱·갈래, 필살기면 시작 틱)을 가리키면 한 번만 낸다.
+        internal void OnShieldBlock(string blockerId, string shooterId, long fireTick, int lane, Vector2 direction, bool super = false)
+        {
+            if (!First(KnockbackFxKind.ShieldBlocked, blockerId, fireTick, (super ? "super/" : "shot/") + shooterId + "/" + lane)) return;
+            string me = myId();
+            Emit(new KnockbackFx(KnockbackFxKind.ShieldBlocked, PositionOf(blockerId), shooterId, blockerId, mine: shooterId == me,
+                                 aboutMe: blockerId == me, direction: direction, fireTick: fireTick));
         }
 
         internal void OnRemoteShot(string shooterId, long fireTick, Vector2 origin, Vector2 direction, bool bomb)
@@ -152,6 +173,15 @@ namespace LOP
                     var s = list[i];
                     if (s.ShooterId != me || !First(KnockbackFxKind.ShotFired, me, s.FireTick)) continue;
                     Emit(new KnockbackFx(KnockbackFxKind.ShotFired, ShotPosition(me, s.Origin), me, mine: true, bomb: s.IsBomb, direction: s.Direction, fireTick: s.FireTick));
+                }
+            }
+
+            if (collectPredictedBlocks != null)
+            {
+                collectPredictedBlocks(predictedBlocks);
+                foreach (var (blockerId, shot, direction) in predictedBlocks)
+                {
+                    OnShieldBlock(blockerId, shot.ShooterId, shot.FireTick, shot.Lane, direction);
                 }
             }
 

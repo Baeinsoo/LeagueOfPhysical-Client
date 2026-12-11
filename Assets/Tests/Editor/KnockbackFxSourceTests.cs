@@ -268,5 +268,41 @@ namespace LOP.Tests
             source.Tick();
             Assert.AreEqual(1, Count(KnockbackFxKind.SuperSlam));
         }
-    }
+    
+        [Test]
+        public void Fx_ShieldBlocked_OncePerKey()
+        {
+            var predicted = new List<(string blockerId, KnockbackShot shot, Vector2 direction)>();
+            source.Dispose();
+            source = new KnockbackFxSource(state, registry, () => "me", () => now, () => shots,
+                into => { into.Clear(); into.AddRange(predicted); });
+            fx.Clear();
+            source.Fx += f => fx.Add(f);
+
+            predicted.Add(("me", new KnockbackShot("you", 50, Vector2.zero, Vector2.right, lane: 1), Vector2.right));
+            source.Tick();
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.ShieldBlocked), "예측 막음은 한 번");
+            var f0 = fx.Find(f => f.Kind == KnockbackFxKind.ShieldBlocked);
+            Assert.IsTrue(f0.AboutMe);
+            Assert.AreEqual("you", f0.ActorId);
+
+            source.OnShieldBlock("me", "you", 50, 1, Vector2.right);
+            Assert.AreEqual(1, Count(KnockbackFxKind.ShieldBlocked), "같은 탄의 서버 막음은 겹치지 않는다");
+
+            source.OnShieldBlock("me", "you", 50, 2, Vector2.right);
+            source.OnShieldBlock("you", "me", 50, 0, Vector2.left, super: true);
+            Assert.AreEqual(3, Count(KnockbackFxKind.ShieldBlocked), "다른 갈래·필살기 막음은 따로");
+        }
+
+        [Test]
+        public void Fx_ItemToGauge_FromPickupFlag()
+        {
+            source.OnPickup("me", KnockbackPickupSource.Item, (int)KnockbackItemKind.Speed, Vector2.zero, 7, toGauge: true);
+            source.OnPickup("me", KnockbackPickupSource.Item, (int)KnockbackItemKind.Range, Vector2.zero, 8);
+            Assert.AreEqual(1, Count(KnockbackFxKind.ItemToGauge));
+            Assert.AreEqual(1, Count(KnockbackFxKind.ItemPicked));
+            Assert.IsTrue(fx.Find(f => f.Kind == KnockbackFxKind.ItemToGauge).Mine);
+        }
+}
 }

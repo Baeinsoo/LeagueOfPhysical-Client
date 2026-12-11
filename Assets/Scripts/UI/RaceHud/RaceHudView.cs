@@ -20,6 +20,8 @@ namespace LOP.UI
         private const float PopScale = 1.35f;
         private const int PopBackMs = 250;
         private const string BandClass = "race-band";
+        private const string MarkClass = "race-mark";
+        private const string VerticalClass = "race-hud--vertical";
         //  시제품: 막 색 띠 투명도 0.25.
         private const float BandAlpha = 0.25f;
 
@@ -27,9 +29,13 @@ namespace LOP.UI
         private readonly CompositeDisposable _subscriptions = new CompositeDisposable();
         private readonly List<VisualElement> _dots = new List<VisualElement>();
         private readonly List<VisualElement> _bands = new List<VisualElement>();
+        private readonly List<VisualElement> _marks = new List<VisualElement>();
 
         private VisualElement _dotLayer;
         private VisualElement _bandLayer;
+        private VisualElement _markLayer;
+        private VisualElement _fill;
+        private VisualElement _hudRoot;
         private Label _delta;
         private VisualElement _banner;
         private Label _bannerAct;
@@ -52,7 +58,9 @@ namespace LOP.UI
 
             var clock = Root.Q<Label>("race-clock");
             var progress = Root.Q<VisualElement>("race-progress");
-            var fill = Root.Q<VisualElement>("race-progress-fill");
+            _fill = Root.Q<VisualElement>("race-progress-fill");
+            _hudRoot = Root.Q<VisualElement>("race-hud-root") ?? Root;
+            _markLayer = Root.Q<VisualElement>("race-progress-marks");
             _dotLayer = Root.Q<VisualElement>("race-progress-dots");
             var rankPlate = Root.Q<VisualElement>("race-rank-plate");
             var rank = Root.Q<Label>("race-rank");
@@ -72,10 +80,6 @@ namespace LOP.UI
             //  자리는 남기고 숨긴다(visibility) — 맵이 결승선을 늦게 알려도 판이 흔들리지 않게.
             _viewModel.ShowProgress
                 .Subscribe(show => progress.style.visibility = show ? Visibility.Visible : Visibility.Hidden)
-                .AddTo(_subscriptions);
-
-            _viewModel.MyProgress
-                .Subscribe(ratio => fill.style.width = Length.Percent(ratio * 100f))
                 .AddTo(_subscriptions);
 
             //  순위 판을 보일지는 두 값이 같이 정한다: 내 새가 있어야(Rank > 0) 하고, 아직 결승하지 않아야(ShowRank) 한다.
@@ -112,14 +116,71 @@ namespace LOP.UI
                 .AddTo(_subscriptions);
 
             // UIView는 MonoBehaviour가 아니라 Update가 없다 — 패널 스케줄러로 매 프레임 돈다(FlapPadView와 같다).
-            _tick = Root.schedule.Execute(_ =>
+            _tick = Root.schedule.Execute(_ => Redraw()).Every(0);
+        }
+
+        internal void Redraw()
+        {
+            _viewModel.Refresh();
+            _hudRoot.EnableInClassList(VerticalClass, _viewModel.Vertical.CurrentValue);
+            DrawFill();
+            DrawBands();
+            DrawMarks();
+            DrawDots();
+            DrawBanner();
+            DrawDelta();
+        }
+
+        //  가로는 left/width, 세로는 top/height 퍼센트로 자리를 잡는다. 안 쓰는 쪽 인라인 값은 비워 USS 규칙이 이긴다.
+        //  length가 null이면 길이(폭·높이)는 건드리지 않는다(점·눈금은 USS가 크기를 가진다).
+        private void SetAlong(VisualElement element, float from, float? length)
+        {
+            if (_viewModel.Vertical.CurrentValue)
             {
-                _viewModel.Refresh();
-                DrawBands();
-                DrawDots();
-                DrawBanner();
-                DrawDelta();
-            }).Every(0);
+                element.style.left = StyleKeyword.Null;
+                element.style.width = StyleKeyword.Null;
+                element.style.top = Length.Percent(from * 100f);
+                if (length.HasValue)
+                {
+                    element.style.height = Length.Percent(length.Value * 100f);
+                }
+                return;
+            }
+            element.style.left = Length.Percent(from * 100f);
+            if (length.HasValue)
+            {
+                element.style.width = Length.Percent(length.Value * 100f);
+            }
+        }
+
+        private void DrawFill()
+        {
+            //  채움은 늘 막대 처음(0)에서 시작한다.
+            SetAlong(_fill, 0f, _viewModel.MyProgress.CurrentValue);
+        }
+
+        //  눈금(세이브 발판)은 개수가 바뀔 때만 만든다.
+        private void DrawMarks()
+        {
+            var marks = _viewModel.MarkRatios;
+            while (_marks.Count < marks.Count)
+            {
+                var mark = new VisualElement { pickingMode = PickingMode.Ignore };
+                mark.AddToClassList(MarkClass);
+                _markLayer.Add(mark);
+                _marks.Add(mark);
+            }
+
+            for (int i = 0; i < _marks.Count; i++)
+            {
+                if (i >= marks.Count)
+                {
+                    _marks[i].style.display = DisplayStyle.None;
+                    continue;
+                }
+                _marks[i].style.display = DisplayStyle.Flex;
+                SetAlong(_marks[i], marks[i], null);
+            }
         }
 
         //  점은 개수가 바뀔 때만 만들고 나머지는 자리·색만 고친다. 목록 순서가 곧 겹침 순서다(내 점이 마지막 = 맨 위).
@@ -146,7 +207,7 @@ namespace LOP.UI
                     continue;
                 }
                 dot.style.display = DisplayStyle.Flex;
-                dot.style.left = Length.Percent(dots[i].Ratio * 100f);
+                SetAlong(dot, dots[i].Ratio, null);
                 dot.style.backgroundColor = dots[i].Color;
                 dot.EnableInClassList(MineDotClass, dots[i].Mine);
             }
@@ -173,8 +234,7 @@ namespace LOP.UI
                     continue;
                 }
                 band.style.display = DisplayStyle.Flex;
-                band.style.left = Length.Percent(bands[i].From * 100f);
-                band.style.width = Length.Percent((bands[i].To - bands[i].From) * 100f);
+                SetAlong(band, bands[i].From, bands[i].To - bands[i].From);
                 Color color = bands[i].Color;
                 color.a = BandAlpha;
                 band.style.backgroundColor = color;

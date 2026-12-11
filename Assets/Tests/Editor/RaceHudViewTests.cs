@@ -1,3 +1,4 @@
+using System;
 using LOP.UI;
 using NUnit.Framework;
 using UnityEditor;
@@ -13,7 +14,7 @@ namespace LOP.Tests
         private static readonly string[] Names =
         {
             "race-hud-root", "race-clock-plate", "race-clock", "race-progress", "race-progress-track",
-            "race-progress-bands", "race-progress-fill", "race-progress-goal", "race-progress-dots",
+            "race-progress-bands", "race-progress-marks", "race-progress-fill", "race-progress-goal", "race-progress-dots",
             "race-rank-plate", "race-rank", "race-rank-unit", "race-rank-total", "race-rank-delta",
             "race-banner", "race-banner-act", "race-banner-title", "race-banner-bar",
             "race-stretch", "race-stretch-text",
@@ -61,6 +62,69 @@ namespace LOP.Tests
             Assert.IsTrue(catalog.TryGet(nameof(RaceHudView), out var entry));
             Assert.IsNotNull(entry.uxml);
             Assert.IsNotNull(entry.uss);
+        }
+
+        private sealed class FakeSource : IRaceHudSource
+        {
+            public Action<RaceHudFrame> Next;
+            public void Fill(RaceHudFrame frame) => Next?.Invoke(frame);
+        }
+
+        private static (RaceHudView view, VisualElement root) Open(Action<RaceHudFrame> fill)
+        {
+            var root = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Uxml).Instantiate();
+            var view = new RaceHudView(new RaceHudViewModel(new FakeSource { Next = fill }, new FakeFlappyAudio()));
+            view.Initialize(root);
+            view.OnOpen();
+            view.Redraw();
+            return (view, root);
+        }
+
+        private static void Course(RaceHudFrame f, bool vertical)
+        {
+            f.MyId = "me";
+            f.StartTick = 100;
+            f.SecondsPerTick = 0.02d;
+            f.NowSeconds = 5d;
+            f.StartX = 0f;
+            f.FinishX = 100f;
+            f.HasCourse = true;
+            f.Vertical = vertical;
+            f.Birds.Add(new RaceBirdSample("me", 0, 40f));
+            if (vertical) { f.Marks.Add(25f); }
+        }
+
+        [Test]
+        public void Vertical_AddsClass_AndUsesTop()
+        {
+            var (view, root) = Open(f => Course(f, true));
+            var hud = root.Q("race-hud-root");
+            var dot = root.Q("race-progress-dots")[0];
+            var mark = root.Q("race-progress-marks")[0];
+
+            Assert.IsTrue(hud.ClassListContains("race-hud--vertical"));
+            Assert.AreEqual(StyleKeyword.Null, dot.style.left.keyword);
+            Assert.AreEqual(40f, dot.style.top.value.value, 1e-3f);
+            Assert.AreEqual(LengthUnit.Percent, dot.style.top.value.unit);
+            Assert.AreEqual(25f, mark.style.top.value.value, 1e-3f);
+            Assert.AreEqual(StyleKeyword.Null, mark.style.left.keyword);
+            Assert.AreEqual(40f, root.Q("race-progress-fill").style.height.value.value, 1e-3f);
+            Assert.AreEqual(StyleKeyword.Null, root.Q("race-progress-fill").style.width.keyword);
+            view.Dispose();
+        }
+
+        [Test]
+        public void Horizontal_Unchanged()
+        {
+            var (view, root) = Open(f => Course(f, false));
+            var dot = root.Q("race-progress-dots")[0];
+
+            Assert.IsFalse(root.Q("race-hud-root").ClassListContains("race-hud--vertical"));
+            Assert.AreEqual(40f, dot.style.left.value.value, 1e-3f);
+            Assert.AreEqual(StyleKeyword.Null, dot.style.top.keyword);
+            Assert.AreEqual(40f, root.Q("race-progress-fill").style.width.value.value, 1e-3f);
+            Assert.AreEqual(0, root.Q("race-progress-marks").childCount);
+            view.Dispose();
         }
     }
 }

@@ -11,6 +11,7 @@
                 <ui:VisualElement name="race-progress-bands" class="race-progress-bands" picking-mode="Ignore" />
                 <ui:VisualElement name="race-progress-fill" class="race-progress-fill" picking-mode="Ignore" />
                 <ui:VisualElement name="race-progress-goal" class="race-progress-goal" picking-mode="Ignore" />
+                <ui:VisualElement name="race-progress-marks" class="race-progress-marks" picking-mode="Ignore" />
                 <ui:VisualElement name="race-progress-dots" class="race-progress-dots" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>

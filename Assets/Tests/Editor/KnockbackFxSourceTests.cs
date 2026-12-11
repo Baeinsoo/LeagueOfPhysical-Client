@@ -290,19 +290,25 @@ namespace LOP.Tests
             source.OnShieldBlock("me", "you", 50, 1, Vector2.right);
             Assert.AreEqual(1, Count(KnockbackFxKind.ShieldBlocked), "같은 탄의 서버 막음은 겹치지 않는다");
 
+            //  같은 산탄의 다른 갈래 — 방패는 한 산탄에 한 번만 막으므로 같은 막음이다(예측 갈래와 서버 갈래가 달라도).
             source.OnShieldBlock("me", "you", 50, 2, Vector2.right);
+            Assert.AreEqual(1, Count(KnockbackFxKind.ShieldBlocked), "한 산탄의 막음은 한 번");
             source.OnShieldBlock("you", "me", 50, 0, Vector2.left, super: true);
-            Assert.AreEqual(3, Count(KnockbackFxKind.ShieldBlocked), "다른 갈래·필살기 막음은 따로");
+            source.OnShieldBlock("me", "you", 51, 0, Vector2.right);
+            Assert.AreEqual(3, Count(KnockbackFxKind.ShieldBlocked), "필살기 막음·다른 탄 막음은 따로");
         }
 
         [Test]
         public void Fx_ItemToGauge_FromPickupFlag()
         {
-            source.OnPickup("me", KnockbackPickupSource.Item, (int)KnockbackItemKind.Speed, Vector2.zero, 7, toGauge: true);
+            source.OnPickup("me", KnockbackPickupSource.Item, (int)KnockbackItemKind.Speed, Vector2.zero, 7, toGauge: true, gaugeGain: 9);
             source.OnPickup("me", KnockbackPickupSource.Item, (int)KnockbackItemKind.Range, Vector2.zero, 8);
             Assert.AreEqual(1, Count(KnockbackFxKind.ItemToGauge));
             Assert.AreEqual(1, Count(KnockbackFxKind.ItemPicked));
             Assert.IsTrue(fx.Find(f => f.Kind == KnockbackFxKind.ItemToGauge).Mine);
+            Assert.AreEqual(9, fx.Find(f => f.Kind == KnockbackFxKind.ItemToGauge).Amount);
+            Assert.AreEqual(7, fx.Find(f => f.Kind == KnockbackFxKind.ItemToGauge).ItemId, "어느 아이템이 빨려 드는지");
+            Assert.AreEqual(8, fx.Find(f => f.Kind == KnockbackFxKind.ItemPicked).ItemId);
         }
 }
 }

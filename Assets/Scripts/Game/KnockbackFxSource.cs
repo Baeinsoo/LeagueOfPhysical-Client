@@ -21,6 +21,8 @@ namespace LOP
         public const long SuperEpisodeSlackTicks = 25;
 
         public event Action<KnockbackFx> Fx;
+        /// <summary>서버가 알린 방패 막음(막은 몸). 내 예측 막음과 겹쳐도 매번 낸다 — 보호막이 "서버가 확인했다"를 알게.</summary>
+        public event Action<string> ServerShieldBlocked;
 
         private readonly KnockbackClientState state;
         private readonly GameFramework.World.EntityRegistry registry;
@@ -81,7 +83,7 @@ namespace LOP
                     case WorldEventToC.EventOneofCase.KnockbackPickup:
                     {
                         var e = (KnockbackPickupEvent)WorldEventWire.FromWire(rec);
-                        OnPickup(e.actorId, e.source, e.itemKind, e.position, e.id, e.toGauge);
+                        OnPickup(e.actorId, e.source, e.itemKind, e.position, e.id, e.toGauge, e.gaugeGain);
                         break;
                     }
                     case WorldEventToC.EventOneofCase.KnockbackShot:
@@ -93,6 +95,7 @@ namespace LOP
                     case WorldEventToC.EventOneofCase.KnockbackShieldBlock:
                     {
                         var e = (KnockbackShieldBlockEvent)WorldEventWire.FromWire(rec);
+                        ServerShieldBlocked?.Invoke(e.blockerId);
                         OnShieldBlock(e.blockerId, e.shooterId, e.fireTick, e.lane, e.direction, e.super);
                         break;
                     }
@@ -120,20 +123,21 @@ namespace LOP
                                  direction: direction, fireTick: fireTick));
         }
 
-        internal void OnPickup(string actorId, KnockbackPickupSource source, int itemKind, Vector2 position, int id, bool toGauge = false)
+        internal void OnPickup(string actorId, KnockbackPickupSource source, int itemKind, Vector2 position, int id, bool toGauge = false, int gaugeGain = 0)
         {
             var kind = source == KnockbackPickupSource.Capsule ? KnockbackFxKind.CapsuleBroken
                 : source == KnockbackPickupSource.Crate ? KnockbackFxKind.CratePicked
                 : toGauge ? KnockbackFxKind.ItemToGauge : KnockbackFxKind.ItemPicked;
             if (!First(kind, null, id)) return;
             bool mine = !string.IsNullOrEmpty(actorId) && actorId == myId();
-            Emit(new KnockbackFx(kind, new Vector3(position.x, 0f, position.y), actorId, mine: mine, itemKind: itemKind));
+            Emit(new KnockbackFx(kind, new Vector3(position.x, 0f, position.y), actorId, mine: mine, itemKind: itemKind, amount: gaugeGain, itemId: id));
         }
 
-        //  서버 사건과 내 예측이 같은 탄(쏜 사람·쏜 틱·갈래, 필살기면 시작 틱)을 가리키면 한 번만 낸다.
+        //  서버 사건과 내 예측이 같은 쏨(쏜 사람·쏜 틱, 필살기면 시작 틱)을 가리키면 한 번만 낸다. 갈래는 보지 않는다 —
+        //  방패는 한 산탄에 한 번만 막고, 내 예측이 고른 갈래와 서버가 고른 갈래가 다를 수 있다.
         internal void OnShieldBlock(string blockerId, string shooterId, long fireTick, int lane, Vector2 direction, bool super = false)
         {
-            if (!First(KnockbackFxKind.ShieldBlocked, blockerId, fireTick, (super ? "super/" : "shot/") + shooterId + "/" + lane)) return;
+            if (!First(KnockbackFxKind.ShieldBlocked, blockerId, fireTick, (super ? "super/" : "shot/") + shooterId)) return;
             string me = myId();
             Emit(new KnockbackFx(KnockbackFxKind.ShieldBlocked, PositionOf(blockerId), shooterId, blockerId, mine: shooterId == me,
                                  aboutMe: blockerId == me, direction: direction, fireTick: fireTick));

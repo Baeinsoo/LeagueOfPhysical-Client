@@ -5,6 +5,16 @@ namespace LOP
     /// <summary>아이템·캡슐·필살기 그림의 이름·색·시간 식. 화면(뷰)과 시험이 같은 식을 쓴다.</summary>
     public static class KnockbackItemDisplay
     {
+        /// <summary>
+        /// 주운 아이템이 몸으로 빨려 드는 자세. t는 0(바닥 자리)~1(몸에 닿음). 처음엔 천천히, 끝에 빨리 오며 작아진다.
+        /// </summary>
+        public static (Vector3 position, float scale) PullPose(Vector3 from, Vector3 to, float t)
+        {
+            t = Mathf.Clamp01(t);
+            float eased = t * t;
+            return (Vector3.Lerp(from, to, eased), 1f - 0.9f * eased);
+        }
+
         public const float BlinkSeconds = 3f;
         public const float BlinkPerSecond = 3f;
         public const float BurstSeconds = 0.35f;

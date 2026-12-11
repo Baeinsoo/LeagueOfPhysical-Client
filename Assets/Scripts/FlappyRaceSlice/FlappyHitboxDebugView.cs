@@ -166,6 +166,12 @@ namespace LOP
                         //  KinematicMover.Cast가 p1=p2=발밑+반지름으로 두므로 구 하나다.
                         DrawCircle(p1, radius, BodyColor);
                     }
+                    //  기수 머리 원 — 몸통 두 끝점 가운데에서 잰다(FlappyTwoCircleQuery와 같은 식).
+                    FlappyHead head = FlappyBodyShape.HeadOf(e);
+                    if (head.Exists)
+                    {
+                        DrawCircle(head.CenterFrom((p1 + p2) * 0.5f), head.Radius, BodyColor);
+                    }
                     //  발밑 십자 — 엔티티 위치가 어디인지 보여 준다(겉모습 중심과 다르다).
                     GL.Color(BodyColor);
                     Line(feet + Vector3.left * 0.25f, feet + Vector3.right * 0.25f);

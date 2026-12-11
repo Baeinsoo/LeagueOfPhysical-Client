@@ -296,5 +296,32 @@ namespace LOP.Tests
                 Assert.AreEqual(12, me.Get<KnockbackBody>().DamagePercent, "클라 스코프는 예측을 켠다");
             }
         }
-    }
+    
+        [Test]
+        public void ShieldBlock_RemovesShotFromBook()
+        {
+            var client = new Client();
+            client.Ingest(Shot());
+            Assert.AreEqual(1, client.World.Shots.Shots.Count);
+
+            KnockbackRemoteShotHandler.ApplyShieldBlock(client.World,
+                new KnockbackShieldBlockEvent("foe", "foe", FireTick, 0, Vector2.right, super: true), "me");
+            Assert.AreEqual(1, client.World.Shots.Shots.Count, "필살기 막음엔 뺄 탄이 없다");
+
+            KnockbackRemoteShotHandler.ApplyShieldBlock(client.World,
+                new KnockbackShieldBlockEvent("other", "foe", FireTick, 0, Vector2.right), "me");
+            Assert.AreEqual(0, client.World.Shots.Shots.Count, "막힌 탄이 남으면 뒤에 선 내 몸을 헛맞힌다");
+            Assert.IsFalse(client.Ingest(Shot()) != null || client.World.Shots.Shots.Count > 0, "재전송도 되살리지 않는다");
+        }
+
+        [Test]
+        public void RemoteSnap_CarriesSkill()
+        {
+            var foe = Body("foe", 0f, false);
+            foe.Add(new KnockbackLoadout());
+            KnockbackServerCorrectionHandler.ApplyRemote(foe, new EntitySnap { entityId = "foe", damagePercent = 24, knockbackSkill = (int)KnockbackSkill.Shield });
+            Assert.AreEqual(24, foe.Get<KnockbackBody>().DamagePercent);
+            Assert.AreEqual(KnockbackSkill.Shield, foe.Get<KnockbackGun>().Skill, "남의 방패가 보여야 먼저 깨러 온다");
+        }
+}
 }

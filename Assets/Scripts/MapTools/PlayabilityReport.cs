@@ -541,7 +541,7 @@ namespace LOP.MapTools
             //  그 자체가 답이기 때문이다. 아예 안 훑었으면(null) 찍지 않는다.
             if (pinches != null)
             {
-                text.AppendLine(StaticPinchRule.Section(pinches, requiredBand, config.BodyHeight,
+                text.AppendLine(StaticPinchRule.Section(pinches, requiredBand, LOP.FlappyBodyShape.TopHeight(config),
                                                         config.ForwardSpeed, config.Gravity,
                                                         pinchSampleStep, splits, separateSpaces));
                 text.AppendLine();

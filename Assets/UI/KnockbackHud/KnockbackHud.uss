@@ -90,6 +90,15 @@
     height: 46px;
 }
 
+/* 아이콘 = 바닥 3D 모델을 같은 각도로 찍어 구운 그림(LOP/Knockback/Bake Item Icons) */
+.kb-item-icon { -unity-background-scale-mode: scale-to-fit; }
+.kb-item-icon--speed { background-image: url("Icons/KB_Speed.png"); }
+.kb-item-icon--range { background-image: url("Icons/KB_Range.png"); }
+.kb-item-icon--ammo { background-image: url("Icons/KB_Ammo.png"); }
+.kb-item-icon--bomb { background-image: url("Icons/KB_Bomb.png"); }
+.kb-item-icon--spread { background-image: url("Icons/KB_Spread.png"); }
+.kb-item-icon--shield { background-image: url("Icons/KB_Shield.png"); }
+
 .item-slot-pips {
     flex-direction: row;
     margin-top: 6px;

@@ -20,6 +20,36 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 129c674fa6d62481c97f8f9d9727c1d0
+    m_Address: Assets/Art/Items/KnockbackItems/KB_Speed.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3bca219ada9f5437fb7de90171e0ddc8
+    m_Address: Assets/Art/Items/KnockbackItems/KB_Bomb.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6b909996535174f908e094ec5cad9bb8
+    m_Address: Assets/Art/Items/KnockbackItems/KB_Shield.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c96c65864575b4e549b15f6a479da0e9
+    m_Address: Assets/Art/Items/KnockbackItems/KB_Range.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ca8e54e51ffeb40389dde74e374ad7aa
+    m_Address: Assets/Art/Items/KnockbackItems/KB_Spread.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: edd84c46c04e54f75a75f854495d3f39
+    m_Address: Assets/Art/Items/KnockbackItems/KB_Ammo.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 853e27bf3e281af488214b7f6b35dfdf, type: 2}
   m_SchemaSet:

@@ -180,6 +180,13 @@ namespace LOP
                 finishPlacement.Value = entitySnap.finishPlacement;
             }
 
+            var serverSave = targetEntity?.Get<SkydiveServerSave>();
+            if (serverSave != null)
+            {
+                serverSave.PadId = entitySnap.savePadId;
+                serverSave.Received = true;
+            }
+
             var archeryScore = targetEntity?.Get<ArcheryScore>();
             if (archeryScore != null)
             {

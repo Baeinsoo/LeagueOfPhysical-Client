@@ -255,7 +255,8 @@ namespace LOP.EditorTools
             var activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             bool sceneWasDirty = activeScene.isDirty;
 
-            var query = new GameFramework.Physics.UnityCollisionQuery();
+            //  게임과 같은 두 원(몸통 + 기수 머리) 판정 — 이 질의를 쓰는 쓸기·이동이 전부 머리까지 본다.
+            var query = new LOP.FlappyTwoCircleQuery().Reset(new GameFramework.Physics.UnityCollisionQuery(), shape.Head);
             //  전수 탐색이 쓰는 캐시 — <b>틱을 안 가린다</b>(tickWindow: 0). 탐색은 격자 위의
             //  도달 가능성을 세는 것이라 "언제 그 자리에 닿느냐"를 들고 있지 않아, 물어볼 틱
             //  자체가 없다. 그래서 도는 장애물은 저장된 각도의 정적 벽으로 보인다 — 그 한계는
@@ -315,7 +316,7 @@ namespace LOP.EditorTools
             //  밴드가 이만큼은 돼야 어떤 위상에서도 통과가 보장된다 — 날갯짓 아치 + 몸 높이.
             //  숫자를 박지 않고 실제 물리값에서 유도한다.
             float requiredBand = LOP.MapTools.ObstaclePlacementRule.RequiredBand(
-                shape.FlapImpulse, shape.Gravity, TickSeconds, shape.Height);
+                shape.FlapImpulse, shape.Gravity, TickSeconds, shape.Top);
             List<string> trapCancelNotes = new List<string>();
             //  이 두 덩이는 <b>재지 않고 있었다</b> — 다른 절은 전부 제 시간을 콘솔에 찍는데
             //  여기만 빈칸이라, 검사가 느려졌을 때 "전체 몇 분" 말고는 볼 수가 없었다(실제로
@@ -520,7 +521,7 @@ namespace LOP.EditorTools
                 gates = LOP.MapTools.GateRhythmRule.Find(
                     pinchColumns,
                     LOP.MapTools.GateRhythmRule.TargetWindow(
-                        shape.FlapImpulse, shape.Gravity, TickSeconds, shape.Height));
+                        shape.FlapImpulse, shape.Gravity, TickSeconds, shape.Top));
                 //  접기 <b>전</b>의 창으로 갈림을 센다 — PinchColumn은 이미 "가장 넓은 창 하나"로
                 //  접힌 값이라 거기서는 칸막이가 보이지 않는다(그게 이 절의 맹점이었다).
                 //  칸막이가 아치+몸보다 두꺼운 것은 갈림이 아니라 <b>별개 공간</b>이다 — 그만큼
@@ -528,7 +529,7 @@ namespace LOP.EditorTools
                 //  아니라 서로 다른 공간이다(실측에서 28.1m / 22.8m / 11.0m짜리가 잡음이었다).
                 splits = LOP.MapTools.StaticPinchRule.WithoutSeparateSpaces(
                     LOP.MapTools.StaticPinchRule.Splits(
-                        GateColumnsOf(enclosedPerColumn, spawns[0].Position.x), shape.Height,
+                        GateColumnsOf(enclosedPerColumn, spawns[0].Position.x), shape.Top,
                         PinchSampleStep, SplitMinLength),
                     requiredBand, out separateSpaces);
                 pinchWatch.Stop();
@@ -580,7 +581,7 @@ namespace LOP.EditorTools
                 ScanBlockDepths(mapMask, config.BodyRadius),
                 gates,
                 LOP.MapTools.GateRhythmRule.TargetWindow(shape.FlapImpulse, shape.Gravity,
-                                                         TickSeconds, shape.Height),
+                                                         TickSeconds, shape.Top),
                 LOP.MapTools.GateRhythmRule.TargetSpacing(config.ForwardSpeed),
                 LOP.MapTools.LayerContract.Section(
                     ScanLayerBlocks(mapMask, config.BodyRadius), GameplayMaterials),
@@ -832,7 +833,7 @@ namespace LOP.EditorTools
             foreach (GuardInstance g in Guards)
             {
                 LOP.MapTools.GuardSpot spot = g.Spot;
-                float gap = LOP.MapTools.GuardRule.Gap(safePath, shape.Radius, shape.Height, spot.SweepRect);
+                float gap = LOP.MapTools.GuardRule.Gap(safePath, shape.Radius, shape.Top, spot.SweepRect);
                 //  잘린 경로(재생이 중간에 닿음)로 잰 거리는 뒤쪽을 못 본다 — 재생이 끝까지 간 때만 잰 것으로 친다.
                 bool gapMeasured = safeVerified && safePath != null && safePath.Count > 0;
                 int branchIndex = branches.FindIndex(b => Mathf.RoundToInt(b.Rect.X0) == Mathf.RoundToInt(spot.BranchX0));
@@ -906,11 +907,11 @@ namespace LOP.EditorTools
             var frontier = new List<BirdState>();
             //  이 위상의 자세로 세운 뒤 벽(문지기 포함) 속 출발점은 뺀다.
             PoseWindmills(phase);
-            int starts = Mathf.FloorToInt((branch.Rect.Y1 - shape.Height - branch.Rect.Y0) / GuardStartStep + 1e-3f);
+            int starts = Mathf.FloorToInt((branch.Rect.Y1 - shape.Top - branch.Rect.Y0) / GuardStartStep + 1e-3f);
             for (int i = 0; i <= starts; i++)
             {
                 var p = new Vector3(startX, branch.Rect.Y0 + i * GuardStartStep, 0f);
-                if (Physics.CheckCapsule(p + Vector3.up * shape.Radius, p + Vector3.up * (shape.Height - shape.Radius),
+                if (Physics.CheckCapsule(p + Vector3.up * shape.Radius, p + Vector3.up * (shape.Top - shape.Radius),
                                          shape.Radius, mapMask, QueryTriggerInteraction.Ignore))
                 {
                     continue;
@@ -941,7 +942,7 @@ namespace LOP.EditorTools
                         if (LOP.MapTools.ShortcutRule.ForbidsOther(branch, x, y)) { continue; }
                         if (x >= exitX)
                         {
-                            if (y >= branch.Rect.Y0 && y + shape.Height <= branch.Rect.Y1) { return true; }
+                            if (y >= branch.Rect.Y0 && y + shape.Top <= branch.Rect.Y1) { return true; }
                             continue;
                         }
                         if (y < minY || y > maxY) { continue; }
@@ -1380,7 +1381,7 @@ namespace LOP.EditorTools
             IReadOnlyList<Vector3> path, in FlappyShape shape,
             IReadOnlyList<LOP.MapTools.ObstaclePlacement> placements)
             => LOP.MapTools.SweptDiscRule.Judge(
-                LOP.MapTools.SweptDiscRule.MeasureAll(path, shape.Radius, shape.Height, placements));
+                LOP.MapTools.SweptDiscRule.MeasureAll(path, shape.Radius, shape.Top, placements));
 
         //  봇 궤적을 <b>몸 가운데</b> 자리 목록으로. trace는 틱을 굴리기 전 상태만 담으므로
         //  마지막에 멈춘 자리를 따로 얹는다(RecordGateFlight가 같은 이유로 하는 것과 같다).
@@ -1759,7 +1760,7 @@ namespace LOP.EditorTools
             }
             var kernel = new LOP.MapTools.FlightKernel(shape.ForwardSpeed, shape.Gravity,
                                                        shape.MaxFallSpeed, shape.FlapImpulse,
-                                                       TickSeconds, shape.Height);
+                                                       TickSeconds, shape.Top);
             var reports = new List<LOP.MapTools.GateReport>();
             for (int g = 0; g < clusters.Count && reports.Count < GateSectionMax; g++)
             {
@@ -1801,12 +1802,12 @@ namespace LOP.EditorTools
                     Rotating = WindmillsOverlap(windmills, columns[0].X, columns[columns.Count - 1].X)
                                || (movers != null && movers.OverlapsX(columns[0].X, columns[columns.Count - 1].X)),
                 };
-                report.FaceIndex = LOP.MapTools.GateFunnelRule.FaceColumn(columns, shape.Height);
+                report.FaceIndex = LOP.MapTools.GateFunnelRule.FaceColumn(columns, shape.Top);
                 for (int i = 0; i < flights.Count; i++)
                 {
                     report.Crossings.Add(LOP.MapTools.GateFunnelRule.Cross(
                         flights[i].Name, report.StartX, report.EndX, columns, flights[i].Path,
-                        shape.Height));
+                        shape.Top));
                 }
                 report.Funnel = LOP.MapTools.GateFunnelRule.Funnel(
                     columns, runout, kernel, GateFunnelYStep, GateFunnelSpeedStep);
@@ -2009,11 +2010,18 @@ namespace LOP.EditorTools
             public readonly float AirflowUpAccel;
             public readonly float AirflowRiseCap;
             public readonly float ShaftGravityMult;
+            /// <summary>기수 머리 원(없으면 None). 이동·겹침이 몸통과 함께 본다.</summary>
+            public readonly LOP.FlappyHead Head;
+            /// <summary>발 → 판정 꼭대기(머리 있으면 머리 꼭대기). "틈에 들어가나"는 이 키로 잰다.</summary>
+            public readonly float Top;
 
             public FlappyShape(float radius, float height, float forwardSpeed, float gravity, float maxFallSpeed,
                                float flapImpulse, float stunTime, float invulnTime,
-                               float airflowUpAccel, float airflowRiseCap, float shaftGravityMult)
+                               float airflowUpAccel, float airflowRiseCap, float shaftGravityMult,
+                               LOP.FlappyHead head, float top)
             {
+                Head = head;
+                Top = top;
                 AirflowUpAccel = airflowUpAccel;
                 AirflowRiseCap = airflowRiseCap;
                 ShaftGravityMult = shaftGravityMult;
@@ -2038,7 +2046,8 @@ namespace LOP.EditorTools
         private static FlappyShape ShapeFrom(in LOP.FlappyConfig config)
             => new FlappyShape(config.BodyRadius, config.BodyHeight, config.ForwardSpeed, config.Gravity,
                                config.MaxFallSpeed, config.FlapImpulse, config.StunTime, config.InvulnTime,
-                               config.AirflowUpAccel, config.AirflowRiseCap, config.ShaftGravityMult);
+                               config.AirflowUpAccel, config.AirflowRiseCap, config.ShaftGravityMult,
+                               LOP.FlappyBodyShape.HeadFor(config), LOP.FlappyBodyShape.TopHeight(config));
 
         //  이 TbFlappyConfig→FlappyConfig 매핑의 정본은 Assets/Scripts/Game/FlappyConfigProvider.cs다.
         //  거긴 재사용하지 않았다 — LOPMasterData.LoadAsync()가 UnityWebRequest로 테이블 16개를
@@ -3071,7 +3080,7 @@ namespace LOP.EditorTools
             //  움직이는 장애물이 쳐서 들어오면 기절 — FlappyWorld.Mutation과 같은 자리·같은 판정.
             //  꺼진 문지기는 질의에 안 잡히므로 따로 가리지 않는다.
             if (moversLive && state.Stun <= 0f && state.Invuln <= 0f
-                && LOP.FlappyMoverOverlap.StruckBy(state.Position, shape.Radius, shape.Height, mapMask))
+                && LOP.FlappyMoverOverlap.StruckBy(state.Position, shape.Radius, shape.Height, mapMask, 0f, shape.Head))
             {
                 state.Stun = shape.StunTime;
                 state.HitVerticalSpeed = state.VerticalSpeed;
@@ -3300,7 +3309,7 @@ namespace LOP.EditorTools
                             suspectCount++;
                             //  덮개에 눌려 낀 새의 자리 — 머리는 덮개 바로 아래, 발은 몸높이만큼
                             //  더 아래(x는 부딪힌 지점 그대로, 법선 방향으로는 밀지 않는다).
-                            float seedY = hit.point.y - shape.Height - ShapeSeedClearance;
+                            float seedY = hit.point.y - shape.Top - ShapeSeedClearance;
                             seeds.Add((hit.point.x, seedY));
                             break;
                         }

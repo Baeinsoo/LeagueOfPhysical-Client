@@ -93,7 +93,9 @@ namespace LOP.EditorTools
             var sb = new StringBuilder();
             try
             {
-                var query = new GameFramework.Physics.UnityCollisionQuery();
+                //  게임과 같은 두 원(몸통 + 기수 머리) 판정.
+                LOP.FlappyHead head = LOP.FlappyBodyShape.HeadFor(cfg);
+                var query = new LOP.FlappyTwoCircleQuery().Reset(new GameFramework.Physics.UnityCollisionQuery(), head);
                 int mask = LayerMask.GetMask("Default", FlappyHologram.LayerName);
                 //  게임과 같은 몸: 지름보다 길면 누운 캡슐(FlappyBodyShape.IsLying), 아니면 공(세운 캡슐 높이 = 지름).
                 float lying = cfg.BodyLength > cfg.BodyRadius * 2f ? cfg.BodyLength : 0f;
@@ -103,7 +105,7 @@ namespace LOP.EditorTools
                 {
                     var foot = new Vector3(x, y, 0f);
                     //  게임 순서(FlappyWorld.Mutation): 이 틱 자세(beginTick이 세웠다) → 장애물이 쳤나 → 이동.
-                    if (movers.Count > 0 && LOP.FlappyMoverOverlap.StruckBy(foot, cfg.BodyRadius, cfg.BodyHeight, mask, lying))
+                    if (movers.Count > 0 && LOP.FlappyMoverOverlap.StruckBy(foot, cfg.BodyRadius, cfg.BodyHeight, mask, lying, head))
                     {
                         return (false, y);
                     }
@@ -114,7 +116,9 @@ namespace LOP.EditorTools
                     return (clean, r.position.y);
                 }
 
-                sb.AppendLine($"[광산 구간 검사] 몸 {(lying > 0f ? $"누운 캡슐 {lying}" : $"공 지름 {cfg.BodyRadius * 2f}")} · 코스 {course.Length:F1} m"
+                sb.AppendLine($"[광산 구간 검사] 몸 {(lying > 0f ? $"누운 캡슐 {lying}" : $"공 지름 {cfg.BodyRadius * 2f}")}"
+                              + (head.Exists ? $" + 머리 원 r{head.Radius:F2}(위 {head.Up:F2}·뒤 {head.Back:F2}, 키 {LOP.FlappyBodyShape.TopHeight(cfg):F2})" : "")
+                              + $" · 코스 {course.Length:F1} m"
                               + $" · 움직이는 장애물 승강기 {movers.Lifts}·광차 {movers.Pendulums}·낙석 {movers.Rockfalls}");
                 failures = 0;
                 var watch = System.Diagnostics.Stopwatch.StartNew();

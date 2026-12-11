@@ -266,16 +266,16 @@ namespace LOP
                     c.Sounds.Add((KnockbackSfx.Block, near));
                     c.Bursts.Add(new BurstSpec(Up(p, 0.9f), 10, new[] { ShieldBlue, Color.white }, 3.5f, 2f, 0.11f, 8f, 0.4f));
                     c.Rings.Add(new RingSpec(p, 0.6f, 1.8f, 0.3f, ShieldBlue, 0.9f));
-                    if (fx.Mine || fx.AboutMe) c.Pops.Add(new PopSpec(Up(p, 2.4f), "막음!", KnockbackPopStyle.Hit, 0.8f));
+                    if (fx.Mine || fx.AboutMe) c.Pops.Add(new PopSpec(Up(p, AboveHeadLabel), "막음!", KnockbackPopStyle.Hit, 0.8f));
                     break;
 
                 case KnockbackFxKind.ItemToGauge:
-                    //  필살기 게이지로 바뀜 — 필살기 색(분홍) 반짝이와 "+15".
+                    //  필살기 게이지로 바뀜 — 필살기 색(분홍) 반짝이와 실제로 오른 양. 이미 가득이면 "가득!".
                     c.Bursts.Add(new BurstSpec(Up(p, 1f), 10, new[] { Pink, Color.white }, 2.5f, 3f, 0.09f, 8f, 0.45f));
                     if (fx.Mine)
                     {
                         c.Sounds.Add((KnockbackSfx.Pick, 0.7f));
-                        c.Pops.Add(new PopSpec(Up(p, 2.2f), "+15", KnockbackPopStyle.Hit, 0.7f));
+                        c.Pops.Add(new PopSpec(Up(p, AboveHeadLabel), fx.Amount > 0 ? "+" + fx.Amount : "가득!", KnockbackPopStyle.Hit, 0.7f));
                     }
                     break;
 
@@ -285,6 +285,9 @@ namespace LOP
             }
             return c;
         }
+
+        //  머리 위 위험도 숫자(몸 위 2.7 m) 바로 위 — 그 숫자와 겹치지 않게.
+        private const float AboveHeadLabel = 3.3f;
 
         private static Vector3 Up(Vector3 p, float y) => new Vector3(p.x, p.y + y, p.z);
     }

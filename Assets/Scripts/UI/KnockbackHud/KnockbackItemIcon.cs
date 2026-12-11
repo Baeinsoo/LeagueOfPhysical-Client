@@ -27,6 +27,8 @@ namespace LOP.UI
             get => kind;
             set
             {
+                //  HUD가 매 프레임 넣는다 — 같으면 스타일을 다시 풀지 않는다.
+                if (kind == value && ClassListContains(ClassOf(kind))) return;
                 RemoveFromClassList(ClassOf(kind));
                 kind = value;
                 AddToClassList(ClassOf(kind));

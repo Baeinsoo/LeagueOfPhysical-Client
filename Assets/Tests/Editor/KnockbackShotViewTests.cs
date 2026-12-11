@@ -115,5 +115,16 @@ namespace LOP.Tests
         {
             Assert.AreEqual(expected, KnockbackShotView.FadeRemaining(elapsed), 1e-4f);
         }
-    }
+    
+        [Test]
+        public void 산탄_다른_갈래는_이미_맞힌_몸을_지나간다()
+        {
+            var passThrough = new HashSet<string> { "a" };
+            Assert.IsNull(KnockbackShotView.TouchedDrawnBody(new Vector2(10.3f, 0f), "me", Bodies, Radius, NoTeams, passThrough),
+                "같은 산탄이 이미 민 a — 서버처럼 지나가며 계속 보인다");
+            Assert.AreEqual("b", KnockbackShotView.TouchedDrawnBody(new Vector2(20.3f, 0f), "me", Bodies, Radius, NoTeams, passThrough),
+                "뒤의 b에는 닿는다");
+            Assert.AreEqual("a", KnockbackShotView.TouchedDrawnBody(new Vector2(10.3f, 0f), "me", Bodies, Radius, NoTeams, null));
+        }
+}
 }

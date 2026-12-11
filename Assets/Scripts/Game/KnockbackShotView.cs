@@ -73,6 +73,9 @@ namespace LOP
         private readonly Dictionary<(string shooterId, long fireTick, int lane), GameObject> spheres =
             new Dictionary<(string, long, int), GameObject>();
         private readonly HashSet<(string, long, int)> hidden = new HashSet<(string, long, int)>();
+        //  같은 산탄(쏜 사람·쏜 틱)의 갈래가 이미 닿아 숨은 몸 — 다른 갈래는 서버처럼 그 몸을 지나가며 계속 보인다.
+        private readonly Dictionary<(string, long), HashSet<string>> volleyTouched = new Dictionary<(string, long), HashSet<string>>();
+        private readonly List<(string, long)> volleyScratch = new List<(string, long)>();
         private readonly HashSet<(string, long, int)> alive = new HashSet<(string, long, int)>();
         private readonly List<(string, long, int)> scratch = new List<(string, long, int)>();
         private readonly List<Vector2> standingPillars = new List<Vector2>();
@@ -159,8 +162,15 @@ namespace LOP
                 }
 
                 var p = PositionAt(shot, renderTick);
-                if (InsideStandingPillar(p, standingPillars, pillarReach)
-                    || TouchesDrawnBody(p, shot.ShooterId, drawnBodies, BodyHitRadius, state.TeamOf))
+                var volley = (shot.ShooterId, shot.FireTick);
+                volleyTouched.TryGetValue(volley, out var passThrough);
+                string touched = TouchedDrawnBody(p, shot.ShooterId, drawnBodies, BodyHitRadius, state.TeamOf, passThrough);
+                if (touched != null)
+                {
+                    if (passThrough == null) volleyTouched[volley] = passThrough = new HashSet<string>();
+                    passThrough.Add(touched);
+                }
+                if (touched != null || InsideStandingPillar(p, standingPillars, pillarReach))
                 {
                     hidden.Add(key);
                     Release(key);
@@ -217,6 +227,17 @@ namespace LOP
             }
             UpdateFades();
             hidden.RemoveWhere(k => !alive.Contains(k));
+            volleyScratch.Clear();
+            foreach (var volley in volleyTouched.Keys)
+            {
+                bool any = false;
+                foreach (var k in alive)
+                {
+                    if (k.Item1 == volley.Item1 && k.Item2 == volley.Item2) { any = true; break; }
+                }
+                if (!any) volleyScratch.Add(volley);
+            }
+            foreach (var volley in volleyScratch) volleyTouched.Remove(volley);
 
             scratch.Clear();
             foreach (var key in firstSeenSeconds.Keys)
@@ -299,9 +320,9 @@ namespace LOP
         }
 
         /// <summary>탄 자리가 쏜 사람이 아닌 그려진 몸에 닿았나. 그려진 몸 목록은 탈락·그림 없는 몸을 뺀 것이다. 같은 팀 몸은 지나간다(서버 판정과 같게).</summary>
-        public static bool TouchesDrawnBody(Vector2 p, string shooterId,
-                                            IReadOnlyList<(string id, Vector2 position)> bodies, float radius,
-                                            System.Func<string, int> teamOf)
+        public static string TouchedDrawnBody(Vector2 p, string shooterId,
+                                              IReadOnlyList<(string id, Vector2 position)> bodies, float radius,
+                                              System.Func<string, int> teamOf, ICollection<string> passThrough)
         {
             float sq = radius * radius;
             int shooterTeam = teamOf(shooterId);
@@ -309,10 +330,16 @@ namespace LOP
             {
                 if (bodies[i].id == shooterId) continue;
                 if (KnockbackTeams.SameTeam(shooterTeam, teamOf(bodies[i].id))) continue;
-                if ((bodies[i].position - p).sqrMagnitude <= sq) return true;
+                if (passThrough != null && passThrough.Contains(bodies[i].id)) continue;
+                if ((bodies[i].position - p).sqrMagnitude <= sq) return bodies[i].id;
             }
-            return false;
+            return null;
         }
+
+        public static bool TouchesDrawnBody(Vector2 p, string shooterId,
+                                            IReadOnlyList<(string id, Vector2 position)> bodies, float radius,
+                                            System.Func<string, int> teamOf)
+            => TouchedDrawnBody(p, shooterId, bodies, radius, teamOf, null) != null;
 
         /// <summary>탄 자리가 서 있는 기둥 안인가(기둥 반지름 + 탄 반지름). 서버가 기둥에 막힌 탄을 지우기 전의 연출이다.</summary>
         public static bool InsideStandingPillar(Vector2 p, IReadOnlyList<Vector2> standing, float reach)

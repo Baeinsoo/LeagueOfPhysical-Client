@@ -12,6 +12,8 @@ namespace LOP
     {
         [SerializeField] private CameraController cameraController;
 
+        protected override bool ShowHealthBars => false;
+
         protected override void ConfigureGame(IContainerBuilder builder)
         {
             builder.RegisterComponent(cameraController);

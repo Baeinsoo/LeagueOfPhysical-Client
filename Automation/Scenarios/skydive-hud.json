@@ -1,0 +1,203 @@
+{
+  "name": "skydive-hud",
+  "description": "스카이다이브 새 조작판·HUD 확인(2인 매치) - 전제: 로컬 서버 에디터(Entrance 씬, 픽스처 gameModeId 8·mapId 12)가 재생 중이고, MPPM 클론(Player 2)이 env local로 재생 중이며 로비에서 스카이다이브(8)를 골라 PLAY를 눌러 두 번째 티켓을 만든다. 양쪽 EditorPrefs LOP.Debug.ForceMapId=12, ForceGameModeId 키는 삭제(select_game이 거절). 메인 클라가 이 시나리오로 자세 슬라이더(활공/급강하)·스태미나 고리·고도 막대·순위·결과를 찍는다 시작 발판(Spawn 약 1600m) 가운데에 반지름 약 12m 구멍이 있어 조이스틱을 가운데(월드 -x, 화면 왼쪽)로 걷다 구멍에 들어가야 떨어진다(출발 위치 (35,0)에서 왼쪽 6초+아래 3초).",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 120
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 8,
+      "queue": "casual"
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "wait",
+      "seconds": 14
+    },
+    {
+      "op": "screenshot",
+      "as": "start"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.2,
+      "y": 0.7,
+      "to_x": 0.05,
+      "to_y": 0.7,
+      "duration_ms": 3000
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.2,
+      "y": 0.7,
+      "to_x": 0.05,
+      "to_y": 0.7,
+      "duration_ms": 3000
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.2,
+      "y": 0.6,
+      "to_x": 0.2,
+      "to_y": 0.85,
+      "duration_ms": 3000
+    },
+    {
+      "op": "screenshot",
+      "as": "fell"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8126,
+      "y": 0.7698,
+      "to_x": 0.6954,
+      "to_y": 0.7698,
+      "duration_ms": 4000
+    },
+    {
+      "op": "screenshot",
+      "as": "after-glide"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8126,
+      "y": 0.7698,
+      "to_x": 0.9298,
+      "to_y": 0.7698,
+      "duration_ms": 6000
+    },
+    {
+      "op": "screenshot",
+      "as": "falling"
+    },
+    {
+      "op": "wait",
+      "seconds": 15
+    },
+    {
+      "op": "screenshot",
+      "as": "poll1"
+    },
+    {
+      "op": "wait",
+      "seconds": 15
+    },
+    {
+      "op": "screenshot",
+      "as": "poll2"
+    },
+    {
+      "op": "wait",
+      "seconds": 15
+    },
+    {
+      "op": "screenshot",
+      "as": "poll3"
+    },
+    {
+      "op": "wait",
+      "seconds": 15
+    },
+    {
+      "op": "screenshot",
+      "as": "poll4"
+    },
+    {
+      "op": "wait",
+      "seconds": 15
+    },
+    {
+      "op": "screenshot",
+      "as": "poll5"
+    },
+    {
+      "op": "wait",
+      "seconds": 15
+    },
+    {
+      "op": "screenshot",
+      "as": "poll6"
+    },
+    {
+      "op": "wait",
+      "seconds": 15
+    },
+    {
+      "op": "screenshot",
+      "as": "poll7"
+    },
+    {
+      "op": "wait",
+      "seconds": 15
+    },
+    {
+      "op": "screenshot",
+      "as": "poll8"
+    },
+    {
+      "op": "wait_state",
+      "state": "PostMatch",
+      "scene": "Result",
+      "timeout_s": 300
+    },
+    {
+      "op": "ui_wait",
+      "name": "confirm-button",
+      "clickable": true,
+      "timeout_s": 30
+    },
+    {
+      "op": "screenshot",
+      "as": "result"
+    },
+    {
+      "op": "ui_click",
+      "name": "confirm-button",
+      "timeout_s": 10
+    },
+    {
+      "op": "wait_state",
+      "state": "FrontEnd",
+      "scene": "Lobby",
+      "timeout_s": 60
+    }
+  ],
+  "teardown": [
+    {
+      "op": "play_exit"
+    }
+  ]
+}

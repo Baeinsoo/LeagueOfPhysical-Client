@@ -49,6 +49,7 @@ namespace LOP
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private Mesh sphere;
         private Mesh cube;
+        private Material bubbleMaterial;
         private Material fallback;
         private KnockbackLateUpdateDriver driver;
 
@@ -122,11 +123,15 @@ namespace LOP
                     bubbles[id] = go;
                 }
                 if (go.activeSelf != show) go.SetActive(show);
-                //  방패 프리팹이 늦게 읽혀 대신 재질로 만들었으면, 읽힌 뒤 진짜 재질로 바꾼다.
-                var r = go.GetComponent<MeshRenderer>();
-                var m = Material();
-                if (r.sharedMaterial != m) r.sharedMaterial = m;
                 if (show) go.transform.position = model.transform.position + Vector3.up * CenterHeight;
+            }
+
+            //  방패 프리팹이 늦게 읽혀 대신 재질로 만들었으면, 읽힌 뒤 한 번 진짜 재질로 바꾼다.
+            var material = Material();
+            if (material != bubbleMaterial)
+            {
+                bubbleMaterial = material;
+                foreach (var b in bubbles.Values) b.GetComponent<MeshRenderer>().sharedMaterial = material;
             }
 
             gone.Clear();

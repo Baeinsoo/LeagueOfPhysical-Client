@@ -395,6 +395,7 @@ namespace LOP.UI
         {
             var camera = cameraController.MainCamera;
             aimState.HasBomb = HasBomb;
+            aimState.HasSpread = Skill == KnockbackSkill.Spread;
             aimState.Range = MyShotRange();
             if (!held || camera == null || IsStunned)
             {

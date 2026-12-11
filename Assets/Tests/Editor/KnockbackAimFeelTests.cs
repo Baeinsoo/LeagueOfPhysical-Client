@@ -77,5 +77,15 @@ namespace LOP.Tests
                 Object.DestroyImmediate(go);
             }
         }
-    }
+    
+        [Test]
+        public void Aim_SpreadShowsThreeLines()
+        {
+            var yaws = new System.Collections.Generic.List<float>();
+            KnockbackAimIndicatorView.LineYaws(90f, true, 15f, yaws);
+            CollectionAssert.AreEquivalent(new[] { 75f, 90f, 105f }, yaws);
+            KnockbackAimIndicatorView.LineYaws(90f, false, 15f, yaws);
+            CollectionAssert.AreEqual(new[] { 90f }, yaws, "산탄이 아니면 하나");
+        }
+}
 }

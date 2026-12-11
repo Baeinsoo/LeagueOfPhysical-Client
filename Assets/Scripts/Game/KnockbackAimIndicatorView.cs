@@ -32,7 +32,8 @@ namespace LOP
         private Mesh lineMesh;
         private Mesh ringMesh;
         private Material material;
-        private GameObject line;
+        private readonly GameObject[] lines = new GameObject[3];
+        private readonly System.Collections.Generic.List<float> yaws = new System.Collections.Generic.List<float>(3);
         private GameObject ring;
         private KnockbackLateUpdateDriver driver;
 
@@ -58,19 +59,31 @@ namespace LOP
             }
         }
 
+        /// <summary>그릴 조준선 방향들(도). 산탄이면 가운데와 ±<paramref name="spreadDegrees"/> 셋, 아니면 하나.</summary>
+        public static void LineYaws(float aimYaw, bool spread, float spreadDegrees, System.Collections.Generic.List<float> into)
+        {
+            into.Clear();
+            into.Add(aimYaw);
+            if (spread)
+            {
+                into.Add(aimYaw - spreadDegrees);
+                into.Add(aimYaw + spreadDegrees);
+            }
+        }
+
         public void Start()
         {
             lineMesh = BuildLineMesh();
             ringMesh = BuildRingMesh();
             material = CreateTransparentMaterial();
-            line = CreatePiece("AimLine", lineMesh);
+            for (int i = 0; i < lines.Length; i++) lines[i] = CreatePiece("AimLine" + i, lineMesh);
             ring = CreatePiece("AimTargetRing", ringMesh);
             driver = KnockbackLateUpdateDriver.Create("KnockbackAimIndicatorDriver", Place);
         }
 
         private void Place()
         {
-            line.SetActive(false);
+            foreach (var l in lines) l.SetActive(false);
             ring.SetActive(false);
 
             if (material == null)
@@ -104,9 +117,14 @@ namespace LOP
             }
             else
             {
-                line.transform.SetPositionAndRotation(new Vector3(body.x, Height, body.z), Quaternion.Euler(0f, aim.AimYaw, 0f));
-                line.transform.localScale = new Vector3(1f, 1f, aim.Range > 0f ? aim.Range : config.ShotRange);
-                line.SetActive(true);
+                LineYaws(aim.AimYaw, aim.HasSpread && kind == KnockbackPadViewModel.AimKind.Aim, config.SpreadAngleDegrees, yaws);
+                for (int i = 0; i < yaws.Count; i++)
+                {
+                    var line = lines[i];
+                    line.transform.SetPositionAndRotation(new Vector3(body.x, Height, body.z), Quaternion.Euler(0f, yaws[i], 0f));
+                    line.transform.localScale = new Vector3(1f, 1f, aim.Range > 0f ? aim.Range : config.ShotRange);
+                    line.SetActive(true);
+                }
             }
         }
 
@@ -179,7 +197,7 @@ namespace LOP
         public void Dispose()
         {
             if (driver != null) Object.Destroy(driver.gameObject);
-            if (line != null) Object.Destroy(line);
+            foreach (var l in lines) if (l != null) Object.Destroy(l);
             if (ring != null) Object.Destroy(ring);
             if (lineMesh != null) Object.Destroy(lineMesh);
             if (ringMesh != null) Object.Destroy(ringMesh);

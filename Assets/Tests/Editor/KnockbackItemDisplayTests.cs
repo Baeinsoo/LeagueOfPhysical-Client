@@ -106,5 +106,14 @@ namespace LOP.Tests
             Assert.AreEqual("●", KnockbackDamageLabel.MarksOf(entity), "게이지가 덜 차면 ★이 없다");
             Assert.AreEqual("", KnockbackDamageLabel.MarksOf(null));
         }
-    }
+    
+        [Test]
+        public void HeadIcon_OnlySpreadAndShield()
+        {
+            Assert.AreEqual(KnockbackItemKind.Spread, KnockbackDamageLabel.HeadIconOf(KnockbackSkill.Spread));
+            Assert.AreEqual(KnockbackItemKind.Shield, KnockbackDamageLabel.HeadIconOf(KnockbackSkill.Shield));
+            Assert.IsNull(KnockbackDamageLabel.HeadIconOf(KnockbackSkill.Bomb), "폭탄은 ● 글자");
+            Assert.IsNull(KnockbackDamageLabel.HeadIconOf(KnockbackSkill.None));
+        }
+}
 }

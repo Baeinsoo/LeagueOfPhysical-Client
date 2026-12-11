@@ -55,6 +55,24 @@ namespace LOP
             return true;
         }
 
+        /// <summary>방패 프리팹이 두른 보호막 재질(KB_ShieldBubble). 아직 안 불러졌으면 null.</summary>
+        public Material ShieldBubbleMaterial
+        {
+            get
+            {
+                if (handles.TryGetValue(KnockbackItemKind.Shield, out var handle) == false || handle.IsValid() == false
+                    || handle.Status != AsyncOperationStatus.Succeeded || handle.Result == null)
+                {
+                    return null;
+                }
+                foreach (var r in handle.Result.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r.name == "Bubble") return r.sharedMaterial;
+                }
+                return null;
+            }
+        }
+
         public void Dispose()
         {
             foreach (var handle in handles.Values)

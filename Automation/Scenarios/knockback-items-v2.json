@@ -1,0 +1,260 @@
+{
+  "name": "knockback-items-v2",
+  "description": "넉백 아이템 고도화 확인 — 로컬 서버 에디터(픽스처 gameModeId 11·mapId 15 또는 25, 봇 1)에 붙는다. 매칭은 피하기(9)로 잡고 select_game 뒤 8초 창에 EditorPrefs LOP.Debug.ForceGameModeId=11·ForceMapId를 켠다. 판 안 상태는 로그 창마다 서버 eval로 만든다: '아이템 주입 창' 여섯 종을 내 둘레에, '방패 창' 내 스킬=방패(봇 탄을 막기를 기다림), '산탄 창' 내 스킬=산탄(발사 버튼을 끌어 조준선 셋·탄 셋), '+15 창' 속도 최대 + 발밑에 속도 아이템. 판정은 스크린샷과 서버 값(스킬·위험도·게이지)으로.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 180
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 9,
+      "queue": "casual"
+    },
+    {
+      "op": "log",
+      "message": "강제 키 창 — 지금 클라 eval로 LOP.Debug.ForceGameModeId=11·ForceMapId를 켠다(판 뒤 끈다)"
+    },
+    {
+      "op": "wait",
+      "seconds": 8
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "ui_wait",
+      "name": "super-button",
+      "timeout_s": 120
+    },
+    {
+      "op": "log",
+      "message": "판 화면이 떴다 — 카운트다운 3초 + GO를 기다린다"
+    },
+    {
+      "op": "wait",
+      "seconds": 10
+    },
+    {
+      "op": "log",
+      "message": "아이템 주입 창"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "screenshot",
+      "as": "items-six"
+    },
+    {
+      "op": "log",
+      "message": "아이템 치우기 창"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "log",
+      "message": "방패 창"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.5
+    },
+    {
+      "op": "log",
+      "message": "방패 클라"
+    },
+    {
+      "op": "screenshot",
+      "as": "shield-on"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "log",
+      "message": "막기 탄 창"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.25
+    },
+    {
+      "op": "screenshot",
+      "as": "block-a"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.2
+    },
+    {
+      "op": "screenshot",
+      "as": "block-b"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "log",
+      "message": "막은 뒤 클라"
+    },
+    {
+      "op": "screenshot",
+      "as": "shield-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "screenshot",
+      "as": "shield-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "screenshot",
+      "as": "shield-4"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "screenshot",
+      "as": "shield-5"
+    },
+    {
+      "op": "wait",
+      "seconds": 3
+    },
+    {
+      "op": "screenshot",
+      "as": "shield-6"
+    },
+    {
+      "op": "wait",
+      "seconds": 3
+    },
+    {
+      "op": "screenshot",
+      "as": "shield-7"
+    },
+    {
+      "op": "log",
+      "message": "방패 읽기"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "log",
+      "message": "산탄 창"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.5
+    },
+    {
+      "op": "log",
+      "message": "산탄 클라"
+    },
+    {
+      "op": "log",
+      "message": "산탄 끌기"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8,
+      "y": 0.6,
+      "to_x": 0.8,
+      "to_y": 0.42,
+      "duration_ms": 2500
+    },
+    {
+      "op": "wait",
+      "seconds": 0.15
+    },
+    {
+      "op": "screenshot",
+      "as": "spread-shots"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.3
+    },
+    {
+      "op": "screenshot",
+      "as": "spread-shots-2"
+    },
+    {
+      "op": "log",
+      "message": "산탄 읽기"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "log",
+      "message": "+15 창"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.4
+    },
+    {
+      "op": "screenshot",
+      "as": "gauge-pop"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.2
+    },
+    {
+      "op": "log",
+      "message": "게이지 읽기"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "screenshot",
+      "as": "gauge-hud"
+    },
+    {
+      "op": "log",
+      "message": "v2 끝"
+    }
+  ]
+}

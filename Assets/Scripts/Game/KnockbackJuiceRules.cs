@@ -126,6 +126,7 @@ namespace LOP
         public const float CrateHearNear = 16f;
         private static readonly Color Gold = KnockbackTheme.Hex(0xFFC94A);
         private static readonly Color Pink = KnockbackTheme.Hex(0xFF5FA2);
+        private static readonly Color ShieldBlue = new Color(0.35f, 0.75f, 1f);
 
         public static string ItemWord(int kind, KnockbackJuiceLook look)
         {
@@ -258,6 +259,23 @@ namespace LOP
                         c.Sounds.Add((KnockbackSfx.Pick, 1f));
                         string w = ItemWord(fx.ItemKind, look);
                         if (w != null) c.Pops.Add(new PopSpec(Up(p, 2.4f), w, KnockbackPopStyle.Hit, 0.8f));
+                    }
+                    break;
+
+                case KnockbackFxKind.ShieldBlocked:
+                    c.Sounds.Add((KnockbackSfx.Block, near));
+                    c.Bursts.Add(new BurstSpec(Up(p, 0.9f), 10, new[] { ShieldBlue, Color.white }, 3.5f, 2f, 0.11f, 8f, 0.4f));
+                    c.Rings.Add(new RingSpec(p, 0.6f, 1.8f, 0.3f, ShieldBlue, 0.9f));
+                    if (fx.Mine || fx.AboutMe) c.Pops.Add(new PopSpec(Up(p, 2.4f), "막음!", KnockbackPopStyle.Hit, 0.8f));
+                    break;
+
+                case KnockbackFxKind.ItemToGauge:
+                    //  필살기 게이지로 바뀜 — 필살기 색(분홍) 반짝이와 "+15".
+                    c.Bursts.Add(new BurstSpec(Up(p, 1f), 10, new[] { Pink, Color.white }, 2.5f, 3f, 0.09f, 8f, 0.45f));
+                    if (fx.Mine)
+                    {
+                        c.Sounds.Add((KnockbackSfx.Pick, 0.7f));
+                        c.Pops.Add(new PopSpec(Up(p, 2.2f), "+15", KnockbackPopStyle.Hit, 0.7f));
                     }
                     break;
 

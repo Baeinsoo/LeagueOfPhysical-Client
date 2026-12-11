@@ -139,5 +139,30 @@ namespace LOP.Tests
             Assert.AreEqual(0.06f, mine.FlashSeconds, 1e-5f);
             Assert.Less(other.Sounds[0].volume, mine.Sounds[0].volume);
         }
-    }
+    
+        [Test]
+        public void Juice_ShieldBlocked_Text()
+        {
+            var mine = Cues(new KnockbackFx(KnockbackFxKind.ShieldBlocked, Vector3.zero, "me", "you", mine: true));
+            Assert.IsTrue(mine.HasPop("막음!"), "내 탄이 막혀도 보인다");
+            Assert.IsTrue(mine.HasSound(KnockbackSfx.Block));
+            var me = Cues(new KnockbackFx(KnockbackFxKind.ShieldBlocked, Vector3.zero, "you", "me", aboutMe: true));
+            Assert.IsTrue(me.HasPop("막음!"), "내 방패가 막았다");
+            Assert.AreEqual(0f, me.Shake, "막았으면 흔들리지 않는다");
+            Assert.IsFalse(me.HurtGlow);
+            var others = Cues(new KnockbackFx(KnockbackFxKind.ShieldBlocked, Vector3.zero, "a", "b"));
+            Assert.IsFalse(others.HasPop("막음!"), "남끼리는 글자 없이 고리만");
+            Assert.AreEqual(1, others.Rings.Count);
+        }
+
+        [Test]
+        public void Juice_ItemToGauge_Text()
+        {
+            var mine = Cues(new KnockbackFx(KnockbackFxKind.ItemToGauge, Vector3.zero, "me", mine: true, itemKind: (int)KnockbackItemKind.Speed));
+            Assert.IsTrue(mine.HasPop("+15"));
+            Assert.IsFalse(mine.HasPop("속도 UP!"), "올라가지 않았으니 UP 글자는 없다");
+            var others = Cues(new KnockbackFx(KnockbackFxKind.ItemToGauge, Vector3.zero, "a", itemKind: (int)KnockbackItemKind.Speed));
+            Assert.IsFalse(others.HasPop("+15"));
+        }
+}
 }

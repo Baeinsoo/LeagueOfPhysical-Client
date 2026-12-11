@@ -1,0 +1,110 @@
+using System;
+using UnityEngine;
+
+namespace LOP.UI
+{
+    /// <summary>
+    /// 스카이다이브 정보 HUD 한 장. <see cref="RaceHudSource"/>의 y축 짝이다.
+    /// <para>진행 좌표는 <b>−y</b>다 — 높이 올라갈수록 작아져서, <see cref="RaceProgress.Ratio"/>가 그대로 "위 = 출발, 아래 = 결승"이 된다.</para>
+    /// 눈금은 세이브 발판 윗면 높이다.
+    /// </summary>
+    public class SkydiveRaceHudSource : IRaceHudSource
+    {
+        private readonly GameFramework.World.EntityRegistry _entityRegistry;
+        private readonly ActorRegistry _actorRegistry;
+        private readonly IGameDataStore _gameDataStore;
+        private readonly MatchStartState _matchStart;
+        private readonly GameFramework.Runner.IRunner _runner;
+        private readonly FinishLineBounds _finishLine;
+        private readonly SavePadField _savePads;
+
+        //  테스트 seam — 실제로는 맵 씬의 SpawnPoint 중 가장 높은 y(서버가 몸을 세우는 자리라 출발 높이다).
+        internal Func<float?> spawnTopY = FindSpawnTopY;
+
+        //  한 번 정하면 판 내내 그대로 둔다 — 떨어지면서 출발 높이가 따라오면 막대가 줄어든다.
+        private float? _startY;
+
+        public SkydiveRaceHudSource(GameFramework.World.EntityRegistry entityRegistry,
+                                    ActorRegistry actorRegistry,
+                                    IGameDataStore gameDataStore,
+                                    MatchStartState matchStart,
+                                    GameFramework.Runner.IRunner runner,
+                                    FinishLineBounds finishLine,
+                                    SavePadField savePads)
+        {
+            _entityRegistry = entityRegistry;
+            _actorRegistry = actorRegistry;
+            _gameDataStore = gameDataStore;
+            _matchStart = matchStart;
+            _runner = runner;
+            _finishLine = finishLine;
+            _savePads = savePads;
+        }
+
+        public void Fill(RaceHudFrame frame)
+        {
+            frame.MyId = _gameDataStore.userEntityId;
+            frame.StartTick = _matchStart.StartTick.CurrentValue;
+            var ticker = _runner.tickUpdater;
+            frame.NowSeconds = ticker?.elapsedTime ?? 0d;
+            frame.SecondsPerTick = ticker?.interval ?? 0d;
+            frame.Vertical = true;
+
+            foreach (var entity in _entityRegistry.All)
+            {
+                if (entity.Get<EntityKind>()?.Kind != EntityType.Character)
+                {
+                    continue;
+                }
+                var body = entity.Get<GameFramework.World.Transform>();
+                if (body == null)
+                {
+                    continue;
+                }
+
+                var visual = _actorRegistry.Get(entity.Id)?.visualGameObject;
+                float y = visual != null ? visual.transform.position.y : body.Position.Y;
+                int placement = entity.Get<FinishPlacement>()?.Value ?? 0;
+                frame.Birds.Add(new RaceBirdSample(entity.Id, placement, -y));
+
+                if (entity.Id == frame.MyId)
+                {
+                    frame.MyFinishedTick = entity.Get<FinishState>()?.FinishedTick ?? FinishState.NotFinished;
+                }
+            }
+
+            if (_startY == null)
+            {
+                //  SpawnPoint가 없으면 출발 높이를 모른다 — 짐작으로 막대를 그리느니 숨긴다.
+                _startY = spawnTopY();
+            }
+
+            bool hasFinish = _finishLine.TryGet(out var bounds);
+            frame.StartX = _startY.HasValue ? -_startY.Value : 0f;
+            //  위에서 떨어지니 결승 판정이 먼저 닿는 면은 윗면(max.y)이다.
+            frame.FinishX = hasFinish ? -bounds.max.y : 0f;
+            frame.HasCourse = _startY != null && hasFinish && frame.FinishX > frame.StartX;
+
+            var pads = _savePads.All;
+            for (int i = 0; i < pads.Count; i++)
+            {
+                frame.Marks.Add(-pads[i].TopY);
+            }
+        }
+
+        private static float? FindSpawnTopY()
+        {
+            var points = UnityEngine.Object.FindObjectsByType<SpawnPoint>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (points.Length == 0)
+            {
+                return null;
+            }
+            float max = float.NegativeInfinity;
+            foreach (var point in points)
+            {
+                max = Mathf.Max(max, point.transform.position.y);
+            }
+            return max;
+        }
+    }
+}

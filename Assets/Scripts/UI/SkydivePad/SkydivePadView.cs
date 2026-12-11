@@ -12,8 +12,8 @@ namespace LOP.UI
     public class SkydivePadView : UIView
     {
         // 스틱을 끝까지 민 것으로 치는 거리(px). 화면 크기와 무관한 고정값이라 손 크기 기준이다.
-        private const float StickRadius = 80f;
-        private const float SliderRadius = 110f;
+        internal const float StickRadius = 147f;
+        internal const float SliderRadius = 200f;
 
         private readonly SkydivePadViewModel _viewModel;
 
@@ -21,8 +21,10 @@ namespace LOP.UI
         private VisualElement _joystickHandle;
         private VisualElement _postureTrack;
         private VisualElement _postureHandle;
-        private VisualElement _staminaFill;
-        private Label _statusLabel;
+        private VisualElement _glideIcon;
+        private Label _noticeBand;
+        private VisualElement _flash;
+        private StaminaRingElement _ring;
         private Button _jumpButton;
 
         private int _stickPointer = -1;
@@ -31,6 +33,16 @@ namespace LOP.UI
         private float _stickMaxDrift;
         private int _sliderPointer = -1;
         private Vector2 _sliderOrigin;
+
+        // 알림 띠: 2초 보이고 0.3초에 걸쳐 사라진다. 새 알림은 바로 교체하며 시간을 다시 센다.
+        private const float NoticeVisible = 2.0f;
+        private const float NoticeFade = 0.3f;
+        private const float FlashSeconds = 0.35f;
+        private const float FlashStart = 0.6f;
+        private const float BlinkPeriod = 0.25f;
+        private float _noticeAge = float.MaxValue;
+        private float _flashAge = float.MaxValue;
+        private float _blinkClock;
 
         private IVisualElementScheduledItem _tick;
         private SpeedStreaksElement _speedLines;
@@ -53,12 +65,16 @@ namespace LOP.UI
             _joystickHandle = Root.Q<VisualElement>("joystick-handle");
             _postureTrack = Root.Q<VisualElement>("posture-track");
             _postureHandle = Root.Q<VisualElement>("posture-handle");
-            _staminaFill = Root.Q<VisualElement>("stamina-fill");
-            _statusLabel = Root.Q<Label>("status-label");
+            _glideIcon = Root.Q<VisualElement>("posture-icon-glide");
+            _noticeBand = Root.Q<Label>("notice-band");
+            _flash = Root.Q<VisualElement>("respawn-flash");
 
-            // 누르기 전에는 떠 있는 컨트롤을 감춰 둔다.
+            _ring = new StaminaRingElement { name = "stamina-ring" };
+            _ring.AddToClassList("stamina-ring");
+            Root.Add(_ring);
+
+            // 스틱은 누르기 전에는 감춰 둔다. 자세 슬라이더는 늘 보인다.
             Hide(_joystickBg);
-            Hide(_postureTrack);
 
             Root.Q<VisualElement>("camera-drag")
                 .AddManipulator(new TouchZoneManipulator(_viewModel.CameraLook));
@@ -75,13 +91,11 @@ namespace LOP.UI
             postureArea.RegisterCallback<PointerUpEvent>(OnSliderUp);
             postureArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetSlider());
 
-            _viewModel.StaminaRatio
-                .Subscribe(ratio => _staminaFill.style.width = Length.Percent(Mathf.Clamp01(ratio) * 100f))
+            _viewModel.GlideActive
+                .Subscribe(on => _glideIcon.EnableInClassList("posture-icon-glide--on", on))
                 .AddTo(Disposables);
-
-            _viewModel.StatusText
-                .Subscribe(text => _statusLabel.text = text)
-                .AddTo(Disposables);
+            _viewModel.Notices.Subscribe(ShowNotice).AddTo(Disposables);
+            _viewModel.Flash.Subscribe(_ => { _flashAge = 0f; _flash.style.opacity = FlashStart; }).AddTo(Disposables);
 
             _jumpButton = Root.Q<Button>("jump-button");
             _jumpButton.clicked += _viewModel.Jump;
@@ -97,7 +111,9 @@ namespace LOP.UI
 
         private void Tick()
         {
-            _viewModel.Refresh();
+            _viewModel.Refresh(Time.deltaTime);
+            Advance(Time.deltaTime);
+            PlaceRing();
             _speedLines.Strength = _viewModel.SpeedLines;
             _speedLines.Tick(Time.deltaTime);
             _viewModel.PollKeyboard();   // Space 점프 — 버튼과 무관하게 늘 받는다
@@ -107,6 +123,58 @@ namespace LOP.UI
             {
                 _viewModel.MoveByKeyboard();
             }
+        }
+
+        private void ShowNotice(SkydiveNotice notice)
+        {
+            _noticeBand.text = notice.Text;
+            _noticeAge = 0f;
+            _noticeBand.style.opacity = 1f;
+        }
+
+        /// <summary>알림 띠·번쩍임·경고 깜박임의 시간을 흘린다. 매 프레임 한 번 불린다.</summary>
+        internal void Advance(float dt)
+        {
+            if (_noticeAge < NoticeVisible + NoticeFade)
+            {
+                _noticeAge += dt;
+                float fade = _noticeAge <= NoticeVisible ? 1f : 1f - (_noticeAge - NoticeVisible) / NoticeFade;
+                _noticeBand.style.opacity = Mathf.Clamp01(fade);
+            }
+
+            if (_flashAge < FlashSeconds)
+            {
+                _flashAge += dt;
+                _flash.style.opacity = Mathf.Clamp01(FlashStart * (1f - _flashAge / FlashSeconds));
+            }
+
+            _blinkClock += dt;
+        }
+
+        private void PlaceRing()
+        {
+            var panel = Root.panel;
+            var cam = Camera.main;
+            if (!_viewModel.RingVisible || panel == null || cam == null || !_viewModel.TryGetRingAnchor(out var world))
+            {
+                _ring.style.display = DisplayStyle.None;
+                return;
+            }
+            // 카메라 뒤에 있으면 패널 좌표가 거꾸로 뒤집혀 나온다 — 숨긴다.
+            if (cam.WorldToViewportPoint(world).z <= 0f)
+            {
+                _ring.style.display = DisplayStyle.None;
+                return;
+            }
+
+            var p = RuntimePanelUtils.CameraTransformWorldToPanel(panel, world, cam);
+            _ring.style.display = DisplayStyle.Flex;
+            _ring.style.left = p.x - 22f;
+            _ring.style.top = p.y - 22f;
+            _ring.Fill = _viewModel.RingFill;
+            _ring.Warning = _viewModel.RingWarning;
+            // 경고 중에는 0.25초 주기로 깜박인다.
+            _ring.style.opacity = _viewModel.RingWarning && (int)(_blinkClock / (BlinkPeriod * 0.5f)) % 2 == 1 ? 0.3f : 1f;
         }
 
         private void OnStickDown(PointerDownEvent evt)
@@ -155,13 +223,7 @@ namespace LOP.UI
         private void OnSliderDown(PointerDownEvent evt)
         {
             _sliderPointer = evt.pointerId;
-            _sliderOrigin = evt.localPosition;
-            Show(_postureTrack);
-            Place(_postureTrack, _sliderOrigin);
-            CenterInParent(_postureHandle, _postureTrack, Vector2.zero);
-            // 누른 그 자리가 중립(대자)이다. 움직이기 전에도 "잡았다"를 보내야 한다 —
-            // 그게 스카이다이빙 진입 신호이고, 안 보내면 몇 픽셀 밀 때까지 선 채로 떨어진다.
-            _viewModel.Posture(0f);
+            PressSlider(evt.localPosition);
             ((VisualElement)evt.currentTarget).CapturePointer(evt.pointerId);
         }
 
@@ -173,8 +235,7 @@ namespace LOP.UI
             }
 
             float dx = Mathf.Clamp(((Vector2)evt.localPosition).x - _sliderOrigin.x, -SliderRadius, SliderRadius);
-            CenterInParent(_postureHandle, _postureTrack, new Vector2(dx, 0f));
-            _viewModel.Posture(dx / SliderRadius);
+            MoveSlider(dx / SliderRadius);
         }
 
         private void OnSliderUp(PointerUpEvent evt)
@@ -189,7 +250,35 @@ namespace LOP.UI
         private void ResetSlider()
         {
             _sliderPointer = -1;
-            Hide(_postureTrack);
+            ReleaseSlider();
+        }
+
+        // 누른 그 자리가 중립(대자)이다. 움직이기 전에도 "잡았다"를 보내야 한다 —
+        // 그게 스카이다이빙 진입 신호이고, 안 보내면 몇 픽셀 밀 때까지 선 채로 떨어진다.
+        internal void PressSlider(Vector2 point)
+        {
+            _sliderOrigin = point;
+            _postureTrack.AddToClassList("posture-track--active");
+            Place(_postureTrack, point);
+            CenterInParent(_postureHandle, _postureTrack, Vector2.zero);
+            _viewModel.Posture(0f);
+        }
+
+        // 손잡이는 −1~1로 받는다(−1이 완전히 왼쪽).
+        internal void MoveSlider(float normalized)
+        {
+            CenterInParent(_postureHandle, _postureTrack, new Vector2(normalized * SliderRadius, 0f));
+            _viewModel.Posture(normalized);
+        }
+
+        // 손을 떼면 트랙은 기본 자리(USS)로 돌아간다 — 직접 넣은 좌표를 걷어 낸다.
+        internal void ReleaseSlider()
+        {
+            _postureTrack.RemoveFromClassList("posture-track--active");
+            _postureTrack.style.left = StyleKeyword.Null;
+            _postureTrack.style.top = StyleKeyword.Null;
+            _postureHandle.style.left = StyleKeyword.Null;
+            _postureHandle.style.top = StyleKeyword.Null;
             _viewModel.ReleasePosture();
         }
 
@@ -197,8 +286,11 @@ namespace LOP.UI
         // 넘기는 좌표도 그 요소의 부모 좌표계여야 한다.
         private static void Place(VisualElement element, Vector2 center)
         {
-            element.style.left = center.x - element.resolvedStyle.width * 0.5f;
-            element.style.top = center.y - element.resolvedStyle.height * 0.5f;
+            // 패널 밖(시험)에서는 크기가 NaN이라 0으로 본다.
+            float w = float.IsNaN(element.resolvedStyle.width) ? 0f : element.resolvedStyle.width;
+            float h = float.IsNaN(element.resolvedStyle.height) ? 0f : element.resolvedStyle.height;
+            element.style.left = center.x - w * 0.5f;
+            element.style.top = center.y - h * 0.5f;
         }
 
         // 손잡이는 트랙(배경)의 <b>자식</b>이다. 그래서 누른 지점(영역 좌표)을 그대로 주면 안 된다 —
@@ -213,7 +305,7 @@ namespace LOP.UI
             Place(handle, center + offset);
         }
 
-        // 떠 있는 컨트롤은 누르기 전에는 안 보인다 — 안 그러면 아무도 안 만진 손잡이가
+        // 스틱은 누르기 전에는 안 보인다 — 안 그러면 아무도 안 만진 손잡이가
         // 영역 구석에 덩그러니 놓여 "고장난 것"처럼 보인다.
         // display가 아니라 visibility를 쓴다: display:none이면 레이아웃에서 빠져 폭·높이가 0이 되고,
         // 다시 켠 그 프레임에 resolvedStyle을 읽는 배치 계산이 0을 물어 손잡이가 구석으로 튄다.

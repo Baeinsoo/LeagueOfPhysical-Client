@@ -20,6 +20,8 @@ namespace LOP.UI
         private readonly CourseSectionTracker _sectionTracker = new CourseSectionTracker();
         private readonly List<RaceHudDot> _dots = new List<RaceHudDot>();
         private readonly List<RaceHudBand> _bands = new List<RaceHudBand>();
+        private readonly List<float> _markRatios = new List<float>();
+        private readonly ReactiveProperty<bool> _vertical = new ReactiveProperty<bool>(false);
 
         private readonly ReactiveProperty<string> _clockText = new ReactiveProperty<string>(RaceClock.Format(0d));
         private readonly ReactiveProperty<int> _rank = new ReactiveProperty<int>(0);
@@ -63,6 +65,12 @@ namespace LOP.UI
 
         /// <summary>막대의 점들. 남 먼저, 나 마지막 — 그리는 순서가 곧 겹침 순서라 내 점이 위에 온다.</summary>
         public IReadOnlyList<RaceHudDot> Dots => _dots;
+
+        /// <summary>진행 막대를 세로로 그릴지(스카이다이브).</summary>
+        public ReadOnlyReactiveProperty<bool> Vertical => _vertical;
+
+        /// <summary>막대 위 눈금 자리(0~1). 눈금 없는 소스(가로)는 비어 있다.</summary>
+        public IReadOnlyList<float> MarkRatios => _markRatios;
 
         /// <summary>진행 막대 바탕의 구간 띠(막 색). 표식이 없는 맵이면 비어 있다.</summary>
         public IReadOnlyList<RaceHudBand> Bands => _bands;
@@ -154,6 +162,13 @@ namespace LOP.UI
                 _dots.Add(new RaceHudDot(mine, true, FlappyRacePalette.Mine));
             }
             _myProgress.Value = mine;
+
+            _vertical.Value = _frame.Vertical;
+            _markRatios.Clear();
+            foreach (float mark in _frame.Marks)
+            {
+                _markRatios.Add(RaceProgress.Ratio(mark, _frame.StartX, _frame.FinishX));
+            }
 
             UpdateBands();
             UpdateBanner(hasMine, myX, elapsed, finished);

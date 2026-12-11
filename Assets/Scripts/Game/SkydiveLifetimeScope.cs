@@ -1,4 +1,6 @@
 using LOP.UI;
+using Mirror;
+using MessagePipe;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -11,6 +13,8 @@ namespace LOP
     public class SkydiveLifetimeScope : GameLifetimeScope
     {
         [SerializeField] private CameraController cameraController;
+
+        protected override bool ShowHealthBars => false;
 
         protected override void ConfigureGame(IContainerBuilder builder)
         {
@@ -105,7 +109,26 @@ namespace LOP
             // 생성자 의존이라 등록은 필요하다. 값은 쓰이지 않는다.
             builder.Register<IExtrapolationAcceleration, ZeroExtrapolationAcceleration>(Lifetime.Singleton);
 
-            builder.RegisterEntryPoint<SkydiveHudCoordinator>();
+            //  관전 대상(카메라·관전 화면이 같은 답을 봐야 해서 싱글턴)과 공용 경기 화면 일체 — 카드 러시와 같은 구성. 탈락 화면은 없다.
+            builder.Register<SkydiveSpectate>(Lifetime.Singleton).As<ISpectateTargets>().AsSelf();
+            //  배경음은 끄고 효과음만 — IFlappyAudio로도 풀린다(진입점은 구현 인터페이스로 등록된다).
+            builder.RegisterEntryPoint<SkydiveRaceAudio>().AsSelf();
+            builder.Register<IRaceStartLook, PlainRaceStartLook>(Lifetime.Singleton);
+            builder.Register<RaceStartViewModel>(Lifetime.Transient);
+            builder.Register<RaceStartView>(Lifetime.Transient);
+            builder.Register<RaceFinishViewModel>(Lifetime.Transient);
+            builder.Register<RaceFinishView>(Lifetime.Transient);
+            builder.Register<RaceSpectateViewModel>(Lifetime.Transient);
+            builder.Register<RaceSpectateView>(Lifetime.Transient);
+            builder.Register<LeaveMatchConfirmViewModel>(Lifetime.Transient);
+            builder.Register<LeaveMatchConfirmView>(Lifetime.Transient);
+            builder.Register(c => new MatchLeaveRequester(c.Resolve<ISubscriber<LeaveMatchToC>>(),
+                message => NetworkClient.Send(new CustomMirrorMessage { payload = message })), Lifetime.Singleton);
+            builder.Register<IRaceHudSource, SkydiveRaceHudSource>(Lifetime.Singleton);
+            builder.Register<RaceHudViewModel>(Lifetime.Transient);
+            builder.Register<RaceHudView>(Lifetime.Transient);
+            builder.RegisterEntryPoint<SkydiveHudCoordinator>().AsSelf();
+            builder.RegisterEntryPoint<SkydiveRespawnHandler>().AsSelf();
             builder.RegisterEntryPoint<SkydiveAtmosphere>().AsSelf();
             builder.RegisterEntryPoint<SkydiveChibiView>().AsSelf();
             builder.RegisterEntryPoint<SkydiveLightningView>().AsSelf();
@@ -122,6 +145,11 @@ namespace LOP
         {
             sink.Add(windowManager.RegisterViewFactory<LOP.UI.SkydivePadView>(
                 () => container.Resolve<LOP.UI.SkydivePadView>()));
+            sink.Add(windowManager.RegisterViewFactory<RaceHudView>(() => container.Resolve<RaceHudView>()));
+            sink.Add(windowManager.RegisterViewFactory<RaceStartView>(() => container.Resolve<RaceStartView>()));
+            sink.Add(windowManager.RegisterViewFactory<RaceFinishView>(() => container.Resolve<RaceFinishView>()));
+            sink.Add(windowManager.RegisterViewFactory<RaceSpectateView>(() => container.Resolve<RaceSpectateView>()));
+            sink.Add(windowManager.RegisterViewFactory<LeaveMatchConfirmView>(() => container.Resolve<LeaveMatchConfirmView>()));
         }
 
         internal static int CurrentMapId(IRoomDataStore roomDataStore)

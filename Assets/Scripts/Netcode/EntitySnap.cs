@@ -21,6 +21,7 @@ namespace LOP
 
         /// <summary>결승선 등수(1부터). 0 = 아직 안 들어옴.</summary>
         public int finishPlacement { get; set; }
+        public int savePadId { get; set; }
         public int score { get; set; }
         public long knockbackEndTick { get; set; } // Knockback: 날림이 끝나는 절대 틱. 0 = 날리는 중 아님
         public int damagePercent { get; set; }     // Knockback: 누적 피해 %

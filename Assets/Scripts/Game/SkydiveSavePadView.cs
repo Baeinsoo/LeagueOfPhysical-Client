@@ -46,7 +46,7 @@ namespace LOP
             }
 
             var entity = string.IsNullOrEmpty(playerContext.entityId) ? null : entityRegistry.Get(playerContext.entityId);
-            int saved = entity?.Get<SkydiveSave>()?.PadId ?? SkydiveSave.None;
+            int saved = LitPadId(entity);
             if (saved == lit)
             {
                 return;
@@ -61,6 +61,17 @@ namespace LOP
                 after.renderer.sharedMaterial = savedMaterial;
             }
             lit = saved;
+        }
+
+        /// <summary>서버가 확정한 값이 오면 그것을, 첫 스냅 전엔 예측 값을 쓴다(빈 화면 방지).</summary>
+        internal static int LitPadId(GameFramework.World.Entity entity)
+        {
+            var server = entity?.Get<SkydiveServerSave>();
+            if (server != null && server.Received)
+            {
+                return server.PadId;
+            }
+            return entity?.Get<SkydiveSave>()?.PadId ?? SkydiveSave.None;
         }
 
         private void Collect()

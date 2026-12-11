@@ -138,7 +138,10 @@ namespace LOP.UI
             if (_viewModel.Vertical.CurrentValue)
             {
                 element.style.left = StyleKeyword.Null;
-                element.style.width = StyleKeyword.Null;
+                if (length.HasValue)
+                {
+                    element.style.width = StyleKeyword.Null;
+                }
                 element.style.top = Length.Percent(from * 100f);
                 if (length.HasValue)
                 {
@@ -146,9 +149,11 @@ namespace LOP.UI
                 }
                 return;
             }
+            element.style.top = StyleKeyword.Null;
             element.style.left = Length.Percent(from * 100f);
             if (length.HasValue)
             {
+                element.style.height = StyleKeyword.Null;
                 element.style.width = Length.Percent(length.Value * 100f);
             }
         }

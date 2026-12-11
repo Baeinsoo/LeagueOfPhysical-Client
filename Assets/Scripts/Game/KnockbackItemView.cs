@@ -51,6 +51,8 @@ namespace LOP
         private readonly KnockbackShapes shapes = new KnockbackShapes();
         private readonly Dictionary<int, Entry> entries = new Dictionary<int, Entry>();
         private readonly HashSet<int> seen = new HashSet<int>();
+        private readonly HashSet<int> listed = new HashSet<int>();
+        private readonly KnockbackPickedItems picked = new KnockbackPickedItems();
         private readonly List<int> scratch = new List<int>();
         private GameObject root;
         private PanelSettings panelSettings;
@@ -79,15 +81,19 @@ namespace LOP
         {
             if (fx.Kind != KnockbackFxKind.ItemPicked && fx.Kind != KnockbackFxKind.ItemToGauge) return;
             if (!entries.TryGetValue(fx.ItemId, out var entry) || entry.pullStarted >= 0f) return;
-            StartPull(entry, fx.ActorId);
+            StartPull(fx.ItemId, entry, fx.ActorId);
         }
 
-        private void StartPull(Entry entry, string actorId)
+        private void StartPull(int id, Entry entry, string actorId)
         {
             entry.pullStarted = Time.unscaledTime;
             entry.pulledBy = actorId;
             entry.pullFrom = entry.model.position;
+            picked.MarkPicked(id);
             entry.root.SetActive(true);
+            //  날아가는 것은 아이템뿐 — 발밑 고리는 그 자리에서 바로 지운다.
+            var ring = entry.root.transform.Find("GroundRing");
+            if (ring != null) ring.gameObject.SetActive(false);
             //  이름표는 바로 지운다 — 날아가는 것은 아이템뿐.
             if (entry.label != null) Object.Destroy(entry.label);
             entry.label = null;
@@ -125,10 +131,14 @@ namespace LOP
             if (camera == null) camera = Camera.main;
 
             seen.Clear();
+            listed.Clear();
             var items = state.Items;
+            for (int i = 0; i < items.Count; i++) listed.Add(items[i].Id);
+            picked.Forget(listed);
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];
+                if (!picked.ShouldDraw(item.Id) && !entries.ContainsKey(item.Id)) continue;
                 if (!KnockbackItemDisplay.IsOnFloor(renderTick, item.DropTick, item.ExpireTick))
                 {
                     continue;

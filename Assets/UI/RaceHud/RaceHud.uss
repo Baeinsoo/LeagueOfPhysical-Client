@@ -230,3 +230,93 @@
     color: rgb(27, 18, 8);
     -unity-text-align: middle-center;
 }
+
+/* 눈금 층 — 트랙 전체. 가로 소스는 눈금이 없어 비어 있다. */
+.race-progress-marks {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.race-mark {
+    position: absolute;
+}
+
+/* 세로 모드(스카이다이브) — 진행 막대를 화면 왼쪽 가장자리에 세운다(위 = 출발, 아래 = 결승 깃발).
+   자리는 코드가 top/height 퍼센트로 정한다. 위 가로 규칙은 그대로 두고 여기서만 덮는다. */
+.race-hud--vertical .race-clock-plate {
+    left: 24px;
+    top: 64px;
+}
+
+.race-hud--vertical .race-progress {
+    left: 24px;
+    top: 140px;
+    bottom: 35%;
+    width: 60px;
+    height: auto;
+    padding-left: 19px;
+    padding-right: 27px;
+    padding-top: 28px;
+    padding-bottom: 28px;
+    justify-content: flex-start;
+}
+
+.race-hud--vertical .race-progress-track {
+    flex-grow: 1;
+    width: 14px;
+    height: auto;
+}
+
+.race-hud--vertical .race-progress-fill {
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: auto;
+    width: auto;
+    min-width: 0;
+    height: 0;
+    min-height: 8px;
+}
+
+.race-hud--vertical .race-progress-goal {
+    left: -12px;
+    right: auto;
+    top: auto;
+    bottom: -3px;
+    width: 38px;
+    height: 6px;
+}
+
+.race-hud--vertical .race-dot {
+    left: -5px;
+    top: 0;
+    margin-left: 0;
+    margin-top: -12px;
+}
+
+.race-hud--vertical .race-dot--mine {
+    left: -11px;
+    margin-left: 0;
+    margin-top: -18px;
+}
+
+.race-hud--vertical .race-band {
+    left: 0;
+    right: 0;
+    bottom: auto;
+    border-left-width: 0;
+    border-top-width: 4px;
+    border-top-color: rgb(17, 14, 12);
+}
+
+/* 세이브 발판 눈금 — 막대 오른쪽으로 삐져나온 짧은 가로선. */
+.race-hud--vertical .race-mark {
+    left: 16px;
+    width: 18px;
+    height: 3px;
+    margin-top: -1px;
+    background-color: rgb(120, 200, 255);
+}

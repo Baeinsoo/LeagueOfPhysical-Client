@@ -373,5 +373,44 @@ namespace LOP.Tests
             Assert.AreEqual(string.Empty, viewModel.DeltaText, "결승하면 추월 표시도 지운다");
             Assert.AreEqual(0f, viewModel.DeltaAlpha);
         }
+
+        [Test]
+        public void Vertical_FollowsFrame()
+        {
+            source.Next = f => { Course(f, 5d, new RaceBirdSample("me", 0, 10f)); f.Vertical = true; };
+            viewModel.Refresh();
+            Assert.IsTrue(viewModel.Vertical.CurrentValue);
+
+            source.Next = f => Course(f, 5d, new RaceBirdSample("me", 0, 10f));
+            viewModel.Refresh();
+            Assert.IsFalse(viewModel.Vertical.CurrentValue);
+        }
+
+        [Test]
+        public void MarkRatios_AreRatiosOfMarks()
+        {
+            source.Next = f =>
+            {
+                Course(f, 5d, new RaceBirdSample("me", 0, 10f));
+                f.Marks.Add(25f);
+                f.Marks.Add(80f);
+            };
+
+            viewModel.Refresh();
+
+            Assert.AreEqual(2, viewModel.MarkRatios.Count);
+            Assert.AreEqual(0.25f, viewModel.MarkRatios[0], 1e-5f);
+            Assert.AreEqual(0.8f, viewModel.MarkRatios[1], 1e-5f);
+        }
+
+        [Test]
+        public void Horizontal_HasNoMarks()
+        {
+            source.Next = f => Course(f, 5d, new RaceBirdSample("me", 0, 10f));
+
+            viewModel.Refresh();
+
+            Assert.AreEqual(0, viewModel.MarkRatios.Count);
+        }
     }
 }

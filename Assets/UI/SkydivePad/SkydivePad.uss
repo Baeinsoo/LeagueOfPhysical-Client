@@ -71,7 +71,7 @@
     background-color: rgb(255, 255, 255); opacity: 0;
 }
 
-.stamina-ring { position: absolute; width: 44px; height: 44px; display: none; }
+.stamina-ring { position: absolute; width: 66px; height: 66px; display: none; }
 
 /* 낙하 속도선 — 화면 전체, 맨 뒤 */
 .speed-lines { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }

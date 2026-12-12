@@ -10,7 +10,8 @@ namespace LOP.UI
     public sealed class StaminaRingElement : VisualElement
     {
         private static readonly Color Track = new Color(0f, 0f, 0f, 0.4f);
-        private static readonly Color Normal = new Color(95f / 255f, 227f / 255f, 1f);
+        //  젤다 스태미나 휠의 초록.
+        private static readonly Color Normal = new Color(52f / 255f, 230f / 255f, 92f / 255f);
         private static readonly Color Alert = new Color(1f, 70f / 255f, 70f / 255f);
 
         private float fill = 1f;
@@ -45,19 +46,24 @@ namespace LOP.UI
             }
         }
 
+        /// <summary>뒤 고리 색. 다 떨어져 채울 호가 없을 때는 경고 깜박임을 뒤 고리가 대신 보여 준다.</summary>
+        public static Color TrackColorFor(float fill, bool warning)
+            => warning && fill <= 0f ? Alert : Track;
+
         private void Draw(MeshGenerationContext mgc)
         {
             var r = contentRect;
             if (r.width <= 0f || r.height <= 0f) { return; }
 
-            float thickness = Mathf.Max(3f, r.width * 0.16f);
+            //  젤다 휠처럼 굵게 — 가운데 구멍이 작다.
+            float thickness = Mathf.Max(3f, r.width * 0.3f);
             var center = new Vector2(r.width * 0.5f, r.height * 0.5f);
             float radius = Mathf.Min(r.width, r.height) * 0.5f - thickness * 0.5f;
             var p = mgc.painter2D;
             p.lineWidth = thickness;
             p.lineCap = LineCap.Butt;
 
-            p.strokeColor = Track;
+            p.strokeColor = TrackColorFor(fill, warning);
             p.BeginPath();
             p.Arc(center, radius, 0f, 360f);
             p.Stroke();

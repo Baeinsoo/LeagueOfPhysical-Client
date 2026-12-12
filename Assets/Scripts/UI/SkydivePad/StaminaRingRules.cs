@@ -12,12 +12,20 @@ namespace LOP.UI
 
         public static bool Warning(float ratio) => ratio < WarningBelow;
 
-        //  젤다처럼 머리 오른쪽 위 — 화면(카메라) 기준이라 몸이 어디를 보든, 다이브로 눕든 머리 옆에 붙는다.
-        public const float BesideHead = 0.9f;
-        public const float AboveCrown = 0.2f;
+        //  젤다 휠처럼 바닥나 갈 때 고리가 흐려지지 않고 초록·빨강을 번갈아 낸다. 한 번 도는 데 걸리는 초.
+        public const float BlinkPeriod = 0.5f;
+
+        /// <summary>지금 빨강으로 그릴지. 경고가 아니면 늘 초록, 경고면 주기의 앞 절반은 빨강·뒤 절반은 초록.</summary>
+        public static bool ShowAlertColor(bool warning, float clock)
+            => warning && UnityEngine.Mathf.Repeat(clock, BlinkPeriod) < BlinkPeriod * 0.5f;
+
+        //  왕눈 패러세일 화면처럼 머리 왼쪽 위(머리 크기의 1.3배 옆, 정수리보다 조금 위).
+        //  화면(카메라) 기준이라 몸이 어디를 보든, 다이브로 눕든 머리 옆에 붙는다.
+        public const float LeftOfHead = 1.3f;
+        public const float AboveCrown = 0.25f;
 
         /// <summary>고리 중심의 월드 자리. <paramref name="crown"/>은 정수리, 나머지는 카메라의 오른쪽·위 방향.</summary>
         public static UnityEngine.Vector3 Anchor(UnityEngine.Vector3 crown, UnityEngine.Vector3 cameraRight, UnityEngine.Vector3 cameraUp)
-            => crown + cameraRight * BesideHead + cameraUp * AboveCrown;
+            => crown - cameraRight * LeftOfHead + cameraUp * AboveCrown;
     }
 }

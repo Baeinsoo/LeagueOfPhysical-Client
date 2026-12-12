@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace LOP.UI
 {
     /// <summary>
-    /// Knockback 조작 화면. 누른 자리가 중심이 되는 떠 있는 스틱 하나뿐이다.
+    /// Knockback 조작 화면. 왼쪽은 누른 자리가 중심이 되는 이동 스틱, 오른쪽은 제자리(브롤스타즈 자리) 발사 스틱.
     /// 좌표 해석만 하고 ViewModel로 넘긴다(DodgePadView에서 하트·자막을 뺀 것).
     /// </summary>
     public class KnockbackPadView : UIView
@@ -86,7 +86,7 @@ namespace LOP.UI
             _fireArea.RegisterCallback<PointerUpEvent>(OnFireUp);
             _fireArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetFire());
             BuildAmmoBar();
-            // 버튼 자리가 실제로 바뀐 뒤(레이아웃 직후) 따라간다 — 매 프레임 읽으면 누르고 뗀 프레임에 한 프레임 늦는다.
+            // 버튼 배치가 정해진 뒤(레이아웃 직후) 탄 막대를 그 위에 둔다 — 화면 크기가 바뀌어도 따라간다.
             _fireButton.RegisterCallback<GeometryChangedEvent>(_ => PlaceAmmoBar());
             _ammoBar.RegisterCallback<GeometryChangedEvent>(_ => PlaceAmmoBar());
 

@@ -9,9 +9,9 @@
                 <ui:VisualElement name="joystick-handle" class="joystick-handle" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
-        <!-- 오른쪽 아래 어디를 눌러도 그 자리가 발사 스틱 중심이 된다. 톡 = 자동 조준, 끌기 = 그 방향으로 놓을 때 발사. -->
+        <!-- 오른쪽 절반의 누름을 받되, 발사 버튼 원 안에서 시작한 것만 쏜다(코드). 톡 = 자동 조준, 끌기 = 그 방향으로 놓을 때 발사. -->
         <ui:VisualElement name="fire-area" class="fire-area" />
-        <!-- 손가락이 닿기 전에는 "여기서 쏜다"는 안내 자리이고, 누르면 누른 자리로 옮겨 간다. -->
+        <!-- 발사 스틱. 브롤스타즈처럼 제자리에 있고 움직이지 않는다. -->
         <ui:VisualElement name="fire-button" class="fire-button" picking-mode="Ignore">
             <!-- 가운데 원(브롤스타즈): 손잡이 아래에 깔려 끌면 드러난다. 이 안에서 떼면 취소. 크기는 코드가 취소 경계에서 잡는다. -->
             <ui:VisualElement name="fire-center-dot" class="stick-center-dot" picking-mode="Ignore" />

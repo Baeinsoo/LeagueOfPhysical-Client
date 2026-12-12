@@ -87,5 +87,13 @@ namespace LOP.Tests
             KnockbackAimIndicatorView.LineYaws(90f, false, 15f, yaws);
             CollectionAssert.AreEqual(new[] { 90f }, yaws, "산탄이 아니면 하나");
         }
+
+        [Test]
+        public void 조준선_폭은_탄_지름이다()
+        {
+            // 브롤스타즈처럼 공격이 지나가는 폭만큼 그린다 — 탄 반지름 0.28이면 0.56.
+            Assert.AreEqual(0.56f, KnockbackAimIndicatorView.LineWidthFor(0.28f), 1e-5f);
+            Assert.AreEqual(1f, KnockbackAimIndicatorView.LineWidthFor(0.5f), 1e-5f);
+        }
 }
 }

@@ -12,7 +12,6 @@ namespace LOP
     public class KnockbackAimIndicatorView : IStartable, System.IDisposable
     {
         private const float Height = 0.03f;
-        private const float LineWidth = 0.4f;
         private const float RingOuter = 0.9f;
         private const float RingInner = 0.7f;
         private const int RingSegments = 32;
@@ -46,6 +45,9 @@ namespace LOP
             this.config = config;
             this.playerContext = playerContext;
         }
+
+        /// <summary>조준선 폭 = 탄 지름(브롤스타즈처럼 공격이 지나가는 폭만큼 그린다).</summary>
+        public static float LineWidthFor(float shotRadius) => shotRadius * 2f;
 
         /// <summary>이 표시 종류에 칠할 색. 그리지 않는 종류는 null.</summary>
         public static Color? ColorOf(KnockbackPadViewModel.AimKind kind, bool hasBomb = false)
@@ -131,7 +133,7 @@ namespace LOP
         // +z 방향으로 길이 1짜리 납작한 띠. 몸 발밑에 놓고 yaw를 돌리고 z 크기를 내 사거리로 늘린다(사거리 아이템 반영).
         private Mesh BuildLineMesh()
         {
-            float half = LineWidth * 0.5f;
+            float half = LineWidthFor(config.ShotRadius) * 0.5f;
             var mesh = new Mesh { name = "AimLine" };
             mesh.vertices = new[]
             {

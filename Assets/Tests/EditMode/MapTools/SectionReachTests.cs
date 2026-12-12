@@ -124,5 +124,36 @@ namespace LOP.MapTools.Tests
             Assert.AreEqual(10, ticks.Count, "0.9 m ÷ 0.09 = 10틱");
             Assert.Greater(calls, ticks.Count, "상태가 여럿이면 한 틱에 여러 번 굴린다 — 틱은 한 번만 센다");
         }
+        //  새의 기울기(spec 2026-12-10 §1.1)는 세로 속도를 따라가고, 세로 속도는 날갯짓 뒤 틱 수 k만으로 정해진다 —
+        //  그래서 기울기도 k로 정하는 표로 충분하다(날갯짓 간격 ≥ 12틱이면 앞 기울기는 1% 남짓만 남는다).
+        [Test]
+        public void 기울기_표는_날갯짓에_부리를_들고_떨어지며_숙인다()
+        {
+            float[] tilt = SectionReach.TiltByFlapAge(Flap, G, VMax, Dt, 12);
+
+            Assert.Greater(tilt[0], 0f, "날갯짓한 틱에 부리를 들기 시작한다");
+            Assert.Less(tilt[0], 25f, "한 틱에 다 들지 않는다 — 시뮬처럼 따라간다");
+            Assert.Greater(tilt[3], tilt[0], "몇 틱 더 든다");
+            Assert.Less(tilt[tilt.Length - 1], -20f, "오래 떨어지면 거의 최대로 숙인다");
+        }
+
+        [Test]
+        public void 한_틱은_그_상태의_기울기로_잰다()
+        {
+            float[] table = SectionReach.TiltByFlapAge(Flap, G, VMax, Dt, 12);
+            var seen = new System.Collections.Generic.List<(float vy, float tilt)>();
+            System.Func<float, float, float, float, (bool, float)> step = (x, y, vy, tilt) =>
+            {
+                seen.Add((vy, tilt));
+                return (true, y + vy * Dt);
+            };
+            SectionReach.Run(0f, 0.9f, new[] { 2f }, Fwd, Flap, G, VMax, Dt, 12, step);
+
+            Assert.IsTrue(seen.Exists(s => s.vy == Flap && System.Math.Abs(s.tilt - table[0]) < 1e-5f), "날갯짓한 상태가 k=0 기울기로 안 쟀다");
+            float Vy(int k) => k == 0 ? Flap : System.Math.Max(-VMax, Flap - G * Dt * k);
+            Assert.IsTrue(seen.TrueForAll(s => Enumerable.Range(0, table.Length)
+                    .Any(k => System.Math.Abs(Vy(k) - s.vy) < 1e-5f && System.Math.Abs(table[k] - s.tilt) < 1e-5f)),
+                "어떤 상태가 자기 k의 기울기가 아닌 값으로 쟀다");
+        }
     }
 }

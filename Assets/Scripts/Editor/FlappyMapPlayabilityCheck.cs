@@ -262,7 +262,12 @@ namespace LOP.EditorTools
             bool sceneWasDirty = activeScene.isDirty;
 
             //  게임과 같은 두 원(몸통 + 기수 머리) 판정 — 이 질의를 쓰는 쓸기·이동이 전부 머리까지 본다.
-            var query = new LOP.FlappyTwoCircleQuery().Reset(new GameFramework.Physics.UnityCollisionQuery(), shape.Head);
+            var unityQuery = new GameFramework.Physics.UnityCollisionQuery();
+            var query = new LOP.FlappyTwoCircleQuery().Reset(unityQuery, shape.Head);
+            //  머리는 새의 기울기만큼 돈다(spec 2026-12-10 §1.1) — 모든 비행이 이 질의 하나를 물려받으므로, 틱마다 AimHead로
+            //  그 상태의 기울기에 머리를 세운다.
+            headQuery = query;
+            headInner = unityQuery;
             //  전수 탐색이 쓰는 캐시 — <b>틱을 안 가린다</b>(tickWindow: 0). 탐색은 격자 위의
             //  도달 가능성을 세는 것이라 "언제 그 자리에 닿느냐"를 들고 있지 않아, 물어볼 틱
             //  자체가 없다. 그래서 도는 장애물은 저장된 각도의 정적 벽으로 보인다 — 그 한계는
@@ -275,7 +280,15 @@ namespace LOP.EditorTools
             //  캐시는 안 붙인다 — 질의가 (x, y, 세로속도) 연속값이라 같은 질문이 두 번 오지
             //  않는다(탐색은 상태마다 딱 한 번 묻는다). 캐시를 붙이려면 다시 눈금에 붙여야
             //  하고, 그러면 이 과제가 없앤 관대함이 그대로 돌아온다.
-            var searchSweep = SearchTickSweep(shape, mapMask, query);
+            //  전수 탐색의 상태는 (x, y, 세로 속도)뿐이라 기울기를 세로 속도의 목표 각도로 둔다 — 시뮬은 몇 틱에 걸쳐 따라가므로
+            //  날갯짓 직후 몇 틱은 탐색이 머리를 더 돌려 본다(근사, 내 결정). 봇·재생은 게임처럼 따라간다(BirdState.Tilt).
+            var rawSearchSweep = SearchTickSweep(shape, mapMask, query);
+            FlappyShape tiltShape = shape;
+            LOP.MapTools.TickSweepProbe searchSweep = (x, y, vy) =>
+            {
+                AimHead(tiltShape, LOP.FlappyTilt.Target(vy, tiltShape.FlapImpulse, tiltShape.MaxFallSpeed));
+                return rawSearchSweep(x, y, vy);
+            };
             //  ①의 탐색은 <b>갈림길을 전부 막고</b> 돈다 — 그래야 탐색으로 얻은 ✅가 "안전한 길이 있다"는 뜻이 된다.
             //  (봇은 지름길을 모르고 날아서 봇 ✅는 이 약속 밖이다 — 그래서 🔀 절이 따로 증명한다.)
             var branches = ReadBranches();
@@ -3063,6 +3076,8 @@ namespace LOP.EditorTools
             public float VerticalSpeed;
             public float Stun;
             public float Invuln;
+            /// <summary>새의 기울기(도) — 게임처럼 세로 속도를 따라가고, 머리 판정 원이 그만큼 돈다.</summary>
+            public float Tilt;
             /// <summary>진단 전용 — 멈춰 세운 접촉 <b>직전</b>의 세로 속도. 이동 뒤 값
             /// (<see cref="VerticalSpeed"/>)은 벽에 지워져 부호가 사라진다.</summary>
             public float HitVerticalSpeed;
@@ -3102,7 +3117,7 @@ namespace LOP.EditorTools
             //  꺼진 문지기는 질의에 안 잡히므로 따로 가리지 않는다.
             if (moversLive && state.Stun <= 0f && state.Invuln <= 0f
                 //  누운 길이 0 — 누운 몸이면 Run 첫머리(CheckBailout.UnsupportedBody)에서 이미 멈췄다.
-                && LOP.FlappyMoverOverlap.StruckBy(state.Position, shape.Radius, shape.Height, mapMask, 0f, shape.Head))
+                && LOP.FlappyMoverOverlap.StruckBy(state.Position, shape.Radius, shape.Height, mapMask, 0f, Tilted(shape, state.Tilt)))
             {
                 state.Stun = shape.StunTime;
                 state.HitVerticalSpeed = state.VerticalSpeed;
@@ -3126,6 +3141,11 @@ namespace LOP.EditorTools
                     shape.AirflowUpAccel, shape.AirflowRiseCap, shape.ShaftGravityMult);
                 velocity = new Vector3(shape.ForwardSpeed, vy, 0f);
             }
+
+            //  기울기 — FlappyWorld.Mutation처럼 속도가 정해진 뒤, 이동 앞이다. 기절이면 속도 0이라 펴진다.
+            state.Tilt = LOP.FlappyTilt.Step(state.Tilt,
+                LOP.FlappyTilt.Target(velocity.y, shape.FlapImpulse, shape.MaxFallSpeed), TickSeconds);
+            AimHead(shape, state.Tilt);
 
             query.Reset();
             var result = KinematicMover.Move(new KinematicMoveInput(
@@ -3231,6 +3251,21 @@ namespace LOP.EditorTools
         }
 
         /// <summary>sweep 도중 한 번이라도 닿았는지만 기록한다(FlappyWorld의 HitTrackingQuery와 같은 역할).</summary>
+        private static LOP.FlappyTwoCircleQuery headQuery;
+        private static GameFramework.Physics.ICollisionQuery headInner;
+
+        private static LOP.FlappyHead Tilted(in FlappyShape shape, float tilt)
+            => shape.Head.Exists ? shape.Head.Tilted(tilt) : shape.Head;
+
+        //  모든 비행이 함께 쓰는 두 원 질의의 머리를 이 기울기로 세운다.
+        private static void AimHead(in FlappyShape shape, float tilt)
+        {
+            if (headQuery != null && shape.Head.Exists)
+            {
+                headQuery.Reset(headInner, shape.Head.Tilted(tilt));
+            }
+        }
+
         private sealed class HitWatcher : GameFramework.Physics.ICollisionQuery
         {
             private readonly GameFramework.Physics.ICollisionQuery _inner;

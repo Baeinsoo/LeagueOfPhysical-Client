@@ -96,17 +96,21 @@ namespace LOP.EditorTools
                 //  게임과 같은 두 원(몸통 + 기수 머리) 판정.
                 //  표 행(MasterData)을 그대로 읽는 도구라 FlappyBodyShape.HeadFor와 같은 규칙을 여기서 편다: 반지름 0이면 머리 없음.
                 LOP.FlappyHead head = cfg.HeadRadius > 0f ? new LOP.FlappyHead(cfg.HeadRadius, cfg.HeadUp, cfg.HeadBack) : LOP.FlappyHead.None;
-                var query = new LOP.FlappyTwoCircleQuery().Reset(new GameFramework.Physics.UnityCollisionQuery(), head);
+                var inner = new GameFramework.Physics.UnityCollisionQuery();
+                var query = new LOP.FlappyTwoCircleQuery();
                 int mask = LayerMask.GetMask("Default", FlappyHologram.LayerName);
                 //  게임과 같은 몸: 지름보다 길면 누운 캡슐(FlappyBodyShape.IsLying), 아니면 공(세운 캡슐 높이 = 지름).
                 float lying = cfg.BodyLength > cfg.BodyRadius * 2f ? cfg.BodyLength : 0f;
                 float dx = cfg.ForwardSpeed * TickSeconds;
 
-                (bool, float) Step(float x, float y, float vy)
+                //  머리는 새의 기울기만큼 돈다(spec 2026-12-10 §1.1) — 탐색이 상태마다 그 기울기를 준다.
+                (bool, float) Step(float x, float y, float vy, float tilt)
                 {
                     var foot = new Vector3(x, y, 0f);
+                    LOP.FlappyHead tilted = head.Exists ? head.Tilted(tilt) : head;
+                    query.Reset(inner, tilted);
                     //  게임 순서(FlappyWorld.Mutation): 이 틱 자세(beginTick이 세웠다) → 장애물이 쳤나 → 이동.
-                    if (movers.Count > 0 && LOP.FlappyMoverOverlap.StruckBy(foot, cfg.BodyRadius, cfg.BodyHeight, mask, lying, head))
+                    if (movers.Count > 0 && LOP.FlappyMoverOverlap.StruckBy(foot, cfg.BodyRadius, cfg.BodyHeight, mask, lying, tilted))
                     {
                         return (false, y);
                     }

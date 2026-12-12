@@ -23,6 +23,7 @@ namespace LOP.Tests
         private GameObject visual;
         private FakeAssets assets;
         private FlappyWingMountView view;
+        private FakeWorld world;
 
         private sealed class FakeAssets : IWingMountAssets
         {
@@ -96,7 +97,8 @@ namespace LOP.Tests
             var config = new FlappyConfig(forwardSpeed: 4.5f, flapImpulse: 10.125f, gravity: 33.75f, maxFallSpeed: 11.25f,
                                           bodyRadius: 0.45f, bodyHeight: 0.9f, restitution: 0.35f, stunTime: 1.2f, invulnTime: 0.6f,
                                           dashMult: 2.2f, dashDuration: 0.48f, dashChargeBase: 0f, dashChargeDive: 1.3f);
-            view = new FlappyWingMountView(actors, registry, new FakeWorld(), new FixedRenderClock(new FakePlayerContext { entityId = "1" }),
+            world = new FakeWorld();
+            view = new FlappyWingMountView(actors, registry, world, new FixedRenderClock(new FakePlayerContext { entityId = "1" }),
                                            catalog, palette, config, assets);
         }
 
@@ -177,6 +179,127 @@ namespace LOP.Tests
             Assert.AreEqual(StunColor.r, hat.GetComponent<Renderer>().sharedMaterial.color.r, 1e-3f);
         }
 
+        private Animator RiderAnimator => ChibiRig.AnimatorOf(visual);
+
+        private void Ride()
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            assets.State[Blue] = MountLoad.Ready;
+            view.LateTick();
+            view.LateTick();
+        }
+
+        [Test]
+        public void 기수는_무릎을_굽혀_새_등에_앉는다()
+        {
+            Ride();
+            var a = RiderAnimator;
+            var thigh = a.GetBoneTransform(HumanBodyBones.LeftUpperLeg).position;
+            var knee = a.GetBoneTransform(HumanBodyBones.LeftLowerLeg).position;
+            var foot = a.GetBoneTransform(HumanBodyBones.LeftFoot).position;
+            Assert.Less(Vector3.Angle(thigh - knee, foot - knee), 140f, "서 있으면 무릎이 거의 펴진다(180°) — 앉으면 접힌다");
+        }
+
+        [Test]
+        public void 기수_엉덩이는_새의_안장_자리에_온다()
+        {
+            var saddle = new GameObject("Saddle").transform;
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            saddle.SetParent(birdPrefab.transform, false);
+            saddle.localPosition = new Vector3(-0.10f, 0.25f, 0f);
+            assets.State[Blue] = MountLoad.Ready;
+            view.LateTick();
+            view.LateTick();
+
+            // 새 원점 = 판정 공 중심(발밑 + 0.45), 새의 앞(+x) = 진행 방향. 새는 0.9배라 안장 자리도 0.9배,
+            // 엉덩이는 안장보다 SeatLift만큼 위 — 몸통이 새 등 위로 드러나 "탄" 것으로 보이게.
+            var seatLocal = (new Vector3(-0.10f, 0.25f, 0f) + new Vector3(0f, FlappyWingMountView.SeatLift, 0f)) * FlappyWingMountView.BirdScale;
+            var expected = visual.transform.position + new Vector3(0f, 0.45f, 0f) + seatLocal;
+            Assert.AreEqual(0.9f, Mount.localScale.x, 1e-4f, "새는 0.9배");
+            var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
+            Assert.Less(Vector3.Distance(hips, expected), 0.03f, "엉덩이 " + hips.ToString("F3") + " / 안장 " + expected.ToString("F3"));
+        }
+
+        //  출발 뒤엔 앞(+x, 진행 방향)으로 숙여 앉는다. 몸통 기준을 기울기가 섞인 값으로 잡았을 땐 뒤로 젖혀 홈 위로 떠 있었다(판에서 겪음).
+        [Test]
+        public void 출발하면_기수가_앞으로_숙여_앉는다()
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            world.GameplayStartTick = 0;
+            assets.State[Blue] = MountLoad.Ready;
+            for (int i = 0; i < 60; i++) view.LateTick(1f / 30f);   // 숙임은 시간에 걸쳐 다가간다 — 2초
+
+            var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
+            var head = RiderAnimator.GetBoneTransform(HumanBodyBones.Head).position;
+            Assert.Greater(head.y - hips.y, 0.1f, "머리가 엉덩이 위 " + head.ToString("F3") + " / " + hips.ToString("F3"));
+            Assert.Greater(head.x - hips.x, 0.05f, "머리가 엉덩이보다 앞(+x)");
+        }
+
+        //  기수 다리는 앞으로 걸쳐 새를 낀다 — 이 치비 뼈대는 허벅지 근육값이 음수일 때 앞이다(양수로 넣어 무릎 꿇은 자세가 됐었다).
+        [Test]
+        public void 기수_무릎은_엉덩이보다_앞에_있다()
+        {
+            Ride();
+            var a = RiderAnimator;
+            var hips = a.GetBoneTransform(HumanBodyBones.Hips).position;
+            var knee = a.GetBoneTransform(HumanBodyBones.LeftLowerLeg).position;
+            Assert.Greater(knee.x - hips.x, 0.03f, "무릎 " + knee.ToString("F3") + " / 엉덩이 " + hips.ToString("F3"));
+        }
+
+        //  손에서 새 목까지 고삐 두 가닥 — 옆에서 볼 때 "새를 타고 있다"로 읽히는 신호.
+        [Test]
+        public void 고삐가_양손에서_새_목으로_이어진다()
+        {
+            Ride();
+            var a = RiderAnimator;
+            var reins = new List<Transform>();
+            foreach (var t in Mount.GetComponentsInChildren<Transform>()) if (t.name == "Rein") reins.Add(t);
+            Assert.AreEqual(2, reins.Count, "고삐 두 가닥");
+            foreach (var (bone, rein) in new[] { (HumanBodyBones.LeftHand, reins[0]), (HumanBodyBones.RightHand, reins[1]) })
+            {
+                var hand = a.GetBoneTransform(bone).position;
+                var end = rein.position - rein.up * rein.lossyScale.y;   // 원기둥 아래 끝 = 손 쪽
+                Assert.Less(Vector3.Distance(end, hand), 0.03f, bone + " 손 " + hand.ToString("F3") + " / 고삐 끝 " + end.ToString("F3"));
+            }
+        }
+
+        //  출발 전(카운트다운)에도 같은 숙인 자세 — 허리를 펴면 머리가 불쑥 솟아 둥근 모양이 깨진다(사용자 12-10).
+        //  새가 붙자마자 숙인 채로 나타난다(서 있다가 숙이는 장면 없이).
+        [Test]
+        public void 출발_전에도_새가_붙자마자_숙여_앉아_있다()
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });   // GameplayStartTick = 아직 안 옴
+            assets.State[Blue] = MountLoad.Ready;
+            view.LateTick(1f / 30f);
+
+            var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
+            var head = RiderAnimator.GetBoneTransform(HumanBodyBones.Head).position;
+            Assert.Greater(head.x - hips.x, 0.05f, "머리가 엉덩이보다 앞(+x) " + head.ToString("F3") + " / " + hips.ToString("F3"));
+        }
+
+        //  애니메이터가 뼈를 안 움직이는 프레임(화면 밖 컬링, 에디터 시험)에도 앉은 자세를 되읽어 쌓지 않는다 —
+        //  쌓이면 몸통 위치가 프레임마다 밀려 수백만 m까지 달아났다(판에서 겪음).
+        [Test]
+        public void 숙인_채로_오래_타도_엉덩이가_안장에서_달아나지_않는다()
+        {
+            var saddle = new GameObject("Saddle").transform;
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            world.GameplayStartTick = 0;   // 출발 뒤 — 앞으로 숙인 자세
+            saddle.SetParent(birdPrefab.transform, false);
+            saddle.localPosition = new Vector3(-0.10f, 0.25f, 0f);
+            assets.State[Blue] = MountLoad.Ready;
+            for (int i = 0; i < 200; i++)
+            {
+                visual.transform.position = new Vector3(0f, Mathf.Sin(i * 0.4f) * 0.5f, 0f);   // 오르내림 — 새 기울기가 매 프레임 바뀐다
+                view.LateTick();
+            }
+
+            // 기울기만큼 안장 자리도 돌지만 공 중심에서 0.3 m 안이다 — 달아나면 수 m를 넘는다.
+            var ballCenter = visual.transform.position + new Vector3(0f, 0.45f, 0f);
+            var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
+            Assert.Less(Vector3.Distance(hips, ballCenter), 0.35f, "엉덩이 " + hips.ToString("F3"));
+        }
+
         //  뿌리 방향과 상관없이 새는 진행 방향(+x)을 본다 — 뿌리 각도에 따라 갑자기 튀지 않는다.
         [TestCase(0f)]
         [TestCase(0.5f)]
@@ -190,7 +313,8 @@ namespace LOP.Tests
             view.LateTick();
             view.LateTick();
             Assert.Less(Vector3.Angle(Mount.right, Vector3.right), 1f, "새의 앞(+x)이 진행 방향");
-            Assert.Less(Vector3.Angle(Model.forward, Vector3.right), 1f, "기수(치비 +z)도 진행 방향");
+            // 기수는 늘 앞으로 숙여 있으니 수평으로 눕혀 방향만 본다.
+            Assert.Less(Vector3.Angle(Vector3.ProjectOnPlane(Model.forward, Vector3.up), Vector3.right), 1f, "기수(치비 +z)도 진행 방향");
         }
     }
 }

@@ -62,5 +62,13 @@ namespace LOP.MapTools.Tests
             Assert.Throws<ArgumentNullException>(
                 () => CheckBailout.Report(false, Title, Message, (t, b) => dialogs.Add(b), null));
         }
+
+        [Test]
+        public void 누운_몸이면_맵_통과_검사가_못_잰다고_알린다()
+        {
+            Assert.IsNull(CheckBailout.UnsupportedBody(0.45f, 0.9f), "공 몸(길이 = 지름)은 잰다");
+            Assert.IsNull(CheckBailout.UnsupportedBody(0.45f, 0f), "길이 0도 선 캡슐이다");
+            StringAssert.Contains("누운", CheckBailout.UnsupportedBody(0.45f, 1.2f));
+        }
     }
 }

@@ -266,7 +266,6 @@ namespace LOP
 
         private void TrackBirds(float deltaTime)
         {
-            float reach = config.BodyRadius + rules.MoteReach;
             sinceLastHit += deltaTime;
             sinceBlip += deltaTime;
             foreach (var entity in entityRegistry.All)
@@ -303,6 +302,8 @@ namespace LOP
                 {
                     hits.Clear();
                     //  움직이는 무더기는 지금 그려진 자리(케이지 오프셋)로 — 그림과 같은 자리에서 먹는 게 보이게.
+                    //  기수 머리로 닿은 알갱이도 먹는다 — 시뮬(FlappyWorld.CollectMotes)과 같은 식.
+                    var reach = FlappyMoteReach.For(config.BodyRadius, FlappyBodyShape.HeadOf(entity), rules.MoteReach);
                     int n = field.CountCrossedVisual(track.MaxX, track.LastY, p.x, p.y, reach, hits);
                     for (int i = 0; i < n; i++)
                     {

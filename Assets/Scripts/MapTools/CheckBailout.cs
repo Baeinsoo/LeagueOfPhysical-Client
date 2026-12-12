@@ -43,5 +43,14 @@ namespace LOP.MapTools
             }
             logError(message);
         }
+
+        /// <summary>
+        /// 맵 통과 검사가 못 재는 몸이면 그 이유, 재면 null. 이 검사는 쓸기·겹침·장애물 맞음을 전부 <b>선 캡슐</b>로 잰다 —
+        /// 몸 길이가 지름보다 길어 게임이 누운 캡슐을 쓰면(<c>FlappyBodyShape.IsLying</c>) 다른 몸을 재게 된다.
+        /// </summary>
+        public static string UnsupportedBody(float bodyRadius, float bodyLength) =>
+            bodyLength > bodyRadius * 2f
+                ? $"몸 길이 {bodyLength}가 지름 {bodyRadius * 2f}보다 길어 게임은 누운 캡슐을 쓰는데, 이 검사는 선 캡슐로만 잰다 — 검사를 누운 몸에 맞춘 뒤 돌려라."
+                : null;
     }
 }

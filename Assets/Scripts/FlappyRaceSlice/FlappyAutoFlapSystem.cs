@@ -116,8 +116,7 @@ namespace LOP
                 for (int i = 0; i < blocked.Length; i++)
                 {
                     Vector3 probe = new Vector3(aheadX, bottomY + i * ScanStep, position.z);
-                    blocked[i] = Physics.CheckSphere(probe, config.BodyRadius, mapLayerMask,
-                                                     QueryTriggerInteraction.Ignore);
+                    blocked[i] = Blocked(probe);
                 }
 
                 if (FlappyGapAiming.TryFindGap(blocked, bottomY, ScanStep, position.y, config.BodyRadius,
@@ -194,13 +193,26 @@ namespace LOP
             for (float ahead = DashProbeStep; ahead <= reach; ahead += DashProbeStep)
             {
                 var probe = new Vector3(position.x + ahead, position.y, position.z);
-                if (Physics.CheckSphere(probe, config.BodyRadius, mapLayerMask, QueryTriggerInteraction.Ignore))
+                if (Blocked(probe))
                 {
                     return;   // 대시 경로가 막혔다 — 지르면 2배 속도로 박는다
                 }
             }
 
             playerInputManager.SetDash(true);
+        }
+
+        //  몸통 구가 이 자리에서 맵에 막히나 — 기수 머리가 있으면 머리 구도 본다. 그래서 고르는 틈이
+        //  머리까지 들어가는 높이가 된다(틈 고르기 식은 그대로).
+        private bool Blocked(Vector3 probe)
+        {
+            if (Physics.CheckSphere(probe, config.BodyRadius, mapLayerMask, QueryTriggerInteraction.Ignore))
+            {
+                return true;
+            }
+            FlappyHead head = FlappyBodyShape.HeadFor(config);
+            return head.Exists
+                && Physics.CheckSphere(head.CenterFrom(probe), head.Radius, mapLayerMask, QueryTriggerInteraction.Ignore);
         }
     }
 }

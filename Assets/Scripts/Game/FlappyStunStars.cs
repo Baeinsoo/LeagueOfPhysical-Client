@@ -19,8 +19,8 @@ namespace LOP
         internal const float PhaseStep = 2.1f;
         internal const float OrbitX = 1.3f;
         internal const float OrbitY = 0.35f;
-        //  새에 탄 기수의 머리 꼭대기(공 꼭대기 + 약 0.3 m) 둘레를 돈다 — 얼굴을 가로지르지 않게.
-        internal const float Lift = 1.8f;
+        //  새에 탄 기수의 머리 꼭대기(공 꼭대기 + 약 0.8 m) 둘레를 돈다 — 얼굴을 가로지르지 않게.
+        internal const float Lift = 2.78f;
         internal const float StarSize = 0.27f;
         //  몸보다 카메라 쪽 — 날개에 안 가린다.
         private const float FrontZ = -0.15f;

@@ -93,7 +93,10 @@ namespace LOP.EditorTools
             var sb = new StringBuilder();
             try
             {
-                var query = new GameFramework.Physics.UnityCollisionQuery();
+                //  게임과 같은 두 원(몸통 + 기수 머리) 판정.
+                //  표 행(MasterData)을 그대로 읽는 도구라 FlappyBodyShape.HeadFor와 같은 규칙을 여기서 편다: 반지름 0이면 머리 없음.
+                LOP.FlappyHead head = cfg.HeadRadius > 0f ? new LOP.FlappyHead(cfg.HeadRadius, cfg.HeadUp, cfg.HeadBack) : LOP.FlappyHead.None;
+                var query = new LOP.FlappyTwoCircleQuery().Reset(new GameFramework.Physics.UnityCollisionQuery(), head);
                 int mask = LayerMask.GetMask("Default", FlappyHologram.LayerName);
                 //  게임과 같은 몸: 지름보다 길면 누운 캡슐(FlappyBodyShape.IsLying), 아니면 공(세운 캡슐 높이 = 지름).
                 float lying = cfg.BodyLength > cfg.BodyRadius * 2f ? cfg.BodyLength : 0f;
@@ -103,7 +106,7 @@ namespace LOP.EditorTools
                 {
                     var foot = new Vector3(x, y, 0f);
                     //  게임 순서(FlappyWorld.Mutation): 이 틱 자세(beginTick이 세웠다) → 장애물이 쳤나 → 이동.
-                    if (movers.Count > 0 && LOP.FlappyMoverOverlap.StruckBy(foot, cfg.BodyRadius, cfg.BodyHeight, mask, lying))
+                    if (movers.Count > 0 && LOP.FlappyMoverOverlap.StruckBy(foot, cfg.BodyRadius, cfg.BodyHeight, mask, lying, head))
                     {
                         return (false, y);
                     }
@@ -114,7 +117,9 @@ namespace LOP.EditorTools
                     return (clean, r.position.y);
                 }
 
-                sb.AppendLine($"[광산 구간 검사] 몸 {(lying > 0f ? $"누운 캡슐 {lying}" : $"공 지름 {cfg.BodyRadius * 2f}")} · 코스 {course.Length:F1} m"
+                sb.AppendLine($"[광산 구간 검사] 몸 {(lying > 0f ? $"누운 캡슐 {lying}" : $"공 지름 {cfg.BodyRadius * 2f}")}"
+                              + (head.Exists ? $" + 머리 원 r{head.Radius:F2}(위 {head.Up:F2}·뒤 {head.Back:F2}, 키 {cfg.BodyHeight * 0.5f + head.Up + head.Radius:F2})" : "")
+                              + $" · 코스 {course.Length:F1} m"
                               + $" · 움직이는 장애물 승강기 {movers.Lifts}·광차 {movers.Pendulums}·낙석 {movers.Rockfalls}");
                 failures = 0;
                 var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -153,7 +158,7 @@ namespace LOP.EditorTools
                             long firstBlockStart = 0;
                             foreach (long t0 in ticks)
                             {
-                                SectionReachResult r = SectionReach.Run(x0, x1, StartHeights(course, x0, cfg.BodyRadius),
+                                SectionReachResult r = SectionReach.Run(x0, x1, StartHeights(course, x0, TopHeight(cfg)),
                                     cfg.ForwardSpeed, cfg.FlapImpulse, cfg.Gravity, cfg.MaxFallSpeed, TickSeconds, limit, Step, keep,
                                     beginTick: pose, startTick: t0);
                                 if (r.Passed) { continue; }
@@ -192,14 +197,11 @@ namespace LOP.EditorTools
             return text;
         }
 
-        //  통로 안 발밑 높이를 5 cm마다 — 몸이 바닥·천장에서 떨어진 곳만.
-        private static IEnumerable<float> StartHeights(MineCourse c, float x, float radius)
-        {
-            float lo = c.CenterAt(x) - c.HalfAt(x), hi = c.CenterAt(x) + c.HalfAt(x);
-            for (float center = lo + radius + 0.01f; center < hi - radius - 0.01f; center += 0.05f)
-            {
-                yield return center - radius;
-            }
-        }
+        //  LOP.FlappyBodyShape.TopHeight와 같은 식 — 여기 cfg는 마스터데이터 행이라 그 함수를 바로 못 쓴다.
+        private static float TopHeight(LOP.MasterData.FlappyConfig cfg) =>
+            cfg.HeadRadius > 0f ? cfg.BodyHeight * 0.5f + cfg.HeadUp + cfg.HeadRadius : cfg.BodyHeight;
+
+        private static IEnumerable<float> StartHeights(MineCourse c, float x, float topHeight) =>
+            SectionReach.StartFeetHeights(c.CenterAt(x) - c.HalfAt(x), c.CenterAt(x) + c.HalfAt(x), topHeight);
     }
 }

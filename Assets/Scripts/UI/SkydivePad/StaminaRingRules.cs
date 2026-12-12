@@ -21,16 +21,6 @@ namespace LOP.UI
         public static bool ShowAlertColor(bool exhausted, bool warning, float clock)
             => exhausted || (warning && UnityEngine.Mathf.Repeat(clock, BlinkPeriod) < BlinkPeriod * 0.5f);
 
-        //  땅에서 차는 건 한 번에 조금씩이다. 이만큼 한꺼번에 오르면 되살아나기·결승처럼 한 번에 다 채운 것이다.
-        public const float InstantRefill = 0.5f;
-
-        /// <summary>
-        /// 왕눈처럼 한 번 바닥나면 다 찰 때까지 탈진이다 — 그동안 고리는 빨강으로 찬다.
-        /// 한 번에 다 채워진 경우(되살아나기 등)는 그 순간 풀린다 — 곧바로 다시 써서 100%를 못 볼 수 있다.
-        /// </summary>
-        public static bool Exhausted(bool wasExhausted, float previousRatio, float ratio)
-            => ratio <= 0f || (wasExhausted && ratio < 1f && ratio - previousRatio < InstantRefill);
-
         //  왕눈 패러세일 화면처럼 머리 왼쪽 위(머리 크기의 1.3배 옆, 정수리보다 조금 위).
         //  화면(카메라) 기준이라 몸이 어디를 보든, 다이브로 눕든 머리 옆에 붙는다.
         public const float LeftOfHead = 1.3f;

@@ -195,7 +195,6 @@ namespace LOP.UI
             }
 
             var stamina = entity.Get<Stamina>();
-            float previousRatio = staminaRatio.Value;
             if (stamina != null && config.StaminaMax > 0f)
             {
                 staminaRatio.Value = stamina.Current / config.StaminaMax;
@@ -204,7 +203,7 @@ namespace LOP.UI
             bool gliding = entity.Get<LOP.Posture>()?.Gliding ?? false;
             RingVisible = StaminaRingRules.Visible(staminaRatio.Value, gliding, sinceFull);
             RingWarning = StaminaRingRules.Warning(staminaRatio.Value);
-            RingExhausted = StaminaRingRules.Exhausted(RingExhausted, previousRatio, staminaRatio.Value);
+            RingExhausted = stamina != null && stamina.Exhausted;
 
             var velocity = entity.Get<GameFramework.World.Velocity>();
             SpeedLines = velocity == null ? 0f : LOP.SkydiveLookRules.SpeedLines(-velocity.Linear.Y);

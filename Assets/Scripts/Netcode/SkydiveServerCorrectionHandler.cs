@@ -44,7 +44,10 @@ namespace LOP
             return predicted.Gliding == snap.gliding
                 && System.Math.Abs(predicted.Axis - snap.postureAxis) < AxisTolerance
                 && predictedStun == snap.stormStunEndTick
-                && predictedLift == snap.stormLiftEndTick;
+                && predictedLift == snap.stormLiftEndTick
+                //  탈진은 켜짐/꺼짐이라 바뀌는 순간에만 다르다(스태미나 값처럼 매 틱 흔들리지 않는다).
+                //  재접속처럼 로컬이 모르는 탈진을 이 비교 하나로 받아 온다 — 위치가 맞으면 보정이 안 걸리기 때문.
+                && predicted.Exhausted == snap.staminaExhausted;
         }
 
         public void ApplyAuthoritative(GameFramework.World.Entity entity, EntitySnap snap, float deltaTime)
@@ -68,6 +71,7 @@ namespace LOP
                 //  EmergencyUsed는 안 싣는다 — 남에게는 TryStartGlide가 안 불려 그 값이 예측에
                 //  영향을 줄 길이 없다(true를 안 보내도 잘못 접힐 일이 없다는 뜻).
                 stamina.EmergencyRemaining = snap.emergencyRemaining;
+                stamina.Exhausted = snap.staminaExhausted;
             }
 
             var storm = entity.Get<StormState>();

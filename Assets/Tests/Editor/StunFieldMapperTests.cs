@@ -30,6 +30,17 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 스태미나_탈진이_와이어와_AutoMapper를_건넌다()
+        {
+            var sent = new global::EntitySnap { StaminaExhausted = true };
+            var proto = global::EntitySnap.Parser.ParseFrom(Google.Protobuf.MessageExtensions.ToByteArray(sent));
+
+            EntitySnap mapped = MapperConfig.mapper.Map<EntitySnap>(proto);
+
+            Assert.IsTrue(mapped.staminaExhausted);
+        }
+
+        [Test]
         public void 스킬_칸이_와이어와_AutoMapper를_건넌다()
         {
             var sent = new global::EntitySnap { KnockbackSkill = (int)KnockbackSkill.Shield };

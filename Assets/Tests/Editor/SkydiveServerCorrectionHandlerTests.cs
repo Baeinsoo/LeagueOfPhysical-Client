@@ -74,6 +74,22 @@ namespace LOP.Tests
                 postureAxis: predictedAxis, gliding: false, stamina: 999f)));
         }
 
+        //  재접속하면 내 몸이 탈진 없이 새로 만들어진다. 위치·자세가 맞으면 보정이 영영 안 걸려
+        //  고리가 탈진을 모르므로, 탈진(켜짐/꺼짐 — 바뀌는 순간에만 다르다)이 다르면 되감는다.
+        [Test]
+        public void 탈진이_다르면_틀리다()
+        {
+            var handler = Fixture.Handler(out var world, out var diver);
+            world.Tick(0, Fixture.TickInterval);
+            world.SaveState(0);
+            float predictedAxis = diver.Get<Posture>().Axis;
+
+            Assert.IsFalse(handler.Matches(0, Fixture.Snap(diver.Id, tick: 0,
+                postureAxis: predictedAxis, gliding: false, staminaExhausted: true)));
+            Assert.IsTrue(handler.Matches(0, Fixture.Snap(diver.Id, tick: 0,
+                postureAxis: predictedAxis, gliding: false, staminaExhausted: false)), "양성 대조");
+        }
+
         [Test]
         public void 비상_잔여시간이_달라도_Matches는_틀리지_않는다()
         {
@@ -93,7 +109,7 @@ namespace LOP.Tests
             var handler = Fixture.Handler(out _, out var diver);
 
             handler.ApplyAuthoritative(diver, Fixture.Snap(diver.Id, tick: Fixture.SnapTick,
-                postureAxis: 0.7f, gliding: true, stamina: 42f, emergencyRemaining: 0.35f), Fixture.TickInterval);
+                postureAxis: 0.7f, gliding: true, stamina: 42f, emergencyRemaining: 0.35f, staminaExhausted: true), Fixture.TickInterval);
 
             Assert.AreEqual(0.7f, diver.Get<Posture>().Axis, 1e-4f);
             Assert.IsTrue(diver.Get<Posture>().Gliding);
@@ -102,6 +118,8 @@ namespace LOP.Tests
             //  이 값이 서버 스냅으로만 채워진다. 안 덮으면 다음 틱 StaminaSystem.Tick이
             //  "잔고 0, 구제 창도 0"으로 보고 곧바로 접어 버린다(리뷰가 잡은 버그).
             Assert.AreEqual(0.35f, diver.Get<Stamina>().EmergencyRemaining, 1e-4f);
+            //  탈진(활공 잠금·고리 빨강)도 스태미나와 함께 덮는다 — 재접속 등으로 로컬이 모르는 경우.
+            Assert.IsTrue(diver.Get<Stamina>().Exhausted);
         }
 
         [Test]

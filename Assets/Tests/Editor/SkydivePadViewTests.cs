@@ -144,40 +144,24 @@ namespace LOP.Tests
             Assert.IsFalse(vm.RingWarning);
         }
 
-        //  바닥나면 탈진이 켜지고, 25%를 넘어도 다 찰 때까지 유지된다(뷰모델 배선).
+        //  고리의 탈진 색은 시뮬의 스태미나 탈진을 그대로 따른다(화면이 짐작하지 않는다).
         [Test]
-        public void 바닥나면_다_찰_때까지_탈진()
+        public void 고리_탈진은_스태미나의_탈진을_따른다()
         {
             var registry = new GameFramework.World.EntityRegistry();
             var ctx = new FakeContext { entityId = "me" };
             var diver = new GameFramework.World.Entity("me");
-            var stamina = new LOP.Stamina { Current = 0f };
+            var stamina = new LOP.Stamina { Current = 50f, Exhausted = true };
             diver.Add(stamina);
             diver.Add(new LOP.Posture());
             registry.Add(diver);
             var vm = new SkydivePadViewModel(null, null, ctx, registry, SkydiveCorrectionFixture.Config(), null, null, null, null, null);
 
             vm.Refresh(0.1f);
-            Assert.IsTrue(vm.RingExhausted);
-            stamina.Current = 30f;
+            Assert.IsTrue(vm.RingExhausted, "반 찼어도 탈진이면 빨강");
+            stamina.Exhausted = false;
             vm.Refresh(0.1f);
-            stamina.Current = 50f;
-            vm.Refresh(0.1f);
-            Assert.IsTrue(vm.RingExhausted, "조금씩 반 찼어도 탈진");
-            Assert.IsFalse(vm.RingWarning);
-            stamina.Current = 80f;
-            vm.Refresh(0.1f);
-            Assert.IsTrue(vm.RingExhausted);
-            stamina.Current = 100f;
-            vm.Refresh(0.1f);
-            Assert.IsFalse(vm.RingExhausted, "다 차면 풀린다");
-
-            stamina.Current = 0f;
-            vm.Refresh(0.1f);
-            Assert.IsTrue(vm.RingExhausted);
-            stamina.Current = 92f;
-            vm.Refresh(0.1f);
-            Assert.IsFalse(vm.RingExhausted, "되살아나기처럼 한 번에 찼으면 100%를 못 봤어도 풀린다");
+            Assert.IsFalse(vm.RingExhausted);
         }
 
         private class FakeContext : IPlayerContext

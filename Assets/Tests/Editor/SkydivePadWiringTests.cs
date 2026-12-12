@@ -87,8 +87,21 @@ namespace LOP.Tests
 
                 Assert.IsTrue(vm.TryGetRingAnchor(out var world));
                 Assert.Greater(world.x, 5f, "고리가 화면 왼쪽으로 갔다");
-                Assert.AreEqual(5.6f, world.x, 1e-4f);
-                Assert.AreEqual(11.8f, world.y, 1e-4f);
+                //  머리 뼈가 없는 몸: 정수리 = 뿌리 + 1.1 + 0.78. 고리 = 정수리 + 오른쪽 0.8 − 위 0.35.
+                Assert.AreEqual(5.8f, world.x, 1e-4f);
+                Assert.AreEqual(11.53f, world.y, 1e-4f);
+
+                //  머리가 움직이면(다이브로 몸이 누움) 고리도 머리를 따라간다 — 발밑 기준이 아니다.
+                var head = new GameObject("Head");
+                head.transform.SetParent(visual.transform, false);
+                var hat = new GameObject(ChibiHeadSpots.HatAnchorName);
+                hat.transform.SetParent(head.transform, false);
+                hat.transform.position = new Vector3(7f, 10.5f, 0f);
+                var vm2 = new SkydivePadViewModel(null, null, new FakeContext { entityId = "me" }, null, default, null, null, null, actors, null);
+                vm2.cameraProvider = () => cam;
+                Assert.IsTrue(vm2.TryGetRingAnchor(out var onHead));
+                Assert.AreEqual(7.8f, onHead.x, 1e-4f);
+                Assert.AreEqual(10.15f, onHead.y, 1e-4f);
             }
             finally
             {

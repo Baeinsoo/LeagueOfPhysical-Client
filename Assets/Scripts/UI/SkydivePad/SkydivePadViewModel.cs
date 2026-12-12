@@ -38,13 +38,15 @@ namespace LOP.UI
         private const float CatchHintDistance = 40f;
 
         private readonly ReactiveProperty<float> staminaRatio = new ReactiveProperty<float>(1f);
-        private readonly ReactiveProperty<bool> grounded = new ReactiveProperty<bool>(false);
         private readonly ReactiveProperty<bool> glideActive = new ReactiveProperty<bool>(false);
+        private readonly ReactiveProperty<SkydivePose> shownPose = new ReactiveProperty<SkydivePose>(SkydivePose.Spread);
 
         public ReadOnlyReactiveProperty<float> StaminaRatio => staminaRatio;
 
         /// <summary>슬라이더가 패러세일 구간까지 밀렸나. 아이콘을 키우는 데 쓴다.</summary>
         public ReadOnlyReactiveProperty<bool> GlideActive => glideActive;
+        /// <summary>손잡이에 보일 자세 — 밀고 있는 쪽. 손을 떼면 대자.</summary>
+        public ReadOnlyReactiveProperty<SkydivePose> ShownPose => shownPose;
 
         /// <summary>띄울 알림(저장됨·정령 근처·되돌려짐). 한 번에 하나만 보이는 건 View가 정한다.</summary>
         public Observable<SkydiveNotice> Notices => noticeSubject;
@@ -58,7 +60,6 @@ namespace LOP.UI
         public bool RingWarning { get; private set; }
 
         /// <summary>발 딛고 있나. 점프 버튼은 이때만 보인다 — 낙하 중엔 뜰 곳이 없다.</summary>
-        public ReadOnlyReactiveProperty<bool> Grounded => grounded;
 
         public SkydivePadViewModel(PlayerInputManager input, CameraController cameraController,
                                    IPlayerContext playerContext,
@@ -126,6 +127,7 @@ namespace LOP.UI
         {
             bool glide = slider <= -GlideThreshold;
             glideActive.Value = glide;
+            shownPose.Value = PostureGlyphRules.PoseOf(slider);
             // input?.는 입력 매니저 없이 여는 시험용이다.
             input?.SetPosing(true);
             input?.SetGlide(glide);
@@ -136,6 +138,7 @@ namespace LOP.UI
         public void ReleasePosture()
         {
             glideActive.Value = false;
+            shownPose.Value = SkydivePose.Spread;
             input?.SetPosing(false);
             input?.SetGlide(false);
             input?.SetPosture(0f);
@@ -153,7 +156,12 @@ namespace LOP.UI
             flashSubject.OnNext(Unit.Default);
         }
 
-        /// <summary>내 몸 머리 화면 오른쪽 위 월드 좌표(몸이 어디를 보든 카메라 기준). 몸 그림이나 카메라가 아직 없으면 false.</summary>
+        //  머리 뼈 찾기는 몸 그림이 바뀔 때만 한다(매 프레임 뼈를 훑지 않게).
+        private UnityEngine.GameObject _headVisual;
+        private UnityEngine.Transform _headModel;
+        private UnityEngine.Transform _headBone;
+
+        /// <summary>내 몸 머리 오른쪽 옆 월드 좌표(화면 기준). 몸 그림이나 카메라가 아직 없으면 false.</summary>
         public bool TryGetRingAnchor(out UnityEngine.Vector3 world)
         {
             world = default;
@@ -168,7 +176,15 @@ namespace LOP.UI
             {
                 return false;
             }
-            world = actor.visualGameObject.transform.position + cam.transform.right * 0.6f + UnityEngine.Vector3.up * 1.8f;
+            var visual = actor.visualGameObject;
+            if (visual != _headVisual || _headModel == null)
+            {
+                _headVisual = visual;
+                _headModel = visual.transform.Find(ChibiRig.ModelChildName) ?? visual.transform;
+                _headBone = ChibiLookApplier.FindHead(visual);
+            }
+            var crown = ChibiHeadSpots.Crown(_headModel, _headBone);
+            world = StaminaRingRules.Anchor(crown, cam.transform.right, cam.transform.up);
             return true;
         }
 
@@ -194,7 +210,6 @@ namespace LOP.UI
             RingVisible = StaminaRingRules.Visible(staminaRatio.Value, gliding, sinceFull);
             RingWarning = StaminaRingRules.Warning(staminaRatio.Value);
 
-            grounded.Value = entity.Get<GameFramework.World.GroundState>()?.IsGrounded ?? false;
             var velocity = entity.Get<GameFramework.World.Velocity>();
             SpeedLines = velocity == null ? 0f : LOP.SkydiveLookRules.SpeedLines(-velocity.Linear.Y);
 
@@ -241,11 +256,8 @@ namespace LOP.UI
         /// <summary>카메라 드래그. 화면에서 끈 거리를 그대로 넘긴다.</summary>
         public void CameraLook(UnityEngine.Vector2 delta) => cameraController.ProcessTouchInput(delta);
 
-        /// <summary>점프. 발 딛고 있을 때만 실제로 뛴다 — 그 판정은 시뮬이 한다.</summary>
-        public void Jump() => input.SetJump(true);
-
         /// <summary>
-        /// 데스크톱 편의: Space로 점프, 방향키로 카메라. 매 프레임 호출된다.
+        /// 데스크톱 편의: 방향키로 카메라. 매 프레임 호출된다.
         /// 카메라를 키로도 받는 이유 — 마우스가 하나뿐인데 패러세일이 홀드라, 활공 중에는
         /// 마우스가 슬라이더에 묶여 화면을 끌 손이 없다.
         /// </summary>
@@ -255,11 +267,6 @@ namespace LOP.UI
             if (keyboard == null)
             {
                 return;
-            }
-
-            if (keyboard.spaceKey.wasPressedThisFrame)
-            {
-                Jump();
             }
 
             var look = UnityEngine.Vector2.zero;
@@ -276,8 +283,8 @@ namespace LOP.UI
         public void Dispose()
         {
             staminaRatio.Dispose();
-            grounded.Dispose();
             glideActive.Dispose();
+            shownPose.Dispose();
             subscriptions.Dispose();
             noticeSubject.Dispose();
             flashSubject.Dispose();

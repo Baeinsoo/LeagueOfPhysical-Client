@@ -414,6 +414,22 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void Pad_CancelAtExactCenterKeepsLastAimDirection()
+        {
+            //  밖으로 끌었다가 누른 자리에 딱 맞춰 돌아오면 방향이 없다(끌기 0). 회색 취소 선이
+            //  이때 북쪽(yaw 0)으로 튀면 안 된다 — 마지막으로 겨눈 쪽에 남는다.
+            var rig = Build(gauge: 0);
+            rig.Vm.UpdateAim(true, 1f, new Vector2(1f, 0f));
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.Aim, rig.Aim.Kind);
+            float aimed = rig.Aim.AimYaw;
+            Assert.Greater(Mathf.Abs(aimed), 1f, "시험 전제: 겨눈 방향이 0이 아니어야 튀는 것을 구분한다");
+
+            rig.Vm.UpdateAim(true, 1f, Vector2.zero);
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.Cancel, rig.Aim.Kind);
+            Assert.AreEqual(aimed, rig.Aim.AimYaw, 1e-3f);
+        }
+
+        [Test]
         public void Pad_TapWithBombAimsAtCapsuleOnlyTheBlastReaches()
         {
             //  시험 설정: 사거리 18, 탄 반지름 0.3, 캡슐 0.55, 터짐 2.5. 나는 원점, 캡슐은 20 m —

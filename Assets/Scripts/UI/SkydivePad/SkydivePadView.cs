@@ -203,7 +203,7 @@ namespace LOP.UI
                 _blinkClock = 0f;
             }
             _wasWarning = _viewModel.RingWarning;
-            _ring.Warning = StaminaRingRules.ShowAlertColor(_viewModel.RingWarning, _blinkClock);
+            _ring.Warning = StaminaRingRules.ShowAlertColor(_viewModel.RingExhausted, _viewModel.RingWarning, _blinkClock);
         }
 
         private void OnStickDown(PointerDownEvent evt)

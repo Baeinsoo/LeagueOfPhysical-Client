@@ -15,6 +15,8 @@ namespace LOP
         [SerializeField] private CameraController cameraController;
 
         protected override bool ShowHealthBars => false;
+        //  다른 레이스 모드(플래피·카드러시)처럼 이름표는 "상대 이름 보기" 설정을 켰을 때만.
+        protected override bool ShowNameplates => FlappyDisplayPrefs.ShowOpponentNames;
 
         protected override void ConfigureGame(IContainerBuilder builder)
         {

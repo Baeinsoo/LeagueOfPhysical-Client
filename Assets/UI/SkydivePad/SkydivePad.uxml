@@ -17,20 +17,13 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- 발판에 내려섰을 때만 나타난다. 좌우 조작 영역(각 40%)이 안 쓰는 하단 중앙에 둬서
-             스틱·슬라이더의 터치를 가로채지 않는다. -->
-        <ui:Button name="jump-button" class="jump-button" text="점프" />
-
         <!-- 오른손: 자세. 누른 자리가 중립(대자)이 되는 떠 있는 슬라이더다. -->
         <ui:VisualElement name="posture-area" class="posture-area">
             <ui:VisualElement name="posture-track" class="posture-track" picking-mode="Ignore">
                 <!-- 늘 보이는 트랙. 왼쪽 구간이 패러세일이 펴지는 자리다. -->
                 <ui:VisualElement name="posture-glide-zone" class="posture-glide-zone" picking-mode="Ignore" />
-                <ui:VisualElement name="posture-icon-row" class="posture-icon-row" picking-mode="Ignore">
-                    <ui:Label name="posture-icon-glide" class="posture-icon posture-icon-glide" picking-mode="Ignore" text="🪂" />
-                    <ui:Label name="posture-icon-spread" class="posture-icon posture-icon-spread" picking-mode="Ignore" text="🙆" />
-                    <ui:Label name="posture-icon-dive" class="posture-icon posture-icon-dive" picking-mode="Ignore" text="⬇️" />
-                </ui:VisualElement>
+                <!-- 오른쪽 구간이 다이브. 양 끝 그림과 손잡이 속 지금 자세 그림은 뷰가 붙인다(PostureGlyphElement). -->
+                <ui:VisualElement name="posture-dive-zone" class="posture-dive-zone" picking-mode="Ignore" />
                 <ui:VisualElement name="posture-handle" class="posture-handle" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>

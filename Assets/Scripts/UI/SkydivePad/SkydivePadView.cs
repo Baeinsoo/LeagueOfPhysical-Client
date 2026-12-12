@@ -21,11 +21,15 @@ namespace LOP.UI
         private VisualElement _joystickHandle;
         private VisualElement _postureTrack;
         private VisualElement _postureHandle;
-        private VisualElement _glideIcon;
+        private PostureGlyphElement _handleGlyph;
+
+        //  자세별 색 — 패러세일 하늘, 대자 초록, 다이브 주황. 트랙 구간 색(USS)과 같다.
+        private static readonly Color GlideColor = new Color32(0x36, 0xa9, 0xe6, 0xff);
+        private static readonly Color SpreadColor = new Color32(0x3f, 0xbf, 0x8f, 0xff);
+        private static readonly Color DiveColor = new Color32(0xf0, 0x8a, 0x2c, 0xff);
         private Label _noticeBand;
         private VisualElement _flash;
         private StaminaRingElement _ring;
-        private Button _jumpButton;
 
         private int _stickPointer = -1;
         private Vector2 _stickOrigin;
@@ -45,6 +49,8 @@ namespace LOP.UI
         private float _blinkClock;
 
         private IVisualElementScheduledItem _tick;
+        //  고리 자리는 몸(보간기)과 카메라(3000)가 이번 프레임에 다 움직인 뒤에 잡는다 — 패널 틱에서 잡으면 한 프레임 늦어 떨린다.
+        private KnockbackLateUpdateDriver _ringDriver;
         private SpeedStreaksElement _speedLines;
 
         public SkydivePadView(SkydivePadViewModel viewModel)
@@ -65,7 +71,18 @@ namespace LOP.UI
             _joystickHandle = Root.Q<VisualElement>("joystick-handle");
             _postureTrack = Root.Q<VisualElement>("posture-track");
             _postureHandle = Root.Q<VisualElement>("posture-handle");
-            _glideIcon = Root.Q<VisualElement>("posture-icon-glide");
+            //  트랙 양 끝에 패러세일·다이브, 손잡이 안에 지금 자세.
+            _postureTrack.Insert(_postureTrack.IndexOf(_postureHandle),
+                new PostureGlyphElement { name = "posture-end-glide", Pose = SkydivePose.Glide, Color = new Color(1f, 1f, 1f, 0.9f) });
+            _postureTrack.Insert(_postureTrack.IndexOf(_postureHandle),
+                new PostureGlyphElement { name = "posture-end-dive", Pose = SkydivePose.Dive, Color = new Color(1f, 1f, 1f, 0.9f) });
+            _handleGlyph = new PostureGlyphElement { name = "posture-handle-glyph", Pose = SkydivePose.Spread, Color = SpreadColor };
+            _postureHandle.Add(_handleGlyph);
+            _postureTrack.Q("posture-end-glide").AddToClassList("posture-end");
+            _postureTrack.Q("posture-end-glide").AddToClassList("posture-end-glide");
+            _postureTrack.Q("posture-end-dive").AddToClassList("posture-end");
+            _postureTrack.Q("posture-end-dive").AddToClassList("posture-end-dive");
+            _handleGlyph.AddToClassList("posture-handle-glyph");
             _noticeBand = Root.Q<Label>("notice-band");
             _flash = Root.Q<VisualElement>("respawn-flash");
 
@@ -91,32 +108,22 @@ namespace LOP.UI
             postureArea.RegisterCallback<PointerUpEvent>(OnSliderUp);
             postureArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetSlider());
 
-            _viewModel.GlideActive
-                .Subscribe(on => _glideIcon.EnableInClassList("posture-icon-glide--on", on))
-                .AddTo(Disposables);
+            _viewModel.ShownPose.Subscribe(ShowPose).AddTo(Disposables);
             _viewModel.Notices.Subscribe(ShowNotice).AddTo(Disposables);
             _viewModel.Flash.Subscribe(_ => { _flashAge = 0f; _flash.style.opacity = FlashStart; }).AddTo(Disposables);
 
-            _jumpButton = Root.Q<Button>("jump-button");
-            _jumpButton.clicked += _viewModel.Jump;
-            // 떠 있는 컨트롤(visibility)과 달리 display를 쓴다 — 숨긴 동안 레이아웃에서 빠져
-            // 터치도 아예 안 받는다. 이 버튼은 resolvedStyle을 읽지 않아 0폭 문제가 없다.
-            _viewModel.Grounded
-                .Subscribe(on => _jumpButton.style.display = on ? DisplayStyle.Flex : DisplayStyle.None)
-                .AddTo(Disposables);
-
             // UIView는 MonoBehaviour가 아니라 Update가 없다 — 패널 스케줄러로 매 프레임 돈다.
             _tick = Root.schedule.Execute(_ => Tick()).Every(0);
+            _ringDriver = KnockbackLateUpdateDriver.Create("SkydiveStaminaRingDriver", PlaceRing);
         }
 
         private void Tick()
         {
             _viewModel.Refresh(Time.deltaTime);
             Advance(Time.deltaTime);
-            PlaceRing();
             _speedLines.Strength = _viewModel.SpeedLines;
             _speedLines.Tick(Time.deltaTime);
-            _viewModel.PollKeyboard();   // Space 점프 — 버튼과 무관하게 늘 받는다
+            _viewModel.PollKeyboard();   // 방향키로 카메라
 
             // 스틱을 잡고 있는 동안은 키보드를 읽지 않는다 — 둘 다 밀면 나중 것이 앞의 것을 지운다.
             if (_stickPointer == -1)
@@ -151,8 +158,21 @@ namespace LOP.UI
             _blinkClock += dt;
         }
 
+        private void ShowPose(SkydivePose pose)
+        {
+            _handleGlyph.Pose = pose;
+            _handleGlyph.Color = pose == SkydivePose.Glide ? GlideColor : pose == SkydivePose.Dive ? DiveColor : SpreadColor;
+            _postureHandle.EnableInClassList("posture-handle--glide", pose == SkydivePose.Glide);
+            _postureHandle.EnableInClassList("posture-handle--dive", pose == SkydivePose.Dive);
+        }
+
         private void PlaceRing()
         {
+            //  Destroy는 프레임 끝에 일어난다 — 닫힌 그 프레임의 LateUpdate가 한 번 더 부를 수 있다.
+            if (_disposed)
+            {
+                return;
+            }
             var panel = Root.panel;
             var cam = Camera.main;
             if (!_viewModel.RingVisible || panel == null || cam == null || !_viewModel.TryGetRingAnchor(out var world))
@@ -323,6 +343,7 @@ namespace LOP.UI
                 if (disposing)
                 {
                     _tick?.Pause();
+                    if (_ringDriver != null) { UnityEngine.Object.Destroy(_ringDriver.gameObject); }
                     _viewModel.Dispose();
                 }
             }

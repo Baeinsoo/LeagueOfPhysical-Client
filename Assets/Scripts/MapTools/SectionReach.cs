@@ -31,6 +31,17 @@ namespace LOP.MapTools
     /// </summary>
     public static class SectionReach
     {
+        /// <summary>통로 [lo, hi] 안에서 5 cm마다 해 볼 출발 발밑 높이. 발밑부터 판정 꼭대기(<paramref name="topHeight"/>,
+        /// 머리가 있으면 머리 원 꼭대기)까지 통로 안에 들어야 한다 — 머리가 천장에 묻힌 채 출발하면 쓸기가 첫 겹침을 못 봐
+        /// 막힌 통로를 "통과"로 잰다.</summary>
+        public static IEnumerable<float> StartFeetHeights(float lo, float hi, float topHeight)
+        {
+            for (float feet = lo + 0.01f; feet + topHeight < hi - 0.01f; feet += 0.05f)
+            {
+                yield return feet;
+            }
+        }
+
         /// <param name="startHeights">구간 시작 x에서 해 볼 발밑 높이들.</param>
         /// <param name="step">(x, 발밑 y, 세로 속도) → (안 닿았나, 한 틱 뒤 발밑 y).</param>
         /// <param name="keep">(한 틱 뒤 x, 발밑 y) → 이 상태를 계속 볼까(예: 고수 굴 안에서는 굴 칸만). null이면 다 본다.</param>

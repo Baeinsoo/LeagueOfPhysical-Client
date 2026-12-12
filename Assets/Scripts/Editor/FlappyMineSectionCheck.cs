@@ -158,7 +158,7 @@ namespace LOP.EditorTools
                             long firstBlockStart = 0;
                             foreach (long t0 in ticks)
                             {
-                                SectionReachResult r = SectionReach.Run(x0, x1, StartHeights(course, x0, cfg.BodyRadius),
+                                SectionReachResult r = SectionReach.Run(x0, x1, StartHeights(course, x0, TopHeight(cfg)),
                                     cfg.ForwardSpeed, cfg.FlapImpulse, cfg.Gravity, cfg.MaxFallSpeed, TickSeconds, limit, Step, keep,
                                     beginTick: pose, startTick: t0);
                                 if (r.Passed) { continue; }
@@ -197,14 +197,11 @@ namespace LOP.EditorTools
             return text;
         }
 
-        //  통로 안 발밑 높이를 5 cm마다 — 몸이 바닥·천장에서 떨어진 곳만.
-        private static IEnumerable<float> StartHeights(MineCourse c, float x, float radius)
-        {
-            float lo = c.CenterAt(x) - c.HalfAt(x), hi = c.CenterAt(x) + c.HalfAt(x);
-            for (float center = lo + radius + 0.01f; center < hi - radius - 0.01f; center += 0.05f)
-            {
-                yield return center - radius;
-            }
-        }
+        //  LOP.FlappyBodyShape.TopHeight와 같은 식 — 여기 cfg는 마스터데이터 행이라 그 함수를 바로 못 쓴다.
+        private static float TopHeight(LOP.MasterData.FlappyConfig cfg) =>
+            cfg.HeadRadius > 0f ? cfg.BodyHeight * 0.5f + cfg.HeadUp + cfg.HeadRadius : cfg.BodyHeight;
+
+        private static IEnumerable<float> StartHeights(MineCourse c, float x, float topHeight) =>
+            SectionReach.StartFeetHeights(c.CenterAt(x) - c.HalfAt(x), c.CenterAt(x) + c.HalfAt(x), topHeight);
     }
 }

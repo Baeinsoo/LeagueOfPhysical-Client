@@ -17,6 +17,17 @@ namespace LOP.MapTools.Tests
                                 Fwd, Flap, G, VMax, Dt, minFlapTicks, Band(lo, hi));
 
         [Test]
+        public void 출발_높이는_머리_꼭대기까지_통로_안에_든다()
+        {
+            //  통로 [0, 3], 몸 반지름 0.45, 판정 꼭대기 1.46(머리 원 꼭대기) — 머리가 천장에 묻힌 채 출발하면 쓸기가 첫 겹침을 못 본다.
+            var feet = SectionReach.StartFeetHeights(0f, 3f, 1.46f).ToList();
+            Assert.IsNotEmpty(feet);
+            Assert.That(feet.Min(), Is.GreaterThanOrEqualTo(0f));
+            Assert.That(feet.Max() + 1.46f, Is.LessThan(3f), "머리 꼭대기가 천장을 넘었다");
+            Assert.That(feet.Max() + 1.46f, Is.GreaterThan(3f - 0.07f), "천장 바로 밑 출발이 빠졌다");
+        }
+
+        [Test]
         public void 날갯짓_한_번_높이보다_넓은_띠는_지나간다()
         {
             //  날갯짓 한 번에 오르내리는 높이 ≈ 1.52 m — 2 m 띠면 박자만 맞추면 된다.

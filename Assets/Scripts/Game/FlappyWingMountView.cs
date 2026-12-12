@@ -31,7 +31,6 @@ namespace LOP
         /// <summary>고른 새를 못 불러올 때 대신 태우는 새(이미 배포된 옛 플래피 새).</summary>
         private static readonly Vector3 DefaultSaddle = new Vector3(-0.12f, 0.40f, 0f);   // 안장 자리가 없는 새·새 없음
         public const string FallbackAddress = "Assets/Art/Characters/FlappyBird/Bird.prefab";
-        private const float TiltSharpness = 18f;
         private const float SpeedSharpness = 25f;
 
         private sealed class Seat
@@ -70,6 +69,10 @@ namespace LOP
 
         private readonly Dictionary<string, Seat> seats = new Dictionary<string, Seat>();
         private readonly List<string> scratch = new List<string>();
+        private int livePoseHandlers;
+
+        /// <summary>살아 있는 자세 핸들러 수(네이티브 자원) — 시험이 누수를 본다.</summary>
+        public int LivePoseHandlers => livePoseHandlers;
 
         public FlappyWingMountView(ActorRegistry actorRegistry, GameFramework.World.EntityRegistry entityRegistry,
                                    GameFramework.World.IWorld world, EntityRenderClock renderClock,
@@ -101,7 +104,7 @@ namespace LOP
             }
             foreach (var id in scratch)
             {
-                seats[id].PoseHandler?.Dispose();
+                Release(seats[id]);
                 seats.Remove(id);
             }
 
@@ -120,6 +123,7 @@ namespace LOP
 
                 if (seats.TryGetValue(actor.entityId, out var seat) == false || seat.Visual != visual)
                 {
+                    Release(seat);   // 몸이 통째로 바뀌었다 — 옛 몸의 자세 핸들러(네이티브)를 놓는다
                     seat = Dress(visual, entity);
                     seats[actor.entityId] = seat;
                 }
@@ -132,6 +136,16 @@ namespace LOP
                     continue;
                 }
                 Pose(seat, entity, dt);
+            }
+        }
+
+        private void Release(Seat seat)
+        {
+            if (seat?.PoseHandler != null)
+            {
+                seat.PoseHandler.Dispose();
+                seat.PoseHandler = null;
+                livePoseHandlers--;
             }
         }
 
@@ -197,6 +211,7 @@ namespace LOP
             if (animator != null && animator.isHuman && animator.avatar != null)
             {
                 seat.PoseHandler = new HumanPoseHandler(animator.avatar, animator.transform);
+                livePoseHandlers++;
                 seat.Hips = animator.GetBoneTransform(HumanBodyBones.Hips);
                 seat.HandL = animator.GetBoneTransform(HumanBodyBones.LeftHand);
                 seat.HandR = animator.GetBoneTransform(HumanBodyBones.RightHand);
@@ -237,12 +252,22 @@ namespace LOP
             seat.PrevY = y;
             seat.HasPrevY = true;
 
-            bool beforeStart = renderClock.TickFor(entity.Id) < world.GameplayStartTick;
-            bool finished = entity.Get<FinishState>()?.Finished ?? false;
-            // 출발 전·결승 뒤엔 새를 기울이지 않는다. 기수는 늘 같은 자세 — 허리를 펴면 머리가 솟아 둥근 모양이 깨진다.
-            bool still = FlappyRiderPose.Upright(beforeStart, finished);
-            float targetTilt = still ? 0f : FlappyRiderPose.TiltDegrees(seat.SmoothVy, config.FlapImpulse, config.MaxFallSpeed);
-            seat.Tilt = Mathf.Lerp(seat.Tilt, targetTilt, 1f - Mathf.Exp(-TiltSharpness * dt));
+            // 기울기 — 머리 판정 원이 이 각도로 돈다(spec 2026-12-10 §1.1). 내 새는 시뮬 값을 그대로 그려 그림 = 판정이다.
+            // 남의 새는 클라가 시뮬하지 않으므로 보이는 속도로 같은 식(목표·따라가기)을 돌린다 — 판정은 서버 것이라 그림만이다.
+            var headShape = entity.Get<FlappyHeadShape>();
+            if (headShape != null && entity.Has<GameFramework.World.Simulated>())
+            {
+                seat.Tilt = SimTiltAtRender(entity, headShape);
+            }
+            else
+            {
+                bool beforeStart = renderClock.TickFor(entity.Id) < world.GameplayStartTick;
+                bool finished = entity.Get<FinishState>()?.Finished ?? false;
+                // 출발 전·결승 뒤엔 새를 기울이지 않는다(시뮬도 같다).
+                bool still = FlappyRiderPose.Upright(beforeStart, finished);
+                float targetTilt = still ? 0f : FlappyRiderPose.TiltDegrees(seat.SmoothVy, config.FlapImpulse, config.MaxFallSpeed);
+                seat.Tilt = FlappyTilt.Step(seat.Tilt, targetTilt, dt);
+            }
 
             // 아래 계산은 "치비가 보는 쪽(+z)이 앞"인 틀에서 한다. 그 틀을 월드에서 진행 방향(+x)으로 돌리고, 뿌리의 회전을
             // 되돌려 뿌리 기준 값으로 쓴다 — 뿌리가 어느 쪽을 보든 새와 기수는 늘 진행 방향을 본다.
@@ -289,6 +314,25 @@ namespace LOP
             if (seat.WingR != null) seat.WingR.localRotation = seat.WingRRest * Quaternion.Euler(0f, 0f, wing);
         }
 
+        // 내 새의 시뮬 기울기를 그리는 시각(위치 보간과 같은 한 틱 뒤)에서 두 틱 사이로 보간한다. 저장된 틱이 없으면 지금 값.
+        private float SimTiltAtRender(GameFramework.World.Entity entity, FlappyHeadShape headShape)
+        {
+            if (world is FlappyWorld flappy)
+            {
+                double secondsPerTick = renderClock.SecondsPerTick;
+                if (secondsPerTick > 0d)
+                {
+                    double renderTick = renderClock.TimeFor(entity.Id) / secondsPerTick - 1d;
+                    long lower = (long)System.Math.Floor(renderTick);
+                    if (flappy.TryGetSavedState(lower, entity.Id, out var a) && flappy.TryGetSavedState(lower + 1, entity.Id, out var b))
+                    {
+                        return Mathf.Lerp(a.HeadTilt, b.HeadTilt, (float)(renderTick - lower));
+                    }
+                }
+            }
+            return headShape.TiltDegrees;
+        }
+
         // 고삐 한 가닥 — 새의 자식이라 새와 함께 사라지고 기절색도 같이 입는다. 손이 없는 몸이면 숨긴다.
         private static Transform MakeRein(Transform bird, Material leather)
         {
@@ -326,7 +370,7 @@ namespace LOP
         {
             foreach (var pair in seats)
             {
-                pair.Value.PoseHandler?.Dispose();
+                Release(pair.Value);
                 if (pair.Value.Bird == null)
                 {
                     continue;

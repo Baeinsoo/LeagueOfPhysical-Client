@@ -24,6 +24,7 @@ namespace LOP.Tests
         private FakeAssets assets;
         private FlappyWingMountView view;
         private FakeWorld world;
+        private GameFramework.World.Entity entity;
 
         private sealed class FakeAssets : IWingMountAssets
         {
@@ -69,7 +70,7 @@ namespace LOP.Tests
         private void Build(Dictionary<string, string> slots)
         {
             var registry = new GameFramework.World.EntityRegistry();
-            var entity = new GameFramework.World.Entity("1");
+            entity = new GameFramework.World.Entity("1");
             entity.Add(new PlayerLook(slots, "p", 1));
             registry.Add(entity);
 
@@ -288,16 +289,56 @@ namespace LOP.Tests
             saddle.SetParent(birdPrefab.transform, false);
             saddle.localPosition = new Vector3(-0.10f, 0.25f, 0f);
             assets.State[Blue] = MountLoad.Ready;
+            float maxTilt = 0f;
             for (int i = 0; i < 200; i++)
             {
                 visual.transform.position = new Vector3(0f, Mathf.Sin(i * 0.4f) * 0.5f, 0f);   // 오르내림 — 새 기울기가 매 프레임 바뀐다
-                view.LateTick();
+                view.LateTick(1f / 30f);   // 에디터 시험의 Time.deltaTime은 0이라 그대로 두면 기울기가 안 바뀐다
+                if (Mount != null) maxTilt = Mathf.Max(maxTilt, Mathf.Abs(DrawnTilt()));
             }
+            Assert.Greater(maxTilt, 5f, "기울기가 한 번도 안 바뀌어 이 시험이 지키는 상황이 안 생겼다");
 
             // 기울기만큼 안장 자리도 돌지만 공 중심에서 0.3 m 안이다 — 달아나면 수 m를 넘는다.
             var ballCenter = visual.transform.position + new Vector3(0f, 0.45f, 0f);
             var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
             Assert.Less(Vector3.Distance(hips, ballCenter), 0.35f, "엉덩이 " + hips.ToString("F3"));
+        }
+
+        //  그린 새의 기울기(도) — 부리(+x)가 위로 들리면 +.
+        private float DrawnTilt() => Vector3.SignedAngle(Vector3.right, Mount.right, Vector3.forward);
+
+        //  내 새(시뮬하는 새)는 시뮬 기울기를 그대로 그린다 — 머리 판정 원이 그 각도로 돌므로 그림과 판정이 같다(spec 2026-12-10 §1.1).
+        //  그림이 따로 기울기를 계산하면 판정 원에서 머리가 25 cm쯤 벗어났다(12-12 겹쳐 본 그림).
+        [TestCase(-20f)]
+        [TestCase(18f)]
+        public void 시뮬하는_새는_시뮬_기울기_그대로_그린다(float tilt)
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            world.GameplayStartTick = 0;
+            entity.Add(new GameFramework.World.Simulated());
+            entity.Add(new FlappyHeadShape(new FlappyHead(0.31f, 0.70f, 0.07f)) { TiltDegrees = tilt });
+            assets.State[Blue] = MountLoad.Ready;
+            view.LateTick(1f / 30f);
+            view.LateTick(1f / 30f);
+
+            Assert.AreEqual(tilt, DrawnTilt(), 0.5f);
+        }
+
+        //  몸을 통째로 바꾸면(외형 교체) 새 자리를 다시 만든다 — 이전 자리의 자세 핸들러(네이티브)를 놓아야 한다.
+        [Test]
+        public void 몸이_바뀌면_이전_자세_핸들러를_놓는다()
+        {
+            Ride();
+            Assert.AreEqual(1, view.LivePoseHandlers, "앉힌 기수의 핸들러");
+            var entityView = actorGo.GetComponent<LOPEntityView>();
+            visual = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ChibiPath));
+            visual.transform.SetParent(actorGo.transform, false);
+            typeof(LOPEntityView).GetField("_visualGameObject", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(entityView, visual);
+
+            view.LateTick();
+            view.LateTick();
+
+            Assert.AreEqual(1, view.LivePoseHandlers, "옛 몸의 핸들러가 남았다");
         }
 
         //  뿌리 방향과 상관없이 새는 진행 방향(+x)을 본다 — 뿌리 각도에 따라 갑자기 튀지 않는다.

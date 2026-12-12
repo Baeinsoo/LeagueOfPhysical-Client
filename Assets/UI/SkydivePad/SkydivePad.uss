@@ -30,14 +30,14 @@
     opacity: 0.6;
 }
 .posture-track--active { opacity: 1; right: auto; bottom: auto; }
-/* 패러세일 구간: 손잡이 중심이 이 안에 들어오면 펴진다 — (1 − 0.45) / 2 = 27.5%. 다이브 구간도 같은 폭. */
+/* 패러세일 구간: 손잡이 중심이 이 안에 들어오면 펴진다 — (200 − 0.45 × 160) / 400 = 32%. 다이브 구간도 같은 폭. */
 .posture-glide-zone {
-    position: absolute; left: 0; top: 0; bottom: 0; width: 27.5%;
+    position: absolute; left: 0; top: 0; bottom: 0; width: 32%;
     border-top-left-radius: 40px; border-bottom-left-radius: 40px;
     background-color: rgb(54, 169, 230);
 }
 .posture-dive-zone {
-    position: absolute; right: 0; top: 0; bottom: 0; width: 27.5%;
+    position: absolute; right: 0; top: 0; bottom: 0; width: 32%;
     border-top-right-radius: 40px; border-bottom-right-radius: 40px;
     background-color: rgba(240, 138, 44, 0.45);
 }

@@ -8,9 +8,9 @@ namespace LOP.Tests
         [Test]
         public void 폭탄_탄은_1점8배_크고_주황빨강이다()
         {
-            float normal = KnockbackShotView.DiameterOf(false);
+            float normal = KnockbackShotView.DiameterOf(false, 0.28f);
             Assert.AreEqual(0.56f, normal, 1e-5f);
-            Assert.AreEqual(normal * 1.8f, KnockbackShotView.DiameterOf(true), 1e-5f);
+            Assert.AreEqual(normal * 1.8f, KnockbackShotView.DiameterOf(true, 0.28f), 1e-5f);
 
             var bomb = KnockbackShotView.ColorOf(true);
             Assert.AreEqual(Color.white, KnockbackShotView.ColorOf(false));

@@ -95,5 +95,33 @@ namespace LOP.Tests
             Assert.AreEqual(0.56f, KnockbackAimIndicatorView.LineWidthFor(0.28f), 1e-5f);
             Assert.AreEqual(1f, KnockbackAimIndicatorView.LineWidthFor(0.5f), 1e-5f);
         }
+
+        [Test]
+        public void 조준선은_탄이_멈추는_곳까지_닿는다()
+        {
+            //  탄은 총구에서 출발하니 선 길이 = 총구 거리 + 사거리.
+            Assert.AreEqual(KnockbackFireSystem.MuzzleOffset + 13f, KnockbackAimIndicatorView.LineLength(13f), 1e-5f);
+        }
+
+        [Test]
+        public void 조준선_폭은_날아가는_탄_그림과_같다()
+        {
+            //  탄 크기를 설정에서 바꿔도 선과 공이 함께 바뀐다(예전엔 공 지름이 코드에 0.56으로 박혀 있었다).
+            Assert.AreEqual(KnockbackAimIndicatorView.LineWidthFor(0.4f), KnockbackShotView.DiameterOf(false, 0.4f), 1e-5f);
+        }
+
+        [Test]
+        public void 폭탄을_들면_사거리_끝에_터짐_범위_고리()
+        {
+            //  폭탄은 날아가는 폭이 아니라 끝에서 터지는 범위가 공격 범위다. 탄은 몸이 아니라 총구(몸 앞 0.7 m)에서
+            //  출발해 사거리만큼 가서 터진다 — 바라보는 쪽(yaw 90 = +x)으로 0.7 + 10.
+            var center = KnockbackAimIndicatorView.BlastRingCenter(new Vector3(1f, 0f, 2f), 90f, 10f);
+            Assert.AreEqual(1f + KnockbackFireSystem.MuzzleOffset + 10f, center.x, 1e-4f);
+            Assert.AreEqual(2f, center.z, 1e-4f);
+            Assert.IsTrue(KnockbackAimIndicatorView.ShowsBlastRing(KnockbackPadViewModel.AimKind.Aim, true));
+            Assert.IsFalse(KnockbackAimIndicatorView.ShowsBlastRing(KnockbackPadViewModel.AimKind.Aim, false), "보통 탄");
+            Assert.IsFalse(KnockbackAimIndicatorView.ShowsBlastRing(KnockbackPadViewModel.AimKind.Cancel, true), "취소면 안 그린다");
+            Assert.IsFalse(KnockbackAimIndicatorView.ShowsBlastRing(KnockbackPadViewModel.AimKind.AutoTarget, true), "톡 대상 고리와 겹치지 않는다");
+        }
 }
 }

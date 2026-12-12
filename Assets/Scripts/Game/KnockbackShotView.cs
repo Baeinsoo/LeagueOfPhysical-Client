@@ -12,7 +12,6 @@ namespace LOP
     /// </summary>
     public class KnockbackShotView : IStartable, System.IDisposable
     {
-        private const float Diameter = 0.56f;
         private const float BombScale = 1.8f;
         private static readonly Color BombColor = new Color(1f, 0.35f, 0.1f);
         private static readonly Color BombTrailColor = new Color(1f, 0.4f, 0.1f);
@@ -27,8 +26,8 @@ namespace LOP
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
-        /// <summary>탄 그림 지름. 폭탄은 1.8배.</summary>
-        public static float DiameterOf(bool isBomb) => isBomb ? Diameter * BombScale : Diameter;
+        /// <summary>탄 그림 지름 = 판정 지름(설정 탄 반지름 × 2). 폭탄은 1.8배.</summary>
+        public static float DiameterOf(bool isBomb, float shotRadius) => shotRadius * 2f * (isBomb ? BombScale : 1f);
 
         /// <summary>탄 그림 색. 폭탄은 주황빨강.</summary>
         public static Color ColorOf(bool isBomb) => isBomb ? BombColor : Color.white;
@@ -427,7 +426,7 @@ namespace LOP
 
         private void StyleSphere(GameObject go, bool isBomb)
         {
-            go.transform.localScale = Vector3.one * DiameterOf(isBomb);
+            go.transform.localScale = Vector3.one * DiameterOf(isBomb, config.ShotRadius);
             var shell = go.GetComponent<MeshRenderer>();
             shell.sharedMaterial = isBomb ? bombMaterial : material;
             if (coreMaterial == null) return;
@@ -438,7 +437,7 @@ namespace LOP
             SetDecor(go, true);
             var shadow = go.transform.Find("Shadow");
             // 그림자는 바닥(높이 0) 바로 위에 — 탄은 높이 1을 날고 부모 크기가 탄 지름이라 그만큼 나눠 내린다.
-            if (shadow != null) shadow.localPosition = new Vector3(0f, (0.03f - 1f) / DiameterOf(isBomb), 0f);
+            if (shadow != null) shadow.localPosition = new Vector3(0f, (0.03f - 1f) / DiameterOf(isBomb, config.ShotRadius), 0f);
             if (theme.RainbowShots && !isBomb)
             {
                 // 오락실 탄은 한 발마다 무지개 색이 바뀐다(겉만 — 속은 흰색).
@@ -471,7 +470,7 @@ namespace LOP
 
         private void StyleTrail(LineRenderer line, bool isBomb)
         {
-            line.startWidth = DiameterOf(isBomb) * TrailWidthRatio;
+            line.startWidth = DiameterOf(isBomb, config.ShotRadius) * TrailWidthRatio;
             line.colorGradient = isBomb ? bombTrail : normalTrail;
         }
 
@@ -536,7 +535,7 @@ namespace LOP
             {
                 float remaining = FadeRemaining(Time.unscaledTime - pair.Value.startedAt);
                 if (remaining <= 0f) { fadeDone.Add(pair.Key); continue; }
-                pair.Value.go.transform.localScale = Vector3.one * (DiameterOf(pair.Value.isBomb) * remaining);
+                pair.Value.go.transform.localScale = Vector3.one * (DiameterOf(pair.Value.isBomb, config.ShotRadius) * remaining);
                 var c = pair.Value.color;
                 c.a = remaining;
                 pair.Value.renderer.GetPropertyBlock(fadeBlock);
@@ -556,7 +555,7 @@ namespace LOP
         {
             f.renderer.sharedMaterial = material;
             f.renderer.SetPropertyBlock(null);
-            f.go.transform.localScale = Vector3.one * Diameter;
+            f.go.transform.localScale = Vector3.one * DiameterOf(false, config.ShotRadius);
             f.go.SetActive(false);
             pool.Push(f.go);
         }

@@ -117,4 +117,28 @@ namespace LOP.Tests
 #endif
         }
     }
+
+    public class IOSHapticsTests
+    {
+        //  번호는 Plugins/iOS/LOPHaptics.mm의 switch와 같아야 한다(1 가볍게, 2 조금 세게, 3 두 번).
+        [TestCase(HapticPulse.None, 0)]
+        [TestCase(HapticPulse.Light, 1)]
+        [TestCase(HapticPulse.Medium, 2)]
+        [TestCase(HapticPulse.DoubleTap, 3)]
+        public void 진동_종류는_네이티브_번호로_바뀐다(HapticPulse pulse, int expected)
+        {
+            Assert.AreEqual(expected, IOSHaptics.NativeCode(pulse));
+        }
+
+        [Test]
+        public void 네이티브_파일이_같은_번호를_받는다()
+        {
+            //  공백·줄바꿈 모양에 묶이지 않게 모든 공백을 한 칸으로 줄여 비교한다.
+            string mm = System.Text.RegularExpressions.Regex.Replace(System.IO.File.ReadAllText("Assets/Plugins/iOS/LOPHaptics.mm"), @"\s+", " ");
+            StringAssert.Contains("case 1: LOPImpact(Light)", mm);
+            StringAssert.Contains("case 2: LOPImpact(Medium)", mm);
+            StringAssert.Contains("case 3:", mm);
+            StringAssert.Contains("extern \"C\" void LOPHaptics_Play(int pulse)", mm);
+        }
+    }
 }

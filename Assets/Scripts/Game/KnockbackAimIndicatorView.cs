@@ -15,6 +15,8 @@ namespace LOP
         private const float RingOuter = 0.9f;
         private const float RingInner = 0.7f;
         private const int RingSegments = 32;
+        //  폭탄 터짐 범위 고리의 두께(m). 반지름은 설정의 터짐 반경.
+        private const float BlastRingWidth = 0.15f;
         private static readonly Color AimColor = new Color(1f, 1f, 1f, 0.45f);
         private static readonly Color CancelColor = new Color(0.6f, 0.6f, 0.6f, 0.3f);
         private static readonly Color TargetColor = new Color(1f, 0.85f, 0.3f, 0.7f);
@@ -30,10 +32,12 @@ namespace LOP
 
         private Mesh lineMesh;
         private Mesh ringMesh;
+        private Mesh blastRingMesh;
         private Material material;
         private readonly GameObject[] lines = new GameObject[3];
         private readonly System.Collections.Generic.List<float> yaws = new System.Collections.Generic.List<float>(3);
         private GameObject ring;
+        private GameObject blastRing;
         private KnockbackLateUpdateDriver driver;
 
         public KnockbackAimIndicatorView(KnockbackAimState aim, ActorRegistry actors, KnockbackClientState state,
@@ -48,6 +52,21 @@ namespace LOP
 
         /// <summary>조준선 폭 = 탄 지름(브롤스타즈처럼 공격이 지나가는 폭만큼 그린다).</summary>
         public static float LineWidthFor(float shotRadius) => shotRadius * 2f;
+
+        /// <summary>폭탄은 날아가는 폭이 아니라 끝에서 터지는 범위가 공격 범위라, 겨누는 동안 사거리 끝에 그 범위를 그린다.</summary>
+        public static bool ShowsBlastRing(KnockbackPadViewModel.AimKind kind, bool hasBomb)
+            => hasBomb && kind == KnockbackPadViewModel.AimKind.Aim;
+
+        /// <summary>몸에서 탄이 멈추는 곳까지 거리. 탄은 몸이 아니라 총구(몸 앞 <see cref="KnockbackFireSystem.MuzzleOffset"/>)에서 출발한다.</summary>
+        public static float LineLength(float range) => KnockbackFireSystem.MuzzleOffset + range;
+
+        /// <summary>터짐 고리 중심 = 몸에서 겨눈 쪽(yaw, 도)으로 탄이 멈추는 곳. 높이는 바닥.</summary>
+        public static Vector3 BlastRingCenter(Vector3 body, float yawDegrees, float range)
+        {
+            float rad = yawDegrees * Mathf.Deg2Rad;
+            float reach = LineLength(range);
+            return new Vector3(body.x + Mathf.Sin(rad) * reach, Height, body.z + Mathf.Cos(rad) * reach);
+        }
 
         /// <summary>이 표시 종류에 칠할 색. 그리지 않는 종류는 null.</summary>
         public static Color? ColorOf(KnockbackPadViewModel.AimKind kind, bool hasBomb = false)
@@ -76,10 +95,12 @@ namespace LOP
         public void Start()
         {
             lineMesh = BuildLineMesh();
-            ringMesh = BuildRingMesh();
-            material = CreateTransparentMaterial();
+            ringMesh = BuildRingMesh(RingInner, RingOuter);
+            blastRingMesh = BuildRingMesh(Mathf.Max(0f, config.BlastRadius - BlastRingWidth), config.BlastRadius);
+            material = CreateAimMaterial();
             for (int i = 0; i < lines.Length; i++) lines[i] = CreatePiece("AimLine" + i, lineMesh);
             ring = CreatePiece("AimTargetRing", ringMesh);
+            blastRing = CreatePiece("AimBlastRing", blastRingMesh);
             driver = KnockbackLateUpdateDriver.Create("KnockbackAimIndicatorDriver", Place);
         }
 
@@ -87,6 +108,7 @@ namespace LOP
         {
             foreach (var l in lines) l.SetActive(false);
             ring.SetActive(false);
+            blastRing.SetActive(false);
 
             if (material == null)
             {
@@ -124,8 +146,13 @@ namespace LOP
                 {
                     var line = lines[i];
                     line.transform.SetPositionAndRotation(new Vector3(body.x, Height, body.z), Quaternion.Euler(0f, yaws[i], 0f));
-                    line.transform.localScale = new Vector3(1f, 1f, aim.Range > 0f ? aim.Range : config.ShotRange);
+                    line.transform.localScale = new Vector3(1f, 1f, LineLength(aim.Range > 0f ? aim.Range : config.ShotRange));
                     line.SetActive(true);
+                }
+                if (ShowsBlastRing(kind, aim.HasBomb))
+                {
+                    blastRing.transform.position = BlastRingCenter(body, aim.AimYaw, aim.Range > 0f ? aim.Range : config.ShotRange);
+                    blastRing.SetActive(true);
                 }
             }
         }
@@ -145,7 +172,7 @@ namespace LOP
             return mesh;
         }
 
-        private static Mesh BuildRingMesh()
+        private static Mesh BuildRingMesh(float inner, float outer)
         {
             var verts = new Vector3[RingSegments * 2];
             var tris = new int[RingSegments * 6];
@@ -153,8 +180,8 @@ namespace LOP
             {
                 float a = i * Mathf.PI * 2f / RingSegments;
                 var dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                verts[i * 2] = dir * RingInner;
-                verts[i * 2 + 1] = dir * RingOuter;
+                verts[i * 2] = dir * inner;
+                verts[i * 2 + 1] = dir * outer;
                 int next = (i + 1) % RingSegments;
                 int t = i * 6;
                 tris[t] = i * 2; tris[t + 1] = next * 2 + 1; tris[t + 2] = i * 2 + 1;
@@ -163,6 +190,17 @@ namespace LOP
             var mesh = new Mesh { name = "AimRing", vertices = verts, triangles = tris };
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        //  겹친 조각을 한 번만 칠하는 전용 셰이더(산탄 세 줄·터짐 고리가 겹쳐도 진해지지 않는다). 없으면 보통 반투명.
+        private static Material CreateAimMaterial()
+        {
+            var shader = Resources.Load<Shader>("Shaders/KnockbackAimDecal");
+            if (shader == null || !shader.isSupported)
+            {
+                return CreateTransparentMaterial();
+            }
+            return new Material(shader) { renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent };
         }
 
         internal static Material CreateTransparentMaterial()
@@ -201,6 +239,8 @@ namespace LOP
             if (driver != null) Object.Destroy(driver.gameObject);
             foreach (var l in lines) if (l != null) Object.Destroy(l);
             if (ring != null) Object.Destroy(ring);
+            if (blastRing != null) Object.Destroy(blastRing);
+            if (blastRingMesh != null) Object.Destroy(blastRingMesh);
             if (lineMesh != null) Object.Destroy(lineMesh);
             if (ringMesh != null) Object.Destroy(ringMesh);
             if (material != null) Object.Destroy(material);

@@ -46,10 +46,6 @@ namespace LOP.UI
             }
         }
 
-        /// <summary>뒤 고리 색. 다 떨어져 채울 호가 없을 때는 경고 깜박임을 뒤 고리가 대신 보여 준다.</summary>
-        public static Color TrackColorFor(float fill, bool warning)
-            => warning && fill <= 0f ? Alert : Track;
-
         private void Draw(MeshGenerationContext mgc)
         {
             var r = contentRect;
@@ -63,7 +59,7 @@ namespace LOP.UI
             p.lineWidth = thickness;
             p.lineCap = LineCap.Butt;
 
-            p.strokeColor = TrackColorFor(fill, warning);
+            p.strokeColor = Track;
             p.BeginPath();
             p.Arc(center, radius, 0f, 360f);
             p.Stroke();

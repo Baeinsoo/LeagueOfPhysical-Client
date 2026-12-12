@@ -54,6 +54,7 @@ namespace LOP.UI
         public float RingFill => staminaRatio.Value;
         public bool RingVisible { get; private set; }
         public bool RingWarning { get; private set; }
+        public bool RingExhausted { get; private set; }
 
         public SkydivePadViewModel(PlayerInputManager input, CameraController cameraController,
                                    IPlayerContext playerContext,
@@ -189,10 +190,12 @@ namespace LOP.UI
             {
                 RingVisible = false;
                 RingWarning = false;
+                RingExhausted = false;
                 return;
             }
 
             var stamina = entity.Get<Stamina>();
+            float previousRatio = staminaRatio.Value;
             if (stamina != null && config.StaminaMax > 0f)
             {
                 staminaRatio.Value = stamina.Current / config.StaminaMax;
@@ -201,6 +204,7 @@ namespace LOP.UI
             bool gliding = entity.Get<LOP.Posture>()?.Gliding ?? false;
             RingVisible = StaminaRingRules.Visible(staminaRatio.Value, gliding, sinceFull);
             RingWarning = StaminaRingRules.Warning(staminaRatio.Value);
+            RingExhausted = StaminaRingRules.Exhausted(RingExhausted, previousRatio, staminaRatio.Value);
 
             var velocity = entity.Get<GameFramework.World.Velocity>();
             SpeedLines = velocity == null ? 0f : LOP.SkydiveLookRules.SpeedLines(-velocity.Linear.Y);

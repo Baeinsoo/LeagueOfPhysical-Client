@@ -43,18 +43,37 @@ namespace LOP.Tests
         public void 경고_중엔_빨강과_초록이_번갈아_나온다()
         {
             float half = StaminaRingRules.BlinkPeriod * 0.5f;
-            Assert.IsTrue(StaminaRingRules.ShowAlertColor(true, 0.1f * half));
-            Assert.IsFalse(StaminaRingRules.ShowAlertColor(true, half + 0.1f * half));
-            Assert.IsTrue(StaminaRingRules.ShowAlertColor(true, StaminaRingRules.BlinkPeriod + 0.1f * half));
-            Assert.IsFalse(StaminaRingRules.ShowAlertColor(false, 0.1f * half));
+            Assert.IsTrue(StaminaRingRules.ShowAlertColor(false, true, 0.1f * half));
+            Assert.IsFalse(StaminaRingRules.ShowAlertColor(false, true, half + 0.1f * half));
+            Assert.IsTrue(StaminaRingRules.ShowAlertColor(false, true, StaminaRingRules.BlinkPeriod + 0.1f * half));
+            Assert.IsFalse(StaminaRingRules.ShowAlertColor(false, false, 0.1f * half));
         }
 
-        //  다 떨어져 채울 호가 없을 때도 경고 깜박임이 보여야 한다 — 뒤 고리를 빨강으로 칠한다.
+        //  왕눈처럼 바닥난 뒤엔 깜박이지 않고 빨강으로 다 찰 때까지 찬다.
         [Test]
-        public void 바닥났을_때는_뒤_고리가_경고색으로_깜박인다()
+        public void 탈진_중엔_깜박임_없이_늘_빨강()
         {
-            Assert.AreNotEqual(StaminaRingElement.TrackColorFor(0f, false), StaminaRingElement.TrackColorFor(0f, true));
-            Assert.AreEqual(StaminaRingElement.TrackColorFor(0.5f, false), StaminaRingElement.TrackColorFor(0.5f, true), "호가 있으면 뒤 고리는 그대로");
+            float half = StaminaRingRules.BlinkPeriod * 0.5f;
+            Assert.IsTrue(StaminaRingRules.ShowAlertColor(true, true, 0.1f * half));
+            Assert.IsTrue(StaminaRingRules.ShowAlertColor(true, true, half + 0.1f * half));
+            Assert.IsTrue(StaminaRingRules.ShowAlertColor(true, false, half + 0.1f * half));
+        }
+
+        [Test]
+        public void 바닥나면_탈진_다_찰_때까지_유지()
+        {
+            Assert.IsFalse(StaminaRingRules.Exhausted(false, 0.12f, 0.1f), "줄어드는 중엔 아직 아니다");
+            Assert.IsTrue(StaminaRingRules.Exhausted(false, 0.01f, 0f), "바닥나는 순간");
+            Assert.IsTrue(StaminaRingRules.Exhausted(true, 0.29f, 0.3f), "다시 차는 중 — 25%를 넘어도");
+            Assert.IsTrue(StaminaRingRules.Exhausted(true, 0.98f, 0.99f));
+            Assert.IsFalse(StaminaRingRules.Exhausted(true, 0.99f, 1f), "다 차면 초록으로");
+        }
+
+        //  되살아나며 한 번에 다 차고 곧바로 활공해 100%를 못 본 경우에도 풀려야 한다(실제 판에서 겪음).
+        [Test]
+        public void 한_번에_다_채워지면_탈진이_풀린다()
+        {
+            Assert.IsFalse(StaminaRingRules.Exhausted(true, 0.05f, 0.92f));
         }
     }
 }

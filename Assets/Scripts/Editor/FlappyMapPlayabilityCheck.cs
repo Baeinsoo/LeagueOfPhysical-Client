@@ -198,6 +198,12 @@ namespace LOP.EditorTools
                 Bail("MasterData에서 FlappyConfig를 못 읽었다 — 패키지 StreamingAssets를 확인하라.");
                 return;
             }
+            string unsupported = LOP.MapTools.CheckBailout.UnsupportedBody(config.BodyRadius, config.BodyLength);
+            if (unsupported != null)
+            {
+                Bail(unsupported);
+                return;
+            }
             var shape = ShapeFrom(config);
             ScanAirflows();
             var spawns = ReadSpawns();
@@ -3095,6 +3101,7 @@ namespace LOP.EditorTools
             //  움직이는 장애물이 쳐서 들어오면 기절 — FlappyWorld.Mutation과 같은 자리·같은 판정.
             //  꺼진 문지기는 질의에 안 잡히므로 따로 가리지 않는다.
             if (moversLive && state.Stun <= 0f && state.Invuln <= 0f
+                //  누운 길이 0 — 누운 몸이면 Run 첫머리(CheckBailout.UnsupportedBody)에서 이미 멈췄다.
                 && LOP.FlappyMoverOverlap.StruckBy(state.Position, shape.Radius, shape.Height, mapMask, 0f, shape.Head))
             {
                 state.Stun = shape.StunTime;

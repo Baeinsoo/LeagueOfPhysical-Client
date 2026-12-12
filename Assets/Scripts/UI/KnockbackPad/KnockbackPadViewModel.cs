@@ -417,6 +417,11 @@ namespace LOP.UI
             {
                 kind = AimKind.None;
             }
+            // 취소 자리에 딱 맞춰 돌아오면(끌기 0) 방향이 없다 — 회색 선을 마지막으로 겨눈 쪽에 남긴다.
+            if (kind == AimKind.Cancel && !yaw.HasValue)
+            {
+                yaw = aimState.AimYaw;
+            }
             // 톡 표시를 실제로 나갈 탄과 맞춘다: 사거리 밖 적은 고리 대신 그쪽 조준선(탄은 사거리에서 멈춘다),
             //  겨눌 것이 없으면 바라보는 쪽 조준선.
             if (kind == AimKind.AutoTarget && (target - me).sqrMagnitude > aimState.Range * aimState.Range)
@@ -454,7 +459,6 @@ namespace LOP.UI
 
         /// <summary>발사 스틱 가운데 원(취소 구간)의 반지름(px). 취소 경계(<see cref="DragThreshold"/>)를 그대로 옮긴 값이다.</summary>
         public static float CancelRingRadius(float dragRadiusPx) => DragThreshold * dragRadiusPx;
-
 
         /// <summary>
         /// 발사 → 취소로 막 바뀐 순간에만 true. 취소 구간에 들어갔다고 손끝으로 알려 주려는 것이다.

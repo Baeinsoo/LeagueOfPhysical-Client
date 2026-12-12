@@ -12,6 +12,8 @@
         <!-- 손가락이 닿기 전에는 "여기서 쏜다"는 안내 자리이고, 누르면 누른 자리로 옮겨 간다. -->
         <ui:VisualElement name="fire-button" class="fire-button" picking-mode="Ignore">
             <ui:VisualElement name="fire-handle" class="fire-handle" picking-mode="Ignore" />
+            <!-- 취소 고리: 끌었다 이 안으로 돌아와 떼면 쏘지 않는다. 손잡이보다 작아서 손잡이 위에 그린다. 크기는 코드가 취소 경계에서 잡는다. -->
+            <ui:VisualElement name="fire-cancel-ring" class="fire-cancel-ring" picking-mode="Ignore" />
         </ui:VisualElement>
         <!-- 탄 수 막대: 버튼의 자식이 아니다(날아가는 동안 버튼이 흐려져도 또렷하게). 매 프레임 버튼 위를 따라간다. -->
         <ui:VisualElement name="ammo-bar" class="ammo-bar" picking-mode="Ignore" />

@@ -272,6 +272,29 @@ namespace LOP.Tests
         {
             Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.DesktopClickFires(hitNothing, hitPad, hitSuper));
         }
+
+        [Test]
+        public void 취소_고리_테두리가_실제로_취소되는_경계와_같다()
+        {
+            const float dragRadiusPx = 147f;
+            float ring = LOP.UI.KnockbackPadViewModel.CancelRingRadius(dragRadiusPx);
+            Assert.Greater(ring, 0f);
+            //  한 번 밖으로 끈 뒤, 손가락이 고리 바로 안이면 취소, 바로 밖이면 발사.
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.ReleaseOutcome.Cancel,
+                LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(1f, (ring - 0.5f) / dragRadiusPx));
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.ReleaseOutcome.Fire,
+                LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(1f, (ring + 0.5f) / dragRadiusPx));
+        }
+
+        [TestCase(false, 0f, 0f, 0)]   // 안 누름 → 숨김
+        [TestCase(false, 1f, 0.1f, 0)] // 안 누름이면 끌기 값이 남아 있어도 숨김
+        [TestCase(true, 0f, 0f, 1)]    // 막 누름(톡 자리) → 보임
+        [TestCase(true, 1f, 0.9f, 1)]  // 밖으로 끈 채 → 보임
+        [TestCase(true, 1f, 0.1f, 2)]  // 끌었다 가운데로 돌아옴 → 지금 떼면 취소, 진하게
+        public void 취소_고리_모습(bool pressed, float maxDrag01, float currentDrag01, int expected)
+        {
+            Assert.AreEqual(expected, (int)LOP.UI.KnockbackPadViewModel.CancelRingState(pressed, maxDrag01, currentDrag01));
+        }
     }
 
     public class KnockbackPadSuperTests

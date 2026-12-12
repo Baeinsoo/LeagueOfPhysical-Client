@@ -68,6 +68,7 @@ namespace LOP
                 //  EmergencyUsed는 안 싣는다 — 남에게는 TryStartGlide가 안 불려 그 값이 예측에
                 //  영향을 줄 길이 없다(true를 안 보내도 잘못 접힐 일이 없다는 뜻).
                 stamina.EmergencyRemaining = snap.emergencyRemaining;
+                stamina.Exhausted = snap.staminaExhausted;
             }
 
             var storm = entity.Get<StormState>();

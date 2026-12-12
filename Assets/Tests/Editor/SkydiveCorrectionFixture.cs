@@ -57,7 +57,7 @@ namespace LOP.Tests
         }
 
         public static EntitySnap Snap(string entityId, long tick, float postureAxis = 0f,
-            bool gliding = false, float stamina = 0f, float emergencyRemaining = 0f)
+            bool gliding = false, float stamina = 0f, float emergencyRemaining = 0f, bool staminaExhausted = false)
             => new EntitySnap
             {
                 entityId = entityId,
@@ -66,6 +66,7 @@ namespace LOP.Tests
                 gliding = gliding,
                 stamina = stamina,
                 emergencyRemaining = emergencyRemaining,
+                staminaExhausted = staminaExhausted,
             };
 
         private static GameFramework.World.Entity Diver(string id)

@@ -93,7 +93,7 @@ namespace LOP.Tests
             var handler = Fixture.Handler(out _, out var diver);
 
             handler.ApplyAuthoritative(diver, Fixture.Snap(diver.Id, tick: Fixture.SnapTick,
-                postureAxis: 0.7f, gliding: true, stamina: 42f, emergencyRemaining: 0.35f), Fixture.TickInterval);
+                postureAxis: 0.7f, gliding: true, stamina: 42f, emergencyRemaining: 0.35f, staminaExhausted: true), Fixture.TickInterval);
 
             Assert.AreEqual(0.7f, diver.Get<Posture>().Axis, 1e-4f);
             Assert.IsTrue(diver.Get<Posture>().Gliding);
@@ -102,6 +102,8 @@ namespace LOP.Tests
             //  이 값이 서버 스냅으로만 채워진다. 안 덮으면 다음 틱 StaminaSystem.Tick이
             //  "잔고 0, 구제 창도 0"으로 보고 곧바로 접어 버린다(리뷰가 잡은 버그).
             Assert.AreEqual(0.35f, diver.Get<Stamina>().EmergencyRemaining, 1e-4f);
+            //  탈진(다 찰 때까지 고리 빨강)도 스태미나와 함께 덮는다 — 재접속 등으로 로컬이 모르는 경우.
+            Assert.IsTrue(diver.Get<Stamina>().Exhausted);
         }
 
         [Test]

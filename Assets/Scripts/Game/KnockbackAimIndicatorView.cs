@@ -57,11 +57,15 @@ namespace LOP
         public static bool ShowsBlastRing(KnockbackPadViewModel.AimKind kind, bool hasBomb)
             => hasBomb && kind == KnockbackPadViewModel.AimKind.Aim;
 
-        /// <summary>터짐 고리 중심 = 몸에서 겨눈 쪽(yaw, 도)으로 사거리만큼. 높이는 바닥.</summary>
+        /// <summary>몸에서 탄이 멈추는 곳까지 거리. 탄은 몸이 아니라 총구(몸 앞 <see cref="KnockbackFireSystem.MuzzleOffset"/>)에서 출발한다.</summary>
+        public static float LineLength(float range) => KnockbackFireSystem.MuzzleOffset + range;
+
+        /// <summary>터짐 고리 중심 = 몸에서 겨눈 쪽(yaw, 도)으로 탄이 멈추는 곳. 높이는 바닥.</summary>
         public static Vector3 BlastRingCenter(Vector3 body, float yawDegrees, float range)
         {
             float rad = yawDegrees * Mathf.Deg2Rad;
-            return new Vector3(body.x + Mathf.Sin(rad) * range, Height, body.z + Mathf.Cos(rad) * range);
+            float reach = LineLength(range);
+            return new Vector3(body.x + Mathf.Sin(rad) * reach, Height, body.z + Mathf.Cos(rad) * reach);
         }
 
         /// <summary>이 표시 종류에 칠할 색. 그리지 않는 종류는 null.</summary>
@@ -142,7 +146,7 @@ namespace LOP
                 {
                     var line = lines[i];
                     line.transform.SetPositionAndRotation(new Vector3(body.x, Height, body.z), Quaternion.Euler(0f, yaws[i], 0f));
-                    line.transform.localScale = new Vector3(1f, 1f, aim.Range > 0f ? aim.Range : config.ShotRange);
+                    line.transform.localScale = new Vector3(1f, 1f, LineLength(aim.Range > 0f ? aim.Range : config.ShotRange));
                     line.SetActive(true);
                 }
                 if (ShowsBlastRing(kind, aim.HasBomb))

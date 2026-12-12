@@ -14,8 +14,8 @@ namespace LOP.UI
         private const float StickRadius = 147f;
         // 발사 버튼을 끌 때 끝까지 끈 것으로 치는 거리(px).
         private const float FireDragRadius = 147f;
-        //  두 손잡이 모두 지름 140px(USS).
-        private const float HandleRadius = 70f;
+        //  손잡이 반지름을 레이아웃에서 못 읽었을 때(첫 배치 전)만 쓴다. USS의 손잡이 지름 140px.
+        private const float FallbackHandleRadius = 70f;
         private const float StunnedFireOpacity = 0.35f;
 
         private readonly KnockbackPadViewModel _viewModel;
@@ -78,8 +78,8 @@ namespace LOP.UI
             _moveDot = Root.Q<VisualElement>("joystick-center-dot");
             SizeCenterDot(_fireDot, dot);
             SizeCenterDot(_moveDot, dot);
-            RevealCenterDot(_fireDot, 0f);
-            RevealCenterDot(_moveDot, 0f);
+            RevealCenterDot(_fireDot, _fireHandle, 0f);
+            RevealCenterDot(_moveDot, _joystickHandle, 0f);
             _fireArea = Root.Q<VisualElement>("fire-area");
             _fireArea.RegisterCallback<PointerDownEvent>(OnFireDown);
             _fireArea.RegisterCallback<PointerMoveEvent>(OnFireMove);
@@ -120,14 +120,17 @@ namespace LOP.UI
         }
 
         //  visibility가 아니라 opacity로 숨긴다 — 자식에 visibility를 주면 스틱 바탕(joystick-bg)을 숨겨도 원만 남는다.
-        private static void RevealCenterDot(VisualElement dot, float handleOffsetPx)
+        private static void RevealCenterDot(VisualElement dot, VisualElement handle, float handleOffsetPx)
         {
             if (dot == null)
             {
                 return;
             }
             float radius = KnockbackPadViewModel.CenterDotRadius(FireDragRadius);
-            dot.style.opacity = KnockbackPadViewModel.CenterDotVisible(handleOffsetPx, HandleRadius, radius) ? 1f : 0f;
+            //  USS에서 손잡이 크기를 바꿔도 드러나는 기준이 따라가게 실제 배치된 폭에서 읽는다.
+            float width = handle != null ? handle.resolvedStyle.width : float.NaN;
+            float handleRadius = width > 0f ? width * 0.5f : FallbackHandleRadius;
+            dot.style.opacity = KnockbackPadViewModel.CenterDotVisible(handleOffsetPx, handleRadius, radius) ? 1f : 0f;
         }
 
         private static void SizeCenterDot(VisualElement dot, float radius)
@@ -315,7 +318,7 @@ namespace LOP.UI
             //  단, 고리 밖으로 빠져나가지 않게 고리 반경(FireHandleMaxOffset)에서 멈춘다.
             Vector2 handle = Vector2.ClampMagnitude(clamped, FireHandleMaxOffset);
             _fireHandle.style.translate = new Translate(handle.x, handle.y);
-            RevealCenterDot(_fireDot, handle.magnitude);
+            RevealCenterDot(_fireDot, _fireHandle, handle.magnitude);
             float now = Time.unscaledTime;
             _fireSamples.Add((now, _fireDrag));
             while (_fireSamples.Count > 2 && _fireSamples[1].time < now - 0.3f) _fireSamples.RemoveAt(0);
@@ -356,7 +359,7 @@ namespace LOP.UI
             {
                 _fireHandle.style.translate = new Translate(0, 0);
             }
-            RevealCenterDot(_fireDot, 0f);
+            RevealCenterDot(_fireDot, _fireHandle, 0f);
             RestoreFireButton();
         }
 
@@ -399,7 +402,7 @@ namespace LOP.UI
             Show(_joystickBg);
             Place(_joystickBg, _stickOrigin);
             CenterInParent(_joystickHandle, _joystickBg, Vector2.zero);
-            RevealCenterDot(_moveDot, 0f);
+            RevealCenterDot(_moveDot, _joystickHandle, 0f);
             ((VisualElement)evt.currentTarget).CapturePointer(evt.pointerId);
         }
 
@@ -413,7 +416,7 @@ namespace LOP.UI
             Vector2 stick = FloatingStick.Follow(ref _stickOrigin, _stickAnchor, evt.localPosition, StickRadius, _stickMaxDrift);
             Place(_joystickBg, _stickOrigin);
             CenterInParent(_joystickHandle, _joystickBg, stick * StickRadius);
-            RevealCenterDot(_moveDot, (stick * StickRadius).magnitude);
+            RevealCenterDot(_moveDot, _joystickHandle, (stick * StickRadius).magnitude);
 
             // UI의 y는 아래가 양수라 뒤집어야 "위로 밀면 앞으로"가 된다.
             _viewModel.Move(new Vector2(stick.x, -stick.y));

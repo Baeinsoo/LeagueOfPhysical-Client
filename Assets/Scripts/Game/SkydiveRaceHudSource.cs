@@ -21,6 +21,9 @@ namespace LOP.UI
         //  테스트 seam — 실제로는 맵 씬의 SpawnPoint 중 가장 높은 y(서버가 몸을 세우는 자리라 출발 높이다).
         internal Func<float?> spawnTopY = FindSpawnTopY;
 
+        //  예측은 결승을 못 봤는데 서버가 등수를 준 판에서 시계를 세울 틱 — 등수가 처음 보인 시각.
+        private long? _placedAtTick;
+
         //  한 번 정하면 판 내내 그대로 둔다 — 떨어지면서 출발 높이가 따라오면 막대가 줄어든다.
         private float? _startY;
         private double _lastLookupAt = double.NegativeInfinity;
@@ -43,6 +46,22 @@ namespace LOP.UI
             _runner = runner;
             _finishLine = finishLine;
             _savePads = savePads;
+        }
+
+        //  보통은 내 예측이 결승선을 넘은 틱. 예측이 정령을 놓쳤는데 서버는 결승이라 했으면(결승 틱은 스냅에 안 실린다)
+        //  결승 화면은 서버 등수로 뜨므로, 시계도 등수가 처음 보인 시각에 세운다.
+        private long MyFinishedTick(GameFramework.World.Entity me, int placement, GameFramework.Runner.ITickUpdater ticker)
+        {
+            long predicted = me.Get<FinishState>()?.FinishedTick ?? FinishState.NotFinished;
+            if (predicted != FinishState.NotFinished || placement <= 0)
+            {
+                return predicted;
+            }
+            if (_placedAtTick == null && ticker != null && ticker.interval > 0d)
+            {
+                _placedAtTick = (long)Math.Floor(ticker.elapsedTime / ticker.interval);
+            }
+            return _placedAtTick ?? FinishState.NotFinished;
         }
 
         public void Fill(RaceHudFrame frame)
@@ -73,7 +92,7 @@ namespace LOP.UI
 
                 if (entity.Id == frame.MyId)
                 {
-                    frame.MyFinishedTick = entity.Get<FinishState>()?.FinishedTick ?? FinishState.NotFinished;
+                    frame.MyFinishedTick = MyFinishedTick(entity, placement, ticker);
                 }
             }
 

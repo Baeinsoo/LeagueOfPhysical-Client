@@ -46,7 +46,6 @@ namespace LOP.UI
         private const float NoticeFade = 0.3f;
         private const float FlashSeconds = 0.35f;
         private const float FlashStart = 0.6f;
-        private const float BlinkPeriod = 0.25f;
         private float _noticeAge = float.MaxValue;
         private float _flashAge = float.MaxValue;
         private float _blinkClock;
@@ -192,12 +191,11 @@ namespace LOP.UI
 
             var p = RuntimePanelUtils.CameraTransformWorldToPanel(panel, world, cam);
             _ring.style.display = DisplayStyle.Flex;
-            _ring.style.left = p.x - 22f;
-            _ring.style.top = p.y - 22f;
+            //  고리 크기(USS 66px)의 반 — 앵커가 고리 한가운데에 오게.
+            _ring.style.left = p.x - 33f;
+            _ring.style.top = p.y - 33f;
             _ring.Fill = _viewModel.RingFill;
-            _ring.Warning = _viewModel.RingWarning;
-            // 경고 중에는 0.25초 주기로 깜박인다.
-            _ring.style.opacity = _viewModel.RingWarning && (int)(_blinkClock / (BlinkPeriod * 0.5f)) % 2 == 1 ? 0.3f : 1f;
+            _ring.Warning = StaminaRingRules.ShowAlertColor(_viewModel.RingWarning, _blinkClock);
         }
 
         private void OnStickDown(PointerDownEvent evt)

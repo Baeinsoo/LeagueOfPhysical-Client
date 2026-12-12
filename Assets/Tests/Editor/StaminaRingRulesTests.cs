@@ -37,5 +37,16 @@ namespace LOP.Tests
             Assert.IsFalse(StaminaRingRules.Warning(0.25f));
             Assert.IsFalse(StaminaRingRules.Warning(0.8f));
         }
+
+        //  젤다처럼 흐려지지 않고 빨강·초록이 번갈아 나온다 — 경고가 아니면 늘 초록.
+        [Test]
+        public void 경고_중엔_빨강과_초록이_번갈아_나온다()
+        {
+            float half = StaminaRingRules.BlinkPeriod * 0.5f;
+            Assert.IsTrue(StaminaRingRules.ShowAlertColor(true, 0.1f * half));
+            Assert.IsFalse(StaminaRingRules.ShowAlertColor(true, half + 0.1f * half));
+            Assert.IsTrue(StaminaRingRules.ShowAlertColor(true, StaminaRingRules.BlinkPeriod + 0.1f * half));
+            Assert.IsFalse(StaminaRingRules.ShowAlertColor(false, 0.1f * half));
+        }
     }
 }

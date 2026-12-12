@@ -49,7 +49,7 @@ namespace LOP.Tests
             Assert.IsFalse(StaminaRingRules.ShowAlertColor(false, false, 0.1f * half));
         }
 
-        //  왕눈처럼 바닥난 뒤엔 깜박이지 않고 빨강으로 다 찰 때까지 찬다.
+        //  왕눈처럼 바닥난 뒤엔 깜박이지 않고 탈진이 풀릴 때까지 빨강으로 찬다.
         [Test]
         public void 탈진_중엔_깜박임_없이_늘_빨강()
         {

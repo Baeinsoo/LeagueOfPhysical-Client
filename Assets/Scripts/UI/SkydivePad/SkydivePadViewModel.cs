@@ -59,8 +59,6 @@ namespace LOP.UI
         public bool RingVisible { get; private set; }
         public bool RingWarning { get; private set; }
 
-        /// <summary>발 딛고 있나. 점프 버튼은 이때만 보인다 — 낙하 중엔 뜰 곳이 없다.</summary>
-
         public SkydivePadViewModel(PlayerInputManager input, CameraController cameraController,
                                    IPlayerContext playerContext,
                                    GameFramework.World.EntityRegistry entityRegistry,

@@ -350,7 +350,7 @@ namespace LOP.MapTools
         //  지형 (프로토타입 TERRAIN)
         //  DiveNarrow(수직 갱 반 높이) 10-12 사람 판 2.8 → 4.3: 갱 입구에서 떨어지기 시작하는 몸을 내려오는 천장이 먼저 박았다(맵 검사기 처방 "천장 1.5 m 올려라").
         const double DropLen = 8, Drop = 22, DiveNarrow = 4.3;
-        const double ClimbLen = 16, Climb = 21, ClimbNarrow = 1.4;
+        const double ClimbLen = 16, Climb = 21, ClimbNarrow = 1.5;
         const double CoasterLen = 45, CoasterAmp = 4, CoasterPer = 30;
 
         //  10-07 난이도 올림 — 쉬던 구간을 한계 쪽으로. 직선(긴 통로)·S자(롤러코스터)는 한계와 예전 값 사이로 타협.
@@ -368,6 +368,9 @@ namespace LOP.MapTools
         /// 속도를 못 죽여 파이프에 박았다(맵 검사기 봇 전부 — 지형 판정). 8 m면 떨어지고 → 한 번 쳐서 → 꼭대기에서 틈을 지난다.
         /// 10-13 사람 판 +2.6 → +1.4(간격 6.8 m). 계단 틈은 흔들린다(진폭·주기·관문마다 위상).</summary>
         const double StairExtra = 1.4, StairWobble = 1.0, StairPeriod = 3.0, StairPhaseStep = 60;
+        /// <summary>계단 관문 틈(12-12 두 원 판정: 보통 3.75 → 4.25). 기수 머리가 몸 위로 0.56 m 더 나와, 내려오다 다음 틈 위 파이프에
+        /// 머리를 박았다(맵 검사 위상 훑기 0/88, 머리 끄면 1~8/88. 4.05로는 막힘이 61 → 38위상으로 줄기만 했다).</summary>
+        const double StairGap = 4.25;
         /// <summary>급반전 오르내림(예전 ±4.0).</summary>
         //  10-12 사람 판 5.5 → 4.5: 낮은 관문에서 나와 다음 높은 관문까지 5.5 m를 못 올라 맵 검사기 봇 7/10이 박았다(깔때기 0.3 m 밖).
         const double Flip = 4.5;
@@ -383,7 +386,7 @@ namespace LOP.MapTools
         const double ForkMergeRoom = 3.0;
         /// <summary>롤러코스터 굴 틈(예전 5.0 → 10-07 4.85 → 10-09 3막 4.8. 4.7은 검사에서 거의 못 지난다.
         /// 10-13 4.8 → 4.4 — 길이 30 m 물결 한 번이라 짧다).</summary>
-        const double CoasterGap = 4.4;
+        const double CoasterGap = 4.7;
 
         /// <summary>승강기: 관문 수 · 관문 사이 더 띄우는 거리(보통 5.4 + 2.6 = 8) · 진폭 · 주기 · 관문마다 위상.</summary>
         const int LiftGates = 4;
@@ -416,8 +419,9 @@ namespace LOP.MapTools
         const double ForkOther = 3.9;
         /// <summary>갈림길 반대쪽 보통 관문 틈 중심의 난수 폭(예전 4.0 → 2.0 → 10-09 3막 3.0 — 검사에서 가장 쉬운 곳이었다).</summary>
         const double ForkBand = 3.0;
-        /// <summary>갈림길 반대쪽 보통 관문의 틈(10-09 3막: 원조 3.75 → 3.3). 굴(3.1)보다는 넉넉한 "안전하지만 느린 길".</summary>
-        const double ForkGap = 3.3;
+        /// <summary>갈림길 반대쪽 보통 관문의 틈(10-09 3막: 원조 3.75 → 3.3, 12-12 두 원 판정으로 3.6 — 머리가 위 파이프에 걸려 계단 다음 막힘이 됐다).
+        /// 굴(3.1)보다는 넉넉한 "안전하지만 느린 길".</summary>
+        const double ForkGap = 3.6;
 
         /// <summary>구간 옵션(10-09 3막). 비워 두면 그 구간의 기본값 — 관문 수(슬라럼·계단 내리막), 길이(낮은 천장·롤러코스터·수직 갱·굴뚝), 높이 차(수직 갱·굴뚝).</summary>
         sealed class SectionOptions
@@ -463,9 +467,9 @@ namespace LOP.MapTools
                 cur += w + FREE;
             }
             //  움직이는 관문: Put과 같은 자리·같은 통로 꺾은선, 다만 Gates가 아니라 Lifts에 넣는다(Gates를 도는 굽기·옷이 고정 파이프를 굽지 않게).
-            void Lift(double center, double amp, double period, double phaseDeg)
+            void Lift(double center, double amp, double period, double phaseDeg, double gap = GAP)
             {
-                lifts.Add(new MineLift(new MineGate((float)(cur + PW / 2), (float)PW, (float)center, (float)GAP),
+                lifts.Add(new MineLift(new MineGate((float)(cur + PW / 2), (float)PW, (float)center, (float)gap),
                                        (float)amp, (float)period, (float)phaseDeg));
                 pts.Add((cur + PW / 2, baseY));
                 cur += PW + FREE;
@@ -562,7 +566,7 @@ namespace LOP.MapTools
                         break;
                     //  흔들리는 계단(10-13): 관문마다 4.5 m씩 뚝뚝 — 틈이 천천히 오르내려 들어갈 때를 읽는다. 통로도 계단처럼 따라 내려간다.
                     case "계단 내리막":
-                        for (int i = 0; i < (o?.Gates ?? 6); i++) { baseY -= StairDown; Lift(baseY, StairWobble, StairPeriod, i * StairPhaseStep); cur += StairExtra; }
+                        for (int i = 0; i < (o?.Gates ?? 6); i++) { baseY -= StairDown; Lift(baseY, StairWobble, StairPeriod, i * StairPhaseStep, StairGap); cur += StairExtra; }
                         break;
                     //  승강기(10-13, 긴 통로 자리): 보통 틈이 위아래로 천천히 — 관문 사이 8 m에서 움직임을 읽고 들어간다.
                     case "승강기":

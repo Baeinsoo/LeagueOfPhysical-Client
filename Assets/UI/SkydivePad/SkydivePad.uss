@@ -30,31 +30,31 @@
     opacity: 0.6;
 }
 .posture-track--active { opacity: 1; right: auto; bottom: auto; }
-/* 패러세일 구간: 손잡이 중심이 이 안에 들어오면 펴진다 — (1 − 0.45) / 2 = 27.5%. 다이브 구간도 같은 폭. */
+/* 패러세일 구간: 손잡이 중심이 이 안에 들어오면 펴진다 — (200 − 0.45 × 160) / 400 = 32%. 다이브 구간도 같은 폭. */
 .posture-glide-zone {
-    position: absolute; left: 0; top: 0; bottom: 0; width: 27.5%;
+    position: absolute; left: 0; top: 0; bottom: 0; width: 32%;
     border-top-left-radius: 40px; border-bottom-left-radius: 40px;
     background-color: rgb(54, 169, 230);
 }
 .posture-dive-zone {
-    position: absolute; right: 0; top: 0; bottom: 0; width: 27.5%;
+    position: absolute; right: 0; top: 0; bottom: 0; width: 32%;
     border-top-right-radius: 40px; border-bottom-right-radius: 40px;
     background-color: rgba(240, 138, 44, 0.45);
 }
-/* 트랙 양 끝 그림. 손잡이가 끝까지 가면 그 위를 덮는다 — 그때는 손잡이가 같은 그림을 보여 준다. */
-.posture-end { position: absolute; top: 8px; width: 64px; height: 64px; }
+/* 트랙 양 끝 그림 — 손잡이 속 그림과 같은 크기. 손잡이가 끝까지 가면 그 위를 덮는다(그때는 손잡이가 같은 그림을 보여 준다). */
+.posture-end { position: absolute; top: 14px; width: 52px; height: 52px; }
 .posture-end-glide { left: 14px; }
 .posture-end-dive  { right: 14px; }
-/* 손잡이: 지금 자세 그림이 들어간 흰 원. 테두리 색이 자세를 따른다. 트랙보다 커서 위아래로 조금 나온다. */
+/* 손잡이: 지금 자세 그림이 들어간 흰 원. 테두리 색이 자세를 따른다. 트랙 높이 안에 들어간다. */
 .posture-handle {
-    position: absolute; left: 148px; top: -12px; width: 104px; height: 104px;
-    border-radius: 52px; background-color: rgb(255, 255, 255);
-    border-width: 7px; border-color: rgb(63, 191, 143);
+    position: absolute; left: 160px; top: 0; width: 80px; height: 80px;
+    border-radius: 40px; background-color: rgb(255, 255, 255);
+    border-width: 5px; border-color: rgb(63, 191, 143);
     align-items: center; justify-content: center;
 }
 .posture-handle--glide { border-color: rgb(54, 169, 230); }
 .posture-handle--dive  { border-color: rgb(240, 138, 44); }
-.posture-handle-glyph { width: 66px; height: 66px; }
+.posture-handle-glyph { width: 52px; height: 52px; }
 
 /* 알림 띠 — 가운데 위, 한 번에 하나 */
 .notice-band {

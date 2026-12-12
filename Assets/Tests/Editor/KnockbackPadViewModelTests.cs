@@ -296,6 +296,17 @@ namespace LOP.Tests
             Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.CenterDotVisible(handleOffsetPx, 70f, LOP.UI.KnockbackPadViewModel.CenterDotRadius(147f)));
         }
 
+        //  발사 스틱은 브롤스타즈처럼 제자리에 있다 — 그 원(반지름 147) 위를 눌러야 쏜다.
+        [TestCase(500f, 500f, true)]     // 한가운데
+        [TestCase(640f, 500f, true)]     // 가장자리 안
+        [TestCase(500f, 360f, true)]     // 위쪽 가장자리 안
+        [TestCase(650f, 500f, false)]    // 원 바로 밖
+        [TestCase(900f, 200f, false)]    // 오른쪽 다른 곳
+        public void 발사는_제자리_버튼_위를_눌러야_시작된다(float x, float y, bool expected)
+        {
+            Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.PressHitsFireButton(new Vector2(x, y), new Vector2(500f, 500f), 147f));
+        }
+
     }
 
     public class KnockbackPadSuperTests

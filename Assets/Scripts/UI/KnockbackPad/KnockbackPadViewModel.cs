@@ -460,6 +460,10 @@ namespace LOP.UI
         /// <summary>발사 스틱 가운데 원(취소 구간)의 반지름(px). 취소 경계(<see cref="DragThreshold"/>)를 그대로 옮긴 값이다.</summary>
         public static float CenterDotRadius(float dragRadiusPx) => DragThreshold * dragRadiusPx;
 
+        /// <summary>발사 스틱은 제자리에 있다(브롤스타즈). 누른 곳이 그 원 안이어야 발사가 시작된다.</summary>
+        public static bool PressHitsFireButton(Vector2 press, Vector2 buttonCenter, float buttonRadius)
+            => (press - buttonCenter).sqrMagnitude <= buttonRadius * buttonRadius;
+
         /// <summary>
         /// 가운데 원은 손잡이가 비켜나 가장자리가 드러날 때만 보인다(브롤스타즈). 손잡이가 반투명이라
         /// 숨기지 않으면 가만히 있을 때도 손잡이 너머로 어둡게 비친다.

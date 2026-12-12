@@ -293,9 +293,15 @@ namespace LOP.UI
             {
                 return;
             }
+            //  발사 스틱은 제자리(브롤스타즈 자리)에 있고, 그 원 위를 눌러야 쏜다. 다른 곳을 누르면 아무 일도 없다.
+            Rect button = _fireButton.worldBound;
+            if (!KnockbackPadViewModel.PressHitsFireButton(evt.position, button.center, button.width * 0.5f))
+            {
+                return;
+            }
             _firePointer = evt.pointerId;
+            //  끌기는 누른 자리에서 잰다 — 버튼 가장자리를 톡 눌러도 조준이 아니라 톡(자동 조준)이다.
             _fireOrigin = evt.position;
-            MoveFireButtonTo(_fireButton.parent.WorldToLocal(evt.position));
             _fireDrag = Vector2.zero;
             _fireMaxDrag01 = 0f;
             _fireSamples.Clear();
@@ -360,32 +366,6 @@ namespace LOP.UI
                 _fireHandle.style.translate = new Translate(0, 0);
             }
             RevealCenterDot(_fireDot, _fireHandle, 0f);
-            RestoreFireButton();
-        }
-
-        // 발사 스틱 그림을 누른 자리로 옮긴다. left/top은 부모 기준이라 넘기는 좌표는 부모 로컬 좌표여야 한다.
-        private void MoveFireButtonTo(Vector2 center)
-        {
-            if (_fireButton == null)
-            {
-                return;
-            }
-            _fireButton.style.right = StyleKeyword.Auto;
-            _fireButton.style.bottom = StyleKeyword.Auto;
-            Place(_fireButton, center);
-        }
-
-        // 놓으면 스타일시트에 적힌 원래 자리(오른쪽 아래 안내 자리)로 돌아간다.
-        private void RestoreFireButton()
-        {
-            if (_fireButton == null)
-            {
-                return;
-            }
-            _fireButton.style.left = StyleKeyword.Null;
-            _fireButton.style.top = StyleKeyword.Null;
-            _fireButton.style.right = StyleKeyword.Null;
-            _fireButton.style.bottom = StyleKeyword.Null;
         }
 
         private void OnStickDown(PointerDownEvent evt)

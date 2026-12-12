@@ -1,0 +1,111 @@
+{
+  "name": "knockback-item-slots",
+  "description": "넉백 오른쪽 위 내 아이템 칸 확인 — knockback-items-v2와 같은 픽스처·강제 키, 봇 없이 혼자(연습 판 — 밀려 떨어지지 않게). '장착 창'에서 서버 eval로 속도 2·사거리 3·탄 +1·산탄을 주고 '장착 읽기'에서 클라 HUD의 item-slots를 읽는다. '비우기 창'에서 다 비우고 '비움 읽기'에서 칸이 0개인지 본다.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 180
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 9,
+      "queue": "casual"
+    },
+    {
+      "op": "log",
+      "message": "강제 키 창 — 지금 클라 eval로 LOP.Debug.ForceGameModeId=11·ForceMapId를 켠다(판 뒤 끈다)"
+    },
+    {
+      "op": "wait",
+      "seconds": 8
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "ui_wait",
+      "name": "super-button",
+      "timeout_s": 120
+    },
+    {
+      "op": "log",
+      "message": "판 화면이 떴다 — 카운트다운 3초 + GO를 기다린다"
+    },
+    {
+      "op": "wait",
+      "seconds": 10
+    },
+    {
+      "op": "log",
+      "message": "장착 창"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.5
+    },
+    {
+      "op": "log",
+      "message": "장착 읽기"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "screenshot",
+      "as": "slots-on"
+    },
+    {
+      "op": "wait",
+      "seconds": 12
+    },
+    {
+      "op": "log",
+      "message": "비우기 창"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.5
+    },
+    {
+      "op": "log",
+      "message": "비움 읽기"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "screenshot",
+      "as": "slots-off"
+    },
+    {
+      "op": "wait",
+      "seconds": 4
+    },
+    {
+      "op": "log",
+      "message": "끝"
+    }
+  ]
+}

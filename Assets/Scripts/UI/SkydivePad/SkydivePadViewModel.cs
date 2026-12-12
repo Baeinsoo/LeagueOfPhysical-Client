@@ -9,7 +9,6 @@ namespace LOP.UI
     public class SkydivePadViewModel : System.IDisposable
     {
         // 슬라이더를 이만큼 왼쪽으로 밀면 패러세일이 펴진다. 도구라 반쯤 펼칠 수 없다.
-        private const float GlideThreshold = 0.45f;
 
         // 방향키 한 프레임이 손가락을 이만큼 끈 것과 같다(px). 드래그와 같은 경로로 넣어
         // 감속·한계각이 저절로 같아진다.
@@ -38,13 +37,10 @@ namespace LOP.UI
         private const float CatchHintDistance = 40f;
 
         private readonly ReactiveProperty<float> staminaRatio = new ReactiveProperty<float>(1f);
-        private readonly ReactiveProperty<bool> glideActive = new ReactiveProperty<bool>(false);
         private readonly ReactiveProperty<SkydivePose> shownPose = new ReactiveProperty<SkydivePose>(SkydivePose.Spread);
 
         public ReadOnlyReactiveProperty<float> StaminaRatio => staminaRatio;
 
-        /// <summary>슬라이더가 패러세일 구간까지 밀렸나. 아이콘을 키우는 데 쓴다.</summary>
-        public ReadOnlyReactiveProperty<bool> GlideActive => glideActive;
         /// <summary>손잡이에 보일 자세 — 밀고 있는 쪽. 손을 떼면 대자.</summary>
         public ReadOnlyReactiveProperty<SkydivePose> ShownPose => shownPose;
 
@@ -123,8 +119,7 @@ namespace LOP.UI
         /// </summary>
         public void Posture(float slider)
         {
-            bool glide = slider <= -GlideThreshold;
-            glideActive.Value = glide;
+            bool glide = PostureGlyphRules.PoseOf(slider) == SkydivePose.Glide;
             shownPose.Value = PostureGlyphRules.PoseOf(slider);
             // input?.는 입력 매니저 없이 여는 시험용이다.
             input?.SetPosing(true);
@@ -135,7 +130,6 @@ namespace LOP.UI
         /// <summary>손을 떼면 대자로 돌아온다. 스카이다이빙 상태 자체는 착지 전까지 유지된다.</summary>
         public void ReleasePosture()
         {
-            glideActive.Value = false;
             shownPose.Value = SkydivePose.Spread;
             input?.SetPosing(false);
             input?.SetGlide(false);
@@ -281,7 +275,6 @@ namespace LOP.UI
         public void Dispose()
         {
             staminaRatio.Dispose();
-            glideActive.Dispose();
             shownPose.Dispose();
             subscriptions.Dispose();
             noticeSubject.Dispose();

@@ -13,7 +13,7 @@ namespace LOP.UI
 
     public static class PostureGlyphRules
     {
-        //  패러세일이 펴지는 문턱(SkydivePadViewModel)과 같은 값. 다이브 쪽도 같은 거리에서 그림을 바꾼다.
+        //  패러세일이 펴지는 문턱. 다이브 쪽도 같은 거리에서 그림을 바꾼다.
         public const float Threshold = 0.45f;
 
         /// <summary>슬라이더 값(−1 왼쪽 ~ +1 오른쪽)으로 손잡이에 보일 자세.</summary>

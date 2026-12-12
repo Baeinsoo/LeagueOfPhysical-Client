@@ -168,6 +168,11 @@ namespace LOP.UI
 
         private void PlaceRing()
         {
+            //  Destroy는 프레임 끝에 일어난다 — 닫힌 그 프레임의 LateUpdate가 한 번 더 부를 수 있다.
+            if (_disposed)
+            {
+                return;
+            }
             var panel = Root.panel;
             var cam = Camera.main;
             if (!_viewModel.RingVisible || panel == null || cam == null || !_viewModel.TryGetRingAnchor(out var world))

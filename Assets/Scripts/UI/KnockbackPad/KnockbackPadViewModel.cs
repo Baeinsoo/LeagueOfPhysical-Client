@@ -458,7 +458,14 @@ namespace LOP.UI
         }
 
         /// <summary>발사 스틱 가운데 원(취소 구간)의 반지름(px). 취소 경계(<see cref="DragThreshold"/>)를 그대로 옮긴 값이다.</summary>
-        public static float CancelRingRadius(float dragRadiusPx) => DragThreshold * dragRadiusPx;
+        public static float CenterDotRadius(float dragRadiusPx) => DragThreshold * dragRadiusPx;
+
+        /// <summary>
+        /// 가운데 원은 손잡이가 비켜나 가장자리가 드러날 때만 보인다(브롤스타즈). 손잡이가 반투명이라
+        /// 숨기지 않으면 가만히 있을 때도 손잡이 너머로 어둡게 비친다.
+        /// </summary>
+        public static bool CenterDotVisible(float handleOffsetPx, float handleRadiusPx, float dotRadiusPx)
+            => handleOffsetPx + dotRadiusPx > handleRadiusPx;
 
         /// <summary>
         /// 발사 → 취소로 막 바뀐 순간에만 true. 취소 구간에 들어갔다고 손끝으로 알려 주려는 것이다.

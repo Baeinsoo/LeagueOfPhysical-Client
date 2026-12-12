@@ -14,6 +14,8 @@ namespace LOP.UI
         private const float StickRadius = 147f;
         // 발사 버튼을 끌 때 끝까지 끈 것으로 치는 거리(px).
         private const float FireDragRadius = 147f;
+        //  두 손잡이 모두 지름 140px(USS).
+        private const float HandleRadius = 70f;
         private const float StunnedFireOpacity = 0.35f;
 
         private readonly KnockbackPadViewModel _viewModel;
@@ -22,6 +24,8 @@ namespace LOP.UI
         private VisualElement _joystickHandle;
         private VisualElement _fireButton;
         private VisualElement _fireHandle;
+        private VisualElement _fireDot;
+        private VisualElement _moveDot;
         private VisualElement _fireArea;
         private VisualElement _stickArea;
         private VisualElement _superButton;
@@ -69,9 +73,13 @@ namespace LOP.UI
             _fireButton = Root.Q<VisualElement>("fire-button");
             _fireHandle = Root.Q<VisualElement>("fire-handle");
             //  두 스틱 가운데 원은 같은 크기 — 발사 스틱의 취소 경계에서 나온다(이동 스틱은 모양만 맞춘다).
-            float dot = KnockbackPadViewModel.CancelRingRadius(FireDragRadius);
-            SizeCenterDot(Root.Q<VisualElement>("fire-cancel-ring"), dot);
-            SizeCenterDot(Root.Q<VisualElement>("joystick-center"), dot);
+            float dot = KnockbackPadViewModel.CenterDotRadius(FireDragRadius);
+            _fireDot = Root.Q<VisualElement>("fire-center-dot");
+            _moveDot = Root.Q<VisualElement>("joystick-center-dot");
+            SizeCenterDot(_fireDot, dot);
+            SizeCenterDot(_moveDot, dot);
+            RevealCenterDot(_fireDot, 0f);
+            RevealCenterDot(_moveDot, 0f);
             _fireArea = Root.Q<VisualElement>("fire-area");
             _fireArea.RegisterCallback<PointerDownEvent>(OnFireDown);
             _fireArea.RegisterCallback<PointerMoveEvent>(OnFireMove);
@@ -109,6 +117,17 @@ namespace LOP.UI
             UpdateBombGlow();
             _viewModel.PollSuperKey();
             UpdateSuperButton();
+        }
+
+        //  visibility가 아니라 opacity로 숨긴다 — 자식에 visibility를 주면 스틱 바탕(joystick-bg)을 숨겨도 원만 남는다.
+        private static void RevealCenterDot(VisualElement dot, float handleOffsetPx)
+        {
+            if (dot == null)
+            {
+                return;
+            }
+            float radius = KnockbackPadViewModel.CenterDotRadius(FireDragRadius);
+            dot.style.opacity = KnockbackPadViewModel.CenterDotVisible(handleOffsetPx, HandleRadius, radius) ? 1f : 0f;
         }
 
         private static void SizeCenterDot(VisualElement dot, float radius)
@@ -296,6 +315,7 @@ namespace LOP.UI
             //  단, 고리 밖으로 빠져나가지 않게 고리 반경(FireHandleMaxOffset)에서 멈춘다.
             Vector2 handle = Vector2.ClampMagnitude(clamped, FireHandleMaxOffset);
             _fireHandle.style.translate = new Translate(handle.x, handle.y);
+            RevealCenterDot(_fireDot, handle.magnitude);
             float now = Time.unscaledTime;
             _fireSamples.Add((now, _fireDrag));
             while (_fireSamples.Count > 2 && _fireSamples[1].time < now - 0.3f) _fireSamples.RemoveAt(0);
@@ -336,6 +356,7 @@ namespace LOP.UI
             {
                 _fireHandle.style.translate = new Translate(0, 0);
             }
+            RevealCenterDot(_fireDot, 0f);
             RestoreFireButton();
         }
 
@@ -378,6 +399,7 @@ namespace LOP.UI
             Show(_joystickBg);
             Place(_joystickBg, _stickOrigin);
             CenterInParent(_joystickHandle, _joystickBg, Vector2.zero);
+            RevealCenterDot(_moveDot, 0f);
             ((VisualElement)evt.currentTarget).CapturePointer(evt.pointerId);
         }
 
@@ -391,6 +413,7 @@ namespace LOP.UI
             Vector2 stick = FloatingStick.Follow(ref _stickOrigin, _stickAnchor, evt.localPosition, StickRadius, _stickMaxDrift);
             Place(_joystickBg, _stickOrigin);
             CenterInParent(_joystickHandle, _joystickBg, stick * StickRadius);
+            RevealCenterDot(_moveDot, (stick * StickRadius).magnitude);
 
             // UI의 y는 아래가 양수라 뒤집어야 "위로 밀면 앞으로"가 된다.
             _viewModel.Move(new Vector2(stick.x, -stick.y));

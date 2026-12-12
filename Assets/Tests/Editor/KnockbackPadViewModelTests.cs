@@ -274,16 +274,26 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 취소_고리_테두리가_실제로_취소되는_경계와_같다()
+        public void 가운데_원_테두리가_실제로_취소되는_경계와_같다()
         {
             const float dragRadiusPx = 147f;
-            float ring = LOP.UI.KnockbackPadViewModel.CancelRingRadius(dragRadiusPx);
+            float ring = LOP.UI.KnockbackPadViewModel.CenterDotRadius(dragRadiusPx);
             Assert.Greater(ring, 0f);
             //  한 번 밖으로 끈 뒤, 손가락이 고리 바로 안이면 취소, 바로 밖이면 발사.
             Assert.AreEqual(LOP.UI.KnockbackPadViewModel.ReleaseOutcome.Cancel,
                 LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(1f, (ring - 0.5f) / dragRadiusPx));
             Assert.AreEqual(LOP.UI.KnockbackPadViewModel.ReleaseOutcome.Fire,
                 LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(1f, (ring + 0.5f) / dragRadiusPx));
+        }
+
+        //  손잡이 반지름 70, 가운데 원 반지름 51.45 → 손잡이가 18.55px보다 덜 비켜나면 원은 통째로 손잡이 밑이다.
+        [TestCase(0f, false)]     // 가만히 — 반투명 손잡이 너머로 비치지 않게 숨긴다
+        [TestCase(18f, false)]    // 아직 손잡이 밑
+        [TestCase(19f, true)]     // 가장자리가 손잡이 밖으로 나옴
+        [TestCase(147f, true)]    // 끝까지 끔
+        public void 가운데_원은_손잡이가_비켜나야_보인다(float handleOffsetPx, bool expected)
+        {
+            Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.CenterDotVisible(handleOffsetPx, 70f, LOP.UI.KnockbackPadViewModel.CenterDotRadius(147f)));
         }
 
     }

@@ -452,22 +452,9 @@ namespace LOP.UI
             return currentDrag01 >= DragThreshold ? ReleaseOutcome.Fire : ReleaseOutcome.Cancel;
         }
 
-        public enum CancelRingLook { Hidden, Shown, Armed }
-
-        /// <summary>발사 스틱 안쪽 취소 고리의 반지름(px). 취소 경계(<see cref="DragThreshold"/>)를 그대로 옮긴 값이다.</summary>
+        /// <summary>발사 스틱 가운데 원(취소 구간)의 반지름(px). 취소 경계(<see cref="DragThreshold"/>)를 그대로 옮긴 값이다.</summary>
         public static float CancelRingRadius(float dragRadiusPx) => DragThreshold * dragRadiusPx;
 
-        /// <summary>누르는 동안만 보이고, 지금 떼면 취소되는 자리면 진해진다(브롤스타즈 공격 스틱의 안쪽 원).</summary>
-        public static CancelRingLook CancelRingState(bool pressed, float maxDrag01, float currentDrag01)
-        {
-            if (!pressed)
-            {
-                return CancelRingLook.Hidden;
-            }
-            return OutcomeOnRelease(maxDrag01, currentDrag01) == ReleaseOutcome.Cancel
-                ? CancelRingLook.Armed
-                : CancelRingLook.Shown;
-        }
 
         /// <summary>
         /// 발사 → 취소로 막 바뀐 순간에만 true. 취소 구간에 들어갔다고 손끝으로 알려 주려는 것이다.

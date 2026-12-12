@@ -286,15 +286,6 @@ namespace LOP.Tests
                 LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(1f, (ring + 0.5f) / dragRadiusPx));
         }
 
-        [TestCase(false, 0f, 0f, 0)]   // 안 누름 → 숨김
-        [TestCase(false, 1f, 0.1f, 0)] // 안 누름이면 끌기 값이 남아 있어도 숨김
-        [TestCase(true, 0f, 0f, 1)]    // 막 누름(톡 자리) → 보임
-        [TestCase(true, 1f, 0.9f, 1)]  // 밖으로 끈 채 → 보임
-        [TestCase(true, 1f, 0.1f, 2)]  // 끌었다 가운데로 돌아옴 → 지금 떼면 취소, 진하게
-        public void 취소_고리_모습(bool pressed, float maxDrag01, float currentDrag01, int expected)
-        {
-            Assert.AreEqual(expected, (int)LOP.UI.KnockbackPadViewModel.CancelRingState(pressed, maxDrag01, currentDrag01));
-        }
     }
 
     public class KnockbackPadSuperTests

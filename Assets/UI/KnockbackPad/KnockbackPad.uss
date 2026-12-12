@@ -25,13 +25,10 @@
     border-width: 4px; border-color: rgba(255, 255, 255, 0.55);
     align-items: center; justify-content: center;
 }
-.fire-cancel-ring {
+/* 두 스틱 가운데의 어두운 원(브롤스타즈): 손잡이 아래에 깔려 있다가 끌면 드러난다. 크기는 코드가 잡는다. */
+.stick-center-dot {
     position: absolute; left: 50%; top: 50%; translate: -50% -50%;
-    border-width: 3px; border-color: rgba(255, 255, 255, 0.45); display: none;
-}
-/* 지금 떼면 취소 — 흰 손잡이 위에서도 보이게 어두운 회색(바닥 조준선의 취소 색과 같은 계열). */
-.fire-cancel-ring--armed {
-    border-width: 4px; border-color: rgba(60, 60, 60, 0.9); background-color: rgba(60, 60, 60, 0.35);
+    background-color: rgba(0, 0, 0, 0.28);
 }
 .fire-handle {
     width: 140px; height: 140px; border-radius: 70px; background-color: rgba(255, 255, 255, 0.7);

@@ -133,9 +133,10 @@ namespace LOP.Tests
         [Test]
         public void 네이티브_파일이_같은_번호를_받는다()
         {
-            string mm = System.IO.File.ReadAllText("Assets/Plugins/iOS/LOPHaptics.mm");
-            StringAssert.Contains("case 1:\n                LOPImpact(UIImpactFeedbackStyleLight)", mm.Replace("\r", ""));
-            StringAssert.Contains("case 2:\n                LOPImpact(UIImpactFeedbackStyleMedium)", mm.Replace("\r", ""));
+            //  공백·줄바꿈 모양에 묶이지 않게 모든 공백을 한 칸으로 줄여 비교한다.
+            string mm = System.Text.RegularExpressions.Regex.Replace(System.IO.File.ReadAllText("Assets/Plugins/iOS/LOPHaptics.mm"), @"\s+", " ");
+            StringAssert.Contains("case 1: LOPImpact(Light)", mm);
+            StringAssert.Contains("case 2: LOPImpact(Medium)", mm);
             StringAssert.Contains("case 3:", mm);
             StringAssert.Contains("extern \"C\" void LOPHaptics_Play(int pulse)", mm);
         }

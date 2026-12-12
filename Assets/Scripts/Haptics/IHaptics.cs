@@ -13,7 +13,7 @@ namespace LOP
     }
 
     /// <summary>
-    /// 진동기. 폰은 <see cref="AndroidHaptics"/>, 에디터·데스크톱은 <see cref="NoHaptics"/>가 끼워진다
+    /// 진동기. 폰은 <see cref="AndroidHaptics"/>·<see cref="IOSHaptics"/>, 에디터·데스크톱은 <see cref="NoHaptics"/>가 끼워진다
     /// (<see cref="Haptics.ForThisDevice"/>). 시험은 가짜를 끼워 무엇이 불렸는지 센다.
     /// </summary>
     public interface IHaptics
@@ -21,7 +21,7 @@ namespace LOP
         void Play(HapticPulse pulse);
     }
 
-    /// <summary>아무것도 안 한다. 진동기가 없는 곳(에디터·데스크톱·iOS 미구현)의 몫.</summary>
+    /// <summary>아무것도 안 한다. 진동기가 없는 곳(에디터·데스크톱)의 몫.</summary>
     public sealed class NoHaptics : IHaptics
     {
         public void Play(HapticPulse pulse) { }
@@ -30,13 +30,15 @@ namespace LOP
     public static class Haptics
     {
         /// <summary>
-        /// 이 기기에 맞는 진동기. 안드로이드 기기(에디터 아님)만 진짜로 울린다.
-        /// <para>iOS는 아직 없다 — <c>Handheld.Vibrate</c>는 0.4초 남짓 길게 울려 "톡"이 안 되므로 일부러 안 쓴다.</para>
+        /// 이 기기에 맞는 진동기. 안드로이드·iOS 기기(에디터 아님)에서 진짜로 울린다.
+        /// <para><c>Handheld.Vibrate</c>는 0.4초 남짓 길게 울려 "톡"이 안 되므로 어느 쪽도 안 쓴다.</para>
         /// </summary>
         public static IHaptics ForThisDevice()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
             return new AndroidHaptics();
+#elif UNITY_IOS && !UNITY_EDITOR
+            return new IOSHaptics();
 #else
             return new NoHaptics();
 #endif

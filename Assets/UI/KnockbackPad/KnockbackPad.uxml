@@ -5,7 +5,7 @@
         <ui:VisualElement name="joystick-area" class="joystick-area">
             <ui:VisualElement name="joystick-bg" class="joystick-bg" picking-mode="Ignore">
                 <!-- 발사 스틱과 같은 가운데 원(장식). 이동에는 경계가 없다. -->
-                <ui:VisualElement name="joystick-center" class="stick-center-dot" picking-mode="Ignore" />
+                <ui:VisualElement name="joystick-center-dot" class="stick-center-dot" picking-mode="Ignore" />
                 <ui:VisualElement name="joystick-handle" class="joystick-handle" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
@@ -14,7 +14,7 @@
         <!-- 손가락이 닿기 전에는 "여기서 쏜다"는 안내 자리이고, 누르면 누른 자리로 옮겨 간다. -->
         <ui:VisualElement name="fire-button" class="fire-button" picking-mode="Ignore">
             <!-- 가운데 원(브롤스타즈): 손잡이 아래에 깔려 끌면 드러난다. 이 안에서 떼면 취소. 크기는 코드가 취소 경계에서 잡는다. -->
-            <ui:VisualElement name="fire-cancel-ring" class="stick-center-dot" picking-mode="Ignore" />
+            <ui:VisualElement name="fire-center-dot" class="stick-center-dot" picking-mode="Ignore" />
             <ui:VisualElement name="fire-handle" class="fire-handle" picking-mode="Ignore" />
         </ui:VisualElement>
         <!-- 탄 수 막대: 버튼의 자식이 아니다(날아가는 동안 버튼이 흐려져도 또렷하게). 매 프레임 버튼 위를 따라간다. -->

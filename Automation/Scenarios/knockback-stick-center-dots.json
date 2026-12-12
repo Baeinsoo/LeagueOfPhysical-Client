@@ -73,8 +73,8 @@
       "x": 0.2,
       "y": 0.7,
       "to_x": 0.2,
-      "to_y": 0.55,
-      "duration_ms": 4000
+      "to_y": 0.6,
+      "duration_ms": 1500
     },
     {
       "op": "wait",

@@ -14,6 +14,9 @@ namespace LOP.UI
         // 스틱을 끝까지 민 것으로 치는 거리(px). 화면 크기와 무관한 고정값이라 손 크기 기준이다.
         internal const float StickRadius = 147f;
         internal const float SliderRadius = 200f;
+        //  손잡이가 실제로 움직이는 거리 — 트랙 반(200) − 손잡이 반(40). 끝까지 밀면 손잡이가 끝 그림 위에 딱 덮인다.
+        //  미는 감도(SliderRadius)와 따로 둔다.
+        internal const float HandleTravel = 160f;
 
         private readonly SkydivePadViewModel _viewModel;
 
@@ -287,7 +290,7 @@ namespace LOP.UI
         // 손잡이는 −1~1로 받는다(−1이 완전히 왼쪽).
         internal void MoveSlider(float normalized)
         {
-            CenterInParent(_postureHandle, _postureTrack, new Vector2(normalized * SliderRadius, 0f));
+            CenterInParent(_postureHandle, _postureTrack, new Vector2(normalized * HandleTravel, 0f));
             _viewModel.Posture(normalized);
         }
 

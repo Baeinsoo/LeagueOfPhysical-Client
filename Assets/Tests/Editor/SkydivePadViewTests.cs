@@ -106,6 +106,13 @@ namespace LOP.Tests
             Assert.AreEqual(200f, SkydivePadView.SliderRadius);
         }
 
+        //  끝까지 밀어도 손잡이(80)가 트랙(400) 밖으로 안 나가고, 중심이 끝 그림 중심(40/360)에 온다.
+        [Test]
+        public void 끝까지_밀어도_손잡이가_트랙_안이고_끝_그림_위에_온다()
+        {
+            Assert.AreEqual(400f * 0.5f - 80f * 0.5f, SkydivePadView.HandleTravel);
+        }
+
         [Test]
         public void SliderFullRight_PlacesHandleAtTrackRightEnd()
         {
@@ -113,8 +120,8 @@ namespace LOP.Tests
             var handle = root.Q("posture-handle");
             view.PressSlider(new Vector2(500f, 300f));
             view.MoveSlider(1f);
-            // 패널 밖이라 크기는 0으로 본다 — 중심이 트랙 중심에서 반지름만큼 오른쪽이다.
-            float expectedLeft = root.Q("posture-track").contentRect.width * 0.5f + SkydivePadView.SliderRadius;
+            // 패널 밖이라 크기는 0으로 본다 — 중심이 트랙 중심에서 손잡이 이동 거리만큼 오른쪽이다.
+            float expectedLeft = root.Q("posture-track").contentRect.width * 0.5f + SkydivePadView.HandleTravel;
             Assert.AreEqual(expectedLeft, handle.style.left.value.value, 0.01f);
         }
 

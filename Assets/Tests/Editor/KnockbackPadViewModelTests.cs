@@ -286,15 +286,6 @@ namespace LOP.Tests
                 LOP.UI.KnockbackPadViewModel.OutcomeOnRelease(1f, (ring + 0.5f) / dragRadiusPx));
         }
 
-        [TestCase(false, 0f, 0f, 0)]   // 안 누름 → 숨김
-        [TestCase(false, 1f, 0.1f, 0)] // 안 누름이면 끌기 값이 남아 있어도 숨김
-        [TestCase(true, 0f, 0f, 1)]    // 막 누름(톡 자리) → 보임
-        [TestCase(true, 1f, 0.9f, 1)]  // 밖으로 끈 채 → 보임
-        [TestCase(true, 1f, 0.1f, 2)]  // 끌었다 가운데로 돌아옴 → 지금 떼면 취소, 진하게
-        public void 취소_고리_모습(bool pressed, float maxDrag01, float currentDrag01, int expected)
-        {
-            Assert.AreEqual(expected, (int)LOP.UI.KnockbackPadViewModel.CancelRingState(pressed, maxDrag01, currentDrag01));
-        }
     }
 
     public class KnockbackPadSuperTests
@@ -420,6 +411,22 @@ namespace LOP.Tests
             var vm = new LOP.UI.KnockbackPadViewModel(input, controller, new ActorRegistry(), context, registry,
                 new KnockbackClientState(), config, runner, aim, new NoHaptics(), world, null);
             return new Rig { Input = input, Buffer = buffer, Clock = clock, Loadout = loadout, Body = body, Gun = gun, World = world, Vm = vm, Aim = aim };
+        }
+
+        [Test]
+        public void Pad_CancelAtExactCenterKeepsLastAimDirection()
+        {
+            //  밖으로 끌었다가 누른 자리에 딱 맞춰 돌아오면 방향이 없다(끌기 0). 회색 취소 선이
+            //  이때 북쪽(yaw 0)으로 튀면 안 된다 — 마지막으로 겨눈 쪽에 남는다.
+            var rig = Build(gauge: 0);
+            rig.Vm.UpdateAim(true, 1f, new Vector2(1f, 0f));
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.Aim, rig.Aim.Kind);
+            float aimed = rig.Aim.AimYaw;
+            Assert.Greater(Mathf.Abs(aimed), 1f, "시험 전제: 겨눈 방향이 0이 아니어야 튀는 것을 구분한다");
+
+            rig.Vm.UpdateAim(true, 1f, Vector2.zero);
+            Assert.AreEqual(LOP.UI.KnockbackPadViewModel.AimKind.Cancel, rig.Aim.Kind);
+            Assert.AreEqual(aimed, rig.Aim.AimYaw, 1e-3f);
         }
 
         [Test]

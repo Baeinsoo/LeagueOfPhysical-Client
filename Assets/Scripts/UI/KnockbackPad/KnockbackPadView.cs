@@ -22,7 +22,6 @@ namespace LOP.UI
         private VisualElement _joystickHandle;
         private VisualElement _fireButton;
         private VisualElement _fireHandle;
-        private VisualElement _fireCancelRing;
         private VisualElement _fireArea;
         private VisualElement _stickArea;
         private VisualElement _superButton;
@@ -69,14 +68,10 @@ namespace LOP.UI
 
             _fireButton = Root.Q<VisualElement>("fire-button");
             _fireHandle = Root.Q<VisualElement>("fire-handle");
-            _fireCancelRing = Root.Q<VisualElement>("fire-cancel-ring");
-            float ring = KnockbackPadViewModel.CancelRingRadius(FireDragRadius);
-            _fireCancelRing.style.width = ring * 2f;
-            _fireCancelRing.style.height = ring * 2f;
-            _fireCancelRing.style.borderTopLeftRadius = ring;
-            _fireCancelRing.style.borderTopRightRadius = ring;
-            _fireCancelRing.style.borderBottomLeftRadius = ring;
-            _fireCancelRing.style.borderBottomRightRadius = ring;
+            //  두 스틱 가운데 원은 같은 크기 — 발사 스틱의 취소 경계에서 나온다(이동 스틱은 모양만 맞춘다).
+            float dot = KnockbackPadViewModel.CancelRingRadius(FireDragRadius);
+            SizeCenterDot(Root.Q<VisualElement>("fire-cancel-ring"), dot);
+            SizeCenterDot(Root.Q<VisualElement>("joystick-center"), dot);
             _fireArea = Root.Q<VisualElement>("fire-area");
             _fireArea.RegisterCallback<PointerDownEvent>(OnFireDown);
             _fireArea.RegisterCallback<PointerMoveEvent>(OnFireMove);
@@ -108,7 +103,6 @@ namespace LOP.UI
 
             PollDesktopFire();
             _viewModel.UpdateAim(_firePointer != -1, _fireMaxDrag01, _fireDrag);
-            UpdateCancelRing();
             // 날아가는 동안엔 못 쏜다는 걸 버튼이 흐려져서 알려 준다.
             _fireButton.style.opacity = _viewModel.IsStunned ? StunnedFireOpacity : 1f;
             UpdateAmmoBar();
@@ -117,11 +111,18 @@ namespace LOP.UI
             UpdateSuperButton();
         }
 
-        private void UpdateCancelRing()
+        private static void SizeCenterDot(VisualElement dot, float radius)
         {
-            var look = KnockbackPadViewModel.CancelRingState(_firePointer != -1, _fireMaxDrag01, _fireDrag.magnitude);
-            _fireCancelRing.style.display = look == KnockbackPadViewModel.CancelRingLook.Hidden ? DisplayStyle.None : DisplayStyle.Flex;
-            _fireCancelRing.EnableInClassList("fire-cancel-ring--armed", look == KnockbackPadViewModel.CancelRingLook.Armed);
+            if (dot == null)
+            {
+                return;
+            }
+            dot.style.width = radius * 2f;
+            dot.style.height = radius * 2f;
+            dot.style.borderTopLeftRadius = radius;
+            dot.style.borderTopRightRadius = radius;
+            dot.style.borderBottomLeftRadius = radius;
+            dot.style.borderBottomRightRadius = radius;
         }
 
         private void OnSuperDown(PointerDownEvent evt)

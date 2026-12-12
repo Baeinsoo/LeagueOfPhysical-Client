@@ -74,6 +74,22 @@ namespace LOP.Tests
                 postureAxis: predictedAxis, gliding: false, stamina: 999f)));
         }
 
+        //  재접속하면 내 몸이 탈진 없이 새로 만들어진다. 위치·자세가 맞으면 보정이 영영 안 걸려
+        //  고리가 탈진을 모르므로, 탈진(켜짐/꺼짐 — 바뀌는 순간에만 다르다)이 다르면 되감는다.
+        [Test]
+        public void 탈진이_다르면_틀리다()
+        {
+            var handler = Fixture.Handler(out var world, out var diver);
+            world.Tick(0, Fixture.TickInterval);
+            world.SaveState(0);
+            float predictedAxis = diver.Get<Posture>().Axis;
+
+            Assert.IsFalse(handler.Matches(0, Fixture.Snap(diver.Id, tick: 0,
+                postureAxis: predictedAxis, gliding: false, staminaExhausted: true)));
+            Assert.IsTrue(handler.Matches(0, Fixture.Snap(diver.Id, tick: 0,
+                postureAxis: predictedAxis, gliding: false, staminaExhausted: false)), "양성 대조");
+        }
+
         [Test]
         public void 비상_잔여시간이_달라도_Matches는_틀리지_않는다()
         {

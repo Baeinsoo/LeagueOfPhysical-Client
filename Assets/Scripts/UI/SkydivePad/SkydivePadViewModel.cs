@@ -222,7 +222,7 @@ namespace LOP.UI
             {
                 return false;
             }
-            if (entity.Get<LOP.FinishState>()?.Finished ?? false)
+            if ((entity.Get<LOP.FinishState>()?.Finished ?? false) || (entity.Get<LOP.FinishPlacement>()?.Value ?? 0) > 0)
             {
                 return false;
             }

@@ -53,6 +53,7 @@ namespace LOP.Tests
         private FinishLineBounds finish;
         private SavePadField pads;
         private SkydiveRaceHudSource source;
+        private FakeTickUpdater ticker;
 
         [SetUp]
         public void SetUp()
@@ -62,7 +63,8 @@ namespace LOP.Tests
             pads = new SavePadField();
             var start = new MatchStartState();
             start.Update(100, 2, 2);
-            var runner = new FakeRunner { tickUpdater = new FakeTickUpdater { interval = 0.02d, elapsedTime = 5d } };
+            ticker = new FakeTickUpdater { interval = 0.02d, elapsedTime = 5d };
+            var runner = new FakeRunner { tickUpdater = ticker };
             source = new SkydiveRaceHudSource(registry, new ActorRegistry(), new FakeGameDataStore { userEntityId = "me" },
                                               start, runner, finish, pads);
             source.spawnTopY = () => 3000f;
@@ -84,6 +86,34 @@ namespace LOP.Tests
             var frame = new RaceHudFrame();
             source.Fill(frame);
             return frame;
+        }
+
+        //  예측은 결승을 못 봤는데 서버가 등수를 줬다 — 결승 화면이 떴으니 시계도 서야 한다.
+        [Test]
+        public void 예측_결승_없이_서버_등수만_오면_그때_시각에서_시계가_선다()
+        {
+            Diver("me", 10f, placement: 1);
+
+            Assert.AreEqual(250L, Fill().MyFinishedTick, "등수가 처음 보인 시각(5초 / 0.02초)");
+            ticker.elapsedTime = 6d;
+            Assert.AreEqual(250L, Fill().MyFinishedTick, "그 뒤로는 그대로");
+        }
+
+        [Test]
+        public void 등수가_없으면_시계는_흐른다()
+        {
+            Diver("me", 10f);
+
+            Assert.AreEqual(FinishState.NotFinished, Fill().MyFinishedTick);
+        }
+
+        [Test]
+        public void 예측_결승이_있으면_그_틱을_쓴다()
+        {
+            Diver("me", 10f, placement: 1);
+            registry.Get("me").Get<FinishState>().FinishedTick = 240;
+
+            Assert.AreEqual(240L, Fill().MyFinishedTick);
         }
 
         [Test]

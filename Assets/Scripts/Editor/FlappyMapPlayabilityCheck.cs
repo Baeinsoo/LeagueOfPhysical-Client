@@ -2038,6 +2038,22 @@ namespace LOP.EditorTools
             //  커널(KinematicMover.Cast)과 같은 규약 — 위치는 발밑이고 몸은 그 위로 선다.
             public Vector3 Lower(Vector3 position) => position + Vector3.up * Radius;
             public Vector3 Upper(Vector3 position) => position + Vector3.up * (Height - Radius);
+
+            /// <summary>발밑 <paramref name="position"/>에 선 몸통 또는 머리가 지형에 겹치나. 쓸기는 출발 자리에서 이미
+            /// 겹친 콜라이더를 못 보므로, 출발·씨앗 자리는 머리까지 이걸로 걸러야 한다.</summary>
+            public bool OverlapsAt(Vector3 position, int mask)
+            {
+                if (Physics.CheckCapsule(Lower(position), Upper(position), Radius, mask, QueryTriggerInteraction.Ignore))
+                {
+                    return true;
+                }
+                if (Head.Exists == false)
+                {
+                    return false;
+                }
+                Vector3 head = Head.CenterFrom(position + Vector3.up * (Height * 0.5f));
+                return Physics.CheckSphere(head, Head.Radius, mask, QueryTriggerInteraction.Ignore);
+            }
         }
 
         //  ①②가 쓰는 몸/이동 모양은 ③이 읽는 LOP.FlappyConfig 안에 이미 다 있다 — 예전엔 같은
@@ -2314,8 +2330,7 @@ namespace LOP.EditorTools
                     PoseWindmills(SearchPoseTick);
                 }
                 var p = new Vector3(x, y, 0f);
-                return Physics.CheckCapsule(shape.Lower(p), shape.Upper(p), shape.Radius,
-                                            mapMask, QueryTriggerInteraction.Ignore) == false;
+                return shape.OverlapsAt(p, mapMask) == false;
             }
         }
 
@@ -2625,8 +2640,7 @@ namespace LOP.EditorTools
             //  HitWatcher가 한 번도 안 켜진 채 새가 슬래브 안을 미끄러져 결승선에 닿는다.
             //  (실제 게임은 FlappyWorld가 매 틱 Depenetrate로 밀어내지만 이 검사기의 Step엔
             //  그게 없다.) 탐색(CleanRunSearch)에는 같은 이유로 같은 가드가 이미 있다.
-            if (Physics.CheckCapsule(shape.Lower(start), shape.Upper(start), shape.Radius, mapMask,
-                                     QueryTriggerInteraction.Ignore))
+            if (shape.OverlapsAt(start, mapMask))
             {
                 return new BotFlight(false, false, start.x, 0, 0, start.x, start.y, 0, 0,
                                      spawnBlocked: true);
@@ -3406,8 +3420,7 @@ namespace LOP.EditorTools
                     var seedPoint = new Vector3(shapeSeeds[i].X, shapeSeeds[i].Y, 0f);
                     //  IsContactPoint의 첫 관문과 같은 기준 — 지형 안이면 새가 있을 수 없는
                     //  자리라 여기서 Escapes를 부르는 것 자체가 무의미하다(얼거나 뚫고 나간다).
-                    if (Physics.CheckCapsule(shape.Lower(seedPoint), shape.Upper(seedPoint), shape.Radius,
-                                             mapMask, QueryTriggerInteraction.Ignore))
+                    if (shape.OverlapsAt(seedPoint, mapMask))
                     {
                         shapeInsideGeometry++;
                         continue;

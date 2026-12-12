@@ -137,6 +137,18 @@ namespace LOP.Tests
             Assert.AreEqual(0, windows.Closed.Count);
         }
 
+        //  내 예측은 결승을 못 봤는데(정령을 놓쳤다고 예측) 서버는 잡았다고 등수를 줬다. 결승 틱은 스냅에 안 실려
+        //  예측이 끝내 결승으로 안 바뀌므로, 서버 등수만으로 닫지 않으면 조작판이 영영 남는다.
+        [Test]
+        public void 서버_등수만_와도_결승_화면으로_넘어간다()
+        {
+            me.Get<FinishPlacement>().Value = 1;
+            coordinator.Tick();
+
+            Assert.AreEqual(1, windows.Closed.FindAll(v => v is LOP.UI.SkydivePadView).Count);
+            Assert.AreEqual(1, CountOpened<LOP.UI.RaceFinishView>());
+        }
+
         [Test]
         public void MatchEnded_NoFinishWindow()
         {

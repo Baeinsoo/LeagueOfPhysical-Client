@@ -112,7 +112,8 @@ namespace LOP
             cameraController.SetTarget(visual.transform);
         }
 
-        //  예측한 착지로는 닫지 않는다 — 보정이 되돌리면 조작판이 없어 다시 움직일 길이 없다. 서버 등수(FinishPlacement > 0)가 와야 닫는다.
+        //  서버 등수(FinishPlacement > 0)만 본다. 예측한 결승으로 닫으면 보정이 되돌릴 때 조작판이 없어 다시 움직일 길이 없고,
+        //  예측 결승까지 같이 요구하면 예측이 정령을 놓친 판에서 영영 안 닫힌다(결승 틱은 스냅에 안 실려 바로잡히지 않는다).
         private void UpdateFinish()
         {
             //  GameInfo(내 몸 id)가 오기 전에도 틱은 돈다 — null 키로 찾으면 레지스트리가 예외를 던진다.
@@ -121,8 +122,7 @@ namespace LOP
                 return;
             }
             var mine = entityRegistry.Get(gameDataStore.userEntityId);
-            bool finished = mine?.Get<FinishState>()?.Finished == true
-                && (mine.Get<FinishPlacement>()?.Value ?? 0) > 0;
+            bool finished = (mine?.Get<FinishPlacement>()?.Value ?? 0) > 0;
             if (ShouldEnterFinish(_matchEnded, _pad != null, finished) == false)
             {
                 return;

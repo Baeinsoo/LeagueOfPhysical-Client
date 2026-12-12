@@ -22,6 +22,7 @@ namespace LOP.UI
         private VisualElement _joystickHandle;
         private VisualElement _fireButton;
         private VisualElement _fireHandle;
+        private VisualElement _fireCancelRing;
         private VisualElement _fireArea;
         private VisualElement _stickArea;
         private VisualElement _superButton;
@@ -68,6 +69,14 @@ namespace LOP.UI
 
             _fireButton = Root.Q<VisualElement>("fire-button");
             _fireHandle = Root.Q<VisualElement>("fire-handle");
+            _fireCancelRing = Root.Q<VisualElement>("fire-cancel-ring");
+            float ring = KnockbackPadViewModel.CancelRingRadius(FireDragRadius);
+            _fireCancelRing.style.width = ring * 2f;
+            _fireCancelRing.style.height = ring * 2f;
+            _fireCancelRing.style.borderTopLeftRadius = ring;
+            _fireCancelRing.style.borderTopRightRadius = ring;
+            _fireCancelRing.style.borderBottomLeftRadius = ring;
+            _fireCancelRing.style.borderBottomRightRadius = ring;
             _fireArea = Root.Q<VisualElement>("fire-area");
             _fireArea.RegisterCallback<PointerDownEvent>(OnFireDown);
             _fireArea.RegisterCallback<PointerMoveEvent>(OnFireMove);
@@ -99,12 +108,20 @@ namespace LOP.UI
 
             PollDesktopFire();
             _viewModel.UpdateAim(_firePointer != -1, _fireMaxDrag01, _fireDrag);
+            UpdateCancelRing();
             // 날아가는 동안엔 못 쏜다는 걸 버튼이 흐려져서 알려 준다.
             _fireButton.style.opacity = _viewModel.IsStunned ? StunnedFireOpacity : 1f;
             UpdateAmmoBar();
             UpdateBombGlow();
             _viewModel.PollSuperKey();
             UpdateSuperButton();
+        }
+
+        private void UpdateCancelRing()
+        {
+            var look = KnockbackPadViewModel.CancelRingState(_firePointer != -1, _fireMaxDrag01, _fireDrag.magnitude);
+            _fireCancelRing.style.display = look == KnockbackPadViewModel.CancelRingLook.Hidden ? DisplayStyle.None : DisplayStyle.Flex;
+            _fireCancelRing.EnableInClassList("fire-cancel-ring--armed", look == KnockbackPadViewModel.CancelRingLook.Armed);
         }
 
         private void OnSuperDown(PointerDownEvent evt)

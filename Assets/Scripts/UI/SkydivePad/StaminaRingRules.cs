@@ -12,12 +12,12 @@ namespace LOP.UI
 
         public static bool Warning(float ratio) => ratio < WarningBelow;
 
-        //  젤다처럼 머리 바로 오른쪽 옆 — 화면(카메라) 기준이라 몸이 어디를 보든, 다이브로 눕든 머리 옆에 붙는다.
-        public const float BesideHead = 0.8f;
-        public const float BelowCrown = 0.35f;
+        //  젤다처럼 머리 오른쪽 위 — 화면(카메라) 기준이라 몸이 어디를 보든, 다이브로 눕든 머리 옆에 붙는다.
+        public const float BesideHead = 0.9f;
+        public const float AboveCrown = 0.2f;
 
         /// <summary>고리 중심의 월드 자리. <paramref name="crown"/>은 정수리, 나머지는 카메라의 오른쪽·위 방향.</summary>
         public static UnityEngine.Vector3 Anchor(UnityEngine.Vector3 crown, UnityEngine.Vector3 cameraRight, UnityEngine.Vector3 cameraUp)
-            => crown + cameraRight * BesideHead - cameraUp * BelowCrown;
+            => crown + cameraRight * BesideHead + cameraUp * AboveCrown;
     }
 }

@@ -48,5 +48,13 @@ namespace LOP.Tests
             Assert.IsTrue(StaminaRingRules.ShowAlertColor(true, StaminaRingRules.BlinkPeriod + 0.1f * half));
             Assert.IsFalse(StaminaRingRules.ShowAlertColor(false, 0.1f * half));
         }
+
+        //  다 떨어져 채울 호가 없을 때도 경고 깜박임이 보여야 한다 — 뒤 고리를 빨강으로 칠한다.
+        [Test]
+        public void 바닥났을_때는_뒤_고리가_경고색으로_깜박인다()
+        {
+            Assert.AreNotEqual(StaminaRingElement.TrackColorFor(0f, false), StaminaRingElement.TrackColorFor(0f, true));
+            Assert.AreEqual(StaminaRingElement.TrackColorFor(0.5f, false), StaminaRingElement.TrackColorFor(0.5f, true), "호가 있으면 뒤 고리는 그대로");
+        }
     }
 }

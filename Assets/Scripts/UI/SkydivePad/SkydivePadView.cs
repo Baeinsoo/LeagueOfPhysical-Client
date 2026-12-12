@@ -49,6 +49,7 @@ namespace LOP.UI
         private float _noticeAge = float.MaxValue;
         private float _flashAge = float.MaxValue;
         private float _blinkClock;
+        private bool _wasWarning;
 
         private IVisualElementScheduledItem _tick;
         //  고리 자리는 몸(보간기)과 카메라(3000)가 이번 프레임에 다 움직인 뒤에 잡는다 — 패널 틱에서 잡으면 한 프레임 늦어 떨린다.
@@ -191,10 +192,17 @@ namespace LOP.UI
 
             var p = RuntimePanelUtils.CameraTransformWorldToPanel(panel, world, cam);
             _ring.style.display = DisplayStyle.Flex;
-            //  고리 크기(USS 66px)의 반 — 앵커가 고리 한가운데에 오게.
-            _ring.style.left = p.x - 33f;
-            _ring.style.top = p.y - 33f;
+            //  고리 크기의 반만큼 당겨 앵커가 한가운데에 오게. 첫 배치 전엔 크기를 몰라 USS 값(66px)을 쓴다.
+            float half = float.IsNaN(_ring.resolvedStyle.width) || _ring.resolvedStyle.width <= 0f ? 33f : _ring.resolvedStyle.width * 0.5f;
+            _ring.style.left = p.x - half;
+            _ring.style.top = p.y - half;
             _ring.Fill = _viewModel.RingFill;
+            //  경고가 막 켜졌으면 빨강부터 보이게 깜박임을 처음부터 센다.
+            if (_viewModel.RingWarning && !_wasWarning)
+            {
+                _blinkClock = 0f;
+            }
+            _wasWarning = _viewModel.RingWarning;
             _ring.Warning = StaminaRingRules.ShowAlertColor(_viewModel.RingWarning, _blinkClock);
         }
 

@@ -460,9 +460,15 @@ namespace LOP.UI
         /// <summary>발사 스틱 가운데 원(취소 구간)의 반지름(px). 취소 경계(<see cref="DragThreshold"/>)를 그대로 옮긴 값이다.</summary>
         public static float CenterDotRadius(float dragRadiusPx) => DragThreshold * dragRadiusPx;
 
-        /// <summary>발사 스틱은 제자리에 있다(브롤스타즈). 누른 곳이 그 원 안이어야 발사가 시작된다.</summary>
-        public static bool PressHitsFireButton(Vector2 press, Vector2 buttonCenter, float buttonRadius)
-            => (press - buttonCenter).sqrMagnitude <= buttonRadius * buttonRadius;
+        /// <summary>오른쪽 절반의 누름이 무엇을 하는가.</summary>
+        public enum RightPress { Fire, Super }
+
+        /// <summary>
+        /// 브롤스타즈(아이폰 17 Pro, 12-13 측정): 오른쪽 절반 어디를 눌러도 공격이고, 필살기 중심에서 바깥 원 안이면서
+        /// 게이지가 찼을 때만 필살기다. 안 찬 필살기 자리를 누르면 공격으로 넘어간다.
+        /// </summary>
+        public static RightPress ClassifyRightPress(Vector2 press, Vector2 superCenter, float superReach, bool superShown, bool superReady)
+            => superShown && superReady && (press - superCenter).sqrMagnitude <= superReach * superReach ? RightPress.Super : RightPress.Fire;
 
         /// <summary>
         /// 손을 뗀 이동 스틱이 쉬는 자리(패널 좌표). 브롤스타즈처럼 늘 보여서 엄지가 돌아갈 자리를 알려 준다.

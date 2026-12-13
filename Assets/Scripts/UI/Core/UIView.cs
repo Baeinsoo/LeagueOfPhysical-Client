@@ -22,6 +22,12 @@ namespace LOP.UI
         /// <summary>모달일 때 뒤를 어둡게 덮는지. false여도 백드롭은 깔려 아래 입력을 막는다(로그인처럼 뒤 화면이 보여야 할 때).</summary>
         public virtual bool DimsBackground => true;
 
+        /// <summary>
+        /// 배경을 화면 끝까지 칠하는 화면이면 true — 윈도우 매니저가 안전 영역만큼 들이지 않는다(들이면 가장자리에 빈 띠가 생긴다).
+        /// 안전 영역을 스스로 계산하는 화면도 true로 둔다(두 번 들이지 않게).
+        /// </summary>
+        public virtual bool FullBleed => false;
+
         protected CompositeDisposable Disposables { get; } = new();
 
         /// <summary>UIManager가 UXML 클론 직후 1회 호출. 파생은 base 호출 후 바인딩.</summary>

@@ -24,6 +24,11 @@ namespace LOP.UI
         private readonly Dictionary<UILayer, VisualElement> _backdrops = new();
         private readonly Dictionary<UIView, VisualElement> _roots = new();
 
+        //  마지막으로 들인 기준. 화면을 돌리거나 크기가 바뀌면 열린 화면을 다시 들인다.
+        private Rect _appliedSafeArea;
+        private Vector2Int _appliedScreen;
+        private Vector2 _appliedPanel;
+
         // 자식 스코프가 기여한 타입별 View 팩토리. 있으면 root resolver 대신 이걸로 생성한다.
         private readonly Dictionary<Type, Func<UIView>> _factories = new();
 
@@ -72,6 +77,34 @@ namespace LOP.UI
             AttachBands(document.rootVisualElement, ordered);
         }
 
+        private Vector4 CurrentInsets()
+        {
+            _appliedSafeArea = Screen.safeArea;
+            _appliedScreen = new Vector2Int(Screen.width, Screen.height);
+            _appliedPanel = document.rootVisualElement.layout.size;
+            //  처음 여는 순간엔 레이아웃이 아직 0일 수 있다 — 그땐 패널 배율로 짐작하지 않고 다음 Update에서 다시 들인다.
+            if (float.IsNaN(_appliedPanel.x) || _appliedPanel.x <= 0f || _appliedPanel.y <= 0f)
+            {
+                return Vector4.zero;
+            }
+            return SafeArea.Insets(_appliedSafeArea, _appliedScreen, _appliedPanel);
+        }
+
+        private void Update()
+        {
+            var panel = document.rootVisualElement.layout.size;
+            if (Screen.safeArea == _appliedSafeArea && Screen.width == _appliedScreen.x && Screen.height == _appliedScreen.y
+                && panel == _appliedPanel)
+            {
+                return;
+            }
+            var insets = CurrentInsets();
+            foreach (var pair in _roots)
+            {
+                if (!pair.Key.FullBleed) SafeArea.Apply(pair.Value, insets);
+            }
+        }
+
         public T Open<T>() where T : UIView
         {
             // 자식 스코프가 기여한 팩토리가 있으면 그걸로(= 자식 resolver) 생성, 없으면 자기(root) resolver.
@@ -93,6 +126,7 @@ namespace LOP.UI
             viewRoot.style.top = 0;
             viewRoot.style.right = 0;
             viewRoot.style.bottom = 0;
+            if (!view.FullBleed) SafeArea.Apply(viewRoot, CurrentInsets());
             if (entry.uss != null) viewRoot.styleSheets.Add(entry.uss);
 
             // 입력을 안 막는 View의 전체화면 래퍼는 포인터를 통과시킨다(자식 위젯만 picking).

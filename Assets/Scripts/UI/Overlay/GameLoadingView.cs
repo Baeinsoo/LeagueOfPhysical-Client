@@ -28,6 +28,7 @@ namespace LOP.UI
         }
 
         public override UILayer Layer => UILayer.Loading;
+        public override bool FullBleed => true;
         public override bool BlocksUnderlyingInput => true;
 
         public override void OnOpen()

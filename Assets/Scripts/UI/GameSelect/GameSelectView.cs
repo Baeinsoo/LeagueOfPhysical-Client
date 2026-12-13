@@ -16,6 +16,7 @@ namespace LOP.UI
         public GameSelectView(GameSelectViewModel vm) => _vm = vm;
 
         public override UILayer Layer => UILayer.Window;
+        public override bool FullBleed => true;
 
         public void SetCloseCallback(Action onClose) => _onClose = onClose;
 

@@ -45,6 +45,7 @@ namespace LOP.UI
         }
 
         public override UILayer Layer => UILayer.Window;
+        public override bool FullBleed => true;
 
         public override void OnOpen()
         {

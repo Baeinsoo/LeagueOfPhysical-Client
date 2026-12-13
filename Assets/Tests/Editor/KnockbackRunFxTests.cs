@@ -1,5 +1,6 @@
 using LOP;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace LOP.Tests
 {
@@ -61,6 +62,50 @@ namespace LOP.Tests
             Assert.Greater(r, 1f);
             Assert.Less(r, 1.1f);
             Assert.AreEqual(1.5f, KnockbackRunFxView.Smooth(1f, 1.5f, 5f), 1e-3f, "오래 지나면 목표에 닿는다");
+        }
+
+        //  ── 리뷰(PR #133) ──
+
+        [Test]
+        public void 프리팹을_다시_만들어도_달리기_빠르기_배수가_남는다()
+        {
+            //  ChibiPrefabBuilder가 상태 묶음을 지우고 새로 만든다 — 손으로 고친 것은 사라진다.
+            var c = new UnityEditor.Animations.AnimatorController();
+            c.AddLayer("Base Layer");
+            var run = c.layers[0].stateMachine.AddState("Run");
+
+            LOP.CharacterEditor.ChibiPrefabBuilder.AddRunSpeed(c, run);
+
+            Assert.IsTrue(run.speedParameterActive);
+            Assert.AreEqual(KnockbackRunFxView.RunSpeedParameter, run.speedParameter);
+            var p = System.Array.Find(c.parameters, x => x.name == KnockbackRunFxView.RunSpeedParameter);
+            Assert.IsNotNull(p);
+            Assert.AreEqual(1f, p.defaultFloat, "기본 1 — 다른 모드는 그대로");
+        }
+
+        [Test]
+        public void 애니가_뼈를_안_쓴_프레임엔_숙임을_다시_쌓지_않는다()
+        {
+            //  화면 밖이면 애니메이터가 뼈를 안 쓴다(CullUpdateTransforms) — 지난번 쓴 자세가 그대로 남아 있다.
+            var pose = Quaternion.Euler(10f, 0f, 0f);
+            var written = Quaternion.Euler(20f, 0f, 0f);
+
+            Assert.AreEqual(pose, KnockbackRunFxView.SpineBase(written, written, pose), "남은 것은 지난번 쓴 자세 — 애니 자세로 되돌린다");
+            var animated = Quaternion.Euler(3f, 0f, 0f);
+            Assert.AreEqual(animated, KnockbackRunFxView.SpineBase(animated, written, pose), "애니가 새로 썼으면 그 자세");
+        }
+
+        [Test]
+        public void 남의_몸은_맞기_전_걷던_모습이면_날림이_아니다()
+        {
+            //  스냅이 오면 끝 틱이 바로 바뀌지만, 남의 몸은 뒤처진 시각으로 그려져 아직 맞기 전이다.
+            var config = KnockbackServerCorrectionHandlerTests.Config;
+            var body = new KnockbackBody { KnockbackEndTick = 1000, DamagePercent = 0 };
+            long start = 1000 - config.Ticks(config.StunBase);
+
+            Assert.IsFalse(KnockbackRunFxView.IsFlying(false, start - 5, body, config), "맞기 전");
+            Assert.IsTrue(KnockbackRunFxView.IsFlying(false, start + 1, body, config), "양성 대조 — 날아가는 중");
+            Assert.IsTrue(KnockbackRunFxView.IsFlying(true, start - 5, body, config), "내 몸은 예측 시각이라 시작 틱을 안 본다");
         }
     }
 }

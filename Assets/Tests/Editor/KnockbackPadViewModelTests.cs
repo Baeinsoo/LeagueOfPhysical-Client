@@ -307,6 +307,16 @@ namespace LOP.Tests
             Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.PressHitsFireButton(new Vector2(x, y), new Vector2(500f, 500f), 147f));
         }
 
+        [Test]
+        public void 이동_스틱은_손을_떼면_브롤스타즈_자리에서_쉰다()
+        {
+            //  브롤스타즈(아이폰 17 Pro, 12-13 잰 값): 왼쪽에서 화면 너비 14%, 위에서 화면 높이 77%.
+            Vector2 rest = LOP.UI.KnockbackPadViewModel.MoveStickRest(new Vector2(1920f, 1080f));
+
+            Assert.AreEqual(1920f * 0.14f, rest.x, 0.01f);
+            Assert.AreEqual(1080f * 0.77f, rest.y, 0.01f);
+        }
+
     }
 
     public class KnockbackPadSuperTests

@@ -19,12 +19,36 @@
 
         <!-- 오른손: 자세. 누른 자리가 중립(대자)이 되는 떠 있는 슬라이더다. -->
         <ui:VisualElement name="posture-area" class="posture-area">
+            <!-- 늘 보인다. 위 줄은 세 자세 아이콘(그림은 뷰가 붙인다), 아래는 레일 — 값과 문턱만 보인다.
+                 켜진 자세의 아이콘과 레일 구간만 밝다. -->
             <ui:VisualElement name="posture-track" class="posture-track" picking-mode="Ignore">
-                <!-- 늘 보이는 트랙. 왼쪽 구간이 패러세일이 펴지는 자리다. -->
-                <ui:VisualElement name="posture-glide-zone" class="posture-glide-zone" picking-mode="Ignore" />
-                <!-- 오른쪽 구간이 다이브. 양 끝 그림과 손잡이 속 지금 자세 그림은 뷰가 붙인다(PostureGlyphElement). -->
-                <ui:VisualElement name="posture-dive-zone" class="posture-dive-zone" picking-mode="Ignore" />
-                <ui:VisualElement name="posture-handle" class="posture-handle" picking-mode="Ignore" />
+                <ui:VisualElement name="posture-poses" class="posture-poses" picking-mode="Ignore">
+                    <ui:VisualElement name="posture-pose-glide" class="posture-pose posture-pose-glide" picking-mode="Ignore">
+                        <ui:VisualElement name="posture-halo-glide" class="posture-halo" picking-mode="Ignore" />
+                        <ui:Label name="posture-name-glide" class="posture-name" picking-mode="Ignore" text="패러세일" />
+                        <ui:Label name="posture-lock-label" class="posture-lock-label" picking-mode="Ignore" text="탈진" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="posture-pose-spread" class="posture-pose posture-pose-spread" picking-mode="Ignore">
+                        <ui:VisualElement name="posture-halo-spread" class="posture-halo" picking-mode="Ignore" />
+                        <ui:Label name="posture-name-spread" class="posture-name" picking-mode="Ignore" text="대자" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="posture-pose-dive" class="posture-pose posture-pose-dive" picking-mode="Ignore">
+                        <ui:VisualElement name="posture-halo-dive" class="posture-halo" picking-mode="Ignore" />
+                        <ui:Label name="posture-name-dive" class="posture-name" picking-mode="Ignore" text="다이브" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="posture-rail" class="posture-rail" picking-mode="Ignore">
+                    <ui:VisualElement name="posture-rail-outline" class="posture-rail-outline" picking-mode="Ignore" />
+                    <!-- 구간 폭과 눈금 자리는 뷰가 문턱(±0.45)에서 계산해 넣는다. -->
+                    <ui:VisualElement name="posture-zone-glide" class="posture-zone" picking-mode="Ignore" />
+                    <ui:VisualElement name="posture-zone-spread" class="posture-zone" picking-mode="Ignore" />
+                    <ui:VisualElement name="posture-zone-dive" class="posture-zone" picking-mode="Ignore" />
+                    <ui:VisualElement name="posture-tick-glide" class="posture-tick" picking-mode="Ignore" />
+                    <ui:VisualElement name="posture-tick-dive" class="posture-tick" picking-mode="Ignore" />
+                    <ui:VisualElement name="posture-handle" class="posture-handle" picking-mode="Ignore">
+                        <ui:VisualElement name="posture-handle-dot" class="posture-handle-dot" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 

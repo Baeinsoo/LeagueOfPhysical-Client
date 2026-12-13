@@ -21,6 +21,35 @@ namespace LOP.Tests
             return (view, vm, root);
         }
 
+        private static readonly string[] PoseNames = { "glide", "spread", "dive" };
+
+        //  켜진 자세: 그 아이콘 묶음과 레일 구간만 켜지고 나머지는 꺼진다.
+        private static void AssertLit(VisualElement root, string lit)
+        {
+            foreach (var n in PoseNames)
+            {
+                Assert.AreEqual(n == lit, root.Q("posture-pose-" + n).ClassListContains("posture-pose--on"), "아이콘 " + n);
+                Assert.AreEqual(n == lit, root.Q("posture-zone-" + n).ClassListContains("posture-zone--on"), "구간 " + n);
+            }
+        }
+
+        private static (SkydivePadView view, SkydivePadViewModel vm, VisualElement root, LOP.Stamina stamina) OpenWithDiver()
+        {
+            var registry = new GameFramework.World.EntityRegistry();
+            var diver = new GameFramework.World.Entity("me");
+            var stamina = new LOP.Stamina { Current = 50f };
+            diver.Add(stamina);
+            diver.Add(new LOP.Posture());
+            registry.Add(diver);
+            var vm = new SkydivePadViewModel(null, null, new FakeContext { entityId = "me" }, registry,
+                SkydiveCorrectionFixture.Config(), null, null, null, null, null);
+            var root = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Uxml).Instantiate();
+            var view = new SkydivePadView(vm);
+            view.Initialize(root);
+            view.OnOpen();
+            return (view, vm, root, stamina);
+        }
+
         [Test]
         public void PostureTrack_VisibleAtIdle()
         {
@@ -28,12 +57,12 @@ namespace LOP.Tests
             var track = root.Q("posture-track");
             Assert.AreNotEqual(Visibility.Hidden, track.style.visibility.value);
             Assert.IsFalse(track.ClassListContains("posture-track--active"));
-            Assert.IsNotNull(root.Q("posture-glide-zone"));
-            Assert.IsNotNull(root.Q("posture-dive-zone"));
-            Assert.AreEqual(SkydivePose.Glide, root.Q<PostureGlyphElement>("posture-end-glide").Pose);
-            Assert.AreEqual(SkydivePose.Dive, root.Q<PostureGlyphElement>("posture-end-dive").Pose);
-            Assert.AreEqual(SkydivePose.Spread, root.Q<PostureGlyphElement>("posture-handle-glyph").Pose, "쉴 때는 대자");
-            Assert.IsNull(root.Q("posture-icon-row"), "위쪽 아이콘 줄은 없앴다");
+            Assert.AreEqual(SkydivePose.Glide, root.Q<PostureGlyphElement>("posture-glyph-glide").Pose);
+            Assert.AreEqual(SkydivePose.Spread, root.Q<PostureGlyphElement>("posture-glyph-spread").Pose);
+            Assert.AreEqual(SkydivePose.Dive, root.Q<PostureGlyphElement>("posture-glyph-dive").Pose);
+            Assert.AreEqual(2, root.Query(className: "posture-tick").ToList().Count, "문턱 눈금 둘");
+            AssertLit(root, "spread");
+            Assert.IsFalse(root.Q("posture-pose-glide").ClassListContains("posture-pose--locked"));
         }
 
         [Test]
@@ -52,38 +81,103 @@ namespace LOP.Tests
             Assert.AreEqual(StyleKeyword.Null, track.style.top.keyword);
         }
 
-        //  손잡이가 지금 자세를 보여 준다 — 그림과 테두리 색(클래스)이 같이 바뀐다.
+        //  누른 자리가 레일 가운데(중립)여야 한다 — 아이콘 줄은 그 위에 뜬다.
         [Test]
-        public void 손잡이가_밀린_쪽의_자세를_보여_주고_떼면_대자로()
+        public void 누른_자리에_레일_가운데가_온다()
         {
             var (view, _, root) = Open();
-            var handle = root.Q("posture-handle");
-            var glyph = root.Q<PostureGlyphElement>("posture-handle-glyph");
+            var track = root.Q("posture-track");
+            view.PressSlider(new Vector2(500f, 300f));
+            Assert.AreEqual(500f - SkydivePadView.TrackWidth * 0.5f, track.style.left.value.value, 0.01f);
+            Assert.AreEqual(300f - SkydivePadView.RailCenterY, track.style.top.value.value, 0.01f);
+        }
+
+        [Test]
+        public void 민_쪽의_자세가_켜지고_떼면_대자로()
+        {
+            var (view, _, root) = Open();
             view.PressSlider(new Vector2(100f, 100f));
 
             view.MoveSlider(-0.3f);
-            Assert.AreEqual(SkydivePose.Spread, glyph.Pose);
+            AssertLit(root, "spread");
             view.MoveSlider(-0.5f);
-            Assert.AreEqual(SkydivePose.Glide, glyph.Pose);
-            Assert.IsTrue(handle.ClassListContains("posture-handle--glide"));
+            AssertLit(root, "glide");
             view.MoveSlider(0.5f);
-            Assert.AreEqual(SkydivePose.Dive, glyph.Pose);
-            Assert.IsTrue(handle.ClassListContains("posture-handle--dive"));
-            Assert.IsFalse(handle.ClassListContains("posture-handle--glide"));
+            AssertLit(root, "dive");
 
             view.ReleaseSlider();
-            Assert.AreEqual(SkydivePose.Spread, glyph.Pose);
-            Assert.IsFalse(handle.ClassListContains("posture-handle--dive"));
+            AssertLit(root, "spread");
+        }
+
+        //  탈진: 손잡이는 민 자리 그대로, 켜지는 것은 실제 자세(대자). 패러세일엔 자물쇠.
+        [Test]
+        public void 탈진이면_왼쪽으로_밀어도_대자가_켜지고_패러세일이_잠긴다()
+        {
+            var (view, vm, root, stamina) = OpenWithDiver();
+            var handle = root.Q("posture-handle");
+            var glide = root.Q("posture-pose-glide");
+            view.PressSlider(new Vector2(100f, 100f));
+            view.MoveSlider(-0.9f);
+            AssertLit(root, "glide");   // 양성 대조 — 탈진 전에는 패러세일이 켜진다
+
+            stamina.Exhausted = true;
+            vm.Refresh(0.1f);
+            AssertLit(root, "spread");
+            Assert.IsTrue(glide.ClassListContains("posture-pose--locked"));
+            float rail = root.Q("posture-rail").contentRect.width * 0.5f;
+            Assert.AreEqual(rail - 0.9f * SkydivePadView.HandleTravel, handle.style.left.value.value, 0.01f, "손잡이는 민 자리");
+
+            stamina.Exhausted = false;
+            vm.Refresh(0.1f);
+            AssertLit(root, "glide");
+            Assert.IsFalse(glide.ClassListContains("posture-pose--locked"));
+        }
+
+        [Test]
+        public void 탈진은_밀지_않아도_자물쇠를_보인다()
+        {
+            var (_, vm, root, stamina) = OpenWithDiver();
+            stamina.Exhausted = true;
+            vm.Refresh(0.1f);
+            Assert.IsTrue(root.Q("posture-pose-glide").ClassListContains("posture-pose--locked"));
+            AssertLit(root, "spread");
+        }
+
+        //  문턱 눈금과 구간 경계는 손잡이가 자세를 바꾸는 자리(±0.45 × 이동 거리)와 같아야 한다.
+        [Test]
+        public void 눈금과_구간_경계가_자세가_바뀌는_자리에_있다()
+        {
+            var (_, _, root) = Open();
+            float mid = SkydivePadView.TrackWidth * 0.5f;
+            float step = PostureGlyphRules.Threshold * SkydivePadView.HandleTravel;
+            Assert.AreEqual(mid - step, SkydivePadView.TickCenter(root.Q("posture-tick-glide")), 0.01f);
+            Assert.AreEqual(mid + step, SkydivePadView.TickCenter(root.Q("posture-tick-dive")), 0.01f);
+            Assert.AreEqual(mid - step, root.Q("posture-zone-glide").style.width.value.value, 0.01f);
+            Assert.AreEqual(mid - step, root.Q("posture-zone-spread").style.left.value.value, 0.01f);
+            Assert.AreEqual(2f * step, root.Q("posture-zone-spread").style.width.value.value, 0.01f);
+            Assert.AreEqual(mid - step, root.Q("posture-zone-dive").style.width.value.value, 0.01f);
         }
 
         [Test]
         public void 자세_그림은_터치를_막지_않는다()
         {
             var (_, _, root) = Open();
-            foreach (var name in new[] { "posture-end-glide", "posture-end-dive", "posture-handle-glyph" })
+            var track = root.Q("posture-track");
+            Assert.AreEqual(PickingMode.Ignore, track.pickingMode);
+            foreach (var e in track.Query<VisualElement>().ToList())
             {
-                Assert.AreEqual(PickingMode.Ignore, root.Q(name).pickingMode, name);
+                Assert.AreEqual(PickingMode.Ignore, e.pickingMode, e.name);
             }
+        }
+
+        [TestCase(-0.9f, false, SkydivePose.Glide)]
+        [TestCase(-0.9f, true, SkydivePose.Spread)]
+        [TestCase(-0.3f, false, SkydivePose.Spread)]
+        [TestCase(0.9f, true, SkydivePose.Dive)]
+        [TestCase(0f, true, SkydivePose.Spread)]
+        public void 켜질_자세는_잠긴_패러세일을_대자로_본다(float slider, bool glideLocked, SkydivePose expected)
+        {
+            Assert.AreEqual(expected, PostureGlyphRules.ActivePose(slider, glideLocked));
         }
 
         [TestCase(-1f, SkydivePose.Glide)]
@@ -106,11 +200,11 @@ namespace LOP.Tests
             Assert.AreEqual(200f, SkydivePadView.SliderRadius);
         }
 
-        //  끝까지 밀어도 손잡이(80)가 트랙(400) 밖으로 안 나가고, 중심이 끝 그림 중심(40/360)에 온다.
+        //  끝까지 밀어도 손잡이가 레일 밖으로 안 나간다.
         [Test]
-        public void 끝까지_밀어도_손잡이가_트랙_안이고_끝_그림_위에_온다()
+        public void 끝까지_밀어도_손잡이가_레일_안이다()
         {
-            Assert.AreEqual(400f * 0.5f - 80f * 0.5f, SkydivePadView.HandleTravel);
+            Assert.AreEqual(SkydivePadView.TrackWidth * 0.5f - SkydivePadView.HandleSize * 0.5f, SkydivePadView.HandleTravel);
         }
 
         [Test]
@@ -121,7 +215,7 @@ namespace LOP.Tests
             view.PressSlider(new Vector2(500f, 300f));
             view.MoveSlider(1f);
             // 패널 밖이라 크기는 0으로 본다 — 중심이 트랙 중심에서 손잡이 이동 거리만큼 오른쪽이다.
-            float expectedLeft = root.Q("posture-track").contentRect.width * 0.5f + SkydivePadView.HandleTravel;
+            float expectedLeft = root.Q("posture-rail").contentRect.width * 0.5f + SkydivePadView.HandleTravel;
             Assert.AreEqual(expectedLeft, handle.style.left.value.value, 0.01f);
         }
 

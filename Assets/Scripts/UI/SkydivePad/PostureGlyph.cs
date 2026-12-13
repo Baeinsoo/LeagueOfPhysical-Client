@@ -21,16 +21,25 @@ namespace LOP.UI
             => slider <= -Threshold ? SkydivePose.Glide
              : slider >= Threshold ? SkydivePose.Dive
              : SkydivePose.Spread;
+
+        /// <summary>켜 보일 자세 — 민 쪽의 자세지만, 패러세일이 잠겼으면(탈진) 실제로는 대자다.</summary>
+        public static SkydivePose ActivePose(float slider, bool glideLocked)
+        {
+            var pose = PoseOf(slider);
+            return pose == SkydivePose.Glide && glideLocked ? SkydivePose.Spread : pose;
+        }
     }
 
     /// <summary>
-    /// 자세 그림(패러세일·대자·다이브). 40×40 칸에 그린 실루엣을 요소 크기에 맞춰 늘린다 — 그림 파일 없이 어느 크기에서도 또렷하다.
-    /// 위젯이라 조작판 상태는 모른다. <see cref="Pose"/>와 <see cref="Color"/>만 받는다.
+    /// 자세 그림(패러세일·대자·다이브) — 치비 비율(큰 머리, 짧고 끝이 둥근 팔다리)의 흰 실루엣.
+    /// 48×48 칸에 그린 것을 요소 크기에 맞춰 늘린다 — 그림 파일 없이 어느 크기에서도 또렷하다.
+    /// 위젯이라 조작판 상태는 모른다. <see cref="Pose"/>·<see cref="Color"/>·<see cref="ShadowColor"/>만 받는다.
     /// </summary>
     public sealed class PostureGlyphElement : VisualElement
     {
         private SkydivePose _pose;
         private Color _color = Color.white;
+        private Color _shadow = Color.clear;
 
         public PostureGlyphElement()
         {
@@ -50,99 +59,182 @@ namespace LOP.UI
             set { if (_color != value) { _color = value; MarkDirtyRepaint(); } }
         }
 
+        /// <summary>그림 아래로 살짝 비켜 깔리는 그림자 색. 밝은 하늘·모래 위에서 흰 그림의 테두리를 살린다. 투명이면 안 그린다.</summary>
+        public Color ShadowColor
+        {
+            get => _shadow;
+            set { if (_shadow != value) { _shadow = value; MarkDirtyRepaint(); } }
+        }
+
         private void Draw(MeshGenerationContext ctx)
         {
-            var rect = contentRect;
-            float size = Mathf.Min(rect.width, rect.height);
-            if (size <= 0f)
+            var g = Glyph48.Begin(ctx, contentRect);
+            if (g.Scale <= 0f)
             {
                 return;
             }
-            float k = size / 40f;
-            var origin = new Vector2(rect.x + (rect.width - size) * 0.5f, rect.y + (rect.height - size) * 0.5f);
-            Vector2 P(float x, float y) => origin + new Vector2(x, y) * k;
-
-            var p = ctx.painter2D;
-            p.fillColor = _color;
-            p.strokeColor = _color;
-            p.lineCap = LineCap.Round;
-
-            void Poly(params float[] xy)
+            if (_shadow.a > 0f)
             {
-                p.BeginPath();
-                p.MoveTo(P(xy[0], xy[1]));
-                for (int i = 2; i < xy.Length; i += 2)
-                {
-                    p.LineTo(P(xy[i], xy[i + 1]));
-                }
-                p.ClosePath();
-                p.Fill();
+                DrawPose(g.Shifted(0f, 1.6f), _shadow);
             }
-            void Circle(float x, float y, float r)
-            {
-                p.BeginPath();
-                p.Arc(P(x, y), r * k, Angle.Degrees(0f), Angle.Degrees(360f));
-                p.Fill();
-            }
-            void Line(float x0, float y0, float x1, float y1, float width)
-            {
-                p.lineWidth = width * k;
-                p.BeginPath();
-                p.MoveTo(P(x0, y0));
-                p.LineTo(P(x1, y1));
-                p.Stroke();
-            }
+            DrawPose(g, _color);
+        }
 
+        private void DrawPose(Glyph48 g, Color color)
+        {
+            g.Use(color);
             switch (_pose)
             {
                 case SkydivePose.Glide:
-                    //  날개(아래로 휜 띠) — 위쪽 곡선과 아래쪽 곡선 사이를 채운다.
-                    p.BeginPath();
-                    p.MoveTo(P(2f, 13f));
-                    p.QuadraticCurveTo(P(20f, -1f), P(38f, 13f));
-                    p.LineTo(P(35f, 16f));
-                    p.QuadraticCurveTo(P(20f, 5f), P(5f, 16f));
-                    p.ClosePath();
-                    p.Fill();
-                    Line(6f, 16f, 17f, 24f, 1.6f);
-                    Line(34f, 16f, 23f, 24f, 1.6f);
-                    Circle(20f, 23f, 3.6f);
-                    Poly(16.5f, 27.5f, 23.5f, 27.5f, 22.7f, 33.5f, 20.9f, 33.5f, 20f, 38.5f, 19f, 38.5f, 18.1f, 33.5f, 16.3f, 33.5f);
-                    Line(16.5f, 28f, 13f, 24f, 2.2f);
-                    Line(23.5f, 28f, 27f, 24f, 2.2f);
+                    //  캐노피(아래로 휜 띠) — 위쪽 곡선과 아래쪽 곡선 사이를 채운다.
+                    g.P.BeginPath();
+                    g.P.MoveTo(g.At(3f, 15f));
+                    g.P.QuadraticCurveTo(g.At(24f, -2f), g.At(45f, 15f));
+                    g.P.LineTo(g.At(42f, 19f));
+                    g.P.QuadraticCurveTo(g.At(24f, 9f), g.At(6f, 19f));
+                    g.P.ClosePath();
+                    g.P.Fill();
+                    g.Line(7f, 18f, 17f, 28f, 1.6f);
+                    g.Line(41f, 18f, 31f, 28f, 1.6f);
+                    g.Circle(24f, 27f, 5.5f);
+                    g.Capsule(20f, 33f, 8f, 8f);
+                    g.Line(20f, 35f, 16f, 32f, 3.5f);
+                    g.Line(28f, 35f, 32f, 32f, 3.5f);
+                    g.Line(21f, 40f, 19f, 44f, 3.5f);
+                    g.Line(27f, 40f, 29f, 44f, 3.5f);
                     break;
 
                 case SkydivePose.Spread:
-                    Circle(20f, 9f, 4.5f);
-                    Poly(16f, 15f, 24f, 15f, 24f, 25f, 16f, 25f);
-                    Poly(16f, 16f, 5f, 9f, 4f, 12f, 15f, 19f);
-                    Poly(24f, 16f, 35f, 9f, 36f, 12f, 25f, 19f);
-                    Poly(16f, 24f, 9f, 35f, 12f, 36f, 19f, 26f);
-                    Poly(24f, 24f, 31f, 35f, 28f, 36f, 21f, 26f);
+                    g.Circle(24f, 12f, 8f);
+                    g.Capsule(19f, 22f, 10f, 12f);
+                    g.Line(20f, 25f, 10f, 19f, 6f);
+                    g.Line(28f, 25f, 38f, 19f, 6f);
+                    g.Line(21f, 32f, 14f, 40f, 6f);
+                    g.Line(27f, 32f, 34f, 40f, 6f);
                     break;
 
                 case SkydivePose.Dive:
-                    //  머리가 아래, 팔은 몸 옆으로 붙이고, 위로 속도선.
-                    Circle(20f, 33f, 4.6f);
-                    p.BeginPath();
-                    p.MoveTo(P(16f, 27.5f));
-                    p.QuadraticCurveTo(P(20f, 29.5f), P(24f, 27.5f));
-                    p.LineTo(P(23f, 14f));
-                    p.LineTo(P(17f, 14f));
-                    p.ClosePath();
-                    p.Fill();
-                    Poly(17f, 14f, 15.5f, 3f, 18.5f, 3f, 20f, 12f, 21.5f, 3f, 24.5f, 3f, 23f, 14f);
-                    Poly(16.5f, 26f, 9f, 15f, 11f, 13.5f, 17.5f, 21f);
-                    Poly(23.5f, 26f, 31f, 15f, 29f, 13.5f, 22.5f, 21f);
-                    var faded = _color;
-                    faded.a *= 0.75f;
-                    p.strokeColor = faded;
-                    Line(6f, 2f, 6f, 11f, 2f);
-                    Line(34f, 2f, 34f, 11f, 2f);
-                    Line(10f, 0.5f, 10f, 6f, 2f);
-                    Line(30f, 0.5f, 30f, 6f, 2f);
+                    //  머리가 아래, 다리는 위로, 양옆에 속도선.
+                    g.Circle(24f, 37f, 8f);
+                    g.Capsule(19f, 18f, 10f, 11f);
+                    g.Line(21f, 19f, 20f, 9f, 5.5f);
+                    g.Line(27f, 19f, 28f, 9f, 5.5f);
+                    g.Line(20f, 25f, 15f, 19f, 5.5f);
+                    g.Line(28f, 25f, 33f, 19f, 5.5f);
+                    g.Line(10f, 6f, 10f, 13f, 2f);
+                    g.Line(38f, 6f, 38f, 13f, 2f);
                     break;
             }
+        }
+    }
+
+    /// <summary>패러세일이 잠겼을 때(탈진) 아이콘 옆에 붙는 자물쇠 배지 — 짙은 원 안에 흰 자물쇠.</summary>
+    public sealed class LockBadgeElement : VisualElement
+    {
+        private static readonly Color Back = new Color32(0x49, 0x53, 0x5b, 0xff);
+
+        public LockBadgeElement()
+        {
+            pickingMode = PickingMode.Ignore;
+            generateVisualContent += Draw;
+        }
+
+        private void Draw(MeshGenerationContext ctx)
+        {
+            var g = Glyph48.Begin(ctx, contentRect);
+            if (g.Scale <= 0f)
+            {
+                return;
+            }
+            g.Use(Back);
+            g.Circle(24f, 24f, 24f);
+            //  자물쇠: 몸통(둥근 네모 테두리)과 고리(위쪽 반원).
+            g.Use(Color.white);
+            g.P.lineWidth = 4.5f * g.Scale;
+            g.P.BeginPath();
+            g.P.MoveTo(g.At(14f, 22f));
+            g.P.LineTo(g.At(34f, 22f));
+            g.P.LineTo(g.At(34f, 36f));
+            g.P.LineTo(g.At(14f, 36f));
+            g.P.ClosePath();
+            g.P.Stroke();
+            g.P.BeginPath();
+            g.P.Arc(g.At(24f, 16f), 6f * g.Scale, Angle.Degrees(180f), Angle.Degrees(360f));
+            g.P.LineTo(g.At(30f, 22f));
+            g.P.MoveTo(g.At(18f, 16f));
+            g.P.LineTo(g.At(18f, 22f));
+            g.P.Stroke();
+        }
+    }
+
+    /// <summary>48×48 칸 좌표로 그리는 작은 도우미 — 칸을 요소 가운데에 맞춰 늘린다.</summary>
+    internal readonly struct Glyph48
+    {
+        public readonly Painter2D P;
+        public readonly Vector2 Origin;
+        public readonly float Scale;
+
+        private Glyph48(Painter2D p, Vector2 origin, float scale)
+        {
+            P = p;
+            Origin = origin;
+            Scale = scale;
+        }
+
+        public static Glyph48 Begin(MeshGenerationContext ctx, Rect rect)
+        {
+            float size = Mathf.Min(rect.width, rect.height);
+            if (!(size > 0f))
+            {
+                return new Glyph48(ctx.painter2D, Vector2.zero, 0f);
+            }
+            var origin = new Vector2(rect.x + (rect.width - size) * 0.5f, rect.y + (rect.height - size) * 0.5f);
+            var p = ctx.painter2D;
+            p.lineCap = LineCap.Round;
+            p.lineJoin = LineJoin.Round;
+            return new Glyph48(p, origin, size / 48f);
+        }
+
+        public Glyph48 Shifted(float dx, float dy) => new Glyph48(P, Origin + new Vector2(dx, dy) * Scale, Scale);
+
+        public Vector2 At(float x, float y) => Origin + new Vector2(x, y) * Scale;
+
+        public void Use(Color color)
+        {
+            P.fillColor = color;
+            P.strokeColor = color;
+        }
+
+        public void Circle(float x, float y, float r)
+        {
+            P.BeginPath();
+            P.Arc(At(x, y), r * Scale, Angle.Degrees(0f), Angle.Degrees(360f));
+            P.Fill();
+        }
+
+        /// <summary>끝이 반원인 몸통(가로 폭이 둥근 끝의 지름).</summary>
+        public void Capsule(float x, float y, float w, float h)
+        {
+            float r = w * 0.5f;
+            if (h <= w)
+            {
+                Circle(x + r, y + h * 0.5f, r);
+                return;
+            }
+            P.lineWidth = w * Scale;
+            P.BeginPath();
+            P.MoveTo(At(x + r, y + r));
+            P.LineTo(At(x + r, y + h - r));
+            P.Stroke();
+        }
+
+        public void Line(float x0, float y0, float x1, float y1, float width)
+        {
+            P.lineWidth = width * Scale;
+            P.BeginPath();
+            P.MoveTo(At(x0, y0));
+            P.LineTo(At(x1, y1));
+            P.Stroke();
         }
     }
 }

@@ -17,6 +17,17 @@ namespace LOP.MapTools.Tests
                                 Fwd, Flap, G, VMax, Dt, minFlapTicks, Band(lo, hi));
 
         [Test]
+        public void 출발_높이는_머리_꼭대기까지_통로_안에_든다()
+        {
+            //  통로 [0, 3], 몸 반지름 0.45, 판정 꼭대기 1.46(머리 원 꼭대기) — 머리가 천장에 묻힌 채 출발하면 쓸기가 첫 겹침을 못 본다.
+            var feet = SectionReach.StartFeetHeights(0f, 3f, 1.46f).ToList();
+            Assert.IsNotEmpty(feet);
+            Assert.That(feet.Min(), Is.GreaterThanOrEqualTo(0f));
+            Assert.That(feet.Max() + 1.46f, Is.LessThan(3f), "머리 꼭대기가 천장을 넘었다");
+            Assert.That(feet.Max() + 1.46f, Is.GreaterThan(3f - 0.07f), "천장 바로 밑 출발이 빠졌다");
+        }
+
+        [Test]
         public void 날갯짓_한_번_높이보다_넓은_띠는_지나간다()
         {
             //  날갯짓 한 번에 오르내리는 높이 ≈ 1.52 m — 2 m 띠면 박자만 맞추면 된다.
@@ -112,6 +123,112 @@ namespace LOP.MapTools.Tests
             for (int i = 1; i < ticks.Count; i++) { Assert.AreEqual(ticks[i - 1] + 1, ticks[i]); }
             Assert.AreEqual(10, ticks.Count, "0.9 m ÷ 0.09 = 10틱");
             Assert.Greater(calls, ticks.Count, "상태가 여럿이면 한 틱에 여러 번 굴린다 — 틱은 한 번만 센다");
+        }
+        //  새의 기울기(spec 2026-12-10 §1.1)는 세로 속도를 따라가고, 세로 속도는 날갯짓 뒤 틱 수 k만으로 정해진다 —
+        //  그래서 기울기도 k로 정하는 표로 충분하다(날갯짓 간격 ≥ 12틱이면 앞 기울기는 1% 남짓만 남는다).
+        [Test]
+        public void 기울기_표는_날갯짓에_부리를_들고_떨어지며_숙인다()
+        {
+            float[] tilt = SectionReach.TiltByFlapAge(Flap, G, VMax, Dt, 12);
+
+            Assert.Greater(tilt[0], 0f, "날갯짓한 틱에 부리를 들기 시작한다");
+            Assert.Less(tilt[0], 25f, "한 틱에 다 들지 않는다 — 시뮬처럼 따라간다");
+            Assert.Greater(tilt[3], tilt[0], "몇 틱 더 든다");
+            Assert.Less(tilt[tilt.Length - 1], -20f, "오래 떨어지면 거의 최대로 숙인다");
+        }
+
+        //  한 틱의 기울기는 시뮬처럼 "그 상태의 직전 기울기"에서 한 걸음 — 날갯짓 박자마다 직전 기울기가 다르다.
+        static float NextTilt(float before, float vy) => LOP.FlappyTilt.Step(before, LOP.FlappyTilt.Target(vy, Flap, VMax), Dt);
+
+        static System.Collections.Generic.List<(float vy, float tilt)> FirstTick(int startFlapAge)
+        {
+            var seen = new System.Collections.Generic.List<(float vy, float tilt)>();
+            System.Func<float, float, float, float, (bool, float)> step = (x, y, vy, tilt) =>
+            {
+                seen.Add((vy, tilt));
+                return (true, y + vy * Dt);
+            };
+            SectionReach.Run(0f, 0.09f, new[] { 2f }, Fwd, Flap, G, VMax, Dt, 12, step, startFlapAge: startFlapAge);
+            return seen;
+        }
+
+        [Test]
+        public void 한_틱은_그_상태의_직전_기울기에서_한_걸음_간다()
+        {
+            float[] table = SectionReach.TiltByFlapAge(Flap, G, VMax, Dt, 12);
+            var seen = FirstTick(15);
+            float Vy16 = Flap - G * Dt * 16;
+            Assert.AreEqual(2, seen.Count, "날갯짓·안 함 둘");
+            Assert.AreEqual(NextTilt(table[15], Flap), seen.Single(s => s.vy == Flap).tilt, 1e-4f, "날갯짓");
+            Assert.AreEqual(NextTilt(table[15], Vy16), seen.Single(s => s.vy != Flap).tilt, 1e-4f, "안 함");
+        }
+
+        [Test]
+        public void 긴_다이브_뒤_날갯짓은_숙인_기울기에서_시작한다()
+        {
+            //  12-13 리뷰 I-1: 날갯짓 직전 기울기를 한 값(가장 빠른 박자)으로 고정하면 다이브 뒤 날갯짓에서 ~20° 어긋나
+            //  머리가 0.24 m 다른 자리로 잰다 — 실제로 막힌 곳을 통과로 잴 수 있다.
+            float[] table = SectionReach.TiltByFlapAge(Flap, G, VMax, Dt, 12);
+            float flapTilt = FirstTick(SectionReach.MaxAge - 1).Single(s => s.vy == Flap).tilt;
+            Assert.AreEqual(NextTilt(table[SectionReach.MaxAge - 1], Flap), flapTilt, 1e-4f);
+            Assert.Less(flapTilt, table[0] - 5f, "다이브 뒤인데 빠른 박자 날갯짓과 같은 기울기로 쟀다");
+        }
+
+        [Test]
+        public void 높이와_k가_같아도_기울기가_크게_다르면_따로_남는다()
+        {
+            //  다이브 뒤 날갯짓과 빠른 박자 날갯짓은 같은 (y, k)에 닿아도 머리 자리가 다르다 — 하나로 묶으면 버린 쪽 머리만 지나가는 틈을 놓친다.
+            var tilts = new System.Collections.Generic.HashSet<int>();
+            System.Func<float, float, float, float, (bool, float)> step = (x, y, vy, tilt) =>
+            {
+                if (vy == Flap && x > 1f) { tilts.Add((int)System.Math.Round(tilt)); }
+                return (true, 2f);   // 높이를 고정해 (y, k)를 겹치게 한다
+            };
+            SectionReach.Run(0f, 2.5f, new[] { 2f }, Fwd, Flap, G, VMax, Dt, 12, step, startFlapAge: 12);
+            Assert.Greater(tilts.Count, 3, "같은 (y, k=0)의 날갯짓이 기울기 하나로만 남았다");
+        }
+
+        //  같은 2 cm 칸에 출발 높이 둘(1.009·1.000) — 칸마다 하나만 남기면 1.000이 남고, 첫 틱 틈은 1.005 위만 지난다.
+        //  빠듯한 통로에서 "길은 있는데 검사가 버린" 오판의 축소판(12-13 고수 굴 출구 x≈444).
+        static readonly float[] SameCellStarts = { 1.009f, 1.000f };
+        static readonly System.Func<float, float, float, float, (bool, float)> SlitAtStart = (x, y, vy, tilt) =>
+        {
+            float ny = y + vy * Dt;
+            return (x > 0.01f ? ny >= 0f && ny <= 5f : y >= 1.005f, ny);
+        };
+
+        [Test]
+        public void 거친_칸은_같은_칸의_통과하는_출발을_버린다()
+        {
+            //  양성 대조 — 이 함정이 실제로 2 cm 칸을 속이는지.
+            var r = SectionReach.Run(0f, 2f, SameCellStarts, Fwd, Flap, G, VMax, Dt, 12, SlitAtStart);
+            Assert.IsFalse(r.Passed, "2 cm 칸이 두 출발을 다 남겼다 — 시험이 함정을 못 만든다");
+        }
+
+        [Test]
+        public void 막히면_더_촘촘한_칸으로_다시_재서_길을_찾는다()
+        {
+            var r = SectionReach.RunRefining(0f, 2f, SameCellStarts, Fwd, Flap, G, VMax, Dt, 12, SlitAtStart);
+            Assert.IsTrue(r.Passed, "촘촘히 다시 재도 못 찾았다");
+            Assert.Less(r.Grid, SectionReach.RefineGrids[0], "통과를 거친 칸에서 찾았다고 적었다 — 다시 잰 흔적이 없다");
+        }
+
+        [Test]
+        public void 거친_칸에서_통과하면_다시_재지_않는다()
+        {
+            var r = SectionReach.RunRefining(0f, 20f, new[] { 0.5f }, Fwd, Flap, G, VMax, Dt, 12, (x, y, vy, t) => Band(0f, 2f)(x, y, vy));
+            Assert.IsTrue(r.Passed);
+            Assert.AreEqual(SectionReach.RefineGrids[0], r.Grid);
+        }
+
+        [Test]
+        public void 정말_막힌_길은_가장_촘촘한_칸까지_재고도_막힌다()
+        {
+            var r = SectionReach.RunRefining(0f, 20f, Enumerable.Range(0, 20).Select(i => i / 19f).ToList(),
+                                             Fwd, Flap, G, VMax, Dt, 12, (x, y, vy, t) => Band(0f, 1f)(x, y, vy));
+            Assert.IsFalse(r.Passed);
+            Assert.AreEqual(SectionReach.RefineGrids[SectionReach.RefineGrids.Length - 1], r.Grid);
+            Assert.Greater(r.BlockedX, 0f);
         }
     }
 }

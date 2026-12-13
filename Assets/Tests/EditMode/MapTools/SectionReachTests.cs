@@ -137,24 +137,57 @@ namespace LOP.MapTools.Tests
             Assert.Less(tilt[tilt.Length - 1], -20f, "오래 떨어지면 거의 최대로 숙인다");
         }
 
-        [Test]
-        public void 한_틱은_그_상태의_기울기로_잰다()
+        //  한 틱의 기울기는 시뮬처럼 "그 상태의 직전 기울기"에서 한 걸음 — 날갯짓 박자마다 직전 기울기가 다르다.
+        static float NextTilt(float before, float vy) => LOP.FlappyTilt.Step(before, LOP.FlappyTilt.Target(vy, Flap, VMax), Dt);
+
+        static System.Collections.Generic.List<(float vy, float tilt)> FirstTick(int startFlapAge)
         {
-            float[] table = SectionReach.TiltByFlapAge(Flap, G, VMax, Dt, 12);
             var seen = new System.Collections.Generic.List<(float vy, float tilt)>();
             System.Func<float, float, float, float, (bool, float)> step = (x, y, vy, tilt) =>
             {
                 seen.Add((vy, tilt));
                 return (true, y + vy * Dt);
             };
-            SectionReach.Run(0f, 0.9f, new[] { 2f }, Fwd, Flap, G, VMax, Dt, 12, step);
-
-            Assert.IsTrue(seen.Exists(s => s.vy == Flap && System.Math.Abs(s.tilt - table[0]) < 1e-5f), "날갯짓한 상태가 k=0 기울기로 안 쟀다");
-            float Vy(int k) => k == 0 ? Flap : System.Math.Max(-VMax, Flap - G * Dt * k);
-            Assert.IsTrue(seen.TrueForAll(s => Enumerable.Range(0, table.Length)
-                    .Any(k => System.Math.Abs(Vy(k) - s.vy) < 1e-5f && System.Math.Abs(table[k] - s.tilt) < 1e-5f)),
-                "어떤 상태가 자기 k의 기울기가 아닌 값으로 쟀다");
+            SectionReach.Run(0f, 0.09f, new[] { 2f }, Fwd, Flap, G, VMax, Dt, 12, step, startFlapAge: startFlapAge);
+            return seen;
         }
+
+        [Test]
+        public void 한_틱은_그_상태의_직전_기울기에서_한_걸음_간다()
+        {
+            float[] table = SectionReach.TiltByFlapAge(Flap, G, VMax, Dt, 12);
+            var seen = FirstTick(15);
+            float Vy16 = Flap - G * Dt * 16;
+            Assert.AreEqual(2, seen.Count, "날갯짓·안 함 둘");
+            Assert.AreEqual(NextTilt(table[15], Flap), seen.Single(s => s.vy == Flap).tilt, 1e-4f, "날갯짓");
+            Assert.AreEqual(NextTilt(table[15], Vy16), seen.Single(s => s.vy != Flap).tilt, 1e-4f, "안 함");
+        }
+
+        [Test]
+        public void 긴_다이브_뒤_날갯짓은_숙인_기울기에서_시작한다()
+        {
+            //  12-13 리뷰 I-1: 날갯짓 직전 기울기를 한 값(가장 빠른 박자)으로 고정하면 다이브 뒤 날갯짓에서 ~20° 어긋나
+            //  머리가 0.24 m 다른 자리로 잰다 — 실제로 막힌 곳을 통과로 잴 수 있다.
+            float[] table = SectionReach.TiltByFlapAge(Flap, G, VMax, Dt, 12);
+            float flapTilt = FirstTick(SectionReach.MaxAge - 1).Single(s => s.vy == Flap).tilt;
+            Assert.AreEqual(NextTilt(table[SectionReach.MaxAge - 1], Flap), flapTilt, 1e-4f);
+            Assert.Less(flapTilt, table[0] - 5f, "다이브 뒤인데 빠른 박자 날갯짓과 같은 기울기로 쟀다");
+        }
+
+        [Test]
+        public void 높이와_k가_같아도_기울기가_크게_다르면_따로_남는다()
+        {
+            //  다이브 뒤 날갯짓과 빠른 박자 날갯짓은 같은 (y, k)에 닿아도 머리 자리가 다르다 — 하나로 묶으면 버린 쪽 머리만 지나가는 틈을 놓친다.
+            var tilts = new System.Collections.Generic.HashSet<int>();
+            System.Func<float, float, float, float, (bool, float)> step = (x, y, vy, tilt) =>
+            {
+                if (vy == Flap && x > 1f) { tilts.Add((int)System.Math.Round(tilt)); }
+                return (true, 2f);   // 높이를 고정해 (y, k)를 겹치게 한다
+            };
+            SectionReach.Run(0f, 2.5f, new[] { 2f }, Fwd, Flap, G, VMax, Dt, 12, step, startFlapAge: 12);
+            Assert.Greater(tilts.Count, 3, "같은 (y, k=0)의 날갯짓이 기울기 하나로만 남았다");
+        }
+
         //  같은 2 cm 칸에 출발 높이 둘(1.009·1.000) — 칸마다 하나만 남기면 1.000이 남고, 첫 틱 틈은 1.005 위만 지난다.
         //  빠듯한 통로에서 "길은 있는데 검사가 버린" 오판의 축소판(12-13 고수 굴 출구 x≈444).
         static readonly float[] SameCellStarts = { 1.009f, 1.000f };

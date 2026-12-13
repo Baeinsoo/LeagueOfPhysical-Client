@@ -45,8 +45,8 @@ namespace LOP.MapTools
         }
 
         /// <param name="startHeights">구간 시작 x에서 해 볼 발밑 높이들.</param>
-        /// <param name="step">(x, 발밑 y, 세로 속도, 새 기울기) → (안 닿았나, 한 틱 뒤 발밑 y). 기울기는 <see cref="TiltByFlapAge"/>의 값 —
-        /// 머리 판정 원이 그만큼 돈다(spec 2026-12-10 §1.1).</param>
+        /// <param name="step">(x, 발밑 y, 세로 속도, 새 기울기) → (안 닿았나, 한 틱 뒤 발밑 y). 기울기는 그 상태의 직전 기울기에서
+        /// 시뮬과 같은 식(<see cref="LOP.FlappyTilt"/>)으로 한 걸음 간 값 — 머리 판정 원이 그만큼 돈다(spec 2026-12-10 §1.1).</param>
         /// <param name="keep">(한 틱 뒤 x, 발밑 y) → 이 상태를 계속 볼까(예: 고수 굴 안에서는 굴 칸만). null이면 다 본다.</param>
         /// <param name="startFlapAge">시작 상태의 k — 15면 날갯짓 뒤 꼭대기 근처(세로 속도 ≈ 0)로 시작한다.</param>
         /// <param name="beginTick">틱마다 상태를 굴리기 전에 한 번 — 부르는 쪽이 움직이는 장애물을 그 틱 자세로 세운다(모든 상태가 같은 틱).</param>
@@ -57,12 +57,15 @@ namespace LOP.MapTools
                                              Func<float, float, bool> keep = null, int startFlapAge = 15,
                                              float heightGrid = 0.02f, Action<long> beginTick = null, long startTick = 0)
         {
+            //  기울기는 상태마다 들고 다닌다 — 날갯짓 직전 기울기가 박자(k)마다 달라 k만으로는 못 정한다(12-13 리뷰 I-1:
+            //  다이브 뒤 날갯짓이 빠른 박자 날갯짓보다 20° 넘게 숙여 있다). 출발 기울기만 표에서 꺼낸다.
             float[] tiltByAge = TiltByFlapAge(flapImpulse, gravity, maxFallSpeed, dt, minFlapTicks);
-            var cur = new Dictionary<long, (float y, int k)>();
+            float tiltGrid = heightGrid * TiltCellPerHeightCell;
+            var cur = new Dictionary<long, (float y, int k, float tilt)>();
             int k0 = Math.Min(MaxAge - 1, startFlapAge);
             foreach (float y in startHeights)
             {
-                cur[Key(y, k0, heightGrid)] = (y, k0);
+                cur[Key(y, k0, tiltByAge[k0], heightGrid, tiltGrid)] = (y, k0, tiltByAge[k0]);
             }
             float x = x0, lastAlive = x0;
             int maxStates = cur.Count;
@@ -74,8 +77,8 @@ namespace LOP.MapTools
             while (x < x1 - 1e-5f && cur.Count > 0)
             {
                 beginTick?.Invoke(tick);
-                var next = new Dictionary<long, (float y, int k)>();
-                foreach ((float y, int k) in cur.Values)
+                var next = new Dictionary<long, (float y, int k, float tilt)>();
+                foreach ((float y, int k, float tilt) in cur.Values)
                 {
                     for (int a = 0; a < 2; a++)
                     {
@@ -83,11 +86,12 @@ namespace LOP.MapTools
                         if (flap && k < minFlapTicks) { continue; }
                         int k2 = flap ? 0 : Math.Min(MaxAge - 1, k + 1);
                         float vy = VerticalSpeed(k2, flapImpulse, gravity, maxFallSpeed, dt);
-                        (bool clean, float ny) = step(x, y, vy, tiltByAge[k2]);
+                        float tilt2 = LOP.FlappyTilt.Step(tilt, LOP.FlappyTilt.Target(vy, flapImpulse, maxFallSpeed), dt);
+                        (bool clean, float ny) = step(x, y, vy, tilt2);
                         if (clean == false) { continue; }
                         if (keep != null && keep(x + dx, ny) == false) { continue; }
-                        long key = Key(ny, k2, heightGrid);
-                        if (next.ContainsKey(key) == false) { next[key] = (ny, k2); }
+                        long key = Key(ny, k2, tilt2, heightGrid, tiltGrid);
+                        if (next.ContainsKey(key) == false) { next[key] = (ny, k2, tilt2); }
                     }
                 }
                 cur = next;
@@ -141,8 +145,8 @@ namespace LOP.MapTools
 
         /// <summary>
         /// 날갯짓 뒤 틱 수 k마다의 새 기울기 — 시뮬과 같은 식(<see cref="LOP.FlappyTilt"/>)으로 세로 속도를 따라간다.
-        /// 날갯짓 앞 기울기는 가장 빠른 박자(<paramref name="minFlapTicks"/>)로 한 바퀴 돈 값으로 둔다 — 따라가는 빠르기가 커서
-        /// 그 박자에서도 앞 기울기는 1% 남짓만 남는다(어떤 박자로 쳤든 1° 안).
+        /// 날갯짓 앞 기울기는 가장 빠른 박자(<paramref name="minFlapTicks"/>)로 한 바퀴 돈 값으로 둔다 — 출발 상태의 기울기로만 쓴다.
+        /// 탐색 중에는 박자마다 날갯짓 앞 기울기가 달라(다이브 뒤면 20° 넘게 숙임) 상태가 기울기를 직접 들고 다닌다.
         /// </summary>
         public static float[] TiltByFlapAge(float flapImpulse, float gravity, float maxFallSpeed, float dt, int minFlapTicks)
         {
@@ -161,6 +165,10 @@ namespace LOP.MapTools
             return table;
         }
 
-        private static long Key(float y, int k, float grid) => (long)Math.Round(y / grid) * 64 + k;
+        /// <summary>높이 칸 1 m당 기울기 칸(°) — 2 cm 칸이면 1°. 머리 중심이 몸 중심에서 약 0.7 m라 1°는 머리 1.2 cm쯤이다.</summary>
+        private const float TiltCellPerHeightCell = 50f;
+
+        private static long Key(float y, int k, float tilt, float grid, float tiltGrid)
+            => ((long)Math.Round(y / grid) * 64 + k) * 1024 + (long)Math.Round(tilt / tiltGrid) + 512;
     }
 }

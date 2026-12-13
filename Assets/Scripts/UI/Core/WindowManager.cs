@@ -92,6 +92,11 @@ namespace LOP.UI
 
         private void Update()
         {
+            //  에셋을 다시 들이는 동안 UIDocument가 꺼져 뿌리가 없을 수 있다(OnEnable 주석 참고).
+            if (document == null || document.rootVisualElement == null)
+            {
+                return;
+            }
             var panel = document.rootVisualElement.layout.size;
             if (Screen.safeArea == _appliedSafeArea && Screen.width == _appliedScreen.x && Screen.height == _appliedScreen.y
                 && panel == _appliedPanel)
@@ -99,9 +104,9 @@ namespace LOP.UI
                 return;
             }
             var insets = CurrentInsets();
-            foreach (var pair in _roots)
+            foreach (var viewRoot in _roots.Values)
             {
-                if (!pair.Key.FullBleed) SafeArea.Apply(pair.Value, insets);
+                SafeArea.ApplyTo(viewRoot, insets);
             }
         }
 
@@ -126,7 +131,7 @@ namespace LOP.UI
             viewRoot.style.top = 0;
             viewRoot.style.right = 0;
             viewRoot.style.bottom = 0;
-            if (!view.FullBleed) SafeArea.Apply(viewRoot, CurrentInsets());
+            SafeArea.ApplyTo(viewRoot, CurrentInsets());
             if (entry.uss != null) viewRoot.styleSheets.Add(entry.uss);
 
             // 입력을 안 막는 View의 전체화면 래퍼는 포인터를 통과시킨다(자식 위젯만 picking).

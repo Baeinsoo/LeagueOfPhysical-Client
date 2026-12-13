@@ -17,7 +17,6 @@ namespace LOP.UI
         private System.Action _onBack;
 
         public override UILayer Layer => UILayer.Window;
-        public override bool FullBleed => true;
 
         /// <summary>헤더에 표시할 셸 제목(서브클래스가 지정).</summary>
         protected abstract string Title { get; }

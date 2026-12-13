@@ -70,8 +70,6 @@ namespace LOP.UI
         }
 
         public override UILayer Layer => UILayer.Window;
-        //  버튼 자리를 안전 영역 안으로 스스로 계산한다.
-        public override bool FullBleed => true;
 
         public override void OnOpen()
         {

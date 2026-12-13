@@ -53,15 +53,40 @@ namespace LOP.Tests
             Assert.AreEqual(40f, root.style.bottom.value.value);
         }
 
-        private sealed class HudView : UIView { public override UILayer Layer => UILayer.Window; }
+        [Test]
+        public void 화면_뿌리는_그대로_두고_safe_area_틀만_들인다()
+        {
+            //  뿌리를 들이면 3D 자리에 얹는 UI(스태미나 고리 등)의 좌표가 어긋나고 가장자리 띠에서 터치를 못 받는다(PR #132 리뷰).
+            var root = new VisualElement();
+            var glow = new VisualElement();
+            var safe = new VisualElement();
+            safe.AddToClassList(SafeArea.ClassName);
+            root.Add(glow);
+            root.Add(safe);
+
+            int count = SafeArea.ApplyTo(root, new Vector4(10, 20, 30, 40));
+
+            Assert.AreEqual(1, count, "양성 대조 — 틀을 찾았다");
+            Assert.AreEqual(10f, safe.style.left.value.value);
+            Assert.AreEqual(40f, safe.style.bottom.value.value);
+            Assert.AreEqual(StyleKeyword.Null, root.style.left.keyword, "뿌리는 건드리지 않는다");
+            Assert.AreEqual(StyleKeyword.Null, glow.style.left.keyword, "화면 끝까지 덮는 빛도 그대로");
+        }
 
         [Test]
-        public void 경기_HUD는_들이고_배경을_끝까지_칠하는_화면은_그대로_둔다()
+        public void 넉백_HUD의_모서리_글과_칸은_safe_area_틀_안에_있다()
         {
-            Assert.IsFalse(new HudView().FullBleed, "기본 — 들인다");
-            Assert.IsTrue(new TitleView(null).FullBleed);
-            Assert.IsTrue(new GameLoadingView(null, null, null).FullBleed);
-            Assert.IsTrue(new ArcheryPadView(null).FullBleed, "활쏘기 조작판은 안전 영역을 스스로 계산한다 — 두 번 들이지 않는다");
+            var uxml = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/KnockbackHud/KnockbackHud.uxml");
+            var root = uxml.Instantiate();
+            var safe = root.Q(className: SafeArea.ClassName);
+
+            Assert.IsNotNull(safe);
+            foreach (var name in new[] { "top-panel", "damage-text", "danger-bar", "item-slots" })
+            {
+                Assert.IsNotNull(safe.Q(name), name + "는 안전 영역 안");
+            }
+            Assert.IsNull(safe.Q("vig"), "가장자리 빛은 화면 끝까지");
+            Assert.IsNull(safe.Q("offscreen-layer"), "화면 밖 표시는 화면 좌표로 놓는다");
         }
     }
 }

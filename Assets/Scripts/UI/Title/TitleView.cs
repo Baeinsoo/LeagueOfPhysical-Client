@@ -11,7 +11,6 @@ namespace LOP.UI
         public TitleView(TitleViewModel vm) => _vm = vm;
 
         public override UILayer Layer => UILayer.Window;
-        public override bool FullBleed => true;
 
         public override void OnOpen()
         {

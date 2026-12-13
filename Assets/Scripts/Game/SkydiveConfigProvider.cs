@@ -27,7 +27,7 @@ namespace LOP
                 r.SpreadTurnAccel, r.DiveTurnAccel, r.GlideTurnAccel,
                 r.FallApproach, r.PostureRate,
                 r.BodyRadius, r.BodyHeight, r.GroundY,
-                r.StaminaMax, r.GlideDrain, r.GroundRecover, r.EmergencyGlideTime,
+                r.StaminaMax, r.GlideDrain, r.GroundRecover,
                 r.GroundMoveSpeed, r.GroundAccel, r.JumpPower, r.PoseClearance, r.FallBrake,
                 r.GlideWindLag, r.SpreadWindLag, r.DiveWindLag,
                 r.LandingLethalSpeed,

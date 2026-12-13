@@ -63,14 +63,6 @@ namespace LOP
             if (stamina != null)
             {
                 stamina.Current = snap.stamina;
-                //  비상 펼침(잔고 0에서의 마지막 구제 창) 남은 초도 여기서 덮는다. 남에게는
-                //  InputBuffer가 없어 TryStartGlide가 절대 안 불리므로, 이 값을 안 실으면
-                //  로컬 EmergencyRemaining이 늘 0으로 묶여 있다가 다음 틱 StaminaSystem.Tick이
-                //  "잔고도 0, 구제 창도 0"으로 보고 곧바로 접어 버린다 — 서버가 그 1초짜리
-                //  구제 구간을 굴리는 동안 남은 자유낙하로 보이는 러버밴딩이 된다.
-                //  EmergencyUsed는 안 싣는다 — 남에게는 TryStartGlide가 안 불려 그 값이 예측에
-                //  영향을 줄 길이 없다(true를 안 보내도 잘못 접힐 일이 없다는 뜻).
-                stamina.EmergencyRemaining = snap.emergencyRemaining;
                 stamina.Exhausted = snap.staminaExhausted;
             }
 

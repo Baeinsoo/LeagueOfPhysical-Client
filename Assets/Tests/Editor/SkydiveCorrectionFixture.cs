@@ -21,7 +21,7 @@ namespace LOP.Tests
                 spreadTurnAccel: 22f, diveTurnAccel: 6f, glideTurnAccel: 18f,
                 fallApproach: 29f, postureRate: 4f,
                 bodyRadius: 0.4f, bodyHeight: 1.8f, groundY: 0f,
-                staminaMax: 100f, glideDrain: 20f, groundRecover: 40f, emergencyGlideTime: 1f,
+                staminaMax: 100f, glideDrain: 20f, groundRecover: 40f,
                 groundMoveSpeed: 4f, groundAccel: 100f, jumpPower: 11f, poseClearance: 5f, fallBrake: 150f,
                 glideWindLag: 0.2f, spreadWindLag: 2.06f, diveWindLag: 3.1f,
                 landingLethalSpeed: 15f,
@@ -57,7 +57,7 @@ namespace LOP.Tests
         }
 
         public static EntitySnap Snap(string entityId, long tick, float postureAxis = 0f,
-            bool gliding = false, float stamina = 0f, float emergencyRemaining = 0f, bool staminaExhausted = false)
+            bool gliding = false, float stamina = 0f, bool staminaExhausted = false)
             => new EntitySnap
             {
                 entityId = entityId,
@@ -65,7 +65,6 @@ namespace LOP.Tests
                 postureAxis = postureAxis,
                 gliding = gliding,
                 stamina = stamina,
-                emergencyRemaining = emergencyRemaining,
                 staminaExhausted = staminaExhausted,
             };
 

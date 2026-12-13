@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using LOP.MapTools;
 using UnityEditor;
@@ -157,21 +158,28 @@ namespace LOP.EditorTools
                             //  합격선(초당 3.3번)은 0.1초 간격 출발 박자 전부를, 초당 4번은 0틱 한 번만(진단 — 사람 한계 근처를 참고로만 본다).
                             bool diagnosticOnly = limit != ReferenceLimit;
                             var ticks = diagnosticOnly ? new List<long> { 0 } : starts;
-                            int blocked = 0;
+                            int blocked = 0, refined = 0;
+                            float finest = 1f;
                             float firstBlockX = float.MaxValue;
                             long firstBlockStart = 0;
                             foreach (long t0 in ticks)
                             {
-                                SectionReachResult r = SectionReach.Run(x0, x1, StartHeights(course, x0, TopHeight(cfg)),
+                                SectionReachResult r = SectionReach.RunRefining(x0, x1, StartHeights(course, x0, TopHeight(cfg)),
                                     cfg.ForwardSpeed, cfg.FlapImpulse, cfg.Gravity, cfg.MaxFallSpeed, TickSeconds, limit, Step, keep,
                                     beginTick: pose, startTick: t0);
-                                if (r.Passed) { continue; }
+                                if (r.Passed)
+                                {
+                                    if (r.Grid < SectionReach.RefineGrids[0]) { refined++; finest = Mathf.Min(finest, r.Grid); }
+                                    continue;
+                                }
                                 blocked++;
                                 if (r.BlockedX < firstBlockX) { firstBlockX = r.BlockedX; firstBlockStart = t0; }
                             }
                             float perSecond = 1f / (limit * TickSeconds);
                             //  진단 줄은 0틱만 본 값이다 — 뒤에 붙이는 표시가 없으면 전 위상에서 통과했다고 잘못 읽힌다(10-14 리뷰 M1).
                             string diagNote = diagnosticOnly ? "(0틱만, 진단)" : "";
+                            //  거친 칸에선 막혔고 촘촘히 다시 재서 통과 — mm 차이로 갈리는 빠듯한 자리라는 뜻이라 맵 만들 때 참고로 남긴다.
+                            if (refined > 0) { diagNote += $"(빠듯함: 출발 박자 {refined}개가 {finest * 1000f:F0} mm 칸에서야 통과)"; }
                             line.Append(blocked == 0
                                 ? $"  초당 {perSecond:F1}번 ✔{diagNote}"
                                 : $"  초당 {perSecond:F1}번 ✘{diagNote} 출발 박자 {blocked}/{ticks.Count} 막힘(가장 이른 x≈{firstBlockX:F1}, 출발 {firstBlockStart * TickSeconds:F1}초)");
@@ -205,7 +213,7 @@ namespace LOP.EditorTools
         private static float TopHeight(LOP.MasterData.FlappyConfig cfg) =>
             cfg.HeadRadius > 0f ? cfg.BodyHeight * 0.5f + cfg.HeadUp + cfg.HeadRadius : cfg.BodyHeight;
 
-        private static IEnumerable<float> StartHeights(MineCourse c, float x, float topHeight) =>
-            SectionReach.StartFeetHeights(c.CenterAt(x) - c.HalfAt(x), c.CenterAt(x) + c.HalfAt(x), topHeight);
+        private static List<float> StartHeights(MineCourse c, float x, float topHeight) =>
+            SectionReach.StartFeetHeights(c.CenterAt(x) - c.HalfAt(x), c.CenterAt(x) + c.HalfAt(x), topHeight).ToList();
     }
 }

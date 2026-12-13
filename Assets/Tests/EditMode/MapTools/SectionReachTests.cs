@@ -155,5 +155,47 @@ namespace LOP.MapTools.Tests
                     .Any(k => System.Math.Abs(Vy(k) - s.vy) < 1e-5f && System.Math.Abs(table[k] - s.tilt) < 1e-5f)),
                 "어떤 상태가 자기 k의 기울기가 아닌 값으로 쟀다");
         }
+        //  같은 2 cm 칸에 출발 높이 둘(1.009·1.000) — 칸마다 하나만 남기면 1.000이 남고, 첫 틱 틈은 1.005 위만 지난다.
+        //  빠듯한 통로에서 "길은 있는데 검사가 버린" 오판의 축소판(12-13 고수 굴 출구 x≈444).
+        static readonly float[] SameCellStarts = { 1.009f, 1.000f };
+        static readonly System.Func<float, float, float, float, (bool, float)> SlitAtStart = (x, y, vy, tilt) =>
+        {
+            float ny = y + vy * Dt;
+            return (x > 0.01f ? ny >= 0f && ny <= 5f : y >= 1.005f, ny);
+        };
+
+        [Test]
+        public void 거친_칸은_같은_칸의_통과하는_출발을_버린다()
+        {
+            //  양성 대조 — 이 함정이 실제로 2 cm 칸을 속이는지.
+            var r = SectionReach.Run(0f, 2f, SameCellStarts, Fwd, Flap, G, VMax, Dt, 12, SlitAtStart);
+            Assert.IsFalse(r.Passed, "2 cm 칸이 두 출발을 다 남겼다 — 시험이 함정을 못 만든다");
+        }
+
+        [Test]
+        public void 막히면_더_촘촘한_칸으로_다시_재서_길을_찾는다()
+        {
+            var r = SectionReach.RunRefining(0f, 2f, SameCellStarts, Fwd, Flap, G, VMax, Dt, 12, SlitAtStart);
+            Assert.IsTrue(r.Passed, "촘촘히 다시 재도 못 찾았다");
+            Assert.Less(r.Grid, SectionReach.RefineGrids[0], "통과를 거친 칸에서 찾았다고 적었다 — 다시 잰 흔적이 없다");
+        }
+
+        [Test]
+        public void 거친_칸에서_통과하면_다시_재지_않는다()
+        {
+            var r = SectionReach.RunRefining(0f, 20f, new[] { 0.5f }, Fwd, Flap, G, VMax, Dt, 12, (x, y, vy, t) => Band(0f, 2f)(x, y, vy));
+            Assert.IsTrue(r.Passed);
+            Assert.AreEqual(SectionReach.RefineGrids[0], r.Grid);
+        }
+
+        [Test]
+        public void 정말_막힌_길은_가장_촘촘한_칸까지_재고도_막힌다()
+        {
+            var r = SectionReach.RunRefining(0f, 20f, Enumerable.Range(0, 20).Select(i => i / 19f).ToList(),
+                                             Fwd, Flap, G, VMax, Dt, 12, (x, y, vy, t) => Band(0f, 1f)(x, y, vy));
+            Assert.IsFalse(r.Passed);
+            Assert.AreEqual(SectionReach.RefineGrids[SectionReach.RefineGrids.Length - 1], r.Grid);
+            Assert.Greater(r.BlockedX, 0f);
+        }
     }
 }

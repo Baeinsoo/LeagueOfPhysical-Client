@@ -9,10 +9,12 @@ namespace LOP.MapTools
         public readonly bool Passed;
         public readonly float BlockedX;
         public readonly int MaxStates;
+        /// <summary>이 결과를 낸 높이 칸 크기(m).</summary>
+        public readonly float Grid;
 
-        public SectionReachResult(bool passed, float blockedX, int maxStates)
+        public SectionReachResult(bool passed, float blockedX, int maxStates, float grid = 0f)
         {
-            Passed = passed; BlockedX = blockedX; MaxStates = maxStates;
+            Passed = passed; BlockedX = blockedX; MaxStates = maxStates; Grid = grid;
         }
     }
 
@@ -95,7 +97,31 @@ namespace LOP.MapTools
                 if (cur.Count > 0) { lastAlive = x; }
                 maxStates = Math.Max(maxStates, cur.Count);
             }
-            return new SectionReachResult(cur.Count > 0, lastAlive, maxStates);
+            return new SectionReachResult(cur.Count > 0, lastAlive, maxStates, heightGrid);
+        }
+
+        /// <summary><see cref="RunRefining"/>이 차례로 써 보는 높이 칸(m) — 거친 것부터.</summary>
+        public static readonly float[] RefineGrids = { 0.02f, 0.005f, 0.002f };
+
+        /// <summary>
+        /// 거친 칸으로 재고, 막히면 더 촘촘한 칸으로 다시 잰다. 가장 촘촘한 칸까지 막혀야 막힘이다.
+        /// 칸마다 먼저 온 상태 하나만 남기므로, mm 차이로 갈리는 통로에서는 지나갈 상태를 버리고 "막힘"으로 잘못 잰다
+        /// (12-13 고수 굴 출구). 통과하는 구간은 첫 칸에서 끝나 느려지지 않는다. 결과의 <see cref="SectionReachResult.Grid"/>가 쓴 칸이다.
+        /// </summary>
+        public static SectionReachResult RunRefining(float x0, float x1, IReadOnlyList<float> startHeights,
+                                                     float forwardSpeed, float flapImpulse, float gravity, float maxFallSpeed, float dt,
+                                                     int minFlapTicks, Func<float, float, float, float, (bool clean, float y)> step,
+                                                     Func<float, float, bool> keep = null, int startFlapAge = 15,
+                                                     Action<long> beginTick = null, long startTick = 0)
+        {
+            SectionReachResult r = default;
+            foreach (float grid in RefineGrids)
+            {
+                r = Run(x0, x1, startHeights, forwardSpeed, flapImpulse, gravity, maxFallSpeed, dt, minFlapTicks, step,
+                        keep, startFlapAge, grid, beginTick, startTick);
+                if (r.Passed) { break; }
+            }
+            return r;
         }
 
         /// <summary>(x, 발밑 y, 세로 속도)만 보는 한 틱 — 기울기를 안 쓰는(머리 없는) 검사용.</summary>

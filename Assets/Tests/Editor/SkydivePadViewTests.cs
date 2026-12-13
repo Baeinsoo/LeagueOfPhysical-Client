@@ -33,13 +33,14 @@ namespace LOP.Tests
             }
         }
 
-        private static (SkydivePadView view, SkydivePadViewModel vm, VisualElement root, LOP.Stamina stamina) OpenWithDiver()
+        private static (SkydivePadView view, SkydivePadViewModel vm, VisualElement root, LOP.Stamina stamina, LOP.Posture posture) OpenWithDiver()
         {
             var registry = new GameFramework.World.EntityRegistry();
             var diver = new GameFramework.World.Entity("me");
             var stamina = new LOP.Stamina { Current = 50f };
+            var posture = new LOP.Posture();
             diver.Add(stamina);
-            diver.Add(new LOP.Posture());
+            diver.Add(posture);
             registry.Add(diver);
             var vm = new SkydivePadViewModel(null, null, new FakeContext { entityId = "me" }, registry,
                 SkydiveCorrectionFixture.Config(), null, null, null, null, null);
@@ -47,7 +48,7 @@ namespace LOP.Tests
             var view = new SkydivePadView(vm);
             view.Initialize(root);
             view.OnOpen();
-            return (view, vm, root, stamina);
+            return (view, vm, root, stamina, posture);
         }
 
         [Test]
@@ -92,17 +93,23 @@ namespace LOP.Tests
             Assert.AreEqual(300f - SkydivePadView.RailCenterY, track.style.top.value.value, 0.01f);
         }
 
+        //  다이브·대자는 민 쪽으로, 패러세일은 시뮬이 실제로 폈을 때만 켜진다.
         [Test]
-        public void 민_쪽의_자세가_켜지고_떼면_대자로()
+        public void 민_쪽의_자세가_켜지고_패러세일은_실제로_폈을_때만()
         {
-            var (view, _, root) = Open();
+            var (view, vm, root, _, posture) = OpenWithDiver();
             view.PressSlider(new Vector2(100f, 100f));
 
             view.MoveSlider(-0.3f);
             AssertLit(root, "spread");
-            view.MoveSlider(-0.5f);
+            view.MoveSlider(-0.9f);
+            AssertLit(root, "spread");   // 아직 안 폈다 — 발판 위, 기절 중, 한 틱 전
+            posture.Gliding = true;
+            vm.Refresh(0.1f);
             AssertLit(root, "glide");
             view.MoveSlider(0.5f);
+            posture.Gliding = false;
+            vm.Refresh(0.1f);
             AssertLit(root, "dive");
 
             view.ReleaseSlider();
@@ -113,14 +120,17 @@ namespace LOP.Tests
         [Test]
         public void 탈진이면_왼쪽으로_밀어도_대자가_켜지고_패러세일이_잠긴다()
         {
-            var (view, vm, root, stamina) = OpenWithDiver();
+            var (view, vm, root, stamina, posture) = OpenWithDiver();
             var handle = root.Q("posture-handle");
             var glide = root.Q("posture-pose-glide");
             view.PressSlider(new Vector2(100f, 100f));
             view.MoveSlider(-0.9f);
+            posture.Gliding = true;
+            vm.Refresh(0.1f);
             AssertLit(root, "glide");   // 양성 대조 — 탈진 전에는 패러세일이 켜진다
 
             stamina.Exhausted = true;
+            posture.Gliding = false;    // 시뮬이 접는다
             vm.Refresh(0.1f);
             AssertLit(root, "spread");
             Assert.IsTrue(glide.ClassListContains("posture-pose--locked"));
@@ -129,14 +139,26 @@ namespace LOP.Tests
 
             stamina.Exhausted = false;
             vm.Refresh(0.1f);
-            AssertLit(root, "glide");
             Assert.IsFalse(glide.ClassListContains("posture-pose--locked"));
+        }
+
+        //  시뮬은 잔고 0이면 탈진 표시와 무관하게 못 편다(TryStartGlide) — 자물쇠도 같이 보여야 한다.
+        [Test]
+        public void 잔고가_0이면_탈진이_아니어도_자물쇠()
+        {
+            var (_, vm, root, stamina, _) = OpenWithDiver();
+            stamina.Current = 0f;
+            vm.Refresh(0.1f);
+            Assert.IsTrue(root.Q("posture-pose-glide").ClassListContains("posture-pose--locked"));
+            stamina.Current = 30f;
+            vm.Refresh(0.1f);
+            Assert.IsFalse(root.Q("posture-pose-glide").ClassListContains("posture-pose--locked"));
         }
 
         [Test]
         public void 탈진은_밀지_않아도_자물쇠를_보인다()
         {
-            var (_, vm, root, stamina) = OpenWithDiver();
+            var (_, vm, root, stamina, _) = OpenWithDiver();
             stamina.Exhausted = true;
             vm.Refresh(0.1f);
             Assert.IsTrue(root.Q("posture-pose-glide").ClassListContains("posture-pose--locked"));
@@ -170,14 +192,31 @@ namespace LOP.Tests
             }
         }
 
-        [TestCase(-0.9f, false, SkydivePose.Glide)]
-        [TestCase(-0.9f, true, SkydivePose.Spread)]
+        [TestCase(-0.9f, true, SkydivePose.Glide)]
+        [TestCase(-0.9f, false, SkydivePose.Spread)]
         [TestCase(-0.3f, false, SkydivePose.Spread)]
-        [TestCase(0.9f, true, SkydivePose.Dive)]
-        [TestCase(0f, true, SkydivePose.Spread)]
-        public void 켜질_자세는_잠긴_패러세일을_대자로_본다(float slider, bool glideLocked, SkydivePose expected)
+        [TestCase(0.9f, false, SkydivePose.Dive)]
+        [TestCase(0f, true, SkydivePose.Glide)]
+        [TestCase(0f, false, SkydivePose.Spread)]
+        public void 패러세일은_시뮬이_폈을_때만_켜진다(float slider, bool gliding, SkydivePose expected)
         {
-            Assert.AreEqual(expected, PostureGlyphRules.ActivePose(slider, glideLocked));
+            Assert.AreEqual(expected, PostureGlyphRules.ActivePose(slider, gliding));
+        }
+
+        //  크기는 뷰 상수 하나에서 온다 — USS와 상수가 어긋날 자리를 없앤다.
+        [Test]
+        public void 조작판_크기는_뷰_상수에서_온다()
+        {
+            var (_, _, root) = Open();
+            var track = root.Q("posture-track");
+            var rail = root.Q("posture-rail");
+            var handle = root.Q("posture-handle");
+            Assert.AreEqual(SkydivePadView.TrackWidth, track.style.width.value.value);
+            Assert.AreEqual(SkydivePadView.TrackWidth, rail.style.width.value.value);
+            Assert.AreEqual(SkydivePadView.RailCenterY, rail.style.top.value.value + rail.style.height.value.value * 0.5f, 0.01f);
+            Assert.AreEqual(SkydivePadView.HandleSize, handle.style.width.value.value);
+            Assert.AreEqual(SkydivePadView.HandleSize, handle.style.height.value.value);
+            Assert.AreEqual(rail.style.height.value.value * 0.5f - SkydivePadView.HandleSize * 0.5f, handle.style.top.value.value, 0.01f, "손잡이가 레일 높이 가운데");
         }
 
         [TestCase(-1f, SkydivePose.Glide)]

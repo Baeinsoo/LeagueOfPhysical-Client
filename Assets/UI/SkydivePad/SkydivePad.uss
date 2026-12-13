@@ -24,9 +24,10 @@
 
 /* 늘 보인다. 위 줄은 세 자세 아이콘, 아래는 레일. 쉴 때는 레일 가운데가 넉백의 발사 버튼 자리
    (오른쪽 359px·아래 388px)에 오도록 놓이고 반투명, 누르면 레일 가운데가 누른 자리로 옮겨 또렷해진다.
-   크기(400×190, 레일 위 150·높이 30)는 뷰 상수(TrackWidth·RailCenterY 등)와 같아야 한다. */
+   크기(트랙 400×190, 레일 위 150·높이 30, 손잡이 50)는 뷰 상수가 인라인으로 넣는다 — 여기엔 색·모양만.
+   쉴 자리(bottom 363)는 레일 가운데(아래에서 190 − 165 = 25)가 388에 오게 맞춘 값이다. */
 .posture-track {
-    position: absolute; width: 400px; height: 190px; right: 159px; bottom: 363px;
+    position: absolute; right: 159px; bottom: 363px;
     opacity: 0.6;
 }
 .posture-track--active { opacity: 1; right: auto; bottom: auto; }
@@ -66,7 +67,7 @@
 
 /* 레일: 어두운 반투명 + 옅은 흰 테두리. 켜진 자세 구간만 흰색. 구간 폭·눈금 자리는 뷰가 넣는다. */
 .posture-rail {
-    position: absolute; left: 0; top: 150px; width: 400px; height: 30px;
+    position: absolute; left: 0;
     border-radius: 15px; background-color: rgba(35, 46, 56, 0.5);
 }
 .posture-rail-outline {
@@ -81,7 +82,7 @@
 }
 /* 손잡이: 지금 입력값. 흰 원에 회색 테두리와 가운데 점. */
 .posture-handle {
-    position: absolute; left: 175px; top: -10px; width: 50px; height: 50px;
+    position: absolute; left: 175px;
     border-radius: 25px; background-color: rgb(255, 255, 255);
     border-width: 5px; border-color: rgb(101, 113, 122);
     align-items: center; justify-content: center;

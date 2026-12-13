@@ -38,11 +38,15 @@ namespace LOP.UI
 
         private readonly ReactiveProperty<float> staminaRatio = new ReactiveProperty<float>(1f);
         private readonly ReactiveProperty<bool> glideLocked = new ReactiveProperty<bool>(false);
+        private readonly ReactiveProperty<bool> gliding = new ReactiveProperty<bool>(false);
 
         public ReadOnlyReactiveProperty<float> StaminaRatio => staminaRatio;
 
-        /// <summary>패러세일을 못 펴는 중(탈진) — 시뮬의 스태미나 탈진을 그대로 따른다.</summary>
+        /// <summary>패러세일을 못 펴는 중 — 시뮬이 거절하는 조건(탈진이거나 잔고 0, <c>StaminaSystem.TryStartGlide</c>)과 같다.</summary>
         public ReadOnlyReactiveProperty<bool> GlideLocked => glideLocked;
+
+        /// <summary>시뮬에서 패러세일이 실제로 펴져 있다.</summary>
+        public ReadOnlyReactiveProperty<bool> Gliding => gliding;
 
         /// <summary>띄울 알림(저장됨·정령 근처·되돌려짐). 한 번에 하나만 보이는 건 View가 정한다.</summary>
         public Observable<SkydiveNotice> Notices => noticeSubject;
@@ -190,6 +194,7 @@ namespace LOP.UI
                 RingWarning = false;
                 RingExhausted = false;
                 glideLocked.Value = false;
+                this.gliding.Value = false;
                 return;
             }
 
@@ -203,7 +208,8 @@ namespace LOP.UI
             RingVisible = StaminaRingRules.Visible(staminaRatio.Value, gliding, sinceFull);
             RingWarning = StaminaRingRules.Warning(staminaRatio.Value);
             RingExhausted = stamina != null && stamina.Exhausted;
-            glideLocked.Value = RingExhausted;
+            glideLocked.Value = stamina != null && (stamina.Exhausted || stamina.Current <= 0f);
+            this.gliding.Value = gliding;
 
             var velocity = entity.Get<GameFramework.World.Velocity>();
             SpeedLines = velocity == null ? 0f : LOP.SkydiveLookRules.SpeedLines(-velocity.Linear.Y);
@@ -279,6 +285,7 @@ namespace LOP.UI
         {
             staminaRatio.Dispose();
             glideLocked.Dispose();
+            gliding.Dispose();
             subscriptions.Dispose();
             noticeSubject.Dispose();
             flashSubject.Dispose();

@@ -15,8 +15,12 @@ namespace LOP.UI
         internal const float StickRadius = 147f;
         internal const float SliderRadius = 200f;
         //  조작판 크기(USS와 같아야 한다). 레일 가운데가 누른 자리에 온다.
+        //  크기는 여기 한 곳에서 정하고 뷰가 인라인으로 넣는다(USS엔 색·모양만).
         internal const float TrackWidth = 400f;
-        internal const float RailCenterY = 165f;
+        internal const float TrackHeight = 190f;
+        private const float RailTop = 150f;
+        private const float RailHeight = 30f;
+        internal const float RailCenterY = RailTop + RailHeight * 0.5f;
         internal const float HandleSize = 50f;
         private const float TickWidth = 5f;
         //  손잡이가 실제로 움직이는 거리 — 레일 반 − 손잡이 반. 끝까지 밀어도 레일 밖으로 안 나간다.
@@ -31,8 +35,11 @@ namespace LOP.UI
         private VisualElement _postureRail;
         private VisualElement _postureHandle;
         private VisualElement _glidePose;
+        private readonly VisualElement[] _poseItems = new VisualElement[3];
+        private readonly VisualElement[] _zones = new VisualElement[3];
         private float _slider;
         private bool _glideLocked;
+        private bool _gliding;
 
         private static readonly string[] PoseNames = { "glide", "spread", "dive" };
         private static readonly SkydivePose[] Poses = { SkydivePose.Glide, SkydivePose.Spread, SkydivePose.Dive };
@@ -86,6 +93,8 @@ namespace LOP.UI
             _glidePose = Root.Q<VisualElement>("posture-pose-glide");
             for (int i = 0; i < Poses.Length; i++)
             {
+                _poseItems[i] = Root.Q<VisualElement>("posture-pose-" + PoseNames[i]);
+                _zones[i] = Root.Q<VisualElement>("posture-zone-" + PoseNames[i]);
                 var glyph = new PostureGlyphElement { name = "posture-glyph-" + PoseNames[i], Pose = Poses[i], ShadowColor = GlyphShadow };
                 glyph.AddToClassList("posture-glyph");
                 Root.Q<VisualElement>("posture-halo-" + PoseNames[i]).Add(glyph);
@@ -120,6 +129,7 @@ namespace LOP.UI
             postureArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetSlider());
 
             _viewModel.GlideLocked.Subscribe(locked => { _glideLocked = locked; ShowPose(); }).AddTo(Disposables);
+            _viewModel.Gliding.Subscribe(on => { _gliding = on; ShowPose(); }).AddTo(Disposables);
             _viewModel.Notices.Subscribe(ShowNotice).AddTo(Disposables);
             _viewModel.Flash.Subscribe(_ => { _flashAge = 0f; _flash.style.opacity = FlashStart; }).AddTo(Disposables);
 
@@ -169,15 +179,16 @@ namespace LOP.UI
             _blinkClock += dt;
         }
 
-        //  켜는 것은 실제 자세다 — 탈진이면 왼쪽으로 밀어도 대자. 손잡이는 민 자리 그대로라 "밀었는데 안 펴진다"가 보인다.
+        //  켜는 것은 실제 자세다 — 왼쪽으로 밀어도 시뮬이 안 폈으면(탈진·발판 위·기절) 대자.
+        //  손잡이는 민 자리 그대로라 "밀었는데 안 펴진다"가 보인다. 자물쇠는 스태미나 때문일 때만.
         private void ShowPose()
         {
-            var active = PostureGlyphRules.ActivePose(_slider, _glideLocked);
+            var active = PostureGlyphRules.ActivePose(_slider, _gliding);
             for (int i = 0; i < Poses.Length; i++)
             {
                 bool on = Poses[i] == active;
-                Root.Q<VisualElement>("posture-pose-" + PoseNames[i]).EnableInClassList("posture-pose--on", on);
-                Root.Q<VisualElement>("posture-zone-" + PoseNames[i]).EnableInClassList("posture-zone--on", on);
+                _poseItems[i].EnableInClassList("posture-pose--on", on);
+                _zones[i].EnableInClassList("posture-zone--on", on);
             }
             _glidePose.EnableInClassList("posture-pose--locked", _glideLocked);
         }
@@ -185,6 +196,15 @@ namespace LOP.UI
         //  구간 경계와 눈금은 손잡이가 자세를 바꾸는 자리(가운데 ± 문턱 × 이동 거리)에 둔다 — 문턱을 바꿔도 그림이 따라온다.
         private void LayOutRail()
         {
+            _postureTrack.style.width = TrackWidth;
+            _postureTrack.style.height = TrackHeight;
+            _postureRail.style.width = TrackWidth;
+            _postureRail.style.top = RailTop;
+            _postureRail.style.height = RailHeight;
+            _postureHandle.style.width = HandleSize;
+            _postureHandle.style.height = HandleSize;
+            _postureHandle.style.top = RailHeight * 0.5f - HandleSize * 0.5f;
+
             float mid = TrackWidth * 0.5f;
             float edge = mid - PostureGlyphRules.Threshold * HandleTravel;
             float step = mid - edge;
@@ -348,8 +368,8 @@ namespace LOP.UI
             _postureTrack.RemoveFromClassList("posture-track--active");
             _postureTrack.style.left = StyleKeyword.Null;
             _postureTrack.style.top = StyleKeyword.Null;
-            _postureHandle.style.left = StyleKeyword.Null;
-            _postureHandle.style.top = StyleKeyword.Null;
+            _postureHandle.style.left = TrackWidth * 0.5f - HandleSize * 0.5f;
+            _postureHandle.style.top = RailHeight * 0.5f - HandleSize * 0.5f;
             _slider = 0f;
             _viewModel.ReleasePosture();
             ShowPose();

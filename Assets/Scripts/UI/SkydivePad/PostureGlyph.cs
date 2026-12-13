@@ -22,12 +22,14 @@ namespace LOP.UI
              : slider >= Threshold ? SkydivePose.Dive
              : SkydivePose.Spread;
 
-        /// <summary>켜 보일 자세 — 민 쪽의 자세지만, 패러세일이 잠겼으면(탈진) 실제로는 대자다.</summary>
-        public static SkydivePose ActivePose(float slider, bool glideLocked)
-        {
-            var pose = PoseOf(slider);
-            return pose == SkydivePose.Glide && glideLocked ? SkydivePose.Spread : pose;
-        }
+        /// <summary>
+        /// 켜 보일 자세. 패러세일은 시뮬이 실제로 폈을 때만(탈진·발판 위·기절 중엔 왼쪽으로 밀어도 안 펴진다),
+        /// 다이브는 민 쪽으로, 나머지는 대자.
+        /// </summary>
+        public static SkydivePose ActivePose(float slider, bool gliding)
+            => gliding ? SkydivePose.Glide
+             : PoseOf(slider) == SkydivePose.Dive ? SkydivePose.Dive
+             : SkydivePose.Spread;
     }
 
     /// <summary>

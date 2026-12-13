@@ -37,6 +37,7 @@ namespace LOP.UI
         private readonly List<VisualElement> _ammoFills = new List<VisualElement>();
         private int _firePointer = -1;
         private Vector2 _fireOrigin;
+        private Vector2 _fireButtonShift;
         private Vector2 _fireDrag;      // 마지막 끌기 벡터(화면 기준 위 = +y, 버튼 반경 대비 −1~1)
         private float _fireMaxDrag01;
         private const float FireHandleMaxOffset = 147f;
@@ -149,10 +150,17 @@ namespace LOP.UI
             dot.style.borderBottomRightRadius = radius;
         }
 
+        //  필살기 버튼 위 누름도 오른쪽 누름 하나로 가른다 — 게이지가 안 찼으면 공격으로 넘어간다(브롤스타즈).
+        //  PC 빌드의 마우스는 패드를 쓰지 않으니 예전처럼 바로 필살기를 누른다.
         private void OnSuperDown(PointerDownEvent evt)
         {
-            _viewModel.PressSuper();
-            evt.StopPropagation();
+            if (!KnockbackPadViewModel.AcceptsPadPointer(evt.pointerType, MouseActsAsTouch))
+            {
+                _viewModel.PressSuper();
+                evt.StopPropagation();
+                return;
+            }
+            StartRightPress(evt);
         }
 
         // 게이지만큼 채우고, 쓸 수 있으면 테두리가 금색으로 깜박인다.
@@ -291,24 +299,49 @@ namespace LOP.UI
 
         private void OnFireDown(PointerDownEvent evt)
         {
-            if (_firePointer != -1 || !KnockbackPadViewModel.AcceptsPadPointer(evt.pointerType, MouseActsAsTouch))
+            if (!KnockbackPadViewModel.AcceptsPadPointer(evt.pointerType, MouseActsAsTouch))
             {
                 return;
             }
-            //  발사 스틱은 제자리(브롤스타즈 자리)에 있고, 그 원 위를 눌러야 쏜다. 다른 곳을 누르면 아무 일도 없다.
-            Rect button = _fireButton.worldBound;
-            if (!KnockbackPadViewModel.PressHitsFireButton(evt.position, button.center, button.width * 0.5f))
+            StartRightPress(evt);
+        }
+
+        //  브롤스타즈(12-13 측정): 오른쪽 절반 어디를 눌러도 공격이고, 발사 스틱이 누른 자리로 옮겨 와 끄는 동안 그 자리에 있다.
+        //  필살기 바깥 원 안이면서 게이지가 찼을 때만 필살기다.
+        private void StartRightPress(PointerDownEvent evt)
+        {
+            if (_firePointer != -1)
             {
                 return;
             }
+            Rect ring = _superRing != null ? _superRing.worldBound : _superButton.worldBound;
+            var press = KnockbackPadViewModel.ClassifyRightPress(evt.position, _superButton.worldBound.center, ring.width * 0.5f,
+                _viewModel.SuperVisible, _viewModel.SuperReady);
+            if (press == KnockbackPadViewModel.RightPress.Super)
+            {
+                _viewModel.PressSuper();
+                evt.StopPropagation();
+                return;
+            }
+            //  제자리 중심에서 누른 자리까지 옮긴다. 탄 수 막대도 같이 따라간다. 떼면 ResetFire가 제자리로 되돌린다.
+            Vector2 rest = _fireButton.worldBound.center - _fireButtonShift;
+            _fireButtonShift = (Vector2)evt.position - rest;
+            ShiftFireButton(_fireButtonShift);
             _firePointer = evt.pointerId;
             //  끌기는 누른 자리에서 잰다 — 버튼 가장자리를 톡 눌러도 조준이 아니라 톡(자동 조준)이다.
             _fireOrigin = evt.position;
             _fireDrag = Vector2.zero;
             _fireMaxDrag01 = 0f;
             _fireSamples.Clear();
-            ((VisualElement)evt.currentTarget).CapturePointer(evt.pointerId);
+            //  필살기 버튼에서 시작한 누름도 움직임·뗌은 발사 영역이 받는다.
+            _fireArea.CapturePointer(evt.pointerId);
             evt.StopPropagation();
+        }
+
+        private void ShiftFireButton(Vector2 shift)
+        {
+            _fireButton.style.translate = new Translate(shift.x, shift.y);
+            if (_ammoBar != null) _ammoBar.style.translate = new Translate(shift.x, shift.y);
         }
 
         private void OnFireMove(PointerMoveEvent evt)
@@ -359,6 +392,8 @@ namespace LOP.UI
         private void ResetFire()
         {
             _firePointer = -1;
+            _fireButtonShift = Vector2.zero;
+            if (_fireButton != null) ShiftFireButton(Vector2.zero);
             _fireDrag = Vector2.zero;
             _fireSamples.Clear();
             _fireMaxDrag01 = 0f;

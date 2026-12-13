@@ -1,0 +1,151 @@
+{
+  "name": "knockback-fire-anywhere",
+  "description": "넉백 오른쪽 누름이 브롤스타즈(12-13 측정)처럼 동작하는지 확인 — knockback-move-stick-rest와 같은 픽스처·강제 키, 시험용 봇 켬. 시나리오는 누르기만 하고 판정은 하지 않는다: '읽기 …'·'… 끄는 중' 로그가 찍힐 때 바깥 드라이버가 eval로 fire-button 중심·탄 수·연사 쿨다운 끝 틱(쏠 때마다 바뀜)을 읽는다. 먼 곳 끌기 = 끄는 동안 버튼 중심이 누른 자리(0.95, 0.25)에 있고 떼면 제자리(0.813, 0.641), 안 찬 필살기 톡 = 공격으로 넘어가 한 발, 제자리 버튼 끌기 = 대조. 필살기 바깥 원 안을 찬 게이지로 누르는 양성 확인은 여기 없다 — 서버 eval로 채운 게이지가 클라에 바로 오지 않는다(EditMode 시험이 가른다). 좌표는 게임 뷰 1920x1080 기준.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 180
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 9,
+      "queue": "casual"
+    },
+    {
+      "op": "log",
+      "message": "강제 키 창 — 지금 클라 eval로 LOP.Debug.ForceGameModeId=11·ForceMapId를 켠다(판 뒤 끈다)"
+    },
+    {
+      "op": "wait",
+      "seconds": 8
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "ui_wait",
+      "name": "super-button",
+      "timeout_s": 120
+    },
+    {
+      "op": "log",
+      "message": "판 화면이 떴다 — 카운트다운 3초 + GO를 기다린다"
+    },
+    {
+      "op": "wait",
+      "seconds": 10
+    },
+    {
+      "op": "log",
+      "message": "읽기 처음"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "log",
+      "message": "먼 곳 끄는 중 — 발사 버튼에서 먼 오른쪽 위(0.95, 0.25)를 눌러 위로 끈다: 버튼이 누른 자리로 옮겨 와 있어야 한다"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.95,
+      "y": 0.25,
+      "to_x": 0.95,
+      "to_y": 0.1,
+      "duration_ms": 1500
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "log",
+      "message": "읽기 먼 곳 뒤 — 한 발(쿨다운 끝 틱이 바뀜), 버튼은 제자리(0.813, 0.641)"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "log",
+      "message": "읽기 필살기 톡 전"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.66,
+      "y": 0.748
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "log",
+      "message": "읽기 필살기 톡 뒤 — 게이지가 안 찼으니 공격으로 넘어가 한 발(쿨다운 끝 틱이 바뀜)"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "log",
+      "message": "버튼 끄는 중 — 대조: 제자리 발사 버튼(0.813, 0.641)에서 위로 끈다(예전부터 되던 끌기)"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "to_x": 0.813,
+      "to_y": 0.45,
+      "duration_ms": 1500
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "log",
+      "message": "읽기 버튼 뒤"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "screenshot",
+      "as": "after"
+    },
+    {
+      "op": "log",
+      "message": "끝"
+    }
+  ]
+}

@@ -134,6 +134,7 @@ namespace LOP.CharacterEditor
             idle.motion = LoopingCopy("Idle", Dir + "/Anim/Idle.anim");   // 원본은 루프가 꺼져 있어 한 번 돌고 멈춘다
             var run = sm.AddState("Run");
             run.motion = LoopingCopy("Run", Dir + "/Anim/Run.anim");
+            AddRunSpeed(c, run);
             var happy = sm.AddState("Happy");
             happy.motion = Clip("Happy");
             var sad = sm.AddState("Sad");
@@ -164,6 +165,14 @@ namespace LOP.CharacterEditor
                 back.duration = 0.2f;
             }
             return c;
+        }
+
+        /// <summary>달리기 빠르기 배수(기본 1) — 넉백은 실제 속도에 맞춰 바꾼다(<see cref="LOP.KnockbackRunFxView"/>).</summary>
+        public static void AddRunSpeed(AnimatorController c, AnimatorState run)
+        {
+            c.AddParameter(new AnimatorControllerParameter { name = LOP.KnockbackRunFxView.RunSpeedParameter, type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+            run.speedParameterActive = true;
+            run.speedParameter = LOP.KnockbackRunFxView.RunSpeedParameter;
         }
 
         //  PolyOne 원본 클립은 루프가 아니다 — 원본은 두고 루프를 켠 복사본을 만든다.

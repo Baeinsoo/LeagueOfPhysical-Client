@@ -5,7 +5,8 @@ namespace LOP.UI
     {
         // 가득 찬 뒤에도 이만큼은 보여 줘서 "다 찼다"를 확인하게 한다(초).
         public const float LingerAfterFull = 0.8f;
-        public const float WarningBelow = 0.25f;
+        //  탈진이 풀리는 기준과 같게 둔다 — 더 높으면 탈진이 풀려 펼 수 있는데도 고리가 깜박여 "아직 못 편다"로 읽힌다.
+        public const float WarningBelow = LOP.StaminaSystem.GlideUnlockRatio;
 
         public static bool Visible(float ratio, bool gliding, float sinceFull)
             => gliding || ratio < 1f || sinceFull < LingerAfterFull;

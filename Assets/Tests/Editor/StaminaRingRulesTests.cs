@@ -33,8 +33,8 @@ namespace LOP.Tests
         [Test]
         public void Warning_Below25Percent()
         {
-            Assert.IsTrue(StaminaRingRules.Warning(0.2f));
-            Assert.IsFalse(StaminaRingRules.Warning(0.25f));
+            Assert.IsTrue(StaminaRingRules.Warning(0.19f));
+            Assert.IsFalse(StaminaRingRules.Warning(0.2f), "탈진이 풀리는 20%부터는 깜박이지 않는다");
             Assert.IsFalse(StaminaRingRules.Warning(0.8f));
         }
 

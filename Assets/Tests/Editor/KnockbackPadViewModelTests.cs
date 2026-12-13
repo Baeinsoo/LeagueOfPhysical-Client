@@ -296,15 +296,28 @@ namespace LOP.Tests
             Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.CenterDotVisible(handleOffsetPx, 70f, LOP.UI.KnockbackPadViewModel.CenterDotRadius(147f)));
         }
 
-        //  발사 스틱은 브롤스타즈처럼 제자리에 있다 — 그 원(반지름 147) 위를 눌러야 쏜다.
-        [TestCase(500f, 500f, true)]     // 한가운데
-        [TestCase(640f, 500f, true)]     // 가장자리 안
-        [TestCase(500f, 360f, true)]     // 위쪽 가장자리 안
-        [TestCase(650f, 500f, false)]    // 원 바로 밖
-        [TestCase(900f, 200f, false)]    // 오른쪽 다른 곳
-        public void 발사는_제자리_버튼_위를_눌러야_시작된다(float x, float y, bool expected)
+        //  브롤스타즈(12-13 측정): 오른쪽 어디를 눌러도 공격이고, 필살기 중심에서 바깥 원(반지름 148) 안이면서 게이지가 찼을 때만 필살기다.
+        [TestCase(500f, 500f, true, true, true)]      // 필살기 한가운데
+        [TestCase(640f, 500f, true, true, true)]      // 버튼(70)보다 멀어도 바깥 원 안
+        [TestCase(660f, 500f, true, true, false)]     // 바깥 원 밖 → 공격
+        [TestCase(900f, 200f, true, true, false)]     // 오른쪽 다른 곳 → 공격
+        [TestCase(500f, 500f, true, false, false)]    // 게이지가 안 찼으면 필살기 자리도 공격
+        [TestCase(500f, 500f, false, true, false)]    // 필살기가 없는 판
+        public void 오른쪽_누름은_필살기_원_안에서_찼을_때만_필살기다(float x, float y, bool superShown, bool superReady, bool expectSuper)
         {
-            Assert.AreEqual(expected, LOP.UI.KnockbackPadViewModel.PressHitsFireButton(new Vector2(x, y), new Vector2(500f, 500f), 147f));
+            var got = LOP.UI.KnockbackPadViewModel.ClassifyRightPress(new Vector2(x, y), new Vector2(500f, 500f), 148f, superShown, superReady);
+            Assert.AreEqual(expectSuper ? LOP.UI.KnockbackPadViewModel.RightPress.Super : LOP.UI.KnockbackPadViewModel.RightPress.Fire, got);
+        }
+
+        //  공격 스틱을 잡은 채 다른 손가락으로 필살기를 누를 수 있다(브롤스타즈, 리뷰 지적). 공격 중의 다른 공격 누름은 버린다.
+        [TestCase(true, true, false)]     // 공격 중 + 필살기 → 필살기
+        [TestCase(false, true, true)]     // 공격 중 + 공격 → 버림
+        [TestCase(false, false, false)]   // 공격 안 함 + 공격 → 공격 시작
+        public void 공격_중에도_필살기는_눌린다(bool isSuper, bool fireHeld, bool expectDropped)
+        {
+            var press = isSuper ? LOP.UI.KnockbackPadViewModel.RightPress.Super : LOP.UI.KnockbackPadViewModel.RightPress.Fire;
+            var got = LOP.UI.KnockbackPadViewModel.ResolveRightPress(press, fireHeld);
+            Assert.AreEqual(expectDropped ? (LOP.UI.KnockbackPadViewModel.RightPress?)null : press, got);
         }
 
         [Test]

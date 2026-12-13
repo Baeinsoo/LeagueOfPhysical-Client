@@ -310,13 +310,15 @@ namespace LOP.UI
         //  필살기 바깥 원 안이면서 게이지가 찼을 때만 필살기다.
         private void StartRightPress(PointerDownEvent evt)
         {
-            if (_firePointer != -1)
+            Rect ring = _superRing != null ? _superRing.worldBound : _superButton.worldBound;
+            var press = KnockbackPadViewModel.ResolveRightPress(
+                KnockbackPadViewModel.ClassifyRightPress(evt.position, _superButton.worldBound.center, ring.width * 0.5f,
+                    _viewModel.SuperVisible, _viewModel.SuperReady),
+                _firePointer != -1);
+            if (press == null)
             {
                 return;
             }
-            Rect ring = _superRing != null ? _superRing.worldBound : _superButton.worldBound;
-            var press = KnockbackPadViewModel.ClassifyRightPress(evt.position, _superButton.worldBound.center, ring.width * 0.5f,
-                _viewModel.SuperVisible, _viewModel.SuperReady);
             if (press == KnockbackPadViewModel.RightPress.Super)
             {
                 _viewModel.PressSuper();

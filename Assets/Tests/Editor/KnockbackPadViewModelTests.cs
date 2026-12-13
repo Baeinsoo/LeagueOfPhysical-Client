@@ -309,6 +309,17 @@ namespace LOP.Tests
             Assert.AreEqual(expectSuper ? LOP.UI.KnockbackPadViewModel.RightPress.Super : LOP.UI.KnockbackPadViewModel.RightPress.Fire, got);
         }
 
+        //  공격 스틱을 잡은 채 다른 손가락으로 필살기를 누를 수 있다(브롤스타즈, 리뷰 지적). 공격 중의 다른 공격 누름은 버린다.
+        [TestCase(true, true, false)]     // 공격 중 + 필살기 → 필살기
+        [TestCase(false, true, true)]     // 공격 중 + 공격 → 버림
+        [TestCase(false, false, false)]   // 공격 안 함 + 공격 → 공격 시작
+        public void 공격_중에도_필살기는_눌린다(bool isSuper, bool fireHeld, bool expectDropped)
+        {
+            var press = isSuper ? LOP.UI.KnockbackPadViewModel.RightPress.Super : LOP.UI.KnockbackPadViewModel.RightPress.Fire;
+            var got = LOP.UI.KnockbackPadViewModel.ResolveRightPress(press, fireHeld);
+            Assert.AreEqual(expectDropped ? (LOP.UI.KnockbackPadViewModel.RightPress?)null : press, got);
+        }
+
         [Test]
         public void 이동_스틱은_손을_떼면_브롤스타즈_자리에서_쉰다()
         {

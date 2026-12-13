@@ -471,6 +471,13 @@ namespace LOP.UI
             => superShown && superReady && (press - superCenter).sqrMagnitude <= superReach * superReach ? RightPress.Super : RightPress.Fire;
 
         /// <summary>
+        /// 가른 누름을 지금 할 일로. 공격 스틱을 잡은 채 다른 손가락으로 필살기는 누를 수 있고(브롤스타즈),
+        /// 공격 중의 다른 공격 누름은 버린다(null).
+        /// </summary>
+        public static RightPress? ResolveRightPress(RightPress press, bool fireHeld)
+            => press == RightPress.Super || !fireHeld ? press : (RightPress?)null;
+
+        /// <summary>
         /// 손을 뗀 이동 스틱이 쉬는 자리(패널 좌표). 브롤스타즈처럼 늘 보여서 엄지가 돌아갈 자리를 알려 준다.
         /// 값은 브롤스타즈를 아이폰 17 Pro에서 잰 것(12-13): 왼쪽에서 너비 14%, 위에서 높이 77%.
         /// </summary>

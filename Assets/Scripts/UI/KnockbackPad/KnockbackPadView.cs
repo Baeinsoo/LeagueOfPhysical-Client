@@ -17,6 +17,7 @@ namespace LOP.UI
         //  손잡이 반지름을 레이아웃에서 못 읽었을 때(첫 배치 전)만 쓴다. USS의 손잡이 지름 140px.
         private const float FallbackHandleRadius = 70f;
         private const float StunnedFireOpacity = 0.35f;
+        private const float RestingStickOpacity = 0.5f;
 
         private readonly KnockbackPadViewModel _viewModel;
 
@@ -62,9 +63,10 @@ namespace LOP.UI
 
             _joystickBg = Root.Q<VisualElement>("joystick-bg");
             _joystickHandle = Root.Q<VisualElement>("joystick-handle");
-            Hide(_joystickBg);
 
             _stickArea = Root.Q<VisualElement>("joystick-area");
+            //  손을 떼면 정해진 자리에 흐리게 쉰다(브롤스타즈). 화면 크기가 정해지거나 바뀌면 다시 놓는다.
+            _stickArea.RegisterCallback<GeometryChangedEvent>(_ => { if (_stickPointer == -1) RestStick(); });
             _stickArea.RegisterCallback<PointerDownEvent>(OnStickDown);
             _stickArea.RegisterCallback<PointerMoveEvent>(OnStickMove);
             _stickArea.RegisterCallback<PointerUpEvent>(OnStickUp);
@@ -379,7 +381,7 @@ namespace LOP.UI
             _stickOrigin = evt.localPosition;
             _stickAnchor = _stickOrigin;
             _stickMaxDrift = MoveStickPrefs.MaxDrift(StickRadius);
-            Show(_joystickBg);
+            _joystickBg.style.opacity = 1f;
             Place(_joystickBg, _stickOrigin);
             CenterInParent(_joystickHandle, _joystickBg, Vector2.zero);
             RevealCenterDot(_moveDot, _joystickHandle, 0f);
@@ -414,8 +416,22 @@ namespace LOP.UI
         private void ResetStick()
         {
             _stickPointer = -1;
-            Hide(_joystickBg);
+            RestStick();
             _viewModel.Move(Vector2.zero);
+        }
+
+        private void RestStick()
+        {
+            var panel = Root.layout;
+            if (float.IsNaN(panel.width) || panel.width <= 0f || float.IsNaN(_joystickBg.resolvedStyle.width))
+            {
+                return;
+            }
+            _joystickBg.style.opacity = RestingStickOpacity;
+            //  스틱 영역은 패널 왼쪽 위(0, 0)에서 시작해 패널 좌표가 곧 영역 좌표다.
+            Place(_joystickBg, KnockbackPadViewModel.MoveStickRest(new Vector2(panel.width, panel.height)));
+            CenterInParent(_joystickHandle, _joystickBg, Vector2.zero);
+            RevealCenterDot(_moveDot, _joystickHandle, 0f);
         }
 
         // left/top은 부모 기준이라 넘기는 좌표도 부모 좌표계여야 한다.
@@ -431,10 +447,6 @@ namespace LOP.UI
             var inner = parent.contentRect;
             Place(handle, new Vector2(inner.width * 0.5f, inner.height * 0.5f) + offset);
         }
-
-        // display가 아니라 visibility — display:none이면 폭이 0이 돼 다시 켠 프레임에 손잡이가 구석으로 튄다.
-        private static void Show(VisualElement element) => element.style.visibility = Visibility.Visible;
-        private static void Hide(VisualElement element) => element.style.visibility = Visibility.Hidden;
 
         protected override void Dispose(bool disposing)
         {

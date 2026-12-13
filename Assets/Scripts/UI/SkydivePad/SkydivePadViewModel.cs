@@ -37,12 +37,12 @@ namespace LOP.UI
         private const float CatchHintDistance = 40f;
 
         private readonly ReactiveProperty<float> staminaRatio = new ReactiveProperty<float>(1f);
-        private readonly ReactiveProperty<SkydivePose> shownPose = new ReactiveProperty<SkydivePose>(SkydivePose.Spread);
+        private readonly ReactiveProperty<bool> glideLocked = new ReactiveProperty<bool>(false);
 
         public ReadOnlyReactiveProperty<float> StaminaRatio => staminaRatio;
 
-        /// <summary>손잡이에 보일 자세 — 밀고 있는 쪽. 손을 떼면 대자.</summary>
-        public ReadOnlyReactiveProperty<SkydivePose> ShownPose => shownPose;
+        /// <summary>패러세일을 못 펴는 중(탈진) — 시뮬의 스태미나 탈진을 그대로 따른다.</summary>
+        public ReadOnlyReactiveProperty<bool> GlideLocked => glideLocked;
 
         /// <summary>띄울 알림(저장됨·정령 근처·되돌려짐). 한 번에 하나만 보이는 건 View가 정한다.</summary>
         public Observable<SkydiveNotice> Notices => noticeSubject;
@@ -121,7 +121,6 @@ namespace LOP.UI
         public void Posture(float slider)
         {
             bool glide = PostureGlyphRules.PoseOf(slider) == SkydivePose.Glide;
-            shownPose.Value = PostureGlyphRules.PoseOf(slider);
             // input?.는 입력 매니저 없이 여는 시험용이다.
             input?.SetPosing(true);
             input?.SetGlide(glide);
@@ -131,7 +130,6 @@ namespace LOP.UI
         /// <summary>손을 떼면 대자로 돌아온다. 스카이다이빙 상태 자체는 착지 전까지 유지된다.</summary>
         public void ReleasePosture()
         {
-            shownPose.Value = SkydivePose.Spread;
             input?.SetPosing(false);
             input?.SetGlide(false);
             input?.SetPosture(0f);
@@ -191,6 +189,7 @@ namespace LOP.UI
                 RingVisible = false;
                 RingWarning = false;
                 RingExhausted = false;
+                glideLocked.Value = false;
                 return;
             }
 
@@ -204,6 +203,7 @@ namespace LOP.UI
             RingVisible = StaminaRingRules.Visible(staminaRatio.Value, gliding, sinceFull);
             RingWarning = StaminaRingRules.Warning(staminaRatio.Value);
             RingExhausted = stamina != null && stamina.Exhausted;
+            glideLocked.Value = RingExhausted;
 
             var velocity = entity.Get<GameFramework.World.Velocity>();
             SpeedLines = velocity == null ? 0f : LOP.SkydiveLookRules.SpeedLines(-velocity.Linear.Y);
@@ -278,7 +278,7 @@ namespace LOP.UI
         public void Dispose()
         {
             staminaRatio.Dispose();
-            shownPose.Dispose();
+            glideLocked.Dispose();
             subscriptions.Dispose();
             noticeSubject.Dispose();
             flashSubject.Dispose();

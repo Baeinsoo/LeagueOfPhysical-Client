@@ -43,11 +43,29 @@ namespace LOP
         public static float Smooth(float current, float target, float dt)
             => Mathf.Lerp(current, target, 1f - Mathf.Exp(-Mathf.Max(0f, dt) / SmoothSeconds));
 
+        /// <summary>
+        /// 숙이기 전의 척추 자세. 화면 밖이면 애니메이터가 뼈를 안 써서(CullUpdateTransforms) 지난번 숙인 자세가 그대로 남는다 —
+        /// 그 위에 또 숙이면 매 프레임 쌓인다. 남은 것이 지난번 쓴 것과 같으면 그 전 애니 자세로 본다.
+        /// </summary>
+        public static Quaternion SpineBase(Quaternion current, Quaternion lastWritten, Quaternion lastPose)
+            => current == lastWritten ? lastPose : current;
+
+        /// <summary>날아가는 중인가. 남의 몸은 뒤처진 시각으로 그려져서, 끝 틱만 보면 맞기 전 걷던 모습도 날림으로 친다.</summary>
+        public static bool IsFlying(bool mine, double drawnTick, KnockbackBody body, KnockbackConfig config)
+        {
+            long start = mine ? long.MinValue
+                : body.KnockbackEndTick - config.Ticks(config.StunBase + body.DamagePercent * config.StunScale);
+            return KnockbackFlightFxView.IsFlyingAt(drawnTick, body.KnockbackEndTick, start);
+        }
+
         private class Entry
         {
             public Animator animator;
             public bool hasParameter;
             public Transform spine;
+            public Quaternion spineWritten;
+            public Quaternion spinePose;
+            public bool spineTouched;
             public Transform visual;
             public float ratio = 1f;
             public float lean;
@@ -115,6 +133,7 @@ namespace LOP
                     entry.hasParameter = HasFloat(entry.animator, RunSpeedParameter);
                     entry.spine = entry.animator != null && entry.animator.isHuman ? entry.animator.GetBoneTransform(HumanBodyBones.Spine) : null;
                     entry.hasDrawn = false;
+                    entry.spineTouched = false;
                 }
 
                 bool mine = actor.entityId == me;
@@ -134,7 +153,7 @@ namespace LOP
                 entry.hasDrawn = true;
 
                 double drawnTick = mine ? myRenderTick : renderClock.TimeFor(actor.entityId) / interval;
-                bool flying = drawnTick < body.KnockbackEndTick;
+                bool flying = IsFlying(mine, drawnTick, body, config);
                 bool grounded = entity.Get<GameFramework.World.GroundState>()?.IsGrounded ?? true;
                 bool running = !flying && grounded && velocity.sqrMagnitude > 0.25f;
 
@@ -147,9 +166,14 @@ namespace LOP
 
                 float fast = running ? Fastness(entry.ratio) : 0f;
                 entry.lean = Mathf.MoveTowards(entry.lean, LeanDegrees(fast), 60f * dt);
-                if (entry.spine != null && entry.lean > 0f)
+                if (entry.spine != null && (entry.lean > 0f || entry.spineTouched))
                 {
+                    var pose = entry.spineTouched ? SpineBase(entry.spine.localRotation, entry.spineWritten, entry.spinePose) : entry.spine.localRotation;
+                    entry.spine.localRotation = pose;
                     entry.spine.rotation = Quaternion.AngleAxis(entry.lean, visual.transform.right) * entry.spine.rotation;
+                    entry.spinePose = pose;
+                    entry.spineWritten = entry.spine.localRotation;
+                    entry.spineTouched = entry.lean > 0f;
                 }
                 if (fast <= 0f) continue;
 

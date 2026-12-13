@@ -350,7 +350,8 @@ namespace LOP.MapTools
         //  지형 (프로토타입 TERRAIN)
         //  DiveNarrow(수직 갱 반 높이) 10-12 사람 판 2.8 → 4.3: 갱 입구에서 떨어지기 시작하는 몸을 내려오는 천장이 먼저 박았다(맵 검사기 처방 "천장 1.5 m 올려라").
         const double DropLen = 8, Drop = 22, DiveNarrow = 4.3;
-        const double ClimbLen = 16, Climb = 21, ClimbNarrow = 1.5;
+        //  ClimbNarrow(굴뚝 반 높이) 12-13 1.5 → 1.6: 머리가 기울기를 따라 돌자(날갯짓하면 머리가 뒤 = 굴뚝 천장 쪽) 초당 3.3번으로 굴뚝 끝(x≈421)에서 막혔다. 1.6이 통과하는 가장 작은 0.1 단위 값.
+        const double ClimbLen = 16, Climb = 21, ClimbNarrow = 1.6;
         const double CoasterLen = 45, CoasterAmp = 4, CoasterPer = 30;
 
         //  10-07 난이도 올림 — 쉬던 구간을 한계 쪽으로. 직선(긴 통로)·S자(롤러코스터)는 한계와 예전 값 사이로 타협.

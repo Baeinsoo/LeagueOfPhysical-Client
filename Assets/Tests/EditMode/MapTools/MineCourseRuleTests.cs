@@ -475,13 +475,13 @@ namespace LOP.MapTools.Tests
             Assert.AreEqual(24.8f, drop1, 0.01f);
             Assert.AreEqual(4.3f, c.HalfAt(drop1 + 4f), 0.01f);
             Assert.AreEqual(4.3f, c.HalfAt(drop2 + 4f), 0.01f);
-            Assert.AreEqual(1.5f, c.HalfAt(climb + 8f), 0.01f);
+            Assert.AreEqual(1.6f, c.HalfAt(climb + 8f), 0.01f, "굴뚝 반 높이 — 12-13 머리 기울기로 1.5 → 1.6");
             Assert.AreEqual(-22f, c.CenterAt(drop1 + 9.2f), 0.01f, "첫 갱 바닥");
             Assert.AreEqual(-73f, c.CenterAt(drop2 + 10f), 0.01f, "깊은 갱 바닥");
             Assert.AreEqual(-49f, c.CenterAt(climb + 21f), 0.01f, "굴뚝 꼭대기");
             //  경계(좁은 구간 시작) 1.5 m 밖 = 3 m 전이의 한가운데.
             Assert.AreEqual((MineCourse.BaseHalf + 4.3f) / 2f, c.HalfAt(drop1 - 2f - 1.5f), 0.01f);
-            Assert.AreEqual((MineCourse.BaseHalf + 1.5f) / 2f, c.HalfAt(climb - 2f - 1.5f), 0.01f);
+            Assert.AreEqual((MineCourse.BaseHalf + 1.6f) / 2f, c.HalfAt(climb - 2f - 1.5f), 0.01f);
         }
 
         [Test]

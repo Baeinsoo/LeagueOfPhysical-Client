@@ -91,50 +91,18 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 비상_잔여시간이_달라도_Matches는_틀리지_않는다()
-        {
-            //  emergencyRemaining도 스태미나와 같은 이유로 Matches에서 제외한다.
-            var handler = Fixture.Handler(out var world, out var diver);
-            world.Tick(0, Fixture.TickInterval);
-            world.SaveState(0);
-            float predictedAxis = diver.Get<Posture>().Axis;
-
-            Assert.IsTrue(handler.Matches(0, Fixture.Snap(diver.Id, tick: 0,
-                postureAxis: predictedAxis, gliding: false, emergencyRemaining: 999f)));
-        }
-
-        [Test]
-        public void ApplyAuthoritative가_자세_스태미나_비상잔여시간을_스냅값으로_덮는다()
+        public void ApplyAuthoritative가_자세_스태미나_탈진을_스냅값으로_덮는다()
         {
             var handler = Fixture.Handler(out _, out var diver);
 
             handler.ApplyAuthoritative(diver, Fixture.Snap(diver.Id, tick: Fixture.SnapTick,
-                postureAxis: 0.7f, gliding: true, stamina: 42f, emergencyRemaining: 0.35f, staminaExhausted: true), Fixture.TickInterval);
+                postureAxis: 0.7f, gliding: true, stamina: 42f, staminaExhausted: true), Fixture.TickInterval);
 
             Assert.AreEqual(0.7f, diver.Get<Posture>().Axis, 1e-4f);
             Assert.IsTrue(diver.Get<Posture>().Gliding);
             Assert.AreEqual(42f, diver.Get<Stamina>().Current, 1e-4f);
-            //  비상 창의 남은 초 — 남에게는 InputBuffer가 없어 TryStartGlide가 절대 안 불리므로
-            //  이 값이 서버 스냅으로만 채워진다. 안 덮으면 다음 틱 StaminaSystem.Tick이
-            //  "잔고 0, 구제 창도 0"으로 보고 곧바로 접어 버린다(리뷰가 잡은 버그).
-            Assert.AreEqual(0.35f, diver.Get<Stamina>().EmergencyRemaining, 1e-4f);
             //  탈진(활공 잠금·고리 빨강)도 스태미나와 함께 덮는다 — 재접속 등으로 로컬이 모르는 경우.
             Assert.IsTrue(diver.Get<Stamina>().Exhausted);
-        }
-
-        [Test]
-        public void ApplyAuthoritative는_EmergencyUsed를_건드리지_않는다()
-        {
-            //  남에게는 TryStartGlide가 안 불려 EmergencyUsed가 예측에 영향을 줄 길이 없다 —
-            //  그래서 와이어에도 안 싣는다. 이 테스트는 "안 실었다"가 "로컬 값이 조용히
-            //  덮인다"로 새지 않았는지를 확인한다.
-            var handler = Fixture.Handler(out _, out var diver);
-            diver.Get<Stamina>().EmergencyUsed = true;
-
-            handler.ApplyAuthoritative(diver, Fixture.Snap(diver.Id, tick: Fixture.SnapTick,
-                postureAxis: 0.5f, gliding: true, stamina: 0f, emergencyRemaining: 0.9f), Fixture.TickInterval);
-
-            Assert.IsTrue(diver.Get<Stamina>().EmergencyUsed, "와이어에 없는 필드라 로컬 값이 그대로 유지돼야 한다");
         }
 
         [Test]

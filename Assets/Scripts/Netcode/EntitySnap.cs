@@ -58,8 +58,7 @@ namespace LOP
         public float postureAxis { get; set; }    // Skydive: 0 = 대자, 1 = 다이브
         public bool gliding { get; set; }         // Skydive: 패러세일을 폈나
         public float stamina { get; set; }        // Skydive: 남은 활공 자원
-        public float emergencyRemaining { get; set; } // Skydive: 잔고 0에서 쓴 구제 창의 남은 초
-        public bool staminaExhausted { get; set; }    // Skydive: 바닥난 뒤 아직 30% 안 찼나(활공 못 함, 고리 빨강)
+        public bool staminaExhausted { get; set; }    // Skydive: 바닥난 뒤 아직 20% 안 찼나(활공 못 함, 고리 빨강)
         //  Skydive 태풍의 눈 몸개그 장애물(StormState) — 끝나는 절대 틱. 0 = 없음
         public long stormStunEndTick { get; set; }
         public long stormLiftEndTick { get; set; }

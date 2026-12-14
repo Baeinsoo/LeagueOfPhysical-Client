@@ -7,6 +7,9 @@ namespace LOP
     /// </summary>
     public static class SkydiveGliderLook
     {
+        /// <summary>캐노피 아트 프리팹의 어드레서블 주소(= 에셋 경로).</summary>
+        public const string Address = "Assets/Art/Items/Skydive/SD_Glider.prefab";
+
         /// <summary>
         /// 손잡이 막대 가운데 — 가슴 앞, 턱 아래. 글라이더 루트가 여기 붙는다.
         /// 머리 위가 아닌 이유: 치비는 머리가 크고(정수리 1.40m, 머리카락 좌우 ±0.48m) 팔이 짧아 손을 끝까지 올려도 0.97m — 머리카락 속이다.

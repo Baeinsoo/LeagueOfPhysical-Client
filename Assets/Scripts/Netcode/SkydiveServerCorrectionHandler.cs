@@ -50,8 +50,31 @@ namespace LOP
                 && predicted.Exhausted == snap.staminaExhausted
                 //  이동 상태(걷기·낙하·자세). 남의 몸의 낙하→자세 전이는 슬라이더를 잡은 틱에만 일어나서,
                 //  그 틱 입력이 되감기 범위 밖에 늦게 오면 예측이 영영 낙하로 남는다 — 서버 값과 다르면 되감는다.
-                && predicted.Motion == (SkydiveMotionState)snap.motionState;
+                && MotionMatches(predicted, snap);
         }
+
+        //  남의 몸은 이동 상태만 본다. 자세 축·활공은 남의 입력이 늘 늦게 와 자주 어긋나서 그걸로 되감으면
+        //  매 스냅 되감는다. 이동 상태는 드물게 바뀌고, 낙하→자세 전이를 놓치면 위치는 같은 채(같은 속도로 낙하)
+        //  영영 안 고쳐지므로 이것만 문을 연다.
+        public bool MatchesRemote(long tick, EntitySnap snap)
+        {
+            if (!world.TryGetSavedPosture(tick, snap.entityId, out var predicted))
+            {
+                return true;
+            }
+            return MotionMatches(predicted, snap);
+        }
+
+        //  와이어는 값+1이고 0은 "서버가 안 보냄"(옛 게임서버 이미지 등). 0을 걷기로 읽으면 공중에서 매 스냅
+        //  되감고 걷기로 덮어 패러세일이 매번 접힌다 — 모르면 맞는 것으로 본다.
+        private static bool TryReadMotion(EntitySnap snap, out SkydiveMotionState motion)
+        {
+            motion = (SkydiveMotionState)(snap.motionState - 1);
+            return snap.motionState > 0;
+        }
+
+        private static bool MotionMatches(in SkydiveSavedState predicted, EntitySnap snap)
+            => !TryReadMotion(snap, out var motion) || predicted.Motion == motion;
 
         public void ApplyAuthoritative(GameFramework.World.Entity entity, EntitySnap snap, float deltaTime)
         {
@@ -63,9 +86,9 @@ namespace LOP
             }
 
             var motion = entity.Get<MotionState>();
-            if (motion != null)
+            if (motion != null && TryReadMotion(snap, out var serverMotion))
             {
-                motion.Value = (SkydiveMotionState)snap.motionState;
+                motion.Value = serverMotion;
             }
 
             var stamina = entity.Get<Stamina>();

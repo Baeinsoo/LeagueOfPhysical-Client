@@ -48,6 +48,19 @@ namespace LOP
         /// </summary>
         public override void Awake()
         {
+#if UNITY_EDITOR
+            //  측정 판(매크로 set_latency)이 걸어 둔 지연 값이 있으면 씬 값 대신 쓴다 — 씬은 안 바꾼다.
+            if (transport is LatencySimulation simulation
+                && LatencyOverride.TryParse(UnityEditor.EditorPrefs.GetString(LatencyOverride.EditorPrefsKey, null), out var o))
+            {
+                simulation.latency = o.LatencyMs;
+                simulation.jitter = o.Jitter;
+                simulation.jitterSpeed = o.JitterSpeed;
+                simulation.unreliableLoss = o.Loss;
+                simulation.unreliableScramble = o.Scramble;
+                Debug.Log($"[Latency] 측정 값 적용: {LatencyOverride.Format(o)}");
+            }
+#endif
 #if !UNITY_EDITOR
             //  시뮬레이터를 끄지는 않는다 — LatencySimulation.OnDisable()이 자기가 감싸던
             //  트랜스포트까지 같이 꺼 버려서, 끄는 순간 진짜 통신이 죽는다.

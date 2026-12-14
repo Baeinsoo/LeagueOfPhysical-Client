@@ -13,6 +13,10 @@ namespace LOP.EditorTools.Automation
                     if (entry.HadValue) driver.SetBoolPref(entry.Key, entry.Value == "true");
                     else driver.DeletePref(entry.Key);
                     break;
+                case RestoreKinds.StringPref:
+                    if (entry.HadValue) driver.SetStringPref(entry.Key, entry.Value);
+                    else driver.DeletePref(entry.Key);
+                    break;
                 case RestoreKinds.Environment:
                     if (entry.HadValue) driver.SetStringPref(entry.Key, entry.Value);
                     else driver.DeletePref(entry.Key);

@@ -48,6 +48,12 @@ namespace LOP
         /// </summary>
         public static bool NeedsRestyle(bool drawnAsBomb, bool shotIsBomb) => drawnAsBomb != shotIsBomb;
 
+        /// <summary>사라지는 동안 꼬리 끝 — 멈춘 머리 쪽으로 남은 비율만큼 줄어든다.</summary>
+        public static Vector2 FadingTail(Vector2 head, Vector2 tail, float remaining) => head + (tail - head) * Mathf.Clamp01(remaining);
+
+        /// <summary>불티 두 색 중 흰색 아닌 쪽.</summary>
+        public static Color SparkTintOf(bool isBomb) => TrailColorOf(isBomb);
+
         /// <summary>꼬리 빛 띠의 머리 색 — 흰 꼬리로 바뀌기 전 장갑 바로 뒤의 색.</summary>
         public static Color TrailColorOf(bool isBomb) => isBomb ? BombTrailColor : GloveTrailColor;
 
@@ -104,7 +110,16 @@ namespace LOP
             public bool isBomb;
             /// <summary>사라지는 동안의 색. 오락실 탄은 한 발마다 색이 달라 꺼낼 때의 색을 기억한다.</summary>
             public Color color;
+            /// <summary>사라지는 동안 머리 쪽으로 줄어드는 꼬리. 없으면 null.</summary>
+            public KnockbackShotTrail trail;
+            public Vector2 head, tail;
+            public float diameter;
+            public Gradient glow;
         }
+
+        //  탄마다 마지막으로 그린 꼬리 — 사라질 때 그 자리에서 줄어들게 한다.
+        private readonly Dictionary<(string, long, int), (Vector2 head, Vector2 tail, float diameter, bool isBomb)> lastTrail =
+            new Dictionary<(string, long, int), (Vector2, Vector2, float, bool)>();
         private readonly Dictionary<(string, long, int), Fading> fading = new Dictionary<(string, long, int), Fading>();
         private readonly List<(string, long, int)> fadeDone = new List<(string, long, int)>();
 
@@ -276,11 +291,12 @@ namespace LOP
             }
             float diameter = DiameterOf(shot.IsBomb, config.ShotRadius);
             trail.Draw(KnockbackShotTrail.Shape(head, tail, diameter), diameter, shot.IsBomb ? BombGlow : GloveGlow);
-            EmitSparks(head, shot.Direction, diameter);
+            lastTrail[key] = (head, tail, diameter, shot.IsBomb);
+            EmitSparks(head, shot.Direction, diameter, shot.IsBomb);
         }
 
         // 장갑 머리에서 흰 불티가 드문드문 튀어 뒤로 흩어진다.
-        private void EmitSparks(Vector2 head, Vector2 direction, float diameter)
+        private void EmitSparks(Vector2 head, Vector2 direction, float diameter, bool isBomb)
         {
             float want = Time.deltaTime * SparksPerSecond;
             int count = (int)want + (Random.value < want - (int)want ? 1 : 0);
@@ -293,7 +309,7 @@ namespace LOP
                     velocity = new Vector3(-direction.x * 2.5f + side.x * 1.8f, Random.Range(0.3f, 1.5f), -direction.y * 2.5f + side.y * 1.8f),
                     startSize = diameter * Random.Range(0.3f, 0.5f),
                     startLifetime = Random.Range(0.25f, 0.4f),
-                    startColor = Random.value < 0.5f ? (Color32)Color.white : (Color32)TrailColorOf(false),
+                    startColor = Random.value < 0.5f ? (Color32)Color.white : (Color32)SparkTintOf(isBomb),
                 }, 1);
             }
         }
@@ -578,6 +594,7 @@ namespace LOP
 
         private void ReleaseTrail((string, long, int) key)
         {
+            lastTrail.Remove(key);
             if (trails.TryGetValue(key, out var trail))
             {
                 trail.SetActive(false);
@@ -591,8 +608,16 @@ namespace LOP
 
         private void StartFade((string, long, int) key)
         {
-            ReleaseTrail(key);
-            if (!spheres.TryGetValue(key, out var go)) return;
+            if (!spheres.TryGetValue(key, out var go))
+            {
+                ReleaseTrail(key);
+                return;
+            }
+            if (fading.TryGetValue(key, out var previous))
+            {
+                fading.Remove(key);
+                EndFade(previous);
+            }
             spheres.Remove(key);
             var renderer = go.GetComponent<Renderer>();
             // 목록에서 이미 빠진 탄이라 폭탄이었는지는 마지막으로 입혀 둔 모양으로 안다.
@@ -601,6 +626,14 @@ namespace LOP
             f.renderer.sharedMaterial = fadeMaterial;
             // 테두리·그림자는 작아지는 탄을 따라 떠오르고 흐려지지도 않으니 사라지는 동안엔 끈다(꺼낼 때 StyleSphere가 다시 켠다).
             SetDecor(go, false);
+            // 꼬리는 한 프레임에 꺼지지 않고 멈춘 머리 쪽으로 줄어들며 같이 사라진다.
+            if (trails.TryGetValue(key, out var trail) && lastTrail.TryGetValue(key, out var last))
+            {
+                trails.Remove(key);
+                f.trail = trail; f.head = last.head; f.tail = last.tail; f.diameter = last.diameter;
+                f.glow = last.isBomb ? BombGlow : GloveGlow;
+            }
+            ReleaseTrail(key);
             fading[key] = f;
         }
 
@@ -613,6 +646,11 @@ namespace LOP
                 float remaining = FadeRemaining(Time.unscaledTime - pair.Value.startedAt);
                 if (remaining <= 0f) { fadeDone.Add(pair.Key); continue; }
                 pair.Value.go.transform.localScale = Vector3.one * (DiameterOf(pair.Value.isBomb, config.ShotRadius) * remaining);
+                if (pair.Value.trail != null)
+                {
+                    var t = FadingTail(pair.Value.head, pair.Value.tail, remaining);
+                    pair.Value.trail.Draw(KnockbackShotTrail.Shape(pair.Value.head, t, pair.Value.diameter), pair.Value.diameter, pair.Value.glow);
+                }
                 var c = pair.Value.color;
                 c.a = remaining;
                 pair.Value.renderer.GetPropertyBlock(fadeBlock);
@@ -630,6 +668,12 @@ namespace LOP
 
         private void EndFade(Fading f)
         {
+            if (f.trail != null)
+            {
+                f.trail.SetActive(false);
+                trailPool.Push(f.trail);
+                f.trail = null;
+            }
             f.renderer.sharedMaterial = material;
             f.renderer.SetPropertyBlock(null);
             f.go.transform.localScale = Vector3.one * DiameterOf(false, config.ShotRadius);

@@ -79,6 +79,23 @@ namespace LOP.Tests
             Assert.IsTrue(tiny.HasGlow);
         }
 
+        [TestCase(1f, 4f)]
+        [TestCase(0.5f, 7f)]
+        [TestCase(0f, 10f)]
+        public void 사라지는_탄의_꼬리는_멈춘_머리로_줄어든다(float remaining, float expectedTailX)
+        {
+            var tail = KnockbackShotView.FadingTail(Head, Tail, remaining);
+            Assert.AreEqual(expectedTailX, tail.x, 1e-4f, "사라질 때 꼬리가 한 프레임에 꺼지지 않고 머리 쪽으로 줄어든다");
+            Assert.AreEqual(Head.y, tail.y, 1e-4f);
+        }
+
+        [Test]
+        public void 폭탄_불티는_폭탄_색이다()
+        {
+            Assert.AreEqual(KnockbackShotView.TrailColorOf(true), KnockbackShotView.SparkTintOf(true));
+            Assert.AreEqual(KnockbackShotView.TrailColorOf(false), KnockbackShotView.SparkTintOf(false));
+        }
+
         [Test]
         public void 길이가_0이면_아무것도_안_그린다()
         {

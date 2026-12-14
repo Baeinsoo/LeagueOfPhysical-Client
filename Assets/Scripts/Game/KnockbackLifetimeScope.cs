@@ -63,6 +63,7 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackBackdropView>();
             builder.RegisterEntryPoint<KnockbackFloorView>();
             builder.RegisterEntryPoint<KnockbackPillarView>();
+            builder.RegisterEntryPoint<KnockbackGloveModel>().AsSelf();
             builder.RegisterEntryPoint<KnockbackShotView>();
             builder.RegisterEntryPoint<KnockbackCrateView>();
             builder.RegisterEntryPoint<KnockbackBlastView>();

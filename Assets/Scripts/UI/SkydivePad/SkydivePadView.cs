@@ -14,22 +14,37 @@ namespace LOP.UI
         // 스틱을 끝까지 민 것으로 치는 거리(px). 화면 크기와 무관한 고정값이라 손 크기 기준이다.
         internal const float StickRadius = 147f;
         internal const float SliderRadius = 200f;
-        //  손잡이가 실제로 움직이는 거리 — 트랙 반(200) − 손잡이 반(40). 끝까지 밀면 손잡이가 끝 그림 위에 딱 덮인다.
+        //  조작판 크기(USS와 같아야 한다). 레일 가운데가 누른 자리에 온다.
+        //  크기는 여기 한 곳에서 정하고 뷰가 인라인으로 넣는다(USS엔 색·모양만).
+        internal const float TrackWidth = 400f;
+        internal const float TrackHeight = 190f;
+        private const float RailTop = 150f;
+        private const float RailHeight = 30f;
+        internal const float RailCenterY = RailTop + RailHeight * 0.5f;
+        internal const float HandleSize = 50f;
+        private const float TickWidth = 5f;
+        //  손잡이가 실제로 움직이는 거리 — 레일 반 − 손잡이 반. 끝까지 밀어도 레일 밖으로 안 나간다.
         //  미는 감도(SliderRadius)와 따로 둔다.
-        internal const float HandleTravel = 160f;
+        internal const float HandleTravel = TrackWidth * 0.5f - HandleSize * 0.5f;
 
         private readonly SkydivePadViewModel _viewModel;
 
         private VisualElement _joystickBg;
         private VisualElement _joystickHandle;
         private VisualElement _postureTrack;
+        private VisualElement _postureRail;
         private VisualElement _postureHandle;
-        private PostureGlyphElement _handleGlyph;
+        private VisualElement _glidePose;
+        private readonly VisualElement[] _poseItems = new VisualElement[3];
+        private readonly VisualElement[] _zones = new VisualElement[3];
+        private float _slider;
+        private bool _glideLocked;
+        private bool _gliding;
 
-        //  자세별 색 — 패러세일 하늘, 대자 초록, 다이브 주황. 트랙 구간 색(USS)과 같다.
-        private static readonly Color GlideColor = new Color32(0x36, 0xa9, 0xe6, 0xff);
-        private static readonly Color SpreadColor = new Color32(0x3f, 0xbf, 0x8f, 0xff);
-        private static readonly Color DiveColor = new Color32(0xf0, 0x8a, 0x2c, 0xff);
+        private static readonly string[] PoseNames = { "glide", "spread", "dive" };
+        private static readonly SkydivePose[] Poses = { SkydivePose.Glide, SkydivePose.Spread, SkydivePose.Dive };
+        //  흰 그림 아래 깔리는 그림자 — 밝은 하늘·모래 위에서 테두리를 살린다.
+        private static readonly Color GlyphShadow = new Color(0.1f, 0.15f, 0.19f, 0.6f);
         private Label _noticeBand;
         private VisualElement _flash;
         private StaminaRingElement _ring;
@@ -73,19 +88,21 @@ namespace LOP.UI
             _joystickBg = Root.Q<VisualElement>("joystick-bg");
             _joystickHandle = Root.Q<VisualElement>("joystick-handle");
             _postureTrack = Root.Q<VisualElement>("posture-track");
+            _postureRail = Root.Q<VisualElement>("posture-rail");
             _postureHandle = Root.Q<VisualElement>("posture-handle");
-            //  트랙 양 끝에 패러세일·다이브, 손잡이 안에 지금 자세.
-            _postureTrack.Insert(_postureTrack.IndexOf(_postureHandle),
-                new PostureGlyphElement { name = "posture-end-glide", Pose = SkydivePose.Glide, Color = new Color(1f, 1f, 1f, 0.9f) });
-            _postureTrack.Insert(_postureTrack.IndexOf(_postureHandle),
-                new PostureGlyphElement { name = "posture-end-dive", Pose = SkydivePose.Dive, Color = new Color(1f, 1f, 1f, 0.9f) });
-            _handleGlyph = new PostureGlyphElement { name = "posture-handle-glyph", Pose = SkydivePose.Spread, Color = SpreadColor };
-            _postureHandle.Add(_handleGlyph);
-            _postureTrack.Q("posture-end-glide").AddToClassList("posture-end");
-            _postureTrack.Q("posture-end-glide").AddToClassList("posture-end-glide");
-            _postureTrack.Q("posture-end-dive").AddToClassList("posture-end");
-            _postureTrack.Q("posture-end-dive").AddToClassList("posture-end-dive");
-            _handleGlyph.AddToClassList("posture-handle-glyph");
+            _glidePose = Root.Q<VisualElement>("posture-pose-glide");
+            for (int i = 0; i < Poses.Length; i++)
+            {
+                _poseItems[i] = Root.Q<VisualElement>("posture-pose-" + PoseNames[i]);
+                _zones[i] = Root.Q<VisualElement>("posture-zone-" + PoseNames[i]);
+                var glyph = new PostureGlyphElement { name = "posture-glyph-" + PoseNames[i], Pose = Poses[i], ShadowColor = GlyphShadow };
+                glyph.AddToClassList("posture-glyph");
+                Root.Q<VisualElement>("posture-halo-" + PoseNames[i]).Add(glyph);
+            }
+            var lockBadge = new LockBadgeElement { name = "posture-lock" };
+            lockBadge.AddToClassList("posture-lock");
+            _glidePose.Add(lockBadge);
+            LayOutRail();
             _noticeBand = Root.Q<Label>("notice-band");
             _flash = Root.Q<VisualElement>("respawn-flash");
 
@@ -111,7 +128,8 @@ namespace LOP.UI
             postureArea.RegisterCallback<PointerUpEvent>(OnSliderUp);
             postureArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetSlider());
 
-            _viewModel.ShownPose.Subscribe(ShowPose).AddTo(Disposables);
+            _viewModel.GlideLocked.Subscribe(locked => { _glideLocked = locked; ShowPose(); }).AddTo(Disposables);
+            _viewModel.Gliding.Subscribe(on => { _gliding = on; ShowPose(); }).AddTo(Disposables);
             _viewModel.Notices.Subscribe(ShowNotice).AddTo(Disposables);
             _viewModel.Flash.Subscribe(_ => { _flashAge = 0f; _flash.style.opacity = FlashStart; }).AddTo(Disposables);
 
@@ -161,13 +179,49 @@ namespace LOP.UI
             _blinkClock += dt;
         }
 
-        private void ShowPose(SkydivePose pose)
+        //  켜는 것은 실제 자세다 — 왼쪽으로 밀어도 시뮬이 안 폈으면(탈진·발판 위·기절) 대자.
+        //  손잡이는 민 자리 그대로라 "밀었는데 안 펴진다"가 보인다. 자물쇠는 스태미나 때문일 때만.
+        private void ShowPose()
         {
-            _handleGlyph.Pose = pose;
-            _handleGlyph.Color = pose == SkydivePose.Glide ? GlideColor : pose == SkydivePose.Dive ? DiveColor : SpreadColor;
-            _postureHandle.EnableInClassList("posture-handle--glide", pose == SkydivePose.Glide);
-            _postureHandle.EnableInClassList("posture-handle--dive", pose == SkydivePose.Dive);
+            var active = PostureGlyphRules.ActivePose(_slider, _gliding);
+            for (int i = 0; i < Poses.Length; i++)
+            {
+                bool on = Poses[i] == active;
+                _poseItems[i].EnableInClassList("posture-pose--on", on);
+                _zones[i].EnableInClassList("posture-zone--on", on);
+            }
+            _glidePose.EnableInClassList("posture-pose--locked", _glideLocked);
         }
+
+        //  구간 경계와 눈금은 손잡이가 자세를 바꾸는 자리(가운데 ± 문턱 × 이동 거리)에 둔다 — 문턱을 바꿔도 그림이 따라온다.
+        private void LayOutRail()
+        {
+            _postureTrack.style.width = TrackWidth;
+            _postureTrack.style.height = TrackHeight;
+            _postureRail.style.width = TrackWidth;
+            _postureRail.style.top = RailTop;
+            _postureRail.style.height = RailHeight;
+            _postureHandle.style.width = HandleSize;
+            _postureHandle.style.height = HandleSize;
+            _postureHandle.style.top = RailHeight * 0.5f - HandleSize * 0.5f;
+
+            float mid = TrackWidth * 0.5f;
+            float edge = mid - PostureGlyphRules.Threshold * HandleTravel;
+            float step = mid - edge;
+            SetSpan(Root.Q<VisualElement>("posture-zone-glide"), 0f, edge);
+            SetSpan(Root.Q<VisualElement>("posture-zone-spread"), edge, 2f * step);
+            SetSpan(Root.Q<VisualElement>("posture-zone-dive"), mid + step, edge);
+            Root.Q<VisualElement>("posture-tick-glide").style.left = edge - TickWidth * 0.5f;
+            Root.Q<VisualElement>("posture-tick-dive").style.left = mid + step - TickWidth * 0.5f;
+        }
+
+        private static void SetSpan(VisualElement e, float left, float width)
+        {
+            e.style.left = left;
+            e.style.width = width;
+        }
+
+        internal static float TickCenter(VisualElement tick) => tick.style.left.value.value + TickWidth * 0.5f;
 
         private void PlaceRing()
         {
@@ -288,16 +342,24 @@ namespace LOP.UI
         {
             _sliderOrigin = point;
             _postureTrack.AddToClassList("posture-track--active");
-            Place(_postureTrack, point);
-            CenterInParent(_postureHandle, _postureTrack, Vector2.zero);
-            _viewModel.Posture(0f);
+            _postureTrack.style.left = point.x - TrackWidth * 0.5f;
+            _postureTrack.style.top = point.y - RailCenterY;
+            CenterInParent(_postureHandle, _postureRail, Vector2.zero);
+            SetSlider(0f);
         }
 
         // 손잡이는 −1~1로 받는다(−1이 완전히 왼쪽).
         internal void MoveSlider(float normalized)
         {
-            CenterInParent(_postureHandle, _postureTrack, new Vector2(normalized * HandleTravel, 0f));
+            CenterInParent(_postureHandle, _postureRail, new Vector2(normalized * HandleTravel, 0f));
+            SetSlider(normalized);
+        }
+
+        private void SetSlider(float normalized)
+        {
+            _slider = normalized;
             _viewModel.Posture(normalized);
+            ShowPose();
         }
 
         // 손을 떼면 트랙은 기본 자리(USS)로 돌아간다 — 직접 넣은 좌표를 걷어 낸다.
@@ -306,9 +368,11 @@ namespace LOP.UI
             _postureTrack.RemoveFromClassList("posture-track--active");
             _postureTrack.style.left = StyleKeyword.Null;
             _postureTrack.style.top = StyleKeyword.Null;
-            _postureHandle.style.left = StyleKeyword.Null;
-            _postureHandle.style.top = StyleKeyword.Null;
+            _postureHandle.style.left = TrackWidth * 0.5f - HandleSize * 0.5f;
+            _postureHandle.style.top = RailHeight * 0.5f - HandleSize * 0.5f;
+            _slider = 0f;
             _viewModel.ReleasePosture();
+            ShowPose();
         }
 
         // 요소의 중심을 그 자리에 둔다. position:absolute의 left/top은 <b>부모 기준</b>이라,

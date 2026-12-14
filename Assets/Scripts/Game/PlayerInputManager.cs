@@ -124,9 +124,9 @@ namespace LOP
             inputBufferSystem.SetCurrent(buffer, command);
             inputBufferSystem.TrimToWindow(buffer, RedundancyWindow);
 
-            SendToServer(buffer, tick);
-
+            //  기록을 보내기 앞에 둔다 — 보낼 때 이력 비트(이번 틱 포함)를 이 기록에서 만든다. 같은 틱 안이라 재생에는 영향이 없다.
             inputHistory.Record(tick, command);
+            SendToServer(buffer, tick);
             lastTaggedTick = tick;
 
             // 이산 액션만 소비 — held 이동은 다음 틱까지 유지(연속).
@@ -159,6 +159,10 @@ namespace LOP
                     InputCommand = ToProto(pair.Value),
                 });
             }
+
+            // 날갯짓·대시는 한 번만 실리는 입력이라 위 3틱 겹쳐 보내기로는 유실이 길면 사라진다 — 최근 32틱을 비트로 더 싣는다.
+            inputCommandToS.JumpHistory = OneShotHistory.Bits(inputHistory, tick, c => c.Jump);
+            inputCommandToS.DashHistory = OneShotHistory.Bits(inputHistory, tick, c => c.Dash);
 
             // unreliable — 시간민감 입력. 유실은 redundancy로 복구, head-of-line blocking 회피.
             playerContext.session.Send(inputCommandToS, reliable: false);

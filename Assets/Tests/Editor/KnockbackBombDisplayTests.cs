@@ -20,10 +20,13 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 폭탄_꼬리선도_색이_다르다()
+        public void 폭탄_꼬리_빛도_색이_다르다()
         {
-            Assert.AreNotEqual(KnockbackShotView.TrailColorOf(false), KnockbackShotView.TrailColorOf(true));
-            Assert.AreEqual(Color.white, KnockbackShotView.TrailColorOf(false));
+            var glove = KnockbackShotView.TrailColorOf(false);
+            var bomb = KnockbackShotView.TrailColorOf(true);
+            Assert.AreNotEqual(glove, bomb);
+            Assert.Greater(glove.r, glove.g, "장갑 꼬리는 분홍빛");
+            Assert.Greater(bomb.r - bomb.b, glove.r - glove.b, "폭탄 꼬리가 더 주황");
         }
 
         [Test]

@@ -14,11 +14,18 @@ namespace LOP
     {
         private const float BombScale = 1.8f;
         private static readonly Color BombColor = new Color(1f, 0.35f, 0.1f);
-        private static readonly Color BombTrailColor = new Color(1f, 0.4f, 0.1f);
+        //  꼬리 빛 띠의 머리 색. 장갑 탄은 옅은 분홍, 폭탄은 주황.
+        private static readonly Color GloveTrailColor = new Color(1f, 0.6f, 0.55f);
+        private static readonly Color BombTrailColor = new Color(1f, 0.55f, 0.15f);
         private const float BodyHitRadius = 0.88f;
-        private const float TrailSeconds = 0.18f;
-        private const float TrailWidthRatio = 0.8f;
-        private const float TrailHeadAlpha = 0.6f;
+        private const float TrailSeconds = 0.32f;
+        //  장갑 주먹(손목 뺀 둥근 부분)이 판정 원보다 이만큼 크다(4%, 탄 반지름 0.28 m면 약 1.1 cm).
+        //  그림이 판정보다 작으면 '분명 피했는데 맞았다'가 되고, 크면 쏜 사람이 '맞혔는데 빗나갔다'를 겪는다.
+        //  한 대에 장외까지 가는 게임이라 피하는 쪽을 지키되, 차이는 눈에 안 띌 만큼만 둔다.
+        public const float GloveOverHit = 1.04f;
+        //  아트 프리팹(KB_Glove)의 주먹 반지름 — 뿌리 크기 1일 때.
+        private const float GloveFistRadiusAtUnit = 0.5f;
+        private const float SparksPerSecond = 20f;
         public const float FadeSeconds = 0.12f;
         //  내 몸에 직접 맞았다고 예측해 장부에서 뺀 폭탄을 맞은 자리에 붙들어 두는 최대 시간(틱). 보통은 서버 터짐·맞음 사건이
         //  왕복 시간 뒤에 와서 먼저 풀린다. 서버가 다르게 정했으면(안 맞음) 이만큼 뒤에 걷는다.
@@ -29,6 +36,9 @@ namespace LOP
         /// <summary>탄 그림 지름 = 판정 지름(설정 탄 반지름 × 2). 폭탄은 1.8배.</summary>
         public static float DiameterOf(bool isBomb, float shotRadius) => shotRadius * 2f * (isBomb ? BombScale : 1f);
 
+        /// <summary>장갑 주먹 반지름(손목 뺀 둥근 부분). 판정 원보다 조금 크게 그린다.</summary>
+        public static float GloveFistRadius(float shotRadius) => GloveFistRadiusAtUnit * DiameterOf(false, shotRadius) * GloveOverHit;
+
         /// <summary>탄 그림 색. 폭탄은 주황빨강.</summary>
         public static Color ColorOf(bool isBomb) => isBomb ? BombColor : Color.white;
 
@@ -38,18 +48,11 @@ namespace LOP
         /// </summary>
         public static bool NeedsRestyle(bool drawnAsBomb, bool shotIsBomb) => drawnAsBomb != shotIsBomb;
 
-        public static Color TrailColorOf(bool isBomb) => isBomb ? BombTrailColor : Color.white;
+        /// <summary>꼬리 빛 띠의 머리 색 — 흰 꼬리로 바뀌기 전 장갑 바로 뒤의 색.</summary>
+        public static Color TrailColorOf(bool isBomb) => isBomb ? BombTrailColor : GloveTrailColor;
 
-        private static Gradient MakeTrailGradient(Color color, float headAlpha = TrailHeadAlpha)
-        {
-            var gradient = new Gradient();
-            gradient.SetKeys(
-                new[] { new GradientColorKey(color, 0f), new GradientColorKey(color, 1f) },
-                new[] { new GradientAlphaKey(headAlpha, 0f), new GradientAlphaKey(0f, 1f) });
-            return gradient;
-        }
-        private static readonly Gradient NormalTrailGradient = MakeTrailGradient(TrailColorOf(false));
-        private static readonly Gradient BombTrailGradient = MakeTrailGradient(TrailColorOf(true));
+        private static readonly Gradient GloveGlow = KnockbackShotTrail.Fade(TrailColorOf(false), Color.white, 0.45f, 0.3f, 0.15f);
+        private static readonly Gradient BombGlow = KnockbackShotTrail.Fade(TrailColorOf(true), Color.white, 0.6f, 0.35f, 0.15f);
 
         private readonly GameFramework.Runner.IRunner runner;
         private readonly KnockbackWorld world;
@@ -62,8 +65,6 @@ namespace LOP
         private readonly KnockbackShapes shapes = new KnockbackShapes();
         private readonly MaterialPropertyBlock shellBlock = new MaterialPropertyBlock();
         private Material outlineMaterial, shadowMaterial;
-        private Gradient normalTrail = NormalTrailGradient;
-        private Gradient bombTrail = BombTrailGradient;
         private Material coreMaterial;
         private Material bombCoreMaterial;
         private Material bombRingMaterial;
@@ -80,15 +81,17 @@ namespace LOP
         private readonly List<Vector2> standingPillars = new List<Vector2>();
         private readonly List<(string id, Vector2 position)> drawnBodies = new List<(string, Vector2)>();
         private readonly Stack<GameObject> pool = new Stack<GameObject>();
-        private readonly Dictionary<(string, long, int), LineRenderer> trails = new Dictionary<(string, long, int), LineRenderer>();
-        //  지금 폭탄 모양으로 입혀 둔 구와 꼬리의 키. 없으면 보통 모양이다.
+        private readonly Dictionary<(string, long, int), KnockbackShotTrail> trails = new Dictionary<(string, long, int), KnockbackShotTrail>();
+        //  지금 폭탄 모양으로 입혀 둔 구의 키. 없으면 보통 모양이다.
         private readonly HashSet<(string, long, int)> bombSpheres = new HashSet<(string, long, int)>();
-        private readonly HashSet<(string, long, int)> bombTrails = new HashSet<(string, long, int)>();
-        private readonly Stack<LineRenderer> trailPool = new Stack<LineRenderer>();
+        private readonly Stack<KnockbackShotTrail> trailPool = new Stack<KnockbackShotTrail>();
         private readonly Dictionary<(string, long, int), float> firstSeenSeconds = new Dictionary<(string, long, int), float>();
         private readonly List<(KnockbackShot shot, long hitTick)> pendingBombs = new List<(KnockbackShot, long)>();
-        private readonly Vector3[] trailPoints = new Vector3[2];
         private Material trailMaterial;
+        private Texture2D trailTexture, sparkTexture;
+        private Material sparkMaterial;
+        private ParticleSystem sparks;
+        private readonly KnockbackGloveModel glove;
         private Material fadeMaterial;
         private readonly MaterialPropertyBlock fadeBlock = new MaterialPropertyBlock();
 
@@ -112,8 +115,9 @@ namespace LOP
 
         public KnockbackShotView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackConfig config,
                                  ActorRegistry actors, KnockbackClientState state, KnockbackPillars pillars,
-                                 IPlayerContext playerContext, KnockbackTheme theme)
+                                 IPlayerContext playerContext, KnockbackTheme theme, KnockbackGloveModel glove)
         {
+            this.glove = glove;
             this.theme = theme;
             this.runner = runner;
             this.world = world;
@@ -188,6 +192,7 @@ namespace LOP
                     SetBombMark(bombSpheres, key, shot.IsBomb);
                 }
                 go.transform.position = new Vector3(p.x, 1f, p.y);
+                UpdateGlove(go, shot.IsBomb, shot.Direction);
                 UpdateTrail(key, shot, renderTick);
             }
 
@@ -264,21 +269,63 @@ namespace LOP
                 return;
             }
 
-            if (!trails.TryGetValue(key, out var line))
+            if (!trails.TryGetValue(key, out var trail))
             {
-                line = RentTrail(shot.IsBomb);
-                trails[key] = line;
-                SetBombMark(bombTrails, key, shot.IsBomb);
+                trail = RentTrail();
+                trails[key] = trail;
             }
-            else if (NeedsRestyle(bombTrails.Contains(key), shot.IsBomb))
-            {
-                StyleTrail(line, shot.IsBomb);
-                SetBombMark(bombTrails, key, shot.IsBomb);
-            }
-            trailPoints[0] = new Vector3(head.x, 1f, head.y);
-            trailPoints[1] = new Vector3(tail.x, 1f, tail.y);
-            line.SetPositions(trailPoints);
+            float diameter = DiameterOf(shot.IsBomb, config.ShotRadius);
+            trail.Draw(KnockbackShotTrail.Shape(head, tail, diameter), diameter, shot.IsBomb ? BombGlow : GloveGlow);
+            EmitSparks(head, shot.Direction, diameter);
         }
+
+        // 장갑 머리에서 흰 불티가 드문드문 튀어 뒤로 흩어진다.
+        private void EmitSparks(Vector2 head, Vector2 direction, float diameter)
+        {
+            float want = Time.deltaTime * SparksPerSecond;
+            int count = (int)want + (Random.value < want - (int)want ? 1 : 0);
+            for (int i = 0; i < count; i++)
+            {
+                var side = new Vector2(-direction.y, direction.x) * Random.Range(-1f, 1f);
+                sparks.Emit(new ParticleSystem.EmitParams
+                {
+                    position = new Vector3(head.x + side.x * diameter * 0.4f, 1f, head.y + side.y * diameter * 0.4f),
+                    velocity = new Vector3(-direction.x * 2.5f + side.x * 1.8f, Random.Range(0.3f, 1.5f), -direction.y * 2.5f + side.y * 1.8f),
+                    startSize = diameter * Random.Range(0.3f, 0.5f),
+                    startLifetime = Random.Range(0.25f, 0.4f),
+                    startColor = Random.value < 0.5f ? (Color32)Color.white : (Color32)TrailColorOf(false),
+                }, 1);
+            }
+        }
+
+        // 보통 탄은 장갑을 날아가는 방향으로 돌려 보이고 공 모양(겉·속·테두리)은 숨긴다. 폭탄이거나 장갑이 아직 안 불러졌으면 공 그대로.
+        private void UpdateGlove(GameObject go, bool isBomb, Vector2 direction)
+        {
+            var model = go.transform.Find(GloveChild);
+            if (!isBomb && model == null && glove.TryInstantiate(go.transform, out var made))
+            {
+                made.name = GloveChild;
+                made.transform.localScale = Vector3.one * GloveOverHit;
+                model = made.transform;
+            }
+            if (isBomb || model == null) return;
+            model.gameObject.SetActive(true);
+            go.transform.rotation = Quaternion.LookRotation(new Vector3(direction.x, 0f, direction.y));
+            go.GetComponent<MeshRenderer>().enabled = false;
+            SetBallParts(go, false);
+        }
+
+        private const string GloveChild = "Glove";
+
+        private static void SetBallParts(GameObject go, bool on)
+        {
+            foreach (var name in BallParts)
+            {
+                var t = go.transform.Find(name);
+                if (t != null && t.gameObject.activeSelf != on) t.gameObject.SetActive(on);
+            }
+        }
+        private static readonly string[] BallParts = { "Core", "Outline" };
 
         /// <summary>
         /// 꼬리선의 머리(지금 탄 자리)와 끝. 끝은 <see cref="ArcheryArrowDisplay.TrailTailSeconds"/>가 정한 시각의 탄 자리다.
@@ -357,7 +404,12 @@ namespace LOP
             root = new GameObject("KnockbackShots").transform;
             material = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.white };
             // 선의 점 색(알파)을 그대로 쓰는 셰이더라야 꼬리가 흐려진다 — Lit은 알파를 무시한다.
-            trailMaterial = new Material(Shader.Find("Sprites/Default"));
+            // 띠의 폭 방향으로 가운데가 진하고 가장자리가 투명해지는 결을 입혀 부드럽게 번지게 한다.
+            trailTexture = SoftTexture(8, 32, (u, v) => Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(v)), 1.4f));
+            trailMaterial = new Material(Shader.Find("Sprites/Default")) { mainTexture = trailTexture };
+            sparkTexture = SoftTexture(32, 32, (u, v) => Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(u * u + v * v)), 1.5f));
+            sparkMaterial = new Material(Shader.Find("Sprites/Default")) { mainTexture = sparkTexture };
+            sparks = CreateSparks(root, sparkMaterial);
             // 사라지는 연출용 — 알파 혼합이 되는 재질(스프라이트 셰이더는 처음부터 알파 혼합이다).
             fadeMaterial = new Material(Shader.Find("Sprites/Default")) { color = Color.white };
             bombMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = ColorOf(true) };
@@ -372,14 +424,11 @@ namespace LOP
             coreMaterial = shapes.Unlit(theme.ShotCore);
             bombCoreMaterial = shapes.Unlit(theme.BombCore);
             bombRingMaterial = shapes.Unlit(KnockbackTheme.Hex(0xFFC94A));
-            // 화려한 바닥 위에선 바닥과 같은 색 꼬리가 묻힌다 — 테두리를 두는 테마는 진한 흰 꼬리로 지나간 길을 그린다.
-            normalTrail = theme.ShotOutline.a > 0f ? MakeTrailGradient(Color.white, 0.9f) : MakeTrailGradient(theme.ShotShell);
             if (theme.ShotOutline.a > 0f)
             {
                 outlineMaterial = shapes.Unlit(theme.ShotOutline);
                 shadowMaterial = shapes.Clear(new Color(theme.ShotOutline.r, theme.ShotOutline.g, theme.ShotOutline.b, 0.45f));
             }
-            bombTrail = MakeTrailGradient(theme.Kind == KnockbackThemeKind.Arcade ? Color.white : theme.BombShell);
         }
 
         // 풀에서 꺼낸 구는 보통 탄/폭탄 어느 쪽이었는지 모르니 꺼낼 때마다 크기·재질을 다시 정한다.
@@ -424,10 +473,58 @@ namespace LOP
             else marks.Remove(key);
         }
 
+        private static Texture2D SoftTexture(int width, int height, System.Func<float, float, float> alpha)
+        {
+            var t = new Texture2D(width, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    t.SetPixel(x, y, new Color(1f, 1f, 1f, alpha((x + 0.5f) / width * 2f - 1f, (y + 0.5f) / height * 2f - 1f)));
+                }
+            }
+            t.Apply();
+            return t;
+        }
+
+        private static ParticleSystem CreateSparks(Transform parent, Material material)
+        {
+            var go = new GameObject("KnockbackShotSparks");
+            go.transform.SetParent(parent, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.playOnAwake = false;
+            main.maxParticles = 300;
+            var emission = ps.emission;
+            emission.enabled = false;
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f)));
+            var color = ps.colorOverLifetime;
+            color.enabled = true;
+            var fade = new Gradient();
+            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                         new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            color.color = fade;
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.sortingOrder = 3;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
+            return ps;
+        }
+
         private void StyleSphere(GameObject go, bool isBomb)
         {
             go.transform.localScale = Vector3.one * DiameterOf(isBomb, config.ShotRadius);
+            // 장갑은 매 프레임 UpdateGlove가 다시 켠다 — 꺼낼 때는 공 모양에서 시작한다(폭탄·장갑 못 부름).
+            var gloveModel = go.transform.Find(GloveChild);
+            if (gloveModel != null) gloveModel.gameObject.SetActive(false);
+            SetBallParts(go, true);
             var shell = go.GetComponent<MeshRenderer>();
+            shell.enabled = true;
             shell.sharedMaterial = isBomb ? bombMaterial : material;
             if (coreMaterial == null) return;
             var core = go.transform.Find("Core");
@@ -468,44 +565,24 @@ namespace LOP
             if (shadow != null) shadow.gameObject.SetActive(on);
         }
 
-        private void StyleTrail(LineRenderer line, bool isBomb)
+        private KnockbackShotTrail RentTrail()
         {
-            line.startWidth = DiameterOf(isBomb, config.ShotRadius) * TrailWidthRatio;
-            line.colorGradient = isBomb ? bombTrail : normalTrail;
-        }
-
-        private LineRenderer RentTrail(bool isBomb)
-        {
-            LineRenderer line;
             if (trailPool.Count > 0)
             {
-                line = trailPool.Pop();
-                line.gameObject.SetActive(true);
+                var pooled = trailPool.Pop();
+                pooled.SetActive(true);
+                return pooled;
             }
-            else
-            {
-                var go = new GameObject("KnockbackShotTrail");
-                go.transform.SetParent(root, false);
-                line = go.AddComponent<LineRenderer>();
-                line.sharedMaterial = trailMaterial;
-                line.positionCount = 2;
-                line.useWorldSpace = true;
-                line.endWidth = 0f;
-                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                line.receiveShadows = false;
-            }
-            StyleTrail(line, isBomb);
-            return line;
+            return new KnockbackShotTrail(root, trailMaterial);
         }
 
         private void ReleaseTrail((string, long, int) key)
         {
-            if (trails.TryGetValue(key, out var line))
+            if (trails.TryGetValue(key, out var trail))
             {
-                line.gameObject.SetActive(false);
-                trailPool.Push(line);
+                trail.SetActive(false);
+                trailPool.Push(trail);
                 trails.Remove(key);
-                bombTrails.Remove(key);
             }
         }
 
@@ -578,6 +655,9 @@ namespace LOP
             if (root != null) Object.Destroy(root.gameObject);
             if (material != null) Object.Destroy(material);
             if (trailMaterial != null) Object.Destroy(trailMaterial);
+            if (trailTexture != null) Object.Destroy(trailTexture);
+            if (sparkMaterial != null) Object.Destroy(sparkMaterial);
+            if (sparkTexture != null) Object.Destroy(sparkTexture);
             if (fadeMaterial != null) Object.Destroy(fadeMaterial);
             if (bombMaterial != null) Object.Destroy(bombMaterial);
             shapes.Dispose();

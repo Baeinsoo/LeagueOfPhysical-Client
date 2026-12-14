@@ -84,8 +84,11 @@ namespace LOP.EditorTools
                         continue;
                     }
                     var model = Object.Instantiate(prefab, Away, job.rotation);
+                    Material plusMaterial = null;
+                    if (path == UI.KnockbackItemIcon.IconPathOf(KnockbackItemKind.Ammo)) plusMaterial = AddPlus(model);
                     Shoot(cam, rt, model, PitchDegrees, path);
                     Object.DestroyImmediate(model);
+                    if (plusMaterial != null) Object.DestroyImmediate(plusMaterial);
                 }
             }
             finally
@@ -107,6 +110,28 @@ namespace LOP.EditorTools
                     importer.SaveAndReimport();
                 }
             }
+        }
+
+        // 탄 +1 아이콘에만 초록 '+'를 오른쪽 위에 얹는다 — 바닥 모델엔 기호를 두지 않는다(다른 아이템과 맞춤).
+        private static Material AddPlus(GameObject model)
+        {
+            var bounds = BoundsOf(model);
+            var material = new Material(Shader.Find("LOP/Toon"));
+            material.SetColor("_BaseColor", new Color(0.3f, 0.85f, 0.32f));
+            var plus = new GameObject("Plus");
+            plus.transform.SetParent(model.transform, true);
+            plus.transform.position = new Vector3(bounds.max.x, bounds.max.y, bounds.min.z);
+            plus.transform.rotation = Quaternion.Euler(PitchDegrees, 0f, 0f);
+            float size = bounds.size.y * 0.42f;
+            foreach (var scale in new[] { new Vector3(size, size * 0.3f, size * 0.3f), new Vector3(size * 0.3f, size, size * 0.3f) })
+            {
+                var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Object.DestroyImmediate(bar.GetComponent<Collider>());
+                bar.transform.SetParent(plus.transform, false);
+                bar.transform.localScale = scale;
+                bar.GetComponent<Renderer>().sharedMaterial = material;
+            }
+            return material;
         }
 
         // 모델 둘레를 감싸게 카메라를 두고 찍어 스티커로 만든 뒤 PNG로 쓴다.

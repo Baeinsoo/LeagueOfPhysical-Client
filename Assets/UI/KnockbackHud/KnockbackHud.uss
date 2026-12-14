@@ -78,33 +78,41 @@
     flex-direction: row;
 }
 
+/* 칸은 진한 남색 카드에 흰 테두리, 아래로 두께 — 용암·오락실 바닥 색이 비치지 않게 불투명에 가깝게 둔다.
+   아이콘은 흰 스티커 테두리를 구워 넣었다(LOP/Knockback/Bake Item Icons). */
 .item-slot {
     width: 102px;
     height: 122px;
-    margin-left: 12px;
-    padding-top: 10px;
+    margin-left: 10px;
+    padding-top: 8px;
     align-items: center;
-    background-color: rgba(0, 0, 0, 0.5);
-    border-radius: 16px;
+    background-color: rgba(24, 23, 43, 0.86);
+    border-width: 3px;
+    border-bottom-width: 6px;
+    border-color: rgba(255, 255, 255, 0.32);
+    border-bottom-color: rgb(16, 16, 33);
+    border-radius: 23px;
+    transform-origin: center;
+}
+
+/* 단계가 없는 아이템은 아이콘을 칸 한가운데에, 조금 더 크게. */
+.item-slot--no-levels {
+    padding-top: 0;
+    justify-content: center;
 }
 
 .item-slot-icon {
-    width: 74px;
-    height: 74px;
+    width: 84px;
+    height: 84px;
 }
 
-
-.item-slot-pips {
-    flex-direction: row;
-    margin-top: 10px;
+.item-slot--no-levels .item-slot-icon {
+    width: 90px;
+    height: 90px;
 }
 
-.item-slot-pip {
-    width: 13px;
-    height: 13px;
-    margin: 0 3px;
-    border-radius: 6.5px;
-    background-color: rgba(255, 255, 255, 0.25);
+.item-slot-levels {
+    margin-top: 2px;
 }
 
 /* 화면 가장자리 빛(시안 #vig 빨강 · #heat 테마). 텍스처는 코드가 만들고, 불투명도는 부드럽게 바뀐다. */

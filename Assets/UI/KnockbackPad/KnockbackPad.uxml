@@ -15,7 +15,10 @@
         <ui:VisualElement name="fire-button" class="fire-button" picking-mode="Ignore">
             <!-- 가운데 원(브롤스타즈): 손잡이 아래에 깔려 끌면 드러난다. 이 안에서 떼면 취소. 크기는 코드가 취소 경계에서 잡는다. -->
             <ui:VisualElement name="fire-center-dot" class="stick-center-dot" picking-mode="Ignore" />
-            <ui:VisualElement name="fire-handle" class="fire-handle" picking-mode="Ignore" />
+            <ui:VisualElement name="fire-handle" class="fire-handle" picking-mode="Ignore">
+                <!-- 게임의 얼굴인 빨간 장갑(LOP/Knockback/Bake Item Icons가 굽는다). -->
+                <ui:VisualElement name="fire-icon" class="fire-icon" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:VisualElement>
         <!-- 탄 수 막대: 버튼의 자식이 아니다(날아가는 동안 버튼이 흐려져도 또렷하게). 매 프레임 버튼 위를 따라간다. -->
         <ui:VisualElement name="ammo-bar" class="ammo-bar" picking-mode="Ignore" />
@@ -24,6 +27,7 @@
         <!-- 필살기 버튼: 게이지만큼 아래부터 차오르고, 가득 차면 반짝인다. 안 찼으면 누름은 공격으로 넘어간다(PC는 E). -->
         <ui:VisualElement name="super-button" class="super-button">
             <ui:VisualElement name="super-fill" class="super-fill" picking-mode="Ignore" />
+            <LOP.UI.KnockbackSuperIcon name="super-icon" class="super-icon" picking-mode="Ignore" />
             <ui:Label name="super-label" class="super-label" text="필살기" picking-mode="Ignore" />
         </ui:VisualElement>
     </ui:VisualElement>

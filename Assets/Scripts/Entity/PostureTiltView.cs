@@ -17,15 +17,9 @@ namespace LOP
     [DefaultExecutionOrder(3050)]   // 보간기(0) 뒤, 월드공간 UI(3100) 앞
     public class PostureTiltView : MonoBehaviour, ICleanup
     {
-        // 젤다의 세 자세를 각도로 옮긴 것: 낙하는 배를 살짝 아래로, 다이브는 머리부터 수직,
-        // 패러세일은 매달린 것처럼 뒤로 눕는다. 셋이 서로 확실히 다른 각도여야 구분된다.
-        private const float SpreadPitch = 25f;
-        private const float DivePitch = 85f;
-        private const float GlidePitch = -15f;
-
         // 기울기가 붙는 속도(초당 도). 자세는 즉시 바뀌어도 몸은 따라가는 데 시간이 걸리는 게
-        // 자연스럽고, 입력이 튈 때 몸이 덜덜거리는 것도 막는다.
-        private const float PitchDegreesPerSecond = 360f;
+        // 자연스럽고, 입력이 튈 때 몸이 덜덜거리는 것도 막는다. 낙하(90°)↔다이브(165°)가 0.15초쯤.
+        private const float PitchDegreesPerSecond = 500f;
 
         [Inject] private GameFramework.World.EntityRegistry entityRegistry;
 
@@ -34,7 +28,8 @@ namespace LOP
 
         // 지금 적용 중인 기울기. 트랜스폼에서 되읽지 않는 이유: localEulerAngles는 0~360으로
         // 정규화돼서 음수 각(GlidePitch=-15)이 345로 튀어나와 몸이 한 바퀴 돈다.
-        private float currentPitch = SpreadPitch;
+        private float currentPitch;
+        private SkydivePoseTilt.Writer tiltWriter = new SkydivePoseTilt.Writer();
 
         public void SetEntityId(string entityId)
         {
@@ -44,6 +39,8 @@ namespace LOP
         public void Cleanup()
         {
             entityId = null;
+            currentPitch = 0f;
+            tiltWriter = new SkydivePoseTilt.Writer();
         }
 
         private void LateUpdate()
@@ -71,19 +68,14 @@ namespace LOP
                 return;   // 자세 개념이 없는 게임 모드
             }
 
-            // 자세 기울기는 *활공 중인* 몸의 연출이다. 걷거나(서 있음) 그냥 떨어지는 중이면
-            // 똑바로 선다 — 접지만 보면, 뛰어오른 몸이나 선반에서 막 벗어난 몸이 낙하 자세(25°)로
-            // 기운 채 그려진다. 젤다의 "선 채로 내려간다"가 이 자리다.
-            bool posing = worldEntity.Get<MotionState>()?.Value == SkydiveMotionState.Skydiving;
-            float targetPitch = posing
-                ? (posture.Gliding ? GlidePitch : Mathf.Lerp(SpreadPitch, DivePitch, posture.Axis))
-                : 0f;
+            // 기울기는 *자세 중인* 몸의 연출이다 — 걷거나 그냥 떨어지는 중이면 똑바로 선다(SkydivePoseTilt).
+            float targetPitch = SkydivePoseTilt.TargetPitch(
+                worldEntity.Get<MotionState>()?.Value ?? SkydiveMotionState.Walking, posture.Gliding, posture.Axis);
             currentPitch = Mathf.MoveTowards(currentPitch, targetPitch, PitchDegreesPerSecond * Time.deltaTime);
 
-            // 보간기가 이미 써 놓은 이 프레임의 방향(yaw)만 뽑아내고 그 위에 기울기를 얹는다.
-            // yaw만 뽑으므로 이 줄이 여러 번 실행돼도 기울기가 누적되지 않는다.
-            float yaw = visual.transform.eulerAngles.y;
-            visual.transform.rotation = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(currentPitch, 0f, 0f);
+            // 보간기가 이미 써 놓은 이 프레임의 방향·위치 위에 얹는다. 뿌리가 발끝이라 위치도 함께 옮겨
+            // 몸 가운데를 축으로 돈 것처럼 만든다.
+            tiltWriter.Apply(visual.transform, currentPitch);
         }
     }
 }

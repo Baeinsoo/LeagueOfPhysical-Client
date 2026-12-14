@@ -2,7 +2,6 @@
     <ui:VisualElement name="hud-root" class="hud-root" picking-mode="Ignore">
         <ui:VisualElement name="vig" class="edge-glow" picking-mode="Ignore" />
         <ui:VisualElement name="heat" class="edge-glow edge-heat" picking-mode="Ignore" />
-        <ui:VisualElement name="offscreen-layer" class="offscreen-layer" picking-mode="Ignore" />
         <!-- 모서리·가장자리에 붙는 글과 칸. 윈도우 매니저가 안전 영역만큼 들인다(아이폰 둥근 모서리). -->
         <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
             <ui:VisualElement name="top-panel" class="top-panel" picking-mode="Ignore">
@@ -20,5 +19,7 @@
             </ui:VisualElement>
             <ui:VisualElement name="item-slots" class="item-slots" picking-mode="Ignore" />
         </ui:VisualElement>
+        <!-- 화면 밖 상대 화살표는 모서리 글·아이템 칸보다 위에 — 다가오는 상대가 칸 밑에 묻히지 않게. -->
+        <ui:VisualElement name="offscreen-layer" class="offscreen-layer" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

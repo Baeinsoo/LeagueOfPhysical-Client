@@ -88,5 +88,18 @@ namespace LOP.Tests
             Assert.IsNull(safe.Q("vig"), "가장자리 빛은 화면 끝까지");
             Assert.IsNull(safe.Q("offscreen-layer"), "화면 밖 표시는 화면 좌표로 놓는다");
         }
+
+        [Test]
+        public void 넉백_HUD의_화면_밖_상대_화살표는_아이템_칸_위에_그린다()
+        {
+            var uxml = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/KnockbackHud/KnockbackHud.uxml");
+            var hud = uxml.Instantiate().Q("hud-root");
+            int arrows = hud.IndexOf(hud.Q("offscreen-layer"));
+            int safe = hud.IndexOf(hud.Q(className: SafeArea.ClassName));
+            Assert.GreaterOrEqual(arrows, 0);
+            Assert.GreaterOrEqual(safe, 0);
+            // 오른쪽 위 아이템 칸이 커져 위쪽·오른쪽 가장자리 화살표를 덮는다 — 다가오는 상대가 칸 밑에 묻히면 안 된다.
+            Assert.Greater(arrows, safe, "나중 형제가 위에 그려진다");
+        }
     }
 }

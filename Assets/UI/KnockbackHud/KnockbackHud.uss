@@ -69,7 +69,8 @@
     -unity-text-outline-color: rgba(0, 0, 0, 0.8);
 }
 
-/* 내가 가진 아이템 — 오른쪽 위 아이콘 칸(내 화면에만). 아이템 없는 맵에선 코드가 통째로 숨긴다. */
+/* 내가 가진 아이템 — 오른쪽 위 아이콘 칸(내 화면에만). 아이템 없는 맵에선 코드가 통째로 숨긴다.
+   폰에선 UI가 1920×1080 기준으로 줄어들어, 처음 크기(칸 64px)로는 칸 폭이 4 mm 남짓이었다 — 1.6배로 키웠다. */
 .item-slots {
     position: absolute;
     right: 20px;
@@ -78,31 +79,31 @@
 }
 
 .item-slot {
-    width: 64px;
-    height: 76px;
-    margin-left: 8px;
-    padding-top: 6px;
+    width: 102px;
+    height: 122px;
+    margin-left: 12px;
+    padding-top: 10px;
     align-items: center;
     background-color: rgba(0, 0, 0, 0.5);
-    border-radius: 10px;
+    border-radius: 16px;
 }
 
 .item-slot-icon {
-    width: 46px;
-    height: 46px;
+    width: 74px;
+    height: 74px;
 }
 
 
 .item-slot-pips {
     flex-direction: row;
-    margin-top: 6px;
+    margin-top: 10px;
 }
 
 .item-slot-pip {
-    width: 8px;
-    height: 8px;
-    margin: 0 2px;
-    border-radius: 4px;
+    width: 13px;
+    height: 13px;
+    margin: 0 3px;
+    border-radius: 6.5px;
     background-color: rgba(255, 255, 255, 0.25);
 }
 

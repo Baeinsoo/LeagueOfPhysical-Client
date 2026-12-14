@@ -150,6 +150,20 @@ namespace LOP.Tests
             Assert.AreEqual(-12f, Mathf.DeltaAngle(0f, Glider("me").localEulerAngles.z), 0.5f);
         }
 
+        //  몸은 Model 자식만 기울이므로(PostureTiltView) 뿌리 자식인 글라이더는 같은 각·같은 축으로 따로 따라가야 손에 붙는다.
+        [Test]
+        public void 몸이_기운_만큼_같이_기운다()
+        {
+            Diver("me", gliding: true);
+            actors.TryGet("me", out var actor);
+            actor.gameObject.AddComponent<PostureTiltView>().CurrentPitch = -15f;
+
+            view.Tick(0f);
+
+            Assert.Less((Glider("me").localPosition - SkydivePoseTilt.TiltPoint(-15f, SkydiveGliderLook.GliderGrip)).magnitude, 1e-4f);
+            Assert.AreEqual(-15f, Mathf.DeltaAngle(0f, Glider("me").localEulerAngles.x), 0.1f);
+        }
+
         [Test]
         public void 손잡이와_줄이_있다()
         {

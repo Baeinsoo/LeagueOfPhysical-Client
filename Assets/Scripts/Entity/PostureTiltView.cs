@@ -8,11 +8,10 @@ namespace LOP
     /// 자세(낙하/다이브/패러세일)를 몸의 기울기로 보여 준다. 속도만 바뀌면 화면에서는 아무 일도
     /// 일어나지 않는 것처럼 보이므로, 실루엣이 달라져야 무슨 자세인지 읽힌다.
     ///
-    /// <b>왜 별도 컴포넌트인가:</b> 몸의 회전은 매 프레임 보간기(Predicted/Extrapolated/Snapshot
-    /// EntityInterpolator)가 <c>LateUpdate</c>에서 월드 회전째로 덮어쓴다. 그래서 기울기를
-    /// 공용 뷰의 <c>Update</c>에 두면 계산은 되는데 화면에는 절대 안 나온다. 실행 순서를 보간기
-    /// 뒤로 밀어야 하는데, 공용 뷰의 순서를 바꾸면 다른 게임 모드의 애니메이션까지 같이 밀린다 —
-    /// 그래서 순서가 필요한 이 연출만 떼어 냈다(스턴 연출 <see cref="StunAppearance"/>와 같은 자리).
+    /// <b>뿌리가 아니라 치비 Model 자식을 기울인다:</b> 뿌리는 매 프레임 보간기가 월드 자세째로 덮어쓰고,
+    /// 이름표·폭풍 효과·순위 HUD가 뿌리 위치를 읽는다. 뿌리를 옮기면 그것들이 자세마다 0.7~1.4m씩 튄다.
+    /// Model은 아무도 안 덮으므로 쉬는 자세 위에 매 프레임 기울기를 새로 얹으면 된다(카드 러시·플래피와 같은 방식).
+    /// Model 자식이 없는 몸(치비가 아닌 옛 몸)은 기울이지 않는다.
     /// </summary>
     [DefaultExecutionOrder(3050)]   // 보간기(0) 뒤, 월드공간 UI(3100) 앞
     public class PostureTiltView : MonoBehaviour, ICleanup
@@ -26,10 +25,12 @@ namespace LOP
         private string entityId;
         private LOPEntityView view;
 
-        // 지금 적용 중인 기울기. 트랜스폼에서 되읽지 않는 이유: localEulerAngles는 0~360으로
-        // 정규화돼서 음수 각(GlidePitch=-15)이 345로 튀어나와 몸이 한 바퀴 돈다.
-        private float currentPitch;
-        private SkydivePoseTilt.Writer tiltWriter = new SkydivePoseTilt.Writer();
+        private Transform model;
+        private Vector3 restPosition;
+        private Quaternion restRotation;
+
+        /// <summary>지금 몸에 얹은 기울기(도). 뿌리의 자식으로 몸에 붙는 것(패러세일 글라이더)이 같은 각을 따라간다.</summary>
+        public float CurrentPitch { get; internal set; }
 
         public void SetEntityId(string entityId)
         {
@@ -38,9 +39,9 @@ namespace LOP
 
         public void Cleanup()
         {
+            RestoreModel();
             entityId = null;
-            currentPitch = 0f;
-            tiltWriter = new SkydivePoseTilt.Writer();
+            CurrentPitch = 0f;
         }
 
         private void LateUpdate()
@@ -55,27 +56,47 @@ namespace LOP
                 view = GetComponent<LOPEntityView>();
             }
 
-            GameObject visual = view != null ? view.visualGameObject : null;
-            if (visual == null)
-            {
-                return;
-            }
-
             var worldEntity = entityRegistry.Get(entityId);
             var posture = worldEntity?.Get<Posture>();
             if (posture == null)
             {
-                return;   // 자세 개념이 없는 게임 모드
+                return;   // 자세 개념이 없는 게임 모드 — Model은 다른 모드 연출(플래피·넉백 등) 몫이니 손대지 않는다
+            }
+
+            GameObject visual = view != null ? view.visualGameObject : null;
+            Transform current = visual != null ? visual.transform.Find(ChibiRig.ModelChildName) : null;
+            if (current != model)
+            {
+                RestoreModel();
+                model = current;
+                if (model != null)
+                {
+                    restPosition = model.localPosition;
+                    restRotation = model.localRotation;
+                }
+            }
+            if (model == null)
+            {
+                return;
             }
 
             // 기울기는 *자세 중인* 몸의 연출이다 — 걷거나 그냥 떨어지는 중이면 똑바로 선다(SkydivePoseTilt).
             float targetPitch = SkydivePoseTilt.TargetPitch(
                 worldEntity.Get<MotionState>()?.Value ?? SkydiveMotionState.Walking, posture.Gliding, posture.Axis);
-            currentPitch = Mathf.MoveTowards(currentPitch, targetPitch, PitchDegreesPerSecond * Time.deltaTime);
+            CurrentPitch = Mathf.MoveTowards(CurrentPitch, targetPitch, PitchDegreesPerSecond * Time.deltaTime);
 
-            // 보간기가 이미 써 놓은 이 프레임의 방향·위치 위에 얹는다. 뿌리가 발끝이라 위치도 함께 옮겨
-            // 몸 가운데를 축으로 돈 것처럼 만든다.
-            tiltWriter.Apply(visual.transform, currentPitch);
+            SkydivePoseTilt.ModelPose(CurrentPitch, restPosition, restRotation, out var position, out var rotation);
+            model.SetLocalPositionAndRotation(position, rotation);
+        }
+
+        //  풀에 돌아가거나 몸이 바뀌면 Model을 쉬는 자세로 되돌린다 — 다른 모드에서 기운 채 재사용되지 않게.
+        private void RestoreModel()
+        {
+            if (model != null)
+            {
+                model.SetLocalPositionAndRotation(restPosition, restRotation);
+            }
+            model = null;
         }
     }
 }

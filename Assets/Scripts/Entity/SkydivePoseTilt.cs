@@ -34,35 +34,21 @@ namespace LOP
         }
 
         /// <summary>
-        /// 뿌리(발끝)를 축으로 돌린 몸을 몸 가운데 축으로 돈 것처럼 되돌리는 위치 보정.
-        /// 발을 축으로 눕히면 그림이 판정 캡슐에서 0.7m 넘게 빠져 보인다.
+        /// 치비 Model 자식의 기운 자세(뿌리 기준). 쉬는 자세 위에 몸 가운데(<see cref="PivotHeight"/>)를 축으로 pitch를 얹는다.
+        /// 뿌리가 발끝이라 그냥 돌리면 그림이 판정 캡슐에서 0.7m 넘게 빠진다.
         /// </summary>
-        public static Vector3 PivotOffset(Quaternion upright, Quaternion tilted)
-            => (upright * Vector3.up - tilted * Vector3.up) * PivotHeight;
-
-        /// <summary>
-        /// 보간기가 이 프레임에 써 놓은 뿌리 자세(위치·방향) 위에 기울기를 얹는다. 뿌리가 지난번에 내가 쓴
-        /// 그대로면 보간기가 이번엔 안 쓴 것이다 — 그 위에 또 얹으면 위치가 쌓이고 방향을 거꾸로 읽으니 건너뛴다.
-        /// </summary>
-        public sealed class Writer
+        public static void ModelPose(float pitch, Vector3 restPosition, Quaternion restRotation,
+            out Vector3 position, out Quaternion rotation)
         {
-            private bool wrote;
-            private Vector3 writtenPosition;
-            private Quaternion writtenRotation;
+            rotation = Quaternion.Euler(pitch, 0f, 0f) * restRotation;
+            position = TiltPoint(pitch, restPosition);
+        }
 
-            public void Apply(Transform visual, float pitch)
-            {
-                if (wrote && visual.position == writtenPosition && visual.rotation == writtenRotation)
-                {
-                    return;
-                }
-                Quaternion upright = Quaternion.Euler(0f, visual.eulerAngles.y, 0f);
-                Quaternion tilted = upright * Quaternion.Euler(pitch, 0f, 0f);
-                visual.SetPositionAndRotation(visual.position + PivotOffset(upright, tilted), tilted);
-                wrote = true;
-                writtenPosition = visual.position;
-                writtenRotation = visual.rotation;
-            }
+        /// <summary>뿌리 기준 점을 몸과 같은 축(몸 가운데)·같은 각으로 돌린 자리. 몸에 붙는 소품이 손·몸을 따라가게.</summary>
+        public static Vector3 TiltPoint(float pitch, Vector3 rootLocalPoint)
+        {
+            Vector3 pivot = Vector3.up * PivotHeight;
+            return pivot + Quaternion.Euler(pitch, 0f, 0f) * (rootLocalPoint - pivot);
         }
     }
 }

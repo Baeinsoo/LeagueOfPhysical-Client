@@ -153,14 +153,11 @@ namespace LOP.UI
             base.Dispose(disposing);
         }
 
-        //  직전에 그린 칸 — 무엇이 새로 생겼고 무엇이 올랐는지 가려 그 칸만 튀게 한다. null이면 아직 한 번도 안 그렸다.
-        private System.Collections.Generic.List<KnockbackItemSlot> drawnSlots;
-
         /// <summary>가진 아이템을 오른쪽 위에 아이콘 칸으로 — 단계가 있는 것은 아래에 비스듬한 막대.</summary>
         private void DrawSlots(VisualElement container, System.Collections.Generic.IReadOnlyList<KnockbackItemSlot> slots)
         {
-            var changes = KnockbackHudMotion.Changes(drawnSlots, slots);
-            drawnSlots = new System.Collections.Generic.List<KnockbackItemSlot>(slots);
+            // 무엇이 새로 생기고 올랐는지는 뷰모델이 가린다(내 몸이 생기기 전 칸은 기준으로 삼지 않는다).
+            var changes = viewModel.ItemSlotChanges;
             container.Clear();
             for (int i = 0; i < slots.Count; i++)
             {
@@ -183,8 +180,9 @@ namespace LOP.UI
                     box.AddToClassList("item-slot--no-levels");
                 }
                 container.Add(box);
-                if (changes[i] == KnockbackHudMotion.SlotChange.New) AnimatePickup(box);
-                else if (changes[i] == KnockbackHudMotion.SlotChange.LevelUp) AnimateLevelUp(icon, bar, slot.Level - 1);
+                var change = changes.Count == slots.Count ? changes[i] : KnockbackHudMotion.SlotChange.None;
+                if (change == KnockbackHudMotion.SlotChange.New) AnimatePickup(box);
+                else if (change == KnockbackHudMotion.SlotChange.LevelUp) AnimateLevelUp(icon, bar, slot.Level - 1);
             }
         }
 

@@ -117,5 +117,40 @@ namespace LOP.Tests
             Assert.AreEqual(KnockbackHudMotion.SlotChange.None, KnockbackHudMotion.Changes(null, after)[0],
                 "다시 들어오거나 되감아 처음 그릴 때는 '주웠다'가 아니다");
         }
+
+        [Test]
+        public void 내_몸이_생기기_전의_빈_칸은_기준이_아니다_다시_들어오면_가진_칸이_튀지_않는다()
+        {
+            var tracker = new KnockbackHudMotion.SlotTracker();
+            var empty = new List<KnockbackItemSlot>();
+            var owned = new List<KnockbackItemSlot> { S(KnockbackItemKind.Speed, 2), S(KnockbackItemKind.Range, 1) };
+            tracker.Observe(false, empty);                       // HUD가 먼저 떴고 내 몸은 아직
+            tracker.Observe(true, owned);                        // 스냅샷으로 몸이 생기며 이미 가진 아이템이 같이 온다
+            var changes = tracker.Changes(owned);
+            Assert.AreEqual(KnockbackHudMotion.SlotChange.None, changes[0]);
+            Assert.AreEqual(KnockbackHudMotion.SlotChange.None, changes[1]);
+        }
+
+        [Test]
+        public void 몸이_생긴_뒤_처음_주운_것은_튄다()
+        {
+            var tracker = new KnockbackHudMotion.SlotTracker();
+            var empty = new List<KnockbackItemSlot>();
+            tracker.Observe(true, empty);
+            var after = new List<KnockbackItemSlot> { S(KnockbackItemKind.Speed, 1) };
+            Assert.AreEqual(KnockbackHudMotion.SlotChange.New, tracker.Changes(after)[0]);
+            Assert.AreEqual(KnockbackHudMotion.SlotChange.None, tracker.Changes(after)[0], "같은 칸을 다시 받으면 또 튀지 않는다");
+        }
+
+        [Test]
+        public void 필살기_팝은_게이지가_막_찬_순간만_기절이_풀릴_땐_아니다()
+        {
+            var edge = new KnockbackHudMotion.RisingEdge();
+            Assert.IsFalse(edge.Next(true), "처음 본 값이 이미 가득이면(다시 들어옴) 튀지 않는다");
+            var fresh = new KnockbackHudMotion.RisingEdge();
+            Assert.IsFalse(fresh.Next(false));
+            Assert.IsTrue(fresh.Next(true), "비었다가 찼다");
+            Assert.IsFalse(fresh.Next(true), "가득 찬 채로는 다시 안 튄다");
+        }
     }
 }

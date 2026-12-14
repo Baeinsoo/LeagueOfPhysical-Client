@@ -32,7 +32,7 @@ namespace LOP.UI
         private VisualElement _superFill;
         private VisualElement _superRing;
         private KnockbackSuperIcon _superIcon;
-        private bool _wasSuperReady;
+        private readonly KnockbackHudMotion.RisingEdge _superFull = new KnockbackHudMotion.RisingEdge();
         private float _superReadyAt = -1f;
         private VisualElement _ammoBar;
         private const float AmmoBarGap = 10f;
@@ -172,9 +172,8 @@ namespace LOP.UI
             _superFill.style.height = Length.Percent(_viewModel.SuperFill01 * 100f);
             bool ready = _viewModel.SuperReady;
             if (_superIcon != null) _superIcon.Ready = ready;
-            // 막 찬 순간 한 번 톡 튄다.
-            if (ready && !_wasSuperReady) _superReadyAt = Time.unscaledTime;
-            _wasSuperReady = ready;
+            // 게이지가 막 찬 순간 한 번 톡 튄다(기절이 풀려 다시 쓸 수 있게 된 것은 '찼다'가 아니다).
+            if (_superFull.Next(_viewModel.SuperFill01 >= 1f)) _superReadyAt = Time.unscaledTime;
             float pop = _superReadyAt < 0f ? 1f
                 : KnockbackHudMotion.Pop((Time.unscaledTime - _superReadyAt) / KnockbackHudMotion.PopSeconds, 1.14f);
             _superButton.style.scale = new Scale(new Vector3(pop, pop, 1f));

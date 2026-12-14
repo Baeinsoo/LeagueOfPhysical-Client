@@ -76,6 +76,11 @@ namespace LOP.UI
         private readonly ReactiveProperty<IReadOnlyList<KnockbackItemSlot>> itemSlots
             = new ReactiveProperty<IReadOnlyList<KnockbackItemSlot>>(Array.Empty<KnockbackItemSlot>());
         private readonly List<KnockbackItemSlot> slotScratch = new List<KnockbackItemSlot>();
+        private readonly KnockbackHudMotion.SlotTracker slotTracker = new KnockbackHudMotion.SlotTracker();
+
+        /// <summary>마지막으로 나간 <see cref="ItemSlots"/>의 칸마다 무엇이 바뀌었나(튀는 움직임용). 같은 순서·길이.</summary>
+        public IReadOnlyList<KnockbackHudMotion.SlotChange> ItemSlotChanges { get; private set; }
+            = Array.Empty<KnockbackHudMotion.SlotChange>();
 
         /// <summary>아이템 맵에서만 스탯 점·스킬 이름을 보인다.</summary>
         public bool StatsVisible => config.ItemsEnabled;
@@ -332,7 +337,12 @@ namespace LOP.UI
             string myId = gameDataStore?.userEntityId;
             var myEntity = string.IsNullOrEmpty(myId) ? null : entityRegistry?.Get(myId);
             FillSlots(myEntity?.Get<KnockbackLoadout>(), myEntity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None, slotScratch);
-            if (!SameSlots(itemSlots.Value, slotScratch)) itemSlots.Value = slotScratch.ToArray();
+            if (!SameSlots(itemSlots.Value, slotScratch))
+            {
+                ItemSlotChanges = slotTracker.Changes(slotScratch);
+                itemSlots.Value = slotScratch.ToArray();
+            }
+            slotTracker.Observe(myEntity?.Get<KnockbackLoadout>() != null, slotScratch);
 
             var body = myEntity?.Get<KnockbackBody>();
             if (body == null)

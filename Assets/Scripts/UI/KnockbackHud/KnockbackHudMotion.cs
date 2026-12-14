@@ -65,5 +65,43 @@ namespace LOP.UI
             }
             return result;
         }
+
+        /// <summary>
+        /// 무엇이 새로 생겼고 무엇이 올랐는지 기억한다. 기준은 내 몸이 월드에 있을 때만 잡는다 —
+        /// HUD가 먼저 뜨고 몸이 스냅샷으로 늦게 오면(다시 들어옴·관전 후 복귀) 그 전의 빈 칸을 기준으로 삼아
+        /// 이미 가진 칸이 전부 "주웠다"로 튀기 때문이다.
+        /// </summary>
+        public sealed class SlotTracker
+        {
+            private List<KnockbackItemSlot> baseline;
+
+            /// <summary>매 틱 부른다. 내 몸이 없으면 기준을 버리고, 몸이 막 생겼으면 지금 칸을 기준으로 삼는다.</summary>
+            public void Observe(bool mine, IReadOnlyList<KnockbackItemSlot> current)
+            {
+                if (!mine) baseline = null;
+                else if (baseline == null) baseline = new List<KnockbackItemSlot>(current);
+            }
+
+            /// <summary>칸이 바뀌어 다시 그릴 때 부른다. 기준이 없으면 아무것도 튀지 않는다.</summary>
+            public SlotChange[] Changes(IReadOnlyList<KnockbackItemSlot> after)
+            {
+                var result = baseline == null ? new SlotChange[after.Count] : KnockbackHudMotion.Changes(baseline, after);
+                if (baseline != null) baseline = new List<KnockbackItemSlot>(after);
+                return result;
+            }
+        }
+
+        /// <summary>거짓→참으로 바뀐 순간만 참. 처음 본 값은 기준일 뿐 바뀜이 아니다.</summary>
+        public sealed class RisingEdge
+        {
+            private bool? last;
+
+            public bool Next(bool value)
+            {
+                bool rose = last.HasValue && !last.Value && value;
+                last = value;
+                return rose;
+            }
+        }
     }
 }

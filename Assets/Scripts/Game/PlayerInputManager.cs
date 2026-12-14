@@ -14,7 +14,7 @@ namespace LOP
         private bool pendingJump;        // 이산 액션 — 소비 후 리셋
         private bool pendingDash;        // 이산 액션 — 소비 후 리셋
         private int pendingAbilityId;
-        private float heldPosture;   // 연속 — 슬라이더가 매 프레임 갱신(떼면 0=대자), 틱마다 샘플
+        private float heldPosture;   // 연속 — 슬라이더가 매 프레임 갱신(떼면 0=낙하), 틱마다 샘플
         private bool heldGlide;      // 연속 — 슬라이더가 문턱을 넘고 있는 동안 참
         private bool heldPosing;     // 연속 — 자세 슬라이더를 잡고 있는 동안 참
         private float heldAimYaw;     // 연속 — 카메라가 매 프레임 갱신, 틱마다 샘플
@@ -207,7 +207,7 @@ namespace LOP
             pendingDash = dash;
         }
 
-        /// <summary>자세 축(0=대자, 1=다이브). 슬라이더가 매 프레임 갱신한다.</summary>
+        /// <summary>자세 축(0=낙하, 1=다이브). 슬라이더가 매 프레임 갱신한다.</summary>
         public void SetPosture(float axis)
         {
             heldPosture = axis < 0f ? 0f : (axis > 1f ? 1f : axis);

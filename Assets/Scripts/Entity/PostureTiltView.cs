@@ -5,7 +5,7 @@ using VContainer;
 namespace LOP
 {
     /// <summary>
-    /// 자세(대자/다이브/패러세일)를 몸의 기울기로 보여 준다. 속도만 바뀌면 화면에서는 아무 일도
+    /// 자세(낙하/다이브/패러세일)를 몸의 기울기로 보여 준다. 속도만 바뀌면 화면에서는 아무 일도
     /// 일어나지 않는 것처럼 보이므로, 실루엣이 달라져야 무슨 자세인지 읽힌다.
     ///
     /// <b>왜 별도 컴포넌트인가:</b> 몸의 회전은 매 프레임 보간기(Predicted/Extrapolated/Snapshot
@@ -17,7 +17,7 @@ namespace LOP
     [DefaultExecutionOrder(3050)]   // 보간기(0) 뒤, 월드공간 UI(3100) 앞
     public class PostureTiltView : MonoBehaviour, ICleanup
     {
-        // 젤다의 세 자세를 각도로 옮긴 것: 대자는 배를 살짝 아래로, 다이브는 머리부터 수직,
+        // 젤다의 세 자세를 각도로 옮긴 것: 낙하는 배를 살짝 아래로, 다이브는 머리부터 수직,
         // 패러세일은 매달린 것처럼 뒤로 눕는다. 셋이 서로 확실히 다른 각도여야 구분된다.
         private const float SpreadPitch = 25f;
         private const float DivePitch = 85f;
@@ -72,7 +72,7 @@ namespace LOP
             }
 
             // 자세 기울기는 *활공 중인* 몸의 연출이다. 걷거나(서 있음) 그냥 떨어지는 중이면
-            // 똑바로 선다 — 접지만 보면, 뛰어오른 몸이나 선반에서 막 벗어난 몸이 대자(25°)로
+            // 똑바로 선다 — 접지만 보면, 뛰어오른 몸이나 선반에서 막 벗어난 몸이 낙하 자세(25°)로
             // 기운 채 그려진다. 젤다의 "선 채로 내려간다"가 이 자리다.
             bool posing = worldEntity.Get<MotionState>()?.Value == SkydiveMotionState.Skydiving;
             float targetPitch = posing

@@ -47,7 +47,10 @@ namespace LOP
                 && predictedLift == snap.stormLiftEndTick
                 //  탈진은 켜짐/꺼짐이라 바뀌는 순간에만 다르다(스태미나 값처럼 매 틱 흔들리지 않는다).
                 //  재접속처럼 로컬이 모르는 탈진을 이 비교 하나로 받아 온다 — 위치가 맞으면 보정이 안 걸리기 때문.
-                && predicted.Exhausted == snap.staminaExhausted;
+                && predicted.Exhausted == snap.staminaExhausted
+                //  이동 상태(걷기·낙하·자세). 남의 몸의 낙하→자세 전이는 슬라이더를 잡은 틱에만 일어나서,
+                //  그 틱 입력이 되감기 범위 밖에 늦게 오면 예측이 영영 낙하로 남는다 — 서버 값과 다르면 되감는다.
+                && predicted.Motion == (SkydiveMotionState)snap.motionState;
         }
 
         public void ApplyAuthoritative(GameFramework.World.Entity entity, EntitySnap snap, float deltaTime)
@@ -57,6 +60,12 @@ namespace LOP
             {
                 posture.Axis = snap.postureAxis;
                 posture.Gliding = snap.gliding;
+            }
+
+            var motion = entity.Get<MotionState>();
+            if (motion != null)
+            {
+                motion.Value = (SkydiveMotionState)snap.motionState;
             }
 
             var stamina = entity.Get<Stamina>();

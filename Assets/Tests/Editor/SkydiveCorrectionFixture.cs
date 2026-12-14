@@ -57,9 +57,11 @@ namespace LOP.Tests
         }
 
         public static EntitySnap Snap(string entityId, long tick, float postureAxis = 0f,
-            bool gliding = false, float stamina = 0f, bool staminaExhausted = false)
+            bool gliding = false, float stamina = 0f, bool staminaExhausted = false,
+            SkydiveMotionState motion = SkydiveMotionState.Falling)   // 픽스처 다이버는 공중에서 시작 — 첫 틱 뒤 낙하
             => new EntitySnap
             {
+                motionState = (int)motion,
                 entityId = entityId,
                 tick = tick,
                 postureAxis = postureAxis,

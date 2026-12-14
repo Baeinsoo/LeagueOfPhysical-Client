@@ -13,13 +13,21 @@
 /* 자세 영역은 화면 아래 절반만 — 위 절반은 카메라 돌리기에 남긴다. */
 .posture-area  { position: absolute; right: 0; bottom: 0; width: 40%; height: 50%; }
 
+/* 크기·움직임은 넉백 표준 그대로. 색만 이 모드에 맞춰 오른쪽 자세 레일처럼 어두운 바탕 + 흰 테두리 —
+   흰 반투명은 밝은 모래·구름 위에서 거의 안 보였다(12-14 판에서 비교). */
 .joystick-bg {
     position: absolute; width: 294px; height: 294px;
-    border-radius: 147px; background-color: rgba(255, 255, 255, 0.12);
+    border-radius: 147px; background-color: rgba(35, 46, 56, 0.35);
+    border-width: 3px; border-color: rgba(255, 255, 255, 0.55);
 }
 .joystick-handle {
     position: absolute; width: 140px; height: 140px;
-    border-radius: 70px; background-color: rgba(255, 255, 255, 0.45);
+    border-radius: 70px; background-color: rgba(255, 255, 255, 0.85);
+}
+/* 가운데 원(넉백과 같다): 손잡이를 밀면 드러난다. 크기는 코드가 잡는다. */
+.stick-center-dot {
+    position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+    background-color: rgba(20, 28, 35, 0.5);
 }
 
 /* 늘 보인다. 위 줄은 세 자세 아이콘, 아래는 레일. 쉴 때는 레일 가운데가 넉백의 발사 버튼 자리

@@ -481,14 +481,14 @@ namespace LOP.UI
         /// 손을 뗀 이동 스틱이 쉬는 자리(패널 좌표). 브롤스타즈처럼 늘 보여서 엄지가 돌아갈 자리를 알려 준다.
         /// 값은 브롤스타즈를 아이폰 17 Pro에서 잰 것(12-13): 왼쪽에서 너비 14%, 위에서 높이 77%.
         /// </summary>
-        public static Vector2 MoveStickRest(Vector2 panelSize) => new Vector2(panelSize.x * 0.14f, panelSize.y * 0.77f);
+        public static Vector2 MoveStickRest(Vector2 panelSize) => MoveStickLook.RestCenter(panelSize);
 
         /// <summary>
         /// 가운데 원은 손잡이가 비켜나 가장자리가 드러날 때만 보인다(브롤스타즈). 손잡이가 반투명이라
         /// 숨기지 않으면 가만히 있을 때도 손잡이 너머로 어둡게 비친다.
         /// </summary>
         public static bool CenterDotVisible(float handleOffsetPx, float handleRadiusPx, float dotRadiusPx)
-            => handleOffsetPx + dotRadiusPx > handleRadiusPx;
+            => MoveStickLook.CenterDotVisible(handleOffsetPx, handleRadiusPx, dotRadiusPx);
 
         /// <summary>
         /// 발사 → 취소로 막 바뀐 순간에만 true. 취소 구간에 들어갔다고 손끝으로 알려 주려는 것이다.

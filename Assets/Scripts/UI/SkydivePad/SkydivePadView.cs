@@ -13,6 +13,8 @@ namespace LOP.UI
     {
         // 스틱을 끝까지 민 것으로 치는 거리(px). 화면 크기와 무관한 고정값이라 손 크기 기준이다.
         internal const float StickRadius = 147f;
+        //  손잡이 반지름(USS 140px의 반). 배치 전이라 실제 폭을 못 읽을 때 쓴다.
+        private const float StickHandleRadius = 70f;
         internal const float SliderRadius = 200f;
         //  조작판 크기(USS와 같아야 한다). 레일 가운데가 누른 자리에 온다.
         //  크기는 여기 한 곳에서 정하고 뷰가 인라인으로 넣는다(USS엔 색·모양만).
@@ -31,6 +33,8 @@ namespace LOP.UI
 
         private VisualElement _joystickBg;
         private VisualElement _joystickHandle;
+        private VisualElement _joystickDot;
+        private VisualElement _stickArea;
         private VisualElement _postureTrack;
         private VisualElement _postureRail;
         private VisualElement _postureHandle;
@@ -87,6 +91,8 @@ namespace LOP.UI
             Root.Q<VisualElement>("speed-lines").Add(_speedLines);
             _joystickBg = Root.Q<VisualElement>("joystick-bg");
             _joystickHandle = Root.Q<VisualElement>("joystick-handle");
+            _joystickDot = Root.Q<VisualElement>("joystick-center-dot");
+            SizeCenterDot(_joystickDot, MoveStickLook.CenterDotRadius(StickRadius));
             _postureTrack = Root.Q<VisualElement>("posture-track");
             _postureRail = Root.Q<VisualElement>("posture-rail");
             _postureHandle = Root.Q<VisualElement>("posture-handle");
@@ -110,17 +116,19 @@ namespace LOP.UI
             _ring.AddToClassList("stamina-ring");
             Root.Add(_ring);
 
-            // 스틱은 누르기 전에는 감춰 둔다. 자세 슬라이더는 늘 보인다.
-            Hide(_joystickBg);
+            // 스틱은 넉백 표준대로 늘 보인다 — 손을 안 대면 왼쪽 아래 정해진 자리에서 흐리게 쉰다.
+            _joystickBg.style.opacity = MoveStickLook.RestingOpacity;
+            RevealCenterDot(0f);
 
             Root.Q<VisualElement>("camera-drag")
                 .AddManipulator(new TouchZoneManipulator(_viewModel.CameraLook));
 
-            var stickArea = Root.Q<VisualElement>("joystick-area");
-            stickArea.RegisterCallback<PointerDownEvent>(OnStickDown);
-            stickArea.RegisterCallback<PointerMoveEvent>(OnStickMove);
-            stickArea.RegisterCallback<PointerUpEvent>(OnStickUp);
-            stickArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetStick());
+            _stickArea = Root.Q<VisualElement>("joystick-area");
+            _stickArea.RegisterCallback<GeometryChangedEvent>(_ => { if (_stickPointer == -1) RestStick(); });
+            _stickArea.RegisterCallback<PointerDownEvent>(OnStickDown);
+            _stickArea.RegisterCallback<PointerMoveEvent>(OnStickMove);
+            _stickArea.RegisterCallback<PointerUpEvent>(OnStickUp);
+            _stickArea.RegisterCallback<PointerCaptureOutEvent>(_ => ResetStick());
 
             var postureArea = Root.Q<VisualElement>("posture-area");
             postureArea.RegisterCallback<PointerDownEvent>(OnSliderDown);
@@ -262,29 +270,20 @@ namespace LOP.UI
 
         private void OnStickDown(PointerDownEvent evt)
         {
-            _stickPointer = evt.pointerId;
-            _stickOrigin = evt.localPosition;
-            _stickAnchor = _stickOrigin;
-            _stickMaxDrift = MoveStickPrefs.MaxDrift(StickRadius);
-            Show(_joystickBg);
-            Place(_joystickBg, _stickOrigin);
-            CenterInParent(_joystickHandle, _joystickBg, Vector2.zero);
-            ((VisualElement)evt.currentTarget).CapturePointer(evt.pointerId);
+            if (PressStick(evt.pointerId, evt.localPosition))
+            {
+                ((VisualElement)evt.currentTarget).CapturePointer(evt.pointerId);
+            }
         }
 
         private void OnStickMove(PointerMoveEvent evt)
         {
-            if (evt.pointerId != _stickPointer)
+            Vector2? stick = MoveStick(evt.pointerId, evt.localPosition);
+            if (stick.HasValue)
             {
-                return;
+                // UI의 y는 아래가 양수라 뒤집어야 "위로 밀면 앞으로"가 된다.
+                _viewModel.Move(new Vector2(stick.Value.x, -stick.Value.y));
             }
-
-            Vector2 stick = FloatingStick.Follow(ref _stickOrigin, _stickAnchor, evt.localPosition, StickRadius, _stickMaxDrift);
-            Place(_joystickBg, _stickOrigin);
-            CenterInParent(_joystickHandle, _joystickBg, stick * StickRadius);
-
-            // UI의 y는 아래가 양수라 뒤집어야 "위로 밀면 앞으로"가 된다.
-            _viewModel.Move(new Vector2(stick.x, -stick.y));
         }
 
         private void OnStickUp(PointerUpEvent evt)
@@ -298,9 +297,96 @@ namespace LOP.UI
 
         private void ResetStick()
         {
-            _stickPointer = -1;
-            Hide(_joystickBg);
+            ReleaseStick(_stickPointer);
             _viewModel.Move(Vector2.zero);
+        }
+
+        // 누른 자리가 스틱 중심이 된다. 이미 이동 중인 손가락이 있으면 두 번째 손가락은 빼앗지 못한다.
+        // 같은 포인터가 다시 누르면 받는다 — PC에서 창 밖에서 떼면 뗌 신호가 안 와 잡힌 채로 남기 때문이다.
+        internal bool PressStick(int pointerId, Vector2 point)
+        {
+            if (_stickPointer != -1 && _stickPointer != pointerId)
+            {
+                return false;
+            }
+            _stickPointer = pointerId;
+            _stickOrigin = point;
+            _stickAnchor = point;
+            _stickMaxDrift = MoveStickPrefs.MaxDrift(StickRadius);
+            _joystickBg.style.opacity = 1f;
+            Place(_joystickBg, _stickOrigin);
+            CenterInParent(_joystickHandle, _joystickBg, Vector2.zero);
+            RevealCenterDot(0f);
+            return true;
+        }
+
+        // 이 손가락의 스틱 값(−1~1, UI 좌표 — 아래가 양수). 다른 손가락이면 null.
+        internal Vector2? MoveStick(int pointerId, Vector2 point)
+        {
+            if (pointerId != _stickPointer)
+            {
+                return null;
+            }
+            Vector2 stick = FloatingStick.Follow(ref _stickOrigin, _stickAnchor, point, StickRadius, _stickMaxDrift);
+            Place(_joystickBg, _stickOrigin);
+            CenterInParent(_joystickHandle, _joystickBg, stick * StickRadius);
+            RevealCenterDot((stick * StickRadius).magnitude);
+            return stick;
+        }
+
+        internal void ReleaseStick(int pointerId)
+        {
+            if (pointerId != _stickPointer)
+            {
+                return;
+            }
+            _stickPointer = -1;
+            RestStick();
+        }
+
+        // 쉬는 자리는 화면 비율로 정한다(넉백과 같은 곳). 스틱 영역이 화면 위에서 떨어져 있어 영역 좌표로 바꾼다.
+        internal static Vector2 StickRestInArea(Vector2 panelSize, Vector2 areaTopLeft)
+            => MoveStickLook.RestCenter(panelSize) - areaTopLeft;
+
+        private void RestStick()
+        {
+            _joystickBg.style.opacity = MoveStickLook.RestingOpacity;
+            RevealCenterDot(0f);
+            var panel = Root.layout;
+            var area = _stickArea.layout;
+            if (float.IsNaN(panel.width) || panel.width <= 0f || float.IsNaN(area.width))
+            {
+                return;   // 아직 배치 전(시험·첫 프레임) — 배치가 끝나면 GeometryChanged가 다시 부른다
+            }
+            Place(_joystickBg, StickRestInArea(new Vector2(panel.width, panel.height), area.position));
+            CenterInParent(_joystickHandle, _joystickBg, Vector2.zero);
+        }
+
+        // 가운데 원은 손잡이가 비켜나 가장자리가 드러날 때만 보인다. visibility가 아니라 opacity로 숨긴다 —
+        // 자식에 visibility를 주면 부모를 숨겨도 원만 남는다.
+        private void RevealCenterDot(float handleOffsetPx)
+        {
+            if (_joystickDot == null)
+            {
+                return;
+            }
+            float width = _joystickHandle.resolvedStyle.width;
+            float handleRadius = width > 0f ? width * 0.5f : StickHandleRadius;
+            _joystickDot.style.opacity = MoveStickLook.CenterDotVisible(handleOffsetPx, handleRadius, MoveStickLook.CenterDotRadius(StickRadius)) ? 1f : 0f;
+        }
+
+        private static void SizeCenterDot(VisualElement dot, float radius)
+        {
+            if (dot == null)
+            {
+                return;
+            }
+            dot.style.width = radius * 2f;
+            dot.style.height = radius * 2f;
+            dot.style.borderTopLeftRadius = radius;
+            dot.style.borderTopRightRadius = radius;
+            dot.style.borderBottomLeftRadius = radius;
+            dot.style.borderBottomRightRadius = radius;
         }
 
         private void OnSliderDown(PointerDownEvent evt)
@@ -398,12 +484,6 @@ namespace LOP.UI
             Place(handle, center + offset);
         }
 
-        // 스틱은 누르기 전에는 안 보인다 — 안 그러면 아무도 안 만진 손잡이가
-        // 영역 구석에 덩그러니 놓여 "고장난 것"처럼 보인다.
-        // display가 아니라 visibility를 쓴다: display:none이면 레이아웃에서 빠져 폭·높이가 0이 되고,
-        // 다시 켠 그 프레임에 resolvedStyle을 읽는 배치 계산이 0을 물어 손잡이가 구석으로 튄다.
-        private static void Show(VisualElement element) => element.style.visibility = Visibility.Visible;
-        private static void Hide(VisualElement element) => element.style.visibility = Visibility.Hidden;
 
         private bool _disposed;
 

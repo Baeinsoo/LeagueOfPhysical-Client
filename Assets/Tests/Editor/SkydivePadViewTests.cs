@@ -241,6 +241,73 @@ namespace LOP.Tests
             Assert.AreEqual(expected, PostureGlyphRules.PoseOf(slider));
         }
 
+        //  이동 스틱은 넉백 표준을 따른다: 손을 안 대도 왼쪽 아래에 흐리게 보이고, 가운데 원은 손잡이를 밀어야 드러난다.
+        [Test]
+        public void 이동_스틱은_가만히_있을_때도_흐리게_보인다()
+        {
+            var (_, _, root) = Open();
+            var bg = root.Q("joystick-bg");
+            Assert.AreNotEqual(Visibility.Hidden, bg.style.visibility.value);
+            Assert.AreEqual(MoveStickLook.RestingOpacity, bg.style.opacity.value, 0.001f);
+        }
+
+        [Test]
+        public void 이동_스틱을_누르면_또렷하고_떼면_다시_흐려진다()
+        {
+            var (view, _, root) = Open();
+            var bg = root.Q("joystick-bg");
+            view.PressStick(1, new Vector2(200f, 300f));
+            Assert.AreEqual(1f, bg.style.opacity.value, 0.001f);
+            view.ReleaseStick(1);
+            Assert.AreEqual(MoveStickLook.RestingOpacity, bg.style.opacity.value, 0.001f);
+        }
+
+        [Test]
+        public void 이동_스틱_가운데_원은_손잡이를_밀어야_드러난다()
+        {
+            var (view, _, root) = Open();
+            var dot = root.Q("joystick-center-dot");
+            Assert.IsNotNull(dot);
+            view.PressStick(1, new Vector2(200f, 300f));
+            Assert.AreEqual(0f, dot.style.opacity.value, 0.001f, "누르기만 했을 때");
+            view.MoveStick(1, new Vector2(200f + SkydivePadView.StickRadius, 300f));
+            Assert.AreEqual(1f, dot.style.opacity.value, 0.001f, "끝까지 밀었을 때");
+        }
+
+        [Test]
+        public void 두번째_손가락은_이동_스틱을_빼앗지_않는다()
+        {
+            var (view, _, root) = Open();
+            var bg = root.Q("joystick-bg");
+            view.PressStick(1, new Vector2(200f, 300f));
+            float left = bg.style.left.value.value;
+            view.PressStick(2, new Vector2(400f, 100f));
+            Assert.AreEqual(left, bg.style.left.value.value, 0.001f);
+            view.MoveStick(2, new Vector2(500f, 100f));
+            Assert.AreEqual(left, bg.style.left.value.value, 0.001f);
+        }
+
+        //  PC에서 창 밖에서 마우스를 떼면 뗌 신호가 안 온다 — 같은 포인터가 다시 누르면 새 자리에서 잡혀야 한다.
+        [Test]
+        public void 뗌을_놓친_같은_포인터가_다시_누르면_새_자리에서_잡힌다()
+        {
+            var (view, _, root) = Open();
+            var bg = root.Q("joystick-bg");
+            view.PressStick(0, new Vector2(200f, 300f));
+            float first = bg.style.left.value.value;
+            Assert.IsTrue(view.PressStick(0, new Vector2(400f, 300f)));
+            Assert.AreEqual(first + 200f, bg.style.left.value.value, 0.001f);
+        }
+
+        //  쉬는 자리는 화면 비율(넉백과 같은 곳)이고, 스틱 영역이 화면 위에서 떨어져 있으면 그만큼 빼서 영역 좌표로 바꾼다.
+        [Test]
+        public void 이동_스틱이_쉬는_자리는_넉백과_같은_화면_자리다()
+        {
+            Vector2 inArea = SkydivePadView.StickRestInArea(new Vector2(1920f, 1080f), new Vector2(0f, 324f));
+            Assert.AreEqual(1920f * 0.14f, inArea.x, 0.01f);
+            Assert.AreEqual(1080f * 0.77f - 324f, inArea.y, 0.01f);
+        }
+
         [Test]
         public void Radii_MatchKnockbackScale()
         {

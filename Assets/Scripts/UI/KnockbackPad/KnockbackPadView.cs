@@ -17,7 +17,6 @@ namespace LOP.UI
         //  손잡이 반지름을 레이아웃에서 못 읽었을 때(첫 배치 전)만 쓴다. USS의 손잡이 지름 140px.
         private const float FallbackHandleRadius = 70f;
         private const float StunnedFireOpacity = 0.35f;
-        private const float RestingStickOpacity = 0.5f;
 
         private readonly KnockbackPadViewModel _viewModel;
 
@@ -464,7 +463,7 @@ namespace LOP.UI
             {
                 return;
             }
-            _joystickBg.style.opacity = RestingStickOpacity;
+            _joystickBg.style.opacity = MoveStickLook.RestingOpacity;
             //  스틱 영역은 패널 왼쪽 위(0, 0)에서 시작해 패널 좌표가 곧 영역 좌표다.
             Place(_joystickBg, KnockbackPadViewModel.MoveStickRest(new Vector2(panel.width, panel.height)));
             CenterInParent(_joystickHandle, _joystickBg, Vector2.zero);

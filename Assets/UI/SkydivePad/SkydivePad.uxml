@@ -10,9 +10,11 @@
         <!-- 알림 띠(저장됨·정령·되돌려짐). 터치를 막지 않는다. -->
         <ui:Label name="notice-band" class="notice-band" picking-mode="Ignore" text="" />
 
-        <!-- 왼손: 방향 -->
+        <!-- 왼손: 방향. 넉백 표준 스틱 — 손을 안 대면 왼쪽 아래에서 흐리게 쉬고, 누른 자리가 중심이 된다. -->
         <ui:VisualElement name="joystick-area" class="joystick-area">
             <ui:VisualElement name="joystick-bg" class="joystick-bg" picking-mode="Ignore">
+                <!-- 가운데 원(넉백 표준): 손잡이 아래 깔려 있다가 밀면 드러난다. 크기는 코드가 잡는다. -->
+                <ui:VisualElement name="joystick-center-dot" class="stick-center-dot" picking-mode="Ignore" />
                 <ui:VisualElement name="joystick-handle" class="joystick-handle" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>

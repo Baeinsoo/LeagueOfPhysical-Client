@@ -287,6 +287,18 @@ namespace LOP.Tests
             Assert.AreEqual(left, bg.style.left.value.value, 0.001f);
         }
 
+        //  PC에서 창 밖에서 마우스를 떼면 뗌 신호가 안 온다 — 같은 포인터가 다시 누르면 새 자리에서 잡혀야 한다.
+        [Test]
+        public void 뗌을_놓친_같은_포인터가_다시_누르면_새_자리에서_잡힌다()
+        {
+            var (view, _, root) = Open();
+            var bg = root.Q("joystick-bg");
+            view.PressStick(0, new Vector2(200f, 300f));
+            float first = bg.style.left.value.value;
+            Assert.IsTrue(view.PressStick(0, new Vector2(400f, 300f)));
+            Assert.AreEqual(first + 200f, bg.style.left.value.value, 0.001f);
+        }
+
         //  쉬는 자리는 화면 비율(넉백과 같은 곳)이고, 스틱 영역이 화면 위에서 떨어져 있으면 그만큼 빼서 영역 좌표로 바꾼다.
         [Test]
         public void 이동_스틱이_쉬는_자리는_넉백과_같은_화면_자리다()

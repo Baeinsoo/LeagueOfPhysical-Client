@@ -302,9 +302,10 @@ namespace LOP.UI
         }
 
         // 누른 자리가 스틱 중심이 된다. 이미 이동 중인 손가락이 있으면 두 번째 손가락은 빼앗지 못한다.
+        // 같은 포인터가 다시 누르면 받는다 — PC에서 창 밖에서 떼면 뗌 신호가 안 와 잡힌 채로 남기 때문이다.
         internal bool PressStick(int pointerId, Vector2 point)
         {
-            if (_stickPointer != -1)
+            if (_stickPointer != -1 && _stickPointer != pointerId)
             {
                 return false;
             }

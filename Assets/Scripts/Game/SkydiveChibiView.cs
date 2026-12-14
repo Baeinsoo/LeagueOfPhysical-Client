@@ -17,8 +17,8 @@ namespace LOP
         private readonly CosmeticCatalog catalog;
         private readonly AppearanceColorPalette palette;
         private readonly Dictionary<string, GameObject> dressed = new Dictionary<string, GameObject>();
-        //  옛 원격 에셋의 치비엔 Falling이 없다 — 없는 파라미터를 매 프레임 부르면 경고가 쌓인다. 몸마다 한 번 확인.
-        private readonly Dictionary<GameObject, bool> hasFalling = new Dictionary<GameObject, bool>();
+        //  옛 원격 에셋의 치비엔 Falling·자세 파라미터가 없다 — 없는 파라미터를 매 프레임 부르면 경고가 쌓인다. 몸마다 한 번 확인.
+        private readonly Dictionary<GameObject, HashSet<string>> parameterNames = new Dictionary<GameObject, HashSet<string>>();
         private readonly Dictionary<string, float> lastY = new Dictionary<string, float>();
         private readonly Dictionary<string, float> hitAt = new Dictionary<string, float>();
         private Material faceMaterial;
@@ -67,23 +67,25 @@ namespace LOP
                 }
 
                 var animator = ChibiRig.AnimatorOf(visual);
-                if (hasFalling.TryGetValue(visual, out bool canFall) == false)
+                if (parameterNames.TryGetValue(visual, out var names) == false)
                 {
-                    canFall = false;
+                    names = new HashSet<string>();
                     var parameters = animator.parameters;
                     foreach (var p in parameters)
                     {
-                        canFall |= p.name == "Falling";
+                        names.Add(p.name);
                     }
                     if (parameters.Length > 0)
                     {
-                        hasFalling[visual] = canFall;   // 아직 초기화 전(빈 목록)이면 다음 프레임에 다시 본다
+                        parameterNames[visual] = names;   // 아직 초기화 전(빈 목록)이면 다음 프레임에 다시 본다
                     }
                 }
-                if (canFall)
+                if (names.Contains("Falling"))
                 {
                     animator.SetBool("Falling", motion.Value != SkydiveMotionState.Walking);
                 }
+                var pose = entity.Get<Posture>();
+                ApplyPose(animator, names, SkydiveGliderRules.For(motion.Value, pose?.Gliding ?? false, pose?.Axis ?? 0f), Time.deltaTime);
 
                 float y = GameFramework.World.EntityMotionExtensions.GetPosition(entity).y;
                 if (lastY.TryGetValue(entity.Id, out float prevY) && SkydiveLookRules.Teleported(prevY, y))
@@ -92,7 +94,7 @@ namespace LOP
                 }
                 lastY[entity.Id] = y;
 
-                var posture = entity.Get<Posture>();
+                var posture = pose;
                 bool hitRecently = hitAt.TryGetValue(entity.Id, out float at) && now - at < SkydiveLookRules.SurpriseSeconds;
                 var face = visual.GetComponent<ChibiFace>();
                 if (face != null)
@@ -102,10 +104,28 @@ namespace LOP
             }
         }
 
+        /// <summary>자세 값을 애니메이터에 넣는다. 그 치비에 없는 파라미터는 건너뛴다.</summary>
+        internal static void ApplyPose(Animator animator, ISet<string> available, SkydiveGliderRules.PoseParams pose, float deltaTime)
+        {
+            if (available.Contains(SkydiveGliderRules.SkydivingParam))
+            {
+                animator.SetBool(SkydiveGliderRules.SkydivingParam, pose.Skydiving);
+            }
+            if (available.Contains(SkydiveGliderRules.GlidingParam))
+            {
+                animator.SetBool(SkydiveGliderRules.GlidingParam, pose.Gliding);
+            }
+            if (available.Contains(SkydiveGliderRules.DiveAxisParam))
+            {
+                //  슬라이더가 튀어도 몸이 덜덜거리지 않게 0.1초에 걸쳐 따라간다.
+                animator.SetFloat(SkydiveGliderRules.DiveAxisParam, pose.DiveAxis, 0.1f, deltaTime);
+            }
+        }
+
         public void Dispose()
         {
             dressed.Clear();
-            hasFalling.Clear();
+            parameterNames.Clear();
             lastY.Clear();
             hitAt.Clear();
         }

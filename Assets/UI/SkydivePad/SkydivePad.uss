@@ -74,7 +74,10 @@
     position: absolute; left: -3px; right: -3px; top: -3px; bottom: -3px;
     border-radius: 18px; border-width: 3px; border-color: rgba(255, 255, 255, 0.55);
 }
-.posture-zone { position: absolute; top: 3px; bottom: 3px; border-radius: 12px; display: none; }
+/* 지금 자세 칸을 빈틈없이 채운다 — 눈금 쪽은 각지게, 레일 끝 쪽만 레일처럼 둥글게. */
+.posture-zone { position: absolute; top: 0; bottom: 0; border-radius: 0; display: none; }
+#posture-zone-glide { border-top-left-radius: 15px; border-bottom-left-radius: 15px; }
+#posture-zone-dive { border-top-right-radius: 15px; border-bottom-right-radius: 15px; }
 .posture-zone--on { display: flex; background-color: rgba(255, 255, 255, 0.92); }
 .posture-tick {
     position: absolute; top: -5px; width: 5px; height: 40px;

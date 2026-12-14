@@ -1,0 +1,156 @@
+{
+  "name": "skydive-poses",
+  "description": "스카이다이브 자세 셋(낙하·다이브·패러세일)과 패러세일 글라이더 확인(2인 매치, local-k8s). 전제: 메인·MPPM 클론(Player 2) 둘 다 env local-k8s, 클론도 로비에서 스카이다이브(8)를 골라 PLAY. 출발대에서 왼쪽·아래로 걸어 떨어진 뒤 자세 슬라이더(트랙 x 0.71~0.92, y 0.70)를 왼쪽(패러세일)·가운데(낙하)·오른쪽(다이브)으로 각 4초 끈다. 끄는 도중 모습은 drag가 끝나야 다음 단계가 돌므로 automation_step으로 긴 drag를 걸고 그 사이 unity cmd screenshot으로 찍는다(게임 뷰). 남의 몸은 클론에서 Glider 오브젝트 활성·크기로 읽는다.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local-k8s"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 120
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 8,
+      "queue": "casual"
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "wait",
+      "seconds": 12
+    },
+    {
+      "op": "screenshot",
+      "as": "start"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.2,
+      "y": 0.7,
+      "to_x": 0.05,
+      "to_y": 0.7,
+      "duration_ms": 3000
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.2,
+      "y": 0.7,
+      "to_x": 0.05,
+      "to_y": 0.7,
+      "duration_ms": 3000
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.2,
+      "y": 0.6,
+      "to_x": 0.2,
+      "to_y": 0.85,
+      "duration_ms": 3000
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "log",
+      "message": "패러세일(슬라이더 왼쪽 끝) — 놓으면 0.12초에 접힌다"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.7,
+      "to_x": 0.7,
+      "to_y": 0.7,
+      "duration_ms": 4000
+    },
+    {
+      "op": "screenshot",
+      "as": "glide-released"
+    },
+    {
+      "op": "log",
+      "message": "낙하(가운데)"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.7,
+      "to_x": 0.813,
+      "to_y": 0.7,
+      "duration_ms": 4000
+    },
+    {
+      "op": "screenshot",
+      "as": "spread"
+    },
+    {
+      "op": "log",
+      "message": "다이브(오른쪽 끝)"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.7,
+      "to_x": 0.93,
+      "to_y": 0.7,
+      "duration_ms": 4000
+    },
+    {
+      "op": "screenshot",
+      "as": "dive"
+    },
+    {
+      "op": "wait_state",
+      "state": "PostMatch",
+      "scene": "Result",
+      "timeout_s": 400
+    },
+    {
+      "op": "ui_wait",
+      "name": "confirm-button",
+      "clickable": true,
+      "timeout_s": 30
+    },
+    {
+      "op": "ui_click",
+      "name": "confirm-button",
+      "timeout_s": 10
+    },
+    {
+      "op": "wait_state",
+      "state": "FrontEnd",
+      "scene": "Lobby",
+      "timeout_s": 60
+    }
+  ],
+  "teardown": [
+    {
+      "op": "play_exit"
+    }
+  ]
+}

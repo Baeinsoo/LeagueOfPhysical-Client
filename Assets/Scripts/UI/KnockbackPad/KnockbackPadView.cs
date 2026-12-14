@@ -31,6 +31,9 @@ namespace LOP.UI
         private VisualElement _superButton;
         private VisualElement _superFill;
         private VisualElement _superRing;
+        private KnockbackSuperIcon _superIcon;
+        private readonly KnockbackHudMotion.RisingEdge _superFull = new KnockbackHudMotion.RisingEdge();
+        private float _superReadyAt = -1f;
         private VisualElement _ammoBar;
         private const float AmmoBarGap = 10f;
         private readonly List<VisualElement> _ammoFills = new List<VisualElement>();
@@ -94,6 +97,7 @@ namespace LOP.UI
 
             _superButton = Root.Q<VisualElement>("super-button");
             _superFill = Root.Q<VisualElement>("super-fill");
+            _superIcon = Root.Q<KnockbackSuperIcon>("super-icon");
             _superButton.RegisterCallback<PointerDownEvent>(OnSuperDown);
             _superButton.style.display = _viewModel.SuperVisible ? DisplayStyle.Flex : DisplayStyle.None;
             _superRing = Root.Q<VisualElement>("super-ring");
@@ -167,6 +171,12 @@ namespace LOP.UI
         {
             _superFill.style.height = Length.Percent(_viewModel.SuperFill01 * 100f);
             bool ready = _viewModel.SuperReady;
+            if (_superIcon != null) _superIcon.Ready = ready;
+            // 게이지가 막 찬 순간 한 번 톡 튄다(기절이 풀려 다시 쓸 수 있게 된 것은 '찼다'가 아니다).
+            if (_superFull.Next(_viewModel.SuperFill01 >= 1f)) _superReadyAt = Time.unscaledTime;
+            float pop = _superReadyAt < 0f ? 1f
+                : KnockbackHudMotion.Pop((Time.unscaledTime - _superReadyAt) / KnockbackHudMotion.PopSeconds, 1.14f);
+            _superButton.style.scale = new Scale(new Vector3(pop, pop, 1f));
             float glow = ready ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f / 0.8f) : 0f;
             var border = ready ? new Color(1f, 0.85f, 0.2f, Mathf.Lerp(0.6f, 1f, glow)) : new Color(1f, 1f, 1f, 0.55f);
             _superButton.style.borderTopColor = border;

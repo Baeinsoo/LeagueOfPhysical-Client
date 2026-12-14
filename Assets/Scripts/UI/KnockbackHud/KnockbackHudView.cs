@@ -153,9 +153,11 @@ namespace LOP.UI
             base.Dispose(disposing);
         }
 
-        /// <summary>가진 아이템을 오른쪽 위에 아이콘 칸으로 — 단계가 있는 것은 아래에 점.</summary>
-        private static void DrawSlots(VisualElement container, System.Collections.Generic.IReadOnlyList<KnockbackItemSlot> slots)
+        /// <summary>가진 아이템을 오른쪽 위에 아이콘 칸으로 — 단계가 있는 것은 아래에 비스듬한 막대.</summary>
+        private void DrawSlots(VisualElement container, System.Collections.Generic.IReadOnlyList<KnockbackItemSlot> slots)
         {
+            // 무엇이 새로 생기고 올랐는지는 뷰모델이 가린다(내 몸이 생기기 전 칸은 기준으로 삼지 않는다).
+            var changes = viewModel.ItemSlotChanges;
             container.Clear();
             for (int i = 0; i < slots.Count; i++)
             {
@@ -165,21 +167,63 @@ namespace LOP.UI
                 var icon = new KnockbackItemIcon { Kind = slot.Kind };
                 icon.AddToClassList("item-slot-icon");
                 box.Add(icon);
+                KnockbackLevelBar bar = null;
                 if (slot.Max > 1)
                 {
-                    var pips = new VisualElement { pickingMode = PickingMode.Ignore };
-                    pips.AddToClassList("item-slot-pips");
-                    for (int k = 0; k < slot.Max; k++)
-                    {
-                        var pip = new VisualElement { pickingMode = PickingMode.Ignore };
-                        pip.AddToClassList("item-slot-pip");
-                        if (k < slot.Level) pip.style.backgroundColor = KnockbackItemDisplay.ColorOf(slot.Kind);
-                        pips.Add(pip);
-                    }
-                    box.Add(pips);
+                    bar = new KnockbackLevelBar();
+                    bar.AddToClassList("item-slot-levels");
+                    bar.Set(slot.Level, slot.Max, KnockbackItemDisplay.ColorOf(slot.Kind));
+                    box.Add(bar);
+                }
+                else
+                {
+                    box.AddToClassList("item-slot--no-levels");
                 }
                 container.Add(box);
+                var change = changes.Count == slots.Count ? changes[i] : KnockbackHudMotion.SlotChange.None;
+                if (change == KnockbackHudMotion.SlotChange.New) AnimatePickup(box);
+                else if (change == KnockbackHudMotion.SlotChange.LevelUp) AnimateLevelUp(icon, bar, slot.Level - 1);
             }
+        }
+
+        // 새 아이템: 작게 기울어 나타나 크게 튀었다가 자리 잡는다(0.34초).
+        private static void AnimatePickup(VisualElement box)
+        {
+            float started = Time.unscaledTime;
+            Apply(box, 0f);
+            box.schedule.Execute(() => Apply(box, Time.unscaledTime - started))
+               .Every(0).Until(() => KnockbackHudMotion.PickupDone(Time.unscaledTime - started) && Settle(box));
+
+            static void Apply(VisualElement e, float t)
+            {
+                float s = KnockbackHudMotion.PickupScale(t);
+                e.style.scale = new Scale(new Vector3(s, s, 1f));
+                e.style.rotate = new Rotate(KnockbackHudMotion.PickupRotation(t));
+            }
+            static bool Settle(VisualElement e)
+            {
+                e.style.scale = StyleKeyword.Null;
+                e.style.rotate = StyleKeyword.Null;
+                return true;
+            }
+        }
+
+        // 단계가 오름: 아이콘이 살짝 뛰고, 새로 찬 막대 하나가 크게 튄다(0.26초).
+        private static void AnimateLevelUp(VisualElement icon, KnockbackLevelBar bar, int newBlock)
+        {
+            float started = Time.unscaledTime;
+            icon.schedule.Execute(() =>
+            {
+                float progress = (Time.unscaledTime - started) / KnockbackHudMotion.PopSeconds;
+                icon.style.translate = new Translate(0f, -10f * (KnockbackHudMotion.Pop(progress, 2f) - 1f));
+                bar?.SetPop(newBlock, KnockbackHudMotion.Pop(progress, 1.55f));
+            }).Every(0).Until(() =>
+            {
+                if (Time.unscaledTime - started < KnockbackHudMotion.PopSeconds) return false;
+                icon.style.translate = StyleKeyword.Null;
+                bar?.SetPop(-1, 1f);
+                return true;
+            });
         }
     }
 }

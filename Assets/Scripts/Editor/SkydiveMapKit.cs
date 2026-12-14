@@ -28,7 +28,7 @@ namespace LOP.EditorTools
         private const int ArrowCountMax = 200;
 
         // 선반 하나의 구멍 하나. HasDoor=true는 "가까운 구멍"(문이 여닫혀 다이브로 달려들어야
-        // 타이밍이 맞는다), false는 "먼 구멍"(문이 없어 항상 열려 있지만 대자로만 닿는다) —
+        // 타이밍이 맞는다), false는 "먼 구멍"(문이 없어 항상 열려 있지만 낙하 자세로만 닿는다) —
         // 스펙 §1·§3.1(2026-09-06-skydive-doors-and-branching-design).
         internal readonly struct Hole
         {

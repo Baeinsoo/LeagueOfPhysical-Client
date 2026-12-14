@@ -93,7 +93,17 @@ namespace LOP.Tests
             Assert.AreEqual(300f - SkydivePadView.RailCenterY, track.style.top.value.value, 0.01f);
         }
 
-        //  다이브·대자는 민 쪽으로, 패러세일은 시뮬이 실제로 폈을 때만 켜진다.
+        //  가운데 자세 이름은 "낙하" — 느림(패러세일)·보통(낙하)·빠름(다이브)으로 읽힌다.
+        [Test]
+        public void 자세_이름은_패러세일_낙하_다이브다()
+        {
+            var (_, _, root, _, _) = OpenWithDiver();
+            Assert.AreEqual("패러세일", root.Q<Label>("posture-name-glide").text);
+            Assert.AreEqual("낙하", root.Q<Label>("posture-name-spread").text);
+            Assert.AreEqual("다이브", root.Q<Label>("posture-name-dive").text);
+        }
+
+        //  다이브·낙하는 민 쪽으로, 패러세일은 시뮬이 실제로 폈을 때만 켜진다.
         [Test]
         public void 민_쪽의_자세가_켜지고_패러세일은_실제로_폈을_때만()
         {
@@ -116,9 +126,9 @@ namespace LOP.Tests
             AssertLit(root, "spread");
         }
 
-        //  탈진: 손잡이는 민 자리 그대로, 켜지는 것은 실제 자세(대자). 패러세일엔 자물쇠.
+        //  탈진: 손잡이는 민 자리 그대로, 켜지는 것은 실제 자세(낙하). 패러세일엔 자물쇠.
         [Test]
-        public void 탈진이면_왼쪽으로_밀어도_대자가_켜지고_패러세일이_잠긴다()
+        public void 탈진이면_왼쪽으로_밀어도_낙하가_켜지고_패러세일이_잠긴다()
         {
             var (view, vm, root, stamina, posture) = OpenWithDiver();
             var handle = root.Q("posture-handle");

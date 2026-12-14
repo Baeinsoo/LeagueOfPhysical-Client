@@ -47,4 +47,39 @@ namespace LOP.EditorTools.Automation
             return StepResult.Done(ctx.Step.Str("env"));
         }
     }
+
+    /// <summary>
+    /// 에디터 지연 흉내 값을 바꾼다(<see cref="LatencyOverride"/>). 재생 전에 둔다 — 네트워크 매니저가 깨어날 때 한 번 읽는다.
+    /// 빠진 값은 Room 씬의 기본값(100 ms·0.02·1·2 %·2 %). <c>"off":true</c>면 지워서 씬 값으로 돌아간다. 실행 끝에 되돌린다.
+    /// </summary>
+    public sealed class SetLatencyStep : IStepHandler
+    {
+        public string Op => "set_latency";
+        public double DefaultTimeoutSeconds(ScenarioStep step) => 5;
+        public void Validate(ScenarioStep step, List<string> errors) { }
+
+        public StepResult Tick(StepContext ctx)
+        {
+            string key = LatencyOverride.EditorPrefsKey;
+            bool had = ctx.Driver.HasPref(key);
+            ctx.RememberRestore(RestoreKinds.StringPref, key, had ? ctx.Driver.GetStringPref(key, null) : null, had);
+
+            if (ctx.Step.Bool("off", false))
+            {
+                ctx.Driver.DeletePref(key);
+                return StepResult.Done("off");
+            }
+
+            string value = LatencyOverride.Format(new LatencyOverride.Values
+            {
+                LatencyMs = (float)(ctx.Step.Num("ms") ?? 100),
+                Jitter = (float)(ctx.Step.Num("jitter") ?? 0.02),
+                JitterSpeed = (float)(ctx.Step.Num("jitter_speed") ?? 1),
+                Loss = (float)(ctx.Step.Num("loss") ?? 2),
+                Scramble = (float)(ctx.Step.Num("scramble") ?? 2),
+            });
+            ctx.Driver.SetStringPref(key, value);
+            return StepResult.Done(value);
+        }
+    }
 }

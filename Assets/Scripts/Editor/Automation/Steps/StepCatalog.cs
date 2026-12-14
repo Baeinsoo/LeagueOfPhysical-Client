@@ -10,7 +10,7 @@ namespace LOP.EditorTools.Automation
             {
                 new UiWaitStep(), new UiClickStep(), new UiReadStep(), new InputTapStep(),
                 new WaitStateStep(), new PlayEnterStep(), new PlayExitStep(), new BootToLobbyStep(),
-                new SelectGameStep(), new AutoFlapStep(), new SetEnvironmentStep(),
+                new SelectGameStep(), new AutoFlapStep(), new SetEnvironmentStep(), new SetLatencyStep(),
                 new ScreenshotStep(), new LogStep(), new WaitStep(),
                 new TouchStep(), new LongPressStep(), new DragStep(), new UiTypeStep(), new InputTextStep(),
                 new SnapshotCompareStep(),

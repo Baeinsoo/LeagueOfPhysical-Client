@@ -51,6 +51,7 @@ namespace LOP.EditorTools.Automation
     public static class RestoreKinds
     {
         public const string BoolPref = "pref_bool";
+        public const string StringPref = "pref_string";
         public const string Environment = "environment";
         public const string PlayStartScene = "play_start_scene";
         public const string Touchscreen = "touchscreen";

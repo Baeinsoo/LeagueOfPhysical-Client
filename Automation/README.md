@@ -67,6 +67,8 @@ unity cmd automation_baseline --project-path $P --run 20261101-153005-lobby-tour
 기록은 `Logs/automation/`(git 무시).
 단계가 바꾼 설정은 실행이 끝나면 되돌아간다 — 오래 바꾸려면 메뉴(`LOP/Environment/…`, `LOP/Debug/Auto Flap`)를 쓴다.
 
+`set_latency`(재생 전): 에디터 지연 흉내 값을 바꾼다 — `{"op":"set_latency","ms":100,"jitter":0.3,"jitter_speed":2,"loss":2,"scramble":2}`, 빠진 값은 Room 씬 기본값, `"off":true`면 씬 값으로. 본보기: `flappy-late-flap-measure`.
+
 ## 재생이 켜진 채 끝나는 경우
 의도된 동작이고 둘뿐이다 — 끝나면 직접 재생을 끈다(에디터에서 또는 `automation_step play_exit`).
 - 두 번째 `automation_stop`: 첫 멈춤 요청은 teardown(`play_exit` 포함)을 돌지만, 같은 실행에 또 멈춤을 부르면

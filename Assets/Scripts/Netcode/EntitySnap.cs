@@ -18,6 +18,9 @@ namespace LOP
         public long dashEndTick { get; set; }     // Flappy: 대시가 끝나는 절대 틱. 0 = 대시 중 아님
         public float dashCharge { get; set; }     // Flappy: 대시 게이지 0~1. 발동 자격의 권위다
         public int flapCombo { get; set; }        // Flappy: 기절 없이 이어진, 시뮬이 받은 날갯짓 수 — 고비 보상의 근거라 정확히 맞춘다
+        public uint jumpSettledBits { get; set; } // 늦은 날갯짓: 비트 i = 원래 틱(tick - i)의 날갯짓을 서버가 결론 냈다(spec 2026-12-14 §9)
+        public uint dashSettledBits { get; set; } // 같은 뜻, 대시
+        public bool lateAcks { get; set; }        // 위 두 비트를 실었나. false면 옛 서버 — 비트 0을 "아직 모름"으로 읽으면 안 된다
 
         /// <summary>결승선 등수(1부터). 0 = 아직 안 들어옴.</summary>
         public int finishPlacement { get; set; }

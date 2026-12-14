@@ -1,0 +1,76 @@
+{
+  "name": "flappy-late-flap-measure",
+  "description": "지연 흉내를 건 채 자동 비행으로 플래피 광산 한 판 — 늦은 날갯짓 측정(spec 2026-12-14 §5). 로컬 서버 에디터가 떠 있어야 한다. 조건마다 set_latency 값을 바꾼 복사본으로 돌린다. 앱이 켜지자마자 남아 있던 매치로 들어가도(로비를 건너뜀) 판 끝까지 간다 — 로비 단계는 optional.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit",
+      "optional": true
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "set_latency",
+      "ms": 100,
+      "jitter": 0.3,
+      "jitter_speed": 2,
+      "loss": 2,
+      "scramble": 2
+    },
+    {
+      "op": "auto_flap",
+      "on": true
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 60,
+      "optional": true
+    }
+  ],
+  "loop": [
+    {
+      "op": "wait",
+      "seconds": 3,
+      "optional": true
+    },
+    {
+      "op": "select_game",
+      "game_mode_id": 6,
+      "map_id": 2,
+      "queue": "casual",
+      "optional": true
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 60,
+      "optional": true
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "wait_state",
+      "state": "PostMatch",
+      "scene": "Result",
+      "timeout_s": 600
+    },
+    {
+      "op": "screenshot",
+      "as": "result"
+    }
+  ],
+  "teardown": [
+    {
+      "op": "play_exit",
+      "optional": true
+    }
+  ]
+}

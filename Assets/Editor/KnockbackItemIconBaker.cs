@@ -24,6 +24,13 @@ namespace LOP.EditorTools
         public const string FireGloveIconPath = "Assets/UI/KnockbackPad/Icons/KB_FireGlove.png";
         private const string GlovePrefabPath = "Assets/Art/Items/KnockbackShot/KB_Glove.prefab";
 
+        //  산탄 아이콘은 바닥 모델 대신 게임의 실제 탄 연출(장갑 + 빛 띠 + 속도선)을 세 발 부채꼴로 찍는다.
+        //  연출 그대로 길면 선이 아이콘에서 2 px로 사라져 꼬리를 줄여 확대해 찍는다. 게임 카메라처럼 위에서 비스듬히.
+        private const float SpreadDegrees = 34f;
+        private const float SpreadHeadDistance = 1.55f;
+        private const float SpreadTrailLength = 1.9f;
+        private const float SpreadPitchDegrees = 62f;
+
         private static readonly KnockbackItemKind[] Kinds =
         {
             KnockbackItemKind.Speed, KnockbackItemKind.Range, KnockbackItemKind.Ammo,
@@ -59,10 +66,12 @@ namespace LOP.EditorTools
                 var jobs = new System.Collections.Generic.List<(string prefab, string path, Quaternion rotation)>();
                 foreach (var kind in Kinds)
                 {
+                    if (kind == KnockbackItemKind.Spread) continue;
                     jobs.Add((KnockbackItemModelLibrary.AddressOf(kind), UI.KnockbackItemIcon.IconPathOf(kind), Quaternion.identity));
                 }
                 //  장갑 뿌리 +Z가 날아가는 방향 — Y로 70° 돌려 주먹이 오른쪽 앞을 본다.
                 jobs.Add((GlovePrefabPath, FireGloveIconPath, Quaternion.Euler(0f, 70f, 0f)));
+                BakeSpreadShots(cam, rt);
                 Directory.CreateDirectory(Path.GetDirectoryName(FireGloveIconPath));
 
                 foreach (var job in jobs)
@@ -75,25 +84,11 @@ namespace LOP.EditorTools
                         continue;
                     }
                     var model = Object.Instantiate(prefab, Away, job.rotation);
-                    var bounds = BoundsOf(model);
-                    float radius = bounds.extents.magnitude * Margin;
-                    float distance = radius / Mathf.Sin(FieldOfView * 0.5f * Mathf.Deg2Rad);
-                    var dir = Quaternion.Euler(PitchDegrees, 0f, 0f) * Vector3.forward;
-                    cam.transform.position = bounds.center - dir * distance;
-                    cam.transform.rotation = Quaternion.LookRotation(dir);
-                    cam.Render();
-
-                    var previous = RenderTexture.active;
-                    RenderTexture.active = rt;
-                    var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
-                    tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
-                    tex.SetPixels32(Sticker(tex.GetPixels32(), Size, Size, Size, OutlinePx, ShadowPx));
-                    tex.Apply();
-                    RenderTexture.active = previous;
-                    File.WriteAllBytes(path, tex.EncodeToPNG());
-                    Object.DestroyImmediate(tex);
+                    Material plusMaterial = null;
+                    if (path == UI.KnockbackItemIcon.IconPathOf(KnockbackItemKind.Ammo)) plusMaterial = AddPlus(model);
+                    Shoot(cam, rt, model, PitchDegrees, path);
                     Object.DestroyImmediate(model);
-                    Debug.Log($"[KnockbackItemIconBaker] {path}");
+                    if (plusMaterial != null) Object.DestroyImmediate(plusMaterial);
                 }
             }
             finally
@@ -114,6 +109,102 @@ namespace LOP.EditorTools
                     importer.mipmapEnabled = false;
                     importer.SaveAndReimport();
                 }
+            }
+        }
+
+        // 탄 +1 아이콘에만 초록 '+'를 오른쪽 위에 얹는다 — 바닥 모델엔 기호를 두지 않는다(다른 아이템과 맞춤).
+        private static Material AddPlus(GameObject model)
+        {
+            var bounds = BoundsOf(model);
+            var material = new Material(Shader.Find("LOP/Toon"));
+            material.SetColor("_BaseColor", new Color(0.3f, 0.85f, 0.32f));
+            var plus = new GameObject("Plus");
+            plus.transform.SetParent(model.transform, true);
+            plus.transform.position = new Vector3(bounds.max.x, bounds.max.y, bounds.min.z);
+            plus.transform.rotation = Quaternion.Euler(PitchDegrees, 0f, 0f);
+            float size = bounds.size.y * 0.42f;
+            foreach (var scale in new[] { new Vector3(size, size * 0.3f, size * 0.3f), new Vector3(size * 0.3f, size, size * 0.3f) })
+            {
+                var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Object.DestroyImmediate(bar.GetComponent<Collider>());
+                bar.transform.SetParent(plus.transform, false);
+                bar.transform.localScale = scale;
+                bar.GetComponent<Renderer>().sharedMaterial = material;
+            }
+            return material;
+        }
+
+        // 모델 둘레를 감싸게 카메라를 두고 찍어 스티커로 만든 뒤 PNG로 쓴다.
+        private static void Shoot(Camera cam, RenderTexture rt, GameObject model, float pitch, string path)
+        {
+            var bounds = BoundsOf(model);
+            float radius = bounds.extents.magnitude * Margin;
+            float distance = radius / Mathf.Sin(FieldOfView * 0.5f * Mathf.Deg2Rad);
+            var dir = Quaternion.Euler(pitch, 0f, 0f) * Vector3.forward;
+            cam.transform.position = bounds.center - dir * distance;
+            cam.transform.rotation = Quaternion.LookRotation(dir);
+            cam.Render();
+
+            var previous = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+            tex.SetPixels32(Sticker(tex.GetPixels32(), Size, Size, Size, OutlinePx, ShadowPx));
+            tex.Apply();
+            RenderTexture.active = previous;
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            Debug.Log($"[KnockbackItemIconBaker] {path}");
+        }
+
+        // 산탄 아이콘: 게임과 같은 장갑·꼬리 코드(KnockbackShotView·KnockbackShotTrail)로 세 발을 부채꼴로 놓고 찍는다.
+        private static void BakeSpreadShots(Camera cam, RenderTexture rt)
+        {
+            var glovePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(GlovePrefabPath);
+            if (glovePrefab == null)
+            {
+                Debug.LogError($"[KnockbackItemIconBaker] 프리팹 없음: {GlovePrefabPath}");
+                return;
+            }
+            var root = new GameObject("SpreadIconShots");
+            var material = KnockbackShotView.NewTrailMaterial();
+            try
+            {
+                // 설정 탄 반지름(0.28 m) 기준 지름 — 비율만 맞으면 되므로 고정값으로 찍는다.
+                float diameter = KnockbackShotView.DiameterOf(false, 0.28f);
+                foreach (var (head, tail) in KnockbackShotView.SpreadIconShots(SpreadDegrees, SpreadHeadDistance, SpreadTrailLength))
+                {
+                    var trail = new KnockbackShotTrail(root.transform, material);
+                    trail.Draw(KnockbackShotTrail.Shape(head, tail, diameter), diameter, KnockbackShotView.GloveGlowGradient);
+
+                    // 게임의 장갑 탄과 같은 모양: 지름 크기의 껍데기를 날아가는 쪽으로 돌리고 그 안에 장갑.
+                    var shell = new GameObject("Shot");
+                    shell.transform.SetParent(root.transform, false);
+                    var flight = new Vector3(head.x - tail.x, 0f, head.y - tail.y);
+                    shell.transform.SetPositionAndRotation(new Vector3(head.x, 1f, head.y), Quaternion.LookRotation(flight));
+                    shell.transform.localScale = Vector3.one * diameter;
+                    var glove = Object.Instantiate(glovePrefab, shell.transform);
+                    glove.transform.localScale = Vector3.one * KnockbackShotView.GloveOverHit;
+                }
+                // 꼬리 선은 월드 좌표로 그려진다 — 다른 물체가 없는 먼 자리로 통째로 옮긴다.
+                foreach (var line in root.GetComponentsInChildren<LineRenderer>(true))
+                {
+                    var points = new Vector3[line.positionCount];
+                    line.GetPositions(points);
+                    for (int i = 0; i < points.Length; i++) points[i] += Away;
+                    line.SetPositions(points);
+                }
+                foreach (Transform child in root.transform)
+                {
+                    if (child.GetComponent<LineRenderer>() == null && child.GetComponentInChildren<LineRenderer>() == null) child.position += Away;
+                }
+                Shoot(cam, rt, root, SpreadPitchDegrees, UI.KnockbackItemIcon.IconPathOf(KnockbackItemKind.Spread));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(material.mainTexture);
+                Object.DestroyImmediate(material);
             }
         }
 

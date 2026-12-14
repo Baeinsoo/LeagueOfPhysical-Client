@@ -50,27 +50,6 @@ namespace LOP
                 && predicted.Exhausted == snap.staminaExhausted;
         }
 
-        /// <summary>
-        /// 남의 몸 — 굴리지 않으니 자세를 스냅에서 그대로 받는다(패러세일·기울기·자세 동작이 이 값을 읽는다).
-        /// 이동 상태는 와이어에 없어 접지로 추정한다: 떠 있으면 스카이다이빙으로 본다
-        /// (자세를 아직 안 잡고 그냥 떨어지는 짧은 순간도 스카이다이빙 자세로 그려진다).
-        /// </summary>
-        public static void ApplyRemote(GameFramework.World.Entity entity, EntitySnap snap)
-        {
-            var posture = entity?.Get<Posture>();
-            if (posture == null)
-            {
-                return;   // 자세 개념이 없는 게임 모드
-            }
-            posture.Axis = snap.postureAxis;
-            posture.Gliding = snap.gliding;
-            var motion = entity.Get<MotionState>();
-            if (motion != null)
-            {
-                motion.Value = snap.grounded ? SkydiveMotionState.Walking : SkydiveMotionState.Skydiving;
-            }
-        }
-
         public void ApplyAuthoritative(GameFramework.World.Entity entity, EntitySnap snap, float deltaTime)
         {
             var posture = entity.Get<Posture>();

@@ -24,7 +24,7 @@ namespace LOP.UI
 
         /// <summary>
         /// 켜 보일 자세. 패러세일은 시뮬이 실제로 폈을 때만(탈진·발판 위·기절 중엔 왼쪽으로 밀어도 안 펴진다),
-        /// 다이브는 민 쪽으로, 나머지는 대자.
+        /// 다이브는 민 쪽으로, 나머지는 낙하.
         /// </summary>
         public static SkydivePose ActivePose(float slider, bool gliding)
             => gliding ? SkydivePose.Glide
@@ -33,7 +33,7 @@ namespace LOP.UI
     }
 
     /// <summary>
-    /// 자세 그림(패러세일·대자·다이브) — 치비 비율(큰 머리, 짧고 끝이 둥근 팔다리)의 흰 실루엣.
+    /// 자세 그림(패러세일·낙하·다이브) — 치비 비율(큰 머리, 짧고 끝이 둥근 팔다리)의 흰 실루엣.
     /// 48×48 칸에 그린 것을 요소 크기에 맞춰 늘린다 — 그림 파일 없이 어느 크기에서도 또렷하다.
     /// 위젯이라 조작판 상태는 모른다. <see cref="Pose"/>·<see cref="Color"/>·<see cref="ShadowColor"/>만 받는다.
     /// </summary>

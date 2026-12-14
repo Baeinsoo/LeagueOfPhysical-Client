@@ -32,7 +32,7 @@
 }
 .posture-track--active { opacity: 1; right: auto; bottom: auto; }
 
-/* 아이콘 줄: 패러세일·대자·다이브가 레일의 왼쪽·가운데·오른쪽 구간 위에 고정된다.
+/* 아이콘 줄: 패러세일·낙하·다이브가 레일의 왼쪽·가운데·오른쪽 구간 위에 고정된다.
    켜진 것만 또렷하고(흰 원 + 굵은 이름), 나머지는 흐리다. */
 .posture-poses { position: absolute; left: 0; right: 0; top: 0; height: 142px; }
 .posture-pose { position: absolute; top: 0; width: 120px; height: 142px; align-items: center; }

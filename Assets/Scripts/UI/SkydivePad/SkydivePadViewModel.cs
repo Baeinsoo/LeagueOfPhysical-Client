@@ -33,7 +33,7 @@ namespace LOP.UI
         //  시험 이음매 — 고리가 따라갈 카메라. 화면(View)이 쓰는 카메라와 같은 것이어야 "화면 오른쪽 위"가 맞다.
         internal System.Func<UnityEngine.Camera> cameraProvider;
 
-        //  정령이 이보다 가까우면 "잡기!"를 띄운다 — 대자로 2초 안에 닿을 거리쯤.
+        //  정령이 이보다 가까우면 "잡기!"를 띄운다 — 낙하 자세로 2초 안에 닿을 거리쯤.
         private const float CatchHintDistance = 40f;
 
         private readonly ReactiveProperty<float> staminaRatio = new ReactiveProperty<float>(1f);
@@ -131,7 +131,7 @@ namespace LOP.UI
             input?.SetPosture(slider > 0f ? slider : 0f);
         }
 
-        /// <summary>손을 떼면 대자로 돌아온다. 스카이다이빙 상태 자체는 착지 전까지 유지된다.</summary>
+        /// <summary>손을 떼면 낙하 자세로 돌아온다. 스카이다이빙 상태 자체는 착지 전까지 유지된다.</summary>
         public void ReleasePosture()
         {
             input?.SetPosing(false);

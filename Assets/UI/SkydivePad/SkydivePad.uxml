@@ -17,7 +17,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- 오른손: 자세. 누른 자리가 중립(대자)이 되는 떠 있는 슬라이더다. -->
+        <!-- 오른손: 자세. 누른 자리가 중립(낙하)이 되는 떠 있는 슬라이더다. -->
         <ui:VisualElement name="posture-area" class="posture-area">
             <!-- 늘 보인다. 위 줄은 세 자세 아이콘(그림은 뷰가 붙인다), 아래는 레일 — 값과 문턱만 보인다.
                  켜진 자세의 아이콘과 레일 구간만 밝다. -->
@@ -30,7 +30,7 @@
                     </ui:VisualElement>
                     <ui:VisualElement name="posture-pose-spread" class="posture-pose posture-pose-spread" picking-mode="Ignore">
                         <ui:VisualElement name="posture-halo-spread" class="posture-halo" picking-mode="Ignore" />
-                        <ui:Label name="posture-name-spread" class="posture-name" picking-mode="Ignore" text="대자" />
+                        <ui:Label name="posture-name-spread" class="posture-name" picking-mode="Ignore" text="낙하" />
                     </ui:VisualElement>
                     <ui:VisualElement name="posture-pose-dive" class="posture-pose posture-pose-dive" picking-mode="Ignore">
                         <ui:VisualElement name="posture-halo-dive" class="posture-halo" picking-mode="Ignore" />

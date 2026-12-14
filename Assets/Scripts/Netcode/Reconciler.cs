@@ -37,6 +37,8 @@ namespace LOP
         private readonly ActorRegistry actorRegistry;
         private readonly IServerCorrectionHandler correction;
         private readonly RemoteInputSystem remoteInput;
+        //  늦은 날갯짓(spec 2026-12-14 §9): 서버와 같은 결론 규칙을 재생 동안만 쓴다. 상태는 버퍼 장부에 두고 되감기마다 새로 채운다.
+        private readonly LateOneShotSystem lateOneShots = new LateOneShotSystem();
 
         // 가장 새 틱의 스냅 배치(엔티티 id → 스냅). 서버가 한 틱 분을 한 메시지로 보내므로
         // 틱이 올라가면 앞 배치는 이미 처리됐거나 낡은 것이다.
@@ -333,7 +335,8 @@ namespace LOP
                 pendingSnaps.Clear();
                 return;
             }
-            Replay(anchorTick, currentTick, deltaTime, inputBuffer);
+            pendingSnaps.TryGetValue(entityId, out var settledBy);
+            Replay(anchorTick, currentTick, deltaTime, inputBuffer, settledBy);
 
             NotifyRenderCorrections(entityId, deltaTime);
             pendingSnaps.Clear();
@@ -373,14 +376,27 @@ namespace LOP
         // 이미 예측했던 과거 틱(anchor+1 ~ currentTick-1)을 이동+물리로 재구성.
         // 내 입력은 inputHistory에서, 남의 입력은 서버가 되뿌려 준 것에서 꺼내 매 틱 다시
         // 먹인다 — 라이브와 재생이 같은 입력을 봐야 같은 답이 나온다.
-        private void Replay(long anchorTick, long currentTick, float deltaTime, InputBuffer inputBuffer)
+        //
+        // settledBy = 이 되감기의 근거인 내 서버 스냅. 거기 "결론 안 남"으로 나온 내 날갯짓·대시는 서버가 아직 모르는 것이라
+        // 곧 늦게라도 받아 준다 — 앵커 앞에 눌렀어도 빼지 않고, 서버와 같은 규칙(가장 이른 틱·허용 틱 수·대체·무효)으로 다시 넣는다.
+        // 스냅 없이 되감을 때(null)는 넣지 않는다 — 앞서 되감을 때 이미 넣어 저장본에 들어 있다.
+        private void Replay(long anchorTick, long currentTick, float deltaTime, InputBuffer inputBuffer, EntitySnap settledBy = null)
         {
+            bool late = settledBy != null && lateOneShots.NoteUnsettled(inputBuffer, anchorTick,
+                OneShotHistory.Bits(inputHistory, anchorTick, c => c.Jump), settledBy.jumpSettledBits,
+                OneShotHistory.Bits(inputHistory, anchorTick, c => c.Dash), settledBy.dashSettledBits);
+            var readiness = late ? inputBuffer.Owner?.Get<OneShotReadiness>() : null;
+
             // 재생이 만든 연출 이벤트(cue 등)는 이미 라이브 때 방출됐으므로 버린다.
             using (worldEventBuffer.Suppress())
             {
                 for (long t = anchorTick + 1; t < currentTick; t++)
                 {
                     inputBuffer.Current = inputHistory.TryGet(t, out var recorded) ? recorded : null;
+                    if (late)
+                    {
+                        ResolveLateOneShots(inputBuffer, t, readiness);
+                    }
                     remoteInput.ApplyAll(t);
 
                     // 재생 = 라이브와 같은 단일 진입점. 입력에 실린 발동도 월드가 알아서 한다.
@@ -389,6 +405,23 @@ namespace LOP
                     // 보정값으로 다시 보관한다(다음 비교·재생이 낡은 값을 안 보도록).
                     world.SaveState(t);
                 }
+            }
+        }
+
+        // 입력 기록이 없는 틱도 결론은 내야 한다(서버는 그 틱을 메운 커맨드로 결론 낸다). 빈 커맨드로 내고, 누르지 않았으면 원래대로 비운다.
+        // 누를 때는 사본을 켠다 — 입력 기록의 커맨드는 고치지 않는다.
+        private void ResolveLateOneShots(InputBuffer inputBuffer, long tick, OneShotReadiness readiness)
+        {
+            InputCommand blank = null;
+            if (inputBuffer.Current == null)
+            {
+                blank = new InputCommand();
+                inputBuffer.Current = blank;
+            }
+            lateOneShots.Resolve(inputBuffer, tick, readiness);
+            if (blank != null && ReferenceEquals(inputBuffer.Current, blank))
+            {
+                inputBuffer.Current = null;
             }
         }
 

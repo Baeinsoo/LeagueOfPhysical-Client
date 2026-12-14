@@ -152,5 +152,24 @@ namespace LOP.Tests
             Assert.IsTrue(fresh.Next(true), "비었다가 찼다");
             Assert.IsFalse(fresh.Next(true), "가득 찬 채로는 다시 안 튄다");
         }
+
+        [Test]
+        public void 산탄_아이콘은_가운데_한_발이_위로_양옆이_같은_각도로_벌어진다()
+        {
+            var shots = KnockbackShotView.SpreadIconShots(34f, 1.55f, 1.9f);
+            Assert.AreEqual(3, shots.Length);
+            Assert.AreEqual(0f, shots[1].head.x, 1e-4f, "가운데는 곧장 위");
+            Assert.AreEqual(1.55f, shots[1].head.y, 1e-4f);
+            Assert.AreEqual(-shots[0].head.x, shots[2].head.x, 1e-4f, "양옆은 거울처럼");
+            Assert.Less(shots[0].head.x, 0f, "첫 발은 왼쪽");
+            float angle = Vector2.Angle(shots[0].head, shots[1].head);
+            Assert.AreEqual(34f, angle, 1e-3f);
+            foreach (var (head, tail) in shots)
+            {
+                Assert.AreEqual(1.55f, head.magnitude, 1e-4f, "머리는 원점에서 같은 거리");
+                Assert.AreEqual(1.9f, (head - tail).magnitude, 1e-4f);
+                Assert.Less(tail.magnitude, 0.4f, "꼬리는 원점 근처로 모인다");
+            }
+        }
     }
 }

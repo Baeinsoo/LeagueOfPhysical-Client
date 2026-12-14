@@ -58,6 +58,36 @@ namespace LOP
         public static Color TrailColorOf(bool isBomb) => isBomb ? BombTrailColor : GloveTrailColor;
 
         private static readonly Gradient GloveGlow = KnockbackShotTrail.Fade(TrailColorOf(false), Color.white, 0.45f, 0.3f, 0.15f);
+
+        /// <summary>보통 탄 꼬리 빛 띠 색. 산탄 아이콘을 구울 때도 같은 색을 쓴다.</summary>
+        public static Gradient GloveGlowGradient => GloveGlow;
+
+        /// <summary>
+        /// 꼬리 선 재질 — 띠의 폭 방향으로 가운데가 진하고 가장자리가 투명해지는 결. 선의 점 색(알파)을 그대로 쓰는 셰이더라야
+        /// 꼬리가 흐려진다(Lit은 알파를 무시한다). 재질과 결 텍스처는 부른 쪽이 치운다.
+        /// </summary>
+        public static Material NewTrailMaterial()
+        {
+            var texture = SoftTexture(8, 32, (u, v) => Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(v)), 1.4f));
+            return new Material(Shader.Find("Sprites/Default")) { mainTexture = texture };
+        }
+
+        /// <summary>
+        /// 산탄 아이콘의 세 발 — 위를 향한 가운데 한 발과 좌우로 spreadDegrees만큼 벌어진 두 발. 머리는 원점에서 headDistance,
+        /// 꼬리는 머리 뒤로 trailLength(원점 근처에서 셋이 모여 한 곳에서 터져 나온 것처럼 보인다). 평면 좌표(x, z).
+        /// </summary>
+        public static (Vector2 head, Vector2 tail)[] SpreadIconShots(float spreadDegrees, float headDistance, float trailLength)
+        {
+            var shots = new (Vector2, Vector2)[3];
+            float[] angles = { spreadDegrees, 0f, -spreadDegrees };
+            for (int i = 0; i < 3; i++)
+            {
+                float a = angles[i] * Mathf.Deg2Rad;
+                var dir = new Vector2(-Mathf.Sin(a), Mathf.Cos(a));
+                shots[i] = (dir * headDistance, dir * (headDistance - trailLength));
+            }
+            return shots;
+        }
         private static readonly Gradient BombGlow = KnockbackShotTrail.Fade(TrailColorOf(true), Color.white, 0.6f, 0.35f, 0.15f);
 
         private readonly GameFramework.Runner.IRunner runner;
@@ -421,8 +451,8 @@ namespace LOP
             material = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.white };
             // 선의 점 색(알파)을 그대로 쓰는 셰이더라야 꼬리가 흐려진다 — Lit은 알파를 무시한다.
             // 띠의 폭 방향으로 가운데가 진하고 가장자리가 투명해지는 결을 입혀 부드럽게 번지게 한다.
-            trailTexture = SoftTexture(8, 32, (u, v) => Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(v)), 1.4f));
-            trailMaterial = new Material(Shader.Find("Sprites/Default")) { mainTexture = trailTexture };
+            trailMaterial = NewTrailMaterial();
+            trailTexture = (Texture2D)trailMaterial.mainTexture;
             sparkTexture = SoftTexture(32, 32, (u, v) => Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(u * u + v * v)), 1.5f));
             sparkMaterial = new Material(Shader.Find("Sprites/Default")) { mainTexture = sparkTexture };
             sparks = CreateSparks(root, sparkMaterial);

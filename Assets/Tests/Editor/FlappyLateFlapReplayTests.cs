@@ -111,6 +111,8 @@ namespace LOP.Tests
         }
 
         /// <summary>서버: 날갯짓을 <paramref name="arriveTick"/>에야 받는다(0이면 끝내 못 받음).</summary>
+        const long Never = long.MinValue;
+
         sealed class Server
         {
             public readonly Side Side = new Side(FlappyLateFlap.WindowTicks);
@@ -148,6 +150,7 @@ namespace LOP.Tests
                     rotation = new Quaternion(motion.Rotation.X, motion.Rotation.Y, motion.Rotation.Z, motion.Rotation.W).eulerAngles,
                     velocity = new Vector3(motion.Velocity.X, motion.Velocity.Y, motion.Velocity.Z),
                     jumpSettledBits = Side.Buffer.Flaps.SettledBits(tick),
+                    lateAcks = true,
                 };
             }
         }
@@ -173,10 +176,11 @@ namespace LOP.Tests
         public void 결론_비트가_와이어에서_클라_스냅으로_옮겨진다()
         {
             EntitySnap mapped = MapperConfig.mapper.Map<EntitySnap>(
-                new global::EntitySnap { JumpSettledBits = 0x80000005u, DashSettledBits = 2u });
+                new global::EntitySnap { JumpSettledBits = 0x80000005u, DashSettledBits = 2u, LateAcks = true });
 
             Assert.AreEqual(0x80000005u, mapped.jumpSettledBits);
             Assert.AreEqual(2u, mapped.dashSettledBits);
+            Assert.IsTrue(mapped.lateAcks);
         }
 
         [Test]
@@ -184,7 +188,7 @@ namespace LOP.Tests
         {
             var client = new Client(FlappyLateFlap.WindowTicks);
             client.Live(0, 110);
-            var server = new Server(arriveTick: 0);
+            var server = new Server(arriveTick: Never);
             server.RunTo(101);
 
             client.Receive(server.Snap(101), now: 110);
@@ -201,7 +205,7 @@ namespace LOP.Tests
         {
             var client = new Client(FlappyLateFlap.WindowTicks);
             client.Live(0, 110);
-            var server = new Server(arriveTick: 0);
+            var server = new Server(arriveTick: Never);
             server.RunTo(101);
             var snap = server.Snap(101);
             snap.jumpSettledBits = 1u << 1;   // 101 - 1 = 100틱 날갯짓: 서버가 이미 결론(예: 기절이라 무효)
@@ -212,11 +216,27 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 결론_비트를_싣지_않는_서버면_다시_넣지_않는다()
+        {
+            //  옛 서버(또는 창을 끈 서버)는 비트를 늘 0으로 보낸다 — "아직 모른다"로 읽으면 제때 적용된 날갯짓을 한 번 더 넣는다.
+            var client = new Client(FlappyLateFlap.WindowTicks);
+            client.Live(0, 110);
+            var server = new Server(arriveTick: Never);
+            server.RunTo(101);
+            var snap = server.Snap(101);
+            snap.lateAcks = false;
+
+            client.Receive(snap, now: 110);
+
+            AssertSame(Reference(-1, 110).PositionAt(109), client.Side.PositionAt(109), "1단계처럼 날갯짓 없는 궤적");
+        }
+
+        [Test]
         public void 허용_틱보다_늦으면_넣지_않는다()
         {
             var client = new Client(FlappyLateFlap.WindowTicks);
             client.Live(0, 120);
-            var server = new Server(arriveTick: 0);
+            var server = new Server(arriveTick: Never);
             server.RunTo(110);
 
             //  앵커 110 → 가장 이른 적용 111 = 원래 틱 + 11. 서버도 만료로 버린다.
@@ -230,7 +250,7 @@ namespace LOP.Tests
         {
             var client = new Client(window: 0);
             client.Live(0, 110);
-            var server = new Server(arriveTick: 0);
+            var server = new Server(arriveTick: Never);
             server.RunTo(101);
 
             client.Receive(server.Snap(101), now: 110);

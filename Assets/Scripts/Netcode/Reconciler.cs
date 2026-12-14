@@ -346,6 +346,16 @@ namespace LOP
                     continue;
                 }
                 var after = GameFramework.World.EntityMotionExtensions.GetPosition(target).ToNumerics();
+                if (pair.Key == entityId)
+                {
+                    // [진단용 임시] 보정이 지금 화면의 내 새를 얼마나 옮겼나 = 눈에 보이는 튐(spec 2026-12-14 §9 측정).
+                    // [ReconSpike]는 앵커 틱의 예측 오차라, 그 틱에 서버가 아직 모르는 날갯짓이 있으면 2단계에서도 크게 찍힌다.
+                    float moved = System.Numerics.Vector3.Distance(pair.Value, after);
+                    if (moved > 0.02f)
+                    {
+                        Debug.LogWarning($"[ReconMove] moved={moved:F3} dy={after.Y - pair.Value.Y:F3}");
+                    }
+                }
                 if (pair.Key != entityId)
                 {
                     // [진단용 임시] 되감기 재생이 "지금 화면 자리"를 얼마나 옮겼나 = 눈에 보이는 튐.
@@ -369,7 +379,9 @@ namespace LOP
         // 스냅 없이 되감을 때(null)는 넣지 않는다 — 앞서 되감을 때 이미 넣어 저장본에 들어 있다.
         private void Replay(long anchorTick, long currentTick, float deltaTime, InputBuffer inputBuffer, EntitySnap settledBy = null)
         {
-            bool late = settledBy != null && lateOneShots.NoteUnsettled(inputBuffer, anchorTick,
+            //  비트를 실었다는 표시가 없는 스냅(옛 서버·창 꺼짐)은 0이 "아직 모름"이 아니다 — 넣지 않는다(1단계 동작).
+            bool late = settledBy != null && settledBy.lateAcks && inputBuffer.LateOneShotWindow > 0
+                && lateOneShots.NoteUnsettled(inputBuffer, anchorTick,
                 OneShotHistory.Bits(inputHistory, anchorTick, c => c.Jump), settledBy.jumpSettledBits,
                 OneShotHistory.Bits(inputHistory, anchorTick, c => c.Dash), settledBy.dashSettledBits);
             var readiness = late ? inputBuffer.Owner?.Get<OneShotReadiness>() : null;

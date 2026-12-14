@@ -73,7 +73,7 @@ namespace LOP
                 //  늦은 날갯짓(spec 2026-12-14 §9): 서버가 아직 모르는 내 날갯짓을 되감을 때 서버와 같은 규칙으로 다시 넣는다.
                 //  창·스위치는 서버와 같은 곳에서 읽는다. 준비 기록은 "그 틱에 받을 수 있었나" — 없으면 다 무효로 결론 난다.
                 var buffer = worldEntity.Get<InputBuffer>();
-                buffer.LateOneShotWindow = FlappyLateFlap.WindowTicks;
+                buffer.LateOneShotWindow = FlappyLateFlap.ClientReplay() ? FlappyLateFlap.WindowTicks : 0;
                 buffer.LateOneShotApply = FlappyLateFlap.Apply();
                 worldEntity.Add(new OneShotReadiness());
             }

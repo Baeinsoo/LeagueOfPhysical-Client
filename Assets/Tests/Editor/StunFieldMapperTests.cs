@@ -41,6 +41,17 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 스카이다이브_이동_상태가_와이어와_AutoMapper를_건넌다()
+        {
+            var sent = new global::EntitySnap { MotionState = (int)SkydiveMotionState.Skydiving };
+            var proto = global::EntitySnap.Parser.ParseFrom(Google.Protobuf.MessageExtensions.ToByteArray(sent));
+
+            EntitySnap mapped = MapperConfig.mapper.Map<EntitySnap>(proto);
+
+            Assert.AreEqual((int)SkydiveMotionState.Skydiving, mapped.motionState);
+        }
+
+        [Test]
         public void 스킬_칸이_와이어와_AutoMapper를_건넌다()
         {
             var sent = new global::EntitySnap { KnockbackSkill = (int)KnockbackSkill.Shield };

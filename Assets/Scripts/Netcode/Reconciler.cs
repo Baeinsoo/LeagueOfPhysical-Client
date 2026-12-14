@@ -234,6 +234,19 @@ namespace LOP
             // 상태(예: 자원·쿨다운만 바뀌는 것)를 가진 게임이 오면, 그 게임의 남의 새는 조용히
             // 안 고쳐진다 — 그때는 배치 전체를 correction.Matches에 물어야 한다.
             bool statusMatches = pendingSnaps.TryGetValue(entityId, out var mySnap) && correction.Matches(anchorTick, mySnap);
+            //  남의 몸은 좁게(MatchesRemote) 묻는다 — 몸을 안 움직이는 상태(Skydive 이동 상태)는 위 위치 문이
+            //  대신 열어 주지 않아서, 여기서 안 물으면 남의 몸이 조용히 안 고쳐진다.
+            foreach (var pair in pendingSnaps)
+            {
+                if (statusMatches == false)
+                {
+                    break;
+                }
+                if (pair.Key != entityId && correction.MatchesRemote(anchorTick, pair.Value) == false)
+                {
+                    statusMatches = false;
+                }
+            }
             //  텔레포트는 정의상 이어지지 않는 이동이라, 거리가 작아도 그대로 채택해야 한다.
             if (allClose && statusMatches && teleportedThisBatch.Count == 0)
             {

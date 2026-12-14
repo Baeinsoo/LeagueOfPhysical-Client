@@ -35,6 +35,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8a1a205fe63292f48a994a3063b60cc9
+    m_Address: Assets/Art/Items/Skydive/SD_Glider.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ae6e612eaccaa4264ab357be02c35d70
     m_Address: Assets/Art/Items/KnockbackShot/KB_Glove.prefab
     m_ReadOnly: 0

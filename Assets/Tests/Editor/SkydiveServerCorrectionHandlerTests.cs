@@ -90,6 +90,71 @@ namespace LOP.Tests
                 postureAxis: predictedAxis, gliding: false, staminaExhausted: false)), "양성 대조");
         }
 
+        //  남의 몸은 입력으로 굴리는데 낙하→자세 전이는 슬라이더를 잡은 틱에만 일어난다. 그 틱 입력이
+        //  늦게 와 되감기 범위 밖이면 남의 몸이 영영 낙하로 남는다 — 이동 상태가 다르면 되감고 서버 값으로 덮는다.
+        [Test]
+        public void 이동_상태가_다르면_틀리다()
+        {
+            var handler = Fixture.Handler(out var world, out var diver);
+            world.Tick(0, Fixture.TickInterval);
+            world.SaveState(0);
+            var predicted = diver.Get<MotionState>().Value;
+            var other = predicted == SkydiveMotionState.Skydiving ? SkydiveMotionState.Falling : SkydiveMotionState.Skydiving;
+
+            var differ = Fixture.Snap(diver.Id, tick: 0, motion: other);
+            var same = Fixture.Snap(diver.Id, tick: 0, motion: predicted);
+
+            Assert.IsFalse(handler.Matches(0, differ));
+            Assert.IsTrue(handler.Matches(0, same), "양성 대조");
+        }
+
+        [Test]
+        public void ApplyAuthoritative가_이동_상태를_스냅값으로_덮는다()
+        {
+            var handler = Fixture.Handler(out _, out var diver);
+            diver.Get<MotionState>().Value = SkydiveMotionState.Falling;
+            var snap = Fixture.Snap(diver.Id, tick: Fixture.SnapTick, motion: SkydiveMotionState.Skydiving);
+
+            handler.ApplyAuthoritative(diver, snap, Fixture.TickInterval);
+
+            Assert.AreEqual(SkydiveMotionState.Skydiving, diver.Get<MotionState>().Value);
+        }
+
+        //  0은 "서버가 이 칸을 안 보냈다"(옛 게임서버 이미지 등). 0을 걷기로 읽으면 공중에서 매 스냅 되감고
+        //  걷기로 덮어 패러세일이 매번 접힌다 — 비교도 덮기도 하지 않는다.
+        [Test]
+        public void 이동_상태가_안_왔으면_비교도_덮기도_안_한다()
+        {
+            var handler = Fixture.Handler(out var world, out var diver);
+            world.Tick(0, Fixture.TickInterval);
+            world.SaveState(0);
+            var unknown = Fixture.Snap(diver.Id, tick: 0);
+            unknown.motionState = 0;
+
+            Assert.IsTrue(handler.Matches(0, unknown));
+            Assert.IsTrue(handler.MatchesRemote(0, unknown));
+
+            diver.Get<MotionState>().Value = SkydiveMotionState.Skydiving;
+            handler.ApplyAuthoritative(diver, unknown, Fixture.TickInterval);
+            Assert.AreEqual(SkydiveMotionState.Skydiving, diver.Get<MotionState>().Value);
+        }
+
+        [Test]
+        public void 남의_몸은_이동_상태만_본다()
+        {
+            //  남의 자세 축·활공은 입력이 늘 늦게 와 자주 어긋난다 — 그걸로 되감으면 매 스냅 되감는다.
+            //  이동 상태는 드물게 바뀌고, 놓치면 영영 안 고쳐지므로 이것만 본다.
+            var handler = Fixture.Handler(out var world, out var diver);
+            world.Tick(0, Fixture.TickInterval);
+            world.SaveState(0);
+            var predicted = diver.Get<MotionState>().Value;
+            var other = predicted == SkydiveMotionState.Skydiving ? SkydiveMotionState.Falling : SkydiveMotionState.Skydiving;
+
+            Assert.IsFalse(handler.MatchesRemote(0, Fixture.Snap(diver.Id, tick: 0, motion: other)));
+            Assert.IsTrue(handler.MatchesRemote(0, Fixture.Snap(diver.Id, tick: 0,
+                postureAxis: 0.9f, gliding: true, motion: predicted)), "자세가 달라도 이동 상태가 같으면 통과");
+        }
+
         [Test]
         public void ApplyAuthoritative가_자세_스태미나_탈진을_스냅값으로_덮는다()
         {

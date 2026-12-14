@@ -11,6 +11,13 @@ namespace LOP
         bool Matches(long tick, EntitySnap snap);
 
         /// <summary>
+        /// 남의 몸이 그 틱에 서버와 맞는가. false면 위치가 맞아도 되돌린다. <see cref="Matches"/>보다 좁게 —
+        /// 남의 입력은 늘 늦게 와서 연속값(자세 축 등)은 자주 어긋나니, 놓치면 영영 안 고쳐지는 드문 상태만 본다.
+        /// 기본은 "본다 없음"(위치 판정에 맡김).
+        /// </summary>
+        bool MatchesRemote(long tick, EntitySnap snap) => true;
+
+        /// <summary>
         /// 서버가 진실인 부분을 덮어쓴다. 되돌린 직후에 불린다.
         /// <paramref name="deltaTime"/>는 한 틱의 길이(초)다 — 되감기를 구동하는 쪽이 이미 들고
         /// 있는 값이라 여기로 넘긴다. 핸들러가 러너에서 직접 꺼내면 DI에 고리가 생긴다

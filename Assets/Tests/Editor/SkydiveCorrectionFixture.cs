@@ -40,10 +40,17 @@ namespace LOP.Tests
         /// <summary>다이버 한 명이 든 월드 + 그 월드를 보는 핸들러.</summary>
         public static SkydiveServerCorrectionHandler Handler(
             out SkydiveWorld world, out GameFramework.World.Entity diver)
+            => Handler(out world, out diver, out _);
+
+        /// <summary>다이버 둘(나·남)이 든 월드 + 핸들러. 되감기 문(Reconciler)이 남의 몸을 보는지 잴 때 쓴다.</summary>
+        public static SkydiveServerCorrectionHandler Handler(
+            out SkydiveWorld world, out GameFramework.World.Entity diver, out GameFramework.World.Entity other)
         {
             var registry = new GameFramework.World.EntityRegistry();
             diver = Diver("diver-1");
             registry.Add(diver);
+            other = Diver("diver-2");
+            registry.Add(other);
             world = new SkydiveWorld(registry, new GameFramework.World.WorldEventBuffer(),
                 new SkydiveMoveSystem(), new StaminaSystem(), new WindDriftSystem(),
                 //  이 파일은 보정만 본다 — 결승 판정은 관심사가 아니라 스코프와 같은 축·방향으로만 맞춘다.
@@ -57,9 +64,11 @@ namespace LOP.Tests
         }
 
         public static EntitySnap Snap(string entityId, long tick, float postureAxis = 0f,
-            bool gliding = false, float stamina = 0f, bool staminaExhausted = false)
+            bool gliding = false, float stamina = 0f, bool staminaExhausted = false,
+            SkydiveMotionState motion = SkydiveMotionState.Falling)   // 픽스처 다이버는 공중에서 시작 — 첫 틱 뒤 낙하
             => new EntitySnap
             {
+                motionState = (int)motion + 1,   // 와이어는 값+1(0 = 서버가 안 보냄)
                 entityId = entityId,
                 tick = tick,
                 postureAxis = postureAxis,

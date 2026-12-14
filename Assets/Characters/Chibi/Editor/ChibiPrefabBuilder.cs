@@ -151,6 +151,7 @@ namespace LOP.CharacterEditor
             var land = fall.AddTransition(idle);
             land.AddCondition(AnimatorConditionMode.IfNot, 0, "Falling");
             land.duration = 0.15f;
+            AddSkyPoses(c, sm, fall);
             idle.AddTransition(run).AddCondition(AnimatorConditionMode.If, 0, "Run");
             run.AddTransition(idle).AddCondition(AnimatorConditionMode.IfNot, 0, "Run");
             foreach (var (state, trigger) in new[] { (happy, "Happy"), (sad, "Sad") })
@@ -165,6 +166,38 @@ namespace LOP.CharacterEditor
                 back.duration = 0.2f;
             }
             return c;
+        }
+
+        //  스카이다이브 자세 — 스카이다이빙에 들어가면 Fall에서 SkyPose(낙하↔다이브 블렌드)로, 패러세일이면 Glide로.
+        //  다른 모드는 Skydiving을 켜지 않으므로 기존 동작은 그대로다.
+        private static void AddSkyPoses(AnimatorController c, AnimatorStateMachine sm, AnimatorState fall)
+        {
+            c.AddParameter(LOP.SkydiveGliderRules.SkydivingParam, AnimatorControllerParameterType.Bool);
+            c.AddParameter(LOP.SkydiveGliderRules.GlidingParam, AnimatorControllerParameterType.Bool);
+            c.AddParameter(LOP.SkydiveGliderRules.DiveAxisParam, AnimatorControllerParameterType.Float);
+
+            var tree = new BlendTree { name = "SkyPose", blendParameter = LOP.SkydiveGliderRules.DiveAxisParam, useAutomaticThresholds = false };
+            AssetDatabase.AddObjectToAsset(tree, c);
+            tree.AddChild(ChibiSkyPoses.BuildSpread(Dir + "/Anim"), 0f);
+            tree.AddChild(ChibiSkyPoses.BuildDive(Dir + "/Anim"), 1f);
+            var skyPose = sm.AddState("SkyPose");
+            skyPose.motion = tree;
+            var glide = sm.AddState("Glide");
+            glide.motion = ChibiSkyPoses.BuildGlide(Dir + "/Anim");
+
+            Transition(fall, skyPose, LOP.SkydiveGliderRules.SkydivingParam, AnimatorConditionMode.If, 0.15f);
+            Transition(skyPose, glide, LOP.SkydiveGliderRules.GlidingParam, AnimatorConditionMode.If, 0.2f);
+            Transition(glide, skyPose, LOP.SkydiveGliderRules.GlidingParam, AnimatorConditionMode.IfNot, 0.15f);
+            Transition(skyPose, fall, LOP.SkydiveGliderRules.SkydivingParam, AnimatorConditionMode.IfNot, 0.15f);
+            Transition(glide, fall, LOP.SkydiveGliderRules.SkydivingParam, AnimatorConditionMode.IfNot, 0.15f);
+        }
+
+        private static void Transition(AnimatorState from, AnimatorState to, string parameter, AnimatorConditionMode mode, float duration)
+        {
+            var t = from.AddTransition(to);
+            t.AddCondition(mode, 0, parameter);
+            t.duration = duration;
+            t.hasExitTime = false;
         }
 
         /// <summary>달리기 빠르기 배수(기본 1) — 넉백은 실제 속도에 맞춰 바꾼다(<see cref="LOP.KnockbackRunFxView"/>).</summary>

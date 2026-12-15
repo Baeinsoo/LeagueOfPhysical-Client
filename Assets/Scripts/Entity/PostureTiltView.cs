@@ -81,8 +81,14 @@ namespace LOP
             }
 
             // 기울기는 *자세 중인* 몸의 연출이다 — 걷거나 그냥 떨어지는 중이면 똑바로 선다(SkydivePoseTilt).
-            float targetPitch = SkydivePoseTilt.TargetPitch(
+            //  쓰러져 있는 동안은 기울이지 않는다 — 납작한 몸이 비스듬히 박히면 이상하다(SkydiveDownedView가 그 위에 장면을 얹는다).
+            bool downed = worldEntity.Has<SkydiveDowned>();
+            float targetPitch = downed ? 0f : SkydivePoseTilt.TargetPitch(
                 worldEntity.Get<MotionState>()?.Value ?? SkydiveMotionState.Walking, posture.Gliding, posture.Axis);
+            if (downed)
+            {
+                CurrentPitch = 0f;
+            }
             CurrentPitch = Mathf.MoveTowards(CurrentPitch, targetPitch, PitchDegreesPerSecond * Time.deltaTime);
 
             SkydivePoseTilt.ModelPose(CurrentPitch, restPosition, restRotation, out var position, out var rotation);

@@ -20,6 +20,10 @@ namespace LOP
         Rumble,
         NewBest,
         Milestone,
+        Splat,
+        Zap,
+        Flutter,
+        Poof,
     }
 
     /// <summary>

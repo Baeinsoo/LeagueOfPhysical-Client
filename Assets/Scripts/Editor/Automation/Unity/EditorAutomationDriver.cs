@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using LOP.UI;
-using Unity.Pipeline.Editor.Commands.Capture;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -212,13 +211,18 @@ namespace LOP.EditorTools.Automation
             return true;
         }
 
+        static readonly MethodInfo CaptureGameView =
+            Type.GetType("Unity.Pipeline.Editor.Commands.Capture.CaptureCommands, Unity.Pipeline.Editor", throwOnError: true)
+                .GetMethod("CaptureGameView", BindingFlags.Public | BindingFlags.Static);
+
         public bool CapturePng(int width, int height, out byte[] png, out string why)
         {
             try
             {
                 //  재생 중엔 합성된 화면(UI Toolkit 포함), 아니면 카메라 그림. 파이프라인의 save_path는 Assets 아래로 묶여 있어 바이트로 받는다.
-                var capture = CaptureCommands.CaptureGameView(width, height, null, null, false, 0, EditorApplication.isPlaying ? "screen" : "camera");
-                png = Convert.FromBase64String(capture.Base64);
+                //  파이프라인 0.6부터 캡처 함수가 internal이라 같은 함수를 리플렉션으로 부른다(capture_game_view 명령과 같은 그림).
+                var capture = CaptureGameView.Invoke(null, new object[] { width, height, null, null, false, 0, EditorApplication.isPlaying ? "screen" : "camera" });
+                png = Convert.FromBase64String((string)capture.GetType().GetProperty("Base64").GetValue(capture));
                 why = null;
                 return true;
             }

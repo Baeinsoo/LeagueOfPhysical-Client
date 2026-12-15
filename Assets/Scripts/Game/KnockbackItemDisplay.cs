@@ -82,10 +82,6 @@ namespace LOP
             return 1f - (float)(seconds / SlamFlashSeconds);
         }
 
-        /// <summary>머리 위 표시: 되살아남 ✚, 폭탄 ●, 필살기 준비 ★. 없으면 빈 글자.</summary>
-        public static string HeadMarks(KnockbackSkill skill, bool superReady)
-            => (skill == KnockbackSkill.Bomb ? "●" : "") + (superReady ? "★" : "");
-
         /// <summary>스탯 점: 찬 단계 ●, 빈 단계 ○.</summary>
         public static string Pips(int level, int max)
         {

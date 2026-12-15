@@ -6,48 +6,54 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 몸마다 머리 위에 위험도 "N%"를 띄우고 몸 가장자리 빛도 같은 색으로 물들인다(많이 맞을수록 멀리 날아간다는 걸 한눈에). 이름표(CharacterNameplate)와 같은
-    /// 월드 공간 UI 패널 방식 — 화면을 보는 방향으로 세우고 거리에 비례해 키워 화면에서 크기가 일정하다.
+    /// 몸마다 머리 위에 이름 한 줄 + 위험도 "N%" + 배지(많아야 2개)를 띄우고 몸 가장자리 빛도 위험도 색으로 물들인다.
+    /// 넉백 판에서는 공용 이름표(CharacterNameplate)를 끄고 이것 하나만 쓴다 — 레벨·띠·칭호 없이 브롤스타즈처럼 간단히.
+    /// 내 머리 위엔 이름이 없다(발밑 노란 고리). 규칙은 <see cref="KnockbackHeadDisplay"/>.
+    /// 월드 공간 UI 패널 — 화면을 보는 방향으로 세우고 거리에 비례해 키워 화면에서 크기가 일정하다.
     /// 값은 몸의 KnockbackBody.DamagePercent다: 남은 서버 스냅이 쓰고, 나는 예측한 뒤 서버 결과로 보정된다.
     /// </summary>
     public class KnockbackDamageLabel : IStartable, System.IDisposable
     {
         private const string PanelSettingsResource = "UI/WorldSpaceNameplatePanelSettings";
         private const string UxmlResource = "UI/KnockbackDamageLabel";
-        // 이름표(머리 위 2.0)보다 위에 둔다.
-        private static readonly Vector3 HeadOffset = new Vector3(0f, 2.7f, 0f);
+        private static readonly Vector3 HeadOffset = new Vector3(0f, 2.5f, 0f);
         private const float ScreenSizeFactor = 0.075f;
 
-        public const int YellowAt = 40;
-        public const int OrangeAt = 80;
-        public const int RedAt = 120;
-        public const int BlinkAt = 150;
-        private const float BlinkPerSecond = 8f;
+        public const int YellowAt = 50;
+        public const int OrangeAt = 100;
+        public const int RedAt = 150;
+        public const int HotAt = 150;
+        /// <summary>뜨거운 구간(150 이상) 숫자 뒤 빨간 빛이 한 번 오르내리는 시간.</summary>
+        public const float HotPulseSeconds = 1.2f;
         private const string ToonShaderName = "LOP/Toon";
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
         private static readonly int RimStrengthId = Shader.PropertyToID("_RimStrength");
 
-        public static readonly Color YellowColor = KnockbackTheme.Hex(0xFFD54A);
-        public static readonly Color OrangeColor = KnockbackTheme.Hex(0xFF8C1A);
+        public static readonly Color YellowColor = KnockbackTheme.Hex(0xFFD23F);
+        public static readonly Color OrangeColor = KnockbackTheme.Hex(0xFF8A1F);
         public static readonly Color RedColor = KnockbackTheme.Hex(0xFF3B30);
 
         private class Entry
         {
             public GameObject go;
+            public Label name;
             public Label label;
-            public LOP.UI.KnockbackItemIcon icon;
+            public VisualElement badgeRow;
+            public readonly List<KnockbackHeadBadge> shownBadges = new List<KnockbackHeadBadge>();
             public string shownText;
+            public string shownName;
+            public Color shownNameColor;
             public Renderer[] bodyRenderers;
             public Color[] baseRimColors;
             public float[] baseRimStrengths;
             public GameObject bodyOwner;
             public float appliedTint = -1f;
-            public bool appliedBlinkOn = true;
         }
 
         private readonly ActorRegistry actors;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly KnockbackClientState state;
+        private readonly IGameDataStore gameDataStore;
 
         private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
         private readonly List<string> gone = new List<string>();
@@ -57,48 +63,32 @@ namespace LOP
         private KnockbackLateUpdateDriver driver;
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
 
-        public KnockbackDamageLabel(ActorRegistry actors, GameFramework.World.EntityRegistry entityRegistry, KnockbackClientState state)
+        public KnockbackDamageLabel(ActorRegistry actors, GameFramework.World.EntityRegistry entityRegistry, KnockbackClientState state,
+                                    IGameDataStore gameDataStore)
         {
+            this.gameDataStore = gameDataStore;
             this.actors = actors;
             this.entityRegistry = entityRegistry;
             this.state = state;
         }
 
-        /// <summary>위험도 색(시안 DC): 0 흰색 → 40 노랑 → 80 주황 → 120 이상 빨강, 사이는 이어서 섞는다. HUD·몸·머리 위 숫자가 같이 쓴다.</summary>
+        /// <summary>위험도 색(HUD 2단계 시안): 0~49 흰색, 50 노랑, 100 주황, 150 이상 빨강 — 계단이라 단계가 또렷이 읽힌다. HUD·몸·머리 위 숫자가 같이 쓴다.</summary>
         public static Color ColorFor(int percent)
         {
-            if (percent <= 0) return Color.white;
-            if (percent < YellowAt) return Color.Lerp(Color.white, YellowColor, percent / (float)YellowAt);
-            if (percent < OrangeAt) return Color.Lerp(YellowColor, OrangeColor, (percent - YellowAt) / (float)(OrangeAt - YellowAt));
-            if (percent < RedAt) return Color.Lerp(OrangeColor, RedColor, (percent - OrangeAt) / (float)(RedAt - OrangeAt));
-            return RedColor;
+            if (percent >= RedAt) return RedColor;
+            if (percent >= OrangeAt) return OrangeColor;
+            if (percent >= YellowAt) return YellowColor;
+            return Color.white;
         }
 
-        /// <summary>머리 위 글자: 위험도 뒤에 표시(있으면 한 칸 띄워서).</summary>
-        public static string TextFor(int percent, string marks) => marks.Length == 0 ? percent + "%" : percent + "% " + marks;
+        /// <summary>150 이상: 숫자는 그대로 두고 뒤에 빨간 빛이 천천히 오르내린다(깜박임은 읽기 어려워 버렸다).</summary>
+        public static bool IsHot(int percent) => percent >= HotAt;
 
-        /// <summary>그 몸의 표시: 폭탄 ●, 필살기 준비 ★.</summary>
-        public static string MarksOf(GameFramework.World.Entity entity)
-        {
-            var loadout = entity?.Get<KnockbackLoadout>();
-            return KnockbackItemDisplay.HeadMarks(
-                entity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None,
-                loadout != null && loadout.SuperGauge >= KnockbackLoadout.MaxSuperGauge);
-        }
+        /// <summary>뜨거운 구간 빨간 빛의 세기(0.25~0.95). 꺼지지 않는다.</summary>
+        public static float HotGlowAlpha(float time) => 0.6f + 0.35f * Mathf.Sin(time / HotPulseSeconds * Mathf.PI * 2f);
 
-        /// <summary>머리 위 숫자 옆에 띄울 아이템 그림 — 산탄·방패만(폭탄은 ● 글자).</summary>
-        public static KnockbackItemKind? HeadIconOf(KnockbackSkill skill)
-            => skill == KnockbackSkill.Spread ? KnockbackItemKind.Spread
-             : skill == KnockbackSkill.Shield ? KnockbackItemKind.Shield
-             : (KnockbackItemKind?)null;
-
-        /// <summary>150 이상이면 숫자와 몸이 초당 8번 깜박인다(그림만).</summary>
-        public static bool IsBlinking(int percent) => percent >= BlinkAt;
-
-        /// <summary>몸 가장자리 빛을 원래 값에서 위험도 색으로 얼마나 옮길지(0이면 원래 그대로, 120 이상 1).</summary>
+        /// <summary>몸 가장자리 빛을 원래 값에서 위험도 색으로 얼마나 옮길지(0이면 원래 그대로, 150 이상 1).</summary>
         public static float BodyTintAmount(int percent) => Mathf.Clamp01(percent / (float)RedAt);
-
-        public static bool BlinkPhaseOn(float time) => ((int)(time * BlinkPerSecond * 2f) & 1) == 0;
 
         // 몸(보간기 0)과 카메라(3000)가 다 움직인 뒤에 놓아야 한 프레임 늦어 떨리지 않는다.
         public void Start()
@@ -141,18 +131,17 @@ namespace LOP
 
                 var worldEntity = entityRegistry.Get(id);
                 int percent = worldEntity?.Get<KnockbackBody>()?.DamagePercent ?? 0;
-                bool blinkOn = !IsBlinking(percent) || BlinkPhaseOn(Time.unscaledTime);
-                string text = TextFor(percent, MarksOf(worldEntity));
+                string text = percent + "%";
                 if (text != entry.shownText)
                 {
                     entry.shownText = text;
                     entry.label.text = text;
                 }
-                entry.label.style.color = blinkOn ? ColorFor(percent) : Color.white;
-                var headIcon = HeadIconOf(worldEntity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None);
-                entry.icon.style.display = headIcon.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
-                if (headIcon.HasValue) entry.icon.Kind = headIcon.Value;
-                ApplyBodyTint(entry, model, percent, blinkOn);
+                entry.label.style.color = ColorFor(percent);
+                entry.label.style.textShadow = HotShadow(percent, Time.unscaledTime);
+                ShowName(entry, id, worldEntity);
+                ShowBadges(entry, KnockbackHeadDisplay.BadgesOf(worldEntity));
+                ApplyBodyTint(entry, model, percent);
 
                 var position = model.transform.position + HeadOffset;
                 entry.go.transform.position = position;
@@ -174,15 +163,54 @@ namespace LOP
             }
         }
 
+        /// <summary>150 이상이면 숫자 뒤에 천천히 오르내리는 빨간 빛, 아니면 없음. HUD 숫자도 같이 쓴다.</summary>
+        public static StyleTextShadow HotShadow(int percent, float time)
+        {
+            if (!IsHot(percent)) return new StyleTextShadow(StyleKeyword.Null);
+            var glow = RedColor;
+            glow.a = HotGlowAlpha(time);
+            return new StyleTextShadow(new TextShadow { offset = Vector2.zero, blurRadius = 14f, color = glow });
+        }
+
+        private void ShowName(Entry entry, string id, GameFramework.World.Entity worldEntity)
+        {
+            bool isMe = id == gameDataStore?.userEntityId;
+            string name = KnockbackHeadDisplay.NameFor(worldEntity?.Get<PlayerLook>()?.DisplayName, isMe);
+            int myTeam = state.TeamCount >= 2 ? state.MyTeamOf(gameDataStore?.userEntityId, gameDataStore?.formerEntityId) : 0;
+            var color = KnockbackHeadDisplay.NameColor(state.TeamCount, myTeam, state.TeamOf(id));
+            if (name == entry.shownName && color == entry.shownNameColor) return;
+            entry.shownName = name;
+            entry.shownNameColor = color;
+            entry.name.text = name;
+            entry.name.style.color = color;
+            entry.name.style.display = name.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        private static void ShowBadges(Entry entry, List<KnockbackHeadBadge> badges)
+        {
+            if (Same(entry.shownBadges, badges)) return;
+            entry.shownBadges.Clear();
+            entry.shownBadges.AddRange(badges);
+            entry.badgeRow.Clear();
+            foreach (var badge in badges) entry.badgeRow.Add(LOP.UI.KnockbackHeadBadgeView.Create(badge));
+        }
+
+        private static bool Same(List<KnockbackHeadBadge> a, List<KnockbackHeadBadge> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+
         // 옷 색이 든 블록을 지우지 않으려고 받아서 가장자리 빛 두 값만 바꿔 다시 넣는다.
-        private void ApplyBodyTint(Entry entry, GameObject model, int percent, bool blinkOn)
+        private void ApplyBodyTint(Entry entry, GameObject model, int percent)
         {
             if (entry.bodyOwner != model)
             {
                 CacheBody(entry, model);
             }
             if (entry.bodyRenderers.Length == 0) return;
-            float tint = blinkOn ? BodyTintAmount(percent) : 0f;
+            float tint = BodyTintAmount(percent);
             if (Mathf.Approximately(tint, entry.appliedTint)) return;
             entry.appliedTint = tint;
 
@@ -227,14 +255,16 @@ namespace LOP
             var document = go.AddComponent<UIDocument>();
             document.panelSettings = panelSettings;
             document.visualTreeAsset = uxml;
-            document.worldSpaceSize = new Vector2(160f, 60f);
+            document.worldSpaceSize = new Vector2(220f, 110f);
             go.SetActive(true);
-            var icon = new LOP.UI.KnockbackItemIcon();
-            icon.AddToClassList("head-icon");
-            icon.style.display = DisplayStyle.None;
-            var label = document.rootVisualElement.Q<Label>("percent-text");
-            label.parent.Add(icon);
-            return new Entry { go = go, label = label, icon = icon };
+            var root = document.rootVisualElement;
+            return new Entry
+            {
+                go = go,
+                name = root.Q<Label>("name-text"),
+                label = root.Q<Label>("percent-text"),
+                badgeRow = root.Q<VisualElement>("badge-row"),
+            };
         }
 
         public void Dispose()

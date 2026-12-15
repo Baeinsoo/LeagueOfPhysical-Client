@@ -36,7 +36,7 @@ namespace LOP.UI
         private float _superReadyAt = -1f;
         private VisualElement _ammoBar;
         private const float AmmoBarGap = 10f;
-        private readonly List<VisualElement> _ammoFills = new List<VisualElement>();
+        private KnockbackAmmoPips _ammoPips;
         private int _firePointer = -1;
         private Vector2 _fireOrigin;
         private Vector2 _fireButtonShift;
@@ -249,39 +249,16 @@ namespace LOP.UI
 
         private void BuildAmmoBar()
         {
-            var bar = Root.Q<VisualElement>("ammo-bar");
-            _ammoBar = bar;
-            bar.Clear();
-            _ammoFills.Clear();
-            for (int i = 0; i < _viewModel.AmmoMax; i++)
-            {
-                var cell = new VisualElement();
-                cell.AddToClassList("ammo-cell");
-                cell.style.flexGrow = 1;
-                cell.style.marginLeft = i == 0 ? 0 : 4;
-                var fill = new VisualElement();
-                fill.AddToClassList("ammo-fill");
-                cell.Add(fill);
-                bar.Add(cell);
-                _ammoFills.Add(fill);
-            }
+            _ammoBar = Root.Q<VisualElement>("ammo-bar");
+            _ammoBar.Clear();
+            _ammoPips = new KnockbackAmmoPips();
+            _ammoBar.Add(_ammoPips);
         }
 
-        // 찬 칸은 가득, 충전 중인 칸(다음 칸)은 진행만큼, 나머지는 빈 칸.
+        // 찬 칸은 가득, 충전 중인 칸(다음 칸)은 진행만큼, 나머지는 빈 칸. 탄 +1을 먹으면 칸이 늘어난다.
         private void UpdateAmmoBar()
         {
-            //  탄 +1을 먹으면 최대가 늘어난다 — 칸을 다시 만든다.
-            if (_ammoFills.Count != _viewModel.AmmoMax)
-            {
-                BuildAmmoBar();
-            }
-            int ammo = _viewModel.Ammo;
-            float progress = _viewModel.ReloadProgress01;
-            for (int i = 0; i < _ammoFills.Count; i++)
-            {
-                float fill = i < ammo ? 1f : i == ammo ? progress : 0f;
-                _ammoFills[i].style.width = Length.Percent(fill * 100f);
-            }
+            _ammoPips.Set(_viewModel.AmmoMax, _viewModel.Ammo, _viewModel.ReloadProgress01);
         }
 
         // 막대와 버튼은 같은 부모라 버튼의 layout을 그대로 막대 자리 계산에 쓴다.

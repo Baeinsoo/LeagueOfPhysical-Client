@@ -115,12 +115,6 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 팀전_남은_사람_글자()
-        {
-            Assert.AreEqual("우리 팀 2 · 상대 3", KnockbackHudViewModel.TeamAliveText(2, 3));
-        }
-
-        [Test]
         public void 팀별_살아_있는_수는_탈락자를_뺀다()
         {
             var state = new KnockbackClientState();

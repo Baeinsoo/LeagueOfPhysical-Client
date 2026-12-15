@@ -31,26 +31,28 @@ namespace LOP.UI
 
         private readonly ReactiveProperty<string> aliveText = new ReactiveProperty<string>("");
         private readonly KnockbackTheme theme;
-        private readonly ReactiveProperty<string> zoneText = new ReactiveProperty<string>("");
+        private readonly ReactiveProperty<KnockbackZoneStatus> zoneStatus = new ReactiveProperty<KnockbackZoneStatus>(default);
         private readonly ReactiveProperty<string> myDamageText = new ReactiveProperty<string>("");
         private readonly ReactiveProperty<Color> myDamageColor = new ReactiveProperty<Color>(Color.white);
+        private readonly ReactiveProperty<int> myDamagePercent = new ReactiveProperty<int>(-1);
+        private readonly Subject<Unit> myHit = new Subject<Unit>();
 
+        /// <summary>중계판 남은 사람 숫자(rich text — 팀전은 우리 팀 수가 하늘색).</summary>
         public ReadOnlyReactiveProperty<string> AliveText => aliveText;
-        public ReadOnlyReactiveProperty<string> ZoneText => zoneText;
+        /// <summary>중계판 원 상태: 글자·색 단계·남은 시간 막대.</summary>
+        public ReadOnlyReactiveProperty<KnockbackZoneStatus> ZoneStatus => zoneStatus;
+        /// <summary>내 위험도(몸이 없으면 -1). 150 이상의 빨간 빛을 그릴 때 쓴다.</summary>
+        public ReadOnlyReactiveProperty<int> MyDamagePercent => myDamagePercent;
+        /// <summary>내 위험도가 오를 때마다(맞았을 때) 한 번 — 숫자를 흔든다.</summary>
+        public Observable<Unit> MyHit => myHit;
 
         /// <summary>내 몸이 없으면(탈락·관전) 빈 글자.</summary>
         public ReadOnlyReactiveProperty<string> MyDamageText => myDamageText;
         public ReadOnlyReactiveProperty<Color> MyDamageColor => myDamageColor;
 
-        private readonly ReactiveProperty<float> myDangerBar = new ReactiveProperty<float>(0f);
         private readonly ReactiveProperty<string> rosterText = new ReactiveProperty<string>("");
-        /// <summary>위험도 숫자 아래 막대 폭(0~100%).</summary>
-        public ReadOnlyReactiveProperty<float> MyDangerBar => myDangerBar;
         /// <summary>남은 사람 점(살아 있으면 색, 떨어지면 회색).</summary>
         public ReadOnlyReactiveProperty<string> RosterText => rosterText;
-
-        /// <summary>시안 #bar: 폭 = 위험도 / 1.5 %, 150에서 가득.</summary>
-        public static float DangerBarPercent(int damage) => Mathf.Clamp(damage / 1.5f, 0f, 100f);
 
         private static readonly Color OutColor = new Color(0.45f, 0.45f, 0.5f);
 
@@ -270,6 +272,41 @@ namespace LOP.UI
             return hazardEdge ? words.Shrinking : "원이 줄어듭니다 — 바깥 칸이 무너져요";
         }
 
+        public static KnockbackZoneStatus ZoneStatusFor(IReadOnlyList<ZoneStage> stages, long tick, float interval, long gameplayStartTick,
+                                                        long firstRevealTick, int lastStageIndex, bool hazardEdge = false,
+                                                        KnockbackZoneWords words = null)
+        {
+            string text = ZoneTextFor(stages, tick, interval, firstRevealTick, lastStageIndex, hazardEdge, words);
+            ZoneStage? latest = null;
+            for (int i = stages.Count - 1; i >= 0; i--)
+            {
+                if (stages[i].revealTick <= tick) { latest = stages[i]; break; }
+            }
+            if (latest == null)
+            {
+                if (firstRevealTick == long.MaxValue) return new KnockbackZoneStatus(text, KnockbackZoneTone.Calm, 0f);
+                return new KnockbackZoneStatus(text, KnockbackZoneTone.Calm, Share(firstRevealTick - tick, firstRevealTick - gameplayStartTick));
+            }
+            var s = latest.Value;
+            if (tick < s.shrinkStartTick)
+                return new KnockbackZoneStatus(text, KnockbackZoneTone.Calm, Share(s.shrinkStartTick - tick, s.shrinkStartTick - s.revealTick));
+            bool last = s.index >= lastStageIndex && lastStageIndex > 0;
+            if (tick >= s.shrinkEndTick)
+                return new KnockbackZoneStatus(text, last ? KnockbackZoneTone.Final : KnockbackZoneTone.Shrinking, last ? 1f : 0f);
+            return new KnockbackZoneStatus(text, last ? KnockbackZoneTone.Final : KnockbackZoneTone.Shrinking,
+                                           Share(s.shrinkEndTick - tick, s.shrinkEndTick - s.shrinkStartTick));
+        }
+
+        private static float Share(long left, long total) => total <= 0 ? 0f : Mathf.Clamp01(left / (float)total);
+
+        public static Color ZoneToneColor(KnockbackZoneTone tone)
+            => tone == KnockbackZoneTone.Final ? KnockbackDamageLabel.RedColor
+             : tone == KnockbackZoneTone.Shrinking ? KnockbackDamageLabel.OrangeColor
+             : Color.white;
+
+        /// <summary>맞았나 — 위험도가 올랐을 때만. 몸이 처음 생길 때(이전 -1)와 0으로 돌아갈 때는 아니다.</summary>
+        public static bool IsHit(int previousPercent, int percent) => previousPercent >= 0 && percent > previousPercent;
+
         private static int SecondsLeft(long ticks, float interval)
             => Mathf.Max(0, Mathf.CeilToInt(ticks * interval - 1e-4f));
 
@@ -282,15 +319,20 @@ namespace LOP.UI
                 : start + (long)System.Math.Ceiling(config.ZoneFirstRevealSeconds / interval);
         }
 
-        public static string TeamAliveText(int mine, int theirs) => $"우리 팀 {mine} · 상대 {theirs}";
+        /// <summary>중계판 사람 아이콘 옆 숫자. 개인전은 남은 사람 수, 팀전은 "우리 팀 : 상대"(우리 팀 수만 하늘색).</summary>
+        public static string AliveNumberText(int myTeam, int alive, int mine, int theirs)
+        {
+            if (myTeam == 0) return alive < 0 ? "" : alive.ToString();
+            return $"<color=#{ColorUtility.ToHtmlStringRGB(LOP.KnockbackHeadDisplay.AllyColor)}>{mine}</color> : {theirs}";
+        }
 
         private string AliveTextNow()
         {
             if (state.PlayerCount == 0) return "";
             int team = state.TeamCount >= 2 ? state.MyTeamOf(gameDataStore?.userEntityId, gameDataStore?.formerEntityId) : 0;
             return team == 0
-                ? $"남은 사람 {state.AliveCount}"
-                : TeamAliveText(state.AliveCountOfTeam(team), state.AliveCountOfOtherTeams(team));
+                ? AliveNumberText(0, state.AliveCount, 0, 0)
+                : AliveNumberText(team, state.AliveCount, state.AliveCountOfTeam(team), state.AliveCountOfOtherTeams(team));
         }
 
         private readonly KnockbackOffscreenMarkers offscreen;
@@ -330,8 +372,9 @@ namespace LOP.UI
             {
                 double interval = tickUpdater.interval;
                 double renderTick = (tickUpdater.elapsedTime - interval) / interval;
-                zoneText.Value = ZoneTextFor(state.ZoneStages, (long)System.Math.Floor(renderTick), (float)interval,
-                                             FirstRevealTick(interval), config.ZoneStages.Count, config.EdgeMode == 1, theme.Zone);
+                zoneStatus.Value = ZoneStatusFor(state.ZoneStages, (long)System.Math.Floor(renderTick), (float)interval,
+                                                 world.GameplayStartTick, FirstRevealTick(interval), config.ZoneStages.Count,
+                                                 config.EdgeMode == 1, theme.Zone);
             }
 
             string myId = gameDataStore?.userEntityId;
@@ -348,12 +391,13 @@ namespace LOP.UI
             if (body == null)
             {
                 myDamageText.Value = "";
+                myDamagePercent.Value = -1;
                 return;
             }
+            if (IsHit(myDamagePercent.Value, body.DamagePercent)) myHit.OnNext(Unit.Default);
+            myDamagePercent.Value = body.DamagePercent;
             myDamageText.Value = $"{body.DamagePercent}%";
-            bool blinkOn = !KnockbackDamageLabel.IsBlinking(body.DamagePercent) || KnockbackDamageLabel.BlinkPhaseOn(Time.unscaledTime);
-            myDamageColor.Value = blinkOn ? KnockbackDamageLabel.ColorFor(body.DamagePercent) : Color.white;
-            myDangerBar.Value = DangerBarPercent(body.DamagePercent);
+            myDamageColor.Value = KnockbackDamageLabel.ColorFor(body.DamagePercent);
         }
 
         public void Dispose()
@@ -361,13 +405,14 @@ namespace LOP.UI
             koBroadcaster.Ko -= OnKo;
             fxSource.Fx -= OnFx;
             state.Changed -= OnStateChanged;
-            myDangerBar.Dispose();
+            myDamagePercent.Dispose();
+            myHit.Dispose();
             rosterText.Dispose();
             koBroadcaster.Finished -= OnFinished;
             koText.Dispose();
             finishText.Dispose();
             aliveText.Dispose();
-            zoneText.Dispose();
+            zoneStatus.Dispose();
             myDamageText.Dispose();
             myDamageColor.Dispose();
             itemSlots.Dispose();
@@ -381,6 +426,23 @@ namespace LOP.UI
                 if (!a[i].Equals(b[i])) return false;
             }
             return true;
+        }
+    }
+
+    public enum KnockbackZoneTone { Calm, Shrinking, Final }
+
+    /// <summary>위쪽 중계판의 원 상태: 글자, 색 단계, 막대(지금 기다리는 구간의 남은 몫 0~1).</summary>
+    public readonly struct KnockbackZoneStatus
+    {
+        public readonly string Text;
+        public readonly KnockbackZoneTone Tone;
+        public readonly float Remaining01;
+
+        public KnockbackZoneStatus(string text, KnockbackZoneTone tone, float remaining01)
+        {
+            Text = text;
+            Tone = tone;
+            Remaining01 = remaining01;
         }
     }
 

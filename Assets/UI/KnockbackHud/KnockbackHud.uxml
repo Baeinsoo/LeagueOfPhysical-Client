@@ -4,18 +4,34 @@
         <ui:VisualElement name="heat" class="edge-glow edge-heat" picking-mode="Ignore" />
         <!-- 모서리·가장자리에 붙는 글과 칸. 윈도우 매니저가 안전 영역만큼 들인다(아이폰 둥근 모서리). -->
         <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
+            <!-- 위쪽 가운데 중계판: [중계 · 남은 사람 · 원 상태 + 남은 시간 막대]. 남은 사람 점은 그 아래. -->
             <ui:VisualElement name="top-panel" class="top-panel" picking-mode="Ignore">
-                <ui:Label name="alive-text" class="info-text" picking-mode="Ignore" />
-                <ui:Label name="zone-text" class="info-text" picking-mode="Ignore" />
+                <ui:VisualElement name="broadcast" class="broadcast" picking-mode="Ignore">
+                    <ui:VisualElement class="broadcast-tag" picking-mode="Ignore">
+                        <ui:VisualElement name="live-dot" class="live-dot" picking-mode="Ignore" />
+                        <ui:Label text="중계" class="broadcast-tag-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="broadcast-alive" picking-mode="Ignore">
+                        <ui:VisualElement name="person-icon" class="person-icon" picking-mode="Ignore" />
+                        <ui:Label name="alive-text" class="alive-number" enable-rich-text="true" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="broadcast-zone" class="broadcast-zone" picking-mode="Ignore">
+                        <ui:Label name="zone-text" class="zone-text" picking-mode="Ignore" />
+                        <ui:VisualElement class="zone-bar" picking-mode="Ignore">
+                            <ui:VisualElement name="zone-fill" class="zone-fill" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
                 <ui:Label name="roster-text" class="roster-text" enable-rich-text="true" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="ko-panel" class="ko-panel" picking-mode="Ignore">
                 <ui:Label name="ko-text" class="ko-text" enable-rich-text="true" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:Label name="finish-text" class="finish-text" picking-mode="Ignore" />
-            <ui:Label name="damage-text" class="damage-text" picking-mode="Ignore" />
-            <ui:VisualElement name="danger-bar" class="danger-bar" picking-mode="Ignore">
-                <ui:VisualElement name="danger-fill" class="danger-fill" picking-mode="Ignore" />
+            <!-- 왼쪽 위 내 위험도: 아이템 칸과 같은 남색 스티커 판. 맞으면 숫자가 흔들린다. -->
+            <ui:VisualElement name="danger-plate" class="danger-plate" picking-mode="Ignore">
+                <ui:Label text="위험도" class="danger-caption" picking-mode="Ignore" />
+                <ui:Label name="damage-text" class="damage-text" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="item-slots" class="item-slots" picking-mode="Ignore" />
         </ui:VisualElement>

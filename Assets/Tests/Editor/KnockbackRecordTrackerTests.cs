@@ -69,11 +69,8 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void Hud_DangerBar_And_Roster()
+        public void Hud_Roster()
         {
-            Assert.AreEqual(0f, LOP.UI.KnockbackHudViewModel.DangerBarPercent(0));
-            Assert.AreEqual(40f, LOP.UI.KnockbackHudViewModel.DangerBarPercent(60), 1e-4f);
-            Assert.AreEqual(100f, LOP.UI.KnockbackHudViewModel.DangerBarPercent(300));
             string roster = LOP.UI.KnockbackHudViewModel.RosterTextFor(new List<KoPlayer>
             {
                 new KoPlayer("a", -1, "", false, 0), new KoPlayer("b", 5, "a", false, 0),

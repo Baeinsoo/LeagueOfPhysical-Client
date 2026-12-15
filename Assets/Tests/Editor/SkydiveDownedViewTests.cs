@@ -48,6 +48,8 @@ namespace LOP.Tests
             var entity = new GameFramework.World.Entity(id);
             entity.Add(new GameFramework.World.Transform());
             entity.Add(new GameFramework.World.Velocity());
+            entity.Add(new Posture());
+            entity.Add(new MotionState { Value = SkydiveMotionState.Walking });
             entities.Add(entity);
 
             var actorGo = new GameObject("Actor_" + id);
@@ -59,6 +61,9 @@ namespace LOP.Tests
             var chibi = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Characters/Chibi/Chibi.prefab"), actorGo.transform, false);
             spawned.Add(chibi);
             typeof(LOPEntityView).GetField("_visualGameObject", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(entityView, chibi);
+            var tilt = actorGo.AddComponent<PostureTiltView>();
+            typeof(PostureTiltView).GetField("entityRegistry", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(tilt, entities);
+            tilt.SetEntityId(id);
             actors.Add(actor);
             return entity;
         }
@@ -72,6 +77,19 @@ namespace LOP.Tests
             return actor.GetComponent<LOPEntityView>().visualGameObject.transform.Find(ChibiRig.ModelChildName);
         }
 
+        //  실제 프레임 순서(VContainer 뷰 → MonoBehaviour LateUpdate)를 그대로 흉내 낸다.
+        private void RunTilt(string id)
+        {
+            actors.TryGet(id, out var actor);
+            typeof(PostureTiltView).GetMethod("LateUpdate", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(actor.GetComponent<PostureTiltView>(), null);
+        }
+
+        private void Frame(string id, float renderTick, float now)
+        {
+            view.Tick(renderTick, now);
+            RunTilt(id);
+        }
+
         [Test]
         public void 쓰러지면_Model이_납작해진다()
         {
@@ -79,7 +97,7 @@ namespace LOP.Tests
             var rest = ModelOf("me").localScale;
             Down(me, SkydiveRespawnCause.Landing);
 
-            view.Tick(150f, 0f);
+            Frame("me", 150f, 0f);
 
             Assert.AreEqual(rest.y * 0.15f, ModelOf("me").localScale.y, 0.01f);
             Assert.AreEqual(rest.x * 1.4f, ModelOf("me").localScale.x, 0.01f);
@@ -92,15 +110,33 @@ namespace LOP.Tests
             var rest = ModelOf("me").localScale;
             var restPos = ModelOf("me").localPosition;
             Down(me, SkydiveRespawnCause.Door);
-            view.Tick(150f, 0f);
+            Frame("me", 150f, 0f);
             Assert.AreNotEqual(restPos, ModelOf("me").localPosition);
+            Assert.Less(ModelOf("me").localPosition.y, restPos.y - 0.3f, "문 장면의 내려감이 틸트 뒤에도 남는다");
 
             me.Remove<SkydiveDowned>();
-            view.Tick(151f, 0.1f);
+            Frame("me", 151f, 0.1f);
 
             Assert.AreEqual(rest, ModelOf("me").localScale);
             Assert.AreEqual(restPos, ModelOf("me").localPosition);
-            Assert.IsTrue(ModelOf("me").GetComponentsInChildren<Renderer>(true).All(r => r.enabled));
+        }
+
+        [Test]
+        public void 틸트가_처음_보기_전에_쓰러져도_쉬는_자세를_기억한다()
+        {
+            var me = Diver("me");
+            var rest = ModelOf("me").localScale;
+            var restPos = ModelOf("me").localPosition;
+            Down(me, SkydiveRespawnCause.Landing);
+            view.Tick(150f, 0f);
+            Assert.AreEqual(rest, ModelOf("me").localScale, "뷰는 Model을 직접 쓰지 않는다");
+            RunTilt("me");
+
+            me.Remove<SkydiveDowned>();
+            Frame("me", 151f, 0.1f);
+
+            Assert.AreEqual(rest, ModelOf("me").localScale);
+            Assert.AreEqual(restPos, ModelOf("me").localPosition);
         }
 
         [Test]
@@ -109,12 +145,58 @@ namespace LOP.Tests
             var me = Diver("me");
             Down(me, SkydiveRespawnCause.Laser);
 
-            view.Tick(210f, 0f);
+            Frame("me", 210f, 0f);
 
-            var renderers = ModelOf("me").GetComponentsInChildren<Renderer>(true);
-            Assert.Greater(renderers.Length, 0);
-            Assert.IsTrue(renderers.All(r => r.enabled == false));
+            Assert.AreEqual(Vector3.zero, ModelOf("me").localScale);
         }
+
+        [Test]
+        public void 몸이_사라지면_크기를_돌려놓는다()
+        {
+            var me = Diver("me");
+            var rest = ModelOf("me").localScale;
+            Down(me, SkydiveRespawnCause.Landing);
+            Frame("me", 150f, 0f);
+            actors.TryGet("me", out var actor);
+            var tilt = actor.GetComponent<PostureTiltView>();
+
+            entities.Remove("me");
+            view.Tick(151f, 0.1f);
+
+            Assert.AreEqual(Vector3.one, tilt.DownedScale);
+            Assert.AreEqual(Vector3.zero, tilt.DownedOffset);
+        }
+
+        private static Color TopColor(Renderer r)
+        {
+            var block = new MaterialPropertyBlock();
+            r.GetPropertyBlock(block);
+            return block.HasColor("_TopColor") ? block.GetColor("_TopColor") : new Color(-1, -1, -1, -1);
+        }
+
+        private void ScorchRoundTrip(Color? original, Color expectedAfter)
+        {
+            var me = Diver("me");
+            var r = ModelOf("me").GetComponentInChildren<SkinnedMeshRenderer>(true);
+            var b = new MaterialPropertyBlock();
+            if (original.HasValue) b.SetColor("_TopColor", original.Value);
+            r.SetPropertyBlock(original.HasValue ? b : null);
+            Down(me, SkydiveRespawnCause.Laser);
+
+            Frame("me", 150f, 0f);
+            Assert.Less(Mathf.Abs(TopColor(r).r - SkydiveDownedLook.ScorchColor.r), 1e-3f, "검게");
+
+            me.Remove<SkydiveDowned>();
+            Frame("me", 151f, 0.1f);
+            Assert.Less(Mathf.Abs(TopColor(r).r - expectedAfter.r), 1e-3f);
+            Assert.AreEqual(expectedAfter.r < 0f, TopColor(r).r < 0f);
+        }
+
+        [Test]
+        public void 그을림은_원래_칠로_되돌아간다() => ScorchRoundTrip(new Color(0.9f, 0.1f, 0.1f), new Color(0.9f, 0.1f, 0.1f));
+
+        [Test]
+        public void 원래_없던_칸은_그을림_뒤_다시_없다() => ScorchRoundTrip(null, new Color(-1, -1, -1, -1));
 
         [Test]
         public void 쓰러짐이_시작되면_소리_한_번()

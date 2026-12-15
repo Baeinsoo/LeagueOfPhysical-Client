@@ -7,7 +7,8 @@ namespace LOP
     /// <summary>
     /// 몸마다 패러세일 글라이더 — 캐노피(아트 프리팹) + 코드로 만든 손잡이 막대와 줄.
     /// 패러세일이면 톡 튀어나오듯 펼치고, 그만두면 빠르게 접는다. 옆으로 움직이면 그쪽으로 살짝 기운다.
-    /// 글라이더 루트의 로컬 값만 쓰므로 몸 보간기·<see cref="PostureTiltView"/>와 순서를 다투지 않는다.
+    /// 글라이더 루트의 로컬 값만 쓰므로 몸 보간기와 순서를 다투지 않는다. 몸 기울기는 <see cref="PostureTiltView"/>가
+    /// Model 자식에만 얹으므로, 뿌리 자식인 글라이더는 그 각(<see cref="PostureTiltView.CurrentPitch"/>)을 같은 축으로 따로 따라간다.
     /// </summary>
     public sealed class SkydiveGliderView : ILateTickable, System.IDisposable
     {
@@ -93,11 +94,12 @@ namespace LOP
                 }
 
                 var posture = entity.Get<Posture>();
-                Animate(g, SkydiveGliderRules.ShowGlider(motion.Value, posture?.Gliding ?? false), entity, now);
+                float pitch = actor.TryGetComponent<PostureTiltView>(out var tilt) ? tilt.CurrentPitch : 0f;
+                Animate(g, SkydiveGliderRules.ShowGlider(motion.Value, posture?.Gliding ?? false), entity, pitch, now);
             }
         }
 
-        private static void Animate(Glider g, bool show, GameFramework.World.Entity entity, float now)
+        private static void Animate(Glider g, bool show, GameFramework.World.Entity entity, float pitch, float now)
         {
             if (show != g.Shown)
             {
@@ -121,8 +123,10 @@ namespace LOP
             float dt = Mathf.Max(0f, now - g.LastNow);
             g.Bank = Mathf.MoveTowards(g.Bank, SkydiveGliderRules.BankDegrees(sideSpeed), BankDegreesPerSecond * dt);
             g.LastNow = now;
-            //  오른쪽(+x)으로 가면 오른쪽 날개가 내려가게 — z축으로 음의 각.
-            g.Root.localRotation = Quaternion.Euler(0f, 0f, -g.Bank);
+            //  오른쪽(+x)으로 가면 오른쪽 날개가 내려가게 — z축으로 음의 각. 그 위에 몸 기울기를 같은 축으로.
+            g.Root.SetLocalPositionAndRotation(
+                SkydivePoseTilt.TiltPoint(pitch, SkydiveGliderLook.GliderGrip),
+                Quaternion.Euler(pitch, 0f, 0f) * Quaternion.Euler(0f, 0f, -g.Bank));
         }
 
         private Glider Build(GameObject visual, float now)

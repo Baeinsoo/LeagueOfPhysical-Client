@@ -215,12 +215,27 @@ namespace LOP.EditorTools.Automation
 
         static MethodInfo _captureGameView;
 
-        /// <summary>파이프라인의 캡처 함수(0.6부터 internal)를 찾는다. 패키지가 바뀌어 없으면 null과 사유 — 예외를 던지지 않아 캡처 실패로만 남는다.</summary>
+        /// <summary>파이프라인의 캡처 함수(0.6부터 internal)를 찾는다. 없거나 모양(인자 7개, Base64 결과)이 바뀌었으면 null과 사유 — 예외를 던지지 않는다.</summary>
         public static MethodInfo FindCaptureMethod(string typeName, out string why)
         {
-            var method = Type.GetType(typeName, throwOnError: false)?.GetMethod("CaptureGameView", BindingFlags.Public | BindingFlags.Static);
-            why = method == null ? $"{typeName}.CaptureGameView를 찾지 못했다 — 파이프라인 패키지 버전을 확인할 것" : null;
+            var type = Type.GetType(typeName, throwOnError: false);
+            var candidates = type?.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(m => m.Name == "CaptureGameView").ToArray() ?? Array.Empty<MethodInfo>();
+            if (candidates.Length == 0)
+            {
+                why = $"{typeName}.CaptureGameView를 찾지 못했다 — 파이프라인 패키지 버전을 확인할 것";
+                return null;
+            }
+            var method = candidates.FirstOrDefault(m => m.GetParameters().Length == 7 && m.ReturnType.GetProperty("Base64")?.PropertyType == typeof(string));
+            why = method == null ? $"{typeName}.CaptureGameView의 모양이 바뀌었다(인자 7개·Base64 결과를 기대) — 파이프라인 패키지 버전을 확인할 것" : null;
             return method;
+        }
+
+        /// <summary>캡처 결과에서 PNG 바이트를 꺼낸다. 그림이 없으면 null과 사유.</summary>
+        public static byte[] ReadPng(object capture, out string why)
+        {
+            var base64 = capture?.GetType().GetProperty("Base64")?.GetValue(capture) as string;
+            why = base64 == null ? "캡처 결과에 Base64 그림이 없다 — 파이프라인 패키지 버전을 확인할 것" : null;
+            return base64 == null ? null : Convert.FromBase64String(base64);
         }
 
         public bool CapturePng(int width, int height, out byte[] png, out string why)
@@ -240,9 +255,9 @@ namespace LOP.EditorTools.Automation
                     }
                 }
                 var capture = _captureGameView.Invoke(null, new object[] { width, height, null, null, false, 0, EditorApplication.isPlaying ? "screen" : "camera" });
-                png = Convert.FromBase64String((string)capture.GetType().GetProperty("Base64").GetValue(capture));
-                why = null;
-                return true;
+                png = ReadPng(capture, out var unreadable);
+                why = unreadable == null ? null : "화면 캡처 실패: " + unreadable;
+                return png != null;
             }
             catch (Exception e)
             {

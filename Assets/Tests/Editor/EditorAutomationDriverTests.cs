@@ -78,5 +78,31 @@ namespace LOP.Tests
             Assert.IsNull(EditorAutomationDriver.FindCaptureMethod("No.Such.CaptureCommands, No.Such.Assembly", out var why));
             StringAssert.Contains("No.Such.CaptureCommands", why);
         }
+
+        [Test]
+        public void 캡처_함수의_모양이_바뀌면_찾지_않고_사유를_돌려준다()
+        {
+            var typeName = typeof(FakeCaptureCommandsOldShape).AssemblyQualifiedName;
+            Assert.IsNull(EditorAutomationDriver.FindCaptureMethod(typeName, out var why));
+            StringAssert.Contains("모양", why);
+        }
+
+        [Test]
+        public void 캡처_결과에서_그림이_없으면_예외_없이_사유를_돌려준다()
+        {
+            Assert.IsNull(EditorAutomationDriver.ReadPng(new FakeCaptureResultWithoutBase64(), out var why));
+            StringAssert.Contains("Base64", why);
+        }
+
+        //  0.7 이후 바뀐 모양을 흉내 낸 가짜 — 이름은 같고 인자·반환 모양이 다르다.
+        static class FakeCaptureCommandsOldShape
+        {
+            public static object CaptureGameView(int width) => null;
+        }
+
+        class FakeCaptureResultWithoutBase64
+        {
+            public string Image { get; set; }
+        }
     }
 }

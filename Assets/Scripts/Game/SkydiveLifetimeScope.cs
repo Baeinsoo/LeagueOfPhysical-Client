@@ -135,6 +135,7 @@ namespace LOP
             builder.RegisterEntryPoint<SkydiveChibiView>().AsSelf();
             builder.RegisterEntryPoint<SkydiveGliderModel>().AsSelf();
             builder.RegisterEntryPoint<SkydiveGliderView>().AsSelf();
+            builder.RegisterEntryPoint<SkydiveDownedView>().AsSelf();
             builder.RegisterEntryPoint<SkydiveLightningView>().AsSelf();
             //  몸개그 장애물 그림·몸 연출·큰 지형물 잔해 옷(시제품).
             builder.RegisterEntryPoint<SkydiveStormView>().AsSelf();

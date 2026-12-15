@@ -114,6 +114,14 @@ namespace LOP
                     };
                 case FlappySfx.LastStretch:
                     return new[] { Part.Tone(784f, 0.12f, Wave.Square, 0.1f), Part.Tone(1047f, 0.2f, Wave.Square, 0.1f, 0.1f) };
+                case FlappySfx.Splat:
+                    return new[] { Part.Tone(110f, 0.18f, Wave.Sine, 0.5f, 0f, 0.35f), Part.Noise(0.14f, 0.3f, 600f, 0.8f, 0f, Filter.LowPass) };
+                case FlappySfx.Zap:
+                    return new[] { Part.Tone(120f, 0.35f, Wave.Saw, 0.14f, 0f, 1.6f), Part.Noise(0.3f, 0.22f, 3200f, 1.2f, 0f, Filter.HighPass), Part.Tone(60f, 0.3f, Wave.Square, 0.08f) };
+                case FlappySfx.Flutter:
+                    return new[] { Part.Noise(0.07f, 0.12f, 2200f, 0.8f), Part.Noise(0.07f, 0.1f, 2000f, 0.8f, 0.12f), Part.Noise(0.07f, 0.08f, 1800f, 0.8f, 0.24f) };
+                case FlappySfx.Poof:
+                    return new[] { Part.Noise(0.22f, 0.2f, 500f, 0.5f, 0f, Filter.LowPass), Part.Tone(300f, 0.15f, Wave.Sine, 0.1f, 0f, 0.5f) };
                 default:
                     throw new ArgumentOutOfRangeException(nameof(sfx), sfx, "조리법이 없는 소리");
             }

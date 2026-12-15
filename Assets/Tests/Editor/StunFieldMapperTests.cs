@@ -74,5 +74,18 @@ namespace LOP.Tests
             Assert.AreEqual(long.MaxValue, mapped.knockbackNextReloadTick);
             Assert.AreEqual(77, mapped.knockbackCooldownEndTick);
         }
+
+        [Test]
+        public void 스카이다이브_쓰러짐이_와이어와_AutoMapper를_건넌다()
+        {
+            var sent = new global::EntitySnap { DownedStartTick = 100, DownedEndTick = 150, DownedCause = 3 };
+            var proto = global::EntitySnap.Parser.ParseFrom(Google.Protobuf.MessageExtensions.ToByteArray(sent));
+
+            EntitySnap mapped = MapperConfig.mapper.Map<EntitySnap>(proto);
+
+            Assert.AreEqual(100, mapped.downedStartTick);
+            Assert.AreEqual(150, mapped.downedEndTick);
+            Assert.AreEqual(3, mapped.downedCause);
+        }
     }
 }

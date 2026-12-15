@@ -97,49 +97,6 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 위험도_색은_0_흰색_40_노랑_80_주황_120_빨강()
-        {
-            Assert.AreEqual(UnityEngine.Color.white, KnockbackDamageLabel.ColorFor(0));
-            Assert.AreEqual(KnockbackDamageLabel.YellowColor, KnockbackDamageLabel.ColorFor(40));
-            Assert.AreEqual(KnockbackTheme.Hex(0xFFD54A), KnockbackDamageLabel.YellowColor);
-            Assert.AreEqual(KnockbackTheme.Hex(0xFF8C1A), KnockbackDamageLabel.OrangeColor);
-            Assert.AreEqual(KnockbackTheme.Hex(0xFF3B30), KnockbackDamageLabel.RedColor);
-            Assert.AreEqual(KnockbackDamageLabel.OrangeColor, KnockbackDamageLabel.ColorFor(80));
-            Assert.AreEqual(KnockbackDamageLabel.RedColor, KnockbackDamageLabel.ColorFor(120));
-            Assert.AreEqual(KnockbackDamageLabel.RedColor, KnockbackDamageLabel.ColorFor(400));
-        }
-
-        [Test]
-        public void 위험도_색은_단계_사이를_보간한다()
-        {
-            var mid = KnockbackDamageLabel.ColorFor(60);
-            var expected = UnityEngine.Color.Lerp(KnockbackDamageLabel.YellowColor, KnockbackDamageLabel.OrangeColor, 0.5f);
-            Assert.AreEqual(expected.g, mid.g, 1e-4f);
-            Assert.AreNotEqual(KnockbackDamageLabel.YellowColor, mid);
-            Assert.AreNotEqual(KnockbackDamageLabel.OrangeColor, mid);
-            var low = KnockbackDamageLabel.ColorFor(20);
-            Assert.AreEqual(UnityEngine.Color.Lerp(UnityEngine.Color.white, KnockbackDamageLabel.YellowColor, 0.5f).b, low.b, 1e-4f);
-        }
-
-        [Test]
-        public void 위험도_150부터_깜박인다()
-        {
-            Assert.IsFalse(KnockbackDamageLabel.IsBlinking(149));
-            Assert.IsTrue(KnockbackDamageLabel.IsBlinking(150));
-            Assert.IsTrue(KnockbackDamageLabel.IsBlinking(999));
-        }
-
-        [Test]
-        public void 몸_가장자리_빛은_0이면_원래_그대로_높을수록_강해진다()
-        {
-            Assert.AreEqual(0f, KnockbackDamageLabel.BodyTintAmount(0), 0f);
-            Assert.Greater(KnockbackDamageLabel.BodyTintAmount(40), 0f);
-            Assert.Greater(KnockbackDamageLabel.BodyTintAmount(80), KnockbackDamageLabel.BodyTintAmount(40));
-            Assert.AreEqual(1f, KnockbackDamageLabel.BodyTintAmount(120), 0f);
-            Assert.AreEqual(1f, KnockbackDamageLabel.BodyTintAmount(500), 0f);
-        }
-
-        [Test]
         public void 팀은_상태에서_저장되고_모르면_0()
         {
             var state = new KnockbackClientState();

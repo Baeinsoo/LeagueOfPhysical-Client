@@ -1,25 +1,63 @@
 @import url("/Assets/UI/KnockbackHud/KnockbackItemIcon.uss");
 
+/* 머리 위: 이름 한 줄(남만) + 위험도 숫자 + 배지. 띠·판 없이 굵은 외곽선으로 바닥과 분리한다. */
 .label-root {
     flex-grow: 1;
+    justify-content: flex-end;
+    align-items: center;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+}
+
+/* 이름 색은 코드가 준다: 개인전 흰색, 팀전 우리 팀 하늘색. 노랑·주황·빨강은 위험도 몫. */
+.name-text {
+    font-size: 24px;
+    color: rgb(255, 255, 255);
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 4px;
+    -unity-text-outline-color: rgb(16, 16, 33);
+    margin-bottom: -2px;
+    padding: 0;
+}
+
+.value-row {
     flex-direction: row;
-    justify-content: center;
     align-items: center;
 }
 
-/* 월드 위에 뜨는 글자라 배경 판 대신 테두리로 배경과 분리한다. 색은 코드가 피해에 따라 바꾼다. */
+/* 위험도 숫자. 색은 코드가 위험도에 따라(0 흰 → 50 노랑 → 100 주황 → 150 빨강), 150부터 뒤에 빨간 빛. */
 .percent-text {
-    font-size: 40px;
+    font-size: 44px;
     color: rgb(255, 255, 255);
-    -unity-font-style: bold;
     -unity-text-align: middle-center;
-    -unity-text-outline-width: 3px;
-    -unity-text-outline-color: rgba(30, 10, 5, 0.95);
+    -unity-text-outline-width: 5px;
+    -unity-text-outline-color: rgb(16, 16, 33);
+    padding: 0;
 }
 
-/* 산탄·방패를 든 몸: 숫자 옆 작은 아이템 그림 */
-.head-icon {
-    width: 40px;
-    height: 40px;
+.badge-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+/* 작은 동그라미 배지 — 흰 테두리에 아래로 두께. 바탕색은 종류별 클래스. */
+.head-badge {
+    width: 32px;
+    height: 32px;
     margin-left: 4px;
+    border-radius: 16px;
+    border-width: 3px;
+    border-color: rgb(255, 255, 255);
+    border-bottom-width: 5px;
+    border-bottom-color: rgb(16, 16, 33);
+    align-items: center;
+    justify-content: center;
+}
+.head-badge--bomb { background-color: rgb(42, 40, 64); }
+.head-badge--super { background-color: rgb(242, 183, 5); }
+.head-badge--spread { background-color: rgb(31, 168, 138); }
+.head-badge--shield { background-color: rgb(59, 130, 214); }
+
+.head-badge-icon {
+    width: 24px;
+    height: 24px;
 }

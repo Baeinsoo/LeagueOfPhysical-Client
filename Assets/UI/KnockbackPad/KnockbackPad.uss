@@ -42,18 +42,16 @@
     background-image: url("Icons/KB_FireGlove.png"); -unity-background-scale-mode: scale-to-fit;
 }
 
-/* 탄 수 막대 — 발사 버튼 위 10px 가운데. 자리는 버튼 배치가 정해지면 코드가 다시 잡는다(아래 값은 첫 프레임용). */
+/* 탄 칸(HUD 2단계 시안 ③) — 남색 판에 굵은 비스듬한 칸. 칸은 코드가 그리고(KnockbackAmmoPips), 판 크기는 칸 수에 맞춰 늘어난다.
+   자리는 버튼 배치가 정해지면 코드가 다시 잡는다(아래 값은 첫 프레임용). */
 .ammo-bar {
-    position: absolute; right: 289px; bottom: 545px; width: 140px; height: 16px;
-    flex-direction: row; justify-content: space-between;
+    position: absolute; right: 289px; bottom: 545px; height: 60px;
+    padding: 0 15px; align-items: center; justify-content: center;
+    background-color: rgba(24, 23, 43, 0.9);
+    border-width: 4px; border-color: rgba(255, 255, 255, 0.32);
+    border-bottom-width: 9px; border-bottom-color: rgb(16, 16, 33);
+    border-radius: 21px;
 }
-.ammo-cell {
-    width: 42px; height: 16px; border-radius: 4px;
-    background-color: rgba(0, 0, 0, 0.35); border-width: 2px; border-color: rgba(255, 255, 255, 0.6);
-    overflow: hidden; flex-direction: row;
-}
-.ammo-fill { width: 0%; height: 100%; background-color: rgb(255, 214, 90); }
-.ammo-fill--full { width: 100%; }
 
 /* 필살기 바깥 원 — 브롤스타즈 필살기 원(화면 높이 27.5%)과 같은 크기, 버튼과 같은 중심. 그림만이다. */
 .super-ring {

@@ -81,7 +81,7 @@ namespace LOP.Tests
             var safe = root.Q(className: SafeArea.ClassName);
 
             Assert.IsNotNull(safe);
-            foreach (var name in new[] { "top-panel", "damage-text", "danger-bar", "item-slots" })
+            foreach (var name in new[] { "top-panel", "danger-plate", "damage-text", "item-slots" })
             {
                 Assert.IsNotNull(safe.Q(name), name + "는 안전 영역 안");
             }

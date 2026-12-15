@@ -12,28 +12,135 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 24px;
+    top: 12px;
     align-items: center;
 }
 
-.info-text {
-    font-size: 26px;
-    color: rgb(255, 255, 255);
-    background-color: rgba(0, 0, 0, 0.45);
-    padding: 4px 12px;
-    margin-bottom: 4px;
-    border-radius: 6px;
+/* 중계판(시안 ②) — 남색 캡슐 하나. 1920×1080 기준이라 시안(1280 폭)의 1.5배. */
+.broadcast {
+    flex-direction: row;
+    align-items: center;
+    height: 105px;
+    min-width: 582px;
+    background-color: rgba(24, 23, 43, 0.9);
+    border-width: 4px;
+    border-color: rgba(255, 255, 255, 0.32);
+    border-bottom-width: 10px;
+    border-bottom-color: rgb(16, 16, 33);
+    border-radius: 52px;
+    overflow: hidden;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
 }
 
-.damage-text {
-    position: absolute;
-    left: 24px;
-    top: 24px;
-    font-size: 72px;
-    -unity-font-style: bold;
+.broadcast-tag {
+    flex-direction: row;
+    align-items: center;
+    height: 100%;
+    padding-left: 30px;
+    padding-right: 24px;
+    background-color: rgb(198, 45, 58);
+}
+
+.live-dot {
+    width: 15px;
+    height: 15px;
+    border-radius: 8px;
+    margin-right: 10px;
+    background-color: rgb(255, 255, 255);
+}
+
+.broadcast-tag-text {
+    font-size: 27px;
     color: rgb(255, 255, 255);
-    -unity-text-outline-width: 2px;
-    -unity-text-outline-color: rgba(0, 0, 0, 0.8);
+    padding: 0;
+}
+
+.broadcast-alive {
+    flex-direction: row;
+    align-items: center;
+    height: 70%;
+    padding-left: 24px;
+    padding-right: 24px;
+    border-right-width: 3px;
+    border-right-color: rgba(255, 255, 255, 0.18);
+}
+
+.person-icon {
+    width: 33px;
+    height: 33px;
+    margin-right: 12px;
+}
+
+.alive-number {
+    font-size: 45px;
+    color: rgb(255, 255, 255);
+    -unity-text-outline-width: 4px;
+    -unity-text-outline-color: rgb(16, 16, 33);
+    padding: 0;
+}
+
+.broadcast-zone {
+    flex-grow: 1;
+    justify-content: center;
+    padding-left: 21px;
+    padding-right: 30px;
+}
+
+.zone-text {
+    font-size: 28px;
+    color: rgb(255, 255, 255);
+    padding: 0;
+    margin-bottom: 7px;
+}
+
+.zone-bar {
+    height: 10px;
+    border-radius: 5px;
+    background-color: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+}
+
+.zone-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 5px;
+    background-color: rgb(255, 255, 255);
+}
+
+/* 왼쪽 위 내 위험도(시안 ①) — 아이템 칸과 같은 남색 스티커 판. */
+.danger-plate {
+    position: absolute;
+    left: 15px;
+    top: 12px;
+    width: 321px;
+    height: 144px;
+    padding: 6px 24px 0 24px;
+    background-color: rgba(24, 23, 43, 0.88);
+    border-width: 4px;
+    border-color: rgba(255, 255, 255, 0.32);
+    border-bottom-width: 10px;
+    border-bottom-color: rgb(16, 16, 33);
+    border-radius: 33px;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+}
+
+.danger-caption {
+    font-size: 22px;
+    color: rgb(201, 197, 230);
+    letter-spacing: 2px;
+    padding: 0;
+    margin: 0;
+}
+
+/* 숫자 색은 코드가 위험도에 따라, 150 이상이면 뒤에 빨간 빛(text-shadow)도 코드가. 흔들림은 왼쪽 아래 쪽을 축으로. */
+.damage-text {
+    font-size: 87px;
+    color: rgb(255, 255, 255);
+    -unity-text-outline-width: 6px;
+    -unity-text-outline-color: rgb(16, 16, 33);
+    padding: 0;
+    margin: -6px 0 0 0;
+    transform-origin: 30% 60%;
 }
 
 /* 중계 자막: 남은 사람·원 안내 띠 아래 */
@@ -132,28 +239,9 @@
     transition-duration: 0.4s;
 }
 
-/* 위험도 막대(시안 #bar): 숫자 아래, 폭 = 위험도/1.5 %. */
-.danger-bar {
-    position: absolute;
-    left: 24px;
-    top: 112px;
-    width: 180px;
-    height: 10px;
-    border-radius: 5px;
-    background-color: rgba(0, 0, 0, 0.45);
-    overflow: hidden;
-}
-
-.danger-fill {
-    height: 100%;
-    width: 0;
-    border-radius: 5px;
-    transition-property: width;
-    transition-duration: 0.15s;
-}
-
 /* 남은 사람 점(시안 #roster). */
 .roster-text {
+    margin-top: 6px;
     font-size: 26px;
     letter-spacing: 4px;
     margin-bottom: 4px;

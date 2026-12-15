@@ -186,7 +186,7 @@ namespace LOP.Tests
             StringAssert.Contains("public int AmmoMax => config.AmmoMaxFor(MyLoadout());", src, "칸 수는 내 장비를 본다");
             StringAssert.DoesNotContain("config.AmmoMax ||", src, "충전 판정도 장비를 본 최대를 쓴다");
             var view = System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Scripts/UI/KnockbackPad/KnockbackPadView.cs"));
-            StringAssert.Contains("_ammoFills.Count != _viewModel.AmmoMax", view, "최대가 바뀌면 칸을 다시 만든다");
+            StringAssert.Contains("_ammoPips.Set(_viewModel.AmmoMax,", view, "칸 수는 매번 장비를 본 최대로 다시 정한다");
         }
 
         // 발사 경로와 조준선 경로가 같은 방향 함수(AimYaw)를 거치는지 소스로 지킨다 — 한쪽이 자기 식을 쓰기 시작하면 빨강.

@@ -6,7 +6,8 @@ namespace LOP
 {
     /// <summary>
     /// 쓰러진 몸(<see cref="SkydiveDowned"/>)의 만화 장면을 치비 Model 자식에 그린다 — 납작·종잇장·그을림, 별·먼지·연기, 마지막 "펑" 뒤 숨김.
-    /// 뿌리는 보간기가 덮고 이름표·HUD가 읽으므로 Model만 만진다. 기울기(<see cref="PostureTiltView"/>, 3050)가 Model 위치를 쓴 뒤에 얹는다.
+    /// 뿌리는 보간기가 덮고 이름표·HUD가 읽으므로 Model만 건드린다 — 그것도 직접 쓰지 않고 <see cref="PostureTiltView"/>에
+    /// 위치 덧셈·크기 곱 두 값만 넘긴다(Model 자세를 쓰는 곳은 그 뷰 하나라 실행 순서를 다툴 일이 없다).
     /// 월드는 쓰러진 몸을 얼려 두고, 부활은 서버가 컴포넌트를 떼는 순간이라 여기서는 시간표만 그린다.
     /// </summary>
     public sealed class SkydiveDownedView : ILateTickable, System.IDisposable
@@ -19,16 +20,14 @@ namespace LOP
         {
             public GameObject Visual;
             public Transform Model;
-            public Vector3 RestScale;
-            public Vector3 LastWrittenPosition;
-            public Vector3 LastBase;
+            public PostureTiltView Tilt;
+            public SkydiveRespawnCause Cause;
             public bool Applied;
             public long StartTick = -1;
             public bool PoofPlayed;
             public bool Scorched;
             public Renderer[] Renderers;
             public MaterialPropertyBlock[] Saved;
-            public bool RenderersOff;
             public GameObject Fx;
             public GameObject Stars;
             public Transform Dust;
@@ -105,10 +104,11 @@ namespace LOP
                     continue;
                 }
 
-                if (body == null || body.Visual != visual || body.Model != model)
+                actor.TryGetComponent<PostureTiltView>(out var tilt);
+                if (body == null || body.Visual != visual || body.Model != model || body.Tilt != tilt)
                 {
                     if (body != null) Forget(body);
-                    body = Capture(visual, model);
+                    body = Capture(visual, model, tilt);
                     bodies[entity.Id] = body;
                 }
 
@@ -121,10 +121,9 @@ namespace LOP
             }
         }
 
-        private static Body Capture(GameObject visual, Transform model)
+        private static Body Capture(GameObject visual, Transform model, PostureTiltView tilt)
         {
-            var renderers = model.GetComponentsInChildren<Renderer>(true);
-            return new Body { Visual = visual, Model = model, RestScale = model.localScale, Renderers = renderers };
+            return new Body { Visual = visual, Model = model, Tilt = tilt, Renderers = model.GetComponentsInChildren<Renderer>(true) };
         }
 
         private void Show(GameFramework.World.Entity entity, SkydiveDowned downed, Body b, float renderTick, float now)
@@ -151,20 +150,22 @@ namespace LOP
                 }
             }
 
-            //  기울기 뷰가 이번 프레임 쓴 위치가 있으면 그 위에, 아무도 안 썼으면 내가 지난번 얹기 전 값 위에 얹는다.
-            Vector3 basePosition = b.Applied && b.Model.localPosition == b.LastWrittenPosition ? b.LastBase : b.Model.localPosition;
-            Vector3 position = basePosition + SkydiveDownedLook.ModelOffset(downed.Cause, t);
-            b.Model.localPosition = position;
-            b.LastBase = basePosition;
-            b.LastWrittenPosition = b.Model.localPosition;
-            b.Model.localScale = Vector3.Scale(b.RestScale, SkydiveDownedLook.ModelScale(downed.Cause, t));
+            if (b.Applied && b.Cause != downed.Cause)
+            {
+                SetScorch(b, false);
+                DestroyFx(b);
+            }
+            b.Cause = downed.Cause;
             b.Applied = true;
 
-            bool hidden = SkydiveDownedLook.Hidden(t);
-            SetRenderers(b, hidden == false);
+            if (b.Tilt != null)
+            {
+                b.Tilt.DownedOffset = SkydiveDownedLook.ModelOffset(downed.Cause, t);
+                b.Tilt.DownedScale = SkydiveDownedLook.ModelScale(downed.Cause, t);
+            }
 
-            bool scorch = downed.Cause == SkydiveRespawnCause.Laser && hidden == false;
-            SetScorch(b, scorch);
+            bool hidden = SkydiveDownedLook.Hidden(t);
+            SetScorch(b, downed.Cause == SkydiveRespawnCause.Laser && hidden == false);
 
             UpdateFx(b, downed.Cause, t, now, hidden);
         }
@@ -185,33 +186,26 @@ namespace LOP
             return (me.Position - other.Position).Length() <= HearingRange;
         }
 
-        private void Release(Body b)
+        private static void Release(Body b)
         {
-            b.Model.localScale = b.RestScale;
-            if (b.Model.localPosition == b.LastWrittenPosition)
-            {
-                b.Model.localPosition = b.LastBase;
-            }
+            ResetPose(b);
             b.Applied = false;
             b.StartTick = -1;
             b.PoofPlayed = false;
-            SetRenderers(b, true);
             SetScorch(b, false);
             DestroyFx(b);
         }
 
-        private static void SetRenderers(Body b, bool on)
+        private static void ResetPose(Body b)
         {
-            if (b.RenderersOff == !on)
+            if (b.Tilt != null)
             {
-                return;
-            }
-            b.RenderersOff = !on;
-            foreach (var r in b.Renderers)
-            {
-                if (r != null) r.enabled = on;
+                b.Tilt.DownedOffset = Vector3.zero;
+                b.Tilt.DownedScale = Vector3.one;
             }
         }
+
+        private const string FaceMapST = "_FaceMap_ST";
 
         private static void SetScorch(Body b, bool on)
         {
@@ -240,17 +234,22 @@ namespace LOP
             {
                 return;
             }
-            //  블록째 되돌리면 그사이 바뀐 얼굴 칸이 지워진다 — 칠한 색 칸만 원래 값으로.
+            //  원래 블록을 통째로 되돌려, 원래 없던 칸(칠하며 새로 생긴 색)이 검게 남지 않게 한다.
+            //  그사이 표정이 바뀌었을 수 있는 얼굴 칸만 지금 값을 다시 얹는다.
             for (int i = 0; i < b.Renderers.Length; i++)
             {
                 var r = b.Renderers[i] as SkinnedMeshRenderer;
                 if (r == null || b.Saved[i] == null) continue;
                 r.GetPropertyBlock(block);
-                foreach (var prop in ScorchProps)
+                bool hasFace = block.HasVector(FaceMapST);
+                Vector4 face = hasFace ? block.GetVector(FaceMapST) : default;
+                r.SetPropertyBlock(b.Saved[i]);
+                if (hasFace)
                 {
-                    if (b.Saved[i].HasColor(prop)) block.SetColor(prop, b.Saved[i].GetColor(prop));
+                    r.GetPropertyBlock(block);
+                    block.SetVector(FaceMapST, face);
+                    r.SetPropertyBlock(block);
                 }
-                r.SetPropertyBlock(block);
             }
             b.Saved = null;
         }
@@ -302,8 +301,6 @@ namespace LOP
                 b.Puff.gameObject.SetActive(false);
             }
 
-            b.Fx.SetActive(hidden == false || b.Puff != null);
-
             if (b.Dust != null)
             {
                 float k = Mathf.Clamp01(t / 0.3f);
@@ -350,11 +347,8 @@ namespace LOP
 
         private static void Forget(Body b)
         {
-            if (b.Model != null)
-            {
-                SetRenderers(b, true);
-                SetScorch(b, false);
-            }
+            ResetPose(b);
+            SetScorch(b, false);
             DestroyFx(b);
         }
 

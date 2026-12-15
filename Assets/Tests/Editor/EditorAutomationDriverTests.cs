@@ -52,5 +52,18 @@ namespace LOP.Tests
 
             Assert.IsTrue(EditorAutomationDriver.IsScreenSpaceDocument(document));
         }
+
+        [Test]
+        public void 캡처_실패_사유는_리플렉션_포장을_벗긴_원래_예외_문구다()
+        {
+            var wrapped = new System.Reflection.TargetInvocationException(new System.InvalidOperationException("No camera found to capture."));
+            Assert.AreEqual("화면 캡처 실패: No camera found to capture.", EditorAutomationDriver.CaptureFailureReason(wrapped));
+        }
+
+        [Test]
+        public void 포장되지_않은_예외는_그_문구를_그대로_쓴다()
+        {
+            Assert.AreEqual("화면 캡처 실패: boom", EditorAutomationDriver.CaptureFailureReason(new System.ArgumentException("boom")));
+        }
     }
 }

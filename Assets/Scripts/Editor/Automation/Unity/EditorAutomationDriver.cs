@@ -229,10 +229,14 @@ namespace LOP.EditorTools.Automation
             catch (Exception e)
             {
                 png = null;
-                why = $"화면 캡처 실패: {e.Message}";
+                why = CaptureFailureReason(e);
                 return false;
             }
         }
+
+        /// <summary>캡처 실패 문구. 리플렉션 호출은 원래 예외를 TargetInvocationException으로 감싸므로 안쪽 문구를 꺼낸다.</summary>
+        public static string CaptureFailureReason(Exception e)
+            => "화면 캡처 실패: " + (e is TargetInvocationException { InnerException: { } inner } ? inner.Message : e.Message);
 
         //  ── 매크로 확장(spec §8.3~§8.5·§15) ──
 

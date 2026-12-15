@@ -88,6 +88,19 @@ namespace LOP.Tests
             return frame;
         }
 
+        [Test]
+        public void 쓰러진_몸은_순위_계산에서_빠진다()
+        {
+            Diver("me", 500f);
+            Diver("crashed", 0f);
+            registry.Get("crashed").Add(new SkydiveDowned());
+
+            var ids = Fill().Birds.ConvertAll(b => b.Id);
+
+            CollectionAssert.DoesNotContain(ids, "crashed");
+            CollectionAssert.Contains(ids, "me");
+        }
+
         //  예측은 결승을 못 봤는데 서버가 등수를 줬다 — 결승 화면이 떴으니 시계도 서야 한다.
         [Test]
         public void 예측_결승_없이_서버_등수만_오면_그때_시각에서_시계가_선다()

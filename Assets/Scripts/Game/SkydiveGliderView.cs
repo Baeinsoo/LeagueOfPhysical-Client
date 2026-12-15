@@ -95,7 +95,7 @@ namespace LOP
 
                 var posture = entity.Get<Posture>();
                 float pitch = actor.TryGetComponent<PostureTiltView>(out var tilt) ? tilt.CurrentPitch : 0f;
-                Animate(g, SkydiveGliderRules.ShowGlider(motion.Value, posture?.Gliding ?? false), entity, pitch, now);
+                Animate(g, SkydiveGliderRules.ShowGlider(motion.Value, posture?.Gliding ?? false) && entity.Has<SkydiveDowned>() == false, entity, pitch, now);
             }
         }
 

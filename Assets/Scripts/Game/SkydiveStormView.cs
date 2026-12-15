@@ -446,7 +446,8 @@ namespace LOP
                 Transform visual = actor.visualGameObject.transform;
                 Vector3 head = visual.position + Vector3.up * (config.BodyHeight + 0.35f);
 
-                bool stunned = tick < storm.StunEndTick;
+                bool downed = entity.Has<SkydiveDowned>();   //  쓰러짐 장면이 별·몸을 맡는다 — 겹쳐 그리지 않는다
+                bool stunned = downed == false && tick < storm.StunEndTick;
                 bool lifting = tick < storm.LiftEndTick;
                 if (stunned)
                 {
@@ -506,17 +507,7 @@ namespace LOP
             }
         }
 
-        private GameObject MakeStars()
-        {
-            var node = CardRushDraw.Node("StunStars", root.transform);
-            for (int k = 0; k < 3; k++)
-            {
-                float a = k * Mathf.PI * 2f / 3f;
-                var s = CardRushDraw.Box("Star", node.transform, new Vector3(Mathf.Cos(a) * 1.3f, 0f, Mathf.Sin(a) * 1.3f), Vector3.one * 0.6f, starMat);
-                s.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
-            }
-            return node;
-        }
+        private GameObject MakeStars() => SkydiveStarsDraw.Make(root.transform, starMat);
 
         // ---------------- 큰 지형물 옷: 태풍에 휩쓸린 잔해 ----------------
 

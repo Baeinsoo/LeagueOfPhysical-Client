@@ -247,5 +247,95 @@ namespace LOP.Tests
             Assert.AreEqual(StormHazardKind.Updraft, s.LastHitKind);
             Assert.AreEqual(3, s.LastHitTick);
         }
+
+        //  쓰러짐은 서버만 정한다 — 예측과 서버의 있음/없음·끝 틱이 다르면 되감아 서버 값으로 덮는다.
+        private static void Down(GameFramework.World.Entity e, long end)
+            => e.Add(new SkydiveDowned { StartTick = 0, EndTick = end, Cause = SkydiveRespawnCause.Landing });
+
+        private static EntitySnap DownedSnap(string id, long end, int cause = 1)
+        {
+            var snap = Fixture.Snap(id, tick: 0);
+            snap.downedStartTick = 0; snap.downedEndTick = end; snap.downedCause = cause;
+            return snap;
+        }
+
+        [Test]
+        public void 서버만_쓰러졌으면_되감는다()
+        {
+            var handler = Fixture.Handler(out var world, out var diver);
+            world.Tick(0, Fixture.TickInterval);
+            world.SaveState(0);
+
+            Assert.IsFalse(handler.Matches(0, DownedSnap(diver.Id, 50)));
+            Assert.IsTrue(handler.Matches(0, Fixture.Snap(diver.Id, tick: 0)), "양성 대조");
+        }
+
+        [Test]
+        public void 둘_다_같은_쓰러짐이면_맞다()
+        {
+            var handler = Fixture.Handler(out var world, out var diver);
+            world.Tick(0, Fixture.TickInterval);
+            Down(diver, 50);
+            world.SaveState(0);
+
+            Assert.IsTrue(handler.Matches(0, DownedSnap(diver.Id, 50)));
+        }
+
+        [Test]
+        public void 서버는_풀렸는데_예측은_쓰러져_있으면_되감는다()
+        {
+            var handler = Fixture.Handler(out var world, out var diver);
+            world.Tick(0, Fixture.TickInterval);
+            Down(diver, 50);
+            world.SaveState(0);
+
+            Assert.IsFalse(handler.Matches(0, Fixture.Snap(diver.Id, tick: 0)));
+        }
+
+        [Test]
+        public void 끝_틱이_다르면_되감는다()
+        {
+            var handler = Fixture.Handler(out var world, out var diver);
+            world.Tick(0, Fixture.TickInterval);
+            Down(diver, 50);
+            world.SaveState(0);
+
+            Assert.IsFalse(handler.Matches(0, DownedSnap(diver.Id, 51)));
+        }
+
+        [Test]
+        public void 남의_몸도_쓰러짐이_다르면_되감는다()
+        {
+            var handler = Fixture.Handler(out var world, out _, out var other);
+            world.Tick(0, Fixture.TickInterval);
+            world.SaveState(0);
+
+            Assert.IsFalse(handler.MatchesRemote(0, DownedSnap(other.Id, 50)));
+            Assert.IsTrue(handler.MatchesRemote(0, Fixture.Snap(other.Id, tick: 0)), "양성 대조");
+        }
+
+        [Test]
+        public void 적용하면_붙이고_원인을_읽는다()
+        {
+            var handler = Fixture.Handler(out _, out var diver);
+
+            handler.ApplyAuthoritative(diver, DownedSnap(diver.Id, 77, cause: (int)SkydiveRespawnCause.Landing + 1), Fixture.TickInterval);
+
+            var d = diver.Get<SkydiveDowned>();
+            Assert.IsNotNull(d);
+            Assert.AreEqual(77, d.EndTick);
+            Assert.AreEqual(SkydiveRespawnCause.Landing, d.Cause);
+        }
+
+        [Test]
+        public void 서버가_없다면_뗀다()
+        {
+            var handler = Fixture.Handler(out _, out var diver);
+            Down(diver, 50);
+
+            handler.ApplyAuthoritative(diver, Fixture.Snap(diver.Id, tick: 0), Fixture.TickInterval);
+
+            Assert.IsNull(diver.Get<SkydiveDowned>());
+        }
     }
 }

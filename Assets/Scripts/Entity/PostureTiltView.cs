@@ -28,9 +28,16 @@ namespace LOP
         private Transform model;
         private Vector3 restPosition;
         private Quaternion restRotation;
+        private Vector3 restScale;
 
         /// <summary>지금 몸에 얹은 기울기(도). 뿌리의 자식으로 몸에 붙는 것(패러세일 글라이더)이 같은 각을 따라간다.</summary>
         public float CurrentPitch { get; internal set; }
+
+        /// <summary>쓰러짐 장면이 매 프레임 넣는 Model 위치 덧셈(부모 공간). Model 자세는 이 뷰만 쓰므로 순서를 다툴 일이 없다.</summary>
+        public Vector3 DownedOffset { get; set; }
+
+        /// <summary>쓰러짐 장면이 넣는 Model 크기 곱(쉬는 크기 기준).</summary>
+        public Vector3 DownedScale { get; set; } = Vector3.one;
 
         public void SetEntityId(string entityId)
         {
@@ -42,6 +49,8 @@ namespace LOP
             RestoreModel();
             entityId = null;
             CurrentPitch = 0f;
+            DownedOffset = Vector3.zero;
+            DownedScale = Vector3.one;
         }
 
         private void LateUpdate()
@@ -73,6 +82,7 @@ namespace LOP
                 {
                     restPosition = model.localPosition;
                     restRotation = model.localRotation;
+                    restScale = model.localScale;
                 }
             }
             if (model == null)
@@ -81,12 +91,19 @@ namespace LOP
             }
 
             // 기울기는 *자세 중인* 몸의 연출이다 — 걷거나 그냥 떨어지는 중이면 똑바로 선다(SkydivePoseTilt).
-            float targetPitch = SkydivePoseTilt.TargetPitch(
+            //  쓰러져 있는 동안은 기울이지 않는다 — 납작한 몸이 비스듬히 박히면 이상하다(SkydiveDownedView가 그 위에 장면을 얹는다).
+            bool downed = worldEntity.Has<SkydiveDowned>();
+            float targetPitch = downed ? 0f : SkydivePoseTilt.TargetPitch(
                 worldEntity.Get<MotionState>()?.Value ?? SkydiveMotionState.Walking, posture.Gliding, posture.Axis);
+            if (downed)
+            {
+                CurrentPitch = 0f;
+            }
             CurrentPitch = Mathf.MoveTowards(CurrentPitch, targetPitch, PitchDegreesPerSecond * Time.deltaTime);
 
             SkydivePoseTilt.ModelPose(CurrentPitch, restPosition, restRotation, out var position, out var rotation);
-            model.SetLocalPositionAndRotation(position, rotation);
+            model.SetLocalPositionAndRotation(position + DownedOffset, rotation);
+            model.localScale = Vector3.Scale(restScale, DownedScale);
         }
 
         //  풀에 돌아가거나 몸이 바뀌면 Model을 쉬는 자세로 되돌린다 — 다른 모드에서 기운 채 재사용되지 않게.
@@ -95,6 +112,7 @@ namespace LOP
             if (model != null)
             {
                 model.SetLocalPositionAndRotation(restPosition, restRotation);
+                model.localScale = restScale;
             }
             model = null;
         }

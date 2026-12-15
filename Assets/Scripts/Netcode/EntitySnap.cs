@@ -63,6 +63,9 @@ namespace LOP
         public float stamina { get; set; }        // Skydive: 남은 활공 자원
         public bool staminaExhausted { get; set; }    // Skydive: 바닥난 뒤 아직 20% 안 찼나(활공 못 함, 고리 빨강)
         public int motionState { get; set; }      // Skydive: SkydiveMotionState(걷기·낙하·자세)
+        public long downedStartTick { get; set; }  // Skydive 쓰러짐: 시작 절대 틱
+        public long downedEndTick { get; set; }   // Skydive 쓰러짐: 끝 절대 틱
+        public int downedCause { get; set; }      // Skydive 쓰러짐: SkydiveRespawnCause + 1. 0 = 쓰러지지 않음
         //  Skydive 태풍의 눈 몸개그 장애물(StormState) — 끝나는 절대 틱. 0 = 없음
         public long stormStunEndTick { get; set; }
         public long stormLiftEndTick { get; set; }

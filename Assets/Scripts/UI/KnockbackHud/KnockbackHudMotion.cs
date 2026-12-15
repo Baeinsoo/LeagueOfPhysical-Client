@@ -25,6 +25,27 @@ namespace LOP.UI
         public static float PickupRotation(float t) => Sample(t, k => k.rotation);
         public static bool PickupDone(float t) => t >= PickupSeconds;
 
+        /// <summary>맞았을 때 왼쪽 위 위험도 숫자 흔들림(시안 shake): 0.42초 동안 좌우로 흔들리며 커졌다 돌아온다.</summary>
+        public const float ShakeSeconds = 0.42f;
+        private static readonly (float at, float x, float rotation, float scale)[] ShakeKeys =
+        {
+            (0f, 0f, 0f, 1f), (0.15f, -9f, -6f, 1.18f), (0.35f, 8f, 5f, 1.12f), (0.55f, -5f, -3f, 1f), (0.75f, 3f, 0f, 1f), (1f, 0f, 0f, 1f),
+        };
+
+        public static (float x, float rotation, float scale) ShakePose(float t)
+        {
+            float u = Mathf.Clamp01(t / ShakeSeconds);
+            for (int i = 1; i < ShakeKeys.Length; i++)
+            {
+                var b = ShakeKeys[i];
+                if (u > b.at) continue;
+                var a = ShakeKeys[i - 1];
+                float k = (u - a.at) / (b.at - a.at);
+                return (Mathf.Lerp(a.x, b.x, k), Mathf.Lerp(a.rotation, b.rotation, k), Mathf.Lerp(a.scale, b.scale, k));
+            }
+            return (0f, 0f, 1f);
+        }
+
         private static float Sample(float t, System.Func<(float t, float scale, float rotation), float> pick)
         {
             if (t <= PickupKeys[0].t) return pick(PickupKeys[0]);

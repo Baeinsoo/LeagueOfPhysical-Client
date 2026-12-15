@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace LOP.UI
 {
-    /// <summary>남은 사람·원 안내(위 가운데)와 내 위험도 %(왼쪽 위). 입력을 막지 않는다(모두 picking-mode Ignore).</summary>
+    /// <summary>중계판(위 가운데: 남은 사람·원 상태)과 내 위험도 판(왼쪽 위). 입력을 막지 않는다(모두 picking-mode Ignore).</summary>
     public class KnockbackHudView : UIView
     {
         private readonly KnockbackHudViewModel viewModel;
@@ -42,16 +42,32 @@ namespace LOP.UI
             var finishText = Root.Q<Label>("finish-text");
             viewModel.KoText.Subscribe(t => { koText.text = t; koText.style.display = t.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex; }).AddTo(Disposables);
             viewModel.FinishText.Subscribe(t => { finishText.text = t; finishText.style.display = t.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex; }).AddTo(Disposables);
-            viewModel.AliveText.Subscribe(t => aliveText.text = t).AddTo(Disposables);
-            viewModel.ZoneText.Subscribe(t => zoneText.text = t).AddTo(Disposables);
-            viewModel.MyDamageText.Subscribe(t => damageText.text = t).AddTo(Disposables);
-            viewModel.MyDamageColor.Subscribe(c => damageText.style.color = c).AddTo(Disposables);
-            var dangerFill = Root.Q<VisualElement>("danger-fill");
+            var zoneBox = Root.Q<VisualElement>("broadcast-zone");
+            var zoneFill = Root.Q<VisualElement>("zone-fill");
+            var dangerPlate = Root.Q<VisualElement>("danger-plate");
             var rosterText = Root.Q<Label>("roster-text");
-            viewModel.MyDangerBar.Subscribe(w => dangerFill.style.width = Length.Percent(w)).AddTo(Disposables);
-            viewModel.MyDamageColor.Subscribe(c => dangerFill.style.backgroundColor = c).AddTo(Disposables);
-            viewModel.MyDamageText.Subscribe(t => dangerFill.parent.style.display = t.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex).AddTo(Disposables);
+            viewModel.AliveText.Subscribe(t => aliveText.text = t).AddTo(Disposables);
+            viewModel.ZoneStatus.Subscribe(z =>
+            {
+                var color = KnockbackHudViewModel.ZoneToneColor(z.Tone);
+                zoneBox.style.display = string.IsNullOrEmpty(z.Text) ? DisplayStyle.None : DisplayStyle.Flex;
+                zoneText.text = z.Text ?? "";
+                zoneText.style.color = color;
+                zoneFill.style.backgroundColor = color;
+                zoneFill.style.width = Length.Percent(z.Remaining01 * 100f);
+            }).AddTo(Disposables);
+            viewModel.MyDamageText.Subscribe(t =>
+            {
+                damageText.text = t;
+                dangerPlate.style.display = t.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            }).AddTo(Disposables);
+            viewModel.MyDamageColor.Subscribe(c => damageText.style.color = c).AddTo(Disposables);
+            viewModel.MyHit.Subscribe(_ => Shake(damageText)).AddTo(Disposables);
             viewModel.RosterText.Subscribe(t => rosterText.text = t).AddTo(Disposables);
+
+            var personIcon = Root.Q<VisualElement>("person-icon");
+            personIcon.generateVisualContent += DrawPerson;
+            var liveDot = Root.Q<VisualElement>("live-dot");
 
             var itemSlots = Root.Q<VisualElement>("item-slots");
             itemSlots.style.display = viewModel.StatsVisible ? DisplayStyle.Flex : DisplayStyle.None;
@@ -62,6 +78,9 @@ namespace LOP.UI
             {
                 viewModel.Tick();
                 DrawOffscreen();
+                //  중계 점은 1초에 한 번 깜박, 150 이상이면 숫자 뒤 빨간 빛이 천천히 오르내린다.
+                liveDot.style.opacity = ((int)(Time.unscaledTime * 2f) & 1) == 0 ? 1f : 0.25f;
+                damageText.style.textShadow = LOP.KnockbackDamageLabel.HotShadow(viewModel.MyDamagePercent.CurrentValue, Time.unscaledTime);
             }).Every(0);
         }
 
@@ -116,6 +135,48 @@ namespace LOP.UI
                 if (shown.meters != whole) meters.text = whole + "m";
                 offscreenShown[i] = (whole, m.Color);
             }
+        }
+
+        private IVisualElementScheduledItem shaking;
+
+        // 맞으면 숫자가 좌우로 흔들리며 커졌다 돌아온다(0.42초). 흔드는 중에 또 맞으면 처음부터.
+        private void Shake(VisualElement text)
+        {
+            shaking?.Pause();
+            float started = Time.unscaledTime;
+            shaking = text.schedule.Execute(() =>
+            {
+                var pose = KnockbackHudMotion.ShakePose(Time.unscaledTime - started);
+                text.style.translate = new Translate(pose.x, 0f);
+                text.style.rotate = new Rotate(pose.rotation);
+                text.style.scale = new Scale(new Vector3(pose.scale, pose.scale, 1f));
+            }).Every(0).Until(() =>
+            {
+                if (Time.unscaledTime - started < KnockbackHudMotion.ShakeSeconds) return false;
+                text.style.translate = StyleKeyword.Null;
+                text.style.rotate = StyleKeyword.Null;
+                text.style.scale = StyleKeyword.Null;
+                return true;
+            });
+        }
+
+        // 사람 아이콘(머리 원 + 어깨 반원) — 흰 선.
+        private static void DrawPerson(MeshGenerationContext context)
+        {
+            var r = context.visualElement.contentRect;
+            float u = Mathf.Min(r.width, r.height) / 24f;
+            var p = context.painter2D;
+            p.strokeColor = Color.white;
+            p.lineWidth = 2.6f * u;
+            p.lineCap = LineCap.Round;
+            p.BeginPath();
+            p.Arc(new Vector2(12f * u, 7.5f * u), 4f * u, 0f, 360f);
+            p.Stroke();
+            p.BeginPath();
+            p.MoveTo(new Vector2(4f * u, 21f * u));
+            p.BezierCurveTo(new Vector2(4f * u, 16.5f * u), new Vector2(7.6f * u, 13.5f * u), new Vector2(12f * u, 13.5f * u));
+            p.BezierCurveTo(new Vector2(16.4f * u, 13.5f * u), new Vector2(20f * u, 16.5f * u), new Vector2(20f * u, 21f * u));
+            p.Stroke();
         }
 
         private static void DrawArrow(MeshGenerationContext context)

@@ -17,6 +17,9 @@ namespace LOP
         // 이 모드는 체력 바가 의미가 없다 — 떨어지면 탈락이다.
         protected override bool ShowHealthBars => false;
 
+        // 공용 이름표(레벨·띠·칭호) 대신 KnockbackDamageLabel이 이름·위험도·배지를 함께 그린다.
+        protected override bool ShowNameplates => false;
+
         protected override void ConfigureGame(IContainerBuilder builder)
         {
             builder.RegisterComponent(cameraController);
@@ -75,6 +78,7 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackZoneView>();
             builder.RegisterEntryPoint<KnockbackDamageLabel>();
             builder.RegisterEntryPoint<KnockbackTeamRingView>();
+            builder.RegisterEntryPoint<KnockbackSelfRingView>();
             builder.RegisterEntryPoint<KnockbackFlightFxView>();
             builder.RegisterEntryPoint<KnockbackRunFxView>();
             builder.RegisterEntryPoint<KnockbackFallFxView>();

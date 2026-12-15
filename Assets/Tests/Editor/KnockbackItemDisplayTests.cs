@@ -76,45 +76,12 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 머리_위_표시는_폭탄_필살기_순서()
-        {
-            Assert.AreEqual("", KnockbackItemDisplay.HeadMarks(KnockbackSkill.None, false));
-            Assert.AreEqual("●", KnockbackItemDisplay.HeadMarks(KnockbackSkill.Bomb, false));
-            Assert.AreEqual("★", KnockbackItemDisplay.HeadMarks(KnockbackSkill.None, true));
-            Assert.AreEqual("●★", KnockbackItemDisplay.HeadMarks(KnockbackSkill.Bomb, true));
-        }
-
-        [Test]
         public void 스탯_점은_찬_만큼_채운다()
         {
             Assert.AreEqual("○○○", KnockbackItemDisplay.Pips(0, 3));
             Assert.AreEqual("●●○", KnockbackItemDisplay.Pips(2, 3));
             Assert.AreEqual("●●●", KnockbackItemDisplay.Pips(9, 3), "최대를 넘기지 않는다");
             Assert.AreEqual("●", KnockbackItemDisplay.Pips(1, 1));
-        }
-
-        [Test]
-        public void 머리_위_글자는_위험도_뒤에_표시가_붙는다()
-        {
-            Assert.AreEqual("24%", KnockbackDamageLabel.TextFor(24, ""));
-            Assert.AreEqual("24% ●★", KnockbackDamageLabel.TextFor(24, "●★"));
-
-            var entity = new GameFramework.World.Entity("e");
-            entity.Add(new KnockbackLoadout { SuperGauge = 100 });
-            entity.Add(new KnockbackGun(3) { Skill = KnockbackSkill.Bomb });
-            Assert.AreEqual("●★", KnockbackDamageLabel.MarksOf(entity));
-            entity.Get<KnockbackLoadout>().SuperGauge = 99;
-            Assert.AreEqual("●", KnockbackDamageLabel.MarksOf(entity), "게이지가 덜 차면 ★이 없다");
-            Assert.AreEqual("", KnockbackDamageLabel.MarksOf(null));
-        }
-    
-        [Test]
-        public void HeadIcon_OnlySpreadAndShield()
-        {
-            Assert.AreEqual(KnockbackItemKind.Spread, KnockbackDamageLabel.HeadIconOf(KnockbackSkill.Spread));
-            Assert.AreEqual(KnockbackItemKind.Shield, KnockbackDamageLabel.HeadIconOf(KnockbackSkill.Shield));
-            Assert.IsNull(KnockbackDamageLabel.HeadIconOf(KnockbackSkill.Bomb), "폭탄은 ● 글자");
-            Assert.IsNull(KnockbackDamageLabel.HeadIconOf(KnockbackSkill.None));
         }
 
         [Test]

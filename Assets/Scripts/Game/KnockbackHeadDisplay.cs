@@ -1,0 +1,54 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LOP
+{
+    /// <summary>머리 위 작은 동그라미 배지. 앞쪽일수록 먼저 보인다.</summary>
+    public enum KnockbackHeadBadge { Bomb, Super, Spread, Shield }
+
+    /// <summary>
+    /// 넉백 판 머리 위 표시 규칙(브롤스타즈처럼 간단히): 남은 이름 한 줄 + 위험도 숫자 + 배지 많아야 2개.
+    /// 내 머리 위엔 이름이 없다(나는 발밑 노란 고리로 찾는다). 노랑·주황·빨강은 위험도 몫이라 이름에 쓰지 않는다.
+    /// </summary>
+    public static class KnockbackHeadDisplay
+    {
+        public const int MaxBadges = 2;
+        public const int MaxNameLength = 8;
+        public static readonly Color AllyColor = KnockbackTheme.Hex(0x4AA8FF);
+
+        // 머리 위 글꼴(Black Han Sans)에 "…" 글자가 없어 네모로 나온다 — 마침표 둘로 대신한다.
+        public const string Ellipsis = "..";
+
+        public static string NameFor(string name, bool isMe)
+        {
+            if (isMe) return "";
+            string safe = (name ?? "").Replace("<", "").Replace(">", "");
+            if (safe.Length == 0) return "플레이어";   // 공용 이름표와 같은 대체 이름
+            var info = new System.Globalization.StringInfo(safe);
+            return info.LengthInTextElements <= MaxNameLength ? safe : info.SubstringByTextElements(0, MaxNameLength) + Ellipsis;
+        }
+
+        /// <summary>개인전은 모두 흰색. 팀전은 우리 팀 하늘색, 상대 흰색.</summary>
+        public static Color NameColor(int teamCount, int myTeam, int bodyTeam)
+            => teamCount >= 2 && myTeam != 0 && bodyTeam == myTeam ? AllyColor : Color.white;
+
+        /// <summary>폭탄 → 필살기 준비 → 든 스킬(산탄·방패) 순서, 많아야 2개.</summary>
+        public static List<KnockbackHeadBadge> Badges(KnockbackSkill skill, bool superReady)
+        {
+            var badges = new List<KnockbackHeadBadge>(MaxBadges);
+            if (skill == KnockbackSkill.Bomb) badges.Add(KnockbackHeadBadge.Bomb);
+            if (superReady) badges.Add(KnockbackHeadBadge.Super);
+            if (skill == KnockbackSkill.Spread) badges.Add(KnockbackHeadBadge.Spread);
+            else if (skill == KnockbackSkill.Shield) badges.Add(KnockbackHeadBadge.Shield);
+            if (badges.Count > MaxBadges) badges.RemoveRange(MaxBadges, badges.Count - MaxBadges);
+            return badges;
+        }
+
+        public static List<KnockbackHeadBadge> BadgesOf(GameFramework.World.Entity entity)
+        {
+            var loadout = entity?.Get<KnockbackLoadout>();
+            return Badges(entity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None,
+                          loadout != null && loadout.SuperGauge >= KnockbackLoadout.MaxSuperGauge);
+        }
+    }
+}

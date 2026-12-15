@@ -135,6 +135,10 @@ namespace LOP.UI
             }
         }
 
+        /// <summary>탄 칸 하나의 찬 정도: 가진 탄은 가득, 바로 다음 칸은 충전 진행만큼, 나머지는 빈 칸.</summary>
+        public static float PipFill(int index, int ammo, float reload01)
+            => index < ammo ? 1f : index == ammo ? Mathf.Clamp01(reload01) : 0f;
+
         /// <summary>다음 탄이 차기까지 0~1. 가득 찼거나 충전 중이 아니면 0. 최대는 탄 +1을 반영한 값이다.</summary>
         public static float ReloadProgress01Of(int ammo, int ammoMax, long nextReloadTick, long tick, float totalTicks)
         {

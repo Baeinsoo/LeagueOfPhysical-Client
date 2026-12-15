@@ -65,5 +65,18 @@ namespace LOP.Tests
         {
             Assert.AreEqual("화면 캡처 실패: boom", EditorAutomationDriver.CaptureFailureReason(new System.ArgumentException("boom")));
         }
+
+        [Test]
+        public void 파이프라인_캡처_함수를_찾는다()
+        {
+            Assert.IsNotNull(EditorAutomationDriver.FindCaptureMethod(EditorAutomationDriver.CaptureCommandsType, out var why), why);
+        }
+
+        [Test]
+        public void 캡처_함수가_없으면_예외_없이_사유를_돌려준다()
+        {
+            Assert.IsNull(EditorAutomationDriver.FindCaptureMethod("No.Such.CaptureCommands, No.Such.Assembly", out var why));
+            StringAssert.Contains("No.Such.CaptureCommands", why);
+        }
     }
 }

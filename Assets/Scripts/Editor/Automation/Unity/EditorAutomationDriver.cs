@@ -211,9 +211,17 @@ namespace LOP.EditorTools.Automation
             return true;
         }
 
-        static readonly MethodInfo CaptureGameView =
-            Type.GetType("Unity.Pipeline.Editor.Commands.Capture.CaptureCommands, Unity.Pipeline.Editor", throwOnError: true)
-                .GetMethod("CaptureGameView", BindingFlags.Public | BindingFlags.Static);
+        public const string CaptureCommandsType = "Unity.Pipeline.Editor.Commands.Capture.CaptureCommands, Unity.Pipeline.Editor";
+
+        static MethodInfo _captureGameView;
+
+        /// <summary>파이프라인의 캡처 함수(0.6부터 internal)를 찾는다. 패키지가 바뀌어 없으면 null과 사유 — 예외를 던지지 않아 캡처 실패로만 남는다.</summary>
+        public static MethodInfo FindCaptureMethod(string typeName, out string why)
+        {
+            var method = Type.GetType(typeName, throwOnError: false)?.GetMethod("CaptureGameView", BindingFlags.Public | BindingFlags.Static);
+            why = method == null ? $"{typeName}.CaptureGameView를 찾지 못했다 — 파이프라인 패키지 버전을 확인할 것" : null;
+            return method;
+        }
 
         public bool CapturePng(int width, int height, out byte[] png, out string why)
         {
@@ -221,7 +229,17 @@ namespace LOP.EditorTools.Automation
             {
                 //  재생 중엔 합성된 화면(UI Toolkit 포함), 아니면 카메라 그림. 파이프라인의 save_path는 Assets 아래로 묶여 있어 바이트로 받는다.
                 //  파이프라인 0.6부터 캡처 함수가 internal이라 같은 함수를 리플렉션으로 부른다(capture_game_view 명령과 같은 그림).
-                var capture = CaptureGameView.Invoke(null, new object[] { width, height, null, null, false, 0, EditorApplication.isPlaying ? "screen" : "camera" });
+                if (_captureGameView == null)
+                {
+                    _captureGameView = FindCaptureMethod(CaptureCommandsType, out var missing);
+                    if (_captureGameView == null)
+                    {
+                        png = null;
+                        why = "화면 캡처 실패: " + missing;
+                        return false;
+                    }
+                }
+                var capture = _captureGameView.Invoke(null, new object[] { width, height, null, null, false, 0, EditorApplication.isPlaying ? "screen" : "camera" });
                 png = Convert.FromBase64String((string)capture.GetType().GetProperty("Base64").GetValue(capture));
                 why = null;
                 return true;

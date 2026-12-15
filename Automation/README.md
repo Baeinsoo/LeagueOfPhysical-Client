@@ -131,3 +131,5 @@ unity cmd automation_baseline --project-path $P --run 20261101-153005-lobby-tour
   `Automation/Scenarios/`에서 찾는다.
 - 실행 동안(`EnsureGameInput`이 입력 모드를 바꾼 뒤)엔 Game 뷰 초점과 상관없이 모든 장치 입력이 게임으로 간다 — 다른 창에 친 키·마우스도
   게임이 받을 수 있다는 뜻이니, 자동화가 도는 동안은 다른 작업을 자제한다.
+- **`--`로 시작하는 인자 값은 값으로 읽히지 않는다**(파이프라인 0.6 인자 해석 — "값 없는 깃발"로 보고 거절한다).
+  예: `eval --code '--x; return x;'`. 그럴 땐 `=`로 붙여 넘긴다: `--code='--x; return x;'`. 스크립트(`run-editmode.sh`)는 늘 `=` 형태로 쓴다.

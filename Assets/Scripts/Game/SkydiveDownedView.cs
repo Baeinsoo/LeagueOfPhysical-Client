@@ -205,8 +205,6 @@ namespace LOP
             }
         }
 
-        private const string FaceMapST = "_FaceMap_ST";
-
         private static void SetScorch(Body b, bool on)
         {
             if (b.Scorched == on)
@@ -234,22 +232,20 @@ namespace LOP
             {
                 return;
             }
-            //  원래 블록을 통째로 되돌려, 원래 없던 칸(칠하며 새로 생긴 색)이 검게 남지 않게 한다.
-            //  그사이 표정이 바뀌었을 수 있는 얼굴 칸만 지금 값을 다시 얹는다.
+            //  블록째 되돌리면 그사이 다른 곳(얼굴 칸 등)이 쓴 값이 지워진다 — 여섯 색 칸만 되돌린다.
+            //  원래 블록에 없던 칸은 지울 방법이 없으니 재질의 기본 색을 써서(블록이 없을 때 보이는 색과 같다) 검게 남지 않게 한다.
             for (int i = 0; i < b.Renderers.Length; i++)
             {
                 var r = b.Renderers[i] as SkinnedMeshRenderer;
                 if (r == null || b.Saved[i] == null) continue;
                 r.GetPropertyBlock(block);
-                bool hasFace = block.HasVector(FaceMapST);
-                Vector4 face = hasFace ? block.GetVector(FaceMapST) : default;
-                r.SetPropertyBlock(b.Saved[i]);
-                if (hasFace)
+                var material = r.sharedMaterial;
+                foreach (var prop in ScorchProps)
                 {
-                    r.GetPropertyBlock(block);
-                    block.SetVector(FaceMapST, face);
-                    r.SetPropertyBlock(block);
+                    if (b.Saved[i].HasColor(prop)) block.SetColor(prop, b.Saved[i].GetColor(prop));
+                    else if (material != null && material.HasProperty(prop)) block.SetColor(prop, material.GetColor(prop));
                 }
+                r.SetPropertyBlock(block);
             }
             b.Saved = null;
         }

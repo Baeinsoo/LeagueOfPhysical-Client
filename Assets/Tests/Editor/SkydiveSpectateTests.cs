@@ -44,6 +44,25 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 쓰러진_남은_후보에서_빠진다_나는_남는다()
+        {
+            var registry = new EntityRegistry();
+            registry.Add(Diver("me", 500f));
+            registry.Add(Diver("a", 300f));
+            var crashed = Diver("b", 0f);
+            crashed.Add(new SkydiveDowned());
+            registry.Add(crashed);
+            var spectate = new SkydiveSpectate(registry, new FakeGameDataStore { userEntityId = "me" });
+
+            spectate.Refresh(0f);
+            CollectionAssert.AreEqual(new[] { "a", "me" }, spectate.Candidates);
+
+            registry.Get("me").Add(new SkydiveDowned());
+            spectate.Refresh(0f);
+            CollectionAssert.Contains(spectate.Candidates, "me");
+        }
+
+        [Test]
         public void Finished_Excluded()
         {
             var registry = new EntityRegistry();

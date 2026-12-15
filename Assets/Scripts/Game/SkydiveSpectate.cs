@@ -104,7 +104,9 @@ namespace LOP
                 }
 
                 var body = entity.Get<GameFramework.World.Transform>();
-                if (body == null || Finished(entity, entity.Id == gameDataStore.userEntityId))
+                bool mine = entity.Id == gameDataStore.userEntityId;
+                //  쓰러진 남은 얼린 채 가장 낮은 자리에 있어 잠깐 선두로 보인다 — 후보에서 뺀다(내 몸은 그대로 둔다).
+                if (body == null || Finished(entity, mine) || (mine == false && entity.Has<SkydiveDowned>()))
                 {
                     continue;
                 }

@@ -446,7 +446,8 @@ namespace LOP
                 Transform visual = actor.visualGameObject.transform;
                 Vector3 head = visual.position + Vector3.up * (config.BodyHeight + 0.35f);
 
-                bool stunned = tick < storm.StunEndTick;
+                bool downed = entity.Has<SkydiveDowned>();   //  쓰러짐 장면이 별·몸을 맡는다 — 겹쳐 그리지 않는다
+                bool stunned = downed == false && tick < storm.StunEndTick;
                 bool lifting = tick < storm.LiftEndTick;
                 if (stunned)
                 {

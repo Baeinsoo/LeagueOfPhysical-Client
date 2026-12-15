@@ -336,6 +336,24 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void Refresh_WhileDowned_HidesRing()
+        {
+            var registry = new GameFramework.World.EntityRegistry();
+            var ctx = new FakeContext { entityId = "me" };
+            var diver = new GameFramework.World.Entity("me");
+            diver.Add(new LOP.Posture { Gliding = true });
+            registry.Add(diver);
+            var vm = new SkydivePadViewModel(null, null, ctx, registry, default, null, null, null, null, null);
+            vm.Refresh(0.1f);
+            Assert.IsTrue(vm.RingVisible);
+
+            diver.Add(new LOP.SkydiveDowned());
+            vm.Refresh(0.1f);
+
+            Assert.IsFalse(vm.RingVisible);
+        }
+
+        [Test]
         public void Refresh_WithoutEntity_ClearsRing()
         {
             var registry = new GameFramework.World.EntityRegistry();

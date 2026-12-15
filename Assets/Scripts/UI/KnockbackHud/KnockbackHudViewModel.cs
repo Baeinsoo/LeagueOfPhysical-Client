@@ -305,7 +305,10 @@ namespace LOP.UI
              : Color.white;
 
         /// <summary>맞았나 — 위험도가 올랐을 때만. 몸이 처음 생길 때(이전 -1)와 0으로 돌아갈 때는 아니다.</summary>
-        public static bool IsHit(int previousPercent, int percent) => previousPercent >= 0 && percent > previousPercent;
+        /// <summary>위험 지대는 0.1초마다 +1씩 올린다 — 그보다 크게 한 번에 오를 때만 맞은 것으로 본다.</summary>
+        public const int HitJumpMin = 5;
+
+        public static bool IsHit(int previousPercent, int percent) => previousPercent >= 0 && percent - previousPercent >= HitJumpMin;
 
         private static int SecondsLeft(long ticks, float interval)
             => Mathf.Max(0, Mathf.CeilToInt(ticks * interval - 1e-4f));

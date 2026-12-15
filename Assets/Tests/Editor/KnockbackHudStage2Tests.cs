@@ -78,8 +78,7 @@ namespace LOP.Tests
         public void 이름이_8자를_넘으면_줄임표로_자른다()
         {
             Assert.AreEqual("가나다라마바사아", KnockbackHeadDisplay.NameFor("가나다라마바사아", false));
-            Assert.AreEqual("가나다라마바사아…", KnockbackHeadDisplay.NameFor("가나다라마바사아자", false));
-            Assert.AreEqual("", KnockbackHeadDisplay.NameFor(null, false));
+            Assert.AreEqual("가나다라마바사아..", KnockbackHeadDisplay.NameFor("가나다라마바사아자", false));
         }
 
         [Test]
@@ -200,6 +199,8 @@ namespace LOP.Tests
             Assert.IsFalse(KnockbackHudViewModel.IsHit(24, 24));
             Assert.IsFalse(KnockbackHudViewModel.IsHit(24, 0), "되살아나 0이 되는 건 맞은 게 아니다");
             Assert.IsFalse(KnockbackHudViewModel.IsHit(-1, 12), "몸이 처음 생길 때는 흔들지 않는다");
+            Assert.IsFalse(KnockbackHudViewModel.IsHit(30, 31), "위험 지대에서 0.1초마다 +1 오르는 건 맞은 게 아니다 — 흔들면 서든데스 내내 떤다");
+            Assert.IsFalse(KnockbackHudViewModel.IsHit(30, 32), "틱 따라잡기로 한 프레임에 +2가 와도 마찬가지");
         }
 
         [Test]
@@ -251,7 +252,17 @@ namespace LOP.Tests
             Assert.IsTrue(mesh.vertices.All(v => Mathf.Abs(v.y) < 1e-5f), "바닥에 눕혀져 있다");
             Assert.IsTrue(mesh.vertices.Select((v, i) => Mathf.Abs(v.magnitude - (i % 2 == 0 ? 0.66f : 0.84f)) < 1e-4f).All(ok => ok));
             Object.DestroyImmediate(mesh);
-            Assert.Greater(KnockbackSelfRingView.InnerRadius * 2f, 1.3f, "팀 원판(지름 1.4)에 묻히지 않게 고리가 그 둘레에 걸친다");
+            Assert.Less(KnockbackSelfRingView.InnerRadius, 0.7f, "고리가 팀 원판(반지름 0.7) 가장자리에 걸친다 — 원판과 고리 사이에 틈이 없게");
+            Assert.Greater(KnockbackSelfRingView.OuterRadius, 0.7f, "그리고 원판 밖으로 나와 보인다");
+        }
+
+        [Test]
+        public void 이름이_비면_플레이어로_띄운다_공용_이름표와_같게()
+        {
+            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor("", isMe: false));
+            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor(null, isMe: false));
+            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor("<>", isMe: false), "꺾쇠만 있던 이름도");
+            Assert.AreEqual("", KnockbackHeadDisplay.NameFor("", isMe: true));
         }
     }
 }

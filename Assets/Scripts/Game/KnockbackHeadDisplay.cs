@@ -16,12 +16,16 @@ namespace LOP
         public const int MaxNameLength = 8;
         public static readonly Color AllyColor = KnockbackTheme.Hex(0x4AA8FF);
 
+        // 머리 위 글꼴(Black Han Sans)에 "…" 글자가 없어 네모로 나온다 — 마침표 둘로 대신한다.
+        public const string Ellipsis = "..";
+
         public static string NameFor(string name, bool isMe)
         {
-            if (isMe || string.IsNullOrEmpty(name)) return "";
-            string safe = name.Replace("<", "").Replace(">", "");
+            if (isMe) return "";
+            string safe = (name ?? "").Replace("<", "").Replace(">", "");
+            if (safe.Length == 0) return "플레이어";   // 공용 이름표와 같은 대체 이름
             var info = new System.Globalization.StringInfo(safe);
-            return info.LengthInTextElements <= MaxNameLength ? safe : info.SubstringByTextElements(0, MaxNameLength) + "…";
+            return info.LengthInTextElements <= MaxNameLength ? safe : info.SubstringByTextElements(0, MaxNameLength) + Ellipsis;
         }
 
         /// <summary>개인전은 모두 흰색. 팀전은 우리 팀 하늘색, 상대 흰색.</summary>

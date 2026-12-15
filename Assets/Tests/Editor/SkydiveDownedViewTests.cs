@@ -196,7 +196,39 @@ namespace LOP.Tests
         public void 그을림은_원래_칠로_되돌아간다() => ScorchRoundTrip(new Color(0.9f, 0.1f, 0.1f), new Color(0.9f, 0.1f, 0.1f));
 
         [Test]
-        public void 원래_없던_칸은_그을림_뒤_다시_없다() => ScorchRoundTrip(null, new Color(-1, -1, -1, -1));
+        public void 원래_없던_칸은_그을림_뒤_검게_남지_않는다()
+        {
+            var me = Diver("me");
+            var r = ModelOf("me").GetComponentInChildren<SkinnedMeshRenderer>(true);
+            r.SetPropertyBlock(null);
+            Down(me, SkydiveRespawnCause.Laser);
+            Frame("me", 150f, 0f);
+            me.Remove<SkydiveDowned>();
+            Frame("me", 151f, 0.1f);
+            var expected = r.sharedMaterial.GetColor("_TopColor");
+            Assert.Less(Mathf.Abs(TopColor(r).r - expected.r), 1e-3f);
+            Assert.Greater(Mathf.Abs(TopColor(r).r - SkydiveDownedLook.ScorchColor.r) + Mathf.Abs(expected.r - SkydiveDownedLook.ScorchColor.r), 1e-3f, "재질 기본색이 검정이면 이 시험은 의미가 없다");
+        }
+
+        [Test]
+        public void 그을림_뒤에도_그사이_다른_칸_쓰기는_남는다()
+        {
+            var me = Diver("me");
+            var r = ModelOf("me").GetComponentInChildren<SkinnedMeshRenderer>(true);
+            Down(me, SkydiveRespawnCause.Laser);
+            Frame("me", 150f, 0f);
+            var live = new MaterialPropertyBlock();
+            r.GetPropertyBlock(live);
+            live.SetVector("_FaceMap_ST", new Vector4(0.25f, 0.5f, 0.75f, 0.1f));
+            r.SetPropertyBlock(live);
+
+            me.Remove<SkydiveDowned>();
+            Frame("me", 151f, 0.1f);
+
+            var after = new MaterialPropertyBlock();
+            r.GetPropertyBlock(after);
+            Assert.AreEqual(0.75f, after.GetVector("_FaceMap_ST").z, 1e-4f);
+        }
 
         [Test]
         public void 쓰러짐이_시작되면_소리_한_번()

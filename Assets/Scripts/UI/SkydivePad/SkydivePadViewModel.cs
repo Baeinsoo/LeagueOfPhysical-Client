@@ -205,7 +205,8 @@ namespace LOP.UI
             }
             sinceFull = staminaRatio.Value < 1f ? 0f : sinceFull + deltaTime;
             bool gliding = entity.Get<LOP.Posture>()?.Gliding ?? false;
-            RingVisible = StaminaRingRules.Visible(staminaRatio.Value, gliding, sinceFull);
+            //  쓰러진 동안은 고리가 붙을 Model 정수리가 납작하거나 0 크기다.
+            RingVisible = entity.Has<LOP.SkydiveDowned>() == false && StaminaRingRules.Visible(staminaRatio.Value, gliding, sinceFull);
             RingWarning = StaminaRingRules.Warning(staminaRatio.Value);
             RingExhausted = stamina != null && stamina.Exhausted;
             glideLocked.Value = stamina != null && (stamina.Exhausted || stamina.Current <= 0f);

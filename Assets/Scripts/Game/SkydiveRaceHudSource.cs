@@ -80,7 +80,7 @@ namespace LOP.UI
                     continue;
                 }
                 var body = entity.Get<GameFramework.World.Transform>();
-                if (body == null)
+                if (body == null || entity.Has<SkydiveDowned>())   //  얼린 채 가장 낮은 자리라 순위 맨 앞에 뜬다
                 {
                     continue;
                 }

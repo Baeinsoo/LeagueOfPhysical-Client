@@ -50,7 +50,8 @@ namespace LOP
                 && predicted.Exhausted == snap.staminaExhausted
                 //  이동 상태(걷기·낙하·자세). 남의 몸의 낙하→자세 전이는 슬라이더를 잡은 틱에만 일어나서,
                 //  그 틱 입력이 되감기 범위 밖에 늦게 오면 예측이 영영 낙하로 남는다 — 서버 값과 다르면 되감는다.
-                && MotionMatches(predicted, snap);
+                && MotionMatches(predicted, snap)
+                && DownedMatches(predicted, snap);
         }
 
         //  남의 몸은 이동 상태만 본다. 자세 축·활공은 남의 입력이 늘 늦게 와 자주 어긋나서 그걸로 되감으면
@@ -62,7 +63,18 @@ namespace LOP
             {
                 return true;
             }
-            return MotionMatches(predicted, snap);
+            return MotionMatches(predicted, snap) && DownedMatches(predicted, snap);
+        }
+
+        //  쓰러짐은 서버만 정한다. 있고 없음이 다르거나 끝 틱이 다르면 예측이 갈린 것이라 되감는다.
+        private static bool DownedMatches(in SkydiveSavedState predicted, EntitySnap snap)
+        {
+            bool serverDowned = snap.downedCause > 0;
+            if (predicted.Downed.HasValue != serverDowned)
+            {
+                return false;
+            }
+            return !serverDowned || predicted.Downed.Value.EndTick == snap.downedEndTick;
         }
 
         //  와이어는 값+1이고 0은 "서버가 안 보냄"(옛 게임서버 이미지 등). 0을 걷기로 읽으면 공중에서 매 스냅
@@ -112,6 +124,23 @@ namespace LOP
                 storm.UpdraftReadyTick = snap.stormUpdraftReadyTick;
                 storm.LastHitKind = (StormHazardKind)snap.stormLastHitKind;
                 storm.LastHitTick = snap.stormLastHitTick;
+            }
+
+            if (snap.downedCause > 0)
+            {
+                var downed = entity.Get<SkydiveDowned>();
+                if (downed == null)
+                {
+                    downed = new SkydiveDowned();
+                    entity.Add(downed);
+                }
+                downed.StartTick = snap.downedStartTick;
+                downed.EndTick = snap.downedEndTick;
+                downed.Cause = (SkydiveRespawnCause)(snap.downedCause - 1);
+            }
+            else
+            {
+                entity.Remove<SkydiveDowned>();
             }
         }
     }

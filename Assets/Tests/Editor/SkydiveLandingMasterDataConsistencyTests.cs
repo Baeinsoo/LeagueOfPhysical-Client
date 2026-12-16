@@ -15,8 +15,7 @@ using NUnit.Framework;
 /// </summary>
 public class SkydiveLandingMasterDataConsistencyTests
 {
-    [Test]
-    public void 점프_착지_속도가_실제_문턱보다_낮다()
+    private static LOP.MasterData.SkydiveConfig Row()
     {
         string path = Path.GetFullPath(
             "Packages/com.baegames.lop.masterdata.client/Runtime.Generated/StreamingAssets/MasterData/tbskydiveconfig.bytes");
@@ -25,6 +24,23 @@ public class SkydiveLandingMasterDataConsistencyTests
         var table = new LOP.MasterData.TbSkydiveConfig(new ByteBuf(File.ReadAllBytes(path)));
         var row = table.GetOrDefault(1);
         Assert.IsNotNull(row, "TbSkydiveConfig id=1 행이 없다");
+        return row;
+    }
+
+    //  엉덩방아 칸이 실제 표에서 비어 있지 않고, 점프 착지가 그 칸에 들지 않아야 한다.
+    [Test]
+    public void 엉덩방아_문턱은_점프_착지보다_크고_치명_문턱보다_작다()
+    {
+        var row = Row();
+        Assert.Less(row.JumpPower, row.LandingStumbleSpeed, "점프 착지마다 엉덩방아가 된다");
+        Assert.Less(row.LandingStumbleSpeed, row.LandingLethalSpeed, "엉덩방아 칸이 비어 있다");
+        Assert.Greater(row.StumbleSeconds, 0f);
+    }
+
+    [Test]
+    public void 점프_착지_속도가_실제_문턱보다_낮다()
+    {
+        var row = Row();
 
         Assert.Less(row.JumpPower, row.LandingLethalSpeed,
             "TbSkydiveConfig의 jump_power가 landing_lethal_speed 이상이다 — " +

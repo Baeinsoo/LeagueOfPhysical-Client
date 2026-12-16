@@ -32,7 +32,9 @@ namespace LOP
                 r.GlideWindLag, r.SpreadWindLag, r.DiveWindLag,
                 r.LandingLethalSpeed,
                 r.Restitution,
-                r.DownedSeconds);
+                r.DownedSeconds,
+                r.LandingStumbleSpeed,
+                r.StumbleSeconds);
         }
     }
 }

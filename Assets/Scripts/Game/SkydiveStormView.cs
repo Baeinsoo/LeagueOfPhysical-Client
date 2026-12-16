@@ -46,6 +46,7 @@ namespace LOP
             public GameObject Stars;
             public GameObject Gull;
             public float LiftYaw;
+            public bool Squashing;
         }
         private readonly Dictionary<string, Body> bodies = new Dictionary<string, Body>();
 
@@ -391,6 +392,9 @@ namespace LOP
                     case StormHazardKind.Updraft:
                         AddPop("둥실~ 빙글빙글", at, new Color(0.7f, 0.95f, 1f), 1.2f);
                         break;
+                    case StormHazardKind.HardLanding:
+                        AddPop("쿵!", at, new Color(1f, 0.85f, 0.35f), 1.4f);
+                        break;
                 }
             }
         }
@@ -449,7 +453,9 @@ namespace LOP
                 bool downed = entity.Has<SkydiveDowned>();   //  쓰러짐 장면이 별·몸을 맡는다 — 겹쳐 그리지 않는다
                 bool stunned = downed == false && tick < storm.StunEndTick;
                 bool lifting = tick < storm.LiftEndTick;
-                if (stunned)
+                bool stumbling = stunned && storm.LastHitKind == StormHazardKind.HardLanding;
+                Squash(actor, body, storm, stumbling, downed);
+                if (stunned && stumbling == false)
                 {
                     float angle = (now - body.TumbleStart) * 600f;
                     visual.rotation = Quaternion.AngleAxis(angle, body.TumbleAxis) * visual.rotation;
@@ -460,7 +466,7 @@ namespace LOP
                     visual.rotation = Quaternion.Euler(0f, body.LiftYaw, 0f) * visual.rotation;
                 }
 
-                bool showStars = stunned && storm.LastHitKind == StormHazardKind.StormCloud;
+                bool showStars = stunned && (storm.LastHitKind == StormHazardKind.StormCloud || stumbling);
                 if (showStars && body.Stars == null)
                 {
                     body.Stars = MakeStars();
@@ -504,6 +510,34 @@ namespace LOP
                 float grow = age < 0.12f ? 0.6f + age / 0.12f * 0.6f : 1.2f - Mathf.Min(0.2f, (age - 0.12f) * 2f);
                 float alpha = age < 0.7f ? 1f : 1f - (age - 0.7f) / 0.5f;
                 p.Label.Show(p.Text, p.At + Vector3.up * age * 2f, p.Color, alpha, p.Size * grow, cam);
+            }
+        }
+
+        //  엉덩방아: 빙글 돌지 않고 쿵 납작했다 튀어 오른다(SkydiveStumbleLook). 끝나면 한 번 원래대로.
+        //  쓰러짐 중엔 부르지 않는다 — 그때 Model 모양은 쓰러짐 장면 몫이다.
+        private void Squash(LOPActor actor, Body body, StormState storm, bool stumbling, bool downed)
+        {
+            if (downed)
+            {
+                body.Squashing = false;   // 쓰러짐 장면이 Model을 쥐고, 풀릴 때 원래대로 돌려놓는다
+                return;
+            }
+            var tilt = actor.GetComponent<PostureTiltView>();
+            if (tilt == null)
+            {
+                return;
+            }
+            if (stumbling)
+            {
+                double length = Math.Max(1, storm.StunEndTick - storm.LastHitTick);
+                float k = (float)((renderTick - storm.LastHitTick) / length);
+                tilt.DownedScale = SkydiveStumbleLook.Squash(k);
+                body.Squashing = true;
+            }
+            else if (body.Squashing)
+            {
+                tilt.DownedScale = Vector3.one;
+                body.Squashing = false;
             }
         }
 

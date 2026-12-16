@@ -178,5 +178,106 @@ namespace LOP.Tests
             Assert.AreEqual(180f, Mathf.Repeat(spin, 360f), 1e-3f, "뒤집혀 있다");
             Assert.AreEqual(landed, SkydiveDownedLook.HatOffset(0.8f, 1.6f, out _), "떨어진 뒤엔 가만히");
         }
+
+        private static readonly SkydiveRespawnCause[] All = { SkydiveRespawnCause.Landing, SkydiveRespawnCause.Door, SkydiveRespawnCause.Laser };
+
+        [Test]
+        public void 쾅_순간을_잠깐_붙잡았다가_따라잡는다()
+        {
+            foreach (var cause in All)
+            {
+                float at = SkydiveDownedLook.HitStopAt(cause);
+                Assert.AreEqual(at * 0.5f, SkydiveDownedLook.SceneTime(cause, at * 0.5f), 1e-5f, "붙잡기 전엔 그대로");
+                Assert.AreEqual(at, SkydiveDownedLook.SceneTime(cause, at + 0.001f), 1e-5f, cause.ToString());
+                Assert.AreEqual(at, SkydiveDownedLook.SceneTime(cause, at + SkydiveDownedLook.HitStop - 0.001f), 1e-5f, "멈춘 동안 그림이 안 움직인다");
+                Assert.AreEqual(0.3f, SkydiveDownedLook.SceneTime(cause, 0.3f), 1e-5f, "뒤 박자는 그대로");
+                float last = 0f;
+                for (float t = 0f; t <= 1f; t += 0.002f)
+                {
+                    float s = SkydiveDownedLook.SceneTime(cause, t);
+                    Assert.GreaterOrEqual(s, last - 1e-6f, "되감기지 않는다");
+                    last = s;
+                }
+            }
+            Assert.Greater(SkydiveDownedLook.HitStop, 0.04f, "4프레임쯤은 멈춰야 보인다");
+        }
+
+        [Test]
+        public void 땅은_가장_넓게_퍼진_순간에_멈춘다()
+        {
+            float at = SkydiveDownedLook.HitStopAt(SkydiveRespawnCause.Landing);
+            float peak = Pose(SkydiveRespawnCause.Landing, at).Scale.x;
+            for (float t = 0f; t < 0.3f; t += 0.005f)
+            {
+                Assert.LessOrEqual(Pose(SkydiveRespawnCause.Landing, t).Scale.x, peak + 1e-4f);
+            }
+        }
+
+        private static Vector3 Left(Vector3 right) => new Vector3(-right.x, right.y, right.z);
+
+        [Test]
+        public void 땅은_위에서_보면_대자로_뻗는다()
+        {
+            var limbs = SkydiveDownedLook.LimbPose(SkydiveRespawnCause.Landing, 0.3f);
+            Assert.AreEqual(1f, limbs.Weight, 1e-4f);
+            Assert.Greater(limbs.UpperArm.x, 0.7f, "팔은 옆으로");
+            Assert.Less(Mathf.Abs(limbs.UpperArm.y), 0.3f, "바닥에 붙어");
+            Assert.Less(limbs.UpperLeg.z, -0.5f, "다리는 뒤로 벌어진다 — 위에서 X자");
+            Assert.Greater(limbs.UpperLeg.x, 0.2f);
+            Assert.AreEqual(0f, SkydiveDownedLook.LimbPose(SkydiveRespawnCause.Landing, 0f).Weight, 1e-4f, "쾅 전엔 원래 자세");
+            Assert.Greater(limbs.Stretch, 1.3f, "짧은 치비 팔다리가 머리 밖으로 나오게 늘인다");
+            Assert.AreEqual(1f, SkydiveDownedLook.LimbPose(SkydiveRespawnCause.Landing, 0f).Stretch, 1e-4f);
+        }
+
+        [Test]
+        public void 문은_유리에_붙은_대자_납작한_축으로는_안_뻗는다()
+        {
+            var limbs = SkydiveDownedLook.LimbPose(SkydiveRespawnCause.Door, 0.2f);
+            foreach (var d in new[] { limbs.UpperArm, limbs.LowerArm, limbs.UpperLeg, limbs.LowerLeg })
+            {
+                Assert.Less(Mathf.Abs(d.z), 0.1f, "종잇장 축(Z)으로 뻗으면 얇아지지 않는다");
+            }
+            Assert.Greater(limbs.UpperArm.y, 0.3f, "팔은 위로 벌린다");
+            Assert.Less(limbs.UpperLeg.y, -0.7f);
+        }
+
+        [Test]
+        public void 레이저는_뻗친_팔이_뒤늦게_축_처진다()
+        {
+            var stiff = SkydiveDownedLook.LimbPose(SkydiveRespawnCause.Laser, 0.4f);
+            var limp = SkydiveDownedLook.LimbPose(SkydiveRespawnCause.Laser, 0.75f);
+            Assert.Greater(stiff.UpperArm.y, 0.3f);
+            Assert.Greater(stiff.UpperArm.x, 0.7f);
+            Assert.Less(limp.UpperArm.y, -0.8f);
+        }
+
+        [Test]
+        public void 팔다리_방향은_길이_1()
+        {
+            foreach (var cause in All)
+            {
+                for (float t = 0f; t < 1f; t += 0.01f)
+                {
+                    var l = SkydiveDownedLook.LimbPose(cause, t);
+                    foreach (var d in new[] { l.UpperArm, l.LowerArm, l.UpperLeg, l.LowerLeg })
+                    {
+                        Assert.AreEqual(1f, d.magnitude, 1e-3f);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void 기절_표정은_그림판_6번째_칸()
+        {
+            Assert.AreEqual(new Vector4(1f / 3f, 0.5f, 2f / 3f, 0f), ChibiFaceAtlas.CellST(ChibiExpression.Dizzy));
+        }
+
+        [Test]
+        public void 쓰러지면_기절_표정()
+        {
+            Assert.AreEqual(ChibiExpression.Dizzy, SkydiveLookRules.ChibiFace(SkydiveMotionState.Walking, 0f, false, true, downed: true));
+            Assert.AreEqual(ChibiExpression.Surprise, SkydiveLookRules.ChibiFace(SkydiveMotionState.Walking, 0f, false, true, downed: false));
+        }
     }
 }

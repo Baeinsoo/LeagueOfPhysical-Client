@@ -23,6 +23,8 @@ Shader "LOP/Toon"
         _TopGrid ("Top Grid Tile (m, 0 = off)", Float) = 0
         _TopGridSpace ("Top Grid In Mesh UV (1 = moves with the object)", Float) = 0
         _SideGrid ("Side Masonry Course (m, 0 = off)", Float) = 0
+        //  연출이 렌더러 블록으로 잠깐 씌우는 색(a = 양). 옷 무늬·영역 색과 상관없이 몸 전체를 한 색으로 덮는다.
+        _FxTint ("Effect Tint (a = amount)", Color) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -53,6 +55,7 @@ Shader "LOP/Toon"
             float _TopGrid;
             float _TopGridSpace;
             float _SideGrid;
+            half4 _FxTint;
         CBUFFER_END
 
         //  정점 색 빨강 채널 = 옷 영역(0 피부 · 1 윗옷 · 2 소매 끝 · 3 바지 · 4 신발 · 5 머리카락). LookDevRegions와 같은 규칙.
@@ -172,6 +175,7 @@ Shader "LOP/Toon"
                 albedo *= _UseRegions > 0.5h ? LOPRegionColor(i.region) : half3(1.0h, 1.0h, 1.0h);
                 half3 n = normalize(i.normalWS);
                 albedo *= LOPTopGrid(i.positionWS, n, i.uv) * LOPSideGrid(i.positionWS, n);
+                albedo = lerp(albedo, _FxTint.rgb, _FxTint.a);
                 half3 v = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 half3 c = LOPToonShade(i.positionWS, n, v, albedo, _ShadowColor.rgb, _MidThreshold, _LightThreshold,
                                        _Softness, _RimColor.rgb, _RimPower, _RimStrength);

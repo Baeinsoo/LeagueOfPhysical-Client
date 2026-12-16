@@ -70,7 +70,8 @@ namespace LOP
 
         /// <param name="paperYaw">문: 몸 뿌리 공간에서 문이 닫히는 축의 방향(도) — 로컬 Z가 그 축으로 돈다.</param>
         /// <param name="paperLift">문: 누울 때 문짝 위로 올라설 높이(m) — 문 아래로 누우면 위에서 안 보인다.</param>
-        public static Pose ModelPose(SkydiveRespawnCause cause, float t, float paperYaw, float paperLift)
+        /// <param name="size">몸 크기 배율(기준 키 대비) — 위치 흔들림을 몸에 맞춘다.</param>
+        public static Pose ModelPose(SkydiveRespawnCause cause, float t, float paperYaw, float paperLift, float size = 1f)
         {
             var pose = new Pose { Offset = Vector3.zero, Rotation = Quaternion.identity, Scale = Vector3.one };
             switch (cause)
@@ -79,10 +80,10 @@ namespace LOP
                     Landing(t, ref pose);
                     break;
                 case SkydiveRespawnCause.Door:
-                    Door(t, paperYaw, paperLift, ref pose);
+                    Door(t, paperYaw, paperLift, size, ref pose);
                     break;
                 case SkydiveRespawnCause.Laser:
-                    Laser(t, ref pose);
+                    Laser(t, size, ref pose);
                     break;
             }
             if (Hidden(t))
@@ -124,7 +125,7 @@ namespace LOP
             }
         }
 
-        private static void Door(float t, float paperYaw, float paperLift, ref Pose pose)
+        private static void Door(float t, float paperYaw, float paperLift, float size, ref Pose pose)
         {
             pose.Scale = t < 0.045f ? Vector3.LerpUnclamped(Vector3.one, DoorHit, OutCubic(Phase(t, 0f, 0.045f)))
                 : Vector3.LerpUnclamped(DoorHit, DoorRest, OutCubic(Phase(t, 0.045f, 0.09f)));
@@ -148,11 +149,11 @@ namespace LOP
             pose.Rotation = yaw * Quaternion.Euler(0f, twist, 0f) * Quaternion.Euler(-fall, 0f, 0f);
 
             float falling = Phase(t, 0.27f, 0.54f);
-            float drift = 0.12f * BodyHeight * Mathf.Sin(falling * Mathf.PI) * 0.5f;
+            float drift = 0.12f * BodyHeight * size * Mathf.Sin(falling * Mathf.PI) * 0.5f;
             pose.Offset = yaw * new Vector3(drift, 0f, 0f) + Vector3.up * (paperLift * Mathf.SmoothStep(0f, 1f, falling));
         }
 
-        private static void Laser(float t, ref Pose pose)
+        private static void Laser(float t, float size, ref Pose pose)
         {
             if (t < 0.045f)
             {
@@ -166,7 +167,7 @@ namespace LOP
             {
                 float k = Phase(t, 0.085f, 0.13f);
                 pose.Scale = Vector3.LerpUnclamped(LaserCramp, Vector3.one, OutCubic(k));
-                pose.Offset = Vector3.up * (0.06f * BodyHeight * Mathf.Sin(k * Mathf.PI));
+                pose.Offset = Vector3.up * (0.06f * BodyHeight * size * Mathf.Sin(k * Mathf.PI));
             }
             else if (t < 0.19f)
             {
@@ -213,6 +214,100 @@ namespace LOP
                 default:
                     return Vector3.zero;
             }
+        }
+
+        /// <summary>쾅 순간을 붙잡는 길이(진행률). 1초 쓰러짐이면 약 4프레임 — 만화의 "멈춘 한 컷".</summary>
+        public const float HitStop = 0.06f;
+
+        /// <summary>멈춘 동안 놓친 만큼을 이 진행률까지 따라잡는다 — 뒤 박자(정적·작은 사건·펑)는 그대로.</summary>
+        private const float CatchUpBy = 0.25f;
+
+        /// <summary>붙잡는 컷: 땅은 가장 넓게 퍼진 때, 문은 가장 눌린 때, 레이저는 첫 번쩍임.</summary>
+        public static float HitStopAt(SkydiveRespawnCause cause)
+        {
+            switch (cause)
+            {
+                case SkydiveRespawnCause.Door: return 0.045f;
+                case SkydiveRespawnCause.Laser: return 0.02f;
+                default: return 0.1f;
+            }
+        }
+
+        /// <summary>
+        /// 그림에 쓰는 시간 — 쾅 컷에서 잠깐 멈췄다가 빨리 감아 따라잡는다. 소리·카메라 흔들림은 실제 시간을 쓴다
+        /// (멈춘 컷 위로 쾅이 울리고 화면이 떨려야 "멈췄다"가 보인다). 판정·시뮬과는 무관한 그림 시간이다.
+        /// </summary>
+        public static float SceneTime(SkydiveRespawnCause cause, float t)
+        {
+            float at = HitStopAt(cause);
+            if (t < at) return t;
+            if (t < at + HitStop) return at;
+            if (t < CatchUpBy) return at + (t - at - HitStop) * (CatchUpBy - at) / (CatchUpBy - at - HitStop);
+            return t;
+        }
+
+        /// <summary>
+        /// 팔다리 자세 — 몸(Model) 공간의 방향, 오른쪽 팔다리 기준(왼쪽은 X를 뒤집는다). 위=+Y, 앞=+Z.
+        /// 위팔→아래팔, 아래팔→손, 허벅지→종아리, 종아리→발 방향이다. Weight 0이면 쓰러지기 직전 자세 그대로.
+        /// </summary>
+        public readonly struct Limbs
+        {
+            public readonly float Weight;
+            public readonly Vector3 UpperArm, LowerArm, UpperLeg, LowerLeg;
+            /// <summary>팔다리를 뼈 방향으로 늘이는 배율 — 치비는 팔다리가 짧아 큰 머리에 가려진다. 만화처럼 쭉 늘인다.</summary>
+            public readonly float Stretch;
+
+            public Limbs(float weight, Vector3 upperArm, Vector3 lowerArm, Vector3 upperLeg, Vector3 lowerLeg, float stretch = 1f)
+            {
+                Weight = weight;
+                Stretch = stretch;
+                UpperArm = upperArm.normalized;
+                LowerArm = lowerArm.normalized;
+                UpperLeg = upperLeg.normalized;
+                LowerLeg = lowerLeg.normalized;
+            }
+
+            public static Limbs Lerp(Limbs a, Limbs b, float k) => new Limbs(Mathf.Lerp(a.Weight, b.Weight, k),
+                Vector3.Slerp(a.UpperArm, b.UpperArm, k), Vector3.Slerp(a.LowerArm, b.LowerArm, k),
+                Vector3.Slerp(a.UpperLeg, b.UpperLeg, k), Vector3.Slerp(a.LowerLeg, b.LowerLeg, k), Mathf.Lerp(a.Stretch, b.Stretch, k));
+        }
+
+        //  땅: 위에서 보면 X자 — 팔은 옆·살짝 앞, 다리는 뒤로 벌어진다(바닥에 붙어 납작해져도 길이가 남는 축).
+        private static readonly Limbs Splat = new Limbs(1f, new Vector3(0.92f, 0.05f, 0.38f), new Vector3(0.72f, 0f, 0.69f),
+                                                         new Vector3(0.48f, -0.25f, -0.84f), new Vector3(0.36f, -0.1f, -0.93f), 1.6f);
+        //  문: 유리에 붙은 대자 — 종잇장 축(Z)으로는 뻗지 않는다.
+        private static readonly Limbs Stuck = new Limbs(1f, new Vector3(0.9f, 0.43f, 0f), new Vector3(0.7f, 0.71f, 0f),
+                                                         new Vector3(0.5f, -0.87f, 0f), new Vector3(0.4f, -0.92f, 0f), 1.45f);
+        //  레이저: 감전에 옆으로 뻣뻣하게 뻗친 팔(번쩍일 때마다 높이가 튄다) → 뒤늦게 축 처짐.
+        private static readonly Limbs Zapped = new Limbs(1f, new Vector3(0.94f, 0.34f, 0f), new Vector3(0.9f, 0.44f, 0f),
+                                                          new Vector3(0.45f, -0.89f, 0f), new Vector3(0.38f, -0.92f, 0f), 1.75f);
+        private static readonly Limbs ZappedLow = new Limbs(1f, new Vector3(0.99f, -0.05f, 0.05f), new Vector3(0.98f, 0.1f, 0f),
+                                                             new Vector3(0.5f, -0.87f, 0f), new Vector3(0.38f, -0.92f, 0f), 1.75f);
+        private static readonly Limbs Limp = new Limbs(1f, new Vector3(0.3f, -0.94f, 0.15f), new Vector3(0.2f, -0.96f, 0.2f),
+                                                        new Vector3(0.4f, -0.9f, 0.1f), new Vector3(0.32f, -0.93f, 0.15f), 1.5f);
+
+        public static Limbs LimbPose(SkydiveRespawnCause cause, float t)
+        {
+            Limbs target;
+            float settle;
+            switch (cause)
+            {
+                case SkydiveRespawnCause.Door:
+                    target = Stuck;
+                    settle = 0.045f;
+                    break;
+                case SkydiveRespawnCause.Laser:
+                    settle = 0.02f;
+                    if (t < 0.13f) target = Mathf.FloorToInt(t / 0.03f) % 2 == 0 ? Zapped : ZappedLow;
+                    else target = Limbs.Lerp(Zapped, Limp, OutCubic(Phase(t, 0.63f, 0.69f)));
+                    break;
+                default:
+                    target = Splat;
+                    settle = 0.035f;
+                    break;
+            }
+            float weight = OutCubic(Phase(t, 0f, settle));
+            return new Limbs(weight, target.UpperArm, target.LowerArm, target.UpperLeg, target.LowerLeg, Mathf.Lerp(1f, target.Stretch, weight));
         }
 
         public static bool Hidden(float t) => t >= HideAt;

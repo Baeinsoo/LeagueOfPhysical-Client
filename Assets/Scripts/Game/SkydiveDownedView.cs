@@ -16,10 +16,9 @@ namespace LOP
         private const float HearingRange = 14f;
         /// <summary>처음 본 몸이 이만큼 지난 소리는 건너뛴다 — 늦게 합류하면 이미 지난 쾅을 다시 듣지 않게.</summary>
         private const float LateCueSlack = 0.1f;
-        /// <summary>머리 지름(m) — 효과 크기의 기준.</summary>
+        /// <summary>기준 몸(키 1.8 m)의 머리 지름(m) — 효과 크기의 기준. 몸마다 잰 크기를 곱해 쓴다.</summary>
         private const float Head = 0.9f;
-        private const float BodyHeight = 1.8f;
-        private static readonly string[] TintProps = { "_TopColor", "_SleeveColor", "_BottomColor", "_ShoeColor", "_SkinColor", "_HairColor" };
+        private const float BodyHeight = SkydiveDownedBody.ReferenceHeight;
 
         //  고정된 흩어짐 — 매번 같은 모양이라 모든 화면이 같은 장면을 본다.
         private static readonly float[] Jitter = { 0.37f, -0.81f, 0.12f, 0.93f, -0.45f, 0.66f, -0.18f, -0.72f, 0.54f, -0.29f, 0.85f, -0.6f, 0.05f, 0.41f };
@@ -36,24 +35,24 @@ namespace LOP
             public float PaperYaw;
             public float PaperLift;
             public bool Shaking;
-            public Color? Tint;
-            public Renderer[] Renderers;
-            public MaterialPropertyBlock[] Saved;
+            public SkydiveDownedBody Parts;
             public GameObject Fx;
             public readonly List<Transform> Lines = new List<Transform>();
             public readonly List<Transform> Dust = new List<Transform>();
             public readonly List<Transform> Smoke = new List<Transform>();
             public readonly List<LineRenderer> Bolts = new List<LineRenderer>();
             public Transform Paper;
-            public bool HatTried;
-            public Transform FlyingHat;
-            public Vector3 HatStart;
-            public Quaternion HatStartRotation;
-            public readonly List<Renderer> HiddenHat = new List<Renderer>();
+            public bool Detached;
             public Transform Poof;
+            public Transform Burst;
             public readonly List<Transform> PoofCore = new List<Transform>();
             public readonly List<Transform> PoofOuter = new List<Transform>();
             public readonly List<Transform> PoofCrumbs = new List<Transform>();
+
+            /// <summary>이 몸의 크기 배율(기준 키 대비) — 효과 크기·높이에 곱한다.</summary>
+            public float S => Parts?.Size ?? 1f;
+            public float HeadSize => Head * S;
+            public float Height => BodyHeight * S;
         }
 
         private readonly ActorRegistry actorRegistry;
@@ -64,7 +63,7 @@ namespace LOP
         private readonly DoorField doors;
         private readonly Dictionary<string, Body> bodies = new Dictionary<string, Body>();
         private readonly List<string> gone = new List<string>();
-        private Material lineMat, boltMat;
+        private Material lineMat, boltMat, burstMat;
         private Material[] dustMats, smokeMats, poofMats;
 
         //  시험 이음매 — 실제로는 카메라 흔들림 칸에 쓴다.
@@ -157,16 +156,18 @@ namespace LOP
 
         private static Body Capture(GameObject visual, Transform model, PostureTiltView tilt)
         {
-            return new Body { Visual = visual, Model = model, Tilt = tilt, Renderers = model.GetComponentsInChildren<Renderer>(true) };
+            return new Body { Visual = visual, Model = model, Tilt = tilt, Parts = SkydiveDownedBody.Capture(visual.transform, model) };
         }
 
         private void Show(GameFramework.World.Entity entity, SkydiveDowned downed, Body b, float renderTick, float now)
         {
             float t = SkydiveDownedLook.Progress(renderTick, downed.StartTick, downed.EndTick);
+            //  그림은 쾅 컷에서 잠깐 멈추는 시간으로, 소리·카메라는 실제 시간으로.
+            float scene = SkydiveDownedLook.SceneTime(downed.Cause, t);
 
             if (b.Applied && b.Cause != downed.Cause)
             {
-                ApplyTint(b, null);
+                b.Parts.Restore();
                 DestroyFx(b);
             }
             if (b.StartTick != downed.StartTick)
@@ -198,14 +199,15 @@ namespace LOP
 
             if (b.Tilt != null)
             {
-                var pose = SkydiveDownedLook.ModelPose(downed.Cause, t, b.PaperYaw, b.PaperLift);
+                var pose = SkydiveDownedLook.ModelPose(downed.Cause, scene, b.PaperYaw, b.PaperLift, b.S);
                 b.Tilt.DownedOffset = pose.Offset;
                 b.Tilt.DownedRotation = pose.Rotation;
                 b.Tilt.DownedScale = pose.Scale;
             }
 
-            bool hidden = SkydiveDownedLook.Hidden(t);
-            ApplyTint(b, downed.Cause == SkydiveRespawnCause.Laser && hidden == false ? SkydiveDownedLook.LaserTint(t) : (Color?)null);
+            bool hidden = SkydiveDownedLook.Hidden(scene);
+            b.Parts.SetTint(downed.Cause == SkydiveRespawnCause.Laser && hidden == false ? SkydiveDownedLook.LaserTint(scene) : (Color?)null);
+            b.Parts.PoseLimbs(SkydiveDownedLook.LimbPose(downed.Cause, scene));
 
             if (IsMine(entity))
             {
@@ -213,7 +215,7 @@ namespace LOP
                 applyShake?.Invoke(SkydiveDownedLook.CameraKick(downed.Cause, t));
             }
 
-            UpdateFx(b, downed.Cause, t, now);
+            UpdateFx(b, downed.Cause, scene, now);
         }
 
         private bool IsMine(GameFramework.World.Entity entity)
@@ -284,7 +286,7 @@ namespace LOP
             b.Applied = false;
             b.StartTick = -1;
             b.NextCue = 0;
-            ApplyTint(b, null);
+            b.Parts.Restore();
             DestroyFx(b);
             StopShake(b);
         }
@@ -308,86 +310,41 @@ namespace LOP
             }
         }
 
-        //  옷·피부·머리 여섯 색 칸을 한 색으로 덮는다(null이면 되돌린다).
-        private static void ApplyTint(Body b, Color? tint)
-        {
-            if (b.Tint == tint)
-            {
-                return;
-            }
-            var block = new MaterialPropertyBlock();
-            if (tint.HasValue)
-            {
-                bool first = b.Tint.HasValue == false;
-                if (first)
-                {
-                    b.Saved = new MaterialPropertyBlock[b.Renderers.Length];
-                }
-                b.Tint = tint;
-                for (int i = 0; i < b.Renderers.Length; i++)
-                {
-                    var r = b.Renderers[i] as SkinnedMeshRenderer;
-                    if (r == null) continue;
-                    if (first)
-                    {
-                        b.Saved[i] = new MaterialPropertyBlock();
-                        r.GetPropertyBlock(b.Saved[i]);
-                    }
-                    r.GetPropertyBlock(block);
-                    foreach (var prop in TintProps) block.SetColor(prop, tint.Value);
-                    r.SetPropertyBlock(block);
-                }
-                return;
-            }
-            b.Tint = null;
-            if (b.Saved == null)
-            {
-                return;
-            }
-            //  블록째 되돌리면 그사이 다른 곳(얼굴 칸 등)이 쓴 값이 지워진다 — 여섯 색 칸만 되돌린다.
-            //  원래 블록에 없던 칸은 지울 방법이 없으니 재질의 기본 색을 써서(블록이 없을 때 보이는 색과 같다) 덮인 색이 남지 않게 한다.
-            for (int i = 0; i < b.Renderers.Length; i++)
-            {
-                var r = b.Renderers[i] as SkinnedMeshRenderer;
-                if (r == null || b.Saved[i] == null) continue;
-                r.GetPropertyBlock(block);
-                var material = r.sharedMaterial;
-                foreach (var prop in TintProps)
-                {
-                    if (b.Saved[i].HasColor(prop)) block.SetColor(prop, b.Saved[i].GetColor(prop));
-                    else if (material != null && material.HasProperty(prop)) block.SetColor(prop, material.GetColor(prop));
-                }
-                r.SetPropertyBlock(block);
-            }
-            b.Saved = null;
-        }
-
         // ---------------- 효과 ----------------
 
         private void EnsureMaterials()
         {
             if (lineMat != null) return;
             lineMat = CardRushDraw.Opaque("Downed_Line", new Color(1f, 0.957f, 0.776f));
+            //  먼지·연기·뭉게는 먹선 두른 구름 그림(SkydiveComicSprites)에 색만 곱한다.
+            var puff = SkydiveComicSprites.PuffTexture;
             dustMats = new[]
             {
-                CardRushDraw.Opaque("Downed_Dust0", new Color(0.945f, 0.875f, 0.757f)),
-                CardRushDraw.Opaque("Downed_Dust1", new Color(1f, 0.945f, 0.847f)),
-                CardRushDraw.Opaque("Downed_Dust2", new Color(0.847f, 0.773f, 0.659f)),
+                Comic("Downed_Dust0", new Color(0.945f, 0.875f, 0.757f), puff),
+                Comic("Downed_Dust1", new Color(1f, 0.945f, 0.847f), puff),
+                Comic("Downed_Dust2", new Color(0.847f, 0.773f, 0.659f), puff),
             };
             smokeMats = new[]
             {
-                CardRushDraw.Opaque("Downed_Smoke0", new Color(0.506f, 0.471f, 0.529f)),
-                CardRushDraw.Opaque("Downed_Smoke1", new Color(0.773f, 0.733f, 0.765f)),
+                Comic("Downed_Smoke0", new Color(0.506f, 0.471f, 0.529f), puff),
+                Comic("Downed_Smoke1", new Color(0.773f, 0.733f, 0.765f), puff),
             };
             poofMats = new[]
             {
-                CardRushDraw.Opaque("Downed_Poof0", new Color(1f, 0.992f, 0.953f)),
-                CardRushDraw.Opaque("Downed_Poof1", new Color(0.933f, 0.914f, 0.890f)),
-                CardRushDraw.Opaque("Downed_Poof2", new Color(0.796f, 0.773f, 0.816f)),
+                Comic("Downed_Poof0", new Color(1f, 0.992f, 0.953f), puff),
+                Comic("Downed_Poof1", new Color(0.933f, 0.914f, 0.890f), puff),
+                Comic("Downed_Poof2", new Color(0.796f, 0.773f, 0.816f), puff),
             };
+            burstMat = Comic("Downed_Burst", new Color(1f, 0.86f, 0.32f), SkydiveComicSprites.BurstTexture);
             //  전기는 빛이라 명암 없이 — 선 색을 그대로 쓰는 재질.
             boltMat = new Material(Shader.Find("Sprites/Default")) { name = "Downed_Bolt", hideFlags = HideFlags.DontSave };
         }
+
+        private static Material Comic(string name, Color color, Texture2D tex) =>
+            new Material(Shader.Find("Sprites/Default")) { name = name, hideFlags = HideFlags.DontSave, mainTexture = tex, color = color };
+
+        private static Transform Sprite(string name, Transform parent, Material material) =>
+            CardRushDraw.Primitive(PrimitiveType.Quad, name, parent, material).transform;
 
         private void Build(Body b, SkydiveRespawnCause cause)
         {
@@ -402,7 +359,7 @@ namespace LOP
                     }
                     for (int i = 0; i < 8; i++)
                     {
-                        b.Dust.Add(CardRushDraw.Primitive(PrimitiveType.Sphere, "Dust", root, dustMats[i % dustMats.Length]).transform);
+                        b.Dust.Add(Sprite("Dust", root, dustMats[i % dustMats.Length]));
                     }
                     break;
                 case SkydiveRespawnCause.Door:
@@ -414,7 +371,7 @@ namespace LOP
                     }
                     for (int i = 0; i < 3; i++)
                     {
-                        b.Dust.Add(CardRushDraw.Primitive(PrimitiveType.Sphere, "Dust", b.Paper, dustMats[i % dustMats.Length]).transform);
+                        b.Dust.Add(Sprite("Dust", b.Paper, dustMats[i % dustMats.Length]));
                     }
                     break;
                 case SkydiveRespawnCause.Laser:
@@ -425,7 +382,7 @@ namespace LOP
                         line.useWorldSpace = false;
                         line.sharedMaterial = boltMat;
                         line.positionCount = 5;
-                        line.widthMultiplier = 0.075f * Head;
+                        line.widthMultiplier = 0.075f * b.HeadSize;
                         line.startColor = Color.white;
                         line.endColor = new Color(0.451f, 0.875f, 1f);
                         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -433,15 +390,19 @@ namespace LOP
                     }
                     for (int i = 0; i < 6; i++)
                     {
-                        b.Smoke.Add(CardRushDraw.Primitive(PrimitiveType.Sphere, "Smoke", root, smokeMats[i < 3 ? 0 : 1]).transform);
+                        b.Smoke.Add(Sprite("Smoke", root, smokeMats[i < 3 ? 0 : 1]));
                     }
                     break;
             }
 
             b.Poof = CardRushDraw.Node("Poof", root).transform;
-            for (int i = 0; i < 3; i++) b.PoofCore.Add(CardRushDraw.Primitive(PrimitiveType.Sphere, "Core", b.Poof, poofMats[0]).transform);
-            for (int i = 0; i < 7; i++) b.PoofOuter.Add(CardRushDraw.Primitive(PrimitiveType.Sphere, "Outer", b.Poof, poofMats[i % 2]).transform);
-            for (int i = 0; i < 4; i++) b.PoofCrumbs.Add(CardRushDraw.Primitive(PrimitiveType.Sphere, "Crumb", b.Poof, poofMats[i % 3]).transform);
+            for (int i = 0; i < 3; i++) b.PoofCore.Add(Sprite("Core", b.Poof, poofMats[0]));
+            for (int i = 0; i < 7; i++) b.PoofOuter.Add(Sprite("Outer", b.Poof, poofMats[i % 2]));
+            for (int i = 0; i < 4; i++) b.PoofCrumbs.Add(Sprite("Crumb", b.Poof, poofMats[i % 3]));
+            if (cause != SkydiveRespawnCause.Laser)
+            {
+                b.Burst = Sprite("Burst", cause == SkydiveRespawnCause.Door ? b.Paper : root, burstMat);
+            }
         }
 
         private void UpdateFx(Body b, SkydiveRespawnCause cause, float t, float now)
@@ -451,10 +412,10 @@ namespace LOP
             {
                 Build(b, cause);
             }
-            if (b.HatTried == false)
+            if (b.Detached == false)
             {
-                b.HatTried = true;
-                TakeOffHat(b);
+                b.Detached = true;
+                b.Parts.DetachAttachments(b.Fx.transform);
             }
             bool over = t >= 1f;
             b.Fx.SetActive(over == false);
@@ -479,62 +440,64 @@ namespace LOP
                     break;
             }
             Poof(b, cause, t);
-            FlyHat(b, t);
+            Burst(b, cause, t);
+            FlyAttachments(b, t);
+            FaceCamera(b);
         }
 
-        //  머리 위 모자는 납작하게 펴지면 몸을 덮는 큰 판이 된다 — 쾅에 벗겨 따로 날린다.
-        private static void TakeOffHat(Body b)
+        //  그림은 판이라 늘 카메라를 본다. 각자 조금씩 돌려 같은 구름이 줄지어 보이지 않게 한다.
+        private static void FaceCamera(Body b)
         {
-            var hat = FindDeep(b.Model, ChibiLookApplier.HatChildName);
-            if (hat == null || hat.gameObject.activeInHierarchy == false)
+            var cam = Camera.main;
+            if (cam == null) return;
+            var facing = cam.transform.rotation;
+            int n = 0;
+            void Face(Transform t)
             {
-                return;
+                if (t != null && t.gameObject.activeInHierarchy)
+                {
+                    t.rotation = facing * Quaternion.Euler(0f, 0f, Jitter[n % Jitter.Length] * 40f);
+                }
+                n++;
             }
-            var copy = Object.Instantiate(hat.gameObject, b.Fx.transform, true);
-            copy.name = "FlyingHat";
-            b.FlyingHat = copy.transform;
-            b.HatStart = b.FlyingHat.localPosition;
-            b.HatStartRotation = b.FlyingHat.localRotation;
-            foreach (var r in hat.GetComponentsInChildren<Renderer>())
-            {
-                if (r.enabled == false) continue;
-                r.enabled = false;
-                b.HiddenHat.Add(r);
-            }
+            foreach (var t in b.Dust) Face(t);
+            foreach (var t in b.Smoke) Face(t);
+            foreach (var t in b.PoofCore) Face(t);
+            foreach (var t in b.PoofOuter) Face(t);
+            foreach (var t in b.PoofCrumbs) Face(t);
+            Face(b.Burst);
         }
 
-        private static void FlyHat(Body b, float t)
+        //  쾅 순간 노란 충격 별 — 확 커졌다가(0.03) 조금 줄며 버티고 사라진다(땅 0.12, 문 0.09).
+        private static void Burst(Body b, SkydiveRespawnCause cause, float t)
         {
-            if (b.FlyingHat == null)
-            {
-                return;
-            }
-            b.FlyingHat.gameObject.SetActive(SkydiveDownedLook.Hidden(t) == false);
-            var offset = SkydiveDownedLook.HatOffset(t, b.HatStart.y, out float spin);
-            b.FlyingHat.localPosition = b.HatStart + offset;
-            b.FlyingHat.localRotation = Quaternion.Euler(0f, 0f, -spin) * b.HatStartRotation;
+            if (b.Burst == null) return;
+            float life = cause == SkydiveRespawnCause.Door ? 0.07f : 0.09f;
+            float k = t / life;
+            bool on = k < 1f;
+            b.Burst.gameObject.SetActive(on);
+            if (on == false) return;
+            float pop = k < 0.25f ? Ease(k / 0.25f) * 1.15f : Mathf.Lerp(1.15f, 0.8f, (k - 0.25f) / 0.75f);
+            b.Burst.localPosition = cause == SkydiveRespawnCause.Door
+                ? new Vector3(0f, 1.1f * b.S, 0.3f * b.S)
+                : new Vector3(0f, 0.3f * b.S, 0f);
+            b.Burst.localScale = Vector3.one * (b.HeadSize * 1.5f * pop);
         }
 
-        private static void PutHatBack(Body b)
+        //  옷 칸 부착물은 납작하게 펴지면 몸을 덮는 큰 판이 된다 — 쾅에 벗겨 하나씩 다른 쪽으로 날린다.
+        private static void FlyAttachments(Body b, float t)
         {
-            foreach (var r in b.HiddenHat)
+            bool shown = SkydiveDownedLook.Hidden(t) == false;
+            foreach (var f in b.Parts.Flying)
             {
-                if (r != null) r.enabled = true;
+                if (f.Copy == null) continue;
+                f.Copy.gameObject.SetActive(shown);
+                var offset = SkydiveDownedLook.HatOffset(t, f.Start.y, out float spin);
+                float away = new Vector2(offset.x, offset.z).magnitude * b.S;
+                f.Copy.localPosition = f.Start + f.Direction * away + Vector3.up * offset.y;
+                var axis = Vector3.Cross(Vector3.up, f.Direction);
+                f.Copy.localRotation = Quaternion.AngleAxis(spin, axis) * f.StartRotation;
             }
-            b.HiddenHat.Clear();
-            b.HatTried = false;
-            b.FlyingHat = null;
-        }
-
-        private static Transform FindDeep(Transform parent, string name)
-        {
-            foreach (Transform child in parent)
-            {
-                if (child.name == name) return child;
-                var found = FindDeep(child, name);
-                if (found != null) return found;
-            }
-            return null;
         }
 
         //  땅: 크림색 충격선 8개가 바깥으로 튀며 짧아진다(첫 0.12).
@@ -548,12 +511,12 @@ namespace LOP
                 line.gameObject.SetActive(on);
                 if (on == false) continue;
                 float angle = i * 45f + Jitter[i] * 12f;
-                float length = Head * Mathf.Lerp(0.25f, 0.65f, (Jitter[i + 3] + 1f) * 0.5f) * (1f - k);
-                float inner = Head * (0.6f + 0.7f * Ease(k));
+                float length = b.HeadSize * Mathf.Lerp(0.25f, 0.65f, (Jitter[i + 3] + 1f) * 0.5f) * (1f - k);
+                float inner = b.HeadSize * (0.6f + 0.7f * Ease(k));
                 var dir = Quaternion.Euler(0f, angle, 0f);
                 line.localRotation = dir;
                 line.localPosition = dir * new Vector3(0f, 0.03f, inner + length * 0.5f);
-                line.localScale = new Vector3(Head * Mathf.Lerp(0.085f, 0.035f, k), 0.02f, Mathf.Max(0.001f, length));
+                line.localScale = new Vector3(b.HeadSize * Mathf.Lerp(0.085f, 0.035f, k), 0.02f, Mathf.Max(0.001f, length));
             }
         }
 
@@ -568,10 +531,10 @@ namespace LOP
                 dust.gameObject.SetActive(on);
                 if (on == false) continue;
                 float angle = i * 45f + 22f + Jitter[i + 2] * 15f;
-                float radius = Head * Mathf.Lerp(0.45f, 1.65f, 1f - Mathf.Pow(1f - k, 4f));
-                float size = Head * Mathf.Lerp(0.18f, 0.4f, (Jitter[i + 5] + 1f) * 0.5f) * (k < 0.3f ? k / 0.3f : 1f - (k - 0.3f) / 0.7f);
-                dust.localPosition = Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0.2f * Head * Mathf.Sin(k * Mathf.PI), radius);
-                dust.localScale = Vector3.one * Mathf.Max(0.001f, size);
+                float radius = b.HeadSize * Mathf.Lerp(0.45f, 1.65f, 1f - Mathf.Pow(1f - k, 4f));
+                float size = b.HeadSize * Mathf.Lerp(0.18f, 0.4f, (Jitter[i + 5] + 1f) * 0.5f) * (k < 0.3f ? k / 0.3f : 1f - (k - 0.3f) / 0.7f);
+                dust.localPosition = Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0.2f * b.HeadSize * Mathf.Sin(k * Mathf.PI), radius);
+                dust.localScale = Vector3.one * Mathf.Max(0.001f, size * PuffScale);
             }
         }
 
@@ -587,13 +550,13 @@ namespace LOP
                 if (on == false) continue;
                 float side = i < 3 ? 1f : -1f;
                 int j = i % 3;
-                float length = Head * Mathf.Lerp(0.25f, 0.45f, (Jitter[i] + 1f) * 0.5f) * (1f - k);
-                float x = (j - 1) * 0.35f;
-                float y = 0.7f + j * 0.35f;
-                float z = side * (0.25f + Head * 0.6f * Ease(k) + length * 0.5f);
+                float length = b.HeadSize * Mathf.Lerp(0.25f, 0.45f, (Jitter[i] + 1f) * 0.5f) * (1f - k);
+                float x = (j - 1) * 0.35f * b.S;
+                float y = (0.7f + j * 0.35f) * b.S;
+                float z = side * (0.25f * b.S + b.HeadSize * 0.6f * Ease(k) + length * 0.5f);
                 line.localPosition = new Vector3(x, y, z);
                 line.localRotation = Quaternion.Euler(0f, Jitter[i + 4] * 15f * side, 0f);
-                line.localScale = new Vector3(0.04f, 0.04f, Mathf.Max(0.001f, length));
+                line.localScale = new Vector3(0.04f * b.S, 0.04f * b.S, Mathf.Max(0.001f, length));
             }
         }
 
@@ -607,10 +570,10 @@ namespace LOP
                 bool on = k >= 0f && k < 1f;
                 dust.gameObject.SetActive(on);
                 if (on == false) continue;
-                float along = -BodyHeight * (0.3f + 0.3f * i);
-                float side = (i - 1) * 0.6f + Jitter[i] * 0.1f;
+                float along = -b.Height * (0.3f + 0.3f * i);
+                float side = ((i - 1) * 0.6f + Jitter[i] * 0.1f) * b.S;
                 dust.localPosition = new Vector3(side * (1f + k * 0.4f), b.PaperLift + 0.08f + 0.1f * k, along);
-                dust.localScale = Vector3.one * (Head * 0.22f * Mathf.Sin(Mathf.Clamp01(k) * Mathf.PI));
+                dust.localScale = Vector3.one * (b.HeadSize * 0.22f * PuffScale * Mathf.Sin(Mathf.Clamp01(k) * Mathf.PI));
             }
         }
 
@@ -625,14 +588,14 @@ namespace LOP
                 line.gameObject.SetActive(on);
                 if (on == false) continue;
                 float angle = i * 90f + 40f * Jitter[(i + frame) % Jitter.Length];
-                float height = 0.35f + i * 0.45f;
-                float length = Head * Mathf.Lerp(0.35f, 0.75f, (Jitter[(i * 3 + frame) % Jitter.Length] + 1f) * 0.5f);
+                float height = (0.35f + i * 0.45f) * b.S;
+                float length = b.HeadSize * Mathf.Lerp(0.35f, 0.75f, (Jitter[(i * 3 + frame) % Jitter.Length] + 1f) * 0.5f);
                 var dir = Quaternion.Euler(0f, angle, 0f);
                 for (int p = 0; p < 5; p++)
                 {
-                    float along = 0.3f + length * p / 4f;
+                    float along = 0.3f * b.S + length * p / 4f;
                     float zig = (p % 2 == 0 ? 1f : -1f) * 0.08f * (p == 0 ? 0f : 1f) * (1f + Jitter[(p + i + frame) % Jitter.Length] * 0.5f);
-                    line.SetPosition(p, dir * new Vector3(zig, height + 0.05f * Jitter[(p * 2 + frame) % Jitter.Length], along));
+                    line.SetPosition(p, dir * new Vector3(zig * b.S, height + 0.05f * b.S * Jitter[(p * 2 + frame) % Jitter.Length], along));
                 }
             }
         }
@@ -649,11 +612,11 @@ namespace LOP
                 bool on = k >= 0f && k < 1f && life >= 0f && life < 1f;
                 puff.gameObject.SetActive(on);
                 if (on == false) continue;
-                float rise = life * 0.65f * BodyHeight;
-                float sway = Mathf.Sin(life * Mathf.PI * 2f + now * 0.5f) * 0.3f * Head;
-                puff.localPosition = new Vector3(0.45f + sway + life * 0.35f, 1.25f + rise, 0.1f);
-                float size = Head * Mathf.Lerp(0.1f, 0.3f, life) * (life > 0.75f ? (1f - life) / 0.25f : 1f);
-                puff.localScale = Vector3.one * Mathf.Max(0.001f, size);
+                float rise = life * 0.65f * b.Height;
+                float sway = Mathf.Sin(life * Mathf.PI * 2f + now * 0.5f) * 0.3f * b.HeadSize;
+                puff.localPosition = new Vector3((0.45f + life * 0.35f) * b.S + sway, 1.25f * b.S + rise, 0.1f * b.S);
+                float size = b.HeadSize * Mathf.Lerp(0.1f, 0.3f, life) * (life > 0.75f ? (1f - life) / 0.25f : 1f);
+                puff.localScale = Vector3.one * Mathf.Max(0.001f, size * PuffScale);
             }
         }
 
@@ -666,28 +629,28 @@ namespace LOP
 
             //  누운 종이·납작한 몸을 덮을 자리.
             b.Poof.localPosition = cause == SkydiveRespawnCause.Door
-                ? Quaternion.Euler(0f, b.PaperYaw, 0f) * new Vector3(0f, b.PaperLift + 0.35f, -0.45f * BodyHeight)
-                : new Vector3(0f, cause == SkydiveRespawnCause.Landing ? 0.35f : 0.9f, 0f);
+                ? Quaternion.Euler(0f, b.PaperYaw, 0f) * new Vector3(0f, b.PaperLift + 0.35f, -0.45f * b.Height)
+                : new Vector3(0f, (cause == SkydiveRespawnCause.Landing ? 0.35f : 0.9f) * b.S, 0f);
 
             float hide = SkydiveDownedLook.HideAt;
             float grow = Mathf.Clamp01((t - SkydiveDownedLook.PoofAt) / (hide - SkydiveDownedLook.PoofAt));
             float empty = Mathf.Clamp01((t - 0.91f) / 0.07f);
             for (int i = 0; i < b.PoofCore.Count; i++)
             {
-                float size = Head * Mathf.Lerp(0.9f, 0.55f, i / 2f) * Ease(grow) * (1f - Ease(empty)) * 1.6f;
-                b.PoofCore[i].localPosition = new Vector3(Jitter[i] * 0.3f, Jitter[i + 1] * 0.15f, Jitter[i + 2] * 0.3f);
-                b.PoofCore[i].localScale = Vector3.one * Mathf.Max(0.001f, size);
+                float size = b.HeadSize * Mathf.Lerp(0.9f, 0.55f, i / 2f) * Ease(grow) * (1f - Ease(empty)) * 1.6f;
+                b.PoofCore[i].localPosition = new Vector3(Jitter[i] * 0.3f, Jitter[i + 1] * 0.15f, Jitter[i + 2] * 0.3f) * b.S;
+                b.PoofCore[i].localScale = Vector3.one * Mathf.Max(0.001f, size * PuffScale);
             }
 
             float spread = Mathf.Clamp01((t - hide) / (0.98f - hide));
             for (int i = 0; i < b.PoofOuter.Count; i++)
             {
                 float angle = i * (360f / 7f) + Jitter[i] * 20f;
-                float radius = Head * Mathf.Lerp(0.5f, 1.15f, Ease(spread));
-                float size = Head * Mathf.Lerp(0.22f, 0.55f, (Jitter[i + 4] + 1f) * 0.5f)
+                float radius = b.HeadSize * Mathf.Lerp(0.5f, 1.15f, Ease(spread));
+                float size = b.HeadSize * Mathf.Lerp(0.22f, 0.55f, (Jitter[i + 4] + 1f) * 0.5f)
                              * (t < hide ? grow : spread < 0.5f ? 1f : 1f - (spread - 0.5f) * 2f);
                 b.PoofOuter[i].localPosition = Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, Jitter[i + 6] * 0.2f, t < hide ? radius * grow : radius);
-                b.PoofOuter[i].localScale = Vector3.one * Mathf.Max(0.001f, size);
+                b.PoofOuter[i].localScale = Vector3.one * Mathf.Max(0.001f, size * PuffScale);
             }
 
             float drift = Mathf.Clamp01((t - 0.93f) / 0.07f);
@@ -697,19 +660,22 @@ namespace LOP
                 b.PoofCrumbs[i].gameObject.SetActive(crumb);
                 if (crumb == false) continue;
                 float angle = i * 90f + 45f + Jitter[i + 8] * 25f;
-                b.PoofCrumbs[i].localPosition = Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0.25f * drift, Head * (1.2f + 0.4f * drift));
-                b.PoofCrumbs[i].localScale = Vector3.one * Mathf.Max(0.001f, Head * 0.12f * (1f - drift));
+                b.PoofCrumbs[i].localPosition = Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0.25f * drift, b.HeadSize * (1.2f + 0.4f * drift));
+                b.PoofCrumbs[i].localScale = Vector3.one * Mathf.Max(0.001f, b.HeadSize * 0.12f * PuffScale * (1f - drift));
             }
         }
+
+        //  구름 그림은 판 가장자리까지 차지 않고 혹 사이가 비어, 같은 크기의 구보다 작아 보인다.
+        private const float PuffScale = 1.45f;
 
         private static float Ease(float k) => 1f - (1f - k) * (1f - k) * (1f - k);
 
         private static void DestroyFx(Body b)
         {
-            PutHatBack(b);
+            b.Detached = false;
             if (b.Fx != null) DestroyAny(b.Fx);
             b.Fx = null;
-            b.Paper = b.Poof = null;
+            b.Paper = b.Poof = b.Burst = null;
             b.Lines.Clear();
             b.Dust.Clear();
             b.Smoke.Clear();
@@ -722,7 +688,7 @@ namespace LOP
         private void Forget(Body b)
         {
             ResetPose(b);
-            ApplyTint(b, null);
+            b.Parts?.Restore();
             DestroyFx(b);
             StopShake(b);
         }
@@ -737,7 +703,7 @@ namespace LOP
         {
             foreach (var b in bodies.Values) Forget(b);
             bodies.Clear();
-            var all = new List<Material> { lineMat, boltMat };
+            var all = new List<Material> { lineMat, boltMat, burstMat };
             if (dustMats != null) all.AddRange(dustMats);
             if (smokeMats != null) all.AddRange(smokeMats);
             if (poofMats != null) all.AddRange(poofMats);
@@ -745,7 +711,7 @@ namespace LOP
             {
                 if (m != null) DestroyAny(m);
             }
-            lineMat = boltMat = null;
+            lineMat = boltMat = burstMat = null;
             dustMats = smokeMats = poofMats = null;
         }
     }

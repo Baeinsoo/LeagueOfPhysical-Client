@@ -182,47 +182,46 @@ namespace LOP.Tests
             Assert.AreEqual(Quaternion.identity, tilt.DownedRotation);
         }
 
-        private static Color TopColor(Renderer r)
+        private static Color Block(Renderer r, string name)
         {
             var block = new MaterialPropertyBlock();
             r.GetPropertyBlock(block);
-            return block.HasColor("_TopColor") ? block.GetColor("_TopColor") : new Color(-1, -1, -1, -1);
+            return block.HasColor(name) ? block.GetColor(name) : new Color(-1, -1, -1, -1);
         }
 
-        private void ScorchRoundTrip(Color? original, Color expectedAfter)
+        private SkinnedMeshRenderer BodyRenderer(string id) =>
+            ModelOf(id).GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.sharedMaterials.Any(m => m != null && m.HasProperty("_FxTint")));
+
+        [Test]
+        public void 레이저는_몸을_숯색으로_덮었다가_풀리면_벗긴다()
         {
             var me = Diver("me");
-            var r = ModelOf("me").GetComponentInChildren<SkinnedMeshRenderer>(true);
+            var r = BodyRenderer("me");
             var b = new MaterialPropertyBlock();
-            if (original.HasValue) b.SetColor("_TopColor", original.Value);
-            r.SetPropertyBlock(original.HasValue ? b : null);
+            r.GetPropertyBlock(b);
+            b.SetColor("_TopColor", new Color(0.9f, 0.1f, 0.1f));
+            r.SetPropertyBlock(b);
             Down(me, SkydiveRespawnCause.Laser);
 
             Frame("me", 150f, 0f);
-            Assert.Less(Mathf.Abs(TopColor(r).r - SkydiveDownedLook.ScorchColor.r), 1e-3f, "검게");
+            var tint = Block(r, "_FxTint");
+            Assert.AreEqual(1f, tint.a, 1e-4f, "덮는다");
+            Assert.AreEqual(SkydiveDownedLook.ScorchColor.b, tint.b, 1e-3f);
 
             me.Remove<SkydiveDowned>();
             Frame("me", 151f, 0.1f);
-            Assert.Less(Mathf.Abs(TopColor(r).r - expectedAfter.r), 1e-3f);
-            Assert.AreEqual(expectedAfter.r < 0f, TopColor(r).r < 0f);
+            Assert.AreEqual(0f, Block(r, "_FxTint").a, 1e-4f, "벗긴다");
+            Assert.AreEqual(0.9f, Block(r, "_TopColor").r, 1e-4f, "옷 색은 그대로");
         }
 
         [Test]
-        public void 그을림은_원래_칠로_되돌아간다() => ScorchRoundTrip(new Color(0.9f, 0.1f, 0.1f), new Color(0.9f, 0.1f, 0.1f));
-
-        [Test]
-        public void 원래_없던_칸은_그을림_뒤_검게_남지_않는다()
+        public void 땅과_문은_칠하지_않는다()
         {
             var me = Diver("me");
-            var r = ModelOf("me").GetComponentInChildren<SkinnedMeshRenderer>(true);
-            r.SetPropertyBlock(null);
-            Down(me, SkydiveRespawnCause.Laser);
+            var r = BodyRenderer("me");
+            Down(me, SkydiveRespawnCause.Landing);
             Frame("me", 150f, 0f);
-            me.Remove<SkydiveDowned>();
-            Frame("me", 151f, 0.1f);
-            var expected = r.sharedMaterial.GetColor("_TopColor");
-            Assert.Less(Mathf.Abs(TopColor(r).r - expected.r), 1e-3f);
-            Assert.Greater(Mathf.Abs(TopColor(r).r - SkydiveDownedLook.ScorchColor.r) + Mathf.Abs(expected.r - SkydiveDownedLook.ScorchColor.r), 1e-3f, "재질 기본색이 검정이면 이 시험은 의미가 없다");
+            Assert.LessOrEqual(Block(r, "_FxTint").a, 0f);
         }
 
         [Test]
@@ -296,6 +295,35 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 쾅_순간_충격_별이_떴다가_지고_먼지는_구름_그림이다()
+        {
+            var me = Diver("me");
+            Down(me, SkydiveRespawnCause.Landing);
+            Frame("me", 101f, 0f);
+            actors.TryGet("me", out var actor);
+            var fx = actor.GetComponent<LOPEntityView>().visualGameObject.transform.Find("DownedFx");
+            var burst = fx.Find("Burst");
+            Assert.IsTrue(burst.gameObject.activeSelf, "쾅 순간 별");
+            Assert.AreSame(SkydiveComicSprites.BurstTexture, burst.GetComponent<Renderer>().sharedMaterial.mainTexture);
+            var dust = fx.Find("Dust");
+            Assert.AreSame(SkydiveComicSprites.PuffTexture, dust.GetComponent<Renderer>().sharedMaterial.mainTexture);
+
+            Frame("me", 130f, 0.3f);
+            Assert.IsFalse(burst.gameObject.activeSelf, "별은 잠깐만");
+        }
+
+        [Test]
+        public void 레이저엔_충격_별이_없다()
+        {
+            var me = Diver("me");
+            Down(me, SkydiveRespawnCause.Laser);
+            Frame("me", 101f, 0f);
+            actors.TryGet("me", out var actor);
+            var fx = actor.GetComponent<LOPEntityView>().visualGameObject.transform.Find("DownedFx");
+            Assert.IsNull(fx.Find("Burst"), "레이저는 전기 선이 쾅을 맡는다");
+        }
+
+        [Test]
         public void 내가_쓰러지면_쾅_순간에만_카메라가_흔들리고_풀리면_0()
         {
             var me = Diver("me");
@@ -341,7 +369,7 @@ namespace LOP.Tests
             Assert.IsFalse(hatRenderer.enabled, "머리 위 모자는 숨긴다");
             actors.TryGet("me", out var actor);
             var fx = actor.GetComponent<LOPEntityView>().visualGameObject.transform.Find("DownedFx");
-            var flying = fx.Find("FlyingHat");
+            var flying = fx.Find("Flying_Look_hat");
             Assert.IsNotNull(flying, "벗겨진 모자가 따로 날아간다");
             Assert.Greater(new Vector2(flying.localPosition.x, flying.localPosition.z).magnitude, 0.9f);
 

@@ -16,7 +16,7 @@ namespace LOP
         private const string BottomSlotCode = "bottom";
         private const string FaceSlotCode = "face";
 
-        private const string HatChildName = "Look_hat";
+        public const string HatChildName = "Look_hat";
 
         /// <summary>몸 프리팹이 머리 뼈 아래에 두는 정수리 자리(<see cref="ChibiHeadSpots"/>). 없으면 PolyOne 머리 관례(<see cref="ChibiHeadFrame"/>)로 얹는다.</summary>
         public const string HatAnchorName = ChibiHeadSpots.HatAnchorName;

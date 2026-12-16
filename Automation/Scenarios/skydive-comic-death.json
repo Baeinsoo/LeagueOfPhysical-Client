@@ -1,0 +1,47 @@
+{
+  "name": "skydive-comic-death",
+  "description": "스카이다이브 쓰러짐 장면 확인(local-k8s, 두 명 — 두 번째 플레이어는 MPPM 클론을 automation_step으로 같은 단계대로 몬다). 판에 들어가면 클론에서 조이스틱을 왼쪽 아래로 끌어 출발대에서 걸어 떨어지고, 낙하 중 자세 슬라이더를 오른쪽 끝으로 끌어 다이브해 선반에 세게 떨어져 죽는다. 1초 장면은 단계 스크린샷으로 놓치므로 InMatch 뒤 에디터 eval로 '쓰러진 몸이 있으면 0.05초마다 ScreenCapture' 훅을 건다. 판단: 쾅(옆으로 퍼짐·충격선·먼지) → 모자가 옆으로 날아감 → 정적 → 한쪽이 들렸다 붙음 → 흰 뭉게 연기 → 숨김 → 발판 부활, 내 화면만 쾅 순간 카메라 흔들림(다가가지 않음).",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local-k8s"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 120
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 8,
+      "queue": "casual"
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "wait",
+      "seconds": 12
+    },
+    {
+      "op": "screenshot",
+      "as": "start"
+    }
+  ],
+  "teardown": []
+}

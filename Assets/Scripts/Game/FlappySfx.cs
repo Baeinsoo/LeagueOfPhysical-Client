@@ -24,6 +24,9 @@ namespace LOP
         Zap,
         Flutter,
         Poof,
+        Clack,
+        Tap,
+        Hiss,
     }
 
     /// <summary>

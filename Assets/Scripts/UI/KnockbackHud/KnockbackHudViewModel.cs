@@ -36,6 +36,7 @@ namespace LOP.UI
         private readonly ReactiveProperty<Color> myDamageColor = new ReactiveProperty<Color>(Color.white);
         private readonly ReactiveProperty<int> myDamagePercent = new ReactiveProperty<int>(-1);
         private readonly Subject<Unit> myHit = new Subject<Unit>();
+        private readonly KnockbackHitShake hitShake = new KnockbackHitShake();
 
         /// <summary>중계판 남은 사람 숫자(rich text — 팀전은 우리 팀 수가 하늘색).</summary>
         public ReadOnlyReactiveProperty<string> AliveText => aliveText;
@@ -256,10 +257,10 @@ namespace LOP.UI
             if (latest == null)
             {
                 if (firstRevealTick == long.MaxValue) return "";
-                return string.Format(words.BeforeFirstReveal, SecondsLeft(firstRevealTick - tick, interval));
+                return SecondsText(words.BeforeFirstReveal, SecondsLeft(firstRevealTick - tick, interval));
             }
             var s = latest.Value;
-            if (tick < s.shrinkStartTick) return string.Format(words.BeforeShrink, SecondsLeft(s.shrinkStartTick - tick, interval));
+            if (tick < s.shrinkStartTick) return SecondsText(words.BeforeShrink, SecondsLeft(s.shrinkStartTick - tick, interval));
             if (s.index >= lastStageIndex && lastStageIndex > 0)
             {
                 if (!hazardEdge) return "마지막 원";
@@ -309,6 +310,20 @@ namespace LOP.UI
         public const int HitJumpMin = 5;
 
         public static bool IsHit(int previousPercent, int percent) => previousPercent >= 0 && percent - previousPercent >= HitJumpMin;
+
+        // "N초" 문구는 1초에 한 번만 바뀐다 — 같은 (문구, 초)면 만들어 둔 글자를 다시 써서 매 프레임 할당하지 않는다.
+        private static readonly Dictionary<(string, int), string> secondsTexts = new Dictionary<(string, int), string>();
+
+        private static string SecondsText(string format, int seconds)
+        {
+            if (!secondsTexts.TryGetValue((format, seconds), out var text))
+            {
+                if (secondsTexts.Count > 512) secondsTexts.Clear();
+                text = string.Format(format, seconds);
+                secondsTexts[(format, seconds)] = text;
+            }
+            return text;
+        }
 
         private static int SecondsLeft(long ticks, float interval)
             => Mathf.Max(0, Mathf.CeilToInt(ticks * interval - 1e-4f));
@@ -391,15 +406,15 @@ namespace LOP.UI
             slotTracker.Observe(myEntity?.Get<KnockbackLoadout>() != null, slotScratch);
 
             var body = myEntity?.Get<KnockbackBody>();
+            if (hitShake.Observe(body != null ? myId : null, body?.DamagePercent ?? -1, Time.unscaledTime)) myHit.OnNext(Unit.Default);
             if (body == null)
             {
                 myDamageText.Value = "";
                 myDamagePercent.Value = -1;
                 return;
             }
-            if (IsHit(myDamagePercent.Value, body.DamagePercent)) myHit.OnNext(Unit.Default);
+            if (body.DamagePercent != myDamagePercent.Value) myDamageText.Value = $"{body.DamagePercent}%";
             myDamagePercent.Value = body.DamagePercent;
-            myDamageText.Value = $"{body.DamagePercent}%";
             myDamageColor.Value = KnockbackDamageLabel.ColorFor(body.DamagePercent);
         }
 
@@ -435,7 +450,7 @@ namespace LOP.UI
     public enum KnockbackZoneTone { Calm, Shrinking, Final }
 
     /// <summary>위쪽 중계판의 원 상태: 글자, 색 단계, 막대(지금 기다리는 구간의 남은 몫 0~1).</summary>
-    public readonly struct KnockbackZoneStatus
+    public readonly struct KnockbackZoneStatus : System.IEquatable<KnockbackZoneStatus>
     {
         public readonly string Text;
         public readonly KnockbackZoneTone Tone;
@@ -447,6 +462,13 @@ namespace LOP.UI
             Tone = tone;
             Remaining01 = remaining01;
         }
+
+        public bool Equals(KnockbackZoneStatus other)
+            => Tone == other.Tone && Remaining01.Equals(other.Remaining01) && string.Equals(Text, other.Text);
+
+        public override bool Equals(object obj) => obj is KnockbackZoneStatus other && Equals(other);
+
+        public override int GetHashCode() => System.HashCode.Combine(Text, Tone, Remaining01);
     }
 
     /// <summary>오른쪽 위 아이템 칸 하나: 종류와 단계(가득 = Max).</summary>

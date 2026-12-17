@@ -147,6 +147,15 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 걷어_낼_배율이_거의_0이면_나누지_않는다()
+        {
+            //  쓰러짐 장면 숨김 구간(배율 0)이나 그림이 막 바뀐 프레임의 옛 배율로 나누면 효과가 수천 배가 된다.
+            var rest = SkydiveDownedBody.Capture(visual.transform, model);
+            Assert.AreEqual(rest.Height, SkydiveDownedBody.Capture(visual.transform, model, Vector3.zero).Height, rest.Height * 0.05f);
+            Assert.AreEqual(rest.Height, SkydiveDownedBody.Capture(visual.transform, model, new Vector3(1f, 0.02f, 1f)).Height, rest.Height * 0.05f);
+        }
+
+        [Test]
         public void 몸_크기를_재서_효과를_맞춘다()
         {
             var small = SkydiveDownedBody.Capture(visual.transform, model);

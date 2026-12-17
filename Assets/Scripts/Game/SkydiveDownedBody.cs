@@ -77,7 +77,8 @@ namespace LOP
                 if (UnderAttachment(r.transform) == false) own.Add(r);
             }
             renderers = own.ToArray();
-            Height = Measure() / Mathf.Max(1e-4f, appliedScale.y);
+            //  거의 0인 배율(숨김 구간 등)은 믿지 않는다 — 나누면 효과가 수천 배가 된다.
+            Height = Measure() / (appliedScale.y >= 0.05f ? appliedScale.y : 1f);
             FindSegments();
         }
 

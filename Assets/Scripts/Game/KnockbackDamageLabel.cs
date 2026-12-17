@@ -40,9 +40,11 @@ namespace LOP
             public Label label;
             public VisualElement badgeRow;
             public readonly List<KnockbackHeadBadge> shownBadges = new List<KnockbackHeadBadge>();
-            public string shownText;
             public string shownName;
             public Color shownNameColor;
+            public string shownRawName;
+            public bool shownIsMe;
+            public int shownPercent = int.MinValue;
             public Renderer[] bodyRenderers;
             public Color[] baseRimColors;
             public float[] baseRimStrengths;
@@ -57,6 +59,7 @@ namespace LOP
 
         private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
         private readonly List<string> gone = new List<string>();
+        private readonly List<KnockbackHeadBadge> badgeScratch = new List<KnockbackHeadBadge>(KnockbackHeadDisplay.MaxBadges + 1);
         private PanelSettings panelSettings;
         private VisualTreeAsset uxml;
         private Camera camera;
@@ -113,6 +116,9 @@ namespace LOP
                 }
             }
 
+            string myId = gameDataStore?.userEntityId;
+            int myTeam = state.TeamCount >= 2 ? state.MyTeamOf(myId, gameDataStore?.formerEntityId) : 0;
+            float now = Time.unscaledTime;
             foreach (var actor in actors.All)
             {
                 string id = actor.entityId;
@@ -131,16 +137,18 @@ namespace LOP
 
                 var worldEntity = entityRegistry.Get(id);
                 int percent = worldEntity?.Get<KnockbackBody>()?.DamagePercent ?? 0;
-                string text = percent + "%";
-                if (text != entry.shownText)
+                if (percent != entry.shownPercent)
                 {
-                    entry.shownText = text;
-                    entry.label.text = text;
+                    bool wasHot = IsHot(entry.shownPercent);
+                    entry.shownPercent = percent;
+                    entry.label.text = percent + "%";
+                    entry.label.style.color = ColorFor(percent);
+                    if (wasHot && !IsHot(percent)) entry.label.style.textShadow = HotShadow(percent, now);
                 }
-                entry.label.style.color = ColorFor(percent);
-                entry.label.style.textShadow = HotShadow(percent, Time.unscaledTime);
-                ShowName(entry, id, worldEntity);
-                ShowBadges(entry, KnockbackHeadDisplay.BadgesOf(worldEntity));
+                if (IsHot(percent)) entry.label.style.textShadow = HotShadow(percent, now);
+                ShowName(entry, id, worldEntity, id == myId, myTeam);
+                KnockbackHeadDisplay.FillBadgesOf(worldEntity, badgeScratch);
+                ShowBadges(entry, badgeScratch);
                 ApplyBodyTint(entry, model, percent);
 
                 var position = model.transform.position + HeadOffset;
@@ -172,13 +180,16 @@ namespace LOP
             return new StyleTextShadow(new TextShadow { offset = Vector2.zero, blurRadius = 14f, color = glow });
         }
 
-        private void ShowName(Entry entry, string id, GameFramework.World.Entity worldEntity)
+        // 이름 글자는 원래 이름·내 몸 여부가 바뀔 때만 다시 만든다(매 프레임 자르기·바꾸기 할당 없이).
+        private void ShowName(Entry entry, string id, GameFramework.World.Entity worldEntity, bool isMe, int myTeam)
         {
-            bool isMe = id == gameDataStore?.userEntityId;
-            string name = KnockbackHeadDisplay.NameFor(worldEntity?.Get<PlayerLook>()?.DisplayName, isMe);
-            int myTeam = state.TeamCount >= 2 ? state.MyTeamOf(gameDataStore?.userEntityId, gameDataStore?.formerEntityId) : 0;
+            string raw = worldEntity?.Get<PlayerLook>()?.DisplayName;
             var color = KnockbackHeadDisplay.NameColor(state.TeamCount, myTeam, state.TeamOf(id));
-            if (name == entry.shownName && color == entry.shownNameColor) return;
+            bool sameName = entry.shownName != null && (object)raw == entry.shownRawName && isMe == entry.shownIsMe;
+            if (sameName && color == entry.shownNameColor) return;
+            string name = sameName ? entry.shownName : KnockbackHeadDisplay.NameFor(raw, isMe);
+            entry.shownRawName = raw;
+            entry.shownIsMe = isMe;
             entry.shownName = name;
             entry.shownNameColor = color;
             entry.name.text = name;

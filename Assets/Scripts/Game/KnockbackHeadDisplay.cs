@@ -35,20 +35,34 @@ namespace LOP
         /// <summary>폭탄 → 필살기 준비 → 든 스킬(산탄·방패) 순서, 많아야 2개.</summary>
         public static List<KnockbackHeadBadge> Badges(KnockbackSkill skill, bool superReady)
         {
-            var badges = new List<KnockbackHeadBadge>(MaxBadges);
-            if (skill == KnockbackSkill.Bomb) badges.Add(KnockbackHeadBadge.Bomb);
-            if (superReady) badges.Add(KnockbackHeadBadge.Super);
-            if (skill == KnockbackSkill.Spread) badges.Add(KnockbackHeadBadge.Spread);
-            else if (skill == KnockbackSkill.Shield) badges.Add(KnockbackHeadBadge.Shield);
-            if (badges.Count > MaxBadges) badges.RemoveRange(MaxBadges, badges.Count - MaxBadges);
+            var badges = new List<KnockbackHeadBadge>(MaxBadges + 1);
+            FillBadges(skill, superReady, badges);
             return badges;
+        }
+
+        /// <summary>Badges와 같은 순서로 into를 비우고 채운다 — 매 프레임 불러도 할당하지 않는다.</summary>
+        public static void FillBadges(KnockbackSkill skill, bool superReady, List<KnockbackHeadBadge> into)
+        {
+            into.Clear();
+            if (skill == KnockbackSkill.Bomb) into.Add(KnockbackHeadBadge.Bomb);
+            if (superReady) into.Add(KnockbackHeadBadge.Super);
+            if (skill == KnockbackSkill.Spread) into.Add(KnockbackHeadBadge.Spread);
+            else if (skill == KnockbackSkill.Shield) into.Add(KnockbackHeadBadge.Shield);
+            if (into.Count > MaxBadges) into.RemoveRange(MaxBadges, into.Count - MaxBadges);
         }
 
         public static List<KnockbackHeadBadge> BadgesOf(GameFramework.World.Entity entity)
         {
+            var badges = new List<KnockbackHeadBadge>(MaxBadges + 1);
+            FillBadgesOf(entity, badges);
+            return badges;
+        }
+
+        public static void FillBadgesOf(GameFramework.World.Entity entity, List<KnockbackHeadBadge> into)
+        {
             var loadout = entity?.Get<KnockbackLoadout>();
-            return Badges(entity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None,
-                          loadout != null && loadout.SuperGauge >= KnockbackLoadout.MaxSuperGauge);
+            FillBadges(entity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None,
+                       loadout != null && loadout.SuperGauge >= KnockbackLoadout.MaxSuperGauge, into);
         }
     }
 }

@@ -102,8 +102,8 @@
 
 .zone-fill {
     height: 100%;
-    width: 0;
-    border-radius: 5px;
+    width: 100%;
+    transform-origin: left;
     background-color: rgb(255, 255, 255);
 }
 

@@ -54,7 +54,8 @@ namespace LOP.UI
                 zoneText.text = z.Text ?? "";
                 zoneText.style.color = color;
                 zoneFill.style.backgroundColor = color;
-                zoneFill.style.width = Length.Percent(z.Remaining01 * 100f);
+                // 폭 대신 가로 배율로 줄인다 — 폭을 바꾸면 매 틱 HUD 배치를 다시 계산한다.
+                zoneFill.style.scale = new Scale(new Vector3(z.Remaining01, 1f, 1f));
             }).AddTo(Disposables);
             viewModel.MyDamageText.Subscribe(t =>
             {

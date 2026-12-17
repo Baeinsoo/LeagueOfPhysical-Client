@@ -65,7 +65,7 @@ namespace LOP
 
         public IReadOnlyList<Attachment> Flying => flying;
 
-        private SkydiveDownedBody(Transform visual, Transform model)
+        private SkydiveDownedBody(Transform visual, Transform model, Vector3 appliedScale)
         {
             this.visual = visual;
             this.model = model;
@@ -77,11 +77,13 @@ namespace LOP
                 if (UnderAttachment(r.transform) == false) own.Add(r);
             }
             renderers = own.ToArray();
-            Height = Measure();
+            Height = Measure() / Mathf.Max(1e-4f, appliedScale.y);
             FindSegments();
         }
 
-        public static SkydiveDownedBody Capture(Transform visual, Transform model) => new SkydiveDownedBody(visual, model);
+        /// <param name="appliedScale">지금 Model에 걸려 있는 연출 배율(엉덩방아 납작함 등). 재는 키에서 걷어 낸다.</param>
+        public static SkydiveDownedBody Capture(Transform visual, Transform model, Vector3? appliedScale = null)
+            => new SkydiveDownedBody(visual, model, appliedScale ?? Vector3.one);
 
         private bool UnderAttachment(Transform t)
         {

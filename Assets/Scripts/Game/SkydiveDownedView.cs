@@ -156,7 +156,7 @@ namespace LOP
 
         private static Body Capture(GameObject visual, Transform model, PostureTiltView tilt)
         {
-            return new Body { Visual = visual, Model = model, Tilt = tilt, Parts = SkydiveDownedBody.Capture(visual.transform, model) };
+            return new Body { Visual = visual, Model = model, Tilt = tilt, Parts = SkydiveDownedBody.Capture(visual.transform, model, tilt != null ? tilt.AppliedDownedScale : (Vector3?)null) };
         }
 
         private void Show(GameFramework.World.Entity entity, SkydiveDowned downed, Body b, float renderTick, float now)

@@ -334,6 +334,26 @@ namespace LOP
             //  문 장식은 태풍의 눈에서만(다른 스카이다이브 맵은 그대로).
             if (field.IsEmpty == false) DressObstacles();
             DetectHits(t);
+            ApplySquash();
+        }
+
+        //  엉덩방아 납작함은 자세 기울기(3050)가 Model에 걸기 전에 정한다 — 몸 연출(3060)에서 정하면 한 프레임 늦게 보인다.
+        //  LateTick은 모든 LateUpdate보다 먼저 돈다.
+        private void ApplySquash()
+        {
+            long tick = (long)Math.Floor(renderTick);
+            foreach (var entity in entityRegistry.All)
+            {
+                var storm = entity.Get<StormState>();
+                if (storm == null || bodies.TryGetValue(entity.Id, out var body) == false
+                    || actorRegistry.TryGet(entity.Id, out var actor) == false || actor == null)
+                {
+                    continue;
+                }
+                bool downed = entity.Has<SkydiveDowned>();
+                bool stumbling = downed == false && tick < storm.StunEndTick && storm.LastHitKind == StormHazardKind.HardLanding;
+                Squash(actor, body, storm, stumbling, downed);
+            }
         }
 
         //  몸마다 "방금 무엇에 닿았나"를 읽어 글을 띄운다. 되감기로 같은 틱을 다시 돌아도 한 번만.
@@ -464,7 +484,6 @@ namespace LOP
                 bool stunned = downed == false && tick < storm.StunEndTick;
                 bool lifting = tick < storm.LiftEndTick;
                 bool stumbling = stunned && storm.LastHitKind == StormHazardKind.HardLanding;
-                Squash(actor, body, storm, stumbling, downed);
                 if (stunned && stumbling == false)
                 {
                     float angle = (now - body.TumbleStart) * 600f;

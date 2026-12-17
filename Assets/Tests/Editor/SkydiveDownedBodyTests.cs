@@ -136,6 +136,17 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 엉덩방아로_납작해진_채_재도_원래_키로_잰다()
+        {
+            //  엉덩방아(Model 세로 0.5배) 중에 쓰러지면, 납작한 몸으로 재 효과가 반만 해지면 안 된다.
+            var rest = SkydiveDownedBody.Capture(visual.transform, model);
+            var squash = new Vector3(1.4f, 0.5f, 1.4f);
+            model.localScale = Vector3.Scale(model.localScale, squash);
+            var squashed = SkydiveDownedBody.Capture(visual.transform, model, squash);
+            Assert.AreEqual(rest.Height, squashed.Height, rest.Height * 0.05f);
+        }
+
+        [Test]
         public void 몸_크기를_재서_효과를_맞춘다()
         {
             var small = SkydiveDownedBody.Capture(visual.transform, model);

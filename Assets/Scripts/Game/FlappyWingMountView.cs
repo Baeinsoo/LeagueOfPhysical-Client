@@ -23,6 +23,9 @@ namespace LOP
         private const float StandingHipHeight = 0.40f;   // 사람형 뼈대가 없는 몸이면 서 있는 치비의 엉덩이 높이로(원래 크기 기준)
         /// <summary>엎드린 기수의 머리카락 꼭대기가 판정 공 꼭대기보다 높은 만큼(덮음 시험에서 잰 0.56 − 0.45). 기절 별이 이 높이를 돈다.</summary>
         public const float HeadTopAboveBall = 0.11f;
+        //  날개가 쉼 자세에서 벌어지는 최대 각. 위로는 조금만 — 더 올리면 날개 끝이 판정 원 밖으로 25% 넘게 나간다(10°에서 25%).
+        internal const float WingUp = 8f;
+        internal const float WingDown = 28f;
         private static readonly Quaternion BirdFacing = Quaternion.Euler(0f, -90f, 0f);   // 새 +x(앞) → 틀의 +z
         private static readonly Quaternion RaceFrame = Quaternion.Euler(0f, 90f, 0f);     // 틀의 +z → 월드 진행 방향 +x
         /// <summary>고른 새를 못 불러올 때 대신 태우는 새(이미 배포된 옛 플래피 새).</summary>
@@ -316,7 +319,8 @@ namespace LOP
         private static void Flap(Seat seat, float dt)
         {
             seat.WingPhase += dt * (seat.SmoothVy > 1f ? 24f : 9f);
-            float wing = Mathf.Sin(seat.WingPhase) * 28f;
+            float s = Mathf.Sin(seat.WingPhase);
+            float wing = s > 0f ? s * WingUp : s * WingDown;
             if (seat.WingL != null) seat.WingL.localRotation = seat.WingLRest * Quaternion.Euler(0f, 0f, wing);
             if (seat.WingR != null) seat.WingR.localRotation = seat.WingRRest * Quaternion.Euler(0f, 0f, wing);
         }

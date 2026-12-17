@@ -74,6 +74,34 @@ namespace LOP.Tests
             Assert.LessOrEqual(maxR, Radius * 1.25f);
         }
 
+        //  게임에선 날개가 늘 퍼덕인다 — 끝까지 올리고 내려도 원을 덮고 25% 안이어야 한다.
+        [TestCase(1f)]
+        [TestCase(-1f)]
+        public void 날개를_끝까지_올리고_내려도_덮음이_같다(float stroke)
+        {
+            Pose(0f);
+            foreach (var t in bird.GetComponentsInChildren<Transform>(true))
+            {
+                if ((t.name == "WingL" || t.name == "WingR") && t.GetComponent<Renderer>() == null)
+                {
+                    t.localRotation *= Quaternion.Euler(0f, 0f, (stroke > 0f ? FlappyWingMountView.WingUp : -FlappyWingMountView.WingDown));
+                }
+            }
+            MountSilhouette.Measure(new[] { rider }, Center, Radius, out var holes, out var maxR);
+            Debug.Log($"[RoundMount] wing {stroke}: holes {holes:P3}, maxR {maxR:F3}");
+            Assert.LessOrEqual(holes, 0.001f);
+            Assert.LessOrEqual(maxR, Radius * 1.25f);
+        }
+
+        //  기절 별은 새와 엎드린 기수보다 카메라 쪽(−z)을 돌아야 몸에 묻히거나 기수 뒤로 숨지 않는다.
+        [Test]
+        public void 기절_별은_새와_기수보다_카메라_쪽에_있다()
+        {
+            Pose(0f);
+            float nearest = MountSilhouette.NearestZ(new[] { rider }) - Center.z;
+            Assert.Less(FlappyStunStars.FrontZ + FlappyStunStars.StarSize * 0.5f, nearest);
+        }
+
         [Test]
         public void 기수_머리는_새_몸통_위에_있다()
         {

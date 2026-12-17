@@ -2,14 +2,6 @@ using UnityEngine;
 
 namespace LOP
 {
-    /// <summary>떨어지는 동안 내 몸에 띄우는 착지 경계 — 이대로 닿으면 무엇이 되나.</summary>
-    public enum SkydiveLandingWarning
-    {
-        None,
-        Stumble,   // 엉덩방아 칸 — 노랑
-        Lethal,    // 반죽 칸 — 빨강
-    }
-
     /// <summary>엉덩방아 화면 규칙. 판정은 <see cref="SkydiveLanding"/>(공유) — 여기는 그림만.</summary>
     public static class SkydiveStumbleLook
     {
@@ -38,14 +30,5 @@ namespace LOP
             return new Vector3(side, y, side);
         }
 
-        /// <summary>떨어지는 속도(아래가 양수)로 정한 경계 색. 서 있으면 없다.</summary>
-        public static SkydiveLandingWarning Warning(float downwardSpeed, bool grounded, in SkydiveConfig config)
-        {
-            if (grounded || downwardSpeed <= config.LandingStumbleSpeed)
-            {
-                return SkydiveLandingWarning.None;
-            }
-            return SkydiveLanding.IsLethal(downwardSpeed, config) ? SkydiveLandingWarning.Lethal : SkydiveLandingWarning.Stumble;
-        }
     }
 }

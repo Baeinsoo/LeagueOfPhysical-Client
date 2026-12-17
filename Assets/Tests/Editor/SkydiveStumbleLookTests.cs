@@ -31,5 +31,15 @@ namespace LOP.Tests
             Assert.Greater(tallest, 1.05f);
             Assert.Less(tallest, 1.2f, "튀어 오름은 과하지 않게");
         }
+
+        [Test]
+        public void 새로_맞은_틱만_글을_띄운다()
+        {
+            Assert.IsTrue(SkydiveStormView.ShouldPop(lastHitTick: 100, shownHitTick: 40, nowTick: 102), "새로 맞음");
+            Assert.IsFalse(SkydiveStormView.ShouldPop(100, 100, 102), "이미 띄운 것");
+            Assert.IsFalse(SkydiveStormView.ShouldPop(-1, 100, 102), "맞은 적 없음");
+            Assert.IsTrue(SkydiveStormView.ShouldPop(98, 100, 103), "되감기로 맞은 틱이 조금 앞당겨짐 — 다시 띄운다");
+            Assert.IsFalse(SkydiveStormView.ShouldPop(40, 100, 103), "되감기로 옛 사건이 되돌아옴 — 지난 글을 또 띄우지 않는다");
+        }
     }
 }

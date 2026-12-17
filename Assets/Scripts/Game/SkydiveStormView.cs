@@ -47,6 +47,7 @@ namespace LOP
             public GameObject Gull;
             public float LiftYaw;
             public bool Squashing;
+            public Vector3 LastSquash;
         }
         private readonly Dictionary<string, Body> bodies = new Dictionary<string, Body>();
 
@@ -366,8 +367,7 @@ namespace LOP
                     body = new Body { ShownHitTick = storm.LastHitTick };
                     bodies[entity.Id] = body;
                 }
-                //  되감기로 맞은 틱이 앞당겨져도 다시 띄운다(같은 틱만 건너뛴다).
-                if (storm.LastHitTick == body.ShownHitTick || storm.LastHitTick < 0)
+                if (ShouldPop(storm.LastHitTick, body.ShownHitTick, (long)Math.Floor(renderTick)) == false)
                 {
                     continue;
                 }
@@ -423,6 +423,16 @@ namespace LOP
                 return;
             }
             pops.Add(new Pop { Label = label, Text = text, Color = color, At = at, Born = Time.time, Size = size });
+        }
+
+        /// <summary>
+        /// 이 맞음에 글을 띄울까. 되감기로 맞은 틱이 조금 앞당겨지면 다시 띄우지만, 되감기가 예측을 지워
+        /// 지난 사건(옛 틱)으로 돌아간 것이면 띄우지 않는다 — 몇 초 전의 "쿵!"이 또 뜨지 않게.
+        /// </summary>
+        public static bool ShouldPop(long lastHitTick, long shownHitTick, long nowTick)
+        {
+            const long FreshTicks = 50;   // 1초 — 핑으로 늦게 받은 남의 맞음도 들어가고, 그보다 옛 사건은 "지난 일"
+            return lastHitTick >= 0 && lastHitTick != shownHitTick && nowTick - lastHitTick <= FreshTicks;
         }
 
         private void RemovePop(int index)
@@ -517,12 +527,17 @@ namespace LOP
         //  쓰러짐 중엔 부르지 않는다 — 그때 Model 모양은 쓰러짐 장면 몫이다.
         private void Squash(LOPActor actor, Body body, StormState storm, bool stumbling, bool downed)
         {
+            var tilt = actor.GetComponent<PostureTiltView>();
             if (downed)
             {
-                body.Squashing = false;   // 쓰러짐 장면이 Model을 쥐고, 풀릴 때 원래대로 돌려놓는다
+                //  쓰러짐 장면이 Model을 쥔다. 장면이 아직 안 썼으면(그 몸을 건너뛰는 경우 포함) 내 납작함은 걷어 둔다.
+                if (body.Squashing && tilt != null && tilt.DownedScale == body.LastSquash)
+                {
+                    tilt.DownedScale = Vector3.one;
+                }
+                body.Squashing = false;
                 return;
             }
-            var tilt = actor.GetComponent<PostureTiltView>();
             if (tilt == null)
             {
                 return;
@@ -531,7 +546,8 @@ namespace LOP
             {
                 double length = Math.Max(1, storm.StunEndTick - storm.LastHitTick);
                 float k = (float)((renderTick - storm.LastHitTick) / length);
-                tilt.DownedScale = SkydiveStumbleLook.Squash(k);
+                body.LastSquash = SkydiveStumbleLook.Squash(k);
+                tilt.DownedScale = body.LastSquash;
                 body.Squashing = true;
             }
             else if (body.Squashing)

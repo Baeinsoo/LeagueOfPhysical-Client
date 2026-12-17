@@ -198,6 +198,21 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 남의_몸도_기절_끝_틱이_다르면_되감는다()
+        {
+            //  남의 엉덩방아는 남의 자세(늦게 오는 입력)로 정해진다 — 예측과 서버가 갈리고, 상대가 제자리면
+            //  위치가 같아 위치 문이 안 열린다. 기절 끝 틱은 드물게 바뀌므로 이것으로 문을 연다.
+            var handler = Fixture.Handler(out var world, out _, out var other);
+            world.Tick(0, Fixture.TickInterval);
+            world.SaveState(0);
+
+            var snap = Fixture.Snap(other.Id, tick: 0);
+            snap.stormStunEndTick = 70;
+            Assert.IsFalse(handler.MatchesRemote(0, snap));
+            Assert.IsTrue(handler.MatchesRemote(0, Fixture.Snap(other.Id, tick: 0)), "양성 대조");
+        }
+
+        [Test]
         public void 기절_끝_틱이_같으면_맞는다()
         {
             var handler = Fixture.Handler(out var world, out var diver);

@@ -12,26 +12,42 @@ namespace LOP.Tests
         // ── 흔들림: 몸이 새로 생기거나 다시 접속한 직후의 첫 값은 맞음이 아니다 ──
 
         [Test]
-        public void 몸이_생긴_직후_스냅이_실제_값을_넣어도_흔들지_않는다()
+        public void 재접속_첫_스냅이_늦게_와도_날아가지_않으면_흔들지_않는다()
         {
             var shake = new KnockbackHitShake();
-            Assert.IsFalse(shake.Observe("me", 0, time: 10f), "처음 본 값");
-            Assert.IsFalse(shake.Observe("me", 60, time: 10.05f), "재접속: 생성 데이터 0 → 첫 스냅 60");
-            Assert.IsTrue(shake.Observe("me", 72, time: 11f), "자리 잡은 뒤 맞으면 흔든다");
+            Assert.IsFalse(shake.Observe("me", 0, flying: false), "처음 본 값(생성 데이터 0)");
+            Assert.IsFalse(shake.Observe("me", 60, flying: false), "첫 스냅이 0.8초 뒤에 와도 — 날아가지 않으니 맞음이 아니다");
+            Assert.IsTrue(shake.Observe("me", 72, flying: true), "양성 대조: 오르며 날아가기 시작 = 맞음");
+        }
+
+        [Test]
+        public void 몸이_생긴_직후라도_진짜_맞으면_흔든다()
+        {
+            var shake = new KnockbackHitShake();
+            shake.Observe("me", 0, flying: false);
+            Assert.IsTrue(shake.Observe("me", 12, flying: true), "되살아나자마자 맞은 첫 방도 흔든다");
+        }
+
+        [Test]
+        public void 위험_지대의_오름과_연쇄로_날아감은_맞음이_아니다()
+        {
+            var shake = new KnockbackHitShake();
+            shake.Observe("me", 30, flying: false);
+            for (int i = 31; i <= 40; i++) Assert.IsFalse(shake.Observe("me", i, flying: false), "위험 지대 +1");
+            Assert.IsFalse(shake.Observe("me", 40, flying: true), "남의 몸에 부딪혀 날아감 — 위험도는 그대로");
+            Assert.IsFalse(shake.Observe("me", 41, flying: true), "날아가는 중 위험 지대 +1");
+            Assert.IsTrue(shake.Observe("me", 53, flying: true), "날아가는 중에 또 맞음");
         }
 
         [Test]
         public void 몸이_바뀌거나_사라졌다_돌아오면_다시_처음부터()
         {
             var shake = new KnockbackHitShake();
-            shake.Observe("me", 0, 0f);
-            Assert.IsTrue(shake.Observe("me", 12, 5f), "양성 대조");
-            Assert.IsFalse(shake.Observe("me2", 40, 6f), "되살아나 새 몸 — 처음 본 값");
-            Assert.IsFalse(shake.Observe("me2", 60, 6.1f), "새 몸의 첫 스냅");
-            shake.Observe(null, -1, 7f);
-            Assert.IsFalse(shake.Observe("me2", 90, 8f), "몸이 없다가 돌아옴");
-            Assert.IsFalse(shake.Observe("me2", 91, 9f), "위험 지대 +1은 여전히 아님");
-            Assert.IsTrue(shake.Observe("me2", 103, 10f));
+            shake.Observe("me", 0, false);
+            Assert.IsFalse(shake.Observe("me2", 40, true), "새 몸 — 처음 본 값은 비교할 앞 값이 없다");
+            shake.Observe(null, -1, false);
+            Assert.IsFalse(shake.Observe("me2", 90, true), "몸이 없다가 돌아옴");
+            Assert.IsTrue(shake.Observe("me2", 102, true));
         }
 
         // ── 매 프레임 할당 없음 ──
@@ -68,6 +84,10 @@ namespace LOP.Tests
             string again = KnockbackHudViewModel.ZoneTextFor(stages, tick: 10, interval: 0.02f, firstRevealTick: 400, lastStageIndex: 2);
             Assert.AreEqual("원 공개까지 8초", first);
             Assert.AreSame(first, again, "같은 초 동안 매 프레임 새 문자열을 만들지 않는다");
+
+            var shrink = new[] { new ZoneStage(1, 400, 700, 960, UnityEngine.Vector2.zero, 17f, UnityEngine.Vector2.zero, 11f, 0f) };
+            string before = KnockbackHudViewModel.ZoneTextFor(shrink, tick: 500, interval: 0.02f, firstRevealTick: 400, lastStageIndex: 2);
+            Assert.AreSame(before, KnockbackHudViewModel.ZoneTextFor(shrink, tick: 510, interval: 0.02f, firstRevealTick: 400, lastStageIndex: 2), "축소 전 남은 초 문구도");
         }
 
         // ── 남의 몸 배지: 와이어 → AutoMapper → 남의 몸 적용 → 머리 위 배지 ──

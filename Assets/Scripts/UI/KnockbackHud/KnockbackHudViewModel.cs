@@ -406,7 +406,8 @@ namespace LOP.UI
             slotTracker.Observe(myEntity?.Get<KnockbackLoadout>() != null, slotScratch);
 
             var body = myEntity?.Get<KnockbackBody>();
-            if (hitShake.Observe(body != null ? myId : null, body?.DamagePercent ?? -1, Time.unscaledTime)) myHit.OnNext(Unit.Default);
+            bool flying = body != null && runner?.tickUpdater != null && body.KnockbackEndTick > runner.tickUpdater.tick;
+            if (hitShake.Observe(body != null ? myId : null, body?.DamagePercent ?? -1, flying)) myHit.OnNext(Unit.Default);
             if (body == null)
             {
                 myDamageText.Value = "";

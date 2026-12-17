@@ -19,11 +19,11 @@ namespace LOP
         internal const float PhaseStep = 2.1f;
         internal const float OrbitX = 1.3f;
         internal const float OrbitY = 0.35f;
-        //  새에 탄 기수의 머리 꼭대기(공 꼭대기 + 약 0.8 m) 둘레를 돈다 — 얼굴을 가로지르지 않게.
-        internal const float Lift = 2.78f;
+        //  새에 엎드린 기수의 머리 꼭대기(공 꼭대기 + 약 0.11 m) 둘레를 돈다 — 얼굴을 가로지르지 않게.
+        internal const float Lift = 1.24f;
         internal const float StarSize = 0.27f;
-        //  몸보다 카메라 쪽 — 날개에 안 가린다.
-        private const float FrontZ = -0.15f;
+        //  둥근 새와 엎드린 기수(카메라 쪽 끝 약 −0.71 m)보다 카메라 쪽 — 몸에 묻히거나 기수 뒤로 숨지 않는다.
+        internal const float FrontZ = -0.9f;
 
         private static readonly Color StarColor = new Color32(0xff, 0xe0, 0x8a, 0xff);
 

@@ -16,8 +16,8 @@ namespace LOP
     /// </summary>
     public class FlappyMyBirdMarker : ILateTickable, IDisposable
     {
-        //  기수 머리 둘레를 도는 기절 별보다 위(별 꼭대기 공 중심 + 약 1.41 m).
-        internal const float ArrowGap = 1.05f;
+        //  기수 머리 둘레를 도는 기절 별 바로 위(별 꼭대기에서 약 0.1 m — 별 꼭대기는 공 중심 + 약 0.85 m).
+        internal const float ArrowGap = 0.57f;
         internal const float ArrowWidth = 0.47f;
         internal const float ArrowHeight = 0.33f;
         internal const float BobAmplitude = 0.067f;

@@ -5,7 +5,8 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 치비 밑에 날개 탈것(새)을 붙이고, 치비를 새 등의 안장에 걸터앉힌다. 새는 그림일 뿐이다 —
+    /// 치비 밑에 날개 탈것(새)을 붙이고 치비를 태운다 — 둥근 새면 등에 엎드려 목을 안고(<see cref="FlappyRoundMountPose"/>),
+    /// 뼈대 없는 옛 새(대체 새)면 등에 걸터앉는다. 새는 그림일 뿐이다 —
     /// 판정은 시뮬의 공(지름 0.9 m)이 하고, 여기서는 위치를 하나도 바꾸지 않는다(회전·자리만 그림 안에서).
     /// <para>뿌리(visual)는 보간기가 매 프레임 덮어쓰므로 건드리지 않는다. 새는 뿌리의 자식, 기수는 뿌리 아래
     /// 모델 자식(<see cref="ChibiRig.ModelChildName"/>)만 옮긴다(<see cref="MountedHorseView"/>와 같은 방식).
@@ -14,18 +15,17 @@ namespace LOP
     /// </summary>
     public class FlappyWingMountView : ILateTickable, System.IDisposable
     {
-        //  기수 자리 — 새 등의 안장 위에 걸터앉아 다리로 새를 끼고, 손에 쥔 고삐가 새 목으로 이어진다. 옆에서 볼 때
-        //  몸통·팔·고삐가 보여야 "새를 탄" 것으로 읽힌다(엉덩이를 묻었더니 새와 얼굴만 붙은 한 몸처럼 보였다).
-        //  새는 조금 줄이고 기수는 키워 둘이 비슷한 존재감. 꼬리깃이 위로 말려 머리 뒤를 감싸 둥근 모양을 돕는다.
+        //  옛 새(안장 있음) 자리 — 안장 위에 걸터앉아 다리로 새를 낀다. 둥근 새는 FlappyRoundMountPose가 정한다.
         public const float BirdScale = 0.9f;
         public const float RiderScale = 0.8f;
         public const float LeanDegrees = 30f;     // 앞으로 숙임
         public const float SeatLift = 0.06f;      // 안장 자리보다 엉덩이를 올리는 높이(새 원래 크기 기준) — 몸통이 등 위로 드러나게
-        private static readonly Vector3 ReinAnchor = new Vector3(0.30f, 0.20f, 0.10f);   // 고삐가 새에 닿는 자리(목 양옆, 새 기준)
-        private const float ReinRadius = 0.0075f;
         private const float StandingHipHeight = 0.40f;   // 사람형 뼈대가 없는 몸이면 서 있는 치비의 엉덩이 높이로(원래 크기 기준)
-        /// <summary>앉은 기수의 머리 꼭대기가 판정 공 꼭대기보다 높은 만큼(판에서 잰 값, 약). 기절 별·내 표시가 이 위를 피한다.</summary>
-        public const float HeadTopAboveBall = 0.80f;
+        /// <summary>엎드린 기수의 머리카락 꼭대기가 판정 공 꼭대기보다 높은 만큼(덮음 시험에서 잰 0.56 − 0.45). 기절 별이 이 높이를 돈다.</summary>
+        public const float HeadTopAboveBall = 0.11f;
+        //  날개가 쉼 자세에서 벌어지는 최대 각. 위로는 조금만 — 더 올리면 날개 끝이 판정 원 밖으로 25% 넘게 나간다(10°에서 25%).
+        internal const float WingUp = 8f;
+        internal const float WingDown = 28f;
         private static readonly Quaternion BirdFacing = Quaternion.Euler(0f, -90f, 0f);   // 새 +x(앞) → 틀의 +z
         private static readonly Quaternion RaceFrame = Quaternion.Euler(0f, 90f, 0f);     // 틀의 +z → 월드 진행 방향 +x
         /// <summary>고른 새를 못 불러올 때 대신 태우는 새(이미 배포된 옛 플래피 새).</summary>
@@ -46,6 +46,7 @@ namespace LOP
             public Transform WingL, WingR;
             public Quaternion WingLRest, WingRRest;
             public Vector3 SaddleLocal = DefaultSaddle;
+            public bool Round;   // 뼈대 있는 둥근 새 — 엎드려 탄다
             public float PrevY;
             public bool HasPrevY;
             public float SmoothVy;
@@ -53,9 +54,8 @@ namespace LOP
             public float WingPhase;
             public HumanPoseHandler PoseHandler;   // 앉은 자세를 뼈에 덮어쓴다. 사람형 뼈대가 아니면 없다
             public HumanPose PoseBuffer;
+            public Animator Animator;
             public Transform Hips;
-            public Transform HandL, HandR;
-            public Transform ReinL, ReinR;
         }
 
         private readonly ActorRegistry actorRegistry;
@@ -212,9 +212,8 @@ namespace LOP
             {
                 seat.PoseHandler = new HumanPoseHandler(animator.avatar, animator.transform);
                 livePoseHandlers++;
+                seat.Animator = animator;
                 seat.Hips = animator.GetBoneTransform(HumanBodyBones.Hips);
-                seat.HandL = animator.GetBoneTransform(HumanBodyBones.LeftHand);
-                seat.HandR = animator.GetBoneTransform(HumanBodyBones.RightHand);
             }
             seat.Model.gameObject.SetActive(true);
             // 새·코스튬 렌더러가 늘었다 — 기절색·깜빡임이 전부에 걸리게 다시 모은다.
@@ -229,13 +228,12 @@ namespace LOP
             bird.localPosition = new Vector3(0f, config.BodyRadius, 0f);
             bird.localScale = Vector3.one * BirdScale;
             seat.Bird = bird;
-            seat.WingL = bird.Find("WingL");
-            seat.WingR = bird.Find("WingR");
+            // 둥근 새는 뼈대가 있다(날개 뼈 = 렌더러 없는 WingL). 옛 플래피 새·안장 새는 메시뿐이라 옛 걸터앉기로 간다.
+            seat.Round = Bone(bird, "WingL") != null;
+            seat.WingL = Bone(bird, "WingL") ?? bird.Find("WingL");
+            seat.WingR = Bone(bird, "WingR") ?? bird.Find("WingR");
             seat.WingLRest = seat.WingL != null ? seat.WingL.localRotation : Quaternion.identity;
             seat.WingRRest = seat.WingR != null ? seat.WingR.localRotation : Quaternion.identity;
-            var leather = bird.Find("SaddlePad")?.GetComponent<Renderer>()?.sharedMaterial;
-            seat.ReinL = MakeRein(bird, leather);
-            seat.ReinR = MakeRein(bird, leather);
             var saddle = bird.Find("Saddle");
             seat.SaddleLocal = saddle != null ? saddle.localPosition : DefaultSaddle;
         }
@@ -273,6 +271,19 @@ namespace LOP
             // 되돌려 뿌리 기준 값으로 쓴다 — 뿌리가 어느 쪽을 보든 새와 기수는 늘 진행 방향을 본다.
             var frame = Quaternion.Inverse(seat.Visual.transform.rotation) * RaceFrame;
             var pivot = new Vector3(0f, config.BodyRadius, 0f);
+            if (seat.Round)
+            {
+                var center = seat.Visual.transform.TransformPoint(pivot);
+                if (seat.Bird != null)
+                {
+                    FlappyRoundMountPose.PlaceBird(seat.Bird, center, seat.Tilt);
+                }
+                FlappyRoundMountPose.PoseRider(seat.Model, seat.RestRotation, seat.RestScale, seat.PoseHandler, ref seat.PoseBuffer,
+                                               seat.Animator, center, seat.Tilt);
+                Flap(seat, dt);
+                return;
+            }
+
             var tilt = frame * Quaternion.Euler(-seat.Tilt, 0f, 0f);   // −x 회전 = 부리가 위로
             if (seat.Bird != null)
             {
@@ -301,15 +312,15 @@ namespace LOP
             }
             seat.Model.localRotation = body * seat.RestRotation;
             seat.Model.localPosition = hip - seat.Model.localRotation * Vector3.Scale(seat.Model.localScale, hipsLocal);
-            if (seat.Bird != null)
-            {
-                StretchRein(seat.ReinL, seat.HandL, seat.Bird.TransformPoint(ReinAnchor));
-                StretchRein(seat.ReinR, seat.HandR, seat.Bird.TransformPoint(new Vector3(ReinAnchor.x, ReinAnchor.y, -ReinAnchor.z)));
-            }
+            Flap(seat, dt);
+        }
 
-            // 날개 — 오를 때 빠르게, 평소 느리게 퍼덕인다.
+        // 날개 — 오를 때 빠르게, 평소 느리게 퍼덕인다.
+        private static void Flap(Seat seat, float dt)
+        {
             seat.WingPhase += dt * (seat.SmoothVy > 1f ? 24f : 9f);
-            float wing = Mathf.Sin(seat.WingPhase) * 28f;
+            float s = Mathf.Sin(seat.WingPhase);
+            float wing = s > 0f ? s * WingUp : s * WingDown;
             if (seat.WingL != null) seat.WingL.localRotation = seat.WingLRest * Quaternion.Euler(0f, 0f, wing);
             if (seat.WingR != null) seat.WingR.localRotation = seat.WingRRest * Quaternion.Euler(0f, 0f, wing);
         }
@@ -333,37 +344,17 @@ namespace LOP
             return headShape.TiltDegrees;
         }
 
-        // 고삐 한 가닥 — 새의 자식이라 새와 함께 사라지고 기절색도 같이 입는다. 손이 없는 몸이면 숨긴다.
-        private static Transform MakeRein(Transform bird, Material leather)
+        // 둥근 새는 날개 메시와 뼈가 같은 이름이다. 메시를 돌리면 뼈대와 어긋나므로 렌더러 없는 쪽(뼈)을 찾는다.
+        private static Transform Bone(Transform bird, string name)
         {
-            var rein = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            rein.name = "Rein";
-            Object.DestroyImmediate(rein.GetComponent<Collider>());
-            if (leather != null)
+            foreach (var t in bird.GetComponentsInChildren<Transform>(true))
             {
-                rein.GetComponent<Renderer>().sharedMaterial = leather;
+                if (t.name == name && t.GetComponent<Renderer>() == null)
+                {
+                    return t;
+                }
             }
-            rein.transform.SetParent(bird, false);
-            return rein.transform;
-        }
-
-        // 원기둥(높이 2, 가운데 원점)을 손 → 새 목 사이로 늘린다. 아래 끝이 손에 닿는다.
-        private static void StretchRein(Transform rein, Transform hand, Vector3 anchor)
-        {
-            if (rein == null)
-            {
-                return;
-            }
-            rein.gameObject.SetActive(hand != null);
-            if (hand == null)
-            {
-                return;
-            }
-            var span = anchor - hand.position;
-            float scale = rein.parent.lossyScale.x;
-            rein.position = (hand.position + anchor) * 0.5f;
-            rein.up = span.normalized;
-            rein.localScale = new Vector3(ReinRadius * 2f, span.magnitude * 0.5f, ReinRadius * 2f) / scale;
+            return null;
         }
 
         public void Dispose()

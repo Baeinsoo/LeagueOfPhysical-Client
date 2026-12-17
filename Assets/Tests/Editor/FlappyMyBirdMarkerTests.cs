@@ -174,7 +174,16 @@ namespace LOP.Tests
         {
             float starTop = FlappyStunStars.Lift * R + FlappyStunStars.OrbitY * R;
             float arrowLowest = R + FlappyMyBirdMarker.ArrowGap - FlappyMyBirdMarker.BobAmplitude;
-            Assert.Greater(arrowLowest, starTop);
+            Assert.Greater(arrowLowest, starTop + FlappyStunStars.StarSize * 0.5f);
+        }
+
+        //  새가 작아졌으니 화살표도 붙어 있어야 한다 — 별 꼭대기와 0.15 m 넘게 벌어지면 위 새를 가리키는 것처럼 보인다.
+        [Test]
+        public void 화살표는_기절_별_바로_위에_붙어_있다()
+        {
+            float starTop = FlappyStunStars.Lift * R + FlappyStunStars.OrbitY * R + FlappyStunStars.StarSize * 0.5f;
+            float arrowLowest = R + FlappyMyBirdMarker.ArrowGap - FlappyMyBirdMarker.BobAmplitude;
+            Assert.LessOrEqual(arrowLowest - starTop, 0.15f);
         }
     }
 }

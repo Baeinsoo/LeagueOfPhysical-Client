@@ -39,6 +39,9 @@ namespace LOP
         /// <summary>쓰러짐 장면이 넣는 Model 크기 곱(쉬는 크기 기준).</summary>
         public Vector3 DownedScale { get; set; } = Vector3.one;
 
+        /// <summary>쓰러짐 장면이 넣는 Model 회전(부모 공간, 기울기 앞에 곱한다) — 종잇장이 넘어지는 것 등.</summary>
+        public Quaternion DownedRotation { get; set; } = Quaternion.identity;
+
         public void SetEntityId(string entityId)
         {
             this.entityId = entityId;
@@ -51,6 +54,7 @@ namespace LOP
             CurrentPitch = 0f;
             DownedOffset = Vector3.zero;
             DownedScale = Vector3.one;
+            DownedRotation = Quaternion.identity;
         }
 
         private void LateUpdate()
@@ -102,7 +106,7 @@ namespace LOP
             CurrentPitch = Mathf.MoveTowards(CurrentPitch, targetPitch, PitchDegreesPerSecond * Time.deltaTime);
 
             SkydivePoseTilt.ModelPose(CurrentPitch, restPosition, restRotation, out var position, out var rotation);
-            model.SetLocalPositionAndRotation(position + DownedOffset, rotation);
+            model.SetLocalPositionAndRotation(position + DownedOffset, DownedRotation * rotation);
             model.localScale = Vector3.Scale(restScale, DownedScale);
         }
 

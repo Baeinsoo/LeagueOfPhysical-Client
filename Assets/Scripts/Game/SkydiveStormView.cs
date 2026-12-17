@@ -46,6 +46,8 @@ namespace LOP
             public GameObject Stars;
             public GameObject Gull;
             public float LiftYaw;
+            public bool Squashing;
+            public Vector3 LastSquash;
         }
         private readonly Dictionary<string, Body> bodies = new Dictionary<string, Body>();
 
@@ -365,8 +367,7 @@ namespace LOP
                     body = new Body { ShownHitTick = storm.LastHitTick };
                     bodies[entity.Id] = body;
                 }
-                //  되감기로 맞은 틱이 앞당겨져도 다시 띄운다(같은 틱만 건너뛴다).
-                if (storm.LastHitTick == body.ShownHitTick || storm.LastHitTick < 0)
+                if (ShouldPop(storm.LastHitTick, body.ShownHitTick, (long)Math.Floor(renderTick)) == false)
                 {
                     continue;
                 }
@@ -390,6 +391,9 @@ namespace LOP
                         break;
                     case StormHazardKind.Updraft:
                         AddPop("둥실~ 빙글빙글", at, new Color(0.7f, 0.95f, 1f), 1.2f);
+                        break;
+                    case StormHazardKind.HardLanding:
+                        AddPop("쿵!", at, new Color(1f, 0.85f, 0.35f), 1.4f);
                         break;
                 }
             }
@@ -421,6 +425,16 @@ namespace LOP
             pops.Add(new Pop { Label = label, Text = text, Color = color, At = at, Born = Time.time, Size = size });
         }
 
+        /// <summary>
+        /// 이 맞음에 글을 띄울까. 되감기로 맞은 틱이 조금 앞당겨지면 다시 띄우지만, 되감기가 예측을 지워
+        /// 지난 사건(옛 틱)으로 돌아간 것이면 띄우지 않는다 — 몇 초 전의 "쿵!"이 또 뜨지 않게.
+        /// </summary>
+        public static bool ShouldPop(long lastHitTick, long shownHitTick, long nowTick)
+        {
+            const long FreshTicks = 50;   // 1초 — 핑으로 늦게 받은 남의 맞음도 들어가고, 그보다 옛 사건은 "지난 일"
+            return lastHitTick >= 0 && lastHitTick != shownHitTick && nowTick - lastHitTick <= FreshTicks;
+        }
+
         private void RemovePop(int index)
         {
             pops[index].Label?.Destroy();
@@ -449,7 +463,9 @@ namespace LOP
                 bool downed = entity.Has<SkydiveDowned>();   //  쓰러짐 장면이 별·몸을 맡는다 — 겹쳐 그리지 않는다
                 bool stunned = downed == false && tick < storm.StunEndTick;
                 bool lifting = tick < storm.LiftEndTick;
-                if (stunned)
+                bool stumbling = stunned && storm.LastHitKind == StormHazardKind.HardLanding;
+                Squash(actor, body, storm, stumbling, downed);
+                if (stunned && stumbling == false)
                 {
                     float angle = (now - body.TumbleStart) * 600f;
                     visual.rotation = Quaternion.AngleAxis(angle, body.TumbleAxis) * visual.rotation;
@@ -460,7 +476,7 @@ namespace LOP
                     visual.rotation = Quaternion.Euler(0f, body.LiftYaw, 0f) * visual.rotation;
                 }
 
-                bool showStars = stunned && storm.LastHitKind == StormHazardKind.StormCloud;
+                bool showStars = stunned && (storm.LastHitKind == StormHazardKind.StormCloud || stumbling);
                 if (showStars && body.Stars == null)
                 {
                     body.Stars = MakeStars();
@@ -504,6 +520,40 @@ namespace LOP
                 float grow = age < 0.12f ? 0.6f + age / 0.12f * 0.6f : 1.2f - Mathf.Min(0.2f, (age - 0.12f) * 2f);
                 float alpha = age < 0.7f ? 1f : 1f - (age - 0.7f) / 0.5f;
                 p.Label.Show(p.Text, p.At + Vector3.up * age * 2f, p.Color, alpha, p.Size * grow, cam);
+            }
+        }
+
+        //  엉덩방아: 빙글 돌지 않고 쿵 납작했다 튀어 오른다(SkydiveStumbleLook). 끝나면 한 번 원래대로.
+        //  쓰러짐 중엔 부르지 않는다 — 그때 Model 모양은 쓰러짐 장면 몫이다.
+        private void Squash(LOPActor actor, Body body, StormState storm, bool stumbling, bool downed)
+        {
+            var tilt = actor.GetComponent<PostureTiltView>();
+            if (downed)
+            {
+                //  쓰러짐 장면이 Model을 쥔다. 장면이 아직 안 썼으면(그 몸을 건너뛰는 경우 포함) 내 납작함은 걷어 둔다.
+                if (body.Squashing && tilt != null && tilt.DownedScale == body.LastSquash)
+                {
+                    tilt.DownedScale = Vector3.one;
+                }
+                body.Squashing = false;
+                return;
+            }
+            if (tilt == null)
+            {
+                return;
+            }
+            if (stumbling)
+            {
+                double length = Math.Max(1, storm.StunEndTick - storm.LastHitTick);
+                float k = (float)((renderTick - storm.LastHitTick) / length);
+                body.LastSquash = SkydiveStumbleLook.Squash(k);
+                tilt.DownedScale = body.LastSquash;
+                body.Squashing = true;
+            }
+            else if (body.Squashing)
+            {
+                tilt.DownedScale = Vector3.one;
+                body.Squashing = false;
             }
         }
 

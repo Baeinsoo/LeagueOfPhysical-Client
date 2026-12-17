@@ -114,14 +114,45 @@ namespace LOP
                     };
                 case FlappySfx.LastStretch:
                     return new[] { Part.Tone(784f, 0.12f, Wave.Square, 0.1f), Part.Tone(1047f, 0.2f, Wave.Square, 0.1f, 0.1f) };
+                //  쓰러짐(스카이다이브) — 쾅 하나는 크게, 정적 뒤 작은 소리는 훨씬 작게. 폰 스피커는 저음이 안 나와 쿵 밑에 250~500 Hz 배음을 섞는다.
                 case FlappySfx.Splat:
-                    return new[] { Part.Tone(110f, 0.18f, Wave.Sine, 0.5f, 0f, 0.35f), Part.Noise(0.14f, 0.3f, 600f, 0.8f, 0f, Filter.LowPass) };
+                    //  철퍼덕: 묵직한 쿵(150→55 Hz) + 젖은 짝(대역 잡음) + 바람 빠지는 푸슥.
+                    return new[]
+                    {
+                        Part.Tone(150f, 0.09f, Wave.Sine, 0.55f, 0f, 0.37f),
+                        Part.Tone(330f, 0.07f, Wave.Triangle, 0.14f, 0f, 0.5f),
+                        Part.Noise(0.06f, 0.32f, 1400f, 1.2f, 0.005f),
+                        Part.Noise(0.16f, 0.12f, 900f, 0.6f, 0.04f, Filter.LowPass),
+                    };
                 case FlappySfx.Zap:
-                    return new[] { Part.Tone(120f, 0.35f, Wave.Saw, 0.14f, 0f, 1.6f), Part.Noise(0.3f, 0.22f, 3200f, 1.2f, 0f, Filter.HighPass), Part.Tone(60f, 0.3f, Wave.Square, 0.08f) };
+                    //  빠지직!: 짧게 두 번 끊기는 전기음 — 0.16초 안에 끝나야 뒤의 정적이 산다.
+                    return new[]
+                    {
+                        Part.Tone(180f, 0.06f, Wave.Saw, 0.16f, 0f, 1.8f),
+                        Part.Noise(0.06f, 0.24f, 3600f, 1.4f, 0f, Filter.HighPass),
+                        Part.Tone(220f, 0.06f, Wave.Square, 0.1f, 0.085f, 1.5f),
+                        Part.Noise(0.05f, 0.18f, 4200f, 1.4f, 0.085f, Filter.HighPass),
+                    };
                 case FlappySfx.Flutter:
-                    return new[] { Part.Noise(0.07f, 0.12f, 2200f, 0.8f), Part.Noise(0.07f, 0.1f, 2000f, 0.8f, 0.12f), Part.Noise(0.07f, 0.08f, 1800f, 0.8f, 0.24f) };
+                    //  팔랑: 종이가 공기를 가르는 잡음 세 번, 점점 약하게.
+                    return new[] { Part.Noise(0.07f, 0.1f, 2200f, 0.8f), Part.Noise(0.07f, 0.08f, 2000f, 0.8f, 0.07f), Part.Noise(0.07f, 0.06f, 1800f, 0.8f, 0.14f) };
                 case FlappySfx.Poof:
-                    return new[] { Part.Noise(0.22f, 0.2f, 500f, 0.5f, 0f, Filter.LowPass), Part.Tone(300f, 0.15f, Wave.Sine, 0.1f, 0f, 0.5f) };
+                    //  퐁: 부드러운 바람 + 위로 튀는 짧은 음.
+                    return new[] { Part.Noise(0.18f, 0.16f, 700f, 0.5f, 0f, Filter.LowPass), Part.Tone(420f, 0.1f, Wave.Sine, 0.12f, 0f, 1.6f) };
+                case FlappySfx.Clack:
+                    //  깡!: 단단하고 건조한 문 소리 + 아주 짧은 삑.
+                    return new[]
+                    {
+                        Part.Noise(0.04f, 0.34f, 2400f, 2.5f),
+                        Part.Tone(140f, 0.06f, Wave.Square, 0.16f, 0f, 0.6f),
+                        Part.Tone(1800f, 0.03f, Wave.Sine, 0.05f, 0.05f),
+                    };
+                case FlappySfx.Tap:
+                    //  짝/탁/톡: 정적 뒤 뒤늦은 작은 사건 — 첫 쾅보다 한참 작게.
+                    return new[] { Part.Noise(0.03f, 0.09f, 1800f, 2f), Part.Tone(950f, 0.04f, Wave.Triangle, 0.04f, 0f, 0.7f) };
+                case FlappySfx.Hiss:
+                    //  치이…: 아주 약한 김 빠지는 소리.
+                    return new[] { Part.Noise(0.4f, 0.05f, 5000f, 0.7f, 0f, Filter.HighPass) };
                 default:
                     throw new ArgumentOutOfRangeException(nameof(sfx), sfx, "조리법이 없는 소리");
             }

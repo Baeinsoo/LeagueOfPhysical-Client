@@ -10,8 +10,9 @@ namespace LOP
         private const float LinesFrom = 30f;
         private const float LinesFull = 90f;   // 종단 속도
 
-        public static ChibiExpression ChibiFace(SkydiveMotionState state, float postureAxis, bool gliding, bool hitRecently)
+        public static ChibiExpression ChibiFace(SkydiveMotionState state, float postureAxis, bool gliding, bool hitRecently, bool downed = false)
         {
+            if (downed) return ChibiExpression.Dizzy;
             if (hitRecently) return ChibiExpression.Surprise;
             if (state == SkydiveMotionState.Skydiving && gliding == false && postureAxis >= 0.5f) return ChibiExpression.Focus;
             return ChibiExpression.Normal;

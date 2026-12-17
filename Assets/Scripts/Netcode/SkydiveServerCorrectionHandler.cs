@@ -54,16 +54,19 @@ namespace LOP
                 && DownedMatches(predicted, snap);
         }
 
-        //  남의 몸은 이동 상태만 본다. 자세 축·활공은 남의 입력이 늘 늦게 와 자주 어긋나서 그걸로 되감으면
-        //  매 스냅 되감는다. 이동 상태는 드물게 바뀌고, 낙하→자세 전이를 놓치면 위치는 같은 채(같은 속도로 낙하)
-        //  영영 안 고쳐지므로 이것만 문을 연다.
+        //  남의 몸은 이동 상태·기절 끝 틱만 본다. 자세 축·활공은 남의 입력이 늘 늦게 와 자주 어긋나서 그걸로
+        //  되감으면 매 스냅 되감는다. 이동 상태와 기절 끝 틱은 드물게 바뀌고, 놓치면 위치는 같은 채 영영 안
+        //  고쳐진다(낙하→자세 전이, 제자리 엉덩방아) — 이것만 문을 연다.
         public bool MatchesRemote(long tick, EntitySnap snap)
         {
             if (!world.TryGetSavedPosture(tick, snap.entityId, out var predicted))
             {
                 return true;
             }
-            return MotionMatches(predicted, snap) && DownedMatches(predicted, snap);
+            long predictedStun = predicted.Storm?.StunEndTick ?? 0;
+            return MotionMatches(predicted, snap)
+                && predictedStun == snap.stormStunEndTick
+                && DownedMatches(predicted, snap);
         }
 
         //  쓰러짐은 서버만 정한다. 있고 없음이 다르거나 끝 틱이 다르면 예측이 갈린 것이라 되감는다.

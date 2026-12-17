@@ -16,11 +16,19 @@ namespace LOP
         private const string BottomSlotCode = "bottom";
         private const string FaceSlotCode = "face";
 
-        private const string HatChildName = "Look_hat";
+        /// <summary>
+        /// 옷 칸이 몸에 붙이는 부착물 이름의 앞머리. 연출(쓰러짐 등)이 이 이름으로 부착물을 찾아 떼어 낸다 —
+        /// 새 칸을 더하면 이 앞머리로 이름을 짓는다.
+        /// </summary>
+        public const string AttachmentPrefix = "Look_";
+
+        public const string HatChildName = AttachmentPrefix + "hat";
+
+        public static bool IsAttachment(Transform t) => t != null && t.name.StartsWith(AttachmentPrefix, System.StringComparison.Ordinal);
 
         /// <summary>몸 프리팹이 머리 뼈 아래에 두는 정수리 자리(<see cref="ChibiHeadSpots"/>). 없으면 PolyOne 머리 관례(<see cref="ChibiHeadFrame"/>)로 얹는다.</summary>
         public const string HatAnchorName = ChibiHeadSpots.HatAnchorName;
-        private const string AccessoryChildName = "Look_accessory";
+        private const string AccessoryChildName = AttachmentPrefix + "accessory";
         private const float AccessoryForwardDistance = 0.08f;
 
         //  자료(카탈로그·색표)가 없을 때만 쓰는 색 — 에디터 미리보기, 또는 기본 품목 색이 빠진 데이터 오류.

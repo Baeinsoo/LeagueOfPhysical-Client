@@ -39,6 +39,12 @@ namespace LOP
         /// <summary>쓰러짐 장면이 넣는 Model 크기 곱(쉬는 크기 기준).</summary>
         public Vector3 DownedScale { get; set; } = Vector3.one;
 
+        /// <summary>Model에 지금 실제로 걸려 있는 <see cref="DownedScale"/> — 몸을 잴 때 걷어 내는 값.</summary>
+        public Vector3 AppliedDownedScale { get; private set; } = Vector3.one;
+
+        /// <summary>그 배율을 건 Model — 그림이 바뀐 직후엔 지금 Model과 다르다.</summary>
+        public Transform AppliedModel { get; private set; }
+
         /// <summary>쓰러짐 장면이 넣는 Model 회전(부모 공간, 기울기 앞에 곱한다) — 종잇장이 넘어지는 것 등.</summary>
         public Quaternion DownedRotation { get; set; } = Quaternion.identity;
 
@@ -108,6 +114,8 @@ namespace LOP
             SkydivePoseTilt.ModelPose(CurrentPitch, restPosition, restRotation, out var position, out var rotation);
             model.SetLocalPositionAndRotation(position + DownedOffset, DownedRotation * rotation);
             model.localScale = Vector3.Scale(restScale, DownedScale);
+            AppliedDownedScale = DownedScale;
+            AppliedModel = model;
         }
 
         //  풀에 돌아가거나 몸이 바뀌면 Model을 쉬는 자세로 되돌린다 — 다른 모드에서 기운 채 재사용되지 않게.
@@ -118,6 +126,8 @@ namespace LOP
                 model.SetLocalPositionAndRotation(restPosition, restRotation);
                 model.localScale = restScale;
             }
+            AppliedDownedScale = Vector3.one;
+            AppliedModel = null;
             model = null;
         }
     }

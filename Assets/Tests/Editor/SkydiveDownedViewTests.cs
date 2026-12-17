@@ -116,6 +116,34 @@ namespace LOP.Tests
             Assert.Greater(ModelOf("me").localScale.x, rest.x * 1.5f);
         }
 
+        private float MeasuredHeight(string id)
+        {
+            var bodies = (System.Collections.IDictionary)typeof(SkydiveDownedView).GetField("bodies", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(view);
+            var body = bodies[id];
+            var parts = (SkydiveDownedBody)body.GetType().GetField("Parts").GetValue(body);
+            return parts.Height;
+        }
+
+        [Test]
+        public void 엉덩방아로_납작한_채_쓰러져도_원래_키로_잰다()
+        {
+            var me = Diver("me");
+            actors.TryGet("me", out var actor);
+            var tilt = actor.GetComponent<PostureTiltView>();
+            RunTilt("me");
+            //  몸은 그림마다 처음 쓰러질 때 한 번만 잰다 — 그 처음이 납작한 채일 때를 본다.
+            float rest = SkydiveDownedBody.Capture(actor.visualGameObject.transform, ModelOf("me")).Height;
+
+            //  엉덩방아 납작함이 걸린 프레임 — 다음 프레임에 쓰러진다.
+            tilt.DownedScale = new Vector3(1.4f, 0.5f, 1.4f);
+            RunTilt("me");
+            Assert.AreEqual(0.5f, tilt.AppliedDownedScale.y, 1e-4f, "자세 기울기가 건 배율을 기록한다");
+            Down(me, SkydiveRespawnCause.Landing, start: 200, end: 300);
+            Frame("me", 201f, 0.2f);
+
+            Assert.AreEqual(rest, MeasuredHeight("me"), rest * 0.05f);
+        }
+
         [Test]
         public void 풀리면_Model이_원래대로()
         {

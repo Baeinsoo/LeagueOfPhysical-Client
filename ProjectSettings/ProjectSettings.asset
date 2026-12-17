@@ -620,7 +620,9 @@ PlayerSettings:
   enableInternalProfiler: 0
   logObjCUncaughtExceptions: 1
   enableCrashReportAPI: 0
-  cameraUsageDescription: 
+  cameraUsageDescription: "\uAC1C\uBC1C \uBE4C\uB4DC \uB3C4\uAD6C\uAC00 \uD3EC\uD568\uB418\uC5B4
+    \uC788\uC5B4 \uD45C\uC2DC\uB418\uB294 \uD56D\uBAA9\uC785\uB2C8\uB2E4. \uC774
+    \uC571\uC740 \uCE74\uBA54\uB77C\uB97C \uC0AC\uC6A9\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4."
   locationUsageDescription: 
   microphoneUsageDescription: 
   bluetoothUsageDescription: 

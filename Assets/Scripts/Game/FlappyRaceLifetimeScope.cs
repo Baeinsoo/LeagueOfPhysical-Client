@@ -128,6 +128,7 @@ namespace LOP
             // 몸은 치비, 새는 꾸미기 칸 wing_mount의 그림 탈것(spec 2026-12-08-flappy-wing-mount).
             builder.Register<IWingMountAssets, AddressablesWingMountAssets>(Lifetime.Singleton);
             builder.RegisterEntryPoint<FlappyWingMountView>().AsSelf();
+            builder.RegisterEntryPoint<FlappyMountFaceView>();   // 탈것 뷰가 새를 붙이고 자세를 잡은 뒤 표정
 
             //  안개·하늘은 씬이 아니라 여기가 소유한다 — 맵이 additive라 씬의 RenderSettings는 무시된다.
             builder.RegisterEntryPoint<FlappyAtmosphere>();

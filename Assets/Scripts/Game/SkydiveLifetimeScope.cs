@@ -86,7 +86,9 @@ namespace LOP
                 c.Resolve<CatchTargetField>(),
                 c.Resolve<StormHazardField>(),
                 c.Resolve<StormHazardSystem>(),
-                lasers: c.Resolve<LaserField>()), Lifetime.Singleton)
+                lasers: c.Resolve<LaserField>(),
+                //  착지 반죽을 내 화면이 바로 건다 — 다시 떨어지기에 걸리는 몸은 서버처럼 뺀다.
+                retries: c.Resolve<RetryField>()), Lifetime.Singleton)
                 .As<GameFramework.World.IWorld>().AsSelf();
 
             //  레이저를 그린다. 판정과 같은 식에 같은 틱을 넣으므로 그림과 판정이 어긋나지 않는다.

@@ -479,6 +479,87 @@ namespace LOP.Tests
             else Assert.Less(flips, 9, "느리게 퍼덕여야 — 바뀐 횟수 " + flips);
         }
 
+        //  그림 뿌리 크기가 1이 아니어도 — 별·화살표는 "뿌리 + 공 반지름(크기 안 곱함)"을 기준으로 머리 높이를 더한다. 그 기준으로 맞아야 한다.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 그림_크기가_달라도_머리_꼭대기_높이는_실제_기수_머리와_맞는다(bool round)
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            world.GameplayStartTick = 0;
+            visual.transform.localScale = Vector3.one * 1.3f;
+            if (round) assets.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Blue);
+            assets.State[Blue] = MountLoad.Ready;   // 가짜 자산(공 모양) = 걸터앉기
+            for (int i = 0; i < 4; i++) view.LateTick(1f / 30f);
+
+            float ballTop = visual.transform.position.y + 0.9f;
+            float measured = MountSilhouette.HighestY(new[] { Model.gameObject }) - ballTop;
+            Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.015f, "잰 머리 꼭대기 " + measured.ToString("F3"));
+        }
+
+        //  날다가 외형(몸)이 통째로 바뀌어도 바뀐 첫 프레임부터 머리 높이가 새 몸의 그림과 맞는다.
+        [Test]
+        public void 날다가_몸이_바뀌어도_첫_프레임부터_머리_높이가_그림과_맞는다()
+        {
+            RideRound(started: true);
+            for (int i = 0; i < 20; i++)
+            {
+                visual.transform.position = new Vector3(0f, i * 0.3f, 0f);
+                view.LateTick(1f / 30f);
+            }
+            var entityView = actorGo.GetComponent<LOPEntityView>();
+            var y = visual.transform.position.y;
+            visual = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ChibiPath));
+            visual.transform.SetParent(actorGo.transform, false);
+            visual.transform.position = new Vector3(0f, y + 0.3f, 0f);
+            typeof(LOPEntityView).GetField("_visualGameObject", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(entityView, visual);
+            view.LateTick(1f / 30f);
+
+            Assert.IsNotNull(Mount, "바뀐 첫 프레임에 새가 붙어 있어야 비교가 된다");
+            float measured = MountSilhouette.HighestY(new[] { Model.gameObject }) - (visual.transform.position.y + 0.9f);
+            Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.015f, "잰 머리 꼭대기 " + measured.ToString("F3"));
+        }
+
+        //  몸마다 머리 뼈에서 정수리까지 거리가 다르다(RodinA는 0.11 m 높다) — 몸이 둔 정수리 자리(HatAnchor)를 따른다.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 머리_꼭대기_높이는_몸의_정수리_자리를_따른다(bool round)
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            world.GameplayStartTick = 0;
+            if (round) assets.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Blue);
+            assets.State[Blue] = MountLoad.Ready;
+            for (int i = 0; i < 4; i++) view.LateTick(1f / 30f);
+            float before = FlappyMountHead.TopAboveBallOf(visual.transform);
+
+            var hat = RiderAnimator.GetBoneTransform(HumanBodyBones.Head).Find(ChibiHeadSpots.HatAnchorName);
+            var lift = new Vector3(0f, 0.11f, 0f);
+            float expected = hat.TransformVector(lift).y;   // 정수리를 자기 위쪽으로 0.11 m 올린 만큼의 월드 높이
+            hat.localPosition += hat.localRotation * lift;   // 정수리 자리의 위(+Y)로 — 머리 뼈 축(위 = −X)과 다르다
+            view.LateTick(1f / 30f);
+
+            Assert.Greater(expected, 0.05f, "정수리가 위로 올라가는 경우여야 비교가 된다");
+            Assert.AreEqual(before + expected, FlappyMountHead.TopAboveBallOf(visual.transform), 0.005f);
+        }
+
+        //  정수리 자리가 없는 몸(사람형이어도)은 머리 뼈 모양을 모른다 — 자세별 고정값을 쓴다(치비에서 잰 점을 다른 뼈에 대지 않는다).
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 정수리_자리가_없는_몸은_자세별_고정값(bool round)
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            world.GameplayStartTick = 0;
+            Object.DestroyImmediate(ChibiRig.AnimatorOf(visual).GetBoneTransform(HumanBodyBones.Head).Find(ChibiHeadSpots.HatAnchorName).gameObject);
+            if (round) assets.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Blue);
+            assets.State[Blue] = MountLoad.Ready;
+            for (int i = 0; i < 30; i++)
+            {
+                visual.transform.position = new Vector3(0f, i * 0.3f, 0f);   // 기울어 있어도
+                view.LateTick(1f / 30f);
+            }
+            float expected = round ? FlappyWingMountView.HeadTopAboveBall : FlappyWingMountView.SeatedHeadTopAboveBall;
+            Assert.AreEqual(expected, FlappyMountHead.TopAboveBallOf(visual.transform), 1e-4f);
+        }
+
         //  날개 박자도 그리는 시각(한 틱 뒤)의 시뮬 속도로 — 최신 틱은 막 날갯짓했어도 그리는 시각엔 아직 떨어지는 중.
         [Test]
         public void 내_새_날갯짓_빠르기는_그리는_시각의_시뮬_속도를_따른다()
@@ -534,6 +615,10 @@ namespace LOP.Tests
         [TestCase(true, -0.3f)]
         [TestCase(false, 0.3f)]
         [TestCase(false, -0.3f)]
+        [TestCase(true, 0.6f)]    // 기울기 한도(±25°)까지
+        [TestCase(true, -0.6f)]
+        [TestCase(false, 0.6f)]
+        [TestCase(false, -0.6f)]
         public void 기울어도_머리_꼭대기_높이는_실제_기수_머리와_맞는다(bool round, float step)
         {
             Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
@@ -594,7 +679,9 @@ namespace LOP.Tests
             assets.State[FlappyWingMountView.FallbackAddress] = MountLoad.Failed;
             for (int i = 0; i < 3; i++) view.LateTick(1f / 30f);
             Assert.IsNull(Mount);
-            Assert.AreEqual(FlappyWingMountView.SeatedHeadTopAboveBall, FlappyMountHead.TopAboveBallOf(visual.transform), 1e-4f);
+            float measured = MountSilhouette.HighestY(new[] { Model.gameObject }) - (visual.transform.position.y + 0.9f);
+            Assert.AreEqual(FlappyWingMountView.SeatedHeadTopAboveBall, measured, 0.05f, "걸터앉은 높이인지(엎드림 0.11과 구별)");
+            Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.015f);
         }
     }
 }

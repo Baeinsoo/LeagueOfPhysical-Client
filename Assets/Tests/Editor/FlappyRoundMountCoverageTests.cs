@@ -100,6 +100,28 @@ namespace LOP.Tests
             Assert.LessOrEqual(maxR, Radius * 1.25f);
         }
 
+        //  표정마다 아래 부리를 최대로 벌리고 그 표정 부품만 켜도 원을 덮고 25% 안이어야 한다(spec 2026-12-18 §4.4).
+        [TestCase("Boost", FlappyMountFaceRules.BoostJaw, 0f)]
+        [TestCase("Shock", FlappyMountFaceRules.ShockJaw, 0f)]
+        [TestCase("Dizzy", FlappyMountFaceRules.DizzyJaw, FlappyMountFaceRules.DizzyTwist)]
+        [TestCase("Panic", FlappyMountFaceRules.PanicJaw, 0f)]
+        public void 표정마다_부리를_벌려도_덮음이_같다(string face, float jaw, float twist)
+        {
+            Pose(0f);
+            foreach (var r in bird.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name.StartsWith("Face")) r.gameObject.SetActive(r.name.StartsWith("Face" + face + "_"));
+            }
+            Transform beak = null;
+            foreach (var t in bird.GetComponentsInChildren<Transform>(true)) if (t.name == "BeakLower" && t.GetComponent<Renderer>() == null) beak = t;
+            Assert.IsNotNull(beak);
+            beak.localRotation = FlappyMountFaceView.JawRotation(beak.localRotation, jaw, twist);
+            MountSilhouette.Measure(new[] { rider }, Center, Radius, out var holes, out var maxR);
+            Debug.Log($"[RoundMount] face {face}: holes {holes:P3}, maxR {maxR:F3}");
+            Assert.LessOrEqual(holes, 0.001f);
+            Assert.LessOrEqual(maxR, Radius * 1.25f);
+        }
+
         //  기절 별은 새와 엎드린 기수보다 카메라 쪽(−z)을 돌아야 몸에 묻히거나 기수 뒤로 숨지 않는다.
         [Test]
         public void 기절_별은_새와_기수보다_카메라_쪽에_있다()

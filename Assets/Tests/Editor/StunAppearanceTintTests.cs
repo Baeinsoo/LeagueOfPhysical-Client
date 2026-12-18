@@ -75,6 +75,26 @@ namespace LOP.Tests
             Assert.AreEqual(expected.b, actual.b, 1e-3f, message);
         }
 
+        //  같은 재질을 쓰는 부품이 많다(탈것 새의 표정 8벌 — 눈·동공·볼). 기절색 복제는 원본 재질마다 하나만 만든다.
+        [Test]
+        public void 같은_재질을_쓰는_부품은_기절색_복제를_나눠_쓴다()
+        {
+            extraVisual = new GameObject("Visual2");
+            var a = new GameObject("A"); a.transform.SetParent(extraVisual.transform, false);
+            var ra = a.AddComponent<MeshRenderer>(); ra.sharedMaterial = body;
+            var b = new GameObject("B"); b.transform.SetParent(extraVisual.transform, false);
+            var rb = b.AddComponent<MeshRenderer>(); rb.sharedMaterial = body;
+            SetVisual(extraVisual);
+
+            appearance.SetState(StunVisual.Stunned);
+            AreClose(StunColor, ra.sharedMaterial.color);
+            Assert.AreSame(ra.sharedMaterial, rb.sharedMaterial);
+
+            appearance.SetState(StunVisual.None);
+            Assert.AreSame(body, ra.sharedMaterial);
+            Assert.AreSame(body, rb.sharedMaterial);
+        }
+
         [Test]
         public void 칠하면_몸만_바뀌고_부리는_그대로()
         {

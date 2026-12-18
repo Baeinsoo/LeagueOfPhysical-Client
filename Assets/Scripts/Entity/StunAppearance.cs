@@ -277,12 +277,24 @@ namespace LOP
             return tintedMaterials;
         }
 
+        //  같은 원본을 쓰는 칸은 복제 하나를 나눠 쓴다 — 탈것 새의 표정 묶음처럼 같은 재질 부품이 수십 개라도 복제는 원본 수만큼.
+        //  나눠 쓴 복제는 Release가 여러 번 지우려 하지만 DestroyMaterial이 이미 지운 것(null)은 건너뛴다.
         private Material[] Tinted(Color color)
         {
             var tinted = new Material[originalMaterials.Length];
+            var clones = new Dictionary<Material, Material>();
             for (int i = 0; i < originalMaterials.Length; i++)
             {
-                tinted[i] = originalMaterials[i] != null ? new Material(originalMaterials[i]) { color = color } : null;
+                var source = originalMaterials[i];
+                if (source == null)
+                {
+                    continue;
+                }
+                if (clones.TryGetValue(source, out var clone) == false)
+                {
+                    clones[source] = clone = new Material(source) { color = color };
+                }
+                tinted[i] = clone;
             }
             return tinted;
         }

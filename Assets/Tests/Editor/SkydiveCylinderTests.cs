@@ -1,6 +1,7 @@
 using System.Linq;
 using LOP.EditorTools;
 using NUnit.Framework;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using Y = LOP.EditorTools.SkydiveCylinderLayout;
 
@@ -9,6 +10,25 @@ namespace LOP.Tests
     /// <summary>원통 시제품 — 큰 원통을 쭉 내려가며 움직이는 대형 장애물을 돌파하거나 기다린다(사용자 10-07).</summary>
     public class SkydiveCylinderTests
     {
+        [Test]
+        public void 구운_씬에는_휩쓸린_물체_표시가_하나뿐이고_옛_장애물_레이저는_없다()
+        {
+            //  표시가 빠지면 시험은 다 초록인데 맵 12에서 섬이 하나도 안 선다(StormBodyRebuilder는 표시만 본다).
+            var scene = EditorSceneManager.OpenScene(SkydiveCylinderBuilder.ScenePath, OpenSceneMode.Additive);
+            try
+            {
+                var roots = scene.GetRootGameObjects();
+                Assert.AreEqual(1, roots.Sum(r => r.GetComponentsInChildren<LOP.StormBodyAnchor>(true).Length), "표시");
+                Assert.AreEqual(0, roots.Sum(r => r.GetComponentsInChildren<LOP.LaserVolume>(true).Length), "레이저");
+                var names = roots.SelectMany(r => r.GetComponentsInChildren<Transform>(true)).Select(t => t.name);
+                Assert.IsFalse(names.Any(n => n.StartsWith("Disc_") || n.StartsWith("Mill_") || n.StartsWith("Iris_")), "옛 장애물");
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
         [Test]
         public void 굽기_검사를_통과한다()
         {

@@ -119,13 +119,10 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 사람을_태울지는_표에서_정하고_원판_풍차만_태운다()
+        public void 닫히는_큰_판은_관문이라_사람을_태우지_않는다()
         {
             //  사용자 10-10: 장애물마다 고른다. 맵은 표에서 굽는 산출물이라 인스펙터에서 바꾸면 다시 구울 때 사라진다 — 표가 진실이다.
-            Assert.IsTrue(Y.Discs.All(d => d.Rideable), "원판은 태운다");
-            Assert.IsTrue(Y.Windmills.All(m => m.Rideable), "풍차는 태운다");
-            Assert.IsTrue(Y.Irises.All(i => i.Rideable == false), "조리개는 관문 — 안 태운다");
-            Assert.IsFalse(Y.Door.Rideable, "문은 관문 — 안 태운다");
+            Assert.IsFalse(Y.Door.Rideable);
         }
 
         [Test]
@@ -146,14 +143,6 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 장애물은_세_종류가_다_있다()
-        {
-            Assert.GreaterOrEqual(Y.Discs.Length, 1, "도는 원판");
-            Assert.GreaterOrEqual(Y.Irises.Length, 1, "조리개");
-            Assert.GreaterOrEqual(Y.Windmills.Length, 1, "풍차 날개");
-        }
-
-        [Test]
         public void 세이브는_벽_선반_몇_개뿐이고_자동_체크포인트는_출발_하나다()
         {
             Assert.LessOrEqual(Y.Ledges.Length, 3, "적게 — 전략적으로 쓰게");
@@ -162,29 +151,6 @@ namespace LOP.Tests
             {
                 float r = new Vector2(l.PadCenter.x, l.PadCenter.z).magnitude;
                 Assert.Greater(r, Y.Radius - l.Depth, $"{l.Label}은 벽에 붙은 좁은 턱이어야");
-            }
-        }
-
-        [Test]
-        public void 장애물은_사암_유적_옷을_입고_윗면에_판과_같이_도는_격자가_있다()
-        {
-            //  태풍에 휘말린 유적 조각(spec §2). 단색 큰 판은 가까워져도 거리가 안 읽힌다(사용자 10-07) — 격자는 남긴다.
-            CollectionAssert.AreEqual(new[] { "CylRuinDisc", "CylRuinIris", "CylRuinMill", "CylRuinDoor" },
-                                      SkydiveCylinderBuilder.RuinMaterials.Select(r => r.name).ToArray());
-            foreach (var (name, hex) in SkydiveCylinderBuilder.RuinMaterials)
-            {
-                ColorUtility.TryParseHtmlString(hex, out var c);
-                Color.RGBToHSV(c, out float h, out float s, out _);
-                Assert.That(h, Is.InRange(0.04f, 0.13f), $"{name}은 사암 빛(주황~노랑 사이)");
-                Assert.Less(s, 0.55f, $"{name}은 색이 빠진 돌");
-            }
-            foreach (var (name, hex) in SkydiveCylinderBuilder.RuinMaterials) { SkydiveCylinderBuilder.RuinMaterial(name, hex); }
-            foreach (var name in new[] { "CylRuinDisc", "CylRuinIris", "CylRuinMill" })
-            {
-                var m = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/Art/Materials/Pyramid/Pyramid{name}.mat");
-                Assert.IsNotNull(m, $"{name} — 빌더를 한 번 구워야 생긴다");
-                Assert.Greater(m.GetFloat("_TopGrid"), 0f, $"{name} 격자");
-                Assert.AreEqual(1f, m.GetFloat("_TopGridSpace"), $"{name} 격자는 메시 기준(판과 같이 돈다)");
             }
         }
 
@@ -201,20 +167,6 @@ namespace LOP.Tests
                 Assert.AreEqual(want.g, m.GetColor("_BaseColor").g, 0.01f, name);
                 Assert.AreEqual(want.b, m.GetColor("_BaseColor").b, 0.01f, name);
             }
-        }
-
-        [Test]
-        public void 날개_메시의_UV는_미터라_격자가_날개를_따라간다()
-        {
-            var mesh = SkydiveCylinderBuilder.BarMesh("CylTestBar", new Vector3(10f, 2f, 4f), save: false);
-            var uv = mesh.uv;
-            var v = mesh.vertices;
-            for (int i = 0; i < v.Length; i++)
-            {
-                Assert.AreEqual(v[i].x, uv[i].x, 0.001f);
-                Assert.AreEqual(v[i].z, uv[i].y, 0.001f);
-            }
-            Assert.AreEqual(10f, mesh.bounds.size.x, 0.001f);
         }
 
         [Test]

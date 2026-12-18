@@ -132,21 +132,15 @@ namespace LOP.Tests
             }
         }
 
-        private sealed class FakeOldObstacle : MonoBehaviour, IPosedObstacle
-        {
-            public void Pose(double tick) { }
-        }
-
         // 공용 짓기(StormBodyRebuilder)로 진짜 물체를 세우고, 물체마다 콜라이더가 붙은 노드를 돌려준다.
         private List<Transform> BuildRealBodies(IReadOnlyList<StormBodySpec> specs)
         {
             var holder = Make("RealBodies");
             var field = new ObstacleField();
-            var old = new GameObject("Disc_old");
-            old.transform.SetParent(holder.transform, false);
-            old.AddComponent<FakeOldObstacle>();
-            field.Add(old.GetComponent<FakeOldObstacle>());
-            Assert.IsTrue(StormBodyRebuilder.EnsureBuilt(field, null, StormHazardLayout.TyphoonEyeMapId, holder.transform));
+            var anchor = new GameObject("StormBodyAnchor");
+            anchor.transform.SetParent(holder.transform, false);
+            field.Add(anchor.AddComponent<StormBodyAnchor>());
+            Assert.IsTrue(StormBodyRebuilder.EnsureBuilt(field, StormHazardLayout.TyphoonEyeMapId, holder.transform));
             Physics.SyncTransforms();
             Transform root = holder.transform.Find("StormBodies");
             Assert.IsNotNull(root);

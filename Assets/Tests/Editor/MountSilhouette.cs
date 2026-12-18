@@ -96,12 +96,9 @@ namespace LOP.Tests
         }
 
         /// <summary>렌더러 꼭짓점 중 가장 높은 y.</summary>
-        public static float HighestY(IEnumerable<GameObject> roots) => HighestPoint(roots).y;
-
-        /// <summary>렌더러 꼭짓점 중 가장 높은 점.</summary>
-        public static Vector3 HighestPoint(IEnumerable<GameObject> roots)
+        public static float HighestY(IEnumerable<GameObject> roots)
         {
-            var top = new Vector3(0f, float.MinValue, 0f);
+            float y = float.MinValue;
             foreach (var root in roots)
             {
                 foreach (var r in root.GetComponentsInChildren<Renderer>())
@@ -116,10 +113,10 @@ namespace LOP.Tests
                         for (int i = 0; i < verts.Length; i++) world[i] = r.transform.localToWorldMatrix.MultiplyPoint3x4(verts[i]);
                     }
                     else continue;
-                    foreach (var w in world) if (w.y > top.y) top = w;
+                    foreach (var w in world) y = Mathf.Max(y, w.y);
                 }
             }
-            return top;
+            return y;
         }
 
         // 뼈 행렬로 꼭짓점의 월드 자리를 직접 구한다. BakeMesh의 배율 처리는 렌더러 배율이 어디서 오느냐에 따라 달라 믿기 어렵다.

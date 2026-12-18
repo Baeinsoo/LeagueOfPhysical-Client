@@ -479,6 +479,32 @@ namespace LOP.Tests
             else Assert.Less(flips, 9, "느리게 퍼덕여야 — 바뀐 횟수 " + flips);
         }
 
+        //  날개 박자도 그리는 시각(한 틱 뒤)의 시뮬 속도로 — 최신 틱은 막 날갯짓했어도 그리는 시각엔 아직 떨어지는 중.
+        [Test]
+        public void 내_새_날갯짓_빠르기는_그리는_시각의_시뮬_속도를_따른다()
+        {
+            RideRound(started: true);
+            entity.Add(new GameFramework.World.Simulated());
+            entity.Add(new GameFramework.World.Velocity { Linear = new System.Numerics.Vector3(4.5f, 10f, 0f) });
+            clock.secondsPerTick = 0.1;
+            clock.time = 1.05;
+            var falling = new System.Numerics.Vector3(4.5f, -8f, 0f);
+            world.Motion[9] = new GameFramework.Netcode.EntitySnapshot(9, default, System.Numerics.Quaternion.Identity, falling);
+            world.Motion[10] = new GameFramework.Netcode.EntitySnapshot(10, default, System.Numerics.Quaternion.Identity, falling);
+            var wing = BoneOf(Mount, "WingL");
+            var rest = BoneOf(AssetDatabase.LoadAssetAtPath<GameObject>(Blue).transform, "WingL").localRotation;
+            int flips = 0;
+            float prev = 0f;
+            for (int i = 0; i < 60; i++)
+            {
+                view.LateTick(1f / 30f);
+                float a = Mathf.DeltaAngle(0f, (Quaternion.Inverse(rest) * wing.localRotation).eulerAngles.z);
+                if (i > 0 && Mathf.Sign(a) != Mathf.Sign(prev)) flips++;
+                prev = a;
+            }
+            Assert.Less(flips, 9, "느리게 퍼덕여야 — 바뀐 횟수 " + flips);
+        }
+
         //  기절 별·내 새 화살표가 기수 머리 꼭대기에 맞춰 돈다 — 둥근 새(엎드림)와 대체 새(걸터앉음)는 머리 높이가 다르다.
         [TestCase(true)]
         [TestCase(false)]
@@ -524,7 +550,8 @@ namespace LOP.Tests
 
             float ballTop = visual.transform.position.y + 0.9f;
             float measured = MountSilhouette.HighestY(new[] { Model.gameObject }) - ballTop;
-            Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.04f,
+            // 기울기 0 값(0.11·0.73)과 3~12 cm 차이 — 허용치가 그보다 작아야 "안 돈다"를 잡는다. 실측과 공식은 1 cm 안.
+            Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.015f,
                             "기울기 " + tilt.ToString("F1") + "° 잰 머리 꼭대기 " + measured.ToString("F3"));
         }
 

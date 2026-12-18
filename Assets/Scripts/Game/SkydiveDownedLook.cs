@@ -36,6 +36,9 @@ namespace LOP
             return Mathf.Clamp(2f * (t - from), 0f, t);
         }
 
+        /// <summary>쓰러지기 전 그대로인 자세(덧셈·회전·배율 없음).</summary>
+        public static Pose RestPose => new Pose { Offset = Vector3.zero, Rotation = Quaternion.identity, Scale = Vector3.one };
+
         /// <summary>취소된 장면의 자세를 원래 몸 쪽으로 k(0~1)만큼 되돌린다.</summary>
         public static Pose FadePose(Pose pose, float k) => new Pose
         {

@@ -16,6 +16,8 @@ namespace LOP
         private const float HearingRange = 14f;
         /// <summary>처음 본 몸이 이만큼 지난 소리는 건너뛴다 — 늦게 합류하면 이미 지난 쾅을 다시 듣지 않게.</summary>
         private const float LateCueSlack = 0.1f;
+        /// <summary>확정 시작 틱이 이만큼(틱) 안에서 옮겨지면 같은 장면으로 본다 — 내 예측과 서버의 착지 틱 차이.</summary>
+        private const long ResyncTicks = 10;
         /// <summary>기준 몸(키 1.8 m)의 머리 지름(m) — 효과 크기의 기준. 몸마다 잰 크기를 곱해 쓴다.</summary>
         private const float Head = 0.9f;
         private const float BodyHeight = SkydiveDownedBody.ReferenceHeight;
@@ -35,7 +37,7 @@ namespace LOP
             public float CatchFrom;
             /// <summary>마지막으로 그린 장면 시간·자세·팔다리 — 예측이 취소되면 여기서부터 녹여 되돌린다.</summary>
             public float LastScene;
-            public SkydiveDownedLook.Pose LastPose;
+            public SkydiveDownedLook.Pose LastPose = SkydiveDownedLook.RestPose;
             public SkydiveDownedLook.Limbs LastLimbs;
             /// <summary>녹여 되돌리기를 시작한 시각(초). 음수면 녹이는 중이 아니다.</summary>
             public float CancelStart = -1f;
@@ -157,7 +159,7 @@ namespace LOP
                 {
                     //  장면 도중에 풀렸으면 예측이 취소된 것이다(되감기) — 한 번에 튀지 않고 녹여 돌아온다.
                     //  펑 뒤(몸이 이미 연기에 가려진 부활)는 바로 원래대로.
-                    if (body.CancelStart < 0f && SkydiveDownedLook.Hidden(body.LastScene) == false)
+                    if (body.Applied && body.CancelStart < 0f && SkydiveDownedLook.Hidden(body.LastScene) == false)
                     {
                         BeginCancel(body, now);
                     }
@@ -186,6 +188,15 @@ namespace LOP
             {
                 b.Parts.Restore();
                 DestroyFx(b);
+                b.StartTick = -1;   //  원인이 바뀌면 새 장면 — 소리 목록·문 방향을 처음부터
+            }
+            //  같은 장면인데 확정 시작 틱만 조금 옮겨졌다(내 예측 착지 틱 vs 서버 착지 틱). 처음부터 다시 틀면
+            //  쾅이 두 번 난다 — 시간 기준만 옮기고 이미 낸 소리는 그대로 둔다.
+            if (b.StartTick >= 0 && b.StartTick != downed.StartTick && b.Cause == downed.Cause
+                && System.Math.Abs(downed.StartTick - b.StartTick) <= ResyncTicks)
+            {
+                b.StartTick = downed.StartTick;
+                b.CatchFrom = 0f;
             }
             if (b.StartTick != downed.StartTick)
             {
@@ -346,6 +357,7 @@ namespace LOP
             b.NextCue = 0;
             b.CancelStart = -1f;
             b.LastScene = 0f;
+            b.LastPose = SkydiveDownedLook.RestPose;
             b.Parts.Restore();
             DestroyFx(b);
             StopShake(b);

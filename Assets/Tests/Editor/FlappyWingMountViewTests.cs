@@ -434,19 +434,49 @@ namespace LOP.Tests
             Assert.Less(RoundTilt(), -5f, "떨어지는 새는 부리가 아래로");
         }
 
-        [Test]
-        public void 결승한_내_새는_기울지_않는다()
+        //  시뮬 속도(떨어짐)와 그린 움직임(오름)을 엇갈려 둔다 — 결승 분기가 빠지면 어느 속도를 쓰든 0°가 아니다.
+        //  결승 전(대조)은 같은 입력에서 시뮬 속도 쪽(부리 아래)으로 기운다.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 결승한_내_새는_기울지_않는다(bool finished)
         {
             RideRound(started: true);
             entity.Add(new GameFramework.World.Simulated());
             entity.Add(new GameFramework.World.Velocity { Linear = new System.Numerics.Vector3(4.5f, -8f, 0f) });
-            entity.Add(new FinishState { FinishedTick = 10 });
+            if (finished) entity.Add(new FinishState { FinishedTick = 10 });
             for (int i = 0; i < 30; i++)
             {
-                visual.transform.position = new Vector3(0f, -i * 0.3f, 0f);
+                visual.transform.position = new Vector3(0f, i * 0.3f, 0f);
                 view.LateTick(1f / 30f);
             }
-            Assert.AreEqual(0f, RoundTilt(), 0.5f);
+            if (finished) Assert.AreEqual(0f, RoundTilt(), 0.5f);
+            else Assert.Less(RoundTilt(), -5f, "결승 전엔 그림이 올라도 시뮬 속도대로 부리가 아래");
+        }
+
+        //  날개 박자도 기울기와 같은 속도로 — 내 새는 시뮬 속도(보정으로 그림이 튀어도 박자가 안 바뀐다), 남의 새는 그린 움직임.
+        [TestCase(true, 10f, -0.3f, true)]
+        [TestCase(true, -8f, 0.3f, false)]
+        [TestCase(false, -8f, 0.3f, true)]
+        public void 날갯짓_빠르기는_기울기와_같은_속도를_따른다(bool simulated, float simVy, float drawnStep, bool fast)
+        {
+            RideRound(started: true);
+            if (simulated) entity.Add(new GameFramework.World.Simulated());
+            entity.Add(new GameFramework.World.Velocity { Linear = new System.Numerics.Vector3(4.5f, simVy, 0f) });
+            var wing = BoneOf(Mount, "WingL");
+            var rest = BoneOf(AssetDatabase.LoadAssetAtPath<GameObject>(Blue).transform, "WingL").localRotation;
+            int flips = 0;
+            float prev = 0f;
+            for (int i = 0; i < 60; i++)
+            {
+                visual.transform.position = new Vector3(0f, i * drawnStep, 0f);
+                view.LateTick(1f / 30f);
+                float a = Mathf.DeltaAngle(0f, (Quaternion.Inverse(rest) * wing.localRotation).eulerAngles.z);
+                if (i > 0 && Mathf.Sign(a) != Mathf.Sign(prev)) flips++;
+                prev = a;
+            }
+            // 2초 동안 빠르면(24/초) 15번쯤, 느리면(9/초) 6번쯤 위아래가 바뀐다.
+            if (fast) Assert.Greater(flips, 10, "빠르게 퍼덕여야 — 바뀐 횟수 " + flips);
+            else Assert.Less(flips, 9, "느리게 퍼덕여야 — 바뀐 횟수 " + flips);
         }
 
         //  기절 별·내 새 화살표가 기수 머리 꼭대기에 맞춰 돈다 — 둥근 새(엎드림)와 대체 새(걸터앉음)는 머리 높이가 다르다.
@@ -471,6 +501,31 @@ namespace LOP.Tests
             float ballTop = visual.transform.position.y + 0.9f;
             float measured = MountSilhouette.HighestY(new[] { Model.gameObject }) - ballTop;
             Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.05f, "잰 머리 꼭대기 " + measured.ToString("F3"));
+        }
+
+        //  새가 기울면 기수 머리도 공 중심을 축으로 같이 돈다 — 별·화살표도 그 높이를 따라야 머리에 묻히거나 뜨지 않는다.
+        [TestCase(true, 0.3f)]
+        [TestCase(true, -0.3f)]
+        [TestCase(false, 0.3f)]
+        [TestCase(false, -0.3f)]
+        public void 기울어도_머리_꼭대기_높이는_실제_기수_머리와_맞는다(bool round, float step)
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            world.GameplayStartTick = 0;
+            if (round) assets.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Blue);
+            assets.State[Blue] = MountLoad.Ready;   // 가짜 자산(공 모양) = 걸터앉기
+            for (int i = 0; i < 30; i++)
+            {
+                visual.transform.position = new Vector3(0f, i * step, 0f);
+                view.LateTick(1f / 30f);
+            }
+            float tilt = round ? RoundTilt() : DrawnTilt();
+            Assert.Greater(Mathf.Abs(tilt), 10f, "기울지 않아 이 시험이 지키는 상황이 안 생겼다: " + tilt);
+
+            float ballTop = visual.transform.position.y + 0.9f;
+            float measured = MountSilhouette.HighestY(new[] { Model.gameObject }) - ballTop;
+            Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.04f,
+                            "기울기 " + tilt.ToString("F1") + "° 잰 머리 꼭대기 " + measured.ToString("F3"));
         }
 
         //  내 새의 그림은 한 틱 뒤 시각에 그려진다 — 기울기도 그 시각의 시뮬 속도로. 최신 틱 속도를 쓰면 날갯짓에 부리가 먼저 든다.

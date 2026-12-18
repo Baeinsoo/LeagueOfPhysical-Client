@@ -25,6 +25,9 @@ namespace LOP
         public const float HeadTopAboveBall = 0.11f;
         /// <summary>대체 새에 걸터앉은 기수의 머리카락 꼭대기 — 엎드린 것보다 훨씬 높다(시험에서 잰 값).</summary>
         public const float SeatedHeadTopAboveBall = 0.73f;
+        //  기울기 0에서 머리카락 꼭대기가 공 중심보다 앞(+)·뒤(−)에 있는 만큼(시험에서 잰 값). 새가 기울면 이 점이 공 중심을 축으로 돈다.
+        private const float HeadTopForward = -0.01f;
+        private const float SeatedHeadTopForward = -0.10f;
         public const string MountName = "WingMount";
         //  날개가 쉼 자세에서 벌어지는 최대 각. 위로는 조금만 — 더 올리면 날개 끝이 판정 원 밖으로 25% 넘게 나간다(10°에서 25%).
         internal const float WingUp = 8f;
@@ -59,6 +62,7 @@ namespace LOP
             public HumanPose PoseBuffer;
             public Animator Animator;
             public Transform Hips;
+            public FlappyMountHead Head;
         }
 
         private readonly ActorRegistry actorRegistry;
@@ -224,6 +228,7 @@ namespace LOP
                 head = seat.Visual.AddComponent<FlappyMountHead>();
             }
             head.TopAboveBall = seat.Round ? HeadTopAboveBall : SeatedHeadTopAboveBall;
+            seat.Head = head;
             seat.Model.gameObject.SetActive(true);
             // 새·코스튬 렌더러가 늘었다 — 기절색·깜빡임이 전부에 걸리게 다시 모은다.
             actor.GetComponent<StunAppearance>()?.InvalidateRenderers();
@@ -261,6 +266,8 @@ namespace LOP
 
             // 기울기 — 머리 판정 원이 이 각도로 돈다(spec 2026-12-10 §1.1). 내 새는 시뮬 값을 그대로 그려 그림 = 판정이다.
             // 남의 새는 클라가 시뮬하지 않으므로 보이는 속도로 같은 식(목표·따라가기)을 돌린다 — 판정은 서버 것이라 그림만이다.
+            // 내 새는 시뮬 속도로 — 그린 높이는 보정 때 몇 cm씩 튀어 부리·날개 박자가 따라 튄다. 남의 새는 시뮬 속도가 없어 그린 높이로.
+            float vy = entity.Has<GameFramework.World.Simulated>() ? SimVyAtRender(entity, seat.SmoothVy) : seat.SmoothVy;
             var headShape = entity.Get<FlappyHeadShape>();
             if (headShape != null && entity.Has<GameFramework.World.Simulated>())
             {
@@ -272,10 +279,13 @@ namespace LOP
                 bool finished = entity.Get<FinishState>()?.Finished ?? false;
                 // 출발 전·결승 뒤엔 새를 기울이지 않는다(시뮬도 같다).
                 bool still = FlappyRiderPose.Upright(beforeStart, finished);
-                // 내 새는 시뮬 속도로 — 그린 높이는 보정 때 몇 cm씩 튀어 부리가 따라 튄다. 남의 새는 시뮬 속도가 없어 그린 높이로.
-                float vy = entity.Has<GameFramework.World.Simulated>() ? SimVyAtRender(entity, seat.SmoothVy) : seat.SmoothVy;
                 float targetTilt = still ? 0f : FlappyRiderPose.TiltDegrees(vy, config.FlapImpulse, config.MaxFallSpeed);
                 seat.Tilt = FlappyTilt.Step(seat.Tilt, targetTilt, dt);
+            }
+
+            if (seat.Head != null)
+            {
+                seat.Head.TopAboveBall = HeadTopAboveBallAt(seat.Round, seat.Tilt, config.BodyRadius);
             }
 
             // 아래 계산은 "치비가 보는 쪽(+z)이 앞"인 틀에서 한다. 그 틀을 월드에서 진행 방향(+x)으로 돌리고, 뿌리의 회전을
@@ -291,7 +301,7 @@ namespace LOP
                 }
                 FlappyRoundMountPose.PoseRider(seat.Model, seat.RestRotation, seat.RestScale, seat.PoseHandler, ref seat.PoseBuffer,
                                                seat.Animator, center, seat.Tilt);
-                Flap(seat, dt);
+                Flap(seat, vy, dt);
                 return;
             }
 
@@ -323,13 +333,22 @@ namespace LOP
             }
             seat.Model.localRotation = body * seat.RestRotation;
             seat.Model.localPosition = hip - seat.Model.localRotation * Vector3.Scale(seat.Model.localScale, hipsLocal);
-            Flap(seat, dt);
+            Flap(seat, vy, dt);
+        }
+
+        /// <summary>기수 머리카락 꼭대기가 공 꼭대기보다 높은 만큼 — 기울기(도, 부리가 위로 +)만큼 공 중심을 축으로 돈 자리.</summary>
+        public static float HeadTopAboveBallAt(bool round, float tilt, float radius)
+        {
+            float forward = round ? HeadTopForward : SeatedHeadTopForward;
+            float up = radius + (round ? HeadTopAboveBall : SeatedHeadTopAboveBall);
+            float rad = tilt * Mathf.Deg2Rad;
+            return forward * Mathf.Sin(rad) + up * Mathf.Cos(rad) - radius;
         }
 
         // 날개 — 오를 때 빠르게, 평소 느리게 퍼덕인다.
-        private static void Flap(Seat seat, float dt)
+        private static void Flap(Seat seat, float vy, float dt)
         {
-            seat.WingPhase += dt * (seat.SmoothVy > 1f ? 24f : 9f);
+            seat.WingPhase += dt * (vy > 1f ? 24f : 9f);
             float s = Mathf.Sin(seat.WingPhase);
             float wing = s > 0f ? s * WingUp : s * WingDown;
             if (seat.WingL != null) seat.WingL.localRotation = seat.WingLRest * Quaternion.Euler(0f, 0f, wing);

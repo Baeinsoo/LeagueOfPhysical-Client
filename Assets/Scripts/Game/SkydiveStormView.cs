@@ -511,6 +511,10 @@ namespace LOP
                     if (showStars)
                     {
                         body.Stars.transform.SetPositionAndRotation(head + Vector3.up * 1.1f, Quaternion.Euler(0f, now * 300f, 0f));   //  이름표 위 — 낙하 카메라 거리에서도 보이게
+                        if (Camera.main != null)
+                        {
+                            SkydiveStarsDraw.Face(body.Stars, Camera.main.transform.forward);
+                        }
                     }
                 }
 

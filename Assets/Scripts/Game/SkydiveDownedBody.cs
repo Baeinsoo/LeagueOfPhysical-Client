@@ -305,17 +305,7 @@ namespace LOP
         /// <summary>칠·부착물·팔다리·애니메이터를 쓰러지기 전으로.</summary>
         public void Restore()
         {
-            SetTint(null);
-            foreach (var r in hidden)
-            {
-                if (r != null) r.enabled = true;
-            }
-            hidden.Clear();
-            foreach (var f in flying)
-            {
-                if (f.Copy != null) DestroyAny(f.Copy.gameObject);
-            }
-            flying.Clear();
+            RestoreLooks();
             if (posed)
             {
                 foreach (var (bone, rest, scale) in restPose)
@@ -328,6 +318,22 @@ namespace LOP
                 if (animator != null) animator.enabled = animatorWasEnabled;
                 posed = false;
             }
+        }
+
+        /// <summary>칠·부착물(모자 등)만 쓰러지기 전으로 — 팔다리는 그대로 둔다(예측 취소 때 팔다리는 녹여 되돌린다).</summary>
+        public void RestoreLooks()
+        {
+            SetTint(null);
+            foreach (var r in hidden)
+            {
+                if (r != null) r.enabled = true;
+            }
+            hidden.Clear();
+            foreach (var f in flying)
+            {
+                if (f.Copy != null) DestroyAny(f.Copy.gameObject);
+            }
+            flying.Clear();
         }
 
         private static void DestroyAny(Object o)

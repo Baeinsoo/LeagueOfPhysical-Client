@@ -10,6 +10,78 @@ namespace LOP.Tests
         private static SkydiveDownedLook.Pose Pose(SkydiveRespawnCause cause, float t) => SkydiveDownedLook.ModelPose(cause, t, 0f, 0f);
 
         [Test]
+        public void 머리_위_기절_별은_상자가_아니라_별_모양이고_카메라를_본다()
+        {
+            var parent = new GameObject("stars-test");
+            var mat = new Material(Shader.Find("Sprites/Default"));
+            try
+            {
+                var node = SkydiveStarsDraw.Make(parent.transform, mat);
+                Assert.AreEqual(3, node.transform.childCount);
+                var camForward = new Vector3(0.3f, -0.8f, 0.5f).normalized;
+                node.transform.rotation = Quaternion.Euler(0f, 77f, 0f);   //  별 무리는 머리 위에서 돈다
+                SkydiveStarsDraw.Face(node, camForward);
+                foreach (Transform star in node.transform)
+                {
+                    var mesh = star.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.AreEqual(11, mesh.vertexCount, "다섯 뿔 별(가운데 + 끝 10) — 상자(24)가 아니다");
+                    Assert.IsNull(star.GetComponent<Collider>(), "그림일 뿐 — 판정에 끼지 않는다");
+                    Assert.Greater(Vector3.Dot(star.forward, camForward), 0.999f, "평면 별이라 카메라를 봐야 보인다");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(parent);
+                Object.DestroyImmediate(mat);
+            }
+        }
+
+        [Test]
+        public void 제때_본_장면은_그대로_흐른다()
+        {
+            Assert.AreEqual(0f, SkydiveDownedLook.CatchUpFrom(0f));
+            Assert.AreEqual(0.4f, SkydiveDownedLook.CatchUp(0.4f, 0f), 1e-6f);
+        }
+
+        [Test]
+        public void 조금_늦게_본_장면은_처음부터_두_배로_감아_따라잡는다()
+        {
+            //  롤백 격투 게임의 애니메이션 보간 — 놓친 앞부분을 잘라 내지 않고 빨리 튼다(스펙 §8).
+            float from = SkydiveDownedLook.CatchUpFrom(0.1f);
+            Assert.AreEqual(0.1f, from, 1e-6f);
+            Assert.AreEqual(0f, SkydiveDownedLook.CatchUp(0.1f, from), 1e-6f, "처음 본 순간은 쾅부터");
+            Assert.AreEqual(0.1f, SkydiveDownedLook.CatchUp(0.15f, from), 1e-6f, "두 배로 감긴다");
+            Assert.AreEqual(0.2f, SkydiveDownedLook.CatchUp(0.2f, from), 1e-6f, "늦은 만큼 지나면 따라잡는다");
+            Assert.AreEqual(0.7f, SkydiveDownedLook.CatchUp(0.7f, from), 1e-6f, "따라잡은 뒤엔 그대로");
+        }
+
+        [Test]
+        public void 너무_늦게_본_장면은_감지_않고_그_자리부터()
+        {
+            Assert.AreEqual(0f, SkydiveDownedLook.CatchUpFrom(0.31f), "재접속처럼 한참 늦으면 따라잡지 않는다");
+            Assert.AreEqual(0.6f, SkydiveDownedLook.CatchUp(0.6f, SkydiveDownedLook.CatchUpFrom(0.6f)), 1e-6f);
+        }
+
+        [Test]
+        public void 취소되면_자세와_팔다리가_원래대로_녹아_돌아온다()
+        {
+            var hit = Pose(SkydiveRespawnCause.Landing, 0.1f);
+            var limbs = SkydiveDownedLook.LimbPose(SkydiveRespawnCause.Landing, 0.1f);
+            Assert.Greater(limbs.Weight, 0.5f, "대조: 쓰러진 팔다리는 실제로 꺾여 있다");
+
+            var half = SkydiveDownedLook.FadePose(hit, 0.5f);
+            Assert.AreEqual(Vector3.Lerp(hit.Scale, Vector3.one, 0.5f), half.Scale);
+            var done = SkydiveDownedLook.FadePose(hit, 1f);
+            Assert.AreEqual(Vector3.one, done.Scale);
+            Assert.AreEqual(Vector3.zero, done.Offset);
+            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, done.Rotation), 1e-3f);
+
+            Assert.AreEqual(limbs.Weight * 0.5f, SkydiveDownedLook.FadeLimbs(limbs, 0.5f).Weight, 1e-5f);
+            Assert.AreEqual(0f, SkydiveDownedLook.FadeLimbs(limbs, 1f).Weight, 1e-6f);
+            Assert.AreEqual(1f, SkydiveDownedLook.FadeLimbs(limbs, 1f).Stretch, 1e-6f);
+        }
+
+        [Test]
         public void 땅은_위에서_보이게_옆으로_두_배쯤_퍼진다()
         {
             var hit = Pose(SkydiveRespawnCause.Landing, 0.1f).Scale;

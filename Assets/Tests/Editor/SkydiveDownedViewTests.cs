@@ -157,6 +157,8 @@ namespace LOP.Tests
 
             me.Remove<SkydiveDowned>();
             Frame("me", 176f, 0.1f);
+            Assert.AreNotEqual(rest, ModelOf("me").localScale, "장면 도중에 풀리면(예측 취소) 한 번에 튀지 않고 녹아 돌아온다");
+            Frame("me", 186f, 0.1f + SkydiveDownedLook.CancelBlendSeconds);
 
             Assert.AreEqual(rest, ModelOf("me").localScale);
             Assert.AreEqual(restPos, ModelOf("me").localPosition);
@@ -176,6 +178,7 @@ namespace LOP.Tests
 
             me.Remove<SkydiveDowned>();
             Frame("me", 151f, 0.1f);
+            Frame("me", 161f, 0.1f + SkydiveDownedLook.CancelBlendSeconds);
 
             Assert.AreEqual(rest, ModelOf("me").localScale);
             Assert.AreEqual(restPos, ModelOf("me").localPosition);
@@ -311,6 +314,50 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 조금_늦게_알면_쾅_소리부터_난다()
+        {
+            //  서버 확정이 왕복 시간만큼 늦게 와도(남의 몸·예측 못 한 경우) 쾅을 놓치지 않는다.
+            var me = Diver("me");
+            Down(me, SkydiveRespawnCause.Landing);
+
+            view.Tick(120f, 0f);   //  0.2만큼 늦게 처음 본다 — 따라잡기 없이는 쾅(0)을 건너뛴다
+
+            Assert.AreEqual(new[] { FlappySfx.Splat }, audio.Played.ToArray());
+        }
+
+        [Test]
+        public void 끝까지_간_장면이_풀리면_바로_원래대로()
+        {
+            //  부활(펑 뒤)은 녹이지 않는다 — 몸은 이미 연기에 가려 있다.
+            var me = Diver("me");
+            var rest = ModelOf("me").localScale;
+            Down(me, SkydiveRespawnCause.Landing);
+            Frame("me", 195f, 0f);
+
+            me.Remove<SkydiveDowned>();
+            Frame("me", 201f, 0.02f);
+
+            Assert.AreEqual(rest, ModelOf("me").localScale);
+        }
+
+        [Test]
+        public void 녹아_돌아오는_중에_다시_쓰러지면_새_장면을_그린다()
+        {
+            var me = Diver("me");
+            var rest = ModelOf("me").localScale;
+            Down(me, SkydiveRespawnCause.Landing);
+            Frame("me", 110f, 0f);
+            me.Remove<SkydiveDowned>();
+            Frame("me", 111f, 0.02f);
+
+            Down(me, SkydiveRespawnCause.Landing, start: 112, end: 212);
+            Frame("me", 122f, 0.04f);
+            Frame("me", 140f, 0.5f);
+
+            Assert.Greater(ModelOf("me").localScale.x, rest.x * 1.5f, "새 장면의 납작한 몸");
+        }
+
+        [Test]
         public void 머리_위_별은_없다()
         {
             var me = Diver("me");
@@ -356,7 +403,8 @@ namespace LOP.Tests
         {
             var me = Diver("me");
             Down(me, SkydiveRespawnCause.Landing);
-            view.Tick(102f, 0f);
+            view.Tick(100f, 0f);   //  쓰러진 틱부터 본다 — 늦게 처음 보면 장면이 쾅(0)부터 감겨 첫 프레임은 아직 흔들림 전이다
+            view.Tick(102f, 0.04f);
             Assert.Greater(shakes.Last().magnitude, 0.01f);
             Assert.AreEqual(0f, shakes.Last().z, 1e-5f, "다가가지 않는다");
 

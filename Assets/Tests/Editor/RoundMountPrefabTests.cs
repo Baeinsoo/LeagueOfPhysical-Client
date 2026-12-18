@@ -55,13 +55,50 @@ namespace LOP.Tests
             Assert.AreEqual("WingBird" + color + "_Wing", MatName(Find(root, "Plume", bone: false).GetComponent<Renderer>()));
             Assert.AreEqual("WingBird_Beak", MatName(Find(root, "Beak", bone: false).GetComponent<Renderer>()));
             Assert.AreEqual("WingBird_Beak", MatName(Find(root, "FootL", bone: false).GetComponent<Renderer>()));
-            Assert.AreEqual("WingBird_Eye", MatName(Find(root, "EyeWhiteL", bone: false).GetComponent<Renderer>()));
-            Assert.AreEqual("WingBird_Pupil", MatName(Find(root, "PupilR", bone: false).GetComponent<Renderer>()));
-            Assert.AreEqual("WingBird_Cheek", MatName(Find(root, "CheekL", bone: false).GetComponent<Renderer>()));
+            Assert.AreEqual("WingBird_Eye", MatName(Find(root, "FaceNormal_EyeWhiteL", bone: false).GetComponent<Renderer>()));
+            Assert.AreEqual("WingBird_Pupil", MatName(Find(root, "FaceNormal_PupilR", bone: false).GetComponent<Renderer>()));
+            Assert.AreEqual("WingBird_Cheek", MatName(Find(root, "FaceNormal_CheekL", bone: false).GetComponent<Renderer>()));
+            Assert.AreEqual("WingBird_Tongue", MatName(Find(root, "FaceDizzy_TongueC", bone: false).GetComponent<Renderer>()));
+            Assert.AreEqual("WingBird_Mouth", MatName(Find(root, "FaceBoost_MouthC", bone: false).GetComponent<Renderer>()));
+            Assert.AreEqual("WingBird_Sweat", MatName(Find(root, "FacePanic_SweatC", bone: false).GetComponent<Renderer>()));
+            Assert.AreEqual("WingBird_Pupil", MatName(Find(root, "FaceDizzy_LidR", bone: false).GetComponent<Renderer>()));
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
             {
                 foreach (var m in r.sharedMaterials) Assert.IsNotNull(m, r.name + " 재질 없음");
             }
+        }
+    
+        public static readonly string[] Faces = { "Normal", "Blink", "Strain", "Panic", "Focus", "Boost", "Shock", "Dizzy" };
+
+        //  표정 8벌이 다 있다(spec 2026-12-18 §3) — 게임이 표정 이름으로 묶음을 찾는다.
+        [TestCase("Yellow")]
+        [TestCase("Blue")]
+        public void 표정_8벌이_다_있다(string color)
+        {
+            var root = Load(color);
+            foreach (var face in Faces)
+            {
+                int n = 0;
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (r.name.StartsWith("Face" + face + "_")) n++;
+                Assert.Greater(n, 0, face + " 표정 부품이 없다");
+            }
+        }
+
+        //  게임 밖(로비·미리보기)에서도 평상시 얼굴 — 평상시 묶음만 켜 둔다.
+        [TestCase("Yellow")]
+        [TestCase("Blue")]
+        public void 기본은_평상시_얼굴만_켜져_있다(string color)
+        {
+            var root = Load(color);
+            int normal = 0;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name.StartsWith("Face") == false) continue;
+                bool isNormal = r.name.StartsWith("FaceNormal_");
+                Assert.AreEqual(isNormal, r.gameObject.activeSelf, r.name);
+                if (isNormal) normal++;
+            }
+            Assert.Greater(normal, 0);
         }
     }
 }

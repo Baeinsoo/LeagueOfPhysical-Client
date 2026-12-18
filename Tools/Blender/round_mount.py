@@ -186,13 +186,8 @@ if STYLE == 'front':
         return out
     EYES = {'R': (1, (27, 0), (24, 1), [(29, -7, 4.6, 5), (19, 8, 2, 2)]), 'L': (-1, (-27, 0), (-22, 1), [(-17, -7, 4.6, 5), (-27, 8, 2, 2)])}
     FRONT = {}
+    #  얼굴은 표정 8벌(round_mount_faces.py)이 그린다 — 여기서는 눈 뼈 자리만 잡는다.
     for side, (sgn, ec, pc, shines) in EYES.items():
-        face[side].append(proj_decal('EyeWhite' + side, ell(*ec, 20, 22, sgn), 0.004, 0.006))
-        face[side].append(proj_decal('Pupil' + side, ell(*pc, 14.2, 15.84, sgn), 0.008, 0.004))
-        for k, (cx, cy, rx, ry) in enumerate(shines):
-            if cy - ry >= lid(cx, sgn) - 1:
-                face[side].append(proj_decal(('Shine' if k == 0 else 'Shine2') + side, ell(cx, cy, rx, ry), 0.011, 0.003))
-        objs['Cheek' + side] = proj_decal('Cheek' + side, ell(46 * sgn, 23, 12, 6), 0.004, 0.003)
         FRONT['Eye' + side] = hit(*fpx(*ec))
     # 부리: 눈 사이 아래, 카메라 쪽·앞쪽으로 내민 통통한 뿔
     bl, bn = hit(*fpx(0, 17))
@@ -226,10 +221,16 @@ for p in body.data.polygons:
 for k in ('Tail', 'Tuft', 'WingL', 'WingR'): objs[k].data.materials.append(MY)
 for k in ('Beak', 'BeakLower', 'LegL', 'LegR'): objs[k].data.materials.append(MO)
 for s in 'LR':
-    objs['Cheek' + s].data.materials.append(MC)
+    if 'Cheek' + s in objs: objs['Cheek' + s].data.materials.append(MC)
     if 'Brow' + s in objs: objs['Brow' + s].data.materials.append(MP)
     for ob in face[s]:
         ob.data.materials.append({'EyeWhite': MW, 'Iris': MI, 'Pupil': MP, 'Shine': MW, 'Shine2': MW}[ob.name[:-1]])
+
+# ---------- 표정 8벌(front 얼굴) ----------
+FACE_OBJS = []
+if FRONT:
+    import round_mount_faces as F
+    FACE_OBJS = F.build(proj_decal, lid, mat)
 
 # ---------- 뼈대 ----------
 P = lambda px, py, z=0.0: Vector((*S.g(px, py), z))
@@ -287,9 +288,11 @@ body_head = None
 bind(body, {'Head': headw, 'Body': lambda v: 1 - headw(v)})
 bind(objs['Tail'], {'Tail': 1.0}); bind(objs['Tuft'], {'Tuft': 1.0})
 bind(objs['Beak'], {'Beak': 1.0}); bind(objs['BeakLower'], {'BeakLower': 1.0})
+for ob in FACE_OBJS:
+    bind(ob, {'Head': 1.0})
 for s in 'LR':
     bind(objs['Wing' + s], {'Wing' + s: 1.0}); bind(objs['Leg' + s], {'Leg' + s: 1.0})
-    bind(objs['Cheek' + s], {'Head': 1.0})
+    if 'Cheek' + s in objs: bind(objs['Cheek' + s], {'Head': 1.0})
     if 'Brow' + s in objs: bind(objs['Brow' + s], {'Eye' + s: 1.0})
     for ob in face[s]: bind(ob, {'Eye' + s: 1.0})
 

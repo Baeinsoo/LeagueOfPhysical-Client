@@ -51,7 +51,8 @@ namespace LOP.Tests
             public bool LoadState(long tick) => false;
             public long? FirstSavedTick => null;
             public long? LatestSavedTick => null;
-            public bool TryGetSavedMotion(long tick, string entityId, out GameFramework.Netcode.EntitySnapshot motion) { motion = default; return false; }
+            public readonly Dictionary<long, GameFramework.Netcode.EntitySnapshot> Motion = new Dictionary<long, GameFramework.Netcode.EntitySnapshot>();
+            public bool TryGetSavedMotion(long tick, string entityId, out GameFramework.Netcode.EntitySnapshot motion) => Motion.TryGetValue(tick, out motion);
         }
 
         private sealed class FakePlayerContext : IPlayerContext
@@ -65,7 +66,13 @@ namespace LOP.Tests
         {
             public FixedRenderClock(IPlayerContext context) : base(context, null, null, null) { }
             public override long TickFor(string entityId) => 0;
+            public override double SecondsPerTick => secondsPerTick;
+            public override double TimeFor(string entityId) => time;
+            public double secondsPerTick;
+            public double time;
         }
+
+        private FixedRenderClock clock;
 
         private void Build(Dictionary<string, string> slots)
         {
@@ -99,7 +106,8 @@ namespace LOP.Tests
                                           bodyRadius: 0.45f, bodyHeight: 0.9f, restitution: 0.35f, stunTime: 1.2f, invulnTime: 0.6f,
                                           dashMult: 2.2f, dashDuration: 0.48f, dashChargeBase: 0f, dashChargeDive: 1.3f);
             world = new FakeWorld();
-            view = new FlappyWingMountView(actors, registry, world, new FixedRenderClock(new FakePlayerContext { entityId = "1" }),
+            clock = new FixedRenderClock(new FakePlayerContext { entityId = "1" });
+            view = new FlappyWingMountView(actors, registry, world, clock,
                                            catalog, palette, config, assets);
         }
 
@@ -463,6 +471,48 @@ namespace LOP.Tests
             float ballTop = visual.transform.position.y + 0.9f;
             float measured = MountSilhouette.HighestY(new[] { Model.gameObject }) - ballTop;
             Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.05f, "잰 머리 꼭대기 " + measured.ToString("F3"));
+        }
+
+        //  내 새의 그림은 한 틱 뒤 시각에 그려진다 — 기울기도 그 시각의 시뮬 속도로. 최신 틱 속도를 쓰면 날갯짓에 부리가 먼저 든다.
+        [Test]
+        public void 내_새_기울기는_그리는_시각의_시뮬_속도를_따른다()
+        {
+            RideRound(started: true);
+            entity.Add(new GameFramework.World.Simulated());
+            entity.Add(new GameFramework.World.Velocity { Linear = new System.Numerics.Vector3(4.5f, 10f, 0f) });   // 최신 틱: 막 날갯짓
+            clock.secondsPerTick = 0.1;
+            clock.time = 1.05;   // 그리는 틱 = 10.5 − 1 = 9.5 → 9·10 사이
+            var falling = new System.Numerics.Vector3(4.5f, -8f, 0f);
+            world.Motion[9] = new GameFramework.Netcode.EntitySnapshot(9, default, System.Numerics.Quaternion.Identity, falling);
+            world.Motion[10] = new GameFramework.Netcode.EntitySnapshot(10, default, System.Numerics.Quaternion.Identity, falling);
+            for (int i = 0; i < 30; i++) view.LateTick(1f / 30f);
+            Assert.Less(RoundTilt(), -5f, "그리는 시각엔 아직 떨어지는 중");
+        }
+
+        //  남의 새의 Velocity는 스폰·스냅 값이라 그린 움직임과 맞지 않는다 — 그린 높이로 기운다.
+        [Test]
+        public void 남의_새는_그린_움직임으로_기운다()
+        {
+            RideRound(started: true);
+            entity.Add(new GameFramework.World.Velocity { Linear = new System.Numerics.Vector3(4.5f, -8f, 0f) });
+            for (int i = 0; i < 30; i++)
+            {
+                visual.transform.position = new Vector3(0f, i * 0.3f, 0f);
+                view.LateTick(1f / 30f);
+            }
+            Assert.Greater(RoundTilt(), 5f);
+        }
+
+        //  고른 새·대체 새 둘 다 못 불러오면 새 없이 걸터앉은 자세로 간다 — 별·화살표도 걸터앉은 머리 높이.
+        [Test]
+        public void 새를_둘_다_못_불러오면_머리_높이는_걸터앉은_값()
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            assets.State[Blue] = MountLoad.Failed;
+            assets.State[FlappyWingMountView.FallbackAddress] = MountLoad.Failed;
+            for (int i = 0; i < 3; i++) view.LateTick(1f / 30f);
+            Assert.IsNull(Mount);
+            Assert.AreEqual(FlappyWingMountView.SeatedHeadTopAboveBall, FlappyMountHead.TopAboveBallOf(visual.transform), 1e-4f);
         }
     }
 }

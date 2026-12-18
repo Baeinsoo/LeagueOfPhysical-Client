@@ -21,7 +21,7 @@ namespace LOP
         }
 
         /// <summary>틱 하나가 몇 초인지. 아직 게임 정보를 못 받았으면 0.</summary>
-        public double SecondsPerTick => gameDataStore.gameInfo != null ? gameDataStore.gameInfo.Interval : 0d;
+        public virtual double SecondsPerTick => gameDataStore.gameInfo != null ? gameDataStore.gameInfo.Interval : 0d;
 
         /// <summary>
         /// 이 엔티티의 연출을 "몇 초 시점"으로 그릴지. <see cref="TickFor"/>와 같은 시간축의
@@ -32,7 +32,7 @@ namespace LOP
         /// 10m/s로 오는 물체라면 0.2m씩 점프한다. 반대로 애니메이션처럼 "그 사건이 몇 틱 전에
         /// 일어났나"를 묻는 쪽은 <see cref="TickFor"/>가 맞다.</para>
         /// </summary>
-        public double TimeFor(string entityId)
+        public virtual double TimeFor(string entityId)
         {
             if (entityId != null && entityId == playerContext.entityId)
             {

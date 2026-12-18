@@ -191,9 +191,7 @@ namespace LOP.Tests
         public void 걸터앉은_기수면_화살표도_그만큼_높다()
         {
             MyBird(new Vector3(10f, 2f, 0f));
-            var mount = new GameObject("WingMount");
-            mount.transform.SetParent(visual, false);
-            mount.AddComponent<FlappyMountHead>().TopAboveBall = FlappyWingMountView.HeadTopAboveBall + 0.6f;
+            visual.gameObject.AddComponent<FlappyMountHead>().TopAboveBall = FlappyWingMountView.HeadTopAboveBall + 0.6f;
 
             marker.LateTick(0f);
 

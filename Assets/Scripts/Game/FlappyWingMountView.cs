@@ -218,6 +218,12 @@ namespace LOP
                 seat.Animator = animator;
                 seat.Hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             }
+            //  별·내 새 화살표가 기수 머리 꼭대기에 맞춘다 — 새를 둘 다 못 불러와도 걸터앉은 자세라 그 높이.
+            if (seat.Visual.TryGetComponent<FlappyMountHead>(out var head) == false)
+            {
+                head = seat.Visual.AddComponent<FlappyMountHead>();
+            }
+            head.TopAboveBall = seat.Round ? HeadTopAboveBall : SeatedHeadTopAboveBall;
             seat.Model.gameObject.SetActive(true);
             // 새·코스튬 렌더러가 늘었다 — 기절색·깜빡임이 전부에 걸리게 다시 모은다.
             actor.GetComponent<StunAppearance>()?.InvalidateRenderers();
@@ -237,7 +243,6 @@ namespace LOP
             seat.WingR = Bone(bird, "WingR") ?? bird.Find("WingR");
             seat.WingLRest = seat.WingL != null ? seat.WingL.localRotation : Quaternion.identity;
             seat.WingRRest = seat.WingR != null ? seat.WingR.localRotation : Quaternion.identity;
-            bird.gameObject.AddComponent<FlappyMountHead>().TopAboveBall = seat.Round ? HeadTopAboveBall : SeatedHeadTopAboveBall;
             var saddle = bird.Find("Saddle");
             seat.SaddleLocal = saddle != null ? saddle.localPosition : DefaultSaddle;
         }
@@ -268,8 +273,7 @@ namespace LOP
                 // 출발 전·결승 뒤엔 새를 기울이지 않는다(시뮬도 같다).
                 bool still = FlappyRiderPose.Upright(beforeStart, finished);
                 // 내 새는 시뮬 속도로 — 그린 높이는 보정 때 몇 cm씩 튀어 부리가 따라 튄다. 남의 새는 시뮬 속도가 없어 그린 높이로.
-                var velocity = entity.Has<GameFramework.World.Simulated>() ? entity.Get<GameFramework.World.Velocity>() : null;
-                float vy = velocity != null ? velocity.Linear.Y : seat.SmoothVy;
+                float vy = entity.Has<GameFramework.World.Simulated>() ? SimVyAtRender(entity, seat.SmoothVy) : seat.SmoothVy;
                 float targetTilt = still ? 0f : FlappyRiderPose.TiltDegrees(vy, config.FlapImpulse, config.MaxFallSpeed);
                 seat.Tilt = FlappyTilt.Step(seat.Tilt, targetTilt, dt);
             }
@@ -349,6 +353,23 @@ namespace LOP
                 }
             }
             return headShape.TiltDegrees;
+        }
+
+        // 내 새의 시뮬 세로 속도를 그리는 시각(위치 보간과 같은 한 틱 뒤)에서 두 틱 사이로 보간한다. 저장된 틱이 없으면 최신 값.
+        private float SimVyAtRender(GameFramework.World.Entity entity, float fallback)
+        {
+            double secondsPerTick = renderClock.SecondsPerTick;
+            if (secondsPerTick > 0d)
+            {
+                double renderTick = renderClock.TimeFor(entity.Id) / secondsPerTick - 1d;
+                long lower = (long)System.Math.Floor(renderTick);
+                if (world.TryGetSavedMotion(lower, entity.Id, out var a) && world.TryGetSavedMotion(lower + 1, entity.Id, out var b))
+                {
+                    return Mathf.Lerp(a.Velocity.Y, b.Velocity.Y, (float)(renderTick - lower));
+                }
+            }
+            var velocity = entity.Get<GameFramework.World.Velocity>();
+            return velocity != null ? velocity.Linear.Y : fallback;
         }
 
         // 둥근 새는 날개 메시와 뼈가 같은 이름이다. 메시를 돌리면 뼈대와 어긋나므로 렌더러 없는 쪽(뼈)을 찾는다.

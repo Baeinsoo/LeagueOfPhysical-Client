@@ -107,9 +107,7 @@ namespace LOP.Tests
         [Test]
         public void 걸터앉은_기수면_별도_그만큼_높이_돈다()
         {
-            var mount = new GameObject("WingMount");
-            mount.transform.SetParent(visual.transform, false);
-            mount.AddComponent<FlappyMountHead>().TopAboveBall = FlappyWingMountView.HeadTopAboveBall + 0.6f;
+            visual.AddComponent<FlappyMountHead>().TopAboveBall = FlappyWingMountView.HeadTopAboveBall + 0.6f;
             Set(true);
             stars.LateTick(0f);
 

@@ -11,6 +11,10 @@ SCHEME         = "Unity-iPhone"
 #  CI에서만 쓰는 서명용 키체인. 이 맥은 사람이 직접 쓰는 기계이기도 해서 끝나면 반드시 지운다.
 CI_KEYCHAIN    = "lop_ci.keychain"
 
+def ci_keychain_path
+  File.expand_path("~/Library/Keychains/#{CI_KEYCHAIN}-db")
+end
+
 #  절대경로로 잡는다. fastlane은 액션을 프로젝트 루트에서 돌리지만 lane 본문의 순수 Ruby는
 #  fastlane/ 안에서 돌아, 상대경로를 쓰면 fastlane/Build/... 를 찾다가 "없다"고 죽는다.
 PROJECT_ROOT   = File.expand_path("..", __dir__)
@@ -117,6 +121,8 @@ platform :ios do
         export_method: "app-store",
         output_directory: IPA_DIR,
         output_name: "lop.ipa",
+        #  CI 키체인은 기본 키체인이 아니다(아래 prepare_ci_keychain) — 서명 도구에 직접 알려 준다.
+        xcargs: is_ci ? "OTHER_CODE_SIGN_FLAGS=\"--keychain #{ci_keychain_path}\"" : nil,
       )
 
       upload_to_testflight(
@@ -158,11 +164,12 @@ platform :ios do
     create_keychain(
       name: CI_KEYCHAIN,
       password: password,
-      #  기본 키체인으로 삼는 것이 업계 표준 구성이다. 한 번 기본에서 빼 봤더니(2026-09-24)
-      #  codesign이 `errSecInternalComponent`로 죽었다 — 서명 도구는 기본 키체인을 전제한다.
-      #  사람이 쓰는 기계라 빼앗는 것이 마음에 걸리지만, 아래 cleanup이 되돌리고 그마저
-      #  놓치는 경우(프로세스가 죽는 경우)는 워크플로의 마지막 스텝이 받아 준다.
-      default_keychain: true,
+      #  기본 키체인으로 삼지 않는다(2026-12-18). 이 맥은 사람도 쓰는데, 빌드 중 기본 키체인이
+      #  이것으로 바뀌면 다른 앱(브라우저·메일 등)이 암호를 저장·조회할 때마다 아무도 모르는
+      #  무작위 암호를 묻는 창이 떴다. 서명 도구에는 build_app의 OTHER_CODE_SIGN_FLAGS
+      #  "--keychain"으로 이 키체인을 직접 알려 준다. (2026-09-24에 기본에서 빼기만 했을 때는
+      #  codesign이 키체인을 몰라 `errSecInternalComponent`로 죽었다.)
+      default_keychain: false,
       unlock: true,
       timeout: 3600,
       lock_when_sleeps: false,

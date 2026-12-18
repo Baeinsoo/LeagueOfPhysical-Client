@@ -523,8 +523,8 @@ namespace LOP
             ThrowCard = CardRushDraw.Opaque("CardRush_ThrowCard", CardRushCardPalette.Red);
         }
 
-        //  다섯 뿔 별(평면, 앞뒤 면). 반지름 outer/inner.
-        private static Mesh MakeStar(float outer, float inner)
+        //  다섯 뿔 별(평면, 앞뒤 면). 반지름 outer/inner. 스카이다이브 기절 별도 같은 모양을 쓴다(SkydiveStarsDraw).
+        public static Mesh MakeStar(float outer, float inner)
         {
             var verts = new List<Vector3> { Vector3.zero };
             for (int i = 0; i < 10; i++)

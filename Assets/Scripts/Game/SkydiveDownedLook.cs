@@ -14,6 +14,43 @@ namespace LOP
         /// <summary>연기가 몸을 다 덮은 순간 — 여기서 몸을 숨긴다(연기보다 먼저 사라지면 몸이 지워진 것처럼 보인다).</summary>
         public const float HideAt = 0.865f;
 
+        /// <summary>예측이 취소돼 장면 도중에 풀리면 이만큼(초) 녹여 원래 몸으로 돌아온다 — 한 번에 튀면 "쓰러졌다 벌떡"이 거슬린다.</summary>
+        public const float CancelBlendSeconds = 0.2f;
+
+        /// <summary>처음 본 장면이 이보다 덜 진행돼 있으면 처음부터 빨리 감아 따라잡는다. 더 늦으면(재접속 등) 그 자리부터.</summary>
+        private const float CatchUpMaxLate = 0.3f;
+
+        /// <summary>
+        /// 처음 본 진행률로 따라잡기 시작점을 정한다. 0이면 따라잡지 않는다.
+        /// 서버 확정이 왕복 시간만큼 늦게 와도 앞부분(쾅)을 잘라 내지 않으려는 것 — 롤백 격투 게임의 애니메이션 보간과 같다.
+        /// </summary>
+        public static float CatchUpFrom(float firstSeen) => firstSeen > 0f && firstSeen <= CatchUpMaxLate ? firstSeen : 0f;
+
+        /// <summary>보여 줄 진행률. 처음 본 순간 0(쾅)에서 시작해 두 배로 감기다가 실제 진행률을 따라잡으면 그대로 간다.</summary>
+        public static float CatchUp(float t, float from)
+        {
+            if (from <= 0f)
+            {
+                return t;
+            }
+            return Mathf.Clamp(2f * (t - from), 0f, t);
+        }
+
+        /// <summary>쓰러지기 전 그대로인 자세(덧셈·회전·배율 없음).</summary>
+        public static Pose RestPose => new Pose { Offset = Vector3.zero, Rotation = Quaternion.identity, Scale = Vector3.one };
+
+        /// <summary>취소된 장면의 자세를 원래 몸 쪽으로 k(0~1)만큼 되돌린다.</summary>
+        public static Pose FadePose(Pose pose, float k) => new Pose
+        {
+            Offset = Vector3.Lerp(pose.Offset, Vector3.zero, k),
+            Rotation = Quaternion.Slerp(pose.Rotation, Quaternion.identity, k),
+            Scale = Vector3.Lerp(pose.Scale, Vector3.one, k),
+        };
+
+        /// <summary>취소된 장면의 팔다리를 원래 몸 쪽으로 k(0~1)만큼 되돌린다(꺾는 세기와 늘인 길이를 함께 줄인다).</summary>
+        public static Limbs FadeLimbs(Limbs limbs, float k) => new Limbs(limbs.Weight * (1f - k),
+            limbs.UpperArm, limbs.LowerArm, limbs.UpperLeg, limbs.LowerLeg, Mathf.Lerp(limbs.Stretch, 1f, k));
+
         /// <summary>그을린 몸 — 순검정이면 옷·머리·얼굴 구분이 사라져서 보랏빛 숯색.</summary>
         public static readonly Color ScorchColor = new Color(0.153f, 0.137f, 0.2f);
         private static readonly Color FlashCream = new Color(1f, 0.988f, 0.882f);
@@ -358,16 +395,44 @@ namespace LOP
     /// <summary>머리 위에서 도는 별 셋 — 폭풍 기절이 쓴다.</summary>
     public static class SkydiveStarsDraw
     {
+        private const float StarSize = 1.2f;
+        private static Mesh starMesh;
+
+        /// <summary>머리 위를 도는 기절 별 셋. 카드러시 몸개그 별과 같은 다섯 뿔 별이다 — 평면이라 매 프레임 <see cref="Face"/>로 카메라를 보게 한다.</summary>
         public static GameObject Make(Transform parent, Material starMaterial, string name = "StunStars")
         {
+            if (starMesh == null)
+            {
+                starMesh = CardRushGagFxMaterials.MakeStar(0.5f, 0.22f);
+            }
             var node = CardRushDraw.Node(name, parent);
             for (int k = 0; k < 3; k++)
             {
                 float a = k * Mathf.PI * 2f / 3f;
-                var s = CardRushDraw.Box("Star", node.transform, new Vector3(Mathf.Cos(a) * 1.3f, 0f, Mathf.Sin(a) * 1.3f), Vector3.one * 0.6f, starMaterial);
-                s.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+                var star = new GameObject("Star");
+                star.transform.SetParent(node.transform, false);
+                star.transform.localPosition = new Vector3(Mathf.Cos(a) * 1.3f, 0f, Mathf.Sin(a) * 1.3f);
+                star.transform.localScale = Vector3.one * StarSize;
+                star.AddComponent<MeshFilter>().sharedMesh = starMesh;
+                var r = star.AddComponent<MeshRenderer>();
+                r.sharedMaterial = starMaterial;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             return node;
+        }
+
+        /// <summary>별 셋이 카메라 쪽을 보게 돌린다(무리 자체는 머리 위에서 계속 돈다).</summary>
+        public static void Face(GameObject node, Vector3 cameraForward)
+        {
+            if (node == null || cameraForward.sqrMagnitude < 1e-8f)
+            {
+                return;
+            }
+            var face = Quaternion.LookRotation(cameraForward, Mathf.Abs(Vector3.Dot(cameraForward.normalized, Vector3.up)) > 0.99f ? Vector3.forward : Vector3.up);
+            foreach (Transform star in node.transform)
+            {
+                star.rotation = face;
+            }
         }
     }
 }

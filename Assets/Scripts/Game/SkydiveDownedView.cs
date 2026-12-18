@@ -16,6 +16,8 @@ namespace LOP
         private const float HearingRange = 14f;
         /// <summary>처음 본 몸이 이만큼 지난 소리는 건너뛴다 — 늦게 합류하면 이미 지난 쾅을 다시 듣지 않게.</summary>
         private const float LateCueSlack = 0.1f;
+        /// <summary>확정 시작 틱이 이만큼(틱) 안에서 옮겨지면 같은 장면으로 본다 — 내 예측과 서버의 착지 틱 차이.</summary>
+        private const long ResyncTicks = 10;
         /// <summary>기준 몸(키 1.8 m)의 머리 지름(m) — 효과 크기의 기준. 몸마다 잰 크기를 곱해 쓴다.</summary>
         private const float Head = 0.9f;
         private const float BodyHeight = SkydiveDownedBody.ReferenceHeight;
@@ -31,6 +33,14 @@ namespace LOP
             public SkydiveRespawnCause Cause;
             public bool Applied;
             public long StartTick = -1;
+            /// <summary>늦게 본 장면을 따라잡기 시작한 진행률(0 = 따라잡지 않음).</summary>
+            public float CatchFrom;
+            /// <summary>마지막으로 그린 장면 시간·자세·팔다리 — 예측이 취소되면 여기서부터 녹여 되돌린다.</summary>
+            public float LastScene;
+            public SkydiveDownedLook.Pose LastPose = SkydiveDownedLook.RestPose;
+            public SkydiveDownedLook.Limbs LastLimbs;
+            /// <summary>녹여 되돌리기를 시작한 시각(초). 음수면 녹이는 중이 아니다.</summary>
+            public float CancelStart = -1f;
             public int NextCue;
             public float PaperYaw;
             public float PaperLift;
@@ -147,6 +157,16 @@ namespace LOP
 
                 if (downed == null)
                 {
+                    //  장면 도중에 풀렸으면 예측이 취소된 것이다(되감기) — 한 번에 튀지 않고 녹여 돌아온다.
+                    //  펑 뒤(몸이 이미 연기에 가려진 부활)는 바로 원래대로.
+                    if (body.Applied && body.CancelStart < 0f && SkydiveDownedLook.Hidden(body.LastScene) == false)
+                    {
+                        BeginCancel(body, now);
+                    }
+                    if (body.CancelStart >= 0f && StepCancel(body, now))
+                    {
+                        continue;
+                    }
                     Release(body);
                     continue;
                 }
@@ -161,18 +181,36 @@ namespace LOP
 
         private void Show(GameFramework.World.Entity entity, SkydiveDowned downed, Body b, float renderTick, float now)
         {
-            float t = SkydiveDownedLook.Progress(renderTick, downed.StartTick, downed.EndTick);
-            //  그림은 쾅 컷에서 잠깐 멈추는 시간으로, 소리·카메라는 실제 시간으로.
-            float scene = SkydiveDownedLook.SceneTime(downed.Cause, t);
+            float progress = SkydiveDownedLook.Progress(renderTick, downed.StartTick, downed.EndTick);
+            b.CancelStart = -1f;
 
             if (b.Applied && b.Cause != downed.Cause)
             {
                 b.Parts.Restore();
                 DestroyFx(b);
+                b.StartTick = -1;   //  원인이 바뀌면 새 장면 — 소리 목록·문 방향을 처음부터
+            }
+            //  같은 장면인데 확정 시작 틱만 조금 옮겨졌다(내 예측 착지 틱 vs 서버 착지 틱). 처음부터 다시 틀면
+            //  쾅이 두 번 난다 — 시간 기준만 옮기고 이미 낸 소리는 그대로 둔다.
+            if (b.StartTick >= 0 && b.StartTick != downed.StartTick && b.Cause == downed.Cause
+                && System.Math.Abs(downed.StartTick - b.StartTick) <= ResyncTicks)
+            {
+                b.StartTick = downed.StartTick;
+                b.CatchFrom = 0f;
             }
             if (b.StartTick != downed.StartTick)
             {
                 b.StartTick = downed.StartTick;
+                b.CatchFrom = SkydiveDownedLook.CatchUpFrom(progress);
+                b.NextCue = -1;
+            }
+            //  늦게 본 장면은 처음부터 빨리 감는다 — 소리·카메라·그림 모두 이 진행률을 쓴다.
+            float t = SkydiveDownedLook.CatchUp(progress, b.CatchFrom);
+            //  그림은 쾅 컷에서 잠깐 멈추는 시간으로, 소리·카메라는 실제 시간으로.
+            float scene = SkydiveDownedLook.SceneTime(downed.Cause, t);
+
+            if (b.NextCue < 0)
+            {
                 var cues = SkydiveDownedLook.Cues(downed.Cause);
                 b.NextCue = 0;
                 while (b.NextCue < cues.Length && cues[b.NextCue].At < t - LateCueSlack)
@@ -197,17 +235,16 @@ namespace LOP
                 b.NextCue++;
             }
 
-            if (b.Tilt != null)
-            {
-                var pose = SkydiveDownedLook.ModelPose(downed.Cause, scene, b.PaperYaw, b.PaperLift, b.S);
-                b.Tilt.DownedOffset = pose.Offset;
-                b.Tilt.DownedRotation = pose.Rotation;
-                b.Tilt.DownedScale = pose.Scale;
-            }
+            var pose = SkydiveDownedLook.ModelPose(downed.Cause, scene, b.PaperYaw, b.PaperLift, b.S);
+            ApplyPose(b, pose);
 
             bool hidden = SkydiveDownedLook.Hidden(scene);
             b.Parts.SetTint(downed.Cause == SkydiveRespawnCause.Laser && hidden == false ? SkydiveDownedLook.LaserTint(scene) : (Color?)null);
-            b.Parts.PoseLimbs(SkydiveDownedLook.LimbPose(downed.Cause, scene));
+            var limbs = SkydiveDownedLook.LimbPose(downed.Cause, scene);
+            b.Parts.PoseLimbs(limbs);
+            b.LastScene = scene;
+            b.LastPose = pose;
+            b.LastLimbs = limbs;
 
             if (IsMine(entity))
             {
@@ -280,12 +317,47 @@ namespace LOP
             return (me.Position - other.Position).Length() <= HearingRange;
         }
 
+        private static void ApplyPose(Body b, SkydiveDownedLook.Pose pose)
+        {
+            if (b.Tilt != null)
+            {
+                b.Tilt.DownedOffset = pose.Offset;
+                b.Tilt.DownedRotation = pose.Rotation;
+                b.Tilt.DownedScale = pose.Scale;
+            }
+        }
+
+        //  효과·칠·모자는 바로 걷는다(짧고, 되돌릴 자세가 없다). 몸 자세·팔다리만 녹인다.
+        private void BeginCancel(Body b, float now)
+        {
+            b.CancelStart = now;
+            b.StartTick = -1;
+            DestroyFx(b);
+            StopShake(b);
+            b.Parts.RestoreLooks();
+        }
+
+        private static bool StepCancel(Body b, float now)
+        {
+            float k = (now - b.CancelStart) / SkydiveDownedLook.CancelBlendSeconds;
+            if (k >= 1f)
+            {
+                return false;
+            }
+            ApplyPose(b, SkydiveDownedLook.FadePose(b.LastPose, k));
+            b.Parts.PoseLimbs(SkydiveDownedLook.FadeLimbs(b.LastLimbs, k));
+            return true;
+        }
+
         private void Release(Body b)
         {
             ResetPose(b);
             b.Applied = false;
             b.StartTick = -1;
             b.NextCue = 0;
+            b.CancelStart = -1f;
+            b.LastScene = 0f;
+            b.LastPose = SkydiveDownedLook.RestPose;
             b.Parts.Restore();
             DestroyFx(b);
             StopShake(b);

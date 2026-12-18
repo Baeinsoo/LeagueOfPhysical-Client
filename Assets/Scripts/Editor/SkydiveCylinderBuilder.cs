@@ -9,22 +9,14 @@ using Y = LOP.EditorTools.SkydiveCylinderLayout;
 namespace LOP.EditorTools
 {
     /// <summary>
-    /// 원통 시제품 맵을 표(<see cref="SkydiveCylinderLayout"/>)에서 굽는다. 대화상자를 띄우지 않는다(CLI로 돌린다).
-    /// 원판·조리개 날개는 부채꼴 메시(메시 콜라이더), 풍차 날개는 상자 — 보이는 모양이 곧 판정이다.
+    /// 태풍의 눈(맵 12) 씬을 표(<see cref="SkydiveCylinderLayout"/>)에서 굽는다. 대화상자를 띄우지 않는다(CLI로 돌린다).
+    /// 휩쓸린 물체(섬·집·통나무)는 굽지 않는다 — 씬엔 표시(<see cref="LOP.StormBodyAnchor"/>)만 두고 판이 시작될 때 코드가 세운다.
     /// </summary>
     public static class SkydiveCylinderBuilder
     {
         public const string ScenePath = "Assets/Art/Scenes/SkydiveCylinderMap.unity";
-        private const float MinPassage = 6f;   // 몸(0.8) + 넉넉한 조종 여유 — 이보다 좁은 틈은 틈이 아니다
-
-        //  태풍에 휘말린 유적 조각 — 사암 빛을 조금씩 달리해 종류는 구별되게. 피라미드 맵의 위험 재질은 건드리지 않는다.
-        internal static readonly (string name, string hex)[] RuinMaterials =
-        {
-            ("CylRuinDisc", "#C9A57A"),
-            ("CylRuinIris", "#B98A5E"),
-            ("CylRuinMill", "#A88466"),
-            ("CylRuinDoor", "#B98A5E"),
-        };
+        //  닫히는 큰 판 — 태풍에 휘말린 사암 유적 빛. 피라미드 맵의 위험 재질은 건드리지 않는다.
+        internal const string DoorMaterialName = "CylRuinDoor", DoorMaterialHex = "#B98A5E";
 
         [MenuItem("LOP/Skydive/원통 시제품 굽기")]
         public static void Build()
@@ -46,10 +38,6 @@ namespace LOP.EditorTools
 
             var stone = SkydiveMapKit.Stone;
             var wallMat = StormWallMaterial();
-            //  장애물 윗면 격자 — 단색 큰 판은 가까워져도 거리가 안 읽힌다(사용자 10-07). 판과 같이 돌게 메시 UV 기준.
-            var discMat = RuinMaterial(RuinMaterials[0].name, RuinMaterials[0].hex);
-            var irisMat = RuinMaterial(RuinMaterials[1].name, RuinMaterials[1].hex);
-            var millMat = RuinMaterial(RuinMaterials[2].name, RuinMaterials[2].hex);
             var root = new GameObject("Course").transform;
 
             //  원통 벽(태풍 구름 벽) — 출구 높이(ExitY)에서 끝난다. 판정은 상자, 그림은 안쪽 면 + 바깥 면
@@ -106,53 +94,6 @@ namespace LOP.EditorTools
                 sp.AddComponent<LOP.SpawnPoint>().Order = i;
             }
 
-            //  도는 원판 — 틈 난 부채꼴 하나를 SpinnerVolume이 돌린다
-            foreach (var d in Y.Discs)
-            {
-                var spinner = Hub(root, d.Name, d.Y).AddComponent<LOP.SpinnerVolume>();
-                spinner.StartDegrees = d.StartDegrees;
-                spinner.DegreesPerTick = d.DegreesPerTick;
-                spinner.Rideable = d.Rideable;
-                MeshBody(spinner.transform, "Plate", discMat, Sector($"Cyl{d.Name}", 0f, Y.Radius - 1f, d.GapDegrees, 360f, Vector3.zero), Vector3.zero);
-            }
-
-            //  조리개 — 날개(부채꼴)마다 닫힌 자리에서 바깥으로 물러난다
-            foreach (var iris in Y.Irises)
-            {
-                var vol = Hub(root, iris.Name, iris.Y).AddComponent<LOP.IrisVolume>();
-                vol.Travel = iris.Travel;
-                vol.Rideable = iris.Rideable;
-                vol.Period = iris.Period; vol.OpenTicks = iris.OpenTicks; vol.MoveTicks = iris.MoveTicks; vol.Phase = iris.Phase;
-                var blades = new List<Transform>();
-                float w = 360f / iris.Blades;
-                for (int b = 0; b < iris.Blades; b++)
-                {
-                    //  날개 피벗 = 이등분선 방향 1m — 그 방향이 곧 물러나는 방향이다(IrisVolume.Pose).
-                    var pivot = Y.OnCircle(1f, (b + 0.5f) * w, 0f);
-                    var blade = MeshBody(vol.transform, $"Blade_{b}", irisMat, Sector($"Cyl{iris.Name}_{b}", 0f, Y.Radius - 1f, b * w, (b + 1) * w, pivot), pivot);
-                    blades.Add(blade.transform);
-                }
-                vol.Blades = blades.ToArray();
-                vol.Capture();
-            }
-
-            //  풍차 날개 — 상자 날개를 SpinnerVolume이 돌린다
-            foreach (var m in Y.Windmills)
-            {
-                var spinner = Hub(root, m.Name, m.Y).AddComponent<LOP.SpinnerVolume>();
-                spinner.StartDegrees = m.StartDegrees;
-                spinner.DegreesPerTick = m.DegreesPerTick;
-                spinner.Rideable = m.Rideable;
-                float len = Y.Radius - 2f;
-                var bar = BarMesh($"Cyl{m.Name}_Blade", new Vector3(len, Y.Thickness, m.Width));
-                for (int b = 0; b < m.Blades; b++)
-                {
-                    float deg = b * 360f / m.Blades;
-                    var blade = MeshBody(spinner.transform, $"Blade_{b}", millMat, bar, Y.OnCircle(len * 0.5f, deg, 0f));
-                    blade.transform.localRotation = Quaternion.Euler(0f, -deg, 0f);   // 로컬 +X가 (cos, 0, sin)을 보게(DoorVolume.PanelRotation과 같은 부호)
-                }
-            }
-
             //  닫히는 큰 판 — 원통 모양 고리(가운데 원 r=√2·20) + 사각 구멍 둘레의 네 토막. 사각 판이면 모서리가 탑 밖으로 튀어나온다.
             float holeHalf = Y.DoorHole * 0.5f, inner = holeHalf * 1.4143f;
             MeshBody(root, "DoorSlab_Ring", stone, Sector("CylDoorSlabRing", inner, Y.Radius + 0.5f, 0f, 360f, Vector3.zero), new Vector3(0f, Y.DoorSlabY, 0f));
@@ -164,7 +105,7 @@ namespace LOP.EditorTools
             var doors = new GameObject("Doors").transform;
             doors.SetParent(root, false);
             //  문 패널은 유니티 큐브(UV 0~1)라 메시 기준 격자가 안 나온다 — 월드 격자 재질을 따로 쓴다.
-            CreateDoorVolume(doors, Y.Door, SkydiveMapKit.Toon(RuinMaterials[3].name, RuinMaterials[3].hex, topGrid: 4f, sideGrid: 3f));
+            CreateDoorVolume(doors, Y.Door, SkydiveMapKit.Toon(DoorMaterialName, DoorMaterialHex, topGrid: 4f, sideGrid: 3f));
 
             //  세이브 선반 — 벽의 좁은 턱 + 바닥 높이 발판(충돌 없음)
             var padMat = PadMaterial();
@@ -244,10 +185,10 @@ namespace LOP.EditorTools
             moodGo.transform.SetParent(root, false);
             moodGo.AddComponent<LOP.SkydiveMood>().Keys = Y.Mood;
 
-            //  레이저·바람·체크포인트
-            var lasers = new GameObject("Lasers").transform;
-            lasers.SetParent(root, false);
-            foreach (var l in Y.Lasers) { CreateLaserVolume(lasers, l); }
+            //  휩쓸린 물체 자리 표시 — 판이 시작되면 StormBodyRebuilder가 이걸 보고 섬·집·통나무를 세운다.
+            new GameObject("StormBodyAnchor").AddComponent<LOP.StormBodyAnchor>().transform.SetParent(root, false);
+
+            //  바람·체크포인트
             var winds = new GameObject("Winds").transform;
             winds.SetParent(root, false);
             var windAssets = SkydiveWindAssets.EnsureAssets();
@@ -270,23 +211,6 @@ namespace LOP.EditorTools
 
         internal static string Verify()
         {
-            //  틈 — 가운데 반지름(30)에서 잰 폭이 몸이 조종해 지날 만큼인가
-            foreach (var d in Y.Discs)
-            {
-                float chord = 2f * 30f * Mathf.Sin(d.GapDegrees * 0.5f * Mathf.Deg2Rad);
-                if (chord < MinPassage) { return $"{d.Name} 틈이 좁다({chord:0.0}m)"; }
-            }
-            foreach (var i in Y.Irises)
-            {
-                if (i.Travel < MinPassage) { return $"{i.Name}이 열려도 구멍이 좁다"; }
-                if (i.OpenTicks < 30) { return $"{i.Name} 열린 시간이 너무 짧다"; }
-            }
-            foreach (var m in Y.Windmills)
-            {
-                float bladeDeg = 2f * Mathf.Atan2(m.Width * 0.5f, 30f) * Mathf.Rad2Deg;
-                float gapDeg = 360f / m.Blades - bladeDeg;
-                if (2f * 30f * Mathf.Sin(gapDeg * 0.5f * Mathf.Deg2Rad) < MinPassage) { return $"{m.Name} 날개 사이가 좁다"; }
-            }
             //  선반은 도는 것과 높이가 겹치면 쓸린다
             foreach (var l in Y.Ledges)
             {
@@ -310,7 +234,7 @@ namespace LOP.EditorTools
             {
                 if (oy < Y.ExitY + 10f) { return $"장애물({oy:0})이 원통 출구 아래 — 탁 트인 하늘엔 원통 벽이 없어 옆으로 빠진다"; }
             }
-            return FindTooFastLaser(Y.Lasers);
+            return null;
         }
 
         //  다시 떨어진 몸이 도는 날개에 바로 맞지 않을 만큼(몸 키 + 한 틱 낙하 여유).
@@ -420,14 +344,6 @@ namespace LOP.EditorTools
             return m;
         }
 
-        private static GameObject Hub(Transform parent, string name, float y)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, y, 0f);
-            return go;
-        }
-
         /// <summary>메시 몸(그림 + 메시 콜라이더). 위치는 부모 기준.</summary>
         private static GameObject MeshBody(Transform parent, string name, Material m, Mesh mesh, Vector3 localPosition)
         {
@@ -490,38 +406,6 @@ namespace LOP.EditorTools
             return save ? SkydiveMapKit.SaveMesh(mesh, assetName) : mesh;
         }
 
-        /// <summary>가운데가 원점인 상자 메시 — UV = 로컬 (x, z) 미터라 윗면 격자가 날개를 따라 돈다(Unity 큐브의 UV는 면마다 0~1).</summary>
-        internal static Mesh BarMesh(string assetName, Vector3 size, bool save = true)
-        {
-            Vector3 h = size * 0.5f;
-            var v = new List<Vector3>();
-            var n = new List<Vector3>();
-            var t = new List<int>();
-            void Face(Vector3 normal, Vector3 u, Vector3 w)
-            {
-                //  normal 쪽 면: 가운데 = normal·h, 두 변 = u·h, w·h
-                Vector3 c = Vector3.Scale(normal, h), du = Vector3.Scale(u, h), dw = Vector3.Scale(w, h);
-                int i = v.Count;
-                v.Add(c - du - dw); v.Add(c + du - dw); v.Add(c + du + dw); v.Add(c - du + dw);
-                for (int k = 0; k < 4; k++) { n.Add(normal); }
-                if (Vector3.Dot(Vector3.Cross(v[i + 1] - v[i], v[i + 2] - v[i]), normal) >= 0f) { t.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 }); }
-                else { t.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 }); }
-            }
-            Face(Vector3.up, Vector3.right, Vector3.forward);
-            Face(Vector3.down, Vector3.right, Vector3.forward);
-            Face(Vector3.right, Vector3.up, Vector3.forward);
-            Face(Vector3.left, Vector3.up, Vector3.forward);
-            Face(Vector3.forward, Vector3.right, Vector3.up);
-            Face(Vector3.back, Vector3.right, Vector3.up);
-            var mesh = new Mesh();
-            mesh.SetVertices(v);
-            mesh.SetNormals(n);
-            mesh.SetTriangles(t, 0);
-            mesh.SetUVs(0, v.Select(p => new Vector2(p.x, p.z)).ToList());
-            mesh.RecalculateBounds();
-            return save ? SkydiveMapKit.SaveMesh(mesh, assetName) : mesh;
-        }
-
         private static GameObject Box(Transform parent, string name, Material m, Vector3 center, Vector3 size, Quaternion rotation)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -533,15 +417,6 @@ namespace LOP.EditorTools
             go.layer = LayerMask.NameToLayer("Default");
             go.GetComponent<MeshRenderer>().sharedMaterial = m;
             return go;
-        }
-
-        /// <summary>장애물 재질 — 윗면 격자 4m(메시 UV 기준, 판과 같이 돈다) + 옆면 줄눈.</summary>
-        internal static Material RuinMaterial(string name, string hex)
-        {
-            var m = SkydiveMapKit.Toon(name, hex, topGrid: 4f, sideGrid: 3f);
-            m.SetFloat("_TopGridSpace", 1f);
-            EditorUtility.SetDirty(m);
-            return m;
         }
 
         private static Material PadMaterial()

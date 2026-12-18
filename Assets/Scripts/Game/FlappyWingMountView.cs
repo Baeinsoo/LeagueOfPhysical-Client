@@ -25,9 +25,17 @@ namespace LOP
         public const float HeadTopAboveBall = 0.11f;
         /// <summary>대체 새에 걸터앉은 기수의 머리카락 꼭대기 — 엎드린 것보다 훨씬 높다(시험에서 잰 값).</summary>
         public const float SeatedHeadTopAboveBall = 0.73f;
-        //  기울기 0에서 머리카락 꼭대기가 공 중심보다 앞(+)·뒤(−)에 있는 만큼(시험에서 잰 값). 새가 기울면 이 점이 공 중심을 축으로 돈다.
-        private const float HeadTopForward = -0.01f;
-        private const float SeatedHeadTopForward = -0.10f;
+        //  치비 머리카락 꼭대기 후보(머리 뼈 기준). 기울기마다 가장 높은 점이 달라서, 엎드림·걸터앉기 ±20°에서 실제로 꼭대기였던 점들을 잰 값이다.
+        //  매 프레임 이 중 가장 높은 것을 머리 꼭대기로 쓴다 — 뼈를 따라가므로 기울기·뿌리 크기·외형 교체에도 그림과 맞는다.
+        private static readonly Vector3[] CrownPoints =
+        {
+            new Vector3(-0.2024f, 0.0575f, 0.0248f),
+            new Vector3(-0.2076f, 0.0444f, 0.0155f),
+            new Vector3(-0.2284f, -0.0038f, -0.0588f),
+            new Vector3(-0.2282f, -0.0100f, -0.0619f),
+            new Vector3(-0.2256f, -0.0159f, -0.0668f),
+            new Vector3(-0.2291f, -0.0032f, -0.0668f),
+        };
         public const string MountName = "WingMount";
         //  날개가 쉼 자세에서 벌어지는 최대 각. 위로는 조금만 — 더 올리면 날개 끝이 판정 원 밖으로 25% 넘게 나간다(10°에서 25%).
         internal const float WingUp = 8f;
@@ -63,6 +71,7 @@ namespace LOP
             public Animator Animator;
             public Transform Hips;
             public FlappyMountHead Head;
+            public Transform HeadBone;   // 사람형 뼈대가 아니면 없다 — 그땐 머리 높이를 자세별 고정값으로
         }
 
         private readonly ActorRegistry actorRegistry;
@@ -221,6 +230,7 @@ namespace LOP
                 livePoseHandlers++;
                 seat.Animator = animator;
                 seat.Hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                seat.HeadBone = animator.GetBoneTransform(HumanBodyBones.Head);
             }
             //  별·내 새 화살표가 기수 머리 꼭대기에 맞춘다 — 새를 둘 다 못 불러와도 걸터앉은 자세라 그 높이.
             if (seat.Visual.TryGetComponent<FlappyMountHead>(out var head) == false)
@@ -283,11 +293,6 @@ namespace LOP
                 seat.Tilt = FlappyTilt.Step(seat.Tilt, targetTilt, dt);
             }
 
-            if (seat.Head != null)
-            {
-                seat.Head.TopAboveBall = HeadTopAboveBallAt(seat.Round, seat.Tilt, config.BodyRadius);
-            }
-
             // 아래 계산은 "치비가 보는 쪽(+z)이 앞"인 틀에서 한다. 그 틀을 월드에서 진행 방향(+x)으로 돌리고, 뿌리의 회전을
             // 되돌려 뿌리 기준 값으로 쓴다 — 뿌리가 어느 쪽을 보든 새와 기수는 늘 진행 방향을 본다.
             var frame = Quaternion.Inverse(seat.Visual.transform.rotation) * RaceFrame;
@@ -302,6 +307,7 @@ namespace LOP
                 FlappyRoundMountPose.PoseRider(seat.Model, seat.RestRotation, seat.RestScale, seat.PoseHandler, ref seat.PoseBuffer,
                                                seat.Animator, center, seat.Tilt);
                 Flap(seat, vy, dt);
+                UpdateHeadTop(seat);
                 return;
             }
 
@@ -334,15 +340,22 @@ namespace LOP
             seat.Model.localRotation = body * seat.RestRotation;
             seat.Model.localPosition = hip - seat.Model.localRotation * Vector3.Scale(seat.Model.localScale, hipsLocal);
             Flap(seat, vy, dt);
+            UpdateHeadTop(seat);
         }
 
-        /// <summary>기수 머리카락 꼭대기가 공 꼭대기보다 높은 만큼 — 기울기(도, 부리가 위로 +)만큼 공 중심을 축으로 돈 자리.</summary>
-        public static float HeadTopAboveBallAt(bool round, float tilt, float radius)
+        // 별·화살표는 "뿌리 + 공 지름"(뿌리 크기 안 곱함) 위에 이 값을 더해 찍는다 — 같은 기준으로 잰다.
+        private void UpdateHeadTop(Seat seat)
         {
-            float forward = round ? HeadTopForward : SeatedHeadTopForward;
-            float up = radius + (round ? HeadTopAboveBall : SeatedHeadTopAboveBall);
-            float rad = tilt * Mathf.Deg2Rad;
-            return forward * Mathf.Sin(rad) + up * Mathf.Cos(rad) - radius;
+            if (seat.Head == null || seat.HeadBone == null)
+            {
+                return;
+            }
+            float top = float.MinValue;
+            foreach (var p in CrownPoints)
+            {
+                top = Mathf.Max(top, seat.HeadBone.TransformPoint(p).y);
+            }
+            seat.Head.TopAboveBall = top - (seat.Visual.transform.position.y + 2f * config.BodyRadius);
         }
 
         // 날개 — 오를 때 빠르게, 평소 느리게 퍼덕인다.

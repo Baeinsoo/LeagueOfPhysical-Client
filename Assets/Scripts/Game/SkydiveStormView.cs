@@ -415,6 +415,11 @@ namespace LOP
                     case StormHazardKind.HardLanding:
                         AddPop("쿵!", at, new Color(1f, 0.85f, 0.35f), 1.4f);
                         break;
+                    case StormHazardKind.MovingImpact:
+                        AddPop("쾅!", at, new Color(1f, 0.6f, 0.3f), 1.5f);
+                        body.TumbleAxis = new Vector3(UnityEngine.Random.Range(-1f, 1f), 0.2f, UnityEngine.Random.Range(-1f, 1f)).normalized;
+                        body.TumbleStart = now;
+                        break;
                 }
             }
         }

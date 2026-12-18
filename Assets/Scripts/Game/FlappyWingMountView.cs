@@ -25,16 +25,19 @@ namespace LOP
         public const float HeadTopAboveBall = 0.11f;
         /// <summary>대체 새에 걸터앉은 기수의 머리카락 꼭대기 — 엎드린 것보다 훨씬 높다(시험에서 잰 값).</summary>
         public const float SeatedHeadTopAboveBall = 0.73f;
-        //  치비 머리카락 꼭대기 후보(머리 뼈 기준). 기울기마다 가장 높은 점이 달라서, 엎드림·걸터앉기 ±20°에서 실제로 꼭대기였던 점들을 잰 값이다.
-        //  매 프레임 이 중 가장 높은 것을 머리 꼭대기로 쓴다 — 뼈를 따라가므로 기울기·뿌리 크기·외형 교체에도 그림과 맞는다.
+        //  머리카락 꼭대기 후보(몸의 정수리 자리 HatAnchor 기준, 위 = +Y). 기울기마다 가장 높은 점이 달라서, 엎드림·걸터앉기
+        //  ±25°에서 실제로 꼭대기였던 점들을 잰 값이다. 매 프레임 이 중 가장 높은 것을 쓴다 — 뼈를 따라가므로 기울기·뿌리 크기·
+        //  외형 교체에도 그림과 맞는다. 정수리 자리 기준이라 몸마다 머리 뼈 길이가 달라도 된다(ChibiHeadSpots와 같은 이유).
         private static readonly Vector3[] CrownPoints =
         {
-            new Vector3(-0.2024f, 0.0575f, 0.0248f),
-            new Vector3(-0.2076f, 0.0444f, 0.0155f),
-            new Vector3(-0.2284f, -0.0038f, -0.0588f),
-            new Vector3(-0.2282f, -0.0100f, -0.0619f),
-            new Vector3(-0.2256f, -0.0159f, -0.0668f),
-            new Vector3(-0.2291f, -0.0032f, -0.0668f),
+            new Vector3(0.0217f, -0.0280f, -0.0496f),
+            new Vector3(0.0248f, -0.0267f, -0.0452f),
+            new Vector3(0.0155f, -0.0199f, -0.0329f),
+            new Vector3(-0.0588f, 0.0067f, 0.0123f),
+            new Vector3(-0.0619f, 0.0073f, 0.0185f),
+            new Vector3(-0.0668f, 0.0055f, 0.0247f),
+            new Vector3(-0.0668f, 0.0073f, 0.0117f),
+            new Vector3(-0.0594f, 0.0030f, 0.0284f),
         };
         public const string MountName = "WingMount";
         //  날개가 쉼 자세에서 벌어지는 최대 각. 위로는 조금만 — 더 올리면 날개 끝이 판정 원 밖으로 25% 넘게 나간다(10°에서 25%).
@@ -71,7 +74,7 @@ namespace LOP
             public Animator Animator;
             public Transform Hips;
             public FlappyMountHead Head;
-            public Transform HeadBone;   // 사람형 뼈대가 아니면 없다 — 그땐 머리 높이를 자세별 고정값으로
+            public Transform Crown;   // 몸의 정수리 자리. 없는 몸이면 머리 높이를 자세별 고정값으로
         }
 
         private readonly ActorRegistry actorRegistry;
@@ -230,7 +233,8 @@ namespace LOP
                 livePoseHandlers++;
                 seat.Animator = animator;
                 seat.Hips = animator.GetBoneTransform(HumanBodyBones.Hips);
-                seat.HeadBone = animator.GetBoneTransform(HumanBodyBones.Head);
+                var headBone = animator.GetBoneTransform(HumanBodyBones.Head);
+                seat.Crown = headBone != null ? headBone.Find(ChibiHeadSpots.HatAnchorName) : null;
             }
             //  별·내 새 화살표가 기수 머리 꼭대기에 맞춘다 — 새를 둘 다 못 불러와도 걸터앉은 자세라 그 높이.
             if (seat.Visual.TryGetComponent<FlappyMountHead>(out var head) == false)
@@ -346,14 +350,19 @@ namespace LOP
         // 별·화살표는 "뿌리 + 공 지름"(뿌리 크기 안 곱함) 위에 이 값을 더해 찍는다 — 같은 기준으로 잰다.
         private void UpdateHeadTop(Seat seat)
         {
-            if (seat.Head == null || seat.HeadBone == null)
+            if (seat.Head == null)
             {
+                return;
+            }
+            if (seat.Crown == null)
+            {
+                seat.Head.TopAboveBall = seat.Round ? HeadTopAboveBall : SeatedHeadTopAboveBall;
                 return;
             }
             float top = float.MinValue;
             foreach (var p in CrownPoints)
             {
-                top = Mathf.Max(top, seat.HeadBone.TransformPoint(p).y);
+                top = Mathf.Max(top, seat.Crown.TransformPoint(p).y);
             }
             seat.Head.TopAboveBall = top - (seat.Visual.transform.position.y + 2f * config.BodyRadius);
         }

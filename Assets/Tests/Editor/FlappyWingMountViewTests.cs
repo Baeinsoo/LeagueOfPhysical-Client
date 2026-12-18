@@ -782,6 +782,35 @@ namespace LOP.Tests
             Assert.AreEqual(ChibiExpression.Surprise, Chibi);
         }
 
+        //  벌린 아래 부리는 끝이 아래로 내려간다 — 축 방향이 뒤집히면 위 부리 쪽으로 접혀 들어간다.
+        [Test]
+        public void 부리는_아래로_벌어진다()
+        {
+            RideFace();
+            float before = BeakTipY();
+            entity.Add(new FlappyDash { DashRemaining = 0.4f });
+            Frames(30);
+            Assert.Less(BeakTipY(), before - 0.01f, "부리 끝이 내려가야 한다");
+        }
+
+        private float BeakTipY()
+        {
+            SkinnedMeshRenderer mesh = null;
+            Transform bone = BoneOf(Mount, "BeakLower");
+            foreach (var r in Mount.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name == "BeakLower") mesh = r;
+            int bi = System.Array.IndexOf(mesh.bones, bone);
+            var m = bone.localToWorldMatrix * mesh.sharedMesh.bindposes[bi];
+            //  부리 끝 = 뼈의 쉴 때 방향(로컬 +Y)으로 가장 먼 점 — 뼈 로컬에서 고르고 월드 높이를 잰다.
+            var local = mesh.sharedMesh.bindposes[bi];
+            Vector3 tip = Vector3.zero; float best = float.MinValue;
+            foreach (var v in mesh.sharedMesh.vertices)
+            {
+                float along = local.MultiplyPoint3x4(v).y;
+                if (along > best) { best = along; tip = v; }
+            }
+            return m.MultiplyPoint3x4(tip).y;
+        }
+
         [Test]
         public void 기절_중_바뀐_얼굴도_기절색()
         {

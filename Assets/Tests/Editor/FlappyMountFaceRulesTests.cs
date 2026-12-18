@@ -76,11 +76,57 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 다이브_속도면_집중()
+        public void 다이브_속도로_떨어지면_당황하다가_집중()
         {
-            var look = FlappyMountFaceRules.Step(Fresh(), In(vy: -0.8f * MaxFall));
-            Assert.AreEqual(MountFace.Focus, look.Face);
+            var s = Fresh();
+            Assert.AreEqual(MountFace.Panic, Run(s, In(vy: -0.8f * MaxFall), 0.2f).Face, "처음엔 당황");
+            var look = Run(s, In(vy: -0.8f * MaxFall), 0.4f);
+            Assert.AreEqual(MountFace.Focus, look.Face, "다이브 속도에서 잠시 뒤 계획대로");
             Assert.AreEqual(ChibiExpression.Surprise, look.Chibi);
+        }
+
+        //  원조 물리로 높이를 지키며 날면(0.6초마다 날갯짓) 한 주기 끝에 최고 낙하의 0.9배까지 떨어진다 — 평범한 비행이 당황·집중으로 보이면 안 된다.
+        [Test]
+        public void 평범하게_날면_평상시만()
+        {
+            var s = Fresh();
+            float vy = 0f, since = 0.6f;   // 첫 프레임부터 날갯짓
+            for (int i = 0; i < 60 * 6; i++)
+            {
+                since += Dt;
+                if (since >= 0.6f) { vy = Flap; since = 0f; }
+                else vy = UnityEngine.Mathf.Max(-MaxFall, vy - 33.75f * Dt);
+                var look = FlappyMountFaceRules.Step(s, In(vy: vy));
+                Assert.That(look.Face, Is.EqualTo(MountFace.Normal).Or.EqualTo(MountFace.Blink), "프레임 " + i + " vy " + vy);
+                Assert.AreEqual(ChibiExpression.Normal, look.Chibi);
+            }
+        }
+
+        [Test]
+        public void 날갯짓을_멈추고_떨어지면_당황()
+        {
+            var s = Fresh();
+            Run(s, In(vy: Flap), 0.05f);
+            float vy = Flap;
+            MountFaceLook look = default;
+            for (float t = 0f; t < 1.0f; t += Dt)
+            {
+                vy = UnityEngine.Mathf.Max(-MaxFall, vy - 33.75f * Dt);
+                look = FlappyMountFaceRules.Step(s, In(vy: vy, diveOn: false));
+            }
+            Assert.AreEqual(MountFace.Panic, look.Face);
+        }
+
+        //  상승 기류는 세로 속도를 천천히 올린다 — 날갯짓으로 세지 않는다(기류를 나와 한 번 탭해도 연타가 아니다).
+        [Test]
+        public void 상승_기류로_오른_속도는_날갯짓이_아니다()
+        {
+            var s = Fresh();
+            Run(s, In(vy: -3f), 0.5f);
+            for (int i = 1; i <= 20; i++) FlappyMountFaceRules.Step(s, In(vy: -3f + 9f * i / 20f));   // 기류로 +6까지
+            Run(s, In(vy: 6f), 0.1f);
+            Run(s, In(vy: 2f), 0.1f);
+            Assert.AreEqual(MountFace.Normal, FlappyMountFaceRules.Step(s, In(vy: Flap)).Face);
         }
 
         [Test]
@@ -184,6 +230,8 @@ namespace LOP.Tests
             Assert.AreEqual(ChibiExpression.Normal, look.Chibi);
         }
 
+        [TestCase(3, 5, ChibiExpression.Normal)]   // 가운데 등수는 보통
+        [TestCase(4, 5, ChibiExpression.Despair)]
         [TestCase(1, 8, ChibiExpression.Cheer)]
         [TestCase(3, 8, ChibiExpression.Normal)]
         [TestCase(4, 8, ChibiExpression.Normal)]

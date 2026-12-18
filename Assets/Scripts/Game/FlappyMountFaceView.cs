@@ -42,6 +42,7 @@ namespace LOP
         private readonly List<FlappyBirdLook> scratch = new List<FlappyBirdLook>();
         private readonly HashSet<string> seen = new HashSet<string>();
         private readonly List<string> gone = new List<string>();
+        private int maxRacers;
 
         public FlappyMountFaceView(GameFramework.World.EntityRegistry entityRegistry, GameFramework.World.IWorld world,
                                    EntityRenderClock renderClock, IFlappyBirdLooks looks, FlappyConfig config, FlappyMapRulesField rules)
@@ -60,7 +61,9 @@ namespace LOP
         public void LateTick(float dt)
         {
             looks.Fill(scratch);
-            int racers = CountRacers();
+            // 판의 인원 = 지금까지 본 가장 많은 새 수 — 나간 사람이 사라져도 등수 기준이 줄지 않게.
+            maxRacers = Mathf.Max(maxRacers, scratch.Count);
+            int racers = maxRacers;
             seen.Clear();
             foreach (var look in scratch)
             {
@@ -125,16 +128,6 @@ namespace LOP
             bird.LastY = y;
             bird.HasLast = true;
             return bird.RenderVy;
-        }
-
-        private int CountRacers()
-        {
-            int n = 0;
-            foreach (var e in entityRegistry.All)
-            {
-                if (e.Get<EntityKind>()?.Kind == EntityType.Character) n++;
-            }
-            return n;
         }
 
         private void Attach(Bird bird)

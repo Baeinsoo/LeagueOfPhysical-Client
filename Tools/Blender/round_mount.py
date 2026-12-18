@@ -289,7 +289,8 @@ bind(body, {'Head': headw, 'Body': lambda v: 1 - headw(v)})
 bind(objs['Tail'], {'Tail': 1.0}); bind(objs['Tuft'], {'Tuft': 1.0})
 bind(objs['Beak'], {'Beak': 1.0}); bind(objs['BeakLower'], {'BeakLower': 1.0})
 for ob in FACE_OBJS:
-    bind(ob, {'Head': 1.0})
+    #  혀는 아래 부리를 따라 벌어진다(게임이 BeakLower 뼈를 돌린다). 나머지 얼굴은 머리에.
+    bind(ob, {'BeakLower': 1.0} if '_Tongue' in ob.name else {'Head': 1.0})
 for s in 'LR':
     bind(objs['Wing' + s], {'Wing' + s: 1.0}); bind(objs['Leg' + s], {'Leg' + s: 1.0})
     if 'Cheek' + s in objs: bind(objs['Cheek' + s], {'Head': 1.0})

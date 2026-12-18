@@ -34,6 +34,7 @@ namespace LOP
         internal bool WasStunned;
         internal float StunElapsed;
         internal bool Panicking;
+        internal float FallTime;
         internal float TroughVy;
         internal float PrevVy;
         internal bool Armed = true;   // 날갯짓으로 센 오름이 끝나(속도가 다시 줄기 시작해)야 다음 날갯짓을 센다
@@ -54,6 +55,7 @@ namespace LOP
 
     /// <summary>
     /// 상황에 맞는 탈것 표정을 고른다(spec 2026-12-18 §4.1). 기절 &gt; 결승 &gt; 부스트 &gt; 다이브 &gt; 빠른 낙하 &gt; 연속 날갯짓 &gt; 평상시.
+    /// 낙하 표정은 날갯짓을 0.7초 넘게 멈추고 떨어질 때만 — 높이를 지키는 평범한 비행에서도 주기 끝엔 빠르게 떨어지기 때문이다.
     /// 그림만 바꾸는 규칙이라 판정·시뮬과 무관하다.
     /// </summary>
     public static class FlappyMountFaceRules
@@ -61,7 +63,10 @@ namespace LOP
         internal const float ShockSeconds = 0.15f;
         internal const float PanicEnter = 0.55f;
         internal const float PanicExit = 0.40f;
-        internal const float FlapRise = 0.5f;          // 최근 가장 낮던 세로 속도에서 날갯짓 힘의 이만큼 오르면 날갯짓
+        internal const float FlapRise = 0.5f;          // 최근 가장 낮던 세로 속도에서 날갯짓 힘의 이만큼 오르고
+        internal const float FlapPeak = 0.8f;          // 날갯짓 힘의 이만큼까지 올라야 날갯짓(상승 기류는 천천히 덜 올린다)
+        internal const float FallAfterFlap = 0.7f;     // 마지막 날갯짓 뒤 이만큼 지나야 낙하 표정 — 높이를 지키는 날갯짓 주기(0.6초)보다 길게
+        internal const float PanicLead = 0.4f;         // 다이브 속도여도 처음 이만큼은 당황, 그 뒤 "계획대로"
         internal const float RapidWindow = 0.4f;       // 이 안에 또 날갯짓하면 연타
         internal const float StrainSeconds = 0.25f;
         internal const float MinHold = 0.2f;           // 당황·집중·힘주기는 켜지면 최소 이만큼
@@ -103,11 +108,14 @@ namespace LOP
 
             float fall = -input.Vy;
             float max = input.MaxFallSpeed;
-            s.Panicking = s.Panicking ? fall >= PanicExit * max : fall >= PanicEnter * max;
+            // 원조 물리로 높이를 지키며 날면 한 주기 끝에 최고 낙하의 0.9배까지 떨어진다 — 날갯짓을 멈추고 떨어질 때만 낙하 표정.
+            bool letGo = s.SinceFlap >= FallAfterFlap;
+            s.Panicking = letGo && (s.Panicking ? fall >= PanicExit * max : fall >= PanicEnter * max);
+            s.FallTime = s.Panicking ? s.FallTime + dt : 0f;
 
             MountFace pick;
             if (input.Dashing) pick = MountFace.Boost;
-            else if (input.DiveOn && max > 0f && fall >= input.DiveMinFallRatio * max) pick = MountFace.Focus;
+            else if (s.Panicking && input.DiveOn && max > 0f && fall >= input.DiveMinFallRatio * max && s.FallTime > PanicLead) pick = MountFace.Focus;
             else if (s.Panicking) pick = MountFace.Panic;
             else if (s.StrainLeft > 0f) pick = MountFace.Strain;
             else pick = MountFace.Normal;
@@ -133,6 +141,11 @@ namespace LOP
             if (firstLook)
             {
                 s.TroughVy = input.Vy;
+                if (input.Vy >= FlapPeak * input.FlapImpulse)
+                {
+                    s.SinceFlap = 0f;   // 처음 볼 때 크게 오르는 중이면 방금 날갯짓한 것으로 본다
+                    s.Armed = false;
+                }
                 return;
             }
             if (s.Armed == false)
@@ -149,7 +162,7 @@ namespace LOP
                 s.TroughVy = input.Vy;
             }
             // 그린 움직임은 부드럽게 해 오름이 몇 프레임에 퍼진다 — 한 프레임 차이가 아니라 최근 바닥에서 오른 만큼으로 센다.
-            if (input.Vy - s.TroughVy > FlapRise * input.FlapImpulse)
+            if (input.Vy - s.TroughVy > FlapRise * input.FlapImpulse && input.Vy >= FlapPeak * input.FlapImpulse)
             {
                 if (s.SinceFlap <= RapidWindow)
                 {
@@ -218,7 +231,7 @@ namespace LOP
         private static ChibiExpression FinishChibi(in MountFaceInput input)
         {
             if (input.Placement == 1) return ChibiExpression.Cheer;
-            if (input.Placement > 0 && input.Racers > 0 && input.Placement > input.Racers / 2) return ChibiExpression.Despair;
+            if (input.Placement > 0 && input.Racers > 0 && input.Placement > (input.Racers + 1) / 2) return ChibiExpression.Despair;   // 아래 절반(가운데 등수는 보통)
             return ChibiExpression.Normal;
         }
     }

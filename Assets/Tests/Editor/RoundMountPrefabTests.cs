@@ -100,5 +100,15 @@ namespace LOP.Tests
             }
             Assert.Greater(normal, 0);
         }
+    
+        //  혀는 아래 부리를 벌릴 때 같이 내려가야 한다 — 머리 뼈에 붙으면 부리와 떨어져 떠 보인다.
+        [TestCase("Yellow")]
+        [TestCase("Blue")]
+        public void 혀는_아래_부리_뼈에_붙는다(string color)
+        {
+            var tongue = Find(Load(color), "FaceDizzy_TongueC", bone: false).GetComponent<SkinnedMeshRenderer>();
+            var w = tongue.sharedMesh.boneWeights[0];
+            Assert.AreEqual("BeakLower", tongue.bones[w.boneIndex0].name);
+        }
     }
 }

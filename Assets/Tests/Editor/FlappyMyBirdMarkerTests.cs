@@ -185,5 +185,18 @@ namespace LOP.Tests
             float arrowLowest = R + FlappyMyBirdMarker.ArrowGap - FlappyMyBirdMarker.BobAmplitude;
             Assert.LessOrEqual(arrowLowest - starTop, 0.15f);
         }
+
+        //  걸터앉은 기수(대체 새)는 머리가 높다 — 화살표도 별과 같이 그만큼 올라간다.
+        [Test]
+        public void 걸터앉은_기수면_화살표도_그만큼_높다()
+        {
+            MyBird(new Vector3(10f, 2f, 0f));
+            visual.gameObject.AddComponent<FlappyMountHead>().TopAboveBall = FlappyWingMountView.HeadTopAboveBall + 0.6f;
+
+            marker.LateTick(0f);
+
+            float bottom = marker.Arrow.position.y - FlappyMyBirdMarker.ArrowHeight * 0.5f;
+            Assert.AreEqual(2f + 2f * R + FlappyMyBirdMarker.ArrowGap + 0.6f, bottom, FlappyMyBirdMarker.BobAmplitude + 1e-4f);
+        }
     }
 }

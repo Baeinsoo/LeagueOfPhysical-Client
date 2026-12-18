@@ -102,5 +102,25 @@ namespace LOP.Tests
             Assert.IsNotNull(stars.StarOf("a", 0).GetComponentInParent<StunAppearanceIgnore>(true),
                 "그림 자식이라 StunAppearance가 렌더러를 다시 모을 때 걸린다 — 기절색이 별에 묻고 별이 먼저 지워지면 죽은 렌더러에 쓴다");
         }
+
+        //  대체 새(걸터앉음)는 기수 머리가 훨씬 높다 — 별이 가슴을 지나지 않게 그 머리 꼭대기를 돈다.
+        [Test]
+        public void 걸터앉은_기수면_별도_그만큼_높이_돈다()
+        {
+            visual.AddComponent<FlappyMountHead>().TopAboveBall = FlappyWingMountView.HeadTopAboveBall + 0.6f;
+            Set(true);
+            stars.LateTick(0f);
+
+            float centerY = 2f + R;
+            float lowest = float.MaxValue, highest = float.MinValue;
+            for (int i = 0; i < FlappyStunStars.StarCount; i++)
+            {
+                float y = stars.StarOf("a", i).position.y;
+                lowest = Mathf.Min(lowest, y);
+                highest = Mathf.Max(highest, y);
+            }
+            Assert.That(lowest, Is.GreaterThanOrEqualTo(centerY + FlappyStunStars.Lift * R + 0.6f - FlappyStunStars.OrbitY * R - 1e-4f));
+            Assert.That(highest, Is.LessThanOrEqualTo(centerY + FlappyStunStars.Lift * R + 0.6f + FlappyStunStars.OrbitY * R + 1e-4f));
+        }
     }
 }

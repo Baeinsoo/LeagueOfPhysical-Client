@@ -8,10 +8,17 @@ namespace LOP.Tests
     /// 둥근 새 + 엎드린 기수가 판정 원(몸통 중심, 반지름 0.45)을 빈틈없이 덮고, 반지름의 25%까지만 삐져나온다(spec 2026-12-17 §1.1).
     /// 기울기는 몸통 중심을 축으로 돌므로 기울어도 같아야 한다.
     /// </summary>
+    [TestFixture("Assets/Art/Mounts/WingBird/WingBirdYellow.prefab")]
+    [TestFixture("Assets/Art/Mounts/WingBird/WingBirdBlue.prefab")]
     public class FlappyRoundMountCoverageTests
     {
         private const string ChibiPath = "Assets/Characters/Chibi/Chibi.prefab";
-        private const string BirdPath = "Assets/Art/Mounts/WingBird/WingBirdYellow.prefab";
+        private readonly string BirdPath;
+
+        public FlappyRoundMountCoverageTests(string birdPath)
+        {
+            BirdPath = birdPath;
+        }
         private const float Radius = 0.45f;
         private static readonly Vector3 Center = new Vector3(0f, Radius, 0f);
 

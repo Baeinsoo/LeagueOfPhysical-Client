@@ -77,7 +77,9 @@ namespace LOP
             Vector3 center = visual.transform.position + Vector3.up * config.BodyRadius;
             root.transform.SetPositionAndRotation(center, Quaternion.identity);
             float bob = Mathf.Sin(time * BobSpeed) * BobAmplitude;
-            arrow.transform.position = center + new Vector3(0f, config.BodyRadius + ArrowGap + ArrowHeight * 0.5f + bob, ArrowFrontZ);
+            //  별과 같이, 걸터앉은 기수(대체 새)면 머리가 높은 만큼 올린다.
+            float headExtra = FlappyMountHead.TopAboveBallOf(visual.transform) - FlappyWingMountView.HeadTopAboveBall;
+            arrow.transform.position = center + new Vector3(0f, config.BodyRadius + ArrowGap + headExtra + ArrowHeight * 0.5f + bob, ArrowFrontZ);
             //  그림 뿌리 크기가 1이 아니어도 월드 크기가 같게.
             Vector3 parentScale = visual.transform.lossyScale;
             arrow.transform.localScale = Divide(new Vector3(ArrowWidth, ArrowHeight, 1f), parentScale);

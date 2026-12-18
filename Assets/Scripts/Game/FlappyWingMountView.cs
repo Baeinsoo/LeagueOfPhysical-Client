@@ -23,6 +23,9 @@ namespace LOP
         private const float StandingHipHeight = 0.40f;   // 사람형 뼈대가 없는 몸이면 서 있는 치비의 엉덩이 높이로(원래 크기 기준)
         /// <summary>엎드린 기수의 머리카락 꼭대기가 판정 공 꼭대기보다 높은 만큼(덮음 시험에서 잰 0.56 − 0.45). 기절 별이 이 높이를 돈다.</summary>
         public const float HeadTopAboveBall = 0.11f;
+        /// <summary>대체 새에 걸터앉은 기수의 머리카락 꼭대기 — 엎드린 것보다 훨씬 높다(시험에서 잰 값).</summary>
+        public const float SeatedHeadTopAboveBall = 0.73f;
+        public const string MountName = "WingMount";
         //  날개가 쉼 자세에서 벌어지는 최대 각. 위로는 조금만 — 더 올리면 날개 끝이 판정 원 밖으로 25% 넘게 나간다(10°에서 25%).
         internal const float WingUp = 8f;
         internal const float WingDown = 28f;
@@ -215,6 +218,12 @@ namespace LOP
                 seat.Animator = animator;
                 seat.Hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             }
+            //  별·내 새 화살표가 기수 머리 꼭대기에 맞춘다 — 새를 둘 다 못 불러와도 걸터앉은 자세라 그 높이.
+            if (seat.Visual.TryGetComponent<FlappyMountHead>(out var head) == false)
+            {
+                head = seat.Visual.AddComponent<FlappyMountHead>();
+            }
+            head.TopAboveBall = seat.Round ? HeadTopAboveBall : SeatedHeadTopAboveBall;
             seat.Model.gameObject.SetActive(true);
             // 새·코스튬 렌더러가 늘었다 — 기절색·깜빡임이 전부에 걸리게 다시 모은다.
             actor.GetComponent<StunAppearance>()?.InvalidateRenderers();
@@ -224,7 +233,7 @@ namespace LOP
         private void Attach(Seat seat, GameObject prefab)
         {
             var bird = Object.Instantiate(prefab, seat.Visual.transform, false).transform;
-            bird.name = "WingMount";
+            bird.name = MountName;
             bird.localPosition = new Vector3(0f, config.BodyRadius, 0f);
             bird.localScale = Vector3.one * BirdScale;
             seat.Bird = bird;
@@ -263,7 +272,9 @@ namespace LOP
                 bool finished = entity.Get<FinishState>()?.Finished ?? false;
                 // 출발 전·결승 뒤엔 새를 기울이지 않는다(시뮬도 같다).
                 bool still = FlappyRiderPose.Upright(beforeStart, finished);
-                float targetTilt = still ? 0f : FlappyRiderPose.TiltDegrees(seat.SmoothVy, config.FlapImpulse, config.MaxFallSpeed);
+                // 내 새는 시뮬 속도로 — 그린 높이는 보정 때 몇 cm씩 튀어 부리가 따라 튄다. 남의 새는 시뮬 속도가 없어 그린 높이로.
+                float vy = entity.Has<GameFramework.World.Simulated>() ? SimVyAtRender(entity, seat.SmoothVy) : seat.SmoothVy;
+                float targetTilt = still ? 0f : FlappyRiderPose.TiltDegrees(vy, config.FlapImpulse, config.MaxFallSpeed);
                 seat.Tilt = FlappyTilt.Step(seat.Tilt, targetTilt, dt);
             }
 
@@ -342,6 +353,23 @@ namespace LOP
                 }
             }
             return headShape.TiltDegrees;
+        }
+
+        // 내 새의 시뮬 세로 속도를 그리는 시각(위치 보간과 같은 한 틱 뒤)에서 두 틱 사이로 보간한다. 저장된 틱이 없으면 최신 값.
+        private float SimVyAtRender(GameFramework.World.Entity entity, float fallback)
+        {
+            double secondsPerTick = renderClock.SecondsPerTick;
+            if (secondsPerTick > 0d)
+            {
+                double renderTick = renderClock.TimeFor(entity.Id) / secondsPerTick - 1d;
+                long lower = (long)System.Math.Floor(renderTick);
+                if (world.TryGetSavedMotion(lower, entity.Id, out var a) && world.TryGetSavedMotion(lower + 1, entity.Id, out var b))
+                {
+                    return Mathf.Lerp(a.Velocity.Y, b.Velocity.Y, (float)(renderTick - lower));
+                }
+            }
+            var velocity = entity.Get<GameFramework.World.Velocity>();
+            return velocity != null ? velocity.Linear.Y : fallback;
         }
 
         // 둥근 새는 날개 메시와 뼈가 같은 이름이다. 메시를 돌리면 뼈대와 어긋나므로 렌더러 없는 쪽(뼈)을 찾는다.

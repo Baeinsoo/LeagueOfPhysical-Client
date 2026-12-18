@@ -396,8 +396,11 @@ namespace LOP
             return headShape.TiltDegrees;
         }
 
-        // 내 새의 시뮬 세로 속도를 그리는 시각(위치 보간과 같은 한 틱 뒤)에서 두 틱 사이로 보간한다. 저장된 틱이 없으면 최신 값.
-        private float SimVyAtRender(GameFramework.World.Entity entity, float fallback)
+        private float SimVyAtRender(GameFramework.World.Entity entity, float fallback) => SimVyAtRender(world, renderClock, entity, fallback);
+
+        /// <summary>내 새의 시뮬 세로 속도를 그리는 시각(위치 보간과 같은 한 틱 뒤)에서 두 틱 사이로 보간한다. 저장된 틱이 없으면 최신 값.
+        /// 표정(<see cref="FlappyMountFaceView"/>)도 같은 값을 쓴다.</summary>
+        internal static float SimVyAtRender(GameFramework.World.IWorld world, EntityRenderClock renderClock, GameFramework.World.Entity entity, float fallback)
         {
             double secondsPerTick = renderClock.SecondsPerTick;
             if (secondsPerTick > 0d)

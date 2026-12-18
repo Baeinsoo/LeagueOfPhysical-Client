@@ -683,5 +683,137 @@ namespace LOP.Tests
             Assert.AreEqual(FlappyWingMountView.SeatedHeadTopAboveBall, measured, 0.05f, "걸터앉은 높이인지(엎드림 0.11과 구별)");
             Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.015f);
         }
+    
+        // ── 표정(spec 2026-12-18 §4.3) ──
+
+        private sealed class FakeLooks : IFlappyBirdLooks
+        {
+            public string Id = "1";
+            public bool Mine = true;
+            public bool Stunned;
+            public System.Func<Transform> Visual;
+            public void Fill(List<FlappyBirdLook> into)
+            {
+                into.Clear();
+                into.Add(new FlappyBirdLook(Id, Mine, Stunned, Visual()));
+            }
+        }
+
+        private FlappyMountFaceView faceView;
+        private FakeLooks looks;
+
+        private static readonly FlappyConfig FaceConfig = new FlappyConfig(forwardSpeed: 4.5f, flapImpulse: 10.125f, gravity: 33.75f, maxFallSpeed: 11.25f,
+            bodyRadius: 0.45f, bodyHeight: 0.9f, restitution: 0.35f, stunTime: 1.2f, invulnTime: 0.6f,
+            dashMult: 2.2f, dashDuration: 0.48f, dashChargeBase: 0f, dashChargeDive: 1.3f);
+
+        private void RideFace(bool mine = true, bool round = true)
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            if (round) assets.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Blue);
+            world.GameplayStartTick = 0;
+            assets.State[Blue] = MountLoad.Ready;
+            looks = new FakeLooks { Mine = mine, Visual = () => visual.transform };
+            var registry = (GameFramework.World.EntityRegistry)typeof(FlappyWingMountView)
+                .GetField("entityRegistry", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(view);
+            faceView = new FlappyMountFaceView(registry, world, clock, looks, FaceConfig, new FlappyMapRulesField());
+            Frames(2);
+        }
+
+        private void Frames(int n, float stepY = 0f)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                if (stepY != 0f) visual.transform.position += new Vector3(0f, stepY, 0f);
+                view.LateTick(1f / 60f);
+                faceView.LateTick(1f / 60f);
+            }
+        }
+
+        private void AssertOnlyFace(string face)
+        {
+            int on = 0;
+            foreach (var r in Mount.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name.StartsWith("Face") == false) continue;
+                bool expected = r.name.StartsWith("Face" + face + "_");
+                Assert.AreEqual(expected, r.gameObject.activeSelf, r.name);
+                if (expected) on++;
+            }
+            Assert.Greater(on, 0);
+        }
+
+        private float JawAngle()
+        {
+            var jaw = BoneOf(Mount, "BeakLower");
+            var rest = BoneOf(AssetDatabase.LoadAssetAtPath<GameObject>(Blue).transform, "BeakLower").localRotation;
+            return Quaternion.Angle(rest, jaw.localRotation);
+        }
+
+        private ChibiExpression Chibi => visual.GetComponent<ChibiFace>().expression;
+
+        [Test]
+        public void 평상시엔_평상시_얼굴()
+        {
+            RideFace();
+            Frames(10);
+            AssertOnlyFace("Normal");
+            Assert.Less(JawAngle(), 0.5f);
+        }
+
+        [Test]
+        public void 기절하면_기절_얼굴만_켜지고_부리가_벌어진다()
+        {
+            RideFace();
+            looks.Stunned = true;
+            Frames(30);
+            AssertOnlyFace("Dizzy");
+            Assert.Greater(JawAngle(), 20f, "벌림 24°·비틂 16°");
+            Assert.AreEqual(ChibiExpression.Dizzy, Chibi);
+        }
+
+        [Test]
+        public void 부스트면_부스트_얼굴()
+        {
+            RideFace();
+            entity.Add(new FlappyDash { DashRemaining = 0.4f });
+            Frames(30);
+            AssertOnlyFace("Boost");
+            Assert.AreEqual(FlappyMountFaceRules.BoostJaw, JawAngle(), 1f);
+            Assert.AreEqual(ChibiExpression.Surprise, Chibi);
+        }
+
+        [Test]
+        public void 기절_중_바뀐_얼굴도_기절색()
+        {
+            RideFace();
+            appearance.SetState(StunVisual.Stunned);
+            looks.Stunned = true;
+            Frames(30);
+            foreach (var r in Mount.GetComponentsInChildren<Renderer>(false))
+            {
+                if (r.name.StartsWith("FaceDizzy_EyeWhite")) Assert.AreEqual(StunColor.r, r.sharedMaterial.color.r, 1e-3f, r.name);
+            }
+        }
+
+        //  남의 새는 그린 움직임으로 — 꾸준히 빨리 떨어지면 당황, 한 프레임에 튄 높이(스냅 교정)는 속도로 치지 않는다.
+        [TestCase(-0.13f, 40, "Panic")]
+        [TestCase(-3f, 1, "Normal")]
+        public void 남의_새는_그린_움직임으로(float stepY, int frames, string face)
+        {
+            RideFace(mine: false);
+            Frames(frames, stepY);
+            Frames(1);
+            if (face == "Normal") AssertOnlyFace("Normal");
+            else AssertOnlyFace(face);
+        }
+
+        [Test]
+        public void 얼굴_묶음_없는_새는_치비만()
+        {
+            RideFace(round: false);
+            looks.Stunned = true;
+            Assert.DoesNotThrow(() => Frames(30));
+            Assert.AreEqual(ChibiExpression.Dizzy, Chibi);
+        }
     }
 }

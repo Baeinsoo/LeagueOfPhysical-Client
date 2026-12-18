@@ -187,8 +187,7 @@ namespace LOP
                 float k = dt > 0f ? 1f - Mathf.Exp(-dt / JawFollowSeconds) : 1f;
                 bird.JawDeg = Mathf.Lerp(bird.JawDeg, look.JawDeg, k);
                 bird.JawTwist = Mathf.Lerp(bird.JawTwist, look.JawTwistDeg, k);
-                // 아래 부리 뼈: 로컬 +Y = 부리 끝 방향, −X 둘레로 돌리면 끝이 아래로 내려간다(모델에서 잰 축).
-                bird.Jaw.localRotation = bird.JawRest * Quaternion.AngleAxis(bird.JawTwist, Vector3.up) * Quaternion.AngleAxis(-bird.JawDeg, Vector3.right);
+                bird.Jaw.localRotation = JawRotation(bird.JawRest, bird.JawDeg, bird.JawTwist);
             }
             if (bird.Chibi == null)
             {
@@ -200,6 +199,10 @@ namespace LOP
                 bird.ChibiShown = look.Chibi;
             }
         }
+
+        /// <summary>아래 부리 뼈 회전: 로컬 +Y = 부리 끝 방향, −X 둘레로 돌리면 끝이 아래로 내려간다(모델에서 잰 축). 덮음 시험도 같은 식을 쓴다.</summary>
+        internal static Quaternion JawRotation(Quaternion rest, float openDeg, float twistDeg)
+            => rest * Quaternion.AngleAxis(twistDeg, Vector3.up) * Quaternion.AngleAxis(-openDeg, Vector3.right);
 
         public void Dispose()
         {

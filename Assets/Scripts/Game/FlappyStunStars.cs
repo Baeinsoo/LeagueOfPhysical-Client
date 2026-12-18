@@ -109,11 +109,13 @@ namespace LOP
             Vector3 center = visual.position + Vector3.up * r;
             halo.Root.transform.SetPositionAndRotation(center, Quaternion.identity);
             Vector3 parentScale = visual.lossyScale;
+            //  걸터앉은 기수(대체 새)는 머리가 더 높다 — 그만큼 올려 돈다.
+            float lift = r * Lift + FlappyMountHead.TopAboveBallOf(visual) - FlappyWingMountView.HeadTopAboveBall;
             for (int k = 0; k < StarCount; k++)
             {
                 float a = time * SpinSpeed + k * PhaseStep;
                 var t = halo.Stars[k].transform;
-                t.position = center + new Vector3(Mathf.Cos(a) * r * OrbitX, r * Lift + Mathf.Sin(a) * r * OrbitY, FrontZ);
+                t.position = center + new Vector3(Mathf.Cos(a) * r * OrbitX, lift + Mathf.Sin(a) * r * OrbitY, FrontZ);
                 t.localScale = new Vector3(StarSize / Mathf.Max(1e-4f, parentScale.x), StarSize / Mathf.Max(1e-4f, parentScale.y), 1f);
             }
         }

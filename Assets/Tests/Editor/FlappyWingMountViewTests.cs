@@ -377,6 +377,7 @@ namespace LOP.Tests
         public void 둥근_새에서_오래_타도_기수가_달아나지_않는다()
         {
             RideRound(started: true);
+            var restHips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position - (visual.transform.position + new Vector3(0f, 0.45f, 0f));
             float maxTilt = 0f;
             for (int i = 0; i < 300; i++)
             {
@@ -385,9 +386,12 @@ namespace LOP.Tests
                 maxTilt = Mathf.Max(maxTilt, Mathf.Abs(RoundTilt()));
             }
             Assert.Greater(maxTilt, 5f, "기울기가 안 바뀌어 이 시험이 지키는 상황이 안 생겼다");
-            var ballCenter = visual.transform.position + new Vector3(0f, 0.45f, 0f);
-            var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
-            Assert.Less(Vector3.Distance(hips, ballCenter), 0.6f, "엉덩이 " + hips.ToString("F3"));
+
+            // 멈춰서 기울기가 0으로 돌아오면 엉덩이도 처음 자리(공 중심 기준)로 돌아와야 한다 — 조금씩 쌓이면 여기서 어긋난다.
+            for (int i = 0; i < 120; i++) view.LateTick(1f / 30f);
+            Assert.AreEqual(0f, RoundTilt(), 0.5f, "멈춘 뒤 기울기가 0으로 돌아오지 않아 비교할 수 없다");
+            var after = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position - (visual.transform.position + new Vector3(0f, 0.45f, 0f));
+            Assert.Less(Vector3.Distance(after, restHips), 0.01f, "처음 " + restHips.ToString("F3") + " / 나중 " + after.ToString("F3"));
         }
 
         [TestCase(0f)]
@@ -405,6 +409,60 @@ namespace LOP.Tests
             var head = RiderAnimator.GetBoneTransform(HumanBodyBones.Head).position;
             var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
             Assert.Greater(head.x - hips.x, 0.1f, "기수도 진행 방향(+x)으로 엎드림");
+        }
+
+        //  내 새는 그려진 높이가 아니라 시뮬 속도로 기운다 — 보정 때 그림이 몇 cm 튀어도 부리가 따라 튀지 않게.
+        [Test]
+        public void 내_새_기울기는_그려진_높이가_아니라_시뮬_속도를_따른다()
+        {
+            RideRound(started: true);
+            entity.Add(new GameFramework.World.Simulated());
+            entity.Add(new GameFramework.World.Velocity { Linear = new System.Numerics.Vector3(4.5f, -8f, 0f) });   // 떨어지는 중
+            for (int i = 0; i < 30; i++)
+            {
+                visual.transform.position = new Vector3(0f, i * 0.3f, 0f);   // 그림은 오르는 것처럼(보정으로 위로 튐)
+                view.LateTick(1f / 30f);
+            }
+            Assert.Less(RoundTilt(), -5f, "떨어지는 새는 부리가 아래로");
+        }
+
+        [Test]
+        public void 결승한_내_새는_기울지_않는다()
+        {
+            RideRound(started: true);
+            entity.Add(new GameFramework.World.Simulated());
+            entity.Add(new GameFramework.World.Velocity { Linear = new System.Numerics.Vector3(4.5f, -8f, 0f) });
+            entity.Add(new FinishState { FinishedTick = 10 });
+            for (int i = 0; i < 30; i++)
+            {
+                visual.transform.position = new Vector3(0f, -i * 0.3f, 0f);
+                view.LateTick(1f / 30f);
+            }
+            Assert.AreEqual(0f, RoundTilt(), 0.5f);
+        }
+
+        //  기절 별·내 새 화살표가 기수 머리 꼭대기에 맞춰 돈다 — 둥근 새(엎드림)와 대체 새(걸터앉음)는 머리 높이가 다르다.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 머리_꼭대기_높이는_실제_기수_머리와_맞는다(bool round)
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            world.GameplayStartTick = 0;
+            if (round)
+            {
+                assets.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Blue);
+                assets.State[Blue] = MountLoad.Ready;
+            }
+            else
+            {
+                assets.State[Blue] = MountLoad.Failed;
+                assets.State[FlappyWingMountView.FallbackAddress] = MountLoad.Ready;   // 가짜 자산 = 공 모양(뼈대 없음)
+            }
+            for (int i = 0; i < 4; i++) view.LateTick(1f / 30f);
+
+            float ballTop = visual.transform.position.y + 0.9f;
+            float measured = MountSilhouette.HighestY(new[] { Model.gameObject }) - ballTop;
+            Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.05f, "잰 머리 꼭대기 " + measured.ToString("F3"));
         }
     }
 }

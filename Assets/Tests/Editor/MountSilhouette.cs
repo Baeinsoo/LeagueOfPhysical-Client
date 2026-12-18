@@ -95,6 +95,30 @@ namespace LOP.Tests
             return z;
         }
 
+        /// <summary>렌더러 꼭짓점 중 가장 높은 y.</summary>
+        public static float HighestY(IEnumerable<GameObject> roots)
+        {
+            float y = float.MinValue;
+            foreach (var root in roots)
+            {
+                foreach (var r in root.GetComponentsInChildren<Renderer>())
+                {
+                    if (r.enabled == false) continue;
+                    Vector3[] world;
+                    if (r is SkinnedMeshRenderer smr && smr.sharedMesh != null) world = Skin(smr);
+                    else if (r is MeshRenderer && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null)
+                    {
+                        var verts = mf.sharedMesh.vertices;
+                        world = new Vector3[verts.Length];
+                        for (int i = 0; i < verts.Length; i++) world[i] = r.transform.localToWorldMatrix.MultiplyPoint3x4(verts[i]);
+                    }
+                    else continue;
+                    foreach (var w in world) y = Mathf.Max(y, w.y);
+                }
+            }
+            return y;
+        }
+
         // 뼈 행렬로 꼭짓점의 월드 자리를 직접 구한다. BakeMesh의 배율 처리는 렌더러 배율이 어디서 오느냐에 따라 달라 믿기 어렵다.
         private static Vector3[] Skin(SkinnedMeshRenderer smr)
         {

@@ -23,6 +23,9 @@ namespace LOP
         private const float StandingHipHeight = 0.40f;   // 사람형 뼈대가 없는 몸이면 서 있는 치비의 엉덩이 높이로(원래 크기 기준)
         /// <summary>엎드린 기수의 머리카락 꼭대기가 판정 공 꼭대기보다 높은 만큼(덮음 시험에서 잰 0.56 − 0.45). 기절 별이 이 높이를 돈다.</summary>
         public const float HeadTopAboveBall = 0.11f;
+        /// <summary>대체 새에 걸터앉은 기수의 머리카락 꼭대기 — 엎드린 것보다 훨씬 높다(시험에서 잰 값).</summary>
+        public const float SeatedHeadTopAboveBall = 0.73f;
+        public const string MountName = "WingMount";
         //  날개가 쉼 자세에서 벌어지는 최대 각. 위로는 조금만 — 더 올리면 날개 끝이 판정 원 밖으로 25% 넘게 나간다(10°에서 25%).
         internal const float WingUp = 8f;
         internal const float WingDown = 28f;
@@ -224,7 +227,7 @@ namespace LOP
         private void Attach(Seat seat, GameObject prefab)
         {
             var bird = Object.Instantiate(prefab, seat.Visual.transform, false).transform;
-            bird.name = "WingMount";
+            bird.name = MountName;
             bird.localPosition = new Vector3(0f, config.BodyRadius, 0f);
             bird.localScale = Vector3.one * BirdScale;
             seat.Bird = bird;
@@ -234,6 +237,7 @@ namespace LOP
             seat.WingR = Bone(bird, "WingR") ?? bird.Find("WingR");
             seat.WingLRest = seat.WingL != null ? seat.WingL.localRotation : Quaternion.identity;
             seat.WingRRest = seat.WingR != null ? seat.WingR.localRotation : Quaternion.identity;
+            bird.gameObject.AddComponent<FlappyMountHead>().TopAboveBall = seat.Round ? HeadTopAboveBall : SeatedHeadTopAboveBall;
             var saddle = bird.Find("Saddle");
             seat.SaddleLocal = saddle != null ? saddle.localPosition : DefaultSaddle;
         }
@@ -263,7 +267,10 @@ namespace LOP
                 bool finished = entity.Get<FinishState>()?.Finished ?? false;
                 // 출발 전·결승 뒤엔 새를 기울이지 않는다(시뮬도 같다).
                 bool still = FlappyRiderPose.Upright(beforeStart, finished);
-                float targetTilt = still ? 0f : FlappyRiderPose.TiltDegrees(seat.SmoothVy, config.FlapImpulse, config.MaxFallSpeed);
+                // 내 새는 시뮬 속도로 — 그린 높이는 보정 때 몇 cm씩 튀어 부리가 따라 튄다. 남의 새는 시뮬 속도가 없어 그린 높이로.
+                var velocity = entity.Has<GameFramework.World.Simulated>() ? entity.Get<GameFramework.World.Velocity>() : null;
+                float vy = velocity != null ? velocity.Linear.Y : seat.SmoothVy;
+                float targetTilt = still ? 0f : FlappyRiderPose.TiltDegrees(vy, config.FlapImpulse, config.MaxFallSpeed);
                 seat.Tilt = FlappyTilt.Step(seat.Tilt, targetTilt, dt);
             }
 

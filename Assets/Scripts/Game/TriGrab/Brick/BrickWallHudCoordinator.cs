@@ -52,7 +52,7 @@ namespace LOP
             var hud = windowManager.Open<BrickWallHudView>();
             this.hud = hud;
             hud?.SetLeaveCallback(() => AskAndLeaveAsync().Forget());
-            windowManager.Open<DebugHudView>();
+            CommonHudWindows.Open(windowManager);
             //  카운트다운(3·2·1·쾅!)과 대기 인원은 벽 허물기 HUD가 직접 그린다 — 공용 카운트다운 창을 또 열면 겹친다.
             opened = true;
         }

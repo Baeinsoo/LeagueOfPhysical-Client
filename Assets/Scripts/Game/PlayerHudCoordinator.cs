@@ -40,7 +40,7 @@ namespace LOP
             windowManager.Open<GamePadView>();
             windowManager.Open<StatsView>();
             windowManager.Open<CharacterHudView>();
-            windowManager.Open<DebugHudView>();
+            CommonHudWindows.Open(windowManager);
             _opened = true;
         }
     }

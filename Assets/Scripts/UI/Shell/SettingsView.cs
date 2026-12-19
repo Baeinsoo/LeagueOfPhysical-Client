@@ -16,6 +16,8 @@ namespace LOP.UI
         private Button _shakeOff;
         private Button _namesHide;
         private Button _namesShow;
+        private Button _pingHide;
+        private Button _pingShow;
         private Button _fxOn;
         private Button _fxOff;
         private Button _stickFollow;
@@ -31,6 +33,8 @@ namespace LOP.UI
             _shakeOff = Root.Q<Button>("settings-shake-off");
             _namesHide = Root.Q<Button>("settings-names-hide");
             _namesShow = Root.Q<Button>("settings-names-show");
+            _pingHide = Root.Q<Button>("settings-ping-hide");
+            _pingShow = Root.Q<Button>("settings-ping-show");
             _fxOn = Root.Q<Button>("settings-fx-on");
             _fxOff = Root.Q<Button>("settings-fx-off");
             _stickFollow = Root.Q<Button>("settings-stick-follow");
@@ -43,6 +47,8 @@ namespace LOP.UI
             if (_shakeOff != null) _shakeOff.clicked += OnShakeOff;
             if (_namesHide != null) _namesHide.clicked += OnNamesHide;
             if (_namesShow != null) _namesShow.clicked += OnNamesShow;
+            if (_pingHide != null) _pingHide.clicked += OnPingHide;
+            if (_pingShow != null) _pingShow.clicked += OnPingShow;
             Refresh();
         }
 
@@ -56,6 +62,8 @@ namespace LOP.UI
             if (_shakeOff != null) _shakeOff.clicked -= OnShakeOff;
             if (_namesHide != null) _namesHide.clicked -= OnNamesHide;
             if (_namesShow != null) _namesShow.clicked -= OnNamesShow;
+            if (_pingHide != null) _pingHide.clicked -= OnPingHide;
+            if (_pingShow != null) _pingShow.clicked -= OnPingShow;
             base.OnClose();
         }
 
@@ -67,6 +75,8 @@ namespace LOP.UI
         private void OnFxOff() => SetHighFx(false);
         private void OnNamesHide() => SetShowOpponentNames(false);
         private void OnNamesShow() => SetShowOpponentNames(true);
+        private void OnPingHide() => SetShowPing(false);
+        private void OnPingShow() => SetShowPing(true);
 
         //  누르는 즉시 디스크에 쓴다 — 폰에서 앱을 날리면(스와이프 종료) 저장 안 된 PlayerPrefs가 사라진다.
         internal void SetMoveStickLocked(bool locked)
@@ -90,6 +100,13 @@ namespace LOP.UI
             Refresh();
         }
 
+        internal void SetShowPing(bool show)
+        {
+            NetworkDisplayPrefs.SetShowPing(show);
+            PlayerPrefs.Save();
+            Refresh();
+        }
+
         internal void SetHighFx(bool on)
         {
             BrickWallStageLighting.HighFx = on;
@@ -103,6 +120,7 @@ namespace LOP.UI
             bool showNames = FlappyDisplayPrefs.ShowOpponentNames;
             bool fx = BrickWallStageLighting.HighFx;
             bool locked = MoveStickPrefs.Locked;
+            bool showPing = NetworkDisplayPrefs.ShowPing;
             _stickFollow?.EnableInClassList(OnClass, !locked);
             _stickLocked?.EnableInClassList(OnClass, locked);
             _fxOn?.EnableInClassList(OnClass, fx);
@@ -111,6 +129,8 @@ namespace LOP.UI
             _shakeOff?.EnableInClassList(OnClass, shakeOff);
             _namesHide?.EnableInClassList(OnClass, !showNames);
             _namesShow?.EnableInClassList(OnClass, showNames);
+            _pingHide?.EnableInClassList(OnClass, !showPing);
+            _pingShow?.EnableInClassList(OnClass, showPing);
         }
     }
 }

@@ -31,6 +31,7 @@ namespace LOP
             }
 
             windowManager.Open<LOP.UI.PanchigiTurnView>();
+            CommonHudWindows.Open(windowManager);
             opened = true;
         }
     }

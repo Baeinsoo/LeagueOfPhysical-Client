@@ -108,7 +108,7 @@ namespace LOP
             //  조작면을 먼저 열어 Window 밴드 맨 아래에 깐다(전체화면 탭 면이라 위 위젯 입력을 막지 않게).
             _pad = windowManager.Open<CardRushPadView>();
             windowManager.Open<RaceHudView>();
-            windowManager.Open<DebugHudView>();
+            CommonHudWindows.Open(windowManager);
             windowManager.Open<RaceStartView>();   // 출발 전엔 카드가 안 돈다 — 대기·카운트다운을 보여 준다
             _opened = true;
         }

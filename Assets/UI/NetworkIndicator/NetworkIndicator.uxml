@@ -1,0 +1,15 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="NetworkIndicator.uss" />
+    <ui:VisualElement name="net-root" class="net-root" picking-mode="Ignore">
+        <ui:VisualElement name="net-row" class="net-row" picking-mode="Ignore">
+            <ui:Label name="net-ping" class="net-ping" text="0ms" picking-mode="Ignore" />
+            <!-- 신호 막대 세 개. 색은 단계 클래스(경고·심각)가 정한다. 누를 수 없다(아래 화면의 날갯짓·발사를 막지 않게). -->
+            <ui:VisualElement name="net-icon" class="net-icon" picking-mode="Ignore">
+                <ui:VisualElement class="net-bar net-bar--1" picking-mode="Ignore" />
+                <ui:VisualElement class="net-bar net-bar--2" picking-mode="Ignore" />
+                <ui:VisualElement class="net-bar net-bar--3" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Label name="net-message" class="net-message" text="" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

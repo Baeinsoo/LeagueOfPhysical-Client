@@ -33,7 +33,7 @@ namespace LOP
 
             // 조작면을 먼저 열어 Window 밴드 맨 아래에 깐다(전체화면이라 위 위젯 입력을 막지 않게).
             windowManager.Open<DodgePadView>();
-            windowManager.Open<DebugHudView>();
+            CommonHudWindows.Open(windowManager);
             _opened = true;
         }
     }

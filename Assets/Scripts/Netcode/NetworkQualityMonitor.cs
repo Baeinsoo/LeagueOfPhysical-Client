@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using GameFramework.Netcode;
+using UnityEngine;
+using VContainer;
+using VContainer.Unity;
+
+namespace LOP
+{
+    /// <summary>
+    /// 연결 상태를 판정해 들고 있는 곳(게임 스코프). 이미 들어오는 신호를 모은다 — 서버의 입력 타이밍 창(핸들러가
+    /// <see cref="OnTimingWindow"/>로 넘김), 스냅샷 도착 간격, Mirror 핑. 판정 규칙은 GameFramework <see cref="NetworkQualityJudge"/>.
+    /// 오른쪽 위 아이콘(<c>NetworkIndicatorView</c>)과 디버그 HUD가 읽는다. spec 2026-12-19-network-quality-indicator.
+    /// <para>폰이 한 프레임 멈추면(GC 등) 그 사이 스냅샷·퐁이 몰려 네트워크가 흔들린 것처럼 보인다. 프레임 멈칫은 네트워크가
+    /// 아니므로(spec §1) 최근 가장 긴 프레임만큼 스냅샷 간격에서 빼고, 멈춘 프레임에 받은 핑은 흔들림 계산에서 뺀다.</para>
+    /// </summary>
+    public sealed class NetworkQualityMonitor : ITickable, IDisposable
+    {
+        private const double FrameHitchSeconds = 0.06;
+        private const double FrameHitchCountSeconds = 5;
+        private const double FrameHitchDiscountSeconds = 1;
+
+        private readonly NetworkQualityJudge judge;
+        private readonly SnapshotArrivalStats snapshots;
+        private readonly Func<double> rtt;
+        private readonly Action<Action<double>> unsubscribeRtt;
+        private readonly Func<double> now;
+        private readonly Func<double> snapshotNow;
+        private readonly Func<double> frameDelta;
+        private readonly Func<bool> playing;
+        private readonly bool devDiagnostics;
+        private readonly Action<double> onRttSample;
+        private readonly Queue<(double time, double delta)> frameHitches = new Queue<(double, double)>();
+        private readonly RttSampleWindow judgedSamples = new RttSampleWindow();
+        private bool begun;
+        private NetworkQualityLevel loggedLevel;
+        private NetworkQualityCause loggedCauses;
+        private int lastMaxD;
+        private int lastPrune;
+
+        [Inject]
+        public NetworkQualityMonitor(SnapshotArrivalStats snapshots, GameFramework.Runner.IRunner runner)
+            : this(new NetworkQualityJudge(NetworkQualityThresholds.Default), snapshots,
+                () => Mirror.NetworkTime.rtt,
+                cb => Mirror.NetworkTime.OnRttSample += cb,
+                cb => Mirror.NetworkTime.OnRttSample -= cb,
+                () => Time.unscaledTimeAsDouble,
+                //  스냅샷은 GameEntityMessageHandler가 Time.timeAsDouble로 기록한다 — 같은 시계로 물어야 한다(긴 프레임마다 두 시계가 벌어진다).
+                () => Time.timeAsDouble,
+                () => Time.unscaledDeltaTime,
+                () => runner.gameState == GameFramework.Runner.RunnerState.Playing,
+                devDiagnostics: UnityEngine.Application.isEditor || Debug.isDebugBuild)
+        {
+        }
+
+        public NetworkQualityMonitor(NetworkQualityJudge judge, SnapshotArrivalStats snapshots, Func<double> rtt,
+            Action<Action<double>> subscribeRtt, Action<Action<double>> unsubscribeRtt,
+            Func<double> now, Func<double> snapshotNow, Func<double> frameDelta, Func<bool> playing, bool devDiagnostics)
+        {
+            this.judge = judge;
+            this.snapshots = snapshots;
+            this.rtt = rtt;
+            this.unsubscribeRtt = unsubscribeRtt;
+            this.now = now;
+            this.snapshotNow = snapshotNow;
+            this.frameDelta = frameDelta;
+            this.playing = playing;
+            this.devDiagnostics = devDiagnostics;
+            onRttSample = OnRttSample;
+            subscribeRtt(onRttSample);
+        }
+
+        public NetworkQualityLevel Level => judge.Level;
+
+        public NetworkQualityCause Causes => judge.Causes;
+
+        public double RttMs => rtt() * 1000;
+
+        /// <summary>최근 10초 순간 핑(초). 디버그 HUD 그래프가 읽는다. 멈춘 프레임에 받은 것도 그래프엔 들어간다(흔들림 판정에서만 뺀다).</summary>
+        public RttSampleWindow Samples { get; } = new RttSampleWindow();
+
+        /// <summary>최근 5초 안 0.06초 넘게 걸린 프레임 수.</summary>
+        public int FrameHitchesLast5s => frameHitches.Count;
+
+        public void OnTimingWindow(int maxD, int pruneCount, int seqGapCount)
+        {
+            lastMaxD = maxD;
+            lastPrune = pruneCount;
+            judge.OnTimingWindow(now(), maxD, pruneCount, seqGapCount);
+        }
+
+        public void Tick()
+        {
+            double t = now();
+            RecordFrameHitch(t);
+            if (begun == false && snapshots.LatestTick >= 0)
+            {
+                judge.Begin(t);
+                begun = true;
+            }
+
+            double st = snapshotNow();
+            double incoming = Math.Max(snapshots.RecentMaxInterval(st), snapshots.SinceLastArrival(st));
+            incoming = Math.Max(0, incoming - RecentLongestFrame(t));
+            double jitter = judgedSamples.StdDev(t);
+            if (playing())
+            {
+                judge.Update(t, rtt(), jitter, incoming, snapshots.AverageInterval);
+            }
+            else
+            {
+                //  판이 끝나면 서버가 스냅샷을 멈춘다 — 그 조용함은 연결 탓이 아니다. 새 신호 없이 단계만 내려가게 한다.
+                judge.Update(t, 0, 0, 0, 0);
+            }
+
+            if (devDiagnostics && (judge.Level != loggedLevel || judge.Causes != loggedCauses))
+            {
+                loggedLevel = judge.Level;
+                loggedCauses = judge.Causes;
+                Debug.LogWarning(FormatLog(judge.Level, judge.Causes, RttMs, jitter * 1000, incoming * 1000, lastMaxD, lastPrune, frameHitches.Count));
+            }
+        }
+
+        public void Dispose() => unsubscribeRtt(onRttSample);
+
+        public static string FormatLog(NetworkQualityLevel level, NetworkQualityCause causes, double rttMs, double jitterMs, double snapMaxMs,
+            int maxD, int prune, int hitches)
+        {
+            string name = level switch
+            {
+                NetworkQualityLevel.Warning => "경고",
+                NetworkQualityLevel.Critical => "심각",
+                _ => "정상",
+            };
+            return $"[NetQuality] {name} 원인={causes} rtt={Math.Round(rttMs)} jitter={Math.Round(jitterMs)} snapMax={Math.Round(snapMaxMs)} maxD={maxD} prune={prune} frameHitch={hitches}";
+        }
+
+        private void OnRttSample(double sample)
+        {
+            double t = now();
+            Samples.Add(t, sample);
+            if (frameDelta() <= FrameHitchSeconds)
+            {
+                judgedSamples.Add(t, sample);
+            }
+        }
+
+        private void RecordFrameHitch(double t)
+        {
+            double d = frameDelta();
+            if (d > FrameHitchSeconds)
+            {
+                frameHitches.Enqueue((t, d));
+            }
+            while (frameHitches.Count > 0 && frameHitches.Peek().time < t - FrameHitchCountSeconds)
+            {
+                frameHitches.Dequeue();
+            }
+        }
+
+        //  최근 1초 안에서 가장 길었던 멈춘 프레임. 그동안 쌓인 스냅샷 간격은 폰 탓이다.
+        private double RecentLongestFrame(double t)
+        {
+            double longest = 0;
+            foreach (var (time, delta) in frameHitches)
+            {
+                if (time >= t - FrameHitchDiscountSeconds && delta > longest)
+                {
+                    longest = delta;
+                }
+            }
+            return longest;
+        }
+    }
+}

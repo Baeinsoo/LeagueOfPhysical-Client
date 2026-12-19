@@ -15,14 +15,17 @@ namespace LOP
         private readonly IRunner runner;
         private readonly InputTimingStats inputTimingStats;
         private readonly LeadState leadState;
+        private readonly NetworkQualityMonitor networkQualityMonitor;
         private readonly ISubscriber<InputTimingToC> inputTimingSubscriber;
 
-        public GameInputTimingMessageHandler(IRunner runner, InputTimingStats inputTimingStats, LeadState leadState, ISubscriber<InputTimingToC> inputTimingSubscriber)
+        public GameInputTimingMessageHandler(IRunner runner, InputTimingStats inputTimingStats, LeadState leadState, ISubscriber<InputTimingToC> inputTimingSubscriber,
+            NetworkQualityMonitor networkQualityMonitor)
         {
             this.runner = runner;
             this.inputTimingStats = inputTimingStats;
             this.leadState = leadState;
             this.inputTimingSubscriber = inputTimingSubscriber;
+            this.networkQualityMonitor = networkQualityMonitor;
         }
 
         protected override void Subscribe() => Track(inputTimingSubscriber.Subscribe(OnInputTimingToC));
@@ -30,6 +33,7 @@ namespace LOP
         private void OnInputTimingToC(InputTimingToC message)
         {
             inputTimingStats.Update(message.AvgD, message.MaxD, message.PruneCount, message.SeqGapCount);
+            networkQualityMonitor.OnTimingWindow(message.MaxD, message.PruneCount, message.SeqGapCount);
 
             if (!leadState.Enabled)
             {

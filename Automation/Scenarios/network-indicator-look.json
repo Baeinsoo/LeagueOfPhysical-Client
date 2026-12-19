@@ -1,30 +1,107 @@
 {
   "name": "network-indicator-look",
-  "description": "네트워크 상태 표시 확인(spec 2026-12-19). 지연 흉내(150 ms, 흔들림 0.5, 손실 5%)를 건 채 플래피 한 판 — 오른쪽 위에 핑 숫자(설정 '핑 표시'를 먼저 켜 둔다: PlayerPrefs lop.net.showPing=1)와 주황/빨강 아이콘이 뜨는지, 아이콘을 누르면 원인 한 줄이 2초 뜨는지 찍는다. 전제: 로컬 클러스터(local-k8s)가 떠 있다.",
+  "description": "네트워크 상태 표시 확인(spec 2026-12-19). 지연 흉내(150 ms, 흔들림 0.5, 손실 5%)를 건 채 플래피 한 판 — 오른쪽 위에 핑 숫자(설정 '핑 표시'를 먼저 켜 둔다: PlayerPrefs lop.net.showPing=1)와 주황/빨강 아이콘이 뜨는지, 단계가 올라갈 때 원인 한 줄이 2초 저절로 뜨는지(아이콘은 누를 수 없다) 찍는다. 전제: 로컬 클러스터(local-k8s)가 떠 있다.",
   "repeat": 1,
   "setup": [
-    { "op": "play_exit", "optional": true },
-    { "op": "set_environment", "env": "local-k8s" },
-    { "op": "set_latency", "ms": 150, "jitter": 0.5, "jitter_speed": 2, "loss": 5, "scramble": 2 },
-    { "op": "auto_flap", "on": true },
-    { "op": "play_enter" },
-    { "op": "boot_to_lobby", "timeout_s": 120 }
+    {
+      "op": "play_exit",
+      "optional": true
+    },
+    {
+      "op": "set_environment",
+      "env": "local-k8s"
+    },
+    {
+      "op": "set_latency",
+      "ms": 150,
+      "jitter": 0.5,
+      "jitter_speed": 2,
+      "loss": 5,
+      "scramble": 2
+    },
+    {
+      "op": "auto_flap",
+      "on": true
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 60,
+      "optional": true
+    },
+    {
+      "op": "ui_click",
+      "text": "확인",
+      "timeout_s": 5,
+      "optional": true
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 60
+    }
   ],
   "loop": [
-    { "op": "select_game", "game_mode_id": 6, "queue": "casual" },
-    { "op": "ui_click", "name": "play-button", "timeout_s": 20 },
-    { "op": "wait_state", "state": "InMatch", "timeout_s": 180 },
-    { "op": "wait", "seconds": 12 },
-    { "op": "screenshot", "as": "net-12s" },
-    { "op": "wait", "seconds": 4 },
-    { "op": "screenshot", "as": "net-16s" },
-    { "op": "touch", "device": "touch", "x": 0.971, "y": 0.27 },
-    { "op": "wait", "seconds": 0.5 },
-    { "op": "screenshot", "as": "net-tap" },
-    { "op": "wait", "seconds": 3 },
-    { "op": "screenshot", "as": "net-tap-gone" }
+    {
+      "op": "select_game",
+      "game_mode_id": 6,
+      "queue": "casual"
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "wait",
+      "seconds": 5
+    },
+    {
+      "op": "screenshot",
+      "as": "net-5s"
+    },
+    {
+      "op": "wait",
+      "seconds": 12
+    },
+    {
+      "op": "screenshot",
+      "as": "net-12s"
+    },
+    {
+      "op": "wait",
+      "seconds": 4
+    },
+    {
+      "op": "screenshot",
+      "as": "net-16s"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.5
+    },
+    {
+      "op": "screenshot",
+      "as": "net-tap"
+    },
+    {
+      "op": "wait",
+      "seconds": 3
+    },
+    {
+      "op": "screenshot",
+      "as": "net-tap-gone"
+    }
   ],
   "teardown": [
-    { "op": "play_exit" }
+    {
+      "op": "play_exit"
+    }
   ]
 }

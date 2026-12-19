@@ -38,6 +38,16 @@
                     <ui:Button name="settings-names-show" text="보기" class="kit-toggle__opt" />
                 </ui:VisualElement>
             </ui:VisualElement>
+            <ui:VisualElement name="settings-ping-row" class="settings-row">
+                <ui:VisualElement class="settings-row__text">
+                    <ui:Label text="핑 표시" class="kit-title settings-row__label" />
+                    <ui:Label text="판 중에 오른쪽 위에 핑(ms)을 늘 띄워요" class="settings-row__hint" />
+                </ui:VisualElement>
+                <ui:VisualElement class="kit-toggle">
+                    <ui:Button name="settings-ping-hide" text="숨기기" class="kit-toggle__opt" />
+                    <ui:Button name="settings-ping-show" text="보기" class="kit-toggle__opt" />
+                </ui:VisualElement>
+            </ui:VisualElement>
             <ui:VisualElement name="settings-fx-row" class="settings-row">
                 <ui:VisualElement class="settings-row__text">
                     <ui:Label text="연출 효과" class="kit-title settings-row__label" />

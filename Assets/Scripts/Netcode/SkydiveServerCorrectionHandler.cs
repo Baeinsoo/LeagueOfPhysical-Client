@@ -140,6 +140,12 @@ namespace LOP
                 downed.StartTick = snap.downedStartTick;
                 downed.EndTick = snap.downedEndTick;
                 downed.Cause = (SkydiveRespawnCause)(snap.downedCause - 1);
+                //  서버가 쓰러뜨린 몸은 완주가 아니다. 남의 반죽은 클라가 안 걸어 그 사이 "살아서 접지 = 완주"로 적혔을 수 있다.
+                var finish = entity.Get<FinishState>();
+                if (finish != null)
+                {
+                    finish.FinishedTick = FinishState.NotFinished;
+                }
             }
             else
             {

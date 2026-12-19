@@ -343,6 +343,33 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 서버가_쓰러졌다면_내가_예측한_완주는_지운다()
+        {
+            //  남의 반죽은 클라가 안 건다 — 그 사이 다음 틱에 "살아서 접지 = 완주"로 적혀 남는다.
+            //  서버의 쓰러진 몸은 완주가 아니다(TryBeginDown이 완주한 몸을 거른다).
+            var handler = Fixture.Handler(out _, out var diver);
+            if (diver.Get<FinishState>() == null) diver.Add(new FinishState());
+            diver.Get<FinishState>().FinishedTick = 12;
+            Assert.IsTrue(diver.Get<FinishState>().Finished, "실제로 완주로 적힌 채 시작한다");
+
+            handler.ApplyAuthoritative(diver, DownedSnap(diver.Id, 77, cause: (int)SkydiveRespawnCause.Landing + 1), Fixture.TickInterval);
+
+            Assert.IsFalse(diver.Get<FinishState>().Finished);
+        }
+
+        [Test]
+        public void 서버가_쓰러지지_않았다면_완주는_그대로다()
+        {
+            var handler = Fixture.Handler(out _, out var diver);
+            if (diver.Get<FinishState>() == null) diver.Add(new FinishState());
+            diver.Get<FinishState>().FinishedTick = 12;
+
+            handler.ApplyAuthoritative(diver, Fixture.Snap(diver.Id, tick: 0), Fixture.TickInterval);
+
+            Assert.AreEqual(12, diver.Get<FinishState>().FinishedTick);
+        }
+
+        [Test]
         public void 서버가_없다면_뗀다()
         {
             var handler = Fixture.Handler(out _, out var diver);

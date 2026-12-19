@@ -89,6 +89,7 @@ namespace LOP
             builder.Register<RenderCorrectionSmootherFactory>(Lifetime.Singleton);
             builder.Register<InputTimingStats>(Lifetime.Singleton);
             builder.Register<GameFramework.Netcode.SnapshotArrivalStats>(Lifetime.Singleton);
+            builder.Register<NetworkQualityMonitor>(Lifetime.Singleton).AsImplementedInterfaces().AsSelf();
             builder.Register<LeadState>(Lifetime.Singleton);
             builder.Register<GameFramework.Netcode.INetworkTime, MirrorNetworkTime>(Lifetime.Singleton);
             builder.Register(_ => new GameFramework.Netcode.SequenceBuffer<InputCommand>(128), Lifetime.Singleton);

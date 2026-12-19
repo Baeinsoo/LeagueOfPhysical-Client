@@ -20,6 +20,7 @@ namespace LOP.UI
         private double messageUntil = double.NegativeInfinity;
         private string message;
 
+        [VContainer.Inject]
         public NetworkIndicatorViewModel(LOP.NetworkQualityMonitor monitor)
             : this(() => monitor.Level, () => monitor.Causes, () => monitor.RttMs, () => LOP.NetworkDisplayPrefs.ShowPing, () => Time.unscaledTimeAsDouble)
         {

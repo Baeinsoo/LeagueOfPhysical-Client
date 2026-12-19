@@ -76,6 +76,14 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void SnapshotConstructor_IsTheInjectionPoint()
+        {
+            var ctor = typeof(NetworkQualityMonitor).GetConstructor(new[] { typeof(SnapshotArrivalStats) });
+            Assert.IsNotNull(ctor);
+            Assert.IsTrue(ctor.IsDefined(typeof(VContainer.InjectAttribute), false), "생성자가 둘 — [Inject]가 없으면 VContainer가 Func 쪽을 고른다");
+        }
+
+        [Test]
         public void RttMs_FromAverage()
         {
             var m = Make(rtt: 0.0594);

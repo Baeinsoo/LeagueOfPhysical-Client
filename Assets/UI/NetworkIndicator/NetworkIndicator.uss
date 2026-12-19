@@ -2,18 +2,19 @@
     flex-grow: 1;
 }
 
-/* 오른쪽 위 구석. 디버그 HUD 손잡이는 왼쪽 위라 겹치지 않는다. */
+/* 오른쪽 위. 구석은 모드마다 순위판·기록판·아이템 칸이 이미 쓴다(가장 긴 것이 활쏘기 착탄 기록판, 위에서 248px) —
+   모드마다 비키게 하면 HUD가 바뀔 때마다 깨지므로 모두 그 아래 같은 자리에 둔다. 기준 해상도 1920×1080. */
 .net-row {
     position: absolute;
-    top: 10px;
-    right: 14px;
+    top: 260px;
+    right: 24px;
     flex-direction: row;
     align-items: flex-end;
 }
 
 .net-ping {
     color: rgb(255, 255, 255);
-    font-size: 22px;
+    font-size: 32px;
     -unity-font-style: bold;
     -unity-text-outline-width: 1.5px;
     -unity-text-outline-color: rgba(0, 0, 0, 0.75);
@@ -28,28 +29,28 @@
     color: rgb(255, 72, 64);
 }
 
-/* 손가락으로 누를 수 있게 44px. 막대는 아래 맞춤으로 키가 커진다. */
+/* 손가락으로 누를 수 있게 넉넉히(기준 해상도 64px ≈ 폰에서 44pt 이상). 막대는 아래 맞춤으로 키가 커진다. */
 .net-icon {
-    width: 44px;
-    height: 44px;
+    width: 64px;
+    height: 64px;
     flex-direction: row;
     align-items: flex-end;
     justify-content: center;
-    padding-bottom: 8px;
+    padding-bottom: 12px;
     background-color: rgba(10, 10, 14, 0.55);
     border-radius: 10px;
 }
 
 .net-bar {
-    width: 7px;
-    margin: 0 2px;
+    width: 10px;
+    margin: 0 3px;
     border-radius: 2px;
     background-color: rgb(255, 255, 255);
 }
 
-.net-bar--1 { height: 9px; }
-.net-bar--2 { height: 17px; }
-.net-bar--3 { height: 25px; }
+.net-bar--1 { height: 13px; }
+.net-bar--2 { height: 25px; }
+.net-bar--3 { height: 37px; }
 
 .net--warn .net-bar {
     background-color: rgb(255, 170, 40);
@@ -67,12 +68,12 @@
 
 .net-message {
     position: absolute;
-    top: 62px;
-    right: 14px;
-    max-width: 420px;
+    top: 336px;
+    right: 24px;
+    max-width: 560px;
     padding: 8px 12px;
     color: rgb(255, 255, 255);
-    font-size: 20px;
+    font-size: 28px;
     white-space: normal;
     background-color: rgba(10, 10, 14, 0.82);
     border-radius: 8px;

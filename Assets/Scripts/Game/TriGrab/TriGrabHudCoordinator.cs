@@ -58,7 +58,7 @@ namespace LOP
             var pad = windowManager.Open<TriGrabPadView>();
             pad?.SetLeaveCallback(() => AskAndLeaveAsync().Forget());
             windowManager.Open<TriGrabHudView>();
-            windowManager.Open<DebugHudView>();
+            CommonHudWindows.Open(windowManager);
             windowManager.Open<RaceStartView>();   // 출발 전엔 쏠 수 없다 — 대기·카운트다운을 보여 준다
             _opened = true;
         }

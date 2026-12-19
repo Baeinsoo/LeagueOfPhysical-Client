@@ -80,6 +80,8 @@ namespace LOP
 
             builder.Register<DebugHudViewModel>(Lifetime.Transient);
             builder.Register<DebugHudView>(Lifetime.Transient);
+            builder.Register<NetworkIndicatorViewModel>(Lifetime.Transient);
+            builder.Register<NetworkIndicatorView>(Lifetime.Transient);
 
             builder.Register<MatchSeed>(Lifetime.Singleton).AsSelf().As<IMatchSeed>();
             builder.Register<ReconciliationStats>(Lifetime.Singleton);

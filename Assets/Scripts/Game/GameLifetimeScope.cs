@@ -51,6 +51,7 @@ namespace LOP
                 // 전역 WindowManager에 게임 스코프 View 팩토리 기여: Open<T>가 게임 스코프 resolver로 생성 → IPlayerContext 주입.
                 var windowManager = container.Resolve<IWindowManager>();
                 viewRegistrations.Add(windowManager.RegisterViewFactory<DebugHudView>(() => container.Resolve<DebugHudView>()));
+                viewRegistrations.Add(windowManager.RegisterViewFactory<NetworkIndicatorView>(() => container.Resolve<NetworkIndicatorView>()));
                 viewRegistrations.Add(windowManager.RegisterViewFactory<PresenceToastView>(() => container.Resolve<PresenceToastView>()));
                 RegisterViewFactories(container, windowManager, viewRegistrations);
             });

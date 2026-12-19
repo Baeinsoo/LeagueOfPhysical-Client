@@ -1,0 +1,79 @@
+.net-root {
+    flex-grow: 1;
+}
+
+/* 오른쪽 위 구석. 디버그 HUD 손잡이는 왼쪽 위라 겹치지 않는다. */
+.net-row {
+    position: absolute;
+    top: 10px;
+    right: 14px;
+    flex-direction: row;
+    align-items: flex-end;
+}
+
+.net-ping {
+    color: rgb(255, 255, 255);
+    font-size: 22px;
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1.5px;
+    -unity-text-outline-color: rgba(0, 0, 0, 0.75);
+    margin-right: 6px;
+}
+
+.net-ping--warn {
+    color: rgb(255, 170, 40);
+}
+
+.net-ping--crit {
+    color: rgb(255, 72, 64);
+}
+
+/* 손가락으로 누를 수 있게 44px. 막대는 아래 맞춤으로 키가 커진다. */
+.net-icon {
+    width: 44px;
+    height: 44px;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 8px;
+    background-color: rgba(10, 10, 14, 0.55);
+    border-radius: 10px;
+}
+
+.net-bar {
+    width: 7px;
+    margin: 0 2px;
+    border-radius: 2px;
+    background-color: rgb(255, 255, 255);
+}
+
+.net-bar--1 { height: 9px; }
+.net-bar--2 { height: 17px; }
+.net-bar--3 { height: 25px; }
+
+.net--warn .net-bar {
+    background-color: rgb(255, 170, 40);
+}
+
+/* 심각은 막대 둘이 꺼진다 — 색만으로 구분하지 않게(색약). */
+.net--crit .net-bar {
+    background-color: rgb(255, 72, 64);
+}
+
+.net--crit .net-bar--2,
+.net--crit .net-bar--3 {
+    background-color: rgba(255, 255, 255, 0.25);
+}
+
+.net-message {
+    position: absolute;
+    top: 62px;
+    right: 14px;
+    max-width: 420px;
+    padding: 8px 12px;
+    color: rgb(255, 255, 255);
+    font-size: 20px;
+    white-space: normal;
+    background-color: rgba(10, 10, 14, 0.82);
+    border-radius: 8px;
+}

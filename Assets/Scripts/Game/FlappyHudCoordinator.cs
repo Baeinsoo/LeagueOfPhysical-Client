@@ -135,7 +135,7 @@ namespace LOP
             //  정보 HUD는 입력면 바로 위 — 입력을 안 잡으므로 엄지를 막지 않는다. 완주·탈락 뒤에도 닫지 않는다
             //  (관전 중에도 막대가 남은 새들을 보여 준다. 내 새가 없으면 순위 판만 숨는다).
             windowManager.Open<RaceHudView>();
-            windowManager.Open<DebugHudView>();
+            CommonHudWindows.Open(windowManager);
             windowManager.Open<RaceStartView>();
             _opened = true;
             //  카메라는 UpdateCamera가 매 틱 스스로 잡는다. 여기서 기록만 해 두면, 그 전에

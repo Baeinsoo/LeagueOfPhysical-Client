@@ -125,6 +125,9 @@ namespace Mirror
         // "rttVariance" instead of "rttVar" for consistency with older versions.
         public static double rttVariance => _rtt.Variance;
 
+        // LOP 로컬 수정 — 순간 핑(평균에 섞기 전 값)을 밖으로 낸다(네트워크 상태 표시, 2026-12-19). Mirror 업데이트 때 다시 단다.
+        public static event Action<double> OnRttSample;
+
         // RuntimeInitializeOnLoadMethod -> fast playmode without domain reload
         [RuntimeInitializeOnLoadMethod]
         public static void ResetStatics()
@@ -197,6 +200,7 @@ namespace Mirror
             // how long did this message take to come back
             double newRtt = localTime - message.localTime;
             _rtt.Add(newRtt);
+            OnRttSample?.Invoke(newRtt);   // LOP 로컬 수정 — 위 OnRttSample 참고
 
             // feed unadjusted prediction error into our exponential moving average
             // store adjusted prediction error for debug / GUI purposes

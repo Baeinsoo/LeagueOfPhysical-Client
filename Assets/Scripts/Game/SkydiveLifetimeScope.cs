@@ -12,6 +12,10 @@ namespace LOP
     /// <summary>Skydive 덩어리(클라) — 떨어지는 월드, 남도 예측하되 스냅샷 권위로 자세를 맞춘다.</summary>
     public class SkydiveLifetimeScope : GameLifetimeScope
     {
+        /// <summary>내 몸인가 — 내 id는 월드가 만들어진 뒤에 정해지므로 물을 때마다 읽는다.</summary>
+        internal static Predicate<GameFramework.World.Entity> MineOnly(IGameDataStore store)
+            => entity => entity.Id == store.userEntityId;
+
         [SerializeField] private CameraController cameraController;
 
         protected override bool ShowHealthBars => false;
@@ -88,7 +92,9 @@ namespace LOP
                 c.Resolve<StormHazardSystem>(),
                 lasers: c.Resolve<LaserField>(),
                 //  착지 반죽을 내 화면이 바로 건다 — 다시 떨어지기에 걸리는 몸은 서버처럼 뺀다.
-                retries: c.Resolve<RetryField>()), Lifetime.Singleton)
+                retries: c.Resolve<RetryField>(),
+                //  단 내 몸만. 남의 반죽은 입력을 늦게 알아 틀릴 수 있어 서버 확정을 받아 보인다(스펙 §8.5).
+                decidesLandingDown: MineOnly(c.Resolve<IGameDataStore>())), Lifetime.Singleton)
                 .As<GameFramework.World.IWorld>().AsSelf();
 
             //  레이저를 그린다. 판정과 같은 식에 같은 틱을 넣으므로 그림과 판정이 어긋나지 않는다.

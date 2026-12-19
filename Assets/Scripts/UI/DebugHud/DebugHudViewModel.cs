@@ -19,6 +19,7 @@ namespace LOP.UI
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly RemoteInterpolationClock remoteInterpolationClock;
         private readonly LeadState leadState;
+        private readonly NetworkQualityMonitor networkQualityMonitor;
 
         // 멈춤 횟수는 틱 업데이터가 세션 내내 누적한다. 측정 창의 답("이 창에 멈춤이 있었나")을
         // 얻으려면 리셋 시점 값을 기억해 두고 차이를 본다.
@@ -32,9 +33,11 @@ namespace LOP.UI
             GameFramework.Netcode.SnapshotArrivalStats snapshotArrivalStats,
             GameFramework.World.EntityRegistry entityRegistry,
             RemoteInterpolationClock remoteInterpolationClock,
-            LeadState leadState)
+            LeadState leadState,
+            NetworkQualityMonitor networkQualityMonitor)
         {
             this.leadState = leadState;
+            this.networkQualityMonitor = networkQualityMonitor;
             this.runner = runner;
             this.reconciliationStats = reconciliationStats;
             this.inputTimingStats = inputTimingStats;
@@ -88,6 +91,23 @@ namespace LOP.UI
         public int TimingWorstD => inputTimingStats.WorstMaxD == InputTimingStats.NoWorstMaxD ? 0 : inputTimingStats.WorstMaxD;
 
         // 동적 lead가 실제로 쥐고 있는 여유(ms). 이 값이 바닥에 붙어 있는지가 lead 정책의 진단점이다.
+        /// <summary>연결 판정 한 줄(원인 + 폰 프레임 멈칫). 프레임 멈칫은 네트워크가 아니라서 플레이어 아이콘엔 안 보이고 여기만 보인다.</summary>
+        public string NetLine => FormatNetLine(networkQualityMonitor.Level, networkQualityMonitor.Causes, networkQualityMonitor.FrameHitchesLast5s);
+
+        /// <summary>순간 핑 그래프 재료(최근 10초).</summary>
+        public GameFramework.Netcode.RttSampleWindow RttSamples => networkQualityMonitor.Samples;
+
+        public static string FormatNetLine(GameFramework.Netcode.NetworkQualityLevel level, GameFramework.Netcode.NetworkQualityCause causes, int frameHitches)
+        {
+            string head = level switch
+            {
+                GameFramework.Netcode.NetworkQualityLevel.Warning => $"NET 경고: {causes}",
+                GameFramework.Netcode.NetworkQualityLevel.Critical => $"NET 심각: {causes}",
+                _ => "NET 정상",
+            };
+            return $"{head} · 프레임 멈칫 {frameHitches}";
+        }
+
         public double AheadMarginMs => leadState.AheadMargin * 1000;
 
         //  시뮬이 예외로 멈췄나. 다른 값들과 달리 "숫자를 본다"가 아니라 "떠 있으면 큰일"이다.

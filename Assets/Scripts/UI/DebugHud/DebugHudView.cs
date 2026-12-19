@@ -32,6 +32,8 @@ namespace LOP.UI
         private Label _snapLagText;
         private Label _snapIntervalText;
         private Label _cushionText;
+        private Label _netLineText;
+        private RttGraphElement _rttGraph;
         private Button _resetButton;
         private Button _dumpButton;
 
@@ -75,6 +77,14 @@ namespace LOP.UI
             _snapLagText = Root.Q<Label>("snap-lag-text");
             _snapIntervalText = Root.Q<Label>("snap-interval-text");
             _cushionText = Root.Q<Label>("cushion-text");
+            _netLineText = Root.Q<Label>("net-line-text");
+            var graphSlot = Root.Q<VisualElement>("rtt-graph-slot");
+            if (graphSlot != null)
+            {
+                _rttGraph = new RttGraphElement();
+                _rttGraph.style.flexGrow = 1;
+                graphSlot.Add(_rttGraph);
+            }
 
             _resetButton = Root.Q<Button>("reset-button");
             _resetButton.clicked += _viewModel.ResetStats;
@@ -154,6 +164,8 @@ namespace LOP.UI
             _snapLagText.text = $"Snap lag: {_viewModel.ServerTickLag} tick";
             _snapIntervalText.text = $"Snap gap: {_viewModel.SnapIntervalAvgMs:F1} / {_viewModel.SnapIntervalMaxMs:F1} ms";
             _cushionText.text = $"Cushion: {_viewModel.CushionMs:F1} ms";
+            if (_netLineText != null) _netLineText.text = _viewModel.NetLine;
+            _rttGraph?.SetData(_viewModel.RttSamples, UnityEngine.Time.unscaledTimeAsDouble, _viewModel.RttMs);
         }
 
         private bool _disposed;

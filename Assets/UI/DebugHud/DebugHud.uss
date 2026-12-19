@@ -46,3 +46,10 @@
     background-color: rgba(10, 10, 14, 0.7);
 }
 
+
+/* 순간 핑 그래프 — 최근 10초, 세로 끝 300 ms. */
+.debug-rtt-graph {
+    height: 70px;
+    margin-top: 4px;
+    background-color: rgba(255, 255, 255, 0.06);
+}

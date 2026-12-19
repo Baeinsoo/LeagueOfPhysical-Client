@@ -27,6 +27,9 @@
             <ui:Label name="snap-lag-text" class="debug-text" text="Snap lag: 0 tick" />
             <ui:Label name="snap-interval-text" class="debug-text" text="Snap gap: 0.0 / 0.0 ms" />
             <ui:Label name="cushion-text" class="debug-text" text="Cushion: 0.0 ms" />
+            <!-- 연결 판정 한 줄과 순간 핑 그래프(그래프는 코드가 이 자리에 넣는다). -->
+            <ui:Label name="net-line-text" class="debug-text" text="NET 정상 · 프레임 멈칫 0" />
+            <ui:VisualElement name="rtt-graph-slot" class="debug-rtt-graph" picking-mode="Ignore" />
             <ui:Button name="reset-button" class="debug-text" text="Reset stats" />
             <ui:Button name="dump-button" class="debug-text" text="Dump" />
         </ui:VisualElement>

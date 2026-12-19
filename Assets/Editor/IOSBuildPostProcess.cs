@@ -9,7 +9,7 @@ using UnityEngine;
 namespace LOP.EditorTools
 {
     /// <summary>
-    /// 유니티가 내놓은 Xcode 프로젝트의 Info.plist를 손본다. 두 가지를 한다.
+    /// 유니티가 내놓은 Xcode 프로젝트의 Info.plist를 손본다. 세 가지를 한다(셋째는 개발 빌드만 — 파일 앱에 문서 폴더를 연다).
     /// <para>1. 평문 http 허용 — iOS는 https가 아닌 요청을 운영체제 차원에서 막는다. dev 백엔드
     /// 주소가 평문이라 그대로 두면 로그인부터 실패한다. 유니티 쪽 차단
     /// (insecureHttpOption=DevelopmentOnly)이 개발 빌드에서만 평문을 허용하므로, 여는 기준을
@@ -58,6 +58,11 @@ namespace LOP.EditorTools
                 //  없다. 개발 빌드 전용이므로 전체 허용으로 둔다.
                 var security = plist.root.CreateDict("NSAppTransportSecurity");
                 security.SetBoolean("NSAllowsArbitraryLoads", true);
+
+                //  폰 진단 로그(NetDiagFileLog, Documents/netdiag)를 파일 앱에서 꺼내 보내려고 문서 폴더를 연다.
+                //  TestFlight(배포 서명) 빌드는 맥에서 앱 폴더를 직접 읽을 수 없다. 개발 빌드만.
+                plist.root.SetBoolean("UIFileSharingEnabled", true);
+                plist.root.SetBoolean("LSSupportsOpeningDocumentsInPlace", true);
             }
 
             plist.WriteToFile(plistPath);

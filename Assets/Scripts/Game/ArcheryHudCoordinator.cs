@@ -47,7 +47,7 @@ namespace LOP
             {
                 windowManager.Open<ArcheryCatapultHudView>();
             }
-            windowManager.Open<DebugHudView>();
+            CommonHudWindows.Open(windowManager);
             _opened = true;
         }
     }

@@ -214,7 +214,9 @@ namespace LOP
                                   $" prune={inputTimingStats.PruneCount} seqGap={inputTimingStats.SeqGapCount}]"
                                 : " timing[아직 서버 피드백 없음]") +
                             // 스냅이 얼마나 뒤처져 왔는지. 이 값이 계속 커지면 서버가 밀리는 중이라 비교 자체가 무의미하다.
-                            $" snapAge={currentTick - anchorTick}");
+                            $" snapAge={currentTick - anchorTick}" +
+                            //  왕복 시간 — 폰 Wi-Fi가 흔들린 순간인지 가른다.
+                            $" rtt={Mirror.NetworkTime.rtt * 1000:F0}ms");
                     }
                 }
 

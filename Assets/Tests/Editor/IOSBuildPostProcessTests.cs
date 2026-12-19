@@ -57,5 +57,24 @@ public class IOSBuildPostProcessTests
 
         Assert.IsFalse(Read().root["ITSAppUsesNonExemptEncryption"].AsBoolean());
     }
+
+    //  폰 진단 로그(netdiag/)를 파일 앱에서 꺼낼 수 있게 — TestFlight 빌드는 맥에서 앱 폴더를 직접 못 읽는다.
+    [Test]
+    public void 개발빌드는_파일앱에_문서폴더를_연다()
+    {
+        IOSBuildPostProcess.Apply(plistPath, development: true);
+
+        Assert.IsTrue(Read().root["UIFileSharingEnabled"].AsBoolean());
+        Assert.IsTrue(Read().root["LSSupportsOpeningDocumentsInPlace"].AsBoolean());
+    }
+
+    [Test]
+    public void 개발빌드가_아니면_문서폴더를_열지_않는다()
+    {
+        IOSBuildPostProcess.Apply(plistPath, development: false);
+
+        Assert.IsFalse(Read().root.values.ContainsKey("UIFileSharingEnabled"));
+        Assert.IsFalse(Read().root.values.ContainsKey("LSSupportsOpeningDocumentsInPlace"));
+    }
 }
 #endif

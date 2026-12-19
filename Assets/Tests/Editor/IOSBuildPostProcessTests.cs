@@ -74,6 +74,7 @@ public class IOSBuildPostProcessTests
         IOSBuildPostProcess.Apply(plistPath, development: false);
 
         Assert.IsFalse(Read().root.values.ContainsKey("UIFileSharingEnabled"));
+        Assert.IsFalse(Read().root.values.ContainsKey("LSSupportsOpeningDocumentsInPlace"));
     }
 }
 #endif

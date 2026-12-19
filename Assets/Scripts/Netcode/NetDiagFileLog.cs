@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using UnityEngine;
 
 namespace LOP
@@ -9,36 +10,56 @@ namespace LOP
     /// 실행마다 파일 하나(<c>persistentDataPath/netdiag/netdiag-날짜.log</c>), 최근 10개만 둔다.
     /// 꺼내기: iOS는 파일 앱 › 나의 iPhone › 앱 › netdiag(개발 빌드만 문서 폴더를 연다 — <c>IOSBuildPostProcess</c>),
     /// Android는 <c>adb pull /sdcard/Android/data/패키지/files/netdiag</c>.
+    /// <para>로그 콜백(어느 스레드든)에서는 메모리에 모으기만 하고, 파일에는 뒤에서 1초마다 쓴다 — 경고가 매 프레임 쏟아져도
+    /// 재려는 넷코드 타이밍을 파일 쓰기로 흔들지 않게. 쓰다가 실패하면(저장공간 부족 등) 조용히 그만 쓴다 — 콜백 안에서 던지면
+    /// 그 예외가 다시 로그가 되어 돈다.</para>
     /// </summary>
     public sealed class NetDiagFileLog
     {
         public const string Folder = "netdiag";
         private const int KeepFiles = 10;
-        private const long MaxBytes = 4 * 1024 * 1024;   // 한 파일이 이보다 커지면 더 쓰지 않는다(로그 폭주에 폰 저장공간을 안 쓰게)
+        //  몫을 둘로 나눈다 — 다른 경고가 쏟아져도 이 파일의 목적인 [ReconSpike] 줄이 밀려나지 않게. 둘 다 바이트로 잰다.
+        private const long DefaultSpikeBudget = 2 * 1024 * 1024;
+        private const long DefaultOtherBudget = 2 * 1024 * 1024;
+        private const string SpikeTag = "[ReconSpike]";
 
         private static NetDiagFileLog current;
+        private static System.Threading.Timer flushTimer;
 
         private readonly object gate = new object();
+        private readonly StringBuilder pending = new StringBuilder();
+        private readonly long spikeBudget, otherBudget;
         private StreamWriter writer;
-        private long written;
+        private long spikeUsed, otherUsed;
+        private bool spikeFullNoted, otherFullNoted;
+        private string lastMessage;
+        private int lastRepeats;
+
+        private NetDiagFileLog(long spikeBudget, long otherBudget)
+        {
+            this.spikeBudget = spikeBudget;
+            this.otherBudget = otherBudget;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Boot()
         {
-            if (UnityEngine.Application.isEditor || Debug.isDebugBuild == false)
+            if (UnityEngine.Application.isEditor || Debug.isDebugBuild == false || current != null)
             {
                 return;   // 에디터는 콘솔로 충분하다. 배포(비개발) 빌드에는 남기지 않는다.
             }
             try
             {
                 string header = $"# {UnityEngine.Application.productName} {UnityEngine.Application.version} ({UnityEngine.Application.buildGUID})" +
-                                $" {SystemInfo.deviceModel} {SystemInfo.operatingSystem} 시작 {System.DateTime.Now:yyyy-MM-dd HH:mm:ss}";
-                current = Open(Path.Combine(UnityEngine.Application.persistentDataPath, Folder), System.DateTime.Now, header);
+                                $" {SystemInfo.deviceModel} {SystemInfo.operatingSystem} 시작 {System.DateTime.Now:yyyy-MM-dd HH:mm:ss zzz} (줄 시각은 UTC)";
+                current = Open(Path.Combine(UnityEngine.Application.persistentDataPath, Folder), System.DateTime.UtcNow, header);
                 UnityEngine.Application.logMessageReceivedThreaded += (message, stack, type) => current?.Write(message, type, stack);
+                flushTimer = new System.Threading.Timer(_ => current?.Flush(), null, 1000, 1000);
                 UnityEngine.Application.quitting += () => current?.Close();
             }
             catch (System.Exception e)
             {
+                current = null;
                 Debug.LogWarning("[NetDiag] 진단 로그 파일을 열지 못했다: " + e.Message);
             }
         }
@@ -50,38 +71,49 @@ namespace LOP
             {
                 return true;
             }
-            return message != null && message.StartsWith("[ReconSpike]");
+            return message != null && message.StartsWith(SpikeTag);
         }
 
+        //  이름은 UTC 시각으로 짓는다(Boot) — 시간대·서머타임이 바뀌어도 이름순이 곧 시간순이다(오래된 것부터 지울 때 기댄다).
         public static string FileName(System.DateTime at) => "netdiag-" + at.ToString("yyyyMMdd-HHmmss") + ".log";
 
-        /// <summary>가장 오래된 진단 파일부터 지워 <paramref name="keep"/>개만 남긴다. 다른 파일은 건드리지 않는다.</summary>
+        /// <summary>가장 오래된 진단 파일부터 지워 <paramref name="keep"/>개만 남긴다. 다른 파일은 건드리지 않는다. 지우다 실패해도 던지지 않는다.</summary>
         public static void PruneOld(string dir, int keep)
         {
-            if (Directory.Exists(dir) == false)
+            try
             {
-                return;
+                if (Directory.Exists(dir) == false)
+                {
+                    return;
+                }
+                var files = Directory.GetFiles(dir, "netdiag-*.log");
+                System.Array.Sort(files, System.StringComparer.Ordinal);   // 이름에 시각이 들어 있어 이름순 = 시간순
+                for (int i = 0; i < files.Length - keep; i++)
+                {
+                    File.Delete(files[i]);
+                }
             }
-            var files = Directory.GetFiles(dir, "netdiag-*.log");
-            System.Array.Sort(files, System.StringComparer.Ordinal);   // 이름에 시각이 들어 있어 이름순 = 시간순
-            for (int i = 0; i < files.Length - keep; i++)
+            catch (System.Exception)
             {
-                File.Delete(files[i]);
+                //  정리만 실패한 것이다 — 기록은 계속한다.
             }
         }
 
-        public static NetDiagFileLog Open(string dir, System.DateTime at, string header)
+        public static NetDiagFileLog Open(string dir, System.DateTime at, string header,
+                                          long otherBudgetBytes = DefaultOtherBudget, long spikeBudgetBytes = DefaultSpikeBudget)
         {
             Directory.CreateDirectory(dir);
             PruneOld(dir, KeepFiles - 1);
-            var log = new NetDiagFileLog
+            var log = new NetDiagFileLog(spikeBudgetBytes, otherBudgetBytes)
             {
-                writer = new StreamWriter(Path.Combine(dir, FileName(at)), append: true) { AutoFlush = true },
+                writer = new StreamWriter(Path.Combine(dir, FileName(at)), append: true, new UTF8Encoding(false)),
             };
             log.writer.WriteLine(header);
+            log.writer.Flush();
             return log;
         }
 
+        /// <summary>로그 한 줄을 모은다(어느 스레드든). 파일에는 <see cref="Flush"/>가 쓴다.</summary>
         public void Write(string message, LogType type, string stack = null)
         {
             if (ShouldKeep(message, type) == false)
@@ -90,17 +122,77 @@ namespace LOP
             }
             lock (gate)
             {
-                if (writer == null || written > MaxBytes)
+                if (writer == null)
                 {
                     return;
                 }
-                string line = $"{System.DateTime.Now:HH:mm:ss.fff} {type} {message}";
-                if ((type == LogType.Exception || type == LogType.Error) && string.IsNullOrEmpty(stack) == false)
+                //  같은 경고가 매 프레임 이어지면 첫 줄만 적고, 몇 번 더 왔는지는 다음 다른 줄 앞에 한 번 적는다.
+                if (message == lastMessage)
+                {
+                    lastRepeats++;
+                    return;
+                }
+                NoteRepeats();
+                lastMessage = message;
+
+                string line = $"{System.DateTime.UtcNow:HH:mm:ss.fff} {type} {message}";
+                if ((type == LogType.Exception || type == LogType.Error || type == LogType.Assert) && string.IsNullOrEmpty(stack) == false)
                 {
                     line += "\n" + stack.TrimEnd();
                 }
-                writer.WriteLine(line);
-                written += line.Length;
+                Append(line, spike: message != null && message.StartsWith(SpikeTag));
+            }
+        }
+
+        //  gate 안에서 부른다.
+        private void NoteRepeats()
+        {
+            if (lastRepeats > 0)
+            {
+                Append($"  (위 줄 {lastRepeats}번 더)", spike: false);
+                lastRepeats = 0;
+            }
+        }
+
+        //  gate 안에서 부른다.
+        private void Append(string line, bool spike)
+        {
+            long bytes = Encoding.UTF8.GetByteCount(line) + 1;
+            long used = spike ? spikeUsed : otherUsed;
+            long budget = spike ? spikeBudget : otherBudget;
+            if (used + bytes > budget)
+            {
+                bool noted = spike ? spikeFullNoted : otherFullNoted;
+                if (noted == false)
+                {
+                    if (spike) spikeFullNoted = true; else otherFullNoted = true;
+                    pending.AppendLine(spike ? "# [ReconSpike] 기록 상한에 닿아 더 적지 않는다" : "# 경고·오류 기록 상한에 닿아 더 적지 않는다");
+                }
+                return;
+            }
+            if (spike) spikeUsed += bytes; else otherUsed += bytes;
+            pending.AppendLine(line);
+        }
+
+        /// <summary>모은 줄을 파일에 쓴다. 실패하면 파일을 닫고 그만 쓴다(던지지 않는다).</summary>
+        public void Flush()
+        {
+            lock (gate)
+            {
+                if (writer == null || pending.Length == 0)
+                {
+                    return;
+                }
+                try
+                {
+                    writer.Write(pending.ToString());
+                    writer.Flush();
+                }
+                catch (System.Exception)
+                {
+                    DisposeQuietly();
+                }
+                pending.Clear();
             }
         }
 
@@ -108,8 +200,37 @@ namespace LOP
         {
             lock (gate)
             {
+                if (writer != null)
+                {
+                    NoteRepeats();
+                }
+            }
+            Flush();
+            lock (gate)
+            {
+                DisposeQuietly();
+            }
+        }
+
+        //  gate 안에서 부른다.
+        private void DisposeQuietly()
+        {
+            try
+            {
                 writer?.Dispose();
-                writer = null;
+            }
+            catch (System.Exception)
+            {
+            }
+            writer = null;
+        }
+
+        /// <summary>시험용 — 쓰기가 실패하는 상태(저장공간 부족 등)를 흉내 낸다.</summary>
+        internal void BreakForTest()
+        {
+            lock (gate)
+            {
+                writer.BaseStream.Dispose();   // 이후 쓰기·비우기가 ObjectDisposedException을 던진다
             }
         }
     }

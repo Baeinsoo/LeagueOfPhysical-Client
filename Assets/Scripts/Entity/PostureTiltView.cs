@@ -55,6 +55,7 @@ namespace LOP
 
         public void Cleanup()
         {
+            freeze.Release();
             RestoreModel();
             entityId = null;
             CurrentPitch = 0f;
@@ -103,19 +104,60 @@ namespace LOP
             // 기울기는 *자세 중인* 몸의 연출이다 — 걷거나 그냥 떨어지는 중이면 똑바로 선다(SkydivePoseTilt).
             //  쓰러져 있는 동안은 기울이지 않는다 — 납작한 몸이 비스듬히 박히면 이상하다(SkydiveDownedView가 그 위에 장면을 얹는다).
             bool downed = worldEntity.Has<SkydiveDowned>();
+            //  남의 몸이 치명 속도로 닿아 서버 반죽을 기다리는 동안은 반죽 장면 첫 자세(똑바로, 동작 정지)로 — 걷기 동작으로 일어서면 "섰다가 쓰러짐"이 된다(스펙 §8.6).
+            bool held = downed == false && worldEntity.Has<SkydiveLandingHold>();
             float targetPitch = downed ? 0f : SkydivePoseTilt.TargetPitch(
                 worldEntity.Get<MotionState>()?.Value ?? SkydiveMotionState.Walking, posture.Gliding, posture.Axis);
-            if (downed)
-            {
-                CurrentPitch = 0f;
-            }
-            CurrentPitch = Mathf.MoveTowards(CurrentPitch, targetPitch, PitchDegreesPerSecond * Time.deltaTime);
+            CurrentPitch = StepPitch(CurrentPitch, targetPitch, downed, held, PitchDegreesPerSecond * Time.deltaTime);
+            freeze.Set(ChibiRig.AnimatorOf(visual), held);
 
             SkydivePoseTilt.ModelPose(CurrentPitch, restPosition, restRotation, out var position, out var rotation);
             model.SetLocalPositionAndRotation(position + DownedOffset, DownedRotation * rotation);
             model.localScale = Vector3.Scale(restScale, DownedScale);
             AppliedDownedScale = DownedScale;
             AppliedModel = model;
+        }
+
+        private readonly AnimatorFreeze freeze = new AnimatorFreeze();
+
+        internal static float StepPitch(float current, float target, bool downed, bool held, float maxDelta)
+        {
+            //  쓰러졌거나 반죽을 기다리며 멈췄으면 바로 똑바로 — 낙하 자세로 굳히면 머리가 땅에 묻힌다.
+            if (downed || held)
+            {
+                return 0f;
+            }
+            return Mathf.MoveTowards(current, target, maxDelta);
+        }
+
+        /// <summary>멈춘 동안 애니메이터를 세운다 — 원래 빠르기를 기억해 풀 때 되돌린다.</summary>
+        internal sealed class AnimatorFreeze
+        {
+            private Animator frozen;
+            private float speed;
+
+            public void Set(Animator animator, bool hold)
+            {
+                if (frozen != null && (hold == false || frozen != animator))
+                {
+                    Release();
+                }
+                if (hold && animator != null && frozen == null)
+                {
+                    frozen = animator;
+                    speed = animator.speed;
+                    animator.speed = 0f;
+                }
+            }
+
+            public void Release()
+            {
+                if (frozen != null)
+                {
+                    frozen.speed = speed;
+                }
+                frozen = null;
+            }
         }
 
         //  풀에 돌아가거나 몸이 바뀌면 Model을 쉬는 자세로 되돌린다 — 다른 모드에서 기운 채 재사용되지 않게.

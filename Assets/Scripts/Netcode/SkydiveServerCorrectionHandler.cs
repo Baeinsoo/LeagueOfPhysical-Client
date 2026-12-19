@@ -151,6 +151,8 @@ namespace LOP
             {
                 entity.Remove<SkydiveDowned>();
             }
+            //  남의 몸을 반죽 대기로 세워 뒀는데 서버가 충분히 지나도 안 쓰러뜨렸으면 예측이 틀린 것 — 바로 푼다.
+            SkydiveLandingHold.ReleaseIfServerDenied(entity, snap.tick, snap.downedCause > 0);
         }
     }
 }

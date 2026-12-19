@@ -370,6 +370,28 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 남의_몸을_멈춰_세웠는데_서버가_충분히_지나도_안_쓰러졌다면_멈춤을_푼다()
+        {
+            var handler = Fixture.Handler(out _, out var diver);
+            diver.Add(new SkydiveLandingHold { StartTick = 100, EndTick = 175 });
+
+            handler.ApplyAuthoritative(diver, Fixture.Snap(diver.Id, tick: 110), Fixture.TickInterval);
+
+            Assert.IsNull(diver.Get<SkydiveLandingHold>());
+        }
+
+        [Test]
+        public void 서버_착지가_조금_늦은_스냅이면_멈춤을_둔다()
+        {
+            var handler = Fixture.Handler(out _, out var diver);
+            diver.Add(new SkydiveLandingHold { StartTick = 100, EndTick = 175 });
+
+            handler.ApplyAuthoritative(diver, Fixture.Snap(diver.Id, tick: 103), Fixture.TickInterval);
+
+            Assert.IsNotNull(diver.Get<SkydiveLandingHold>());
+        }
+
+        [Test]
         public void 서버가_없다면_뗀다()
         {
             var handler = Fixture.Handler(out _, out var diver);

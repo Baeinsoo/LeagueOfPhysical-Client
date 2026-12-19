@@ -4,41 +4,58 @@ using NUnit.Framework;
 
 namespace LOP.Tests
 {
-    /// <summary>연결 상태 모니터: 받은 신호를 판정에 제대로 넘기는가, 판이 끝나면 Mirror 구독을 푸는가.</summary>
+    /// <summary>연결 상태 모니터: 받은 신호를 판정에 제대로 넘기는가, 폰 멈칫을 네트워크로 오해하지 않는가, 판이 끝나면 Mirror 구독을 푸는가.</summary>
     public class NetworkQualityMonitorTests
     {
         private double now;
+        private double snapClockOffset;   // 스냅샷 시계(Time.time)는 긴 프레임마다 실제 시간보다 뒤처진다
+        private double frameDelta;
         private Action<double> subscribed;
         private Action<double> unsubscribed;
         private SnapshotArrivalStats snapshots;
+        private double rtt;
+        private bool playing;
 
-        private NetworkQualityMonitor Make(double rtt = 0.06)
+        private double SnapNow => now - snapClockOffset;
+
+        private NetworkQualityMonitor Make(double rttSeconds = 0.06)
         {
             now = 0;
+            snapClockOffset = 0;
+            frameDelta = 0.016;
+            rtt = rttSeconds;
+            playing = true;
             subscribed = null;
             unsubscribed = null;
             snapshots = new SnapshotArrivalStats();
             return new NetworkQualityMonitor(
                 new NetworkQualityJudge(NetworkQualityThresholds.Default), snapshots,
-                () => rtt, cb => subscribed = cb, cb => unsubscribed = cb, () => now, devDiagnostics: false);
+                () => rtt, cb => subscribed = cb, cb => unsubscribed = cb,
+                () => now, () => SnapNow, () => frameDelta, () => playing, devDiagnostics: false);
         }
 
-        //  첫 스냅샷을 t=0에 받게 하고, 유예(3초)가 지난 시각으로 옮긴다.
-        private void StartAndPassGrace(NetworkQualityMonitor m)
+        //  스냅샷이 0.02초마다 고르게 오는 판을 t=0~4까지 돌린다(첫 스냅샷 뒤 유예 3초가 지남).
+        private void RunSteady(NetworkQualityMonitor m, double until = 4)
         {
-            snapshots.Record(1, 0);
-            m.Tick();
-            now = 4;
+            long tick = 1;
+            for (; now <= until + 1e-9; now += 0.02)
+            {
+                snapshots.Record(tick++, SnapNow);
+                m.Tick();
+            }
+            now -= 0.02;
+            lastTick = tick;
         }
+
+        private long lastTick;
 
         [Test]
         public void RttSamples_FeedJitter()
         {
             var m = Make();
-            StartAndPassGrace(m);
-            Assert.IsNotNull(subscribed, "생성할 때 순간 핑을 구독한다");
+            RunSteady(m);
             subscribed(0.05);
-            now = 4.1;
+            now += 0.1;
             subscribed(0.15);
             m.Tick();
             Assert.AreEqual(NetworkQualityLevel.Warning, m.Level);
@@ -49,7 +66,7 @@ namespace LOP.Tests
         public void TimingWindow_IsForwarded()
         {
             var m = Make();
-            StartAndPassGrace(m);
+            RunSteady(m);
             m.OnTimingWindow(5, 0, 0);
             m.Tick();
             Assert.AreEqual(NetworkQualityLevel.Critical, m.Level);
@@ -59,9 +76,86 @@ namespace LOP.Tests
         [Test]
         public void NoSnapshotYet_NoJudging()
         {
-            var m = Make(rtt: 0.5);
+            var m = Make(rttSeconds: 0.5);
             now = 10;
             m.OnTimingWindow(9, 9, 9);
+            m.Tick();
+            Assert.AreEqual(NetworkQualityLevel.None, m.Level);
+        }
+
+        [Test]
+        public void SteadyGame_StaysNone()
+        {
+            var m = Make();
+            RunSteady(m, until: 10);
+            Assert.AreEqual(NetworkQualityLevel.None, m.Level);
+        }
+
+        //  리뷰 #1: 스냅샷은 Time.time으로 기록된다. 판정 시계(unscaled)로 물으면 두 시계가 벌어진 뒤 "최근 1초"가 늘 비어 있었다.
+        [Test]
+        public void SnapshotGap_UsesSnapshotClock_EvenWhenClocksDiverge()
+        {
+            var m = Make();
+            snapClockOffset = 5;   // 로딩 때 긴 프레임으로 Time.time이 5초 뒤처졌다
+            RunSteady(m);
+            now += 0.3;            // 0.3초 늦게 다음 스냅샷
+            snapshots.Record(lastTick, SnapNow);
+            m.Tick();
+            Assert.AreEqual(NetworkQualityLevel.Critical, m.Level);
+            Assert.AreEqual(NetworkQualityCause.IncomingLate, m.Causes);
+        }
+
+        //  리뷰 #2: 스냅샷이 아예 끊기면 새 간격이 안 생긴다 — 끊긴 채 시간이 흐르는 것만으로 올라가야 한다.
+        [Test]
+        public void Silence_RaisesIncoming()
+        {
+            var m = Make();
+            RunSteady(m);
+            now += 0.12;
+            m.Tick();
+            Assert.AreEqual(NetworkQualityLevel.Warning, m.Level);
+            now += 0.2;
+            m.Tick();
+            Assert.AreEqual(NetworkQualityLevel.Critical, m.Level);
+            Assert.AreEqual(NetworkQualityCause.IncomingLate, m.Causes);
+        }
+
+        //  판이 끝나면 서버가 스냅샷을 멈춘다 — 결과 화면 전에 빨간 아이콘이 뜨면 안 된다.
+        [Test]
+        public void MatchOver_SilenceIsNotNetwork()
+        {
+            var m = Make();
+            RunSteady(m);
+            playing = false;
+            now += 1.0;
+            m.Tick();
+            Assert.AreEqual(NetworkQualityLevel.None, m.Level);
+        }
+
+        //  리뷰 #3: 폰이 한 프레임 멈추면(GC 등) 그 사이 스냅샷이 몰려 간격이 커 보인다 — 네트워크가 아니다.
+        [Test]
+        public void FrameHitch_IsNotNetwork()
+        {
+            var m = Make();
+            RunSteady(m);
+            frameDelta = 0.2;      // 이 프레임은 0.2초 걸렸다
+            now += 0.2;
+            snapshots.Record(lastTick, SnapNow);
+            m.Tick();
+            frameDelta = 0.016;
+            Assert.AreEqual(NetworkQualityLevel.None, m.Level);
+        }
+
+        [Test]
+        public void RttSample_DuringFrameHitch_IsIgnored()
+        {
+            var m = Make();
+            RunSteady(m);
+            subscribed(0.05);
+            frameDelta = 0.3;
+            now += 0.1;
+            subscribed(0.4);       // 멈춘 프레임에 받은 퐁 — 멈춘 만큼 부풀었다
+            frameDelta = 0.016;
             m.Tick();
             Assert.AreEqual(NetworkQualityLevel.None, m.Level);
         }
@@ -78,7 +172,7 @@ namespace LOP.Tests
         [Test]
         public void SnapshotConstructor_IsTheInjectionPoint()
         {
-            var ctor = typeof(NetworkQualityMonitor).GetConstructor(new[] { typeof(SnapshotArrivalStats) });
+            var ctor = typeof(NetworkQualityMonitor).GetConstructor(new[] { typeof(SnapshotArrivalStats), typeof(GameFramework.Runner.IRunner) });
             Assert.IsNotNull(ctor);
             Assert.IsTrue(ctor.IsDefined(typeof(VContainer.InjectAttribute), false), "생성자가 둘 — [Inject]가 없으면 VContainer가 Func 쪽을 고른다");
         }
@@ -86,17 +180,17 @@ namespace LOP.Tests
         [Test]
         public void RttMs_FromAverage()
         {
-            var m = Make(rtt: 0.0594);
+            var m = Make(rttSeconds: 0.0594);
             Assert.AreEqual(59.4, m.RttMs, 1e-9);
         }
 
         [Test]
         public void FormatLog_Shape()
         {
-            Assert.AreEqual("[NetQuality] 경고 원인=InputLate rtt=59 jitter=12 snapMax=40 frameHitch=0",
-                NetworkQualityMonitor.FormatLog(NetworkQualityLevel.Warning, NetworkQualityCause.InputLate, 59.4, 12.2, 40, 0));
+            Assert.AreEqual("[NetQuality] 경고 원인=InputLate rtt=59 jitter=12 snapMax=40 maxD=3 prune=0 frameHitch=0",
+                NetworkQualityMonitor.FormatLog(NetworkQualityLevel.Warning, NetworkQualityCause.InputLate, 59.4, 12.2, 40, 3, 0, 0));
             StringAssert.StartsWith("[NetQuality] 정상 원인=None",
-                NetworkQualityMonitor.FormatLog(NetworkQualityLevel.None, NetworkQualityCause.None, 60, 5, 20, 2));
+                NetworkQualityMonitor.FormatLog(NetworkQualityLevel.None, NetworkQualityCause.None, 60, 5, 20, -2, 0, 2));
         }
     }
 }

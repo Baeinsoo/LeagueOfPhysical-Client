@@ -135,6 +135,7 @@ namespace Mirror
             PingInterval = DefaultPingInterval;
             lastPingTime = 0;
             _rtt = new ExponentialMovingAverage(PingWindowSize);
+            OnRttSample = null;   // LOP 로컬 수정 — 도메인 리로드를 끈 재생에서 옛 구독이 남지 않게
 #if !UNITY_2020_3_OR_NEWER
             stopwatch.Restart();
 #endif

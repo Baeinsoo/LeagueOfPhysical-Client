@@ -12,7 +12,7 @@ namespace LOP.Tests
         private bool showPing;
         private double now;
 
-        private NetworkIndicatorViewModel Make() => new NetworkIndicatorViewModel(() => level, () => causes, () => rttMs, () => showPing, () => now);
+        private NetworkIndicatorViewModel Make() => new NetworkIndicatorViewModel(() => level, () => causes, () => rttMs, showPing, () => now);
 
         //  생성자가 둘이라 [Inject]가 없으면 VContainer가 인자 많은 쪽(Func들)을 골라 풀지 못한다 — 12-19 매크로에서 판 접속이 끊겼다.
         [Test]
@@ -65,28 +65,54 @@ namespace LOP.Tests
             Assert.IsFalse(Make().PingVisible);
         }
 
+        //  아이콘은 누를 수 없다(오른쪽 화면은 날갯짓·발사 자리) — 단계가 올라갈 때 원인 한 줄이 2초 저절로 뜬다.
         [Test]
-        public void Tap_ShowsMessageForTwoSeconds()
+        public void Rise_ShowsMessageForTwoSeconds()
         {
+            level = NetworkQualityLevel.None;
+            var vm = Make();
+            now = 0;
+            vm.Tick();
+            Assert.IsNull(vm.Message);
             level = NetworkQualityLevel.Warning;
             causes = NetworkQualityCause.HighPing;
-            var vm = Make();
-            Assert.IsNull(vm.Message);
-            now = 0;
-            vm.Tap();
-            now = 1.9;
+            now = 1;
+            vm.Tick();
             Assert.AreEqual("핑이 높아요", vm.Message);
-            now = 2.01;
+            now = 2.9;
+            vm.Tick();
+            Assert.AreEqual("핑이 높아요", vm.Message, "같은 단계가 이어지는 동안 다시 켜지 않고 2초만");
+            now = 3.01;
+            vm.Tick();
             Assert.IsNull(vm.Message);
         }
 
         [Test]
-        public void Tap_WhenNormal_ShowsNothing()
+        public void RiseToCritical_ShowsAgain_DropDoesNot()
         {
-            level = NetworkQualityLevel.None;
+            level = NetworkQualityLevel.Warning;
+            causes = NetworkQualityCause.HighPing;
             var vm = Make();
-            vm.Tap();
+            now = 0;
+            vm.Tick();
+            now = 5;
+            vm.Tick();
             Assert.IsNull(vm.Message);
+            level = NetworkQualityLevel.Critical;
+            causes = NetworkQualityCause.InputLate;
+            vm.Tick();
+            Assert.AreEqual("입력이 서버에 늦게 도착하고 있어요", vm.Message);
+            now = 8;
+            level = NetworkQualityLevel.Warning;
+            vm.Tick();
+            Assert.IsNull(vm.Message, "내려갈 땐 띄우지 않는다");
+        }
+
+        [Test]
+        public void PingText_BeforeFirstPong_IsDashes()
+        {
+            rttMs = 0;
+            Assert.AreEqual("--ms", Make().PingText);
         }
 
         [Test]

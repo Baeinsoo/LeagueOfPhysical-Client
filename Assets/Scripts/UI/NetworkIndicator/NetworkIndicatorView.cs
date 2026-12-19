@@ -4,7 +4,7 @@ namespace LOP.UI
 {
     /// <summary>
     /// 오른쪽 위 연결 표시 — 핑 숫자(설정 켬)와 신호 아이콘(경고 주황·심각 빨강). 평소엔 아무것도 안 보인다.
-    /// 화면을 막지 않는다(아이콘만 누를 수 있다). 매 프레임 ViewModel에서 pull.
+    /// 입력을 하나도 받지 않는다 — 그 자리는 모드에 따라 날갯짓·발사 영역이다. 매 프레임 ViewModel에서 pull.
     /// </summary>
     public class NetworkIndicatorView : UIView
     {
@@ -29,7 +29,6 @@ namespace LOP.UI
             _icon = Root.Q<VisualElement>("net-icon");
             _ping = Root.Q<Label>("net-ping");
             _message = Root.Q<Label>("net-message");
-            _icon?.RegisterCallback<PointerDownEvent>(OnIconDown);
             _tick = Root.schedule.Execute(Refresh).Every(0);
             Refresh();
         }
@@ -37,18 +36,12 @@ namespace LOP.UI
         public override void OnClose()
         {
             _tick?.Pause();
-            _icon?.UnregisterCallback<PointerDownEvent>(OnIconDown);
             base.OnClose();
-        }
-
-        private void OnIconDown(PointerDownEvent evt)
-        {
-            _viewModel.Tap();
-            evt.StopPropagation();
         }
 
         private void Refresh()
         {
+            _viewModel.Tick();
             if (_icon != null)
             {
                 _icon.style.display = _viewModel.IconVisible ? DisplayStyle.Flex : DisplayStyle.None;

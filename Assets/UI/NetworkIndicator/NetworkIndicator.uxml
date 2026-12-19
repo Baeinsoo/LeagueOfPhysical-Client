@@ -3,7 +3,7 @@
     <ui:VisualElement name="net-root" class="net-root" picking-mode="Ignore">
         <ui:VisualElement name="net-row" class="net-row" picking-mode="Ignore">
             <ui:Label name="net-ping" class="net-ping" text="0ms" picking-mode="Ignore" />
-            <!-- 신호 막대 세 개. 색은 단계 클래스(net--warn/net--crit)가 정한다. 누르면 원인 한 줄. -->
+            <!-- 신호 막대 세 개. 색은 단계 클래스(경고·심각)가 정한다. 누르면 원인 한 줄. -->
             <ui:VisualElement name="net-icon" class="net-icon">
                 <ui:VisualElement class="net-bar net-bar--1" picking-mode="Ignore" />
                 <ui:VisualElement class="net-bar net-bar--2" picking-mode="Ignore" />

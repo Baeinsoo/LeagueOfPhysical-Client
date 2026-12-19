@@ -17,11 +17,6 @@ namespace LOP
         private const double FrameHitchSeconds = 0.06;
         private const double FrameHitchWindowSeconds = 5;
 
-#if UNITY_EDITOR
-        /// <summary>에디터 전용 — 화면 확인(매크로)에서 아이콘을 강제로 띄운다. null이면 실제 판정.</summary>
-        public static NetworkQualityLevel? ForceLevelForTest;
-#endif
-
         private readonly NetworkQualityJudge judge;
         private readonly SnapshotArrivalStats snapshots;
         private readonly Func<double> rtt;
@@ -57,27 +52,9 @@ namespace LOP
             subscribeRtt(onRttSample);
         }
 
-        public NetworkQualityLevel Level
-        {
-            get
-            {
-#if UNITY_EDITOR
-                if (ForceLevelForTest.HasValue) return ForceLevelForTest.Value;
-#endif
-                return judge.Level;
-            }
-        }
+        public NetworkQualityLevel Level => judge.Level;
 
-        public NetworkQualityCause Causes
-        {
-            get
-            {
-#if UNITY_EDITOR
-                if (ForceLevelForTest.HasValue && ForceLevelForTest.Value != NetworkQualityLevel.None) return NetworkQualityCause.InputLate;
-#endif
-                return judge.Causes;
-            }
-        }
+        public NetworkQualityCause Causes => judge.Causes;
 
         public double RttMs => rtt() * 1000;
 

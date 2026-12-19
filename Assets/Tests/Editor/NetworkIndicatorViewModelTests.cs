@@ -14,6 +14,15 @@ namespace LOP.Tests
 
         private NetworkIndicatorViewModel Make() => new NetworkIndicatorViewModel(() => level, () => causes, () => rttMs, () => showPing, () => now);
 
+        //  생성자가 둘이라 [Inject]가 없으면 VContainer가 인자 많은 쪽(Func들)을 골라 풀지 못한다 — 12-19 매크로에서 판 접속이 끊겼다.
+        [Test]
+        public void MonitorConstructor_IsTheInjectionPoint()
+        {
+            var ctor = typeof(NetworkIndicatorViewModel).GetConstructor(new[] { typeof(NetworkQualityMonitor) });
+            Assert.IsNotNull(ctor);
+            Assert.IsTrue(ctor.IsDefined(typeof(VContainer.InjectAttribute), false));
+        }
+
         [Test]
         public void None_HidesIcon()
         {

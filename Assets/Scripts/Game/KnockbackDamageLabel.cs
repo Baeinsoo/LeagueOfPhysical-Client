@@ -17,7 +17,8 @@ namespace LOP
         private const string PanelSettingsResource = "UI/WorldSpaceNameplatePanelSettings";
         private const string UxmlResource = "UI/KnockbackDamageLabel";
         private static readonly Vector3 HeadOffset = new Vector3(0f, 2.5f, 0f);
-        private const float ScreenSizeFactor = 0.075f;
+        /// <summary>라벨 크기 = 카메라 거리 × 이 값 — 화면에서 크기가 일정하다.</summary>
+        public const float ScreenSizeFactor = 0.075f;
 
         public const int YellowAt = 50;
         public const int OrangeAt = 100;
@@ -263,7 +264,7 @@ namespace LOP
             var document = go.AddComponent<UIDocument>();
             document.panelSettings = panelSettings;
             document.visualTreeAsset = uxml;
-            document.worldSpaceSize = new Vector2(220f, 110f);
+            document.worldSpaceSize = new Vector2(320f, 120f);   // 이름 8자(35px)가 잘리지 않는 너비
             go.SetActive(true);
             var root = document.rootVisualElement;
             return new Entry

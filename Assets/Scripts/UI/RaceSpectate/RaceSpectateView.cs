@@ -16,6 +16,7 @@ namespace LOP.UI
     public class RaceSpectateView : UIView
     {
         private readonly RaceSpectateViewModel _viewModel;
+        private readonly SpectateState _spectateState;
 
         private Label _status;
         private Button _prev;
@@ -24,10 +25,14 @@ namespace LOP.UI
         private IVisualElementScheduledItem _tick;
         private Action _onLeave;
 
-        public RaceSpectateView(RaceSpectateViewModel viewModel)
+        public RaceSpectateView(RaceSpectateViewModel viewModel, SpectateState spectateState)
         {
             _viewModel = viewModel;
+            _spectateState = spectateState;
         }
+
+        /// <summary>이 화면이 열려 있는 동안이 관전 중이다.</summary>
+        public void NotifySpectating(bool spectating) => _spectateState?.Set(spectating);
 
         public override UILayer Layer => UILayer.Window;
 
@@ -36,6 +41,7 @@ namespace LOP.UI
         public override void OnOpen()
         {
             base.OnOpen();
+            NotifySpectating(true);
 
             _status = Root.Q<Label>("spectate-status");
             _prev = Root.Q<Button>("spectate-prev");
@@ -52,6 +58,7 @@ namespace LOP.UI
 
         public override void OnClose()
         {
+            NotifySpectating(false);
             if (_prev != null) { _prev.clicked -= OnPrevClicked; }
             if (_next != null) { _next.clicked -= OnNextClicked; }
             if (_leave != null) { _leave.clicked -= OnLeaveClicked; }

@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace LOP.UI
 {
     /// <summary>
-    /// 연결 표시 — 화면 가운데 위의 빨간 와이파이 경고(연결이 나쁠 때만)와 오른쪽 위 핑 칸(설정 켬, 판 진행 중).
+    /// 연결 표시 — 화면 가운데 위의 빨간 와이파이 경고(연결이 나쁠 때만)와 오른쪽 위 핑 칸(설정 켬, 게임 화면이 떠 있고 관전 중이 아닐 때).
     /// 입력을 하나도 받지 않는다 — 그 자리는 모드에 따라 날갯짓·발사 영역이다. 매 프레임 ViewModel에서 pull.
     /// </summary>
     public class NetworkIndicatorView : UIView

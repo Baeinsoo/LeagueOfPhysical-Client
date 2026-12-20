@@ -123,7 +123,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 문에_맞은_멈춘_컷은_몸도_똑바로_선_채_멈춘다()
+        public void 문에_맞은_멈춘_컷은_몸도_같이_멈춘다()
         {
             var me = Diver("me");
             RunTilt("me");
@@ -135,11 +135,51 @@ namespace LOP.Tests
             Frame("me", 104.6f, 0.046f);
             var rotation = ModelOf("me").localRotation;
             var scale = ModelOf("me").localScale;
-            Assert.AreEqual(0f, TiltOf("me").CurrentPitch, 1e-3f, "멈춘 컷에선 이미 똑바로 다 돌아 있다");
+            float atCut = TiltOf("me").CurrentPitch;
+            Assert.Less(atCut, 160f, "멈춘 컷까지 장면 시간만큼 돌아 왔다");
             Frame("me", 110f, 0.1f);
 
-            Assert.AreEqual(0f, Quaternion.Angle(rotation, ModelOf("me").localRotation), 1e-3f, "멈춘 동안 돌지 않는다");
+            Assert.AreEqual(atCut, TiltOf("me").CurrentPitch, 1e-3f, "멈춘 동안 돌지 않는다");
+            Assert.AreEqual(0f, Quaternion.Angle(rotation, ModelOf("me").localRotation), 1e-3f);
             Assert.AreEqual(scale, ModelOf("me").localScale, "멈춘 동안 눌림도 그대로");
+        }
+
+        [Test]
+        public void 서버가_착지_틱을_늦춰도_선_몸이_다시_기울지_않는다()
+        {
+            var me = Diver("me");
+            RunTilt("me");
+            TiltOf("me").CurrentPitch = 165f;
+            Down(me, SkydiveRespawnCause.Landing);
+            for (float tick = 100f; tick <= 115f; tick += 1f)
+            {
+                Frame("me", tick, (tick - 100f) * 0.01f);
+            }
+            Assert.AreEqual(0f, TiltOf("me").CurrentPitch, 1e-3f, "전제: 이미 똑바로 섰다");
+
+            me.Get<SkydiveDowned>().StartTick = 110;   // 서버 보정이 같은 장면의 시작 틱만 덮는다(장면 시간이 0.1 뒤로)
+            Frame("me", 116f, 0.16f);
+
+            Assert.AreEqual(0f, TiltOf("me").CurrentPitch, 1e-3f, "장면 시간이 뒤로 가도 몸은 되감기지 않는다");
+        }
+
+        [Test]
+        public void 서버가_원인을_바꿔도_선_몸이_닿은_자세로_돌아가지_않는다()
+        {
+            var me = Diver("me");
+            RunTilt("me");
+            TiltOf("me").CurrentPitch = 165f;
+            Down(me, SkydiveRespawnCause.Landing);
+            for (float tick = 100f; tick <= 115f; tick += 1f)
+            {
+                Frame("me", tick, (tick - 100f) * 0.01f);
+            }
+            Assert.AreEqual(0f, TiltOf("me").CurrentPitch, 1e-3f, "전제: 이미 똑바로 섰다");
+
+            me.Get<SkydiveDowned>().Cause = SkydiveRespawnCause.Door;   // 장면이 처음부터 다시 튼다
+            Frame("me", 116f, 0.16f);
+
+            Assert.AreEqual(0f, TiltOf("me").CurrentPitch, 1e-3f);
         }
 
         [Test]

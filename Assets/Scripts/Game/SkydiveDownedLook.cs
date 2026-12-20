@@ -271,12 +271,6 @@ namespace LOP
         }
 
         /// <summary>
-        /// 쓰러진 몸이 닿은 자세에서 똑바로 돌아온 각(도) — 쾅 컷(<see cref="HitStopAt"/>)까지 반 바퀴를 다 돈다.
-        /// 그림 시간을 따르므로 멈춘 컷에선 몸도 같이 멈추고, 늦게 처음 본 장면은 이미 다 돌아 있다.
-        /// </summary>
-        public static float UprightTurn(SkydiveRespawnCause cause, float scene) => 180f * scene / HitStopAt(cause);
-
-        /// <summary>
         /// 그림에 쓰는 시간 — 쾅 컷에서 잠깐 멈췄다가 빨리 감아 따라잡는다. 소리·카메라 흔들림은 실제 시간을 쓴다
         /// (멈춘 컷 위로 쾅이 울리고 화면이 떨려야 "멈췄다"가 보인다). 판정·시뮬과는 무관한 그림 시간이다.
         /// </summary>

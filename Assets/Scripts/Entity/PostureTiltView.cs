@@ -49,10 +49,10 @@ namespace LOP
         public Transform AppliedModel { get; private set; }
 
         /// <summary>
-        /// 쓰러짐 장면이 넣는, 닿은 자세에서 똑바로 돌아온 각(도). 장면 시간을 따라야 멈춘 컷에 몸도 멈춘다.
-        /// 장면이 없으면 기본값(반 바퀴)이라 바로 선다.
+        /// 쓰러짐 장면의 그림 시간(진행률). 몸은 이 시간이 *앞으로 간 만큼만* 똑바로 돈다 — 쾅 컷에서 그림이 멈추면 몸도 멈추고,
+        /// 서버 보정으로 장면이 뒤로 가도 다시 기울지 않는다. 장면이 안 넣으면 0에 머물러 몸도 그 자리에 있는다.
         /// </summary>
-        public float DownedTurn { get; set; } = 180f;
+        public float DownedScene { get; set; }
 
         /// <summary>쓰러짐 장면이 넣는 Model 회전(부모 공간, 기울기 앞에 곱한다) — 종잇장이 넘어지는 것 등.</summary>
         public Quaternion DownedRotation { get; set; } = Quaternion.identity;
@@ -71,8 +71,8 @@ namespace LOP
             DownedOffset = Vector3.zero;
             DownedScale = Vector3.one;
             DownedRotation = Quaternion.identity;
-            DownedTurn = 180f;
-            wasDowned = false;
+            DownedScene = 0f;
+            lastDownedScene = 0f;
         }
 
         private void LateUpdate()
@@ -119,12 +119,16 @@ namespace LOP
             bool held = downed == false && worldEntity.Has<SkydiveLandingHold>();
             float targetPitch = downed ? 0f : SkydivePoseTilt.TargetPitch(
                 worldEntity.Get<MotionState>()?.Value ?? SkydiveMotionState.Walking, posture.Gliding, posture.Axis);
-            if (downed && wasDowned == false)
+            if (downed)
             {
-                downedFromPitch = CurrentPitch;
+                CurrentPitch = DownedPitch(CurrentPitch, DownedScene - lastDownedScene);
+                lastDownedScene = DownedScene;
             }
-            wasDowned = downed;
-            CurrentPitch = downed ? DownedPitch(downedFromPitch, DownedTurn) : StepPitch(CurrentPitch, targetPitch, held, Time.deltaTime);
+            else
+            {
+                CurrentPitch = StepPitch(CurrentPitch, targetPitch, held, Time.deltaTime);
+                lastDownedScene = 0f;
+            }
             freeze.Set(ChibiRig.AnimatorOf(visual), held);
 
             SkydivePoseTilt.ModelPose(CurrentPitch, restPosition, restRotation, out var position, out var rotation);
@@ -136,8 +140,7 @@ namespace LOP
         }
 
         private readonly AnimatorFreeze freeze = new AnimatorFreeze();
-        private bool wasDowned;
-        private float downedFromPitch;
+        private float lastDownedScene;
 
         /// <summary>
         /// 쓰러짐 장면의 눌림을 몸이 똑바로 선 만큼만 건다 — 눌림은 몸 그림 축으로 걸려서, 기운 몸을 누르면 엉뚱한 쪽으로 늘어난다.
@@ -146,8 +149,15 @@ namespace LOP
         internal static Vector3 SquashWhileTurning(Vector3 downedScale, float pitch, bool downed)
             => downed ? Vector3.Lerp(Vector3.one, downedScale, 1f - Mathf.Clamp01(Mathf.Abs(pitch) / 90f)) : downedScale;
 
-        /// <summary>쓰러지면 닿은 자세에서 돌며 똑바로 — 한 번에 서면 "떨어짐 → 섬 → 납작"이 보인다. 반죽 장면은 선 몸 기준으로 눌린다.</summary>
-        internal static float DownedPitch(float fromPitch, float turned) => Mathf.MoveTowards(fromPitch, 0f, turned);
+        /// <summary>쓰러진 몸이 그림 시간 1(≈1초)에 도는 각 — 다이브(165도)도 0.1초 안에, 눌리는 순간과 겹치게.</summary>
+        private const float DownedPitchDegreesPerScene = 2000f;
+
+        /// <summary>
+        /// 쓰러지면 닿은 자세에서 돌며 똑바로 — 한 번에 서면 "떨어짐 → 섬 → 납작"이 보인다. 반죽 장면은 선 몸 기준으로 눌린다.
+        /// 그림 시간이 뒤로 가면(서버 보정·원인 바뀜) 돌지 않을 뿐 되감지 않는다.
+        /// </summary>
+        internal static float DownedPitch(float current, float sceneAdvance)
+            => Mathf.MoveTowards(current, 0f, DownedPitchDegreesPerScene * Mathf.Max(0f, sceneAdvance));
 
         internal static float StepPitch(float current, float target, bool held, float deltaTime)
         {

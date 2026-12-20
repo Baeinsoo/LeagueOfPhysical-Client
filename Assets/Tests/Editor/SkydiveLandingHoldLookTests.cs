@@ -20,17 +20,15 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 쓰러지면_닿은_자세에서_장면_시간대로_돌아_쾅_컷엔_똑바로다()
+        public void 쓰러지면_닿은_자세에서_그림_시간만큼_돌고_되감지_않는다()
         {
-            //  한 프레임에 똑바로 서면 "다이브 → 섬 → 납작"이 보인다 — 장면 시간을 따라 돌아 쾅 컷(멈춘 컷)에 다 선다.
-            foreach (var cause in new[] { SkydiveRespawnCause.Landing, SkydiveRespawnCause.Door, SkydiveRespawnCause.Laser })
-            {
-                float at = SkydiveDownedLook.HitStopAt(cause);
-                float half = PostureTiltView.DownedPitch(165f, SkydiveDownedLook.UprightTurn(cause, at * 0.5f));
-                Assert.That(half, Is.InRange(1f, 164f), cause + ": 도중엔 아직 기울어 있다");
-                Assert.AreEqual(0f, PostureTiltView.DownedPitch(165f, SkydiveDownedLook.UprightTurn(cause, at)), 1e-3f, cause + ": 쾅 컷엔 똑바로");
-                Assert.AreEqual(0f, PostureTiltView.DownedPitch(-15f, SkydiveDownedLook.UprightTurn(cause, at)), 1e-3f, cause + ": 뒤로 기운 패러세일도");
-            }
+            //  한 프레임에 똑바로 서면 "다이브 → 섬 → 납작"이 보인다 — 그림 시간 0.02마다 40도.
+            float pitch = PostureTiltView.DownedPitch(165f, 0.02f);
+            Assert.AreEqual(125f, pitch, 1e-3f, "아직 기울어 있다");
+            Assert.AreEqual(125f, PostureTiltView.DownedPitch(pitch, 0f), "그림이 멈추면 몸도 멈춘다");
+            Assert.AreEqual(125f, PostureTiltView.DownedPitch(pitch, -0.05f), "그림 시간이 뒤로 가도 다시 기울지 않는다");
+            Assert.AreEqual(0f, PostureTiltView.DownedPitch(pitch, 0.1f), "땅 쾅 컷(0.1)이면 다 섰다");
+            Assert.AreEqual(0f, PostureTiltView.DownedPitch(-15f, 0.1f), "뒤로 기운 패러세일도");
         }
 
         [Test]

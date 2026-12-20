@@ -95,6 +95,8 @@ namespace LOP.EditorTools
             viewRoot.style.top = 0;
             viewRoot.style.right = 0;
             viewRoot.style.bottom = 0;
+            //  safe-area 틀도 WindowManager처럼 화면 전체에 깐다(여백 0). 안 깔면 틀 높이가 0이라 아래 붙은 것이 화면 밖으로 나간다.
+            LOP.UI.SafeArea.ApplyTo(viewRoot, Vector4.zero);
             if (uss != null) viewRoot.styleSheets.Add(uss);
             host.Add(viewRoot);
             if (view == nameof(MatchResultView)) FillResultBoard(viewRoot, ranked);

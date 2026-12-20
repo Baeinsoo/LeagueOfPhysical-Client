@@ -108,7 +108,6 @@ namespace LOP.Tests
             ("CardRushPad/CardRushPad", new[] { "card-rush-hint", "card-rush-streak" }, new string[0]),
             ("TriGrabPad/TriGrabPad", new[] { "fire-button", "leave-button" }, new[] { "joystick-area", "fire-area" }),
             ("DodgePad/DodgePad", new[] { "lives-box", "stage-box" }, new[] { "joystick-area", "hit-flash" }),
-            ("KnockbackPad/KnockbackPad", new[] { "fire-button", "ammo-bar", "super-ring", "super-button" }, new[] { "joystick-area", "fire-area" }),
             ("ArcheryPad/ArcheryPad", new[] { "impact-plot" }, new[] { "surface", "move-area", "bow-button", "cancel-button" }),
             ("RaceHud/RaceHud", new[] { "race-clock-plate", "race-progress", "race-rank-plate" }, new string[0]),
             ("BrickWallHud/BrickWallHud", new[] { "stats", "combo-box", "rank-box", "overtake-text", "zap-toast", "leave-button" }, new[] { "panel-0", "vignette", "hit-fx" }),
@@ -117,6 +116,18 @@ namespace LOP.Tests
             ("CharacterHud/CharacterHud", new[] { "hud-panel" }, new string[0]),
             ("RaceSpectate/RaceSpectateView", new[] { "spectate-leave", "spectate-bar" }, new string[0]),
         };
+
+        [Test]
+        public void 넉백_발사_필살기_버튼은_틀_밖_브롤스타즈_실측_자리는_이미_폰_화면_전체_기준이다()
+        {
+            //  KnockbackPad.uss의 자리는 브롤스타즈를 아이폰 17 Pro에서 잰 화면 비율이다 — 틀에 넣으면 여백을 두 번 뺀다(PR #166 리뷰).
+            var root = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/KnockbackPad/KnockbackPad.uxml").Instantiate();
+            foreach (var name in new[] { "fire-button", "ammo-bar", "super-ring", "super-button", "joystick-area" })
+            {
+                Assert.IsNotNull(root.Q(name), name);
+                Assert.IsFalse(InsideFrame(root.Q(name)), name + "는 화면 전체 기준 자리");
+            }
+        }
 
         [Test]
         public void 게임_HUD와_조작판의_가장자리_글과_버튼은_틀_안_넓은_터치_면은_틀_밖()

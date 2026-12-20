@@ -261,17 +261,17 @@ namespace LOP.UI
             _ammoPips.Set(_viewModel.AmmoMax, _viewModel.Ammo, _viewModel.ReloadProgress01);
         }
 
-        // 막대와 버튼은 같은 부모(안전 영역 틀)라 버튼의 layout을 그대로 막대 자리 계산에 쓴다. 넘침 막기도 그 틀 너비로 잰다.
+        // 막대와 버튼은 같은 부모라 버튼의 layout을 그대로 막대 자리 계산에 쓴다.
         //  막대 자신의 자리가 바뀌어도 다시 불리므로 같은 자리면 다시 쓰지 않는다 — 안 그러면 서로 부르며 돈다.
         private void PlaceAmmoBar()
         {
             var button = _fireButton.layout;
             var size = new Vector2(_ammoBar.resolvedStyle.width, _ammoBar.resolvedStyle.height);
-            if (float.IsNaN(button.width) || button.width <= 0f || float.IsNaN(size.x) || float.IsNaN(size.y) || float.IsNaN(_ammoBar.parent.layout.width))
+            if (float.IsNaN(button.width) || button.width <= 0f || float.IsNaN(size.x) || float.IsNaN(size.y) || float.IsNaN(Root.layout.width))
             {
                 return;
             }
-            var at = KnockbackPadViewModel.AmmoBarTopLeft(button, size, AmmoBarGap, _ammoBar.parent.layout.width);
+            var at = KnockbackPadViewModel.AmmoBarTopLeft(button, size, AmmoBarGap, Root.layout.width);
             var now = _ammoBar.layout;
             if (Mathf.Approximately(now.x, at.x) && Mathf.Approximately(now.y, at.y))
             {

@@ -21,60 +21,19 @@
     margin-right: 6px;
 }
 
-.net-ping--warn {
-    color: rgb(255, 170, 40);
+.net-ping--alert {
+    color: rgb(255, 80, 90);
 }
 
-.net-ping--crit {
-    color: rgb(255, 72, 64);
-}
-
-/* 폰에서도 한눈에 보이는 크기(기준 해상도 64px). 막대는 아래 맞춤으로 키가 커진다. */
-.net-icon {
-    width: 64px;
-    height: 64px;
-    flex-direction: row;
-    align-items: flex-end;
-    justify-content: center;
-    padding-bottom: 12px;
-    background-color: rgba(10, 10, 14, 0.55);
-    border-radius: 10px;
-}
-
-.net-bar {
-    width: 10px;
-    margin: 0 3px;
-    border-radius: 2px;
-    background-color: rgb(255, 255, 255);
-}
-
-.net-bar--1 { height: 13px; }
-.net-bar--2 { height: 25px; }
-.net-bar--3 { height: 37px; }
-
-.net--warn .net-bar {
-    background-color: rgb(255, 170, 40);
-}
-
-/* 심각은 막대 둘이 꺼진다 — 색만으로 구분하지 않게(색약). */
-.net--crit .net-bar {
-    background-color: rgb(255, 72, 64);
-}
-
-.net--crit .net-bar--2,
-.net--crit .net-bar--3 {
-    background-color: rgba(255, 255, 255, 0.25);
-}
-
-.net-message {
+/* 연결 경고 — 화면 가로 가운데, 위에서 약 1/4(브롤스타즈 자리). 위 가운데 HUD(진행 막대·중계판) 아래로 내려 둔다.
+   크기는 기준 해상도 1920×1080에서 170px(브롤스타즈는 화면 너비의 약 10%). 숨쉬기는 크기만 바꾼다(transform-origin 가운데). */
+.net-alert {
     position: absolute;
-    top: 336px;
-    right: 24px;
-    max-width: 560px;
-    padding: 8px 12px;
-    color: rgb(255, 255, 255);
-    font-size: 28px;
-    white-space: normal;
-    background-color: rgba(10, 10, 14, 0.82);
-    border-radius: 8px;
+    top: 160px;
+    left: 50%;
+    width: 170px;
+    height: 170px;
+    margin-left: -85px;
+    transform-origin: center;
+    display: none;
 }

@@ -1,20 +1,21 @@
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace LOP.UI
 {
     /// <summary>
-    /// 오른쪽 위 연결 표시 — 핑 숫자(설정 켬)와 신호 아이콘(경고 주황·심각 빨강). 평소엔 아무것도 안 보인다.
+    /// 연결 표시 — 화면 가운데 위의 빨간 와이파이 경고(연결이 나쁠 때만)와 오른쪽 위 핑 숫자(설정 켬).
     /// 입력을 하나도 받지 않는다 — 그 자리는 모드에 따라 날갯짓·발사 영역이다. 매 프레임 ViewModel에서 pull.
     /// </summary>
     public class NetworkIndicatorView : UIView
     {
         private readonly NetworkIndicatorViewModel _viewModel;
 
-        private VisualElement _icon;
+        private VisualElement _alert;
         private Label _ping;
-        private Label _message;
         private IVisualElementScheduledItem _tick;
-        private string _levelClass = "";
+        private bool _alertShown;
+        private double _alertSince;
 
         public NetworkIndicatorView(NetworkIndicatorViewModel viewModel)
         {
@@ -26,9 +27,9 @@ namespace LOP.UI
         public override void OnOpen()
         {
             base.OnOpen();
-            _icon = Root.Q<VisualElement>("net-icon");
+            _alert = Root.Q<VisualElement>("net-alert");
+            _alert?.Add(new NetworkAlertIcon { style = { flexGrow = 1 } });
             _ping = Root.Q<Label>("net-ping");
-            _message = Root.Q<Label>("net-message");
             _tick = Root.schedule.Execute(Refresh).Every(0);
             Refresh();
         }
@@ -41,16 +42,20 @@ namespace LOP.UI
 
         private void Refresh()
         {
-            _viewModel.Tick();
-            if (_icon != null)
+            bool alert = _viewModel.AlertVisible;
+            if (_alert != null)
             {
-                _icon.style.display = _viewModel.IconVisible ? DisplayStyle.Flex : DisplayStyle.None;
-                string next = _viewModel.LevelClass;
-                if (next != _levelClass)
+                double now = Time.unscaledTimeAsDouble;
+                if (alert && !_alertShown)
                 {
-                    if (_levelClass.Length > 0) _icon.RemoveFromClassList(_levelClass);
-                    if (next.Length > 0) _icon.AddToClassList(next);
-                    _levelClass = next;
+                    _alertSince = now;
+                }
+                _alertShown = alert;
+                _alert.style.display = alert ? DisplayStyle.Flex : DisplayStyle.None;
+                if (alert)
+                {
+                    float k = NetworkIndicatorViewModel.AlertScale(now - _alertSince);
+                    _alert.style.scale = new Scale(new Vector2(k, k));
                 }
             }
             if (_ping != null)
@@ -58,14 +63,7 @@ namespace LOP.UI
                 bool show = _viewModel.PingVisible;
                 _ping.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
                 if (show) _ping.text = _viewModel.PingText;
-                _ping.EnableInClassList("net-ping--warn", _levelClass == "net--warn");
-                _ping.EnableInClassList("net-ping--crit", _levelClass == "net--crit");
-            }
-            if (_message != null)
-            {
-                string text = _viewModel.Message;
-                _message.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex;
-                if (text != null) _message.text = text;
+                _ping.EnableInClassList("net-ping--alert", alert);
             }
         }
     }

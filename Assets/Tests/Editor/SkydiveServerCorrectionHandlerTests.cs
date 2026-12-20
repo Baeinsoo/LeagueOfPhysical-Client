@@ -267,7 +267,7 @@ namespace LOP.Tests
         private static void Down(GameFramework.World.Entity e, long end)
             => e.Add(new SkydiveDowned { StartTick = 0, EndTick = end, Cause = SkydiveRespawnCause.Landing });
 
-        private static EntitySnap DownedSnap(string id, long end, int cause = 1)
+        private static EntitySnap DownedSnap(string id, long end, int cause = (int)SkydiveRespawnCause.Landing + 1)
         {
             var snap = Fixture.Snap(id, tick: 0);
             snap.downedStartTick = 0; snap.downedEndTick = end; snap.downedCause = cause;
@@ -316,6 +316,55 @@ namespace LOP.Tests
             world.SaveState(0);
 
             Assert.IsFalse(handler.Matches(0, DownedSnap(diver.Id, 51)));
+        }
+
+        [Test]
+        public void 끝_틱이_같아도_원인이_다르면_되감는다()
+        {
+            //  같은 틱에 착지·레이저·셔터가 갈리면 끝 틱이 같다 — 원인을 안 보면 엉뚱한 장면과 보호가 남는다.
+            var handler = Fixture.Handler(out var world, out var diver);
+            world.Tick(0, Fixture.TickInterval);
+            Down(diver, 50);   // 예측: 착지
+            world.SaveState(0);
+
+            Assert.IsFalse(handler.Matches(0, DownedSnap(diver.Id, 50, cause: (int)SkydiveRespawnCause.Laser + 1)));
+            Assert.IsTrue(handler.Matches(0, DownedSnap(diver.Id, 50, cause: (int)SkydiveRespawnCause.Landing + 1)), "양성 대조");
+        }
+
+        [Test]
+        public void 서버가_예측한_레이저_쓰러짐을_부정하면_보호도_뗀다()
+        {
+            var handler = Fixture.Handler(out _, out var diver);
+            diver.Add(new SkydiveDowned { StartTick = 0, EndTick = 50, Cause = SkydiveRespawnCause.Laser });
+            diver.Add(new SkydiveLaserGrace { EndTick = 150 });
+
+            handler.ApplyAuthoritative(diver, Fixture.Snap(diver.Id, tick: 0), Fixture.TickInterval);
+
+            Assert.IsNull(diver.Get<SkydiveLaserGrace>(), "서버엔 없는 보호가 남으면 내 레이저 예측이 3초 동안 꺼진다");
+        }
+
+        [Test]
+        public void 서버도_레이저로_쓰러뜨렸으면_보호는_남는다()
+        {
+            var handler = Fixture.Handler(out _, out var diver);
+            diver.Add(new SkydiveDowned { StartTick = 0, EndTick = 50, Cause = SkydiveRespawnCause.Laser });
+            diver.Add(new SkydiveLaserGrace { EndTick = 150 });
+
+            handler.ApplyAuthoritative(diver, DownedSnap(diver.Id, 50, cause: (int)SkydiveRespawnCause.Laser + 1), Fixture.TickInterval);
+
+            Assert.AreEqual(150, diver.Get<SkydiveLaserGrace>()?.EndTick);
+        }
+
+        [Test]
+        public void 쓰러짐이_끝난_뒤의_보호는_서버_스냅이_와도_남는다()
+        {
+            //  부활한 뒤 2초는 서버도 같은 보호를 갖는다 — 쓰러짐이 없는 스냅이라고 떼면 안 된다.
+            var handler = Fixture.Handler(out _, out var diver);
+            diver.Add(new SkydiveLaserGrace { EndTick = 150 });
+
+            handler.ApplyAuthoritative(diver, Fixture.Snap(diver.Id, tick: 0), Fixture.TickInterval);
+
+            Assert.AreEqual(150, diver.Get<SkydiveLaserGrace>()?.EndTick);
         }
 
         [Test]

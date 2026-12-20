@@ -93,8 +93,8 @@ namespace LOP
                 lasers: c.Resolve<LaserField>(),
                 //  착지 반죽을 내 화면이 바로 건다 — 다시 떨어지기에 걸리는 몸은 서버처럼 뺀다.
                 retries: c.Resolve<RetryField>(),
-                //  단 내 몸만. 남의 반죽은 입력을 늦게 알아 틀릴 수 있어 서버 확정을 받아 보인다(스펙 §8.5).
-                decidesLandingDown: MineOnly(c.Resolve<IGameDataStore>())), Lifetime.Singleton)
+                //  단 내 몸만(착지·레이저·셔터 모두). 남의 죽음은 입력을 늦게 알아 틀릴 수 있어 서버 확정을 받아 보인다(스펙 §8.5·§8.7).
+                decidesDown: MineOnly(c.Resolve<IGameDataStore>())), Lifetime.Singleton)
                 .As<GameFramework.World.IWorld>().AsSelf();
 
             //  레이저를 그린다. 판정과 같은 식에 같은 틱을 넣으므로 그림과 판정이 어긋나지 않는다.

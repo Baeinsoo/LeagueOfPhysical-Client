@@ -47,12 +47,12 @@ ensure_alive() {
 }
 
 clean_scene() {
-  state=$(ucmd eval --code="$SCENE_CHECK" | result_of)
+  state=$(ucmd eval --code "$SCENE_CHECK" | result_of)
   case "$state" in
     clean) return 0 ;;
     discardable*)
       echo "씬 정리: $state → Entrance를 저장 없이 다시 연다"
-      ucmd eval --code='UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Entrance.unity", UnityEditor.SceneManagement.OpenSceneMode.Single); return "ok";' >/dev/null
+      ucmd eval --code 'UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Entrance.unity", UnityEditor.SceneManagement.OpenSceneMode.Single); return "ok";' >/dev/null
       return 0 ;;
     *) echo "씬이 수정됨($state) — 사람의 작업일 수 있어 시험을 시작하지 않는다"; return 1 ;;
   esac
@@ -73,7 +73,7 @@ handle_modal() {
 }
 
 ensure_alive || exit 2
-r=$(ucmd eval --code='return UnityEditor.EditorApplication.isPlaying+" "+UnityEditor.EditorApplication.isCompiling;' | result_of)
+r=$(ucmd eval --code 'return UnityEditor.EditorApplication.isPlaying+" "+UnityEditor.EditorApplication.isCompiling;' | result_of)
 [ "$r" = "False False" ] || { echo "재생 중이거나 컴파일 중이다($r) — 시험을 시작하지 않는다"; exit 3; }
 clean_scene || exit 4
 

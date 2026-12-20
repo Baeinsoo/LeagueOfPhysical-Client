@@ -1,7 +1,10 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="CardRushPad.uss" />
     <ui:VisualElement name="card-rush-root" class="card-rush-root" picking-mode="Ignore">
-        <ui:Label name="card-rush-hint" class="card-rush-hint" text="카드 버튼: 돌리기 → 고르기 → 쓰기" picking-mode="Ignore" />
-        <ui:Label name="card-rush-streak" class="card-rush-streak" text="무사 0" picking-mode="Ignore" />
+        <!-- 아이폰 카메라 쪽 여백·홈 막대를 피한다. 윈도우 매니저가 이 틀을 안전 영역만큼 들인다. -->
+        <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
+            <ui:Label name="card-rush-hint" class="card-rush-hint" text="카드 버튼: 돌리기 → 고르기 → 쓰기" picking-mode="Ignore" />
+            <ui:Label name="card-rush-streak" class="card-rush-streak" text="무사 0" picking-mode="Ignore" />
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

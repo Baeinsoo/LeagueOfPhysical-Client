@@ -90,6 +90,69 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 틀은_USS_없이도_화면_전체에_깔린다()
+        {
+            var frame = new VisualElement();
+            SafeArea.Apply(frame, Vector4.zero);
+            Assert.AreEqual(Position.Absolute, frame.style.position.value, "틀마다 USS로 전체화면을 적지 않아도 된다");
+        }
+
+        //  게임 HUD·조작판(12-20): 가장자리에 붙은 글·버튼은 틀 안, 손가락을 받는 넓은 면·화면 덮개·3D 자리에 놓는 것은 틀 밖.
+        //  가장자리 면이 틀 안에 들어가면 카메라 쪽 띠에서 터치를 못 받는다.
+        private static readonly (string uxml, string[] inside, string[] outside)[] GameScreens =
+        {
+            ("NetworkIndicator/NetworkIndicator", new[] { "net-row", "net-message" }, new string[0]),
+            ("DebugHud/DebugHud", new[] { "debug-toggle", "debug-panel" }, new string[0]),
+            ("GamePad/GamePad", new[] { "action-buttons" }, new[] { "camera-drag", "joystick-area" }),
+            ("FlapPad/FlapPad", new[] { "chaser-gap", "dash-slots", "dash-button", "flap-hint" }, new[] { "flap-surface" }),
+            ("CardRushPad/CardRushPad", new[] { "card-rush-hint", "card-rush-streak" }, new string[0]),
+            ("TriGrabPad/TriGrabPad", new[] { "fire-button", "leave-button" }, new[] { "joystick-area", "fire-area" }),
+            ("DodgePad/DodgePad", new[] { "lives-box", "stage-box" }, new[] { "joystick-area", "hit-flash" }),
+            ("KnockbackPad/KnockbackPad", new[] { "fire-button", "ammo-bar", "super-ring", "super-button" }, new[] { "joystick-area", "fire-area" }),
+            ("ArcheryPad/ArcheryPad", new[] { "impact-plot" }, new[] { "surface", "move-area", "bow-button", "cancel-button" }),
+            ("RaceHud/RaceHud", new[] { "race-clock-plate", "race-progress", "race-rank-plate" }, new string[0]),
+            ("BrickWallHud/BrickWallHud", new[] { "stats", "combo-box", "rank-box", "overtake-text", "zap-toast", "leave-button" }, new[] { "panel-0", "vignette", "hit-fx" }),
+            ("TriGrabHud/TriGrabHud", new[] { "scoreboard" }, new string[0]),
+            ("MountedCombatHud/MountedCombatHud", new[] { "zone-panel", "hp-bar", "kill-feed" }, new[] { "zone-warning", "hit-marker" }),
+            ("CharacterHud/CharacterHud", new[] { "hud-panel" }, new string[0]),
+            ("RaceSpectate/RaceSpectateView", new[] { "spectate-leave", "spectate-bar" }, new string[0]),
+        };
+
+        [Test]
+        public void 게임_HUD와_조작판의_가장자리_글과_버튼은_틀_안_넓은_터치_면은_틀_밖()
+        {
+            foreach (var (path, inside, outside) in GameScreens)
+            {
+                var uxml = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/" + path + ".uxml");
+                Assert.IsNotNull(uxml, path);
+                var root = uxml.Instantiate();
+                var frames = root.Query(className: SafeArea.ClassName).ToList();
+                Assert.IsNotEmpty(frames, path + " — 틀이 있다");
+                foreach (var name in inside)
+                {
+                    var e = root.Q(name);
+                    Assert.IsNotNull(e, path + "/" + name + " — 이름이 맞다");
+                    Assert.IsTrue(InsideFrame(e), path + "/" + name + "는 안전 영역 안");
+                }
+                foreach (var name in outside)
+                {
+                    var e = root.Q(name);
+                    Assert.IsNotNull(e, path + "/" + name + " — 이름이 맞다");
+                    Assert.IsFalse(InsideFrame(e), path + "/" + name + "는 화면 끝까지");
+                }
+            }
+        }
+
+        private static bool InsideFrame(VisualElement e)
+        {
+            for (var p = e.parent; p != null; p = p.parent)
+            {
+                if (p.ClassListContains(SafeArea.ClassName)) return true;
+            }
+            return false;
+        }
+
+        [Test]
         public void 넉백_HUD의_화면_밖_상대_화살표는_아이템_칸_위에_그린다()
         {
             var uxml = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/KnockbackHud/KnockbackHud.uxml");

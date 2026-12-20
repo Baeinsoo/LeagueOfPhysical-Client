@@ -1,0 +1,71 @@
+{
+  "name": "safe-area-flappy",
+  "description": "안전 영역 확인(12-20) — 플래피 레이스 한 판. 로비에서 기다리는 20초 동안 밖에서 가짜 아이폰 여백을 켠다: unity cmd eval --code 'LOP.UI.SafeArea.Simulated = new UnityEngine.Rect(0.0709f, 0.0522f, 0.8581f, 0.9478f); UnityEngine.PlayerPrefs.SetInt(\"lop.net.showPing\", 1); return \"ok\";' (아이폰 17 Pro 가로: 양옆 186, 아래 63 / 2622×1206 픽셀). 가장자리 글·버튼이 여백만큼 안으로 들어왔는지, 연결 표시(핑 숫자)가 카메라 쪽 띠 밖에 있는지 찍는다. 전제: 로컬 클러스터(local-k8s).",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit",
+      "optional": true
+    },
+    {
+      "op": "set_environment",
+      "env": "local-k8s"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 60,
+      "optional": true
+    },
+    {
+      "op": "ui_click",
+      "text": "확인",
+      "timeout_s": 5,
+      "optional": true
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 60
+    }
+  ],
+  "loop": [
+    {
+      "op": "log",
+      "message": "지금 가짜 안전 영역을 켠다(설명 참고)"
+    },
+    {
+      "op": "wait",
+      "seconds": 20
+    },
+    {
+      "op": "select_game",
+      "game_mode_id": 6,
+      "queue": "casual"
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "wait",
+      "seconds": 12
+    },
+    {
+      "op": "screenshot",
+      "as": "iphone-inset"
+    }
+  ],
+  "teardown": [
+    {
+      "op": "play_exit"
+    }
+  ]
+}

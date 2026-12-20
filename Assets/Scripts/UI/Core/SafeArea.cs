@@ -15,6 +15,22 @@ namespace LOP.UI
         public const string ClassName = "safe-area";
 
         /// <summary>
+        /// 시험용 가짜 안전 영역(화면 비율 0~1, 왼쪽 아래 원점). 에디터엔 노치가 없어 늘 화면 전체라, 매크로가 아이폰 여백을
+        /// 흉내 내 화면을 찍을 때 쓴다. null이면 실제 <see cref="Screen.safeArea"/>.
+        /// </summary>
+        public static Rect? Simulated { get; set; }
+
+        /// <summary>지금 쓸 안전 영역(화면 픽셀, 왼쪽 아래 원점).</summary>
+        public static Rect CurrentPixels()
+        {
+            if (Simulated is Rect r)
+            {
+                return new Rect(r.x * Screen.width, r.y * Screen.height, r.width * Screen.width, r.height * Screen.height);
+            }
+            return Screen.safeArea;
+        }
+
+        /// <summary>
         /// 패널 단위 여백 (왼쪽, 위, 오른쪽, 아래). <paramref name="safePixels"/>는 <see cref="Screen.safeArea"/>처럼
         /// 화면 픽셀에 원점이 왼쪽 아래다. 화면 크기를 모르면 들이지 않는다.
         /// </summary>
@@ -44,9 +60,10 @@ namespace LOP.UI
             return count;
         }
 
-        /// <summary>전체화면으로 깐 틀을 여백만큼 안으로 들인다.</summary>
+        /// <summary>틀을 화면 전체에 깔고 여백만큼 안으로 들인다. 틀마다 USS로 전체화면을 따로 적지 않아도 된다.</summary>
         public static void Apply(VisualElement root, Vector4 insets)
         {
+            root.style.position = Position.Absolute;
             root.style.left = insets.x;
             root.style.top = insets.y;
             root.style.right = insets.z;

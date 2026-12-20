@@ -519,7 +519,7 @@ namespace LOP.UI
             {
                 return new Rect(Vector2.zero, size);
             }
-            Rect s = Screen.safeArea;
+            Rect s = SafeArea.CurrentPixels();
             float sx = size.x / Screen.width, sy = size.y / Screen.height;
             return new Rect(s.xMin * sx, (Screen.height - s.yMax) * sy, s.width * sx, s.height * sy);
         }
@@ -577,7 +577,7 @@ namespace LOP.UI
                 _viewModel.CycleAimAccel();
                 toggle.text = _viewModel.AimAccelLabel;
             };
-            Root.Q<VisualElement>("archery-pad-root").Add(toggle);
+            Root.Q<VisualElement>(className: SafeArea.ClassName).Add(toggle);
         }
 
         //  UI Toolkit의 evt.position은 **패널** 좌표다 — 그래서 패널을 잰다. Screen 픽셀과

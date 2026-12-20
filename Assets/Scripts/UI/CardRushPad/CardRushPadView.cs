@@ -42,7 +42,7 @@ namespace LOP.UI
             //  카드 버튼 위였는지만 여기에 묻는다. 위에 겹친 버튼(나가기 등)이 집히면 잡기가 아니다(PointerDown이 가던 길과 같은 판정).
             _button = new CardRushCardButton { name = ButtonName };
             _button.AddToClassList("card-rush-button");
-            Root.Q<VisualElement>("card-rush-root").Add(_button);
+            Root.Q<VisualElement>(className: SafeArea.ClassName).Add(_button);
             _tapTarget.HitTest = IsOnButton;
 
             _streak = Root.Q<Label>("card-rush-streak");

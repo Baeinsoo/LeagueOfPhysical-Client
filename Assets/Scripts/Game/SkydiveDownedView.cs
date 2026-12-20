@@ -241,7 +241,7 @@ namespace LOP
             if (b.Tilt != null)
             {
                 b.Tilt.DownedScene = scene;
-                b.Tilt.DownedTurnRate = SkydiveDownedLook.UprightTurnRate(downed.Cause, scene);
+                b.Tilt.DownedSlowFrom = SkydiveDownedLook.SlowRiseFrom(downed.Cause);
             }
 
             bool hidden = SkydiveDownedLook.Hidden(scene);
@@ -386,7 +386,7 @@ namespace LOP
                 b.Tilt.DownedRotation = Quaternion.identity;
                 b.Tilt.DownedScale = Vector3.one;
                 b.Tilt.DownedScene = 0f;
-                b.Tilt.DownedTurnRate = 2000f;
+                b.Tilt.DownedSlowFrom = float.PositiveInfinity;
             }
         }
 

@@ -116,6 +116,60 @@ namespace LOP.Tests
             Assert.Greater(ModelOf("me").localScale.x, rest.x * 1.5f);
         }
 
+        private PostureTiltView TiltOf(string id)
+        {
+            actors.TryGet(id, out var actor);
+            return actor.GetComponent<PostureTiltView>();
+        }
+
+        [Test]
+        public void 문에_맞은_멈춘_컷은_몸도_똑바로_선_채_멈춘다()
+        {
+            var me = Diver("me");
+            RunTilt("me");
+            TiltOf("me").CurrentPitch = 165f;   // 다이브 자세로 문에 맞았다
+            Down(me, SkydiveRespawnCause.Door);
+
+            Frame("me", 100f, 0f);   // 맞은 순간부터 본다 — 처음 본 프레임이 늦으면 쾅부터 다시 튼다
+            //  진행률 0.045~0.105가 멈춘 컷이다(장면 시간이 0.045에 머문다). 그 안의 두 프레임.
+            Frame("me", 104.6f, 0.046f);
+            var rotation = ModelOf("me").localRotation;
+            var scale = ModelOf("me").localScale;
+            Assert.AreEqual(0f, TiltOf("me").CurrentPitch, 1e-3f, "멈춘 컷에선 이미 똑바로 다 돌아 있다");
+            Frame("me", 110f, 0.1f);
+
+            Assert.AreEqual(0f, Quaternion.Angle(rotation, ModelOf("me").localRotation), 1e-3f, "멈춘 동안 돌지 않는다");
+            Assert.AreEqual(scale, ModelOf("me").localScale, "멈춘 동안 눌림도 그대로");
+        }
+
+        [Test]
+        public void 숨김_구간에서_처음_본_장면은_몸을_보이지_않는다()
+        {
+            var other = Diver("other");
+            RunTilt("other");
+            TiltOf("other").CurrentPitch = 165f;
+            Down(other, SkydiveRespawnCause.Landing);
+
+            Frame("other", 190f, 0f);   // 재접속 등으로 진행률 0.9에 처음 봤다
+
+            Assert.AreEqual(Vector3.zero, ModelOf("other").localScale, "펑 연기 뒤에는 몸이 없다");
+        }
+
+        [Test]
+        public void 착지_직후엔_아직_닿은_자세에서_돌고_있다()
+        {
+            var me = Diver("me");
+            RunTilt("me");
+            TiltOf("me").CurrentPitch = 165f;
+            Down(me, SkydiveRespawnCause.Landing);
+
+            Frame("me", 100f, 0f);
+            Assert.AreEqual(165f, TiltOf("me").CurrentPitch, 1e-3f, "닿은 순간은 닿은 자세 그대로");
+            Frame("me", 102f, 0.02f);
+
+            Assert.That(TiltOf("me").CurrentPitch, Is.InRange(1f, 164f), "한 번에 서지 않고 닿은 자세에서 돈다");
+        }
+
         private float MeasuredHeight(string id)
         {
             var bodies = (System.Collections.IDictionary)typeof(SkydiveDownedView).GetField("bodies", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(view);

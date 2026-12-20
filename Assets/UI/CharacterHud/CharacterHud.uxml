@@ -1,19 +1,22 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="CharacterHud.uss" />
     <ui:VisualElement name="hud-root" class="hud-root" picking-mode="Ignore">
-        <ui:VisualElement name="hud-panel" class="card hud-panel">
-            <ui:Label name="level-text" class="level-text" text="Lv 1" />
-            <ui:VisualElement class="bar">
-                <ui:VisualElement name="hp-fill" class="bar-fill hp-fill" />
-                <ui:Label name="hp-text" class="bar-text" />
-            </ui:VisualElement>
-            <ui:VisualElement class="bar">
-                <ui:VisualElement name="mp-fill" class="bar-fill mp-fill" />
-                <ui:Label name="mp-text" class="bar-text" />
-            </ui:VisualElement>
-            <ui:VisualElement class="bar">
-                <ui:VisualElement name="exp-fill" class="bar-fill exp-fill" />
-                <ui:Label name="exp-text" class="bar-text" />
+        <!-- 아이폰 카메라 쪽 여백·홈 막대를 피한다. 윈도우 매니저가 이 틀을 안전 영역만큼 들인다. -->
+        <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
+            <ui:VisualElement name="hud-panel" class="card hud-panel">
+                <ui:Label name="level-text" class="level-text" text="Lv 1" />
+                <ui:VisualElement class="bar">
+                    <ui:VisualElement name="hp-fill" class="bar-fill hp-fill" />
+                    <ui:Label name="hp-text" class="bar-text" />
+                </ui:VisualElement>
+                <ui:VisualElement class="bar">
+                    <ui:VisualElement name="mp-fill" class="bar-fill mp-fill" />
+                    <ui:Label name="mp-text" class="bar-text" />
+                </ui:VisualElement>
+                <ui:VisualElement class="bar">
+                    <ui:VisualElement name="exp-fill" class="bar-fill exp-fill" />
+                    <ui:Label name="exp-text" class="bar-text" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

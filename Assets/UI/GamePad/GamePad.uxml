@@ -7,12 +7,15 @@
                 <ui:VisualElement name="joystick-handle" class="joystick-handle" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement name="action-buttons" class="action-buttons" picking-mode="Ignore">
-            <ui:Button name="dash-button" class="btn btn--secondary action-button dash-button" text="DASH" />
-            <ui:Button name="haste-button" class="btn btn--nav2 action-button haste-button" text="HASTE" />
-            <ui:Button name="jump-button" class="btn btn--nav3 action-button jump-button" text="JUMP" />
-            <ui:Button name="attack-button" class="btn btn--primary action-button attack-button" text="ATK" />
-            <ui:Button name="global-attack-button" class="btn btn--primary action-button global-attack-button" text="AOE" />
+        <!-- 아이폰 카메라 쪽 여백·홈 막대를 피한다. 윈도우 매니저가 이 틀을 안전 영역만큼 들인다. -->
+        <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
+            <ui:VisualElement name="action-buttons" class="action-buttons" picking-mode="Ignore">
+                <ui:Button name="dash-button" class="btn btn--secondary action-button dash-button" text="DASH" />
+                <ui:Button name="haste-button" class="btn btn--nav2 action-button haste-button" text="HASTE" />
+                <ui:Button name="jump-button" class="btn btn--nav3 action-button jump-button" text="JUMP" />
+                <ui:Button name="attack-button" class="btn btn--primary action-button attack-button" text="ATK" />
+                <ui:Button name="global-attack-button" class="btn btn--primary action-button global-attack-button" text="AOE" />
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

@@ -7,30 +7,31 @@ namespace LOP
     public enum KnockbackHeadBadge { Bomb, Super, Spread, Shield }
 
     /// <summary>
-    /// 넉백 판 머리 위 표시 규칙(브롤스타즈처럼 간단히): 남은 이름 한 줄 + 위험도 숫자 + 배지 많아야 2개.
-    /// 내 머리 위엔 이름이 없다(나는 발밑 노란 고리로 찾는다). 노랑·주황·빨강은 위험도 몫이라 이름에 쓰지 않는다.
+    /// 넉백 판 머리 위 표시 규칙(브롤스타즈처럼 간단히): 이름 한 줄 + 위험도 숫자 + 배지 많아야 2개.
+    /// 내 머리 위에도 이름을 띄우고 초록색으로 가른다(브롤스타즈·브롤할라처럼). 노랑·주황·빨강은 위험도 몫이라 이름에 쓰지 않는다.
     /// </summary>
     public static class KnockbackHeadDisplay
     {
         public const int MaxBadges = 2;
         public const int MaxNameLength = 8;
         public static readonly Color AllyColor = KnockbackTheme.Hex(0x4AA8FF);
+        public static readonly Color SelfColor = KnockbackTheme.Hex(0x6BE36B);
 
         // 머리 위 글꼴(Black Han Sans)에 "…" 글자가 없어 네모로 나온다 — 마침표 둘로 대신한다.
         public const string Ellipsis = "..";
 
-        public static string NameFor(string name, bool isMe)
+        public static string NameFor(string name)
         {
-            if (isMe) return "";
             string safe = (name ?? "").Replace("<", "").Replace(">", "");
             if (safe.Length == 0) return "플레이어";   // 공용 이름표와 같은 대체 이름
             var info = new System.Globalization.StringInfo(safe);
             return info.LengthInTextElements <= MaxNameLength ? safe : info.SubstringByTextElements(0, MaxNameLength) + Ellipsis;
         }
 
-        /// <summary>개인전은 모두 흰색. 팀전은 우리 팀 하늘색, 상대 흰색.</summary>
-        public static Color NameColor(int teamCount, int myTeam, int bodyTeam)
-            => teamCount >= 2 && myTeam != 0 && bodyTeam == myTeam ? AllyColor : Color.white;
+        /// <summary>나는 초록. 그 밖에 개인전은 모두 흰색, 팀전은 우리 팀 하늘색·상대 흰색.</summary>
+        public static Color NameColor(int teamCount, int myTeam, int bodyTeam, bool isMe)
+            => isMe ? SelfColor
+             : teamCount >= 2 && myTeam != 0 && bodyTeam == myTeam ? AllyColor : Color.white;
 
         /// <summary>폭탄 → 필살기 준비 → 든 스킬(산탄·방패) 순서, 많아야 2개.</summary>
         public static List<KnockbackHeadBadge> Badges(KnockbackSkill skill, bool superReady)

@@ -8,7 +8,7 @@ namespace LOP
     /// <summary>
     /// 몸마다 머리 위에 이름 한 줄 + 위험도 "N%" + 배지(많아야 2개)를 띄우고 몸 가장자리 빛도 위험도 색으로 물들인다.
     /// 넉백 판에서는 공용 이름표(CharacterNameplate)를 끄고 이것 하나만 쓴다 — 레벨·띠·칭호 없이 브롤스타즈처럼 간단히.
-    /// 내 머리 위엔 이름이 없다(발밑 노란 고리). 규칙은 <see cref="KnockbackHeadDisplay"/>.
+    /// 내 이름은 초록색이다. 규칙은 <see cref="KnockbackHeadDisplay"/>.
     /// 월드 공간 UI 패널 — 화면을 보는 방향으로 세우고 거리에 비례해 키워 화면에서 크기가 일정하다.
     /// 값은 몸의 KnockbackBody.DamagePercent다: 남은 서버 스냅이 쓰고, 나는 예측한 뒤 서버 결과로 보정된다.
     /// </summary>
@@ -43,7 +43,6 @@ namespace LOP
             public string shownName;
             public Color shownNameColor;
             public string shownRawName;
-            public bool shownIsMe;
             public int shownPercent = int.MinValue;
             public Renderer[] bodyRenderers;
             public Color[] baseRimColors;
@@ -180,21 +179,19 @@ namespace LOP
             return new StyleTextShadow(new TextShadow { offset = Vector2.zero, blurRadius = 14f, color = glow });
         }
 
-        // 이름 글자는 원래 이름·내 몸 여부가 바뀔 때만 다시 만든다(매 프레임 자르기·바꾸기 할당 없이).
+        // 이름 글자는 원래 이름이 바뀔 때만 다시 만든다(매 프레임 자르기·바꾸기 할당 없이).
         private void ShowName(Entry entry, string id, GameFramework.World.Entity worldEntity, bool isMe, int myTeam)
         {
             string raw = worldEntity?.Get<PlayerLook>()?.DisplayName;
-            var color = KnockbackHeadDisplay.NameColor(state.TeamCount, myTeam, state.TeamOf(id));
-            bool sameName = entry.shownName != null && (object)raw == entry.shownRawName && isMe == entry.shownIsMe;
+            var color = KnockbackHeadDisplay.NameColor(state.TeamCount, myTeam, state.TeamOf(id), isMe);
+            bool sameName = entry.shownName != null && (object)raw == entry.shownRawName;
             if (sameName && color == entry.shownNameColor) return;
-            string name = sameName ? entry.shownName : KnockbackHeadDisplay.NameFor(raw, isMe);
+            string name = sameName ? entry.shownName : KnockbackHeadDisplay.NameFor(raw);
             entry.shownRawName = raw;
-            entry.shownIsMe = isMe;
             entry.shownName = name;
             entry.shownNameColor = color;
             entry.name.text = name;
             entry.name.style.color = color;
-            entry.name.style.display = name.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         private static void ShowBadges(Entry entry, List<KnockbackHeadBadge> badges)

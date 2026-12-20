@@ -4,7 +4,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 내 몸 발밑에 노란 고리를 깐다 — 넉백 판에선 내 머리 위에 이름이 없어서, 여럿이 뒤엉켜도 나를 이 고리로 찾는다.
+    /// 내 몸 발밑에 노란 고리를 깐다 — 여럿이 뒤엉켜 머리 위 이름이 겹쳐도 나를 이 고리로 찾는다.
     /// 팀전 팀 원판(지름 1.4)보다 살짝 크게, 그 위에 깐다. 탈락했거나 떨어지는 중이면 숨긴다.
     /// </summary>
     public class KnockbackSelfRingView : IStartable, System.IDisposable

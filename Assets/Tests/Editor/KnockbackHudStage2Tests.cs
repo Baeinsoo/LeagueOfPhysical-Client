@@ -68,32 +68,39 @@ namespace LOP.Tests
         // ── 머리 위: 이름 ──
 
         [Test]
-        public void 내_머리_위엔_이름이_없다()
+        public void 내_머리_위에도_이름을_띄운다_브롤스타즈_브롤할라처럼()
         {
-            Assert.AreEqual("", KnockbackHeadDisplay.NameFor("플레이어", isMe: true));
-            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor("플레이어", isMe: false));
+            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor("플레이어"));
+        }
+
+        [Test]
+        public void 내_이름은_초록색_개인전도_팀전도()
+        {
+            Assert.AreEqual(KnockbackHeadDisplay.SelfColor, KnockbackHeadDisplay.NameColor(0, 0, 0, isMe: true));
+            Assert.AreEqual(KnockbackHeadDisplay.SelfColor, KnockbackHeadDisplay.NameColor(2, 1, 1, isMe: true), "우리 팀 하늘색보다 내가 먼저");
+            Assert.AreEqual(KnockbackTheme.Hex(0x6BE36B), KnockbackHeadDisplay.SelfColor);
         }
 
         [Test]
         public void 이름이_8자를_넘으면_줄임표로_자른다()
         {
-            Assert.AreEqual("가나다라마바사아", KnockbackHeadDisplay.NameFor("가나다라마바사아", false));
-            Assert.AreEqual("가나다라마바사아..", KnockbackHeadDisplay.NameFor("가나다라마바사아자", false));
+            Assert.AreEqual("가나다라마바사아", KnockbackHeadDisplay.NameFor("가나다라마바사아"));
+            Assert.AreEqual("가나다라마바사아..", KnockbackHeadDisplay.NameFor("가나다라마바사아자"));
         }
 
         [Test]
         public void 이름의_꺾쇠는_빼서_서식으로_읽히지_않게()
         {
-            Assert.AreEqual("b봇", KnockbackHeadDisplay.NameFor("<b>봇", false));
+            Assert.AreEqual("b봇", KnockbackHeadDisplay.NameFor("<b>봇"));
         }
 
         [Test]
         public void 이름_색은_개인전_흰색_팀전_우리팀_하늘색_상대_흰색()
         {
-            Assert.AreEqual(Color.white, KnockbackHeadDisplay.NameColor(teamCount: 0, myTeam: 0, bodyTeam: 0));
-            Assert.AreEqual(KnockbackHeadDisplay.AllyColor, KnockbackHeadDisplay.NameColor(2, 1, 1));
-            Assert.AreEqual(Color.white, KnockbackHeadDisplay.NameColor(2, 1, 2));
-            Assert.AreEqual(Color.white, KnockbackHeadDisplay.NameColor(2, 0, 1), "내 팀을 모르면 흰색");
+            Assert.AreEqual(Color.white, KnockbackHeadDisplay.NameColor(teamCount: 0, myTeam: 0, bodyTeam: 0, isMe: false));
+            Assert.AreEqual(KnockbackHeadDisplay.AllyColor, KnockbackHeadDisplay.NameColor(2, 1, 1, isMe: false));
+            Assert.AreEqual(Color.white, KnockbackHeadDisplay.NameColor(2, 1, 2, isMe: false));
+            Assert.AreEqual(Color.white, KnockbackHeadDisplay.NameColor(2, 0, 1, isMe: false), "내 팀을 모르면 흰색");
             Assert.AreEqual(KnockbackTheme.Hex(0x4AA8FF), KnockbackHeadDisplay.AllyColor);
         }
 
@@ -259,10 +266,9 @@ namespace LOP.Tests
         [Test]
         public void 이름이_비면_플레이어로_띄운다_공용_이름표와_같게()
         {
-            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor("", isMe: false));
-            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor(null, isMe: false));
-            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor("<>", isMe: false), "꺾쇠만 있던 이름도");
-            Assert.AreEqual("", KnockbackHeadDisplay.NameFor("", isMe: true));
+            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor(""));
+            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor(null));
+            Assert.AreEqual("플레이어", KnockbackHeadDisplay.NameFor("<>"), "꺾쇠만 있던 이름도");
         }
     }
 }

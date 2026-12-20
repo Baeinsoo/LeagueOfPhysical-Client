@@ -132,8 +132,10 @@
     margin: 0;
 }
 
-/* 숫자 색은 코드가 위험도에 따라, 150 이상이면 뒤에 빨간 빛(text-shadow)도 코드가. 흔들림은 왼쪽 아래 쪽을 축으로. */
+/* 숫자 색은 코드가 위험도에 따라, 150 이상이면 뒤에 빨간 빛(text-shadow)도 코드가. 흔들림은 왼쪽 아래 쪽을 축으로.
+   글꼴은 머리 위와 같은 여백 넉넉한 사본 — 공용 글꼴 여백으로는 빨간 빛 가장자리가 잘린다. */
 .damage-text {
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Overhead.asset?fileID=11400000&guid=02d1a4f4bdc97463d997df2405e4b23c&type=2#BlackHanSans-Regular SDF Overhead");
     font-size: 87px;
     color: rgb(255, 255, 255);
     -unity-text-outline-width: 6px;

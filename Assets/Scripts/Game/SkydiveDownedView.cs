@@ -240,7 +240,7 @@ namespace LOP
             ApplyPose(b, pose);
             if (b.Tilt != null)
             {
-                b.Tilt.DownedTurn = SkydiveDownedLook.UprightTurn(downed.Cause, scene);
+                b.Tilt.DownedScene = scene;
             }
 
             bool hidden = SkydiveDownedLook.Hidden(scene);
@@ -384,7 +384,7 @@ namespace LOP
                 b.Tilt.DownedOffset = Vector3.zero;
                 b.Tilt.DownedRotation = Quaternion.identity;
                 b.Tilt.DownedScale = Vector3.one;
-                b.Tilt.DownedTurn = 180f;
+                b.Tilt.DownedScene = 0f;
             }
         }
 

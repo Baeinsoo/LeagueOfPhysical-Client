@@ -12,18 +12,57 @@
     align-items: flex-end;
 }
 
-.net-ping {
-    color: rgb(255, 255, 255);
-    font-size: 32px;
-    -unity-font-style: bold;
-    -unity-text-outline-width: 1.5px;
-    -unity-text-outline-color: rgba(0, 0, 0, 0.75);
-    margin-right: 6px;
+.net-pill {
+    flex-direction: row;
+    align-items: center;
+    height: 44px;
+    padding-left: 14px;
+    padding-right: 16px;
+    border-top-left-radius: 22px;
+    border-top-right-radius: 22px;
+    border-bottom-left-radius: 22px;
+    border-bottom-right-radius: 22px;
+    background-color: rgba(24, 18, 36, 0.65);
+    display: none;
 }
 
-.net-ping--alert {
-    color: rgb(255, 80, 90);
+/* 신호 막대 넷 — 왼쪽부터 키가 커진다. 꺼진 막대는 옅은 흰색. */
+.net-bars {
+    flex-direction: row;
+    align-items: flex-end;
+    height: 21px;
+    margin-right: 9px;
 }
+
+.net-bar {
+    width: 6px;
+    margin-right: 3px;
+    border-top-left-radius: 2px;
+    border-top-right-radius: 2px;
+    border-bottom-left-radius: 2px;
+    border-bottom-right-radius: 2px;
+    background-color: rgba(255, 255, 255, 0.28);
+}
+
+.net-bar-0 { height: 25%; }
+.net-bar-1 { height: 50%; }
+.net-bar-2 { height: 75%; }
+.net-bar-3 { height: 100%; margin-right: 0; }
+
+.net-ping {
+    color: rgb(255, 255, 255);
+    font-size: 26px;
+    -unity-font-style: bold;
+    padding: 0;
+    margin: 0;
+}
+
+.net-pill--good .net-ping { color: rgb(120, 230, 120); }
+.net-pill--good .net-bar--on { background-color: rgb(120, 230, 120); }
+.net-pill--fair .net-ping { color: rgb(255, 205, 70); }
+.net-pill--fair .net-bar--on { background-color: rgb(255, 205, 70); }
+.net-pill--bad .net-ping { color: rgb(255, 98, 98); }
+.net-pill--bad .net-bar--on { background-color: rgb(255, 98, 98); }
 
 /* 연결 경고 — 화면 가로 가운데, 위에서 약 1/4(브롤스타즈 자리). 위 가운데 HUD(진행 막대·중계판) 아래로 내려 둔다.
    크기는 기준 해상도 1920×1080에서 170px(브롤스타즈는 화면 너비의 약 10%). 숨쉬기는 크기만 바꾼다(transform-origin 가운데). */

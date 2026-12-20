@@ -10,14 +10,16 @@ namespace LOP.Tests
         private NetworkQualityLevel level;
         private double rttMs = 59.4;
         private bool showPing;
+        private bool inPlay = true;
 
-        private NetworkIndicatorViewModel Make() => new NetworkIndicatorViewModel(() => level, () => rttMs, showPing);
+        private NetworkIndicatorViewModel Make() => new NetworkIndicatorViewModel(() => level, () => rttMs, showPing, () => inPlay);
 
         //  생성자가 둘이라 [Inject]가 없으면 VContainer가 인자 많은 쪽(Func들)을 골라 풀지 못한다 — 12-19 매크로에서 판 접속이 끊겼다.
         [Test]
         public void MonitorConstructor_IsTheInjectionPoint()
         {
-            var ctor = typeof(NetworkIndicatorViewModel).GetConstructor(new[] { typeof(NetworkQualityMonitor) });
+            var ctor = typeof(NetworkIndicatorViewModel).GetConstructor(
+                new[] { typeof(NetworkQualityMonitor), typeof(GameFramework.Runner.IRunner), typeof(MatchStartState) });
             Assert.IsNotNull(ctor);
             Assert.IsTrue(ctor.IsDefined(typeof(VContainer.InjectAttribute), false));
         }
@@ -71,6 +73,72 @@ namespace LOP.Tests
         {
             rttMs = 0;
             Assert.AreEqual("--ms", Make().PingText);
+        }
+
+        //  핑은 판이 진행 중일 때만 — 로딩·대기·카운트다운·판이 끝난 뒤엔 숨긴다(사용자 12-20).
+        [Test]
+        public void PingHidden_OutsidePlay_EvenWithPrefOn()
+        {
+            showPing = true;
+            inPlay = false;
+            var vm = Make();
+            Assert.IsFalse(vm.PingVisible);
+            inPlay = true;
+            Assert.IsTrue(vm.PingVisible, "같은 VM이 출발 뒤엔 보인다");
+        }
+
+        [Test]
+        public void InPlay_OnlyBetweenStartAndGameOver()
+        {
+            const GameFramework.Runner.RunnerState Playing = GameFramework.Runner.RunnerState.Playing;
+            Assert.IsTrue(NetworkIndicatorViewModel.InPlay(Playing, 500, 500), "출발 틱");
+            Assert.IsTrue(NetworkIndicatorViewModel.InPlay(Playing, 900, 500));
+            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(Playing, 499, 500), "카운트다운");
+            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(Playing, 900, long.MaxValue), "출발 틱을 아직 모름");
+            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(Playing, null, 500), "틱 시계 없음");
+            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(GameFramework.Runner.RunnerState.Initialized, 900, 500), "로딩");
+            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(GameFramework.Runner.RunnerState.GameOver, 900, 500), "판 끝");
+        }
+
+        //  신호 막대 넷과 색 — 80ms 아래 초록 4칸, 150ms 아래 노랑 3칸(150은 경고가 켜지는 핑), 그 위 빨강 2칸, 경고 중이면 빨강 1칸.
+        [TestCase(46, false, 4, PingTone.Good)]
+        [TestCase(79.4, false, 4, PingTone.Good)]
+        [TestCase(80, false, 3, PingTone.Fair)]
+        [TestCase(149, false, 3, PingTone.Fair)]
+        [TestCase(150, false, 2, PingTone.Bad)]
+        [TestCase(400, false, 2, PingTone.Bad)]
+        [TestCase(40, true, 1, PingTone.Bad)]
+        [TestCase(0, false, 0, PingTone.None)]
+        [TestCase(0, true, 0, PingTone.None)]
+        public void PingSignal_BarsAndTone(double ms, bool alert, int bars, PingTone tone)
+        {
+            var s = NetworkIndicatorViewModel.SignalFor(ms, alert);
+            Assert.AreEqual(bars, s.Bars);
+            Assert.AreEqual(tone, s.Tone);
+        }
+
+        [Test]
+        public void Signal_FollowsLiveValues()
+        {
+            rttMs = 46;
+            var vm = Make();
+            Assert.AreEqual(PingTone.Good, vm.Signal.Tone);
+            level = NetworkQualityLevel.Warning;
+            Assert.AreEqual(1, vm.Signal.Bars, "경고가 켜지면 같은 VM이 바로 1칸");
+        }
+
+        //  핑 칸: 반투명 알약 안에 신호 막대 넷 + 숫자.
+        [Test]
+        public void Layout_PingPill_HasFourBarsAndNumber()
+        {
+            var root = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/NetworkIndicator/NetworkIndicator.uxml").Instantiate();
+            var pill = root.Q("net-pill");
+            Assert.IsNotNull(pill);
+            Assert.IsNotNull(pill.Q("net-ping"));
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.IsNotNull(pill.Q("net-bar-" + i), "net-bar-" + i);
+            }
         }
 
         //  숨 쉬듯 살짝 커졌다 작아진다 — 크기만 바꾸고 자리는 그대로.

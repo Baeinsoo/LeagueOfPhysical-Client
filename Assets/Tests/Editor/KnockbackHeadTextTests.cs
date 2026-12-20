@@ -83,7 +83,8 @@ namespace LOP.Tests
             var shadow = Shadow(block);
             float spread = shadow.HasValue ? shadow.Value.y + shadow.Value.blur : 0f;
             if (glows) spread = Mathf.Max(spread, KnockbackDamageLabel.HotGlowBlur);
-            return (outline + spread) / size;
+            // 번짐 끝이 칸 경계에 딱 붙으면 흐린 꼬리가 잘린다 — 10% 여유.
+            return (outline + spread) / size * 1.1f;
         }
 
         private static string FontGuidOf(string block)
@@ -140,6 +141,13 @@ namespace LOP.Tests
             Assert.GreaterOrEqual(padding, NeededPaddingRatio(LabelUssPath, "name-text", glows: false), "이름");
             Assert.GreaterOrEqual(padding, NeededPaddingRatio(LabelUssPath, "percent-text", glows: true), "머리 위 숫자");
             Assert.GreaterOrEqual(padding, NeededPaddingRatio(HudUssPath, "damage-text", glows: true), "HUD 숫자");
+        }
+
+        [Test]
+        public void 전용_글꼴_재질의_GradientScale은_여백_더하기_1이다_안_맞으면_외곽선_굵기가_틀어진다()
+        {
+            var font = AssetDatabase.LoadAssetAtPath<FontAsset>(OverheadFontPath);
+            Assert.AreEqual(font.atlasPadding + 1, font.material.GetFloat("_GradientScale"));
         }
 
         [Test]

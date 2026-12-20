@@ -10,26 +10,25 @@ namespace LOP.Tests
         public void 멈춘_동안은_닿을_때_자세_그대로_둔다()
         {
             //  일어서면 "떨어짐 → 섬 → 반죽"으로 두 번 바뀐다(사용자). 다이브 자세로 둬도 머리끝만 땅에 0.2m 들어간다(두 클라 측정).
-            Assert.AreEqual(150f, PostureTiltView.StepPitch(150f, 0f, downed: false, held: true, deltaTime: 0.02f));
+            Assert.AreEqual(150f, PostureTiltView.StepPitch(150f, 0f, held: true, deltaTime: 0.02f));
         }
 
         [Test]
         public void 멈추지_않았으면_목표_각도로_다가간다()
         {
-            Assert.AreEqual(140f, PostureTiltView.StepPitch(150f, 0f, downed: false, held: false, deltaTime: 0.02f), "양성 대조 — 초당 500도");
+            Assert.AreEqual(140f, PostureTiltView.StepPitch(150f, 0f, held: false, deltaTime: 0.02f), "양성 대조 — 초당 500도");
         }
 
         [Test]
-        public void 쓰러지면_닿은_자세에서_빠르게_돌며_똑바로_간다()
+        public void 쓰러지면_닿은_자세에서_그림_시간만큼_돌고_되감지_않는다()
         {
-            //  한 프레임에 똑바로 서면 "다이브 → 섬 → 납작"이 보인다 — 눌리는 동안 0.1초 안에 돌아간다.
-            float pitch = PostureTiltView.StepPitch(165f, 90f, downed: true, held: true, deltaTime: 0.02f);
-            Assert.AreEqual(125f, pitch, 1e-3f, "첫 프레임엔 아직 기울어 있다(초당 2000도)");
-            for (int i = 0; i < 4; i++)
-            {
-                pitch = PostureTiltView.StepPitch(pitch, 90f, downed: true, held: true, deltaTime: 0.02f);
-            }
-            Assert.AreEqual(0f, pitch, "0.1초 안에 똑바로 — 반죽 장면은 선 몸 기준으로 눌린다");
+            //  한 프레임에 똑바로 서면 "다이브 → 섬 → 납작"이 보인다 — 그림 시간 0.02마다 40도.
+            float pitch = PostureTiltView.DownedPitch(165f, 0.02f);
+            Assert.AreEqual(125f, pitch, 1e-3f, "아직 기울어 있다");
+            Assert.AreEqual(125f, PostureTiltView.DownedPitch(pitch, 0f), "그림이 멈추면 몸도 멈춘다");
+            Assert.AreEqual(125f, PostureTiltView.DownedPitch(pitch, -0.05f), "그림 시간이 뒤로 가도 다시 기울지 않는다");
+            Assert.AreEqual(0f, PostureTiltView.DownedPitch(pitch, 0.1f), "땅 쾅 컷(0.1)이면 다 섰다");
+            Assert.AreEqual(0f, PostureTiltView.DownedPitch(-15f, 0.1f), "뒤로 기운 패러세일도");
         }
 
         [Test]

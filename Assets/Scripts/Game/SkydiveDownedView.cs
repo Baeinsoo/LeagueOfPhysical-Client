@@ -238,6 +238,10 @@ namespace LOP
 
             var pose = SkydiveDownedLook.ModelPose(downed.Cause, scene, b.PaperYaw, b.PaperLift, b.S);
             ApplyPose(b, pose);
+            if (b.Tilt != null)
+            {
+                b.Tilt.DownedScene = scene;
+            }
 
             bool hidden = SkydiveDownedLook.Hidden(scene);
             b.Parts.SetTint(downed.Cause == SkydiveRespawnCause.Laser && hidden == false ? SkydiveDownedLook.LaserTint(scene) : (Color?)null);
@@ -380,6 +384,7 @@ namespace LOP
                 b.Tilt.DownedOffset = Vector3.zero;
                 b.Tilt.DownedRotation = Quaternion.identity;
                 b.Tilt.DownedScale = Vector3.one;
+                b.Tilt.DownedScene = 0f;
             }
         }
 

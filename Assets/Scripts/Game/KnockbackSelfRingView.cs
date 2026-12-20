@@ -4,8 +4,9 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 내 몸 발밑에 노란 고리를 깐다 — 여럿이 뒤엉켜 머리 위 이름이 겹쳐도 나를 이 고리로 찾는다.
+    /// 내 몸 발밑에 초록 고리를 깐다(머리 위 내 이름과 같은 색 — 브롤스타즈처럼 나는 초록) — 여럿이 뒤엉켜 머리 위 이름이 겹쳐도 나를 이 고리로 찾는다.
     /// 팀전 팀 원판(지름 1.4)보다 살짝 크게, 그 위에 깐다. 탈락했거나 떨어지는 중이면 숨긴다.
+    /// 둘레에 어두운 테두리를 두른다 — 무지개 바닥의 초록 띠가 지나가도 고리가 묻히지 않게.
     /// </summary>
     public class KnockbackSelfRingView : IStartable, System.IDisposable
     {
@@ -13,7 +14,11 @@ namespace LOP
         public const float OuterRadius = 0.84f;
         private const float Height = 0.03f;
         private const int Segments = 48;
-        public static readonly Color RingColor = KnockbackTheme.Hex(0xFFD23F);
+        public static readonly Color RingColor = KnockbackHeadDisplay.SelfColor;
+        public const float EdgeInnerRadius = 0.62f;
+        public const float EdgeOuterRadius = 0.88f;
+        public static readonly Color EdgeColor = KnockbackTheme.Hex(0x14301A);
+        private const float EdgeHeight = 0.025f;
 
         private readonly ActorRegistry actors;
         private readonly KnockbackClientState state;
@@ -22,6 +27,8 @@ namespace LOP
         private GameObject ring;
         private Mesh mesh;
         private Material material;
+        private Mesh edgeMesh;
+        private Material edgeMaterial;
         private KnockbackLateUpdateDriver driver;
 
         public KnockbackSelfRingView(ActorRegistry actors, KnockbackClientState state, IGameDataStore gameDataStore)
@@ -56,16 +63,34 @@ namespace LOP
         public void Start()
         {
             mesh = Annulus(InnerRadius, OuterRadius, Segments);
-            material = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = RingColor };
-            material.SetFloat("_Cull", 0f);   // 감는 방향과 상관없이 위에서 보이게(양면)
+            material = UnlitMaterial(RingColor);
             ring = new GameObject("KnockbackSelfRing");
-            ring.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = ring.AddComponent<MeshRenderer>();
-            r.sharedMaterial = material;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
+            AddRenderer(ring, mesh, material);
+            // 테두리는 고리 바로 아래에 깔아 고리 안팎으로 어두운 띠만 보이게 한다.
+            edgeMesh = Annulus(EdgeInnerRadius, EdgeOuterRadius, Segments);
+            edgeMaterial = UnlitMaterial(EdgeColor);
+            var edge = new GameObject("KnockbackSelfRingEdge");
+            edge.transform.SetParent(ring.transform, false);
+            edge.transform.localPosition = new Vector3(0f, EdgeHeight - Height, 0f);
+            AddRenderer(edge, edgeMesh, edgeMaterial);
             ring.SetActive(false);
             driver = KnockbackLateUpdateDriver.Create("KnockbackSelfRingDriver", Place);
+        }
+
+        private static Material UnlitMaterial(Color color)
+        {
+            var m = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = color };
+            m.SetFloat("_Cull", 0f);   // 감는 방향과 상관없이 위에서 보이게(양면)
+            return m;
+        }
+
+        private static void AddRenderer(GameObject go, Mesh sharedMesh, Material sharedMaterial)
+        {
+            go.AddComponent<MeshFilter>().sharedMesh = sharedMesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = sharedMaterial;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
         }
 
         private void Place()
@@ -86,6 +111,8 @@ namespace LOP
             if (ring != null) Object.Destroy(ring);
             if (mesh != null) Object.Destroy(mesh);
             if (material != null) Object.Destroy(material);
+            if (edgeMesh != null) Object.Destroy(edgeMesh);
+            if (edgeMaterial != null) Object.Destroy(edgeMaterial);
         }
     }
 }

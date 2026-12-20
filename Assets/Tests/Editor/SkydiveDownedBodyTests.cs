@@ -147,6 +147,23 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 기운_채_재도_쉬는_자세의_키로_잰다()
+        {
+            //  서버 반죽을 기다리며 엎드린(90도) 채 쓰러진 남의 몸 — 누운 몸으로 재면 효과가 작아진다(치비 엎드림 1.50→1.29m).
+            var rest = SkydiveDownedBody.Capture(visual.transform, model);
+            var restPose = (model.localPosition, model.localRotation, model.localScale);
+            SkydivePoseTilt.ModelPose(SkydivePoseTilt.SpreadPitch, restPose.Item1, restPose.Item2, out var tiltPosition, out var tiltRotation);
+            model.SetLocalPositionAndRotation(tiltPosition, tiltRotation);
+            Assert.Less(SkydiveDownedBody.Capture(visual.transform, model).Height, rest.Height * 0.95f, "누운 몸은 작게 재진다(치비는 약 14%) — 시험이 기울기를 실제로 거는지");
+
+            var tilted = SkydiveDownedBody.Capture(visual.transform, model, restPose: restPose);
+
+            Assert.AreEqual(rest.Height, tilted.Height, rest.Height * 0.05f);
+            Assert.Less(Quaternion.Angle(tiltRotation, model.localRotation), 0.01f, "재고 나면 지금 자세로 돌려놓는다");
+            Assert.Less(Vector3.Distance(tiltPosition, model.localPosition), 1e-4f);
+        }
+
+        [Test]
         public void 걷어_낼_배율이_거의_0이면_나누지_않는다()
         {
             //  쓰러짐 장면 숨김 구간(배율 0)이나 그림이 막 바뀐 프레임의 옛 배율로 나누면 효과가 수천 배가 된다.

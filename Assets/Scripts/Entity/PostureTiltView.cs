@@ -45,6 +45,9 @@ namespace LOP
         /// <summary>Model에 지금 실제로 걸려 있는 <see cref="DownedScale"/> — 몸을 잴 때 걷어 내는 값.</summary>
         public Vector3 AppliedDownedScale { get; private set; } = Vector3.one;
 
+        /// <summary><see cref="AppliedModel"/>의 쉬는 자세(기울기·연출 배율을 걷어 낸 것) — 쓰러질 때 키를 이 자세로 잰다.</summary>
+        public (Vector3 position, Quaternion rotation, Vector3 scale) RestPose => (restPosition, restRotation, restScale);
+
         /// <summary>그 배율을 건 Model — 그림이 바뀐 직후엔 지금 Model과 다르다.</summary>
         public Transform AppliedModel { get; private set; }
 
@@ -116,7 +119,7 @@ namespace LOP
 
             SkydivePoseTilt.ModelPose(CurrentPitch, restPosition, restRotation, out var position, out var rotation);
             model.SetLocalPositionAndRotation(position + DownedOffset, DownedRotation * rotation);
-            Vector3 squash = SquashWhileTurning(DownedScale, CurrentPitch);
+            Vector3 squash = SquashWhileTurning(DownedScale, CurrentPitch, downed);
             model.localScale = Vector3.Scale(restScale, squash);
             AppliedDownedScale = squash;
             AppliedModel = model;
@@ -126,10 +129,10 @@ namespace LOP
 
         /// <summary>
         /// 쓰러짐 장면의 눌림을 몸이 똑바로 선 만큼만 건다 — 눌림은 몸 그림 축으로 걸려서, 기운 몸을 누르면 엉뚱한 쪽으로 늘어난다.
-        /// 90도 이상 기울면 안 누르고, 똑바로 서면 장면 그대로.
+        /// 90도 이상 기울면 안 누르고, 똑바로 서면 장면 그대로. 쓰러지지 않은 몸의 눌림(엉덩방아)은 건드리지 않는다.
         /// </summary>
-        internal static Vector3 SquashWhileTurning(Vector3 downedScale, float pitch)
-            => Vector3.Lerp(Vector3.one, downedScale, 1f - Mathf.Clamp01(Mathf.Abs(pitch) / 90f));
+        internal static Vector3 SquashWhileTurning(Vector3 downedScale, float pitch, bool downed)
+            => downed ? Vector3.Lerp(Vector3.one, downedScale, 1f - Mathf.Clamp01(Mathf.Abs(pitch) / 90f)) : downedScale;
 
         internal static float StepPitch(float current, float target, bool downed, bool held, float deltaTime)
         {

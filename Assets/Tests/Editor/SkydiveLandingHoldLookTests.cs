@@ -37,11 +37,19 @@ namespace LOP.Tests
         {
             //  눌림은 몸 그림 축으로 걸린다 — 기운 몸을 누르면 엉뚱한 쪽으로 늘어난다(두 클라 촬영).
             var flat = new Vector3(2f, 0.1f, 2f);
-            Assert.AreEqual(Vector3.one, PostureTiltView.SquashWhileTurning(flat, 165f), "머리 아래 다이브");
-            Assert.AreEqual(Vector3.one, PostureTiltView.SquashWhileTurning(flat, 90f), "엎드림");
-            Assert.AreEqual(Vector3.Lerp(Vector3.one, flat, 0.5f), PostureTiltView.SquashWhileTurning(flat, 45f));
-            Assert.AreEqual(Vector3.Lerp(Vector3.one, flat, 0.5f), PostureTiltView.SquashWhileTurning(flat, -45f), "패러세일은 뒤로 기운다");
-            Assert.AreEqual(flat, PostureTiltView.SquashWhileTurning(flat, 0f), "똑바로면 장면 그대로");
+            Assert.AreEqual(Vector3.one, PostureTiltView.SquashWhileTurning(flat, 165f, downed: true), "머리 아래 다이브");
+            Assert.AreEqual(Vector3.one, PostureTiltView.SquashWhileTurning(flat, 90f, downed: true), "엎드림");
+            Assert.AreEqual(Vector3.Lerp(Vector3.one, flat, 0.5f), PostureTiltView.SquashWhileTurning(flat, 45f, downed: true));
+            Assert.AreEqual(Vector3.Lerp(Vector3.one, flat, 0.5f), PostureTiltView.SquashWhileTurning(flat, -45f, downed: true), "패러세일은 뒤로 기운다");
+            Assert.AreEqual(flat, PostureTiltView.SquashWhileTurning(flat, 0f, downed: true), "똑바로면 장면 그대로");
+        }
+
+        [Test]
+        public void 엉덩방아_눌림은_기울기와_상관없이_그대로다()
+        {
+            //  쓰러지지 않은 몸의 눌림은 엉덩방아다(SkydiveStormView) — 다이브로 착지하면 각이 천천히(초당 500도) 돌아와 가중을 걸면 "쿵 납작"이 사라진다(리뷰).
+            var stumble = new Vector3(1.4f, 0.5f, 1.4f);
+            Assert.AreEqual(stumble, PostureTiltView.SquashWhileTurning(stumble, 120f, downed: false));
         }
 
         [Test]

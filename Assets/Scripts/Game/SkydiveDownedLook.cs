@@ -271,6 +271,12 @@ namespace LOP
         }
 
         /// <summary>
+        /// 쓰러진 몸이 똑바로 돌아가는 빠르기(그림 시간 1당 도). 쾅 컷 전엔 빠르게(다이브도 0.08쯤에 선다 — 땅은 컷 전에 다 선다),
+        /// 컷 뒤엔 천천히 — 셔터·레이저는 컷이 일러 기운 채 멈추는데, 풀리자마자 2프레임에 서면 "벌떡"으로 보인다.
+        /// </summary>
+        public static float UprightTurnRate(SkydiveRespawnCause cause, float scene) => scene <= HitStopAt(cause) ? 2000f : 500f;
+
+        /// <summary>
         /// 그림에 쓰는 시간 — 쾅 컷에서 잠깐 멈췄다가 빨리 감아 따라잡는다. 소리·카메라 흔들림은 실제 시간을 쓴다
         /// (멈춘 컷 위로 쾅이 울리고 화면이 떨려야 "멈췄다"가 보인다). 판정·시뮬과는 무관한 그림 시간이다.
         /// </summary>

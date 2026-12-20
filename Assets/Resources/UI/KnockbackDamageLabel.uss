@@ -1,6 +1,6 @@
 @import url("/Assets/UI/KnockbackHud/KnockbackItemIcon.uss");
 
-/* 머리 위: 이름 한 줄(남만) + 위험도 숫자 + 배지. 띠·판 없이 굵은 외곽선으로 바닥과 분리한다. */
+/* 머리 위: 이름 한 줄(나는 초록) + 위험도 숫자 + 배지. 띠·판 없이 굵은 외곽선으로 바닥과 분리한다. */
 .label-root {
     flex-grow: 1;
     justify-content: flex-end;

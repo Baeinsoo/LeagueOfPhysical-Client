@@ -4,7 +4,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 내 몸 발밑에 노란 고리를 깐다 — 여럿이 뒤엉켜 머리 위 이름이 겹쳐도 나를 이 고리로 찾는다.
+    /// 내 몸 발밑에 초록 고리를 깐다(머리 위 내 이름과 같은 색 — 브롤스타즈처럼 나는 초록) — 여럿이 뒤엉켜 머리 위 이름이 겹쳐도 나를 이 고리로 찾는다.
     /// 팀전 팀 원판(지름 1.4)보다 살짝 크게, 그 위에 깐다. 탈락했거나 떨어지는 중이면 숨긴다.
     /// </summary>
     public class KnockbackSelfRingView : IStartable, System.IDisposable
@@ -13,7 +13,7 @@ namespace LOP
         public const float OuterRadius = 0.84f;
         private const float Height = 0.03f;
         private const int Segments = 48;
-        public static readonly Color RingColor = KnockbackTheme.Hex(0xFFD23F);
+        public static readonly Color RingColor = KnockbackHeadDisplay.SelfColor;
 
         private readonly ActorRegistry actors;
         private readonly KnockbackClientState state;

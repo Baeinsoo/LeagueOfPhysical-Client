@@ -248,7 +248,13 @@ namespace LOP.Tests
             Assert.AreEqual("", KnockbackHudViewModel.AliveNumberText(0, alive: -1, mine: 0, theirs: 0), "사람 수를 모르면 빈 글자");
         }
 
-        // ── 내 발밑 노란 고리 ──
+        // ── 내 발밑 고리 ──
+
+        [Test]
+        public void 발밑_고리는_내_이름과_같은_초록이다_브롤스타즈처럼()
+        {
+            Assert.AreEqual(KnockbackHeadDisplay.SelfColor, KnockbackSelfRingView.RingColor);
+        }
 
         [Test]
         public void 발밑_고리는_안쪽과_바깥쪽_반지름에_꼭짓점이_있다()

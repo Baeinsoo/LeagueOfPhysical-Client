@@ -101,7 +101,7 @@ namespace LOP.Tests
         //  가장자리 면이 틀 안에 들어가면 카메라 쪽 띠에서 터치를 못 받는다.
         private static readonly (string uxml, string[] inside, string[] outside)[] GameScreens =
         {
-            ("NetworkIndicator/NetworkIndicator", new[] { "net-row", "net-message" }, new string[0]),
+            ("NetworkIndicator/NetworkIndicator", new[] { "net-row" }, new[] { "net-alert" }),
             ("DebugHud/DebugHud", new[] { "debug-toggle", "debug-panel" }, new string[0]),
             ("GamePad/GamePad", new[] { "action-buttons" }, new[] { "camera-drag", "joystick-area" }),
             ("FlapPad/FlapPad", new[] { "chaser-gap", "dash-slots", "dash-button", "flap-hint" }, new[] { "flap-surface" }),

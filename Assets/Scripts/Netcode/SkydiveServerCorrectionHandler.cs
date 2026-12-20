@@ -77,7 +77,10 @@ namespace LOP
             {
                 return false;
             }
-            return !serverDowned || predicted.Downed.Value.EndTick == snap.downedEndTick;
+            //  같은 틱의 착지·레이저·셔터는 끝 틱이 같다 — 원인까지 봐야 엉뚱한 장면·레이저 보호가 안 남는다.
+            return !serverDowned
+                || (predicted.Downed.Value.EndTick == snap.downedEndTick
+                    && predicted.Downed.Value.Cause == (SkydiveRespawnCause)(snap.downedCause - 1));
         }
 
         //  와이어는 값+1이고 0은 "서버가 안 보냄"(옛 게임서버 이미지 등). 0을 걷기로 읽으면 공중에서 매 스냅
@@ -127,6 +130,15 @@ namespace LOP
                 storm.UpdraftReadyTick = snap.stormUpdraftReadyTick;
                 storm.LastHitKind = (StormHazardKind)snap.stormLastHitKind;
                 storm.LastHitTick = snap.stormLastHitTick;
+            }
+
+            //  예측한 레이저 쓰러짐을 서버가 부정했으면 거기서 생긴 부활 보호도 서버엔 없다 — 남기면 그동안 내 레이저 예측이 꺼진다.
+            //  (서버도 레이저라면 다음 틱에 월드가 서버 끝 틱으로 보호를 다시 맞춘다.)
+            var predictedDowned = entity.Get<SkydiveDowned>();
+            if (predictedDowned != null && predictedDowned.Cause == SkydiveRespawnCause.Laser
+                && snap.downedCause != (int)SkydiveRespawnCause.Laser + 1)
+            {
+                entity.Remove<SkydiveLaserGrace>();
             }
 
             if (snap.downedCause > 0)

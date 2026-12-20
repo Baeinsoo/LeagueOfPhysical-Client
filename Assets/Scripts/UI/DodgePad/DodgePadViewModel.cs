@@ -15,6 +15,7 @@ namespace LOP.UI
         private readonly DodgeConfig config;
         private readonly DodgeStageTable stages;
         private readonly DodgeCaptionDirector captionDirector;
+        private readonly SpectateState spectate;
         private readonly DodgeCaptionQueue captionQueue = new DodgeCaptionQueue();
         private readonly System.Collections.Generic.List<(string id, bool eliminated)> roster =
             new System.Collections.Generic.List<(string, bool)>();
@@ -36,7 +37,7 @@ namespace LOP.UI
                                  DodgeClientState state, IGameDataStore gameDataStore,
                                  GameFramework.Runner.IRunner runner, GameFramework.World.IWorld world,
                                  DodgeConfig config, DodgeStageTable stages, DodgeCaptionDirector captionDirector,
-                                 PlayerPresenceStore presence)
+                                 PlayerPresenceStore presence, SpectateState spectate)
         {
             presenceSubscription = R3.ObservableSubscribeExtensions.Subscribe(presence.Changes, presenceChanges.Add);
             this.input = input;
@@ -48,6 +49,7 @@ namespace LOP.UI
             this.config = config;
             this.stages = stages;
             this.captionDirector = captionDirector;
+            this.spectate = spectate;
         }
 
         public R3.ReadOnlyReactiveProperty<(int full, int empty, string note)> LivesProperty => lives;
@@ -62,6 +64,7 @@ namespace LOP.UI
         {
             bool known = state.TryGetLife(gameDataStore.userEntityId, out int lives, out long eliminatedTick);
             this.lives.Value = Hearts(known, lives, eliminatedTick, config.Lives);
+            spectate.Set(Spectating(known, eliminatedTick));
 
             // 목숨이 준 순간을 맞은 틱으로 — 서버 상태가 알려 준 뒤라 조금 늦지만 되돌릴 일은 없다(스펙 §5.4).
             long now = runner?.tickUpdater?.tick ?? 0;
@@ -92,6 +95,9 @@ namespace LOP.UI
             presenceChanges.Clear();
             captionText.Value = captionQueue.Tick(tick / (double)DodgeConfig.TicksPerSecond);
         }
+
+        /// <summary>피하기는 관전 화면 없이 탈락하면 그 자리에서 관전 중이 된다 — 내 판 정보(핑)를 숨기는 곳이 읽는다.</summary>
+        public static bool Spectating(bool known, long eliminatedTick) => known && eliminatedTick >= 0;
 
         /// <summary>하트를 늘어놓는 최대 개수. 시험용으로 목숨을 크게 잡으면 하트 하나에 숫자를 붙인다.</summary>
         public const int MaxHearts = 8;

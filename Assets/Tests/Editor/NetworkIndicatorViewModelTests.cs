@@ -98,17 +98,29 @@ namespace LOP.Tests
             Assert.IsFalse(NetworkIndicatorViewModel.InPlay(GameFramework.Runner.RunnerState.GameOver, false, false), "판 끝");
         }
 
-        //  관전 화면(RaceSpectateView)이 열린 동안만 관전 중 — 레이스·넉백·스카이다이브·카드러시·활쏘기가 모두 이 화면을 쓴다.
+        //  관전 화면(RaceSpectateView)이 열린 동안만 관전 중 — 레이스·넉백·스카이다이브·카드러시·말 활쏘기가 이 화면을 쓴다.
+        //  창이 실제로 열고 닫히는 길(OnOpen/OnClose)로 확인한다(PR #179 리뷰 #1).
         [Test]
-        public void SpectateState_FollowsSpectateView()
+        public void SpectateState_FollowsSpectateViewOpenClose()
         {
             var state = new SpectateState();
-            Assert.IsFalse(state.Spectating);
             var view = new RaceSpectateView(null, state);
-            view.NotifySpectating(true);
-            Assert.IsTrue(state.Spectating);
-            view.NotifySpectating(false);
+            var uxml = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/RaceSpectate/RaceSpectateView.uxml");
+            view.Initialize(uxml.Instantiate());
             Assert.IsFalse(state.Spectating);
+            view.OnOpen();
+            Assert.IsTrue(state.Spectating, "관전 화면이 열렸다");
+            view.OnClose();
+            Assert.IsFalse(state.Spectating, "관전 화면이 닫혔다");
+        }
+
+        //  피하기는 관전 화면 없이 탈락하면 "관전 중"이 된다 — 그때도 핑을 숨긴다(PR #179 리뷰 #2).
+        [Test]
+        public void Dodge_EliminatedMeansSpectating()
+        {
+            Assert.IsTrue(DodgePadViewModel.Spectating(known: true, eliminatedTick: 120));
+            Assert.IsFalse(DodgePadViewModel.Spectating(known: true, eliminatedTick: -1), "아직 살아 있다");
+            Assert.IsFalse(DodgePadViewModel.Spectating(known: false, eliminatedTick: 120), "내 상태를 아직 모른다");
         }
 
         //  신호 막대 넷과 색 — 80ms 아래 초록 4칸, 150ms 아래 노랑 3칸(150은 경고가 켜지는 핑), 그 위 빨강 2칸, 경고 중이면 빨강 1칸.

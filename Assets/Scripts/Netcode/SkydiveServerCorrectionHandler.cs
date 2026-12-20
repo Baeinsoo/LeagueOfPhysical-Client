@@ -69,7 +69,7 @@ namespace LOP
                 && DownedMatches(predicted, snap);
         }
 
-        //  쓰러짐은 서버만 정한다. 있고 없음이 다르거나 끝 틱이 다르면 예측이 갈린 것이라 되감는다.
+        //  쓰러짐의 최종 답은 서버다(내 몸은 착지·레이저·셔터를 예측한다). 있고 없음이 다르거나 끝 틱이 다르면 예측이 갈린 것이라 되감는다.
         private static bool DownedMatches(in SkydiveSavedState predicted, EntitySnap snap)
         {
             bool serverDowned = snap.downedCause > 0;

@@ -20,6 +20,9 @@ namespace LOP
         // 자연스럽고, 입력이 튈 때 몸이 덜덜거리는 것도 막는다. 낙하(90°)↔다이브(165°)가 0.15초쯤.
         private const float PitchDegreesPerSecond = 500f;
 
+        /// <summary>쓰러질 때 똑바로 돌아가는 빠르기 — 다이브(165도)도 0.1초 안에, 눌리는 순간과 겹치게.</summary>
+        private const float DownedPitchDegreesPerSecond = 2000f;
+
         [Inject] private GameFramework.World.EntityRegistry entityRegistry;
 
         private string entityId;
@@ -104,30 +107,43 @@ namespace LOP
             // 기울기는 *자세 중인* 몸의 연출이다 — 걷거나 그냥 떨어지는 중이면 똑바로 선다(SkydivePoseTilt).
             //  쓰러져 있는 동안은 기울이지 않는다 — 납작한 몸이 비스듬히 박히면 이상하다(SkydiveDownedView가 그 위에 장면을 얹는다).
             bool downed = worldEntity.Has<SkydiveDowned>();
-            //  남의 몸이 치명 속도로 닿아 서버 반죽을 기다리는 동안은 반죽 장면 첫 자세(똑바로, 동작 정지)로 — 걷기 동작으로 일어서면 "섰다가 쓰러짐"이 된다(스펙 §8.6).
+            //  남의 몸이 치명 속도로 닿아 서버 반죽을 기다리는 동안은 닿은 자세 그대로 동작을 멈춘다 — 걷기 동작으로 일어서면 "섰다가 쓰러짐"이 된다(스펙 §8.6).
             bool held = downed == false && worldEntity.Has<SkydiveLandingHold>();
             float targetPitch = downed ? 0f : SkydivePoseTilt.TargetPitch(
                 worldEntity.Get<MotionState>()?.Value ?? SkydiveMotionState.Walking, posture.Gliding, posture.Axis);
-            CurrentPitch = StepPitch(CurrentPitch, targetPitch, downed, held, PitchDegreesPerSecond * Time.deltaTime);
+            CurrentPitch = StepPitch(CurrentPitch, targetPitch, downed, held, Time.deltaTime);
             freeze.Set(ChibiRig.AnimatorOf(visual), held);
 
             SkydivePoseTilt.ModelPose(CurrentPitch, restPosition, restRotation, out var position, out var rotation);
             model.SetLocalPositionAndRotation(position + DownedOffset, DownedRotation * rotation);
-            model.localScale = Vector3.Scale(restScale, DownedScale);
-            AppliedDownedScale = DownedScale;
+            Vector3 squash = SquashWhileTurning(DownedScale, CurrentPitch);
+            model.localScale = Vector3.Scale(restScale, squash);
+            AppliedDownedScale = squash;
             AppliedModel = model;
         }
 
         private readonly AnimatorFreeze freeze = new AnimatorFreeze();
 
-        internal static float StepPitch(float current, float target, bool downed, bool held, float maxDelta)
+        /// <summary>
+        /// 쓰러짐 장면의 눌림을 몸이 똑바로 선 만큼만 건다 — 눌림은 몸 그림 축으로 걸려서, 기운 몸을 누르면 엉뚱한 쪽으로 늘어난다.
+        /// 90도 이상 기울면 안 누르고, 똑바로 서면 장면 그대로.
+        /// </summary>
+        internal static Vector3 SquashWhileTurning(Vector3 downedScale, float pitch)
+            => Vector3.Lerp(Vector3.one, downedScale, 1f - Mathf.Clamp01(Mathf.Abs(pitch) / 90f));
+
+        internal static float StepPitch(float current, float target, bool downed, bool held, float deltaTime)
         {
-            //  쓰러졌거나 반죽을 기다리며 멈췄으면 바로 똑바로 — 낙하 자세로 굳히면 머리가 땅에 묻힌다.
-            if (downed || held)
+            //  쓰러지면 닿은 자세에서 빠르게 돌며 똑바로 — 한 프레임에 서면 "떨어짐 → 섬 → 납작"이 보인다. 반죽 장면은 선 몸 기준으로 눌린다.
+            if (downed)
             {
-                return 0f;
+                return Mathf.MoveTowards(current, 0f, DownedPitchDegreesPerSecond * deltaTime);
             }
-            return Mathf.MoveTowards(current, target, maxDelta);
+            //  반죽을 기다리며 멈춘 동안은 닿은 자세 그대로 — 다이브 자세여도 머리끝만 땅에 0.2m 들어간다(두 클라 측정).
+            if (held)
+            {
+                return current;
+            }
+            return Mathf.MoveTowards(current, target, PitchDegreesPerSecond * deltaTime);
         }
 
         /// <summary>멈춘 동안 애니메이터를 세운다 — 원래 빠르기를 기억해 풀 때 되돌린다.</summary>

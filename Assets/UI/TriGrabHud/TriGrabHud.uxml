@@ -15,7 +15,10 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <!-- 오른쪽 점수판. 줄은 코드가 사람 수만큼 만든다. -->
-        <ui:VisualElement name="scoreboard" class="scoreboard" picking-mode="Ignore" />
+        <!-- 아이폰 카메라 쪽 여백·홈 막대를 피한다. 윈도우 매니저가 이 틀을 안전 영역만큼 들인다. -->
+        <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
+            <ui:VisualElement name="scoreboard" class="scoreboard" picking-mode="Ignore" />
+        </ui:VisualElement>
         <!-- 준비 1초 동안 가운데 큰 주문. 튀어나와 머물다 위 띠 자리로 작아지며 사라진다(위 띠가 이어받는다). -->
         <ui:VisualElement name="ask-box" class="ask-box" picking-mode="Ignore">
             <ui:Label name="prep-title" class="prep-title" text="" picking-mode="Ignore" />

@@ -9,10 +9,13 @@
         </ui:VisualElement>
         <!-- 오른쪽 반 아래 = 조준 스틱. 바깥으로 끌어 떼기 = 그 방향으로 손, 톡·안쪽으로 되돌아와 떼기 = 취소. -->
         <ui:VisualElement name="fire-area" class="fire-area" />
-        <ui:VisualElement name="fire-button" class="fire-button" picking-mode="Ignore">
-            <ui:Label name="fire-label" class="fire-label" text="손" picking-mode="Ignore" />
-            <ui:VisualElement name="fire-handle" class="fire-handle" picking-mode="Ignore" />
+        <!-- 아이폰 카메라 쪽 여백·홈 막대를 피한다. 윈도우 매니저가 이 틀을 안전 영역만큼 들인다. -->
+        <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
+            <ui:VisualElement name="fire-button" class="fire-button" picking-mode="Ignore">
+                <ui:Label name="fire-label" class="fire-label" text="손" picking-mode="Ignore" />
+                <ui:VisualElement name="fire-handle" class="fire-handle" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Button name="leave-button" class="leave-button" text="나가기" />
         </ui:VisualElement>
-        <ui:Button name="leave-button" class="leave-button" text="나가기" />
     </ui:VisualElement>
 </ui:UXML>

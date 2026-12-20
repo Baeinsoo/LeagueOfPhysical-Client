@@ -79,7 +79,7 @@ namespace LOP.UI
 
         private Vector4 CurrentInsets()
         {
-            _appliedSafeArea = Screen.safeArea;
+            _appliedSafeArea = SafeArea.CurrentPixels();
             _appliedScreen = new Vector2Int(Screen.width, Screen.height);
             _appliedPanel = document.rootVisualElement.layout.size;
             //  처음 여는 순간엔 레이아웃이 아직 0일 수 있다 — 그땐 패널 배율로 짐작하지 않고 다음 Update에서 다시 들인다.
@@ -98,7 +98,7 @@ namespace LOP.UI
                 return;
             }
             var panel = document.rootVisualElement.layout.size;
-            if (Screen.safeArea == _appliedSafeArea && Screen.width == _appliedScreen.x && Screen.height == _appliedScreen.y
+            if (SafeArea.CurrentPixels() == _appliedSafeArea && Screen.width == _appliedScreen.x && Screen.height == _appliedScreen.y
                 && panel == _appliedPanel)
             {
                 return;

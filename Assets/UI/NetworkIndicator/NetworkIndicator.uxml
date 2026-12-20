@@ -6,7 +6,7 @@
         <!-- 아이폰 카메라 쪽 여백·홈 막대를 피한다. 윈도우 매니저가 이 틀을 안전 영역만큼 들인다. -->
         <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
             <ui:VisualElement name="net-row" class="net-row" picking-mode="Ignore">
-                <!-- 핑 칸: 신호 막대 넷 + 숫자. 판이 진행 중이고 설정을 켰을 때만 보인다. -->
+                <!-- 핑 칸: 신호 막대 넷 + 숫자. 설정을 켰을 때, 게임 화면이 떠 있고 관전 중이 아닐 때만 보인다. -->
                 <ui:VisualElement name="net-pill" class="net-pill" picking-mode="Ignore">
                     <ui:VisualElement name="net-bars" class="net-bars" picking-mode="Ignore">
                         <ui:VisualElement name="net-bar-0" class="net-bar net-bar-0" picking-mode="Ignore" />

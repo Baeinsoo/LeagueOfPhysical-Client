@@ -19,7 +19,7 @@ namespace LOP.Tests
         public void MonitorConstructor_IsTheInjectionPoint()
         {
             var ctor = typeof(NetworkIndicatorViewModel).GetConstructor(
-                new[] { typeof(NetworkQualityMonitor), typeof(GameFramework.Runner.IRunner), typeof(MatchStartState) });
+                new[] { typeof(NetworkQualityMonitor), typeof(GameFramework.Runner.IRunner), typeof(MatchLoadingViewModel), typeof(SpectateState) });
             Assert.IsNotNull(ctor);
             Assert.IsTrue(ctor.IsDefined(typeof(VContainer.InjectAttribute), false));
         }
@@ -75,7 +75,7 @@ namespace LOP.Tests
             Assert.AreEqual("--ms", Make().PingText);
         }
 
-        //  핑은 판이 진행 중일 때만 — 로딩·대기·카운트다운·판이 끝난 뒤엔 숨긴다(사용자 12-20).
+        //  핑은 게임 화면과 수명을 같이한다 — 로딩판이 덮는 동안·판이 끝난 뒤·남을 관전하는 동안엔 숨긴다(사용자 12-20).
         [Test]
         public void PingHidden_OutsidePlay_EvenWithPrefOn()
         {
@@ -84,20 +84,43 @@ namespace LOP.Tests
             var vm = Make();
             Assert.IsFalse(vm.PingVisible);
             inPlay = true;
-            Assert.IsTrue(vm.PingVisible, "같은 VM이 출발 뒤엔 보인다");
+            Assert.IsTrue(vm.PingVisible, "같은 VM이 게임 화면이 뜨면 보인다");
         }
 
         [Test]
-        public void InPlay_OnlyBetweenStartAndGameOver()
+        public void InPlay_WithGameUi_NotWhileLoadingOrSpectating()
         {
             const GameFramework.Runner.RunnerState Playing = GameFramework.Runner.RunnerState.Playing;
-            Assert.IsTrue(NetworkIndicatorViewModel.InPlay(Playing, 500, 500), "출발 틱");
-            Assert.IsTrue(NetworkIndicatorViewModel.InPlay(Playing, 900, 500));
-            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(Playing, 499, 500), "카운트다운");
-            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(Playing, 900, long.MaxValue), "출발 틱을 아직 모름");
-            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(Playing, null, 500), "틱 시계 없음");
-            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(GameFramework.Runner.RunnerState.Initialized, 900, 500), "로딩");
-            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(GameFramework.Runner.RunnerState.GameOver, 900, 500), "판 끝");
+            Assert.IsTrue(NetworkIndicatorViewModel.InPlay(Playing, loading: false, spectating: false), "카운트다운 포함 — 출발 틱을 보지 않는다");
+            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(Playing, loading: true, spectating: false), "로딩판이 아직 덮고 있다");
+            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(Playing, loading: false, spectating: true), "남을 보는 중");
+            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(GameFramework.Runner.RunnerState.Initialized, false, false), "판이 아직 안 섰다");
+            Assert.IsFalse(NetworkIndicatorViewModel.InPlay(GameFramework.Runner.RunnerState.GameOver, false, false), "판 끝");
+        }
+
+        //  관전 화면(RaceSpectateView)이 열린 동안만 관전 중 — 레이스·넉백·스카이다이브·카드러시·말 활쏘기가 이 화면을 쓴다.
+        //  창이 실제로 열고 닫히는 길(OnOpen/OnClose)로 확인한다(PR #179 리뷰 #1).
+        [Test]
+        public void SpectateState_FollowsSpectateViewOpenClose()
+        {
+            var state = new SpectateState();
+            var view = new RaceSpectateView(null, state);
+            var uxml = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/RaceSpectate/RaceSpectateView.uxml");
+            view.Initialize(uxml.Instantiate());
+            Assert.IsFalse(state.Spectating);
+            view.OnOpen();
+            Assert.IsTrue(state.Spectating, "관전 화면이 열렸다");
+            view.OnClose();
+            Assert.IsFalse(state.Spectating, "관전 화면이 닫혔다");
+        }
+
+        //  피하기는 관전 화면 없이 탈락하면 "관전 중"이 된다 — 그때도 핑을 숨긴다(PR #179 리뷰 #2).
+        [Test]
+        public void Dodge_EliminatedMeansSpectating()
+        {
+            Assert.IsTrue(DodgePadViewModel.Spectating(known: true, eliminatedTick: 120));
+            Assert.IsFalse(DodgePadViewModel.Spectating(known: true, eliminatedTick: -1), "아직 살아 있다");
+            Assert.IsFalse(DodgePadViewModel.Spectating(known: false, eliminatedTick: 120), "내 상태를 아직 모른다");
         }
 
         //  신호 막대 넷과 색 — 80ms 아래 초록 4칸, 150ms 아래 노랑 3칸(150은 경고가 켜지는 핑), 그 위 빨강 2칸, 경고 중이면 빨강 1칸.

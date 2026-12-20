@@ -7,7 +7,7 @@ namespace LOP.UI
     /// <summary>
     /// 연결 표시의 ViewModel. 판정값은 매 프레임 바뀌는 샘플이라 R3 대신 getter로 내고 View가 pull한다(DebugHud와 같은 방식).
     /// 경고는 브롤스타즈처럼 화면 가운데 위의 빨간 와이파이 하나 — 경고·심각을 나누지 않고 글도 없다(사용자 12-20).
-    /// 핑은 설정을 켰을 때, 판이 진행 중일 때만 오른쪽 위 칸에 신호 막대·숫자로(사용자 12-20).
+    /// 핑은 설정을 켰을 때, 게임 화면이 떠 있고 관전 중이 아닐 때만 오른쪽 위 칸에 신호 막대·숫자로(사용자 12-20).
     /// </summary>
     public class NetworkIndicatorViewModel
     {
@@ -27,9 +27,10 @@ namespace LOP.UI
 
         //  설정은 로비에서만 바뀐다 — 창을 열 때 한 번 읽는다(매 프레임 PlayerPrefs를 읽지 않게).
         [VContainer.Inject]
-        public NetworkIndicatorViewModel(LOP.NetworkQualityMonitor monitor, GameFramework.Runner.IRunner runner, LOP.MatchStartState start)
+        public NetworkIndicatorViewModel(LOP.NetworkQualityMonitor monitor, GameFramework.Runner.IRunner runner,
+            MatchLoadingViewModel loading, LOP.SpectateState spectate)
             : this(() => monitor.Level, () => monitor.RttMs, LOP.NetworkDisplayPrefs.ShowPing,
-                () => InPlay(runner.gameState, runner.tickUpdater?.tick, start.StartTick.CurrentValue))
+                () => InPlay(runner.gameState, loading.IsLoading.CurrentValue, spectate.Spectating))
         {
         }
 
@@ -47,9 +48,9 @@ namespace LOP.UI
 
         public PingSignal Signal => SignalFor(rttMs(), AlertVisible);
 
-        /// <summary>출발 틱부터 판이 끝날 때까지. 대기·카운트다운엔 아직 판이 아니다.</summary>
-        public static bool InPlay(GameFramework.Runner.RunnerState state, long? tick, long startTick) =>
-            state == GameFramework.Runner.RunnerState.Playing && startTick != long.MaxValue && tick.HasValue && tick.Value >= startTick;
+        /// <summary>게임 화면과 수명을 같이한다 — 판이 서고 로딩판이 걷힌 뒤부터 판이 끝날 때까지(카운트다운 포함). 남을 관전하는 동안은 내 핑이 헷갈리므로 숨긴다.</summary>
+        public static bool InPlay(GameFramework.Runner.RunnerState state, bool loading, bool spectating) =>
+            state == GameFramework.Runner.RunnerState.Playing && loading == false && spectating == false;
 
         /// <summary>경고가 떠 있으면 핑이 낮아도 빨강 1칸 — 가운데 경고와 말이 엇갈리지 않게. 첫 퐁 전(0)은 빈 막대.</summary>
         public static PingSignal SignalFor(double ms, bool alert)

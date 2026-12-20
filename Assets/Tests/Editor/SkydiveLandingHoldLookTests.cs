@@ -23,12 +23,19 @@ namespace LOP.Tests
         public void 쓰러지면_닿은_자세에서_그림_시간만큼_돌고_되감지_않는다()
         {
             //  한 프레임에 똑바로 서면 "다이브 → 섬 → 납작"이 보인다 — 그림 시간 0.02마다 40도.
-            float pitch = PostureTiltView.DownedPitch(165f, 0.02f);
+            float pitch = PostureTiltView.DownedPitch(165f, 0f, 0.02f);
             Assert.AreEqual(125f, pitch, 1e-3f, "아직 기울어 있다");
-            Assert.AreEqual(125f, PostureTiltView.DownedPitch(pitch, 0f), "그림이 멈추면 몸도 멈춘다");
-            Assert.AreEqual(125f, PostureTiltView.DownedPitch(pitch, -0.05f), "그림 시간이 뒤로 가도 다시 기울지 않는다");
-            Assert.AreEqual(0f, PostureTiltView.DownedPitch(pitch, 0.1f), "땅 쾅 컷(0.1)이면 다 섰다");
-            Assert.AreEqual(0f, PostureTiltView.DownedPitch(-15f, 0.1f), "뒤로 기운 패러세일도");
+            Assert.AreEqual(125f, PostureTiltView.DownedPitch(pitch, 0.02f, 0.02f), "그림이 멈추면 몸도 멈춘다");
+            Assert.AreEqual(125f, PostureTiltView.DownedPitch(pitch, 0.07f, 0.02f), "그림 시간이 뒤로 가도 다시 기울지 않는다");
+            Assert.AreEqual(0f, PostureTiltView.DownedPitch(pitch, 0.02f, 0.1f), "땅 쾅 컷(0.1)이면 다 섰다");
+            Assert.AreEqual(0f, PostureTiltView.DownedPitch(-15f, 0f, 0.1f), "뒤로 기운 패러세일도");
+        }
+
+        [Test]
+        public void 천천히_일어서는_경계를_넘는_한_프레임은_앞뒤를_나눠_돈다()
+        {
+            //  0 → 0.1을 한 프레임에: 경계 0.045 앞은 빠르게(90도), 뒤는 천천히(27.5도).
+            Assert.AreEqual(165f - 90f - 27.5f, PostureTiltView.DownedPitch(165f, 0f, 0.1f, slowFrom: 0.045f), 1e-3f);
         }
 
         [Test]

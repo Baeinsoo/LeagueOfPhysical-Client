@@ -54,6 +54,9 @@ namespace LOP
         /// </summary>
         public float DownedScene { get; set; }
 
+        /// <summary>이 그림 시간부터는 천천히 일어선다 — 장면이 원인별로 넣는다. 기본은 끝까지 빠르게.</summary>
+        public float DownedSlowFrom { get; set; } = float.PositiveInfinity;
+
         /// <summary>쓰러짐 장면이 넣는 Model 회전(부모 공간, 기울기 앞에 곱한다) — 종잇장이 넘어지는 것 등.</summary>
         public Quaternion DownedRotation { get; set; } = Quaternion.identity;
 
@@ -72,6 +75,7 @@ namespace LOP
             DownedScale = Vector3.one;
             DownedRotation = Quaternion.identity;
             DownedScene = 0f;
+            DownedSlowFrom = float.PositiveInfinity;
             lastDownedScene = 0f;
         }
 
@@ -121,7 +125,7 @@ namespace LOP
                 worldEntity.Get<MotionState>()?.Value ?? SkydiveMotionState.Walking, posture.Gliding, posture.Axis);
             if (downed)
             {
-                CurrentPitch = DownedPitch(CurrentPitch, DownedScene - lastDownedScene);
+                CurrentPitch = DownedPitch(CurrentPitch, lastDownedScene, DownedScene, DownedSlowFrom);
                 lastDownedScene = DownedScene;
             }
             else
@@ -152,12 +156,20 @@ namespace LOP
         /// <summary>쓰러진 몸이 그림 시간 1(≈1초)에 도는 각 — 다이브(165도)도 0.1초 안에, 눌리는 순간과 겹치게.</summary>
         private const float DownedPitchDegreesPerScene = 2000f;
 
+        /// <summary>천천히 일어설 때의 빠르기 — 셔터 컷 뒤 75도가 약 0.1초.</summary>
+        private const float SlowRiseDegreesPerScene = 500f;
+
         /// <summary>
         /// 쓰러지면 닿은 자세에서 돌며 똑바로 — 한 번에 서면 "떨어짐 → 섬 → 납작"이 보인다. 반죽 장면은 선 몸 기준으로 눌린다.
-        /// 그림 시간이 뒤로 가면(서버 보정·원인 바뀜) 돌지 않을 뿐 되감지 않는다.
+        /// 그림 시간이 앞으로 간 만큼만 돌고, 뒤로 가면(서버 보정·원인 바뀜) 되감지 않는다.
+        /// <paramref name="slowFrom"/> 앞뒤를 나눠 잰다 — 한 프레임이 그 경계를 넘어도 앞부분은 빠르게 돈다.
         /// </summary>
-        internal static float DownedPitch(float current, float sceneAdvance)
-            => Mathf.MoveTowards(current, 0f, DownedPitchDegreesPerScene * Mathf.Max(0f, sceneAdvance));
+        internal static float DownedPitch(float current, float lastScene, float scene, float slowFrom = float.PositiveInfinity)
+        {
+            float fast = Mathf.Max(0f, Mathf.Min(scene, slowFrom) - Mathf.Min(lastScene, slowFrom));
+            float slow = scene > slowFrom ? Mathf.Max(0f, scene - Mathf.Max(lastScene, slowFrom)) : 0f;   // 경계 없음(무한)에서 무한−무한을 만들지 않게
+            return Mathf.MoveTowards(current, 0f, DownedPitchDegreesPerScene * fast + SlowRiseDegreesPerScene * slow);
+        }
 
         internal static float StepPitch(float current, float target, bool held, float deltaTime)
         {

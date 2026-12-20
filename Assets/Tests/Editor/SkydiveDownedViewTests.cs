@@ -183,6 +183,60 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 다이브로_셔터에_끼면_멈춘_컷_뒤_천천히_일어나_종잇장이_된다()
+        {
+            var me = Diver("me");
+            RunTilt("me");
+            TiltOf("me").CurrentPitch = 165f;
+            Down(me, SkydiveRespawnCause.Door);
+
+            float last = 165f, biggestDrop = 0f, uprightAt = -1f;
+            for (int i = 0; i <= 30; i++)   // 60프레임/초로 0.5초
+            {
+                float progress = i / 60f;
+                Frame("me", 100f + progress * 100f, progress);
+                float pitch = TiltOf("me").CurrentPitch;
+                if (progress > SkydiveDownedLook.HitStopAt(SkydiveRespawnCause.Door) + SkydiveDownedLook.HitStop)
+                {
+                    biggestDrop = Mathf.Max(biggestDrop, last - pitch);
+                }
+                if (pitch <= 0f && uprightAt < 0f) uprightAt = progress;
+                last = pitch;
+            }
+
+            Assert.Less(biggestDrop, 15f, "멈춘 컷 뒤엔 한 프레임에 15도 넘게 벌떡 서지 않는다");
+            Assert.That(uprightAt, Is.InRange(0f, 0.27f), "종잇장이 넘어가기(0.27) 전엔 다 선다");
+        }
+
+        [Test]
+        public void 다이브로_레이저에_맞으면_감전_연출_전에_선다()
+        {
+            var me = Diver("me");
+            RunTilt("me");
+            TiltOf("me").CurrentPitch = 165f;
+            Down(me, SkydiveRespawnCause.Laser);
+            for (int i = 0; i <= 8; i++)   // 60프레임/초로 0.133초 — 멈춘 컷(0.02~0.08) 뒤 그림 시간이 오그라듦 끝(0.085)에 닿는 때
+            {
+                float progress = i / 60f;
+                Frame("me", 100f + progress * 100f, progress);
+            }
+            Assert.AreEqual(0f, TiltOf("me").CurrentPitch, 1e-3f, "감전에 늘고 오그라드는 모습이 선 몸으로 보여야 한다");
+        }
+
+        [Test]
+        public void 셔터_멈춘_컷을_한_프레임에_건너뛰어도_컷_전만큼은_빠르게_돈다()
+        {
+            var me = Diver("me");
+            RunTilt("me");
+            TiltOf("me").CurrentPitch = 165f;
+            Down(me, SkydiveRespawnCause.Door);
+            Frame("me", 100f, 0f);
+            Frame("me", 112f, 0.12f);   // 끊김 — 컷(0.045)과 멈춤을 한 번에 넘었다
+
+            Assert.Less(TiltOf("me").CurrentPitch, 80f, "컷 전 0.045는 빠르게(90도) 돈다");
+        }
+
+        [Test]
         public void 숨김_구간에서_처음_본_장면은_몸을_보이지_않는다()
         {
             var other = Diver("other");

@@ -101,5 +101,15 @@ namespace LOP.Tests
             Assert.IsNull(root.Q("net-icon"));
             Assert.IsNull(root.Q("net-message"));
         }
+
+        //  리뷰 #1~#3(PR #174): 넉백 장외 자막·레이스 막 배너·활쏘기 안내판이 같은 Window 층에 나중에 열려 경고를 덮었다.
+        //  경고가 늘 보여야 하므로 HUD 창(Window)보다 위, "다시 연결 중"(System)보다는 아래 층에 둔다.
+        [Test]
+        public void Layer_IsAboveHudWindows_BelowSystem()
+        {
+            var layer = new NetworkIndicatorView(null).Layer;
+            Assert.Greater(layer, UILayer.Window);
+            Assert.Less(layer, UILayer.System);
+        }
     }
 }

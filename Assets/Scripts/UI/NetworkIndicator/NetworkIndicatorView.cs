@@ -22,7 +22,9 @@ namespace LOP.UI
             _viewModel = viewModel;
         }
 
-        public override UILayer Layer => UILayer.Window;
+        //  HUD 창(Window)보다 위 — 넉백 장외 자막·레이스 막 배너·활쏘기 안내판이 같은 자리에 나중에 열려 경고를 덮었다(PR #174 리뷰).
+        //  "다시 연결 중"(System)보다는 아래.
+        public override UILayer Layer => UILayer.Notification;
 
         public override void OnOpen()
         {

@@ -10,7 +10,7 @@ namespace LOP
     /// <summary>
     /// 연결 상태를 판정해 들고 있는 곳(게임 스코프). 이미 들어오는 신호를 모은다 — 서버의 입력 타이밍 창(핸들러가
     /// <see cref="OnTimingWindow"/>로 넘김), 스냅샷 도착 간격, Mirror 핑. 판정 규칙은 GameFramework <see cref="NetworkQualityJudge"/>.
-    /// 오른쪽 위 아이콘(<c>NetworkIndicatorView</c>)과 디버그 HUD가 읽는다. spec 2026-12-19-network-quality-indicator.
+    /// 화면 가운데 위 경고(<c>NetworkIndicatorView</c>)와 디버그 HUD가 읽는다. spec 2026-12-19-network-quality-indicator.
     /// <para>폰이 한 프레임 멈추면(GC 등) 그 사이 스냅샷·퐁이 몰려 네트워크가 흔들린 것처럼 보인다. 프레임 멈칫은 네트워크가
     /// 아니므로(spec §1) 최근 가장 긴 프레임만큼 스냅샷 간격에서 빼고, 멈춘 프레임에 받은 핑은 흔들림 계산에서 뺀다.</para>
     /// </summary>

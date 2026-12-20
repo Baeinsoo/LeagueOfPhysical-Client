@@ -54,6 +54,10 @@ namespace LOP
                 viewRegistrations.Add(windowManager.RegisterViewFactory<NetworkIndicatorView>(() => container.Resolve<NetworkIndicatorView>()));
                 viewRegistrations.Add(windowManager.RegisterViewFactory<PresenceToastView>(() => container.Resolve<PresenceToastView>()));
                 RegisterViewFactories(container, windowManager, viewRegistrations);
+
+                //  연결 경고는 모든 게임에 똑같이 — 모드 HUD 코디네이터에 맡기면 새 모드나 몸 없는 관전 경로에서 빠진다(PR #174 리뷰 #6).
+                //  스코프가 사라질 때 위 팩토리 해제가 창도 닫는다.
+                windowManager.Open<NetworkIndicatorView>();
             });
         }
 

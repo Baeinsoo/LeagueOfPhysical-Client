@@ -111,5 +111,25 @@ namespace LOP.Tests
             Assert.Greater(layer, UILayer.Window);
             Assert.Less(layer, UILayer.System);
         }
+
+        //  연결 경고는 판 스코프(GameLifetimeScope)가 모든 게임에 한 번 연다. 모드 HUD가 같이 여는 창 묶음에 또 있으면 두 장이 겹친다.
+        [Test]
+        public void CommonHudWindows_DoesNotOpenNetworkIndicator()
+        {
+            var wm = new RecordingWindowManager();
+            LOP.CommonHudWindows.Open(wm);
+            Assert.Contains(typeof(DebugHudView), wm.Opened, "양성 대조 — 디버그 HUD는 연다");
+            CollectionAssert.DoesNotContain(wm.Opened, typeof(NetworkIndicatorView));
+        }
+
+        private sealed class RecordingWindowManager : IWindowManager
+        {
+            public readonly System.Collections.Generic.List<System.Type> Opened = new System.Collections.Generic.List<System.Type>();
+            public T Open<T>() where T : UIView { Opened.Add(typeof(T)); return null; }
+            public System.IDisposable RegisterViewFactory<T>(System.Func<T> factory) where T : UIView => null;
+            public void Close(UIView view) { }
+            public bool Back() => false;
+            public Cysharp.Threading.Tasks.UniTask<TResult> OpenModalAsync<TView, TResult>() where TView : UIView, IResultView<TResult> => default;
+        }
     }
 }

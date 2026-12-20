@@ -3,26 +3,53 @@ using UnityEngine;
 
 namespace LOP.Tests
 {
-    /// <summary>서버 반죽을 기다리며 멈춘 남의 몸은 닿은 자세 그대로 보인다 — 일어서지 않는다(스펙 §8.6).</summary>
+    /// <summary>서버 반죽을 기다리며 멈춘 남의 몸은 닿은 자세 그대로, 쓰러지면 그 자세에서 돌며 눌린다(스펙 §8.6).</summary>
     public class SkydiveLandingHoldLookTests
     {
         [Test]
-        public void 멈춘_동안은_쓰러진_몸처럼_바로_똑바로_선다()
+        public void 멈춘_동안은_닿을_때_자세_그대로_둔다()
         {
-            //  낙하 자세(다이브는 머리가 아래)로 굳히면 땅에 머리가 묻힌다(촬영으로 확인). 반죽 장면도 똑바로 선 자세에서 시작하므로 이어진다.
-            Assert.AreEqual(0f, PostureTiltView.StepPitch(150f, 90f, downed: false, held: true, maxDelta: 10f));
+            //  일어서면 "떨어짐 → 섬 → 반죽"으로 두 번 바뀐다(사용자). 다이브 자세로 둬도 머리끝만 땅에 0.2m 들어간다(두 클라 측정).
+            Assert.AreEqual(150f, PostureTiltView.StepPitch(150f, 0f, downed: false, held: true, deltaTime: 0.02f));
         }
 
         [Test]
         public void 멈추지_않았으면_목표_각도로_다가간다()
         {
-            Assert.AreEqual(140f, PostureTiltView.StepPitch(150f, 0f, downed: false, held: false, maxDelta: 10f), "양성 대조");
+            Assert.AreEqual(140f, PostureTiltView.StepPitch(150f, 0f, downed: false, held: false, deltaTime: 0.02f), "양성 대조 — 초당 500도");
         }
 
         [Test]
-        public void 쓰러지면_멈춤과_상관없이_똑바로()
+        public void 쓰러지면_닿은_자세에서_빠르게_돌며_똑바로_간다()
         {
-            Assert.AreEqual(0f, PostureTiltView.StepPitch(150f, 90f, downed: true, held: true, maxDelta: 10f));
+            //  한 프레임에 똑바로 서면 "다이브 → 섬 → 납작"이 보인다 — 눌리는 동안 0.1초 안에 돌아간다.
+            float pitch = PostureTiltView.StepPitch(165f, 90f, downed: true, held: true, deltaTime: 0.02f);
+            Assert.AreEqual(125f, pitch, 1e-3f, "첫 프레임엔 아직 기울어 있다(초당 2000도)");
+            for (int i = 0; i < 4; i++)
+            {
+                pitch = PostureTiltView.StepPitch(pitch, 90f, downed: true, held: true, deltaTime: 0.02f);
+            }
+            Assert.AreEqual(0f, pitch, "0.1초 안에 똑바로 — 반죽 장면은 선 몸 기준으로 눌린다");
+        }
+
+        [Test]
+        public void 기운_채로는_누르지_않고_똑바로_설수록_다_누른다()
+        {
+            //  눌림은 몸 그림 축으로 걸린다 — 기운 몸을 누르면 엉뚱한 쪽으로 늘어난다(두 클라 촬영).
+            var flat = new Vector3(2f, 0.1f, 2f);
+            Assert.AreEqual(Vector3.one, PostureTiltView.SquashWhileTurning(flat, 165f, downed: true), "머리 아래 다이브");
+            Assert.AreEqual(Vector3.one, PostureTiltView.SquashWhileTurning(flat, 90f, downed: true), "엎드림");
+            Assert.AreEqual(Vector3.Lerp(Vector3.one, flat, 0.5f), PostureTiltView.SquashWhileTurning(flat, 45f, downed: true));
+            Assert.AreEqual(Vector3.Lerp(Vector3.one, flat, 0.5f), PostureTiltView.SquashWhileTurning(flat, -45f, downed: true), "패러세일은 뒤로 기운다");
+            Assert.AreEqual(flat, PostureTiltView.SquashWhileTurning(flat, 0f, downed: true), "똑바로면 장면 그대로");
+        }
+
+        [Test]
+        public void 엉덩방아_눌림은_기울기와_상관없이_그대로다()
+        {
+            //  쓰러지지 않은 몸의 눌림은 엉덩방아다(SkydiveStormView) — 다이브로 착지하면 각이 천천히(초당 500도) 돌아와 가중을 걸면 "쿵 납작"이 사라진다(리뷰).
+            var stumble = new Vector3(1.4f, 0.5f, 1.4f);
+            Assert.AreEqual(stumble, PostureTiltView.SquashWhileTurning(stumble, 120f, downed: false));
         }
 
         [Test]

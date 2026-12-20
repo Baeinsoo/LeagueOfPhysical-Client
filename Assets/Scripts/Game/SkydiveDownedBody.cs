@@ -83,8 +83,30 @@ namespace LOP
         }
 
         /// <param name="appliedScale">지금 Model에 걸려 있는 연출 배율(엉덩방아 납작함 등). 재는 키에서 걷어 낸다.</param>
-        public static SkydiveDownedBody Capture(Transform visual, Transform model, Vector3? appliedScale = null)
-            => new SkydiveDownedBody(visual, model, appliedScale ?? Vector3.one);
+        /// <param name="restPose">Model의 쉬는 자세. 주면 그 자세로 재고(기울기·배율 모두 걷힘) <paramref name="appliedScale"/>은 쓰지 않는다.</param>
+        public static SkydiveDownedBody Capture(Transform visual, Transform model, Vector3? appliedScale = null,
+            (Vector3 position, Quaternion rotation, Vector3 scale)? restPose = null)
+        {
+            if (restPose == null)
+            {
+                return new SkydiveDownedBody(visual, model, appliedScale ?? Vector3.one);
+            }
+            //  기운 채(서버 반죽을 기다리며 엎드린 남의 몸 등) 재면 누운 높이가 키가 된다 — 쉬는 자세로 잠깐 돌려 재고 되돌린다.
+            model.GetLocalPositionAndRotation(out var position, out var rotation);
+            Vector3 scale = model.localScale;
+            var rest = restPose.Value;
+            model.SetLocalPositionAndRotation(rest.position, rest.rotation);
+            model.localScale = rest.scale;
+            try
+            {
+                return new SkydiveDownedBody(visual, model, Vector3.one);
+            }
+            finally
+            {
+                model.SetLocalPositionAndRotation(position, rotation);
+                model.localScale = scale;
+            }
+        }
 
         private bool UnderAttachment(Transform t)
         {

@@ -264,7 +264,7 @@ namespace LOP
             var document = go.AddComponent<UIDocument>();
             document.panelSettings = panelSettings;
             document.visualTreeAsset = uxml;
-            document.worldSpaceSize = new Vector2(320f, 120f);   // 이름 8자(35px)가 잘리지 않는 너비
+            document.worldSpaceSize = new Vector2(320f, 110f);   // 이름 8자(35px)가 잘리지 않는 너비. 높이는 그대로(늘리면 라벨 밑단이 머리 쪽으로 내려온다)
             go.SetActive(true);
             var root = document.rootVisualElement;
             return new Entry

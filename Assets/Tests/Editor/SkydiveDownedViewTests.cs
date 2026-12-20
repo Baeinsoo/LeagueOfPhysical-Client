@@ -183,6 +183,32 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 다이브로_셔터에_끼면_멈춘_컷_뒤_천천히_일어나_종잇장이_된다()
+        {
+            var me = Diver("me");
+            RunTilt("me");
+            TiltOf("me").CurrentPitch = 165f;
+            Down(me, SkydiveRespawnCause.Door);
+
+            float last = 165f, biggestDrop = 0f, uprightAt = -1f;
+            for (int i = 0; i <= 30; i++)   // 60프레임/초로 0.5초
+            {
+                float progress = i / 60f;
+                Frame("me", 100f + progress * 100f, progress);
+                float pitch = TiltOf("me").CurrentPitch;
+                if (progress > SkydiveDownedLook.HitStopAt(SkydiveRespawnCause.Door) + SkydiveDownedLook.HitStop)
+                {
+                    biggestDrop = Mathf.Max(biggestDrop, last - pitch);
+                }
+                if (pitch <= 0f && uprightAt < 0f) uprightAt = progress;
+                last = pitch;
+            }
+
+            Assert.Less(biggestDrop, 15f, "멈춘 컷 뒤엔 한 프레임에 15도 넘게 벌떡 서지 않는다");
+            Assert.That(uprightAt, Is.InRange(0f, 0.27f), "종잇장이 넘어가기(0.27) 전엔 다 선다");
+        }
+
+        [Test]
         public void 숨김_구간에서_처음_본_장면은_몸을_보이지_않는다()
         {
             var other = Diver("other");

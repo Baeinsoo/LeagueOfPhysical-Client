@@ -54,6 +54,9 @@ namespace LOP
         /// </summary>
         public float DownedScene { get; set; }
 
+        /// <summary>쓰러진 몸이 그림 시간 1에 도는 각 — 장면이 시간표대로 넣는다.</summary>
+        public float DownedTurnRate { get; set; } = DownedPitchDegreesPerScene;
+
         /// <summary>쓰러짐 장면이 넣는 Model 회전(부모 공간, 기울기 앞에 곱한다) — 종잇장이 넘어지는 것 등.</summary>
         public Quaternion DownedRotation { get; set; } = Quaternion.identity;
 
@@ -72,6 +75,7 @@ namespace LOP
             DownedScale = Vector3.one;
             DownedRotation = Quaternion.identity;
             DownedScene = 0f;
+            DownedTurnRate = DownedPitchDegreesPerScene;
             lastDownedScene = 0f;
         }
 
@@ -121,7 +125,7 @@ namespace LOP
                 worldEntity.Get<MotionState>()?.Value ?? SkydiveMotionState.Walking, posture.Gliding, posture.Axis);
             if (downed)
             {
-                CurrentPitch = DownedPitch(CurrentPitch, DownedScene - lastDownedScene);
+                CurrentPitch = DownedPitch(CurrentPitch, DownedScene - lastDownedScene, DownedTurnRate);
                 lastDownedScene = DownedScene;
             }
             else
@@ -149,15 +153,15 @@ namespace LOP
         internal static Vector3 SquashWhileTurning(Vector3 downedScale, float pitch, bool downed)
             => downed ? Vector3.Lerp(Vector3.one, downedScale, 1f - Mathf.Clamp01(Mathf.Abs(pitch) / 90f)) : downedScale;
 
-        /// <summary>쓰러진 몸이 그림 시간 1(≈1초)에 도는 각 — 다이브(165도)도 0.1초 안에, 눌리는 순간과 겹치게.</summary>
+        /// <summary>장면이 빠르기를 안 넣었을 때 쓰러진 몸이 그림 시간 1(≈1초)에 도는 각.</summary>
         private const float DownedPitchDegreesPerScene = 2000f;
 
         /// <summary>
         /// 쓰러지면 닿은 자세에서 돌며 똑바로 — 한 번에 서면 "떨어짐 → 섬 → 납작"이 보인다. 반죽 장면은 선 몸 기준으로 눌린다.
         /// 그림 시간이 뒤로 가면(서버 보정·원인 바뀜) 돌지 않을 뿐 되감지 않는다.
         /// </summary>
-        internal static float DownedPitch(float current, float sceneAdvance)
-            => Mathf.MoveTowards(current, 0f, DownedPitchDegreesPerScene * Mathf.Max(0f, sceneAdvance));
+        internal static float DownedPitch(float current, float sceneAdvance, float degreesPerScene = DownedPitchDegreesPerScene)
+            => Mathf.MoveTowards(current, 0f, degreesPerScene * Mathf.Max(0f, sceneAdvance));
 
         internal static float StepPitch(float current, float target, bool held, float deltaTime)
         {

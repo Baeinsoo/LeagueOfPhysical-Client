@@ -1,6 +1,6 @@
 {
   "name": "network-indicator-look",
-  "description": "네트워크 상태 표시 확인(spec 2026-12-19). 지연 흉내(150 ms, 흔들림 0.5, 손실 5%)를 건 채 플래피 한 판 — 오른쪽 위에 핑 숫자(설정 '핑 표시'를 먼저 켜 둔다: PlayerPrefs lop.net.showPing=1)가 보이고, 연결이 나쁘면 화면 가운데 위에 빨간 와이파이+느낌표 경고 하나가 뜨는지(글 없음, 12-20 브롤스타즈 문법) 찍는다. 전제: 로컬 클러스터(local-k8s)가 떠 있다.",
+  "description": "네트워크 상태 표시 확인(spec 2026-12-19). 지연 흉내(150 ms, 흔들림 0.5, 손실 5%)를 건 채 플래피 한 판. 설정 '핑 표시'를 먼저 켜 둔다(PlayerPrefs lop.net.showPing=1). 카운트다운 중엔 핑 칸이 없고(net-countdown), 출발 뒤 오른쪽 위에 반투명 칸 안 신호 막대+숫자(초록<80ms·노랑<150ms·빨강, 경고 중엔 빨강 1칸)가 보이는지, 연결이 나쁘면 화면 가운데 위에 빨간 와이파이 경고가 뜨는지 찍는다(12-20). 전제: 로컬 클러스터(local-k8s)가 떠 있다.",
   "repeat": 1,
   "setup": [
     {
@@ -60,7 +60,15 @@
     },
     {
       "op": "wait",
-      "seconds": 5
+      "seconds": 1
+    },
+    {
+      "op": "screenshot",
+      "as": "net-countdown"
+    },
+    {
+      "op": "wait",
+      "seconds": 4
     },
     {
       "op": "screenshot",

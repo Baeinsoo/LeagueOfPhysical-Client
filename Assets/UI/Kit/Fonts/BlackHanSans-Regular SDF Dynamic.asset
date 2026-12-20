@@ -30,7 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _FaceDilate: 0
-    - _GradientScale: 10
+    - _GradientScale: 19
     - _OutlineSoftness: 0
     - _OutlineWidth: 0
     - _PerspectiveFilter: 0.875
@@ -127,7 +127,7 @@ MonoBehaviour:
   m_ClearDynamicDataOnBuild: 1
   m_AtlasWidth: 1024
   m_AtlasHeight: 1024
-  m_AtlasPadding: 9
+  m_AtlasPadding: 18
   m_AtlasRenderMode: 4165
   m_UsedGlyphRects: []
   m_FreeGlyphRects:

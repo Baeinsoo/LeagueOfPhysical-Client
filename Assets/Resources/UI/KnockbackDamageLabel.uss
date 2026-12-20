@@ -8,12 +8,13 @@
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
 }
 
-/* 이름 색은 코드가 준다: 개인전 흰색, 팀전 우리 팀 하늘색. 노랑·주황·빨강은 위험도 몫. */
+/* 이름 색은 코드가 준다: 나 초록, 개인전 흰색, 팀전 우리 팀 하늘색. 노랑·주황·빨강은 위험도 몫.
+   외곽선은 글자 안쪽으로도 먹는다 — 두꺼우면 작은 한글 획이 외곽선에 묻혀 검은 덩어리가 된다(4px에서 그랬다). */
 .name-text {
     font-size: 24px;
     color: rgb(255, 255, 255);
     -unity-text-align: middle-center;
-    -unity-text-outline-width: 4px;
+    -unity-text-outline-width: 2px;
     -unity-text-outline-color: rgb(16, 16, 33);
     margin-bottom: -2px;
     padding: 0;
@@ -29,7 +30,7 @@
     font-size: 44px;
     color: rgb(255, 255, 255);
     -unity-text-align: middle-center;
-    -unity-text-outline-width: 5px;
+    -unity-text-outline-width: 3.5px;
     -unity-text-outline-color: rgb(16, 16, 33);
     padding: 0;
 }

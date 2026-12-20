@@ -26,6 +26,8 @@ namespace LOP
         public const int HotAt = 150;
         /// <summary>뜨거운 구간(150 이상) 숫자 뒤 빨간 빛이 한 번 오르내리는 시간.</summary>
         public const float HotPulseSeconds = 1.2f;
+        /// <summary>뜨거운 구간 빨간 빛의 번짐(px). 글꼴 여백이 이만큼 담아야 가장자리가 잘리지 않는다.</summary>
+        public const float HotGlowBlur = 14f;
         private const string ToonShaderName = "LOP/Toon";
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
         private static readonly int RimStrengthId = Shader.PropertyToID("_RimStrength");
@@ -177,7 +179,7 @@ namespace LOP
             if (!IsHot(percent)) return new StyleTextShadow(StyleKeyword.Null);
             var glow = RedColor;
             glow.a = HotGlowAlpha(time);
-            return new StyleTextShadow(new TextShadow { offset = Vector2.zero, blurRadius = 14f, color = glow });
+            return new StyleTextShadow(new TextShadow { offset = Vector2.zero, blurRadius = HotGlowBlur, color = glow });
         }
 
         // 이름 글자는 원래 이름이 바뀔 때만 다시 만든다(매 프레임 자르기·바꾸기 할당 없이).

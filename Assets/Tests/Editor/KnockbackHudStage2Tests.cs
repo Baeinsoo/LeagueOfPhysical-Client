@@ -254,6 +254,17 @@ namespace LOP.Tests
         public void 발밑_고리는_내_이름과_같은_초록이다_브롤스타즈처럼()
         {
             Assert.AreEqual(KnockbackHeadDisplay.SelfColor, KnockbackSelfRingView.RingColor);
+            Color.RGBToHSV(KnockbackSelfRingView.RingColor, out float h, out _, out _);
+            Assert.That(h * 360f, Is.InRange(100f, 140f), "초록 — 위험도 50 노랑(0xFFD23F)과 갈라져야 한다");
+        }
+
+        [Test]
+        public void 발밑_고리는_어두운_테두리로_감싸_무지개_바닥_초록에도_묻히지_않는다()
+        {
+            Assert.Less(KnockbackSelfRingView.EdgeInnerRadius, KnockbackSelfRingView.InnerRadius);
+            Assert.Greater(KnockbackSelfRingView.EdgeOuterRadius, KnockbackSelfRingView.OuterRadius);
+            Color.RGBToHSV(KnockbackSelfRingView.EdgeColor, out _, out _, out float v);
+            Assert.Less(v, 0.3f, "바닥 칸은 밝다(L 0.70 이상) — 테두리는 어두워야 대비가 난다");
         }
 
         [Test]

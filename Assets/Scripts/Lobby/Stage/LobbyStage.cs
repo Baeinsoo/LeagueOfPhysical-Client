@@ -23,6 +23,7 @@ namespace LOP
         private LobbyPlayer _player;
         private StageEffects _effects;
         private Camera _cam;
+        private LobbyBackdrop _backdrop;
         private StageCameraPose _runStart;
 
         private void Start()
@@ -39,15 +40,24 @@ namespace LOP
             lighting.Init(lights, ranked);
 
             _rig = StageRig.Build(transform, layout);
-            _rig.Signs = StageSigns.Build(_rig.transform, layout);
+            // UIDocument는 비활성화하면 시각 트리를 잃는다. 간판은 리그와 분리해 투명도로 숨긴다.
+            _rig.Signs = StageSigns.Build(transform, layout);
             _rig.Crowd = CrowdAmbience.Build(_rig.transform);
             _matchmaking.RankCard.Subscribe(card => _rig.Signs.SetRank(card)).AddTo(_subscriptions);
             var effects = _effects = gameObject.AddComponent<StageEffects>();
             effects.Init(_rig, lighting, cam, ranked);
+            var backdrop = gameObject.AddComponent<LobbyBackdrop>();
+            if (backdrop.Init(cam))
+            {
+                _backdrop = backdrop;
+                ShowBackdrop(true);
+            }
+            else Destroy(backdrop);
             _matchmaking.SelectedQueue.Subscribe(q =>
             {
                 bool r = q == QueueKind.Ranked;
                 lighting.SetRanked(r);
+                if (_backdrop) _backdrop.SetRanked(r);
                 effects.SetRanked(r);
             }).AddTo(_subscriptions);
 
@@ -69,8 +79,18 @@ namespace LOP
             if (_rig != null) LobbyTunnel.DestroyMaterials(_rig.gameObject);
         }
 
+        private void ShowBackdrop(bool visible)
+        {
+            if (!_backdrop) return;
+            _backdrop.enabled = visible;
+            _tunnel.SetActive(!visible);
+            _rig.gameObject.SetActive(!visible);
+            _lights.FootPool.gameObject.SetActive(!visible);
+        }
+
         public void BeginRunOut()
         {
+            ShowBackdrop(false);
             if (_cam != null) _runStart = new StageCameraPose(_cam.transform.position, _cam.transform.position + _cam.transform.forward * 10f);
             if (_effects != null) _effects.CameraOverride = true;
         }
@@ -86,6 +106,7 @@ namespace LOP
 
         public void ResetRunOut()
         {
+            ShowBackdrop(true);
             if (_player != null) _player.ResetRunOut();
             if (_effects != null) _effects.CameraOverride = false;
         }

@@ -81,14 +81,14 @@ namespace LOP.UI
             {
                 Root.Q<Label>("player-meta").text = $"· {LevelChipText(progress)}";
                 float xp = progress != null && progress.xpToNext > 0 ? (float)progress.xpIntoLevel / progress.xpToNext : 0;
-                Root.Q("xp-fill").style.width = Length.Percent(Mathf.Clamp01(xp) * 100);
+                KitProgress.SetRatio(Root.Q("xp-fill"), xp);
             }).AddTo(_subscriptions);
             _quests.Daily.CombineLatest(_quests.CompletedDaily, (daily, count) => (total: daily?.quests?.Length ?? 0, count))
                 .Subscribe(value =>
                 {
                     Root.Q("daily-meter").style.display = value.total > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                     Root.Q<Label>("daily-count").text = $"{value.count}/{value.total}";
-                    Root.Q("daily-fill").style.width = Length.Percent(100f * Mathf.Clamp01((float)value.count / Mathf.Max(1, value.total)));
+                    KitProgress.SetRatio(Root.Q("daily-fill"), (float)value.count / Mathf.Max(1, value.total));
                 }).AddTo(_subscriptions);
 
             //  🎯 배지 = 새로 끝난 퀘스트 수(spec 2026-10-30 §5). 퀘스트 판을 열면 스토어가 0으로 만든다.
@@ -119,8 +119,6 @@ namespace LOP.UI
         {
             bool ranked = kind == QueueKind.Ranked;
             Root.Q("lobbyhome-root").EnableInClassList("ranked", ranked);
-            Root.Q<Button>("queue-casual").EnableInClassList("queue-selected", !ranked);
-            Root.Q<Button>("queue-ranked").EnableInClassList("queue-selected", ranked);
             Root.Q<Label>("play-label").text = ranked ? "랭크 출전" : "플레이";
             Root.Q<Label>("ticker-tag").text = ranked ? "RANKED" : "LIVE";
             _breather.SetHalfPeriod(ranked ? RankedHalfBreathMs : CasualHalfBreathMs);
@@ -132,7 +130,7 @@ namespace LOP.UI
         {
             Root.Q<Label>("rank-head").text = card.Headline ?? "랭크 확인 중";
             Root.Q("league-track").style.display = card.Progress.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
-            Root.Q("league-fill").style.width = Length.Percent(100f * card.Progress.GetValueOrDefault());
+            KitProgress.SetRatio(Root.Q("league-fill"), card.Progress.GetValueOrDefault());
             Root.Q<Label>("rank-sub").text = card.Subline ?? string.Empty;
             Root.Q<TierShapeElement>("rank-tier").SetTier(card.TierCode);
             Root.Q<TierShapeElement>("player-tier").SetTier(card.TierCode);

@@ -22,7 +22,7 @@ namespace LOP.UI
                 24 => "Wall", _ => Sport(gameId)
             };
             var art = Resources.Load<Texture2D>("LobbyArt/" + key);
-            if (target is LobbyPlate plate) plate.SetArt(art);
+            if (target is KitPlate plate) plate.SetArt(art);
             else target.style.backgroundImage = art;
         }
     }

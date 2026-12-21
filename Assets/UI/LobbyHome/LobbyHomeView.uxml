@@ -12,7 +12,7 @@
                             <ui:Label name="player-meta" class="kit-title" />
                             <lop:TierShapeElement name="player-tier" />
                         </ui:VisualElement>
-                        <ui:VisualElement class="track"><ui:VisualElement name="xp-fill" class="fill" /></ui:VisualElement>
+                        <ui:VisualElement class="kit-meter"><ui:VisualElement name="xp-fill" class="kit-meter__fill" /></ui:VisualElement>
                     </ui:VisualElement>
                 </ui:Button>
                 <ui:VisualElement class="lobbyhome-coin">
@@ -33,7 +33,7 @@
                         <ui:Label text="퀘스트" class="kit-title caption" />
                         <ui:Label class="kit-title kit-badge" />
                         <ui:VisualElement name="daily-meter">
-                            <ui:VisualElement class="track"><ui:VisualElement name="daily-fill" class="fill" /></ui:VisualElement>
+                            <ui:VisualElement class="kit-meter"><ui:VisualElement name="daily-fill" class="kit-meter__fill" /></ui:VisualElement>
                             <ui:Label name="daily-count" class="kit-title" />
                         </ui:VisualElement>
                     </ui:Button>
@@ -56,16 +56,16 @@
                 </ui:VisualElement>
                 <!-- 오른쪽 아래: 큐 선택 → 종목 또는 티어 → 출전 -->
                 <ui:VisualElement class="lobbyhome-play-group" picking-mode="Ignore">
-                    <ui:VisualElement class="queue-pair">
-                        <lop:LobbyPlate class="plate queue-base" />
-                        <ui:VisualElement class="queue-track" picking-mode="Ignore">
-                            <lop:LobbyPlate class="queue-slider" picking-mode="Ignore" />
+                    <ui:VisualElement class="queue-pair kit-switch">
+                        <lop:KitPlate class="kit-slant kit-switch__base" />
+                        <ui:VisualElement class="kit-switch__track" picking-mode="Ignore">
+                            <lop:KitPlate class="kit-switch__slider" picking-mode="Ignore" />
                         </ui:VisualElement>
-                        <ui:Button name="queue-casual" text="일반" class="kit-press kit-title queue-option" />
-                        <ui:Button name="queue-ranked" text="랭크" class="kit-press kit-title queue-option" />
+                        <ui:Button name="queue-casual" text="일반" class="kit-press kit-switch__option kit-switch__first" />
+                        <ui:Button name="queue-ranked" text="랭크" class="kit-press kit-switch__option kit-switch__second" />
                     </ui:VisualElement>
                     <ui:Button name="game-chip" class="kit-press lobbyhome-gamechip">
-                        <lop:LobbyPlate name="game-art" class="plate" />
+                        <lop:KitPlate name="game-art" class="kit-slant kit-slant--art" />
                         <ui:VisualElement class="sport-copy" picking-mode="Ignore">
                             <ui:VisualElement class="sport-heading">
                                 <ui:Label name="game-chip-text" class="kit-title sport-name" />
@@ -74,7 +74,7 @@
                         </ui:VisualElement>
                     </ui:Button>
                     <ui:VisualElement name="ranked-chip" class="lobbyhome-rankedchip">
-                        <lop:LobbyPlate class="plate rank-base" />
+                        <lop:KitPlate class="kit-slant kit-slant--navy" />
                         <ui:VisualElement name="rank-card" class="lobbyhome-rankcard">
                             <ui:VisualElement class="rank-medal">
                                 <lop:TierShapeElement name="rank-tier" class="lobbyhome-rankcard__emblem" />
@@ -85,12 +85,12 @@
                                 <ui:Label name="rank-sub" class="lobbyhome-rankcard__sub" />
                             </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:VisualElement name="league-track"><ui:VisualElement name="league-fill" /></ui:VisualElement>
+                        <ui:VisualElement name="league-track" class="kit-meter kit-meter--gold"><ui:VisualElement name="league-fill" class="kit-meter__fill" /></ui:VisualElement>
                         <ui:Label text="종목 랜덤  ·  실력 맞춤" class="league-note" />
                     </ui:VisualElement>
-                    <ui:Button name="play-button" class="kit-press kit-play">
-                        <lop:LobbyPlate class="plate play-base" />
-                        <ui:Label name="play-label" text="플레이" class="kit-title" />
+                    <ui:Button name="play-button" class="kit-press kit-play kit-action">
+                        <lop:KitPlate class="kit-slant kit-action__face" />
+                        <ui:Label name="play-label" text="플레이" class="kit-action__label" />
                     </ui:Button>
                 </ui:VisualElement>
             </ui:VisualElement>

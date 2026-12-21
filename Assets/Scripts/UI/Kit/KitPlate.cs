@@ -3,9 +3,9 @@ using UnityEngine.UIElements;
 
 namespace LOP.UI
 {
-    // 하단 컨트롤의 공통 외곽선. 높이에 비례해 기울이므로 가로폭이 바뀌어도 각도가 같다.
+    // 버튼과 카드의 공통 외곽선. 높이에 비례해 기울이므로 가로폭이 바뀌어도 각도가 같다.
     [UxmlElement]
-    public partial class LobbyPlate : VisualElement
+    public partial class KitPlate : VisualElement
     {
         private static readonly CustomStyleProperty<Color> Top = new("--plate-top");
         private static readonly CustomStyleProperty<Color> Bottom = new("--plate-bottom");
@@ -17,7 +17,7 @@ namespace LOP.UI
         private float _depth;
         private Texture2D _art;
 
-        public LobbyPlate()
+        public KitPlate()
         {
             pickingMode = PickingMode.Ignore;
             RegisterCallback<CustomStyleResolvedEvent>(Resolve);

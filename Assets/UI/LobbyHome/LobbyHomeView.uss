@@ -55,8 +55,7 @@
 .identity-line { flex-direction:row; align-items:center; }
 .identity-line .kit-title { font-size:36px; white-space:nowrap; }
 #player-name { max-width:142px; overflow:hidden; }
-.track { background-color:#1B103F; height:17px; border-radius:10px; overflow:hidden; margin-top:5px; }
-.fill { background-color:#29F7BE; height:100%; }
+.lobbyhome-plate .kit-meter { margin-top:5px; }
 .lobbyhome-coin { position:absolute; top:4px; right:104px; height:88px; min-width:275px; background-color:#24194F; border-radius:44px; border-width:3px; border-color:#665394; padding:0 30px 0 6px; align-items:center; flex-direction:row; }
 .token { width:72px; height:72px; background-image:url("Art/Token.png"); }
 #coin-value { font-size:40px; color:#FFE499; -unity-text-outline-width:0; text-shadow:0 2px 0 #190E36; margin-left:9px; }
@@ -72,31 +71,16 @@
 #nav-season { background-image:url("Art/Season.png"); }
 .lobbyhome-root .caption { position:absolute; bottom:-20px; left:0; right:0; font-size:42px; -unity-text-align:middle-center; -unity-text-outline-width:2px; }
 #daily-meter { position:absolute; bottom:-64px; height:38px; width:190px; background-color:#230E49; border-radius:20px; flex-direction:row; align-items:center; justify-content:center; }
-#daily-meter .track { width:106px; margin-top:0; margin-right:9px; background-color:#5D407F; }
+#daily-meter .kit-meter { width:106px; margin-top:0; margin-right:9px; background-color:#5D407F; }
 #daily-count { font-size:24px; }
 .side-action, #nav-settings { transition-property:scale; transition-duration:140ms; transition-timing-function:ease-out-back; }
 .side-action:active, #nav-settings:active, .lobbyhome-plate:active { scale:0.94 0.92; }
 .lobbyhome-play-group { position:absolute; left:0; right:0; bottom:81px; height:191px; flex-direction:row; align-items:center; }
-/* 한 개의 선택 표시만 이동한다. 실제 입력 영역은 양쪽 절반에 고정한다. */
-.plate { position:absolute; left:0; right:0; top:0; bottom:0; }
-.queue-pair { width:24%; height:143px; flex-direction:row; align-items:center; padding:0 13px 6px 13px; }
-.queue-base { --plate-top:#4D3584; --plate-bottom:#271947; --plate-rim:#9575D4; --plate-depth:6; --plate-edge:#1B103E; }
-.queue-track { position:absolute; left:11px; right:11px; top:9px; bottom:15px; }
-.queue-slider { width:50%; height:100%; --plate-top:#81EBFF; --plate-bottom:#20B6F0; --plate-rim:#E4FFFF; translate:0 0; transition-property:translate; transition-duration:160ms; transition-timing-function:ease-out-cubic; }
-.ranked .queue-slider { translate:100% 0; --plate-top:#FFE891; --plate-bottom:#FFB532; --plate-rim:#FFF4BE; }
-.lobbyhome-root .queue-option { width:50%; height:100%; font-size:45px; color:#E5DEFF; -unity-text-align:middle-center; -unity-text-outline-width:0; text-shadow:0 0 0 transparent; }
-.lobbyhome-root .queue-selected { color:#211642; }
-#play-button { width:31%; height:100%; flex-shrink:0; align-items:center; justify-content:center; padding-bottom:14px; }
-.play-base { --plate-top:#FFEA68; --plate-bottom:#FFAD06; --plate-rim:#FFF9CE; --plate-edge:#E5670D; --plate-depth:15; }
-.ranked .play-base { --plate-top:#FF7984; --plate-bottom:#F2204F; --plate-rim:#FFDDD6; --plate-edge:#AF1542; }
-#play-button:active { translate:0 6px; }
-/* 필터의 경계에서 기울인 글자의 획과 그림자가 잘리지 않도록 여백을 둔다. */
-#play-label { padding:12px 32px; filter:blur(0.25px); font-size:92px; -unity-text-outline-width:5px; text-shadow:0 6px 1.5px #210C40; -unity-font-style:italic; }
+.queue-pair { width:24%; height:143px; }
+#play-button { width:31%; height:100%; flex-shrink:0; }
 .ranked #play-label { font-size:78px; }
 .lobbyhome-gamechip, .lobbyhome-rankedchip { flex-grow:1; flex-basis:0; height:96%; margin:0 13px; }
 #game-chip { flex-direction:row; align-items:stretch; justify-content:flex-end; }
-#game-art { --plate-top:#55205D; --plate-bottom:#280F42; --plate-rim:#FF85D8; --plate-depth:7; --plate-edge:#891B68; }
-.rank-base { --plate-top:#253E75; --plate-bottom:#0D183C; --plate-rim:#FFDC85; --plate-depth:7; --plate-edge:#946328; }
 .sport-copy { width:54%; padding:0 28px 6px 6px; justify-content:center; align-items:center; }
 .sport-heading { width:100%; align-items:center; }
 .sport-name, .sport-map { width:96%; max-width:440px; overflow:hidden; white-space:nowrap; -unity-text-align:middle-center; font-size:51px; }
@@ -110,13 +94,12 @@
 .lobbyhome-root .rank-star { position:absolute; color:#FFDB75; font-size:48px; }
 .lobbyhome-root .lobbyhome-rankcard__head { color:#FFDA74; font-size:44px; }
 .lobbyhome-rankcard__sub { color:#FFF8E8; font-size:26px; }
-#league-track { height:12px; background-color:#050B24; overflow:hidden; border-radius:8px; margin-top:6px; }
-#league-fill { height:100%; background-color:#FFC53D; transition-property:width; transition-duration:0.32s; }
+#league-track { margin-top:6px; }
 .ranked .lobbyhome-col--left { bottom:505px; }
 .ranked .lobbyhome-col--left .side-action { width:157px; height:109px; }
 .ranked .lobbyhome-col--left .caption { font-size:32px; bottom:-13px; }
 .ticker-bleed { position:absolute; left:-50%; right:-50%; bottom:-50%; height:50%; background-color:var(--lop-ink); }
-.compact .queue-option { font-size:37px; }
+.compact .kit-switch__option { font-size:37px; }
 .compact .sport-name { font-size:38px; }
 .compact .sport-map { font-size:29px; }
 .compact #play-label { font-size:70px; }

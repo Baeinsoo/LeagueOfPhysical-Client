@@ -16,7 +16,7 @@
     color: var(--lop-ink);
 }
 
-.kit-title {
+.kit-title, .kit-switch__option, .kit-action__label {
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
 }
 
@@ -228,3 +228,27 @@
 .kit-panel { }
 .kit-panel__back { position: absolute; left: 6px; top: 9px; right: -6px; bottom: -9px; border-radius: 10px; background-color: var(--lop-ink); }
 .kit-panel__face { padding: 48px; border-radius: 10px; background-color: var(--lop-face); align-items: center; }
+
+/* KitPlate: 버튼과 카드의 배경. 크기와 위치는 사용하는 화면에서 결정한다. */
+.kit-meter { background-color:#1B103F; height:17px; border-radius:10px; overflow:hidden; }
+.kit-meter__fill { background-color:#29F7BE; height:100%; }
+/* 한 개의 선택 표시만 이동한다. 실제 입력 영역은 양쪽 절반에 고정한다. */
+.kit-slant { position:absolute; left:0; right:0; top:0; bottom:0; }
+.kit-switch { flex-direction:row; align-items:center; padding:0 13px 6px 13px; }
+.kit-switch__base { --plate-top:#4D3584; --plate-bottom:#271947; --plate-rim:#9575D4; --plate-depth:6; --plate-edge:#1B103E; }
+.kit-switch__track { position:absolute; left:11px; right:11px; top:9px; bottom:15px; }
+.kit-switch__slider { width:50%; height:100%; --plate-top:#81EBFF; --plate-bottom:#20B6F0; --plate-rim:#E4FFFF; translate:0 0; transition-property:translate; transition-duration:160ms; transition-timing-function:ease-out-cubic; }
+.ranked .kit-switch__slider, .kit-switch--second .kit-switch__slider { translate:100% 0; --plate-top:#FFE891; --plate-bottom:#FFB532; --plate-rim:#FFF4BE; }
+.kit-switch .kit-switch__option { width:50%; height:100%; font-size:45px; color:#E5DEFF; -unity-text-align:middle-center; -unity-text-outline-width:0; text-shadow:0 0 0 transparent; }
+.kit-switch .kit-switch__first, .ranked .kit-switch__second, .kit-switch--second .kit-switch__second { color:#211642; }
+.ranked .kit-switch__first, .kit-switch--second .kit-switch__first { color:#E5DEFF; }
+.kit-action { align-items:center; justify-content:center; padding-bottom:14px; }
+.kit-action__face { --plate-top:#FFEA68; --plate-bottom:#FFAD06; --plate-rim:#FFF9CE; --plate-edge:#E5670D; --plate-depth:15; }
+.ranked .kit-action__face, .kit-action--red .kit-action__face { --plate-top:#FF7984; --plate-bottom:#F2204F; --plate-rim:#FFDDD6; --plate-edge:#AF1542; }
+.kit-action:active { translate:0 6px; }
+/* 필터의 경계에서 기울인 글자의 획과 그림자가 잘리지 않도록 여백을 둔다. */
+.kit-action .kit-action__label { color:white; -unity-text-outline-color:#24113F; padding:12px 32px; filter:blur(0.25px); font-size:92px; -unity-text-outline-width:5px; text-shadow:0 6px 1.5px #210C40; -unity-font-style:italic; }
+.kit-slant--art { --plate-top:#55205D; --plate-bottom:#280F42; --plate-rim:#FF85D8; --plate-depth:7; --plate-edge:#891B68; }
+.kit-slant--navy { --plate-top:#253E75; --plate-bottom:#0D183C; --plate-rim:#FFDC85; --plate-depth:7; --plate-edge:#946328; }
+.kit-meter--gold { height:12px; background-color:#050B24; overflow:hidden; border-radius:8px; }
+.kit-meter--gold .kit-meter__fill { height:100%; background-color:#FFC53D; transition-property:width; transition-duration:0.32s; }

@@ -11,6 +11,7 @@ namespace LOP.UI
     public class GameSelectViewModel : IDisposable
     {
         private readonly Action<int, int> _apply;
+        private readonly int[] _mapByGame;
         private readonly ReactiveProperty<int> _gameIndex;
         private readonly ReactiveProperty<int> _mapIndex;
 
@@ -23,6 +24,7 @@ namespace LOP.UI
         public GameSelectViewModel(IReadOnlyList<GameChoice> games, int gameIndex, int mapIndex, Action<int, int> apply)
         {
             Games = games;
+            _mapByGame = new int[games.Count];
             _apply = apply;
             int g = gameIndex >= 0 && gameIndex < games.Count ? gameIndex : 0;
             _gameIndex = new ReactiveProperty<int>(g);
@@ -33,7 +35,8 @@ namespace LOP.UI
         public void SelectGame(int index)
         {
             if (index < 0 || index >= Games.Count) return;
-            _mapIndex.Value = 0;
+            _mapByGame[_gameIndex.Value] = _mapIndex.Value;
+            _mapIndex.Value = _mapByGame[index];
             _gameIndex.Value = index;
         }
 

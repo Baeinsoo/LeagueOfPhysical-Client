@@ -10,7 +10,8 @@ namespace LOP.UI
         private readonly GameSelectViewModel _vm;
         private Action _onClose;
         private VisualElement _cards;
-        private VisualElement _maps;
+        private ScrollView _maps;
+        private ScrollView _grid;
         private KitCarousel _carousel;
 
         public GameSelectView(GameSelectViewModel vm) => _vm = vm;
@@ -23,7 +24,10 @@ namespace LOP.UI
         {
             base.OnOpen();
             _cards = Root.Q("card-row");
-            _maps = Root.Q("map-row");
+            _maps = Root.Q<ScrollView>("map-row");
+            _grid = Root.Q<ScrollView>("map-grid");
+            Root.Q<Button>("map-all").clicked += () => Root.AddToClassList("show-maps");
+            Root.Q<Button>("map-close").clicked += () => Root.RemoveFromClassList("show-maps");
             Root.Q<Button>("back-button").clicked += () => _onClose?.Invoke();
             Root.Q<Button>("confirm-button").clicked += () =>
             {
@@ -49,14 +53,9 @@ namespace LOP.UI
                 var sticker = new StickerElement();
                 sticker.AddToClassList("sticker--card");
 
-                //  종목 그림이 오기 전까지 이름 첫 글자를 색 판 위에 둔다.
                 var art = new VisualElement();
                 art.AddToClassList("kit-card__art");
-                art.AddToClassList($"kit-card__art--{i % 5}");
-                var initial = new Label(string.IsNullOrEmpty(game.Name) ? "?" : game.Name.Substring(0, 1));
-                initial.AddToClassList("kit-title");
-                initial.AddToClassList("kit-card__art-text");
-                art.Add(initial);
+                LobbyArtwork.Apply(art, game.GameModeId);
 
                 var name = new Label();
                 name.AddToClassList("kit-card__name");
@@ -83,29 +82,57 @@ namespace LOP.UI
             _carousel.Reveal(gameIndex);
 
             _maps.Clear();
+            _grid.Clear();
+            Root.Q("map-all").style.display = _vm.Maps.Count > 2 ? DisplayStyle.Flex : DisplayStyle.None;
             for (int i = 0; i < _vm.Maps.Count; i++)
             {
-                int index = i;
-                var chip = new Button(() => _vm.SelectMap(index));
-                chip.AddToClassList("kit-press");
-                chip.AddToClassList("kit-mapchip");
-                var sticker = new StickerElement();
-                var text = new Label();
-                text.AddToClassList("kit-mapchip__text");
-                KitEllipsis.SetText(text, _vm.Maps[i].Name);
-                sticker.Add(text);
-                chip.Add(sticker);
-                _maps.Add(chip);
+                _maps.Add(MapButton(i));
+                if (_vm.Maps.Count > 2) _grid.Add(MapButton(i, true));
             }
             MarkPickedMap();
         }
 
+        private Button MapButton(int index, bool grid = false)
+        {
+            var map = _vm.Maps[index];
+            var chip = new Button(() =>
+            {
+                _vm.SelectMap(index);
+                Root.RemoveFromClassList("show-maps");
+            });
+            chip.name = (grid ? "grid-map-" : "row-map-") + map.MapId;
+            chip.AddToClassList("kit-press");
+            chip.AddToClassList("venue");
+            var art = new VisualElement { pickingMode = PickingMode.Ignore };
+            art.AddToClassList("venue-art");
+            LobbyArtwork.Apply(art, _vm.Games[_vm.GameIndex.CurrentValue].GameModeId, map.MapId);
+            chip.Add(art);
+            var text = new Label { pickingMode = PickingMode.Ignore };
+            text.AddToClassList("venue-title");
+            KitEllipsis.SetText(text, map.Name);
+            chip.Add(text);
+            var check = new Label("✓") { pickingMode = PickingMode.Ignore };
+            check.AddToClassList("venue-check");
+            chip.Add(check);
+            return chip;
+        }
+
         private void MarkPickedMap()
         {
-            for (int i = 0; i < _maps.childCount; i++)
+            int selected = _vm.MapIndex.CurrentValue;
+            Mark(_maps, selected);
+            Mark(_grid, selected);
+            _maps.schedule.Execute(() =>
             {
-                _maps[i].EnableInClassList("kit-mapchip--picked", i == _vm.MapIndex.CurrentValue);
-            }
+                if (selected >= 0 && selected < _maps.childCount && _maps.panel != null)
+                    _maps.ScrollTo(_maps[selected]);
+            });
+        }
+
+        private static void Mark(ScrollView list, int selected)
+        {
+            for (int i = 0; i < list.childCount; i++)
+                list[i].EnableInClassList("venue--picked", i == selected);
         }
 
         private bool _disposed;

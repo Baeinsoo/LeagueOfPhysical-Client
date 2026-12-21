@@ -1,0 +1,241 @@
+{
+  "name": "lobby-arena",
+  "description": "일반·랭크 로비, 전체 보기에서 무지개 오락실 선택과 취소, 단일 맵과 로비 복귀를 확인한다.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit",
+      "optional": true
+    },
+    {
+      "op": "set_environment",
+      "env": "local-k8s"
+    },
+    {
+      "op": "auto_flap",
+      "on": true
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 10,
+      "optional": true
+    },
+    {
+      "op": "ui_click",
+      "name": "cancel-button",
+      "timeout_s": 2,
+      "optional": true
+    },
+    {
+      "op": "ui_click",
+      "name": "mmf-confirm",
+      "timeout_s": 2,
+      "optional": true
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 35
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 11,
+      "queue": "casual"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "screenshot",
+      "as": "day"
+    },
+    {
+      "op": "ui_click",
+      "name": "queue-ranked"
+    },
+    {
+      "op": "wait",
+      "seconds": 2
+    },
+    {
+      "op": "screenshot",
+      "as": "night"
+    },
+    {
+      "op": "ui_click",
+      "name": "queue-casual"
+    },
+    {
+      "op": "ui_click",
+      "name": "game-chip"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "screenshot",
+      "as": "maps"
+    },
+    {
+      "op": "ui_click",
+      "name": "map-all"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "screenshot",
+      "as": "grid"
+    },
+    {
+      "op": "ui_click",
+      "name": "grid-map-25"
+    },
+    {
+      "op": "ui_click",
+      "name": "confirm-button"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "ui_wait",
+      "name": "map-name",
+      "text_contains": "무지개 오락실",
+      "timeout_s": 5
+    },
+    {
+      "op": "screenshot",
+      "as": "selected"
+    },
+    {
+      "op": "ui_click",
+      "name": "game-chip"
+    },
+    {
+      "op": "wait",
+      "seconds": 0.5
+    },
+    {
+      "op": "screenshot",
+      "as": "remember"
+    },
+    {
+      "op": "ui_click",
+      "name": "row-map-15"
+    },
+    {
+      "op": "ui_click",
+      "name": "back-button"
+    },
+    {
+      "op": "ui_wait",
+      "name": "map-name",
+      "text_contains": "무지개 오락실",
+      "timeout_s": 5
+    },
+    {
+      "op": "select_game",
+      "game_mode_id": 6,
+      "queue": "casual"
+    },
+    {
+      "op": "ui_click",
+      "name": "game-chip"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "screenshot",
+      "as": "single"
+    },
+    {
+      "op": "ui_click",
+      "name": "confirm-button"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button"
+    },
+    {
+      "op": "wait",
+      "seconds": 4
+    },
+    {
+      "op": "screenshot",
+      "as": "queue"
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 120
+    },
+    {
+      "op": "screenshot",
+      "as": "match"
+    },
+    {
+      "op": "wait_state",
+      "state": "PostMatch",
+      "scene": "Result",
+      "timeout_s": 600
+    },
+    {
+      "op": "ui_wait",
+      "name": "confirm-button",
+      "clickable": true,
+      "timeout_s": 30
+    },
+    {
+      "op": "screenshot",
+      "as": "result"
+    },
+    {
+      "op": "ui_click",
+      "name": "confirm-button"
+    },
+    {
+      "op": "wait_state",
+      "state": "FrontEnd",
+      "scene": "Lobby",
+      "timeout_s": 60
+    },
+    {
+      "op": "ui_wait",
+      "name": "play-button",
+      "clickable": true,
+      "timeout_s": 30
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "screenshot",
+      "as": "return"
+    }
+  ],
+  "teardown": [
+    {
+      "op": "auto_flap",
+      "on": false
+    },
+    {
+      "op": "play_exit"
+    }
+  ]
+}

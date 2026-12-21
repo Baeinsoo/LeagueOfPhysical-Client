@@ -6,10 +6,12 @@ namespace LOP.UI
         public readonly string TierCode;
         public readonly string Headline;
         public readonly string Subline;
+        public readonly float? Progress;
 
-        public RankCard(bool loaded, string tierCode, string headline, string subline)
+        public RankCard(bool loaded, string tierCode, string headline, string subline, float? progress = null)
         {
             Loaded = loaded; TierCode = tierCode; Headline = headline; Subline = subline;
+            Progress = progress;
         }
     }
 
@@ -29,7 +31,8 @@ namespace LOP.UI
             if (rank.placementPlayed < rank.placementGames)
             {
                 string head = rank.placementPlayed == 0 || current == null ? "배치 전" : current;
-                return new RankCard(true, tier, head, $"배치 {rank.placementPlayed}/{rank.placementGames}");
+                return new RankCard(true, tier, head, $"배치 {rank.placementPlayed}/{rank.placementGames}",
+                    (float)rank.placementPlayed / rank.placementGames);
             }
 
             bool top = divisions.GetOrDefault(rank.divisionIndex + 1) == null;
@@ -39,7 +42,7 @@ namespace LOP.UI
             string promote = top ? null : $"승급까지 {100 - rank.lp} LP";
             string sub = promote != null && peak != null ? $"{promote} · {peak}" : promote ?? peak ?? string.Empty;
 
-            return new RankCard(true, tier, current ?? "배치 전", sub);
+            return new RankCard(true, tier, current ?? "배치 전", sub, top || d == null ? null : rank.lp / 100f);
         }
     }
 }

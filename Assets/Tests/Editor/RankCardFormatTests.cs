@@ -21,6 +21,7 @@ namespace LOP.Tests
             Assert.AreEqual("골드 II · 47 LP", c.Headline);
             Assert.AreEqual("승급까지 53 LP · 시즌 최고 골드 I", c.Subline);
             Assert.AreEqual("gold", c.TierCode);
+            Assert.AreEqual(0.47f, c.Progress);
         }
 
         [Test]
@@ -29,6 +30,7 @@ namespace LOP.Tests
             var c = RankCardFormat.From(Rank(28, 120, peak: 28), D);
             Assert.AreEqual("마스터 · 120 LP", c.Headline);
             Assert.AreEqual("시즌 최고 마스터", c.Subline);
+            Assert.IsNull(c.Progress);
         }
 
         [Test]
@@ -36,6 +38,7 @@ namespace LOP.Tests
         {
             var c = RankCardFormat.From(Rank(9, 40, played: 2), D);
             Assert.AreEqual("배치 2/5", c.Subline);
+            Assert.AreEqual(0.4f, c.Progress);
             StringAssert.Contains("40 LP", c.Headline);
         }
 

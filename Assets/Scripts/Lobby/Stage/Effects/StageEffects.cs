@@ -59,8 +59,9 @@ namespace LOP
             if (_lighting != null) _lighting.SetDim(_ranked ? LightShowCurve.Dim(ShowT) : 1f);
             if (_rig != null)
             {
-                _rig.Pose(_time, Weights, ShowT);
-                if (_rig.Signs != null) _rig.Signs.SetWeight(Weights.Weight(StageEffect.Signs) * LightShowCurve.Dim(ShowT));
+                bool visible = _rig.gameObject.activeSelf;
+                if (visible) _rig.Pose(_time, Weights, ShowT);
+                if (_rig.Signs != null) _rig.Signs.SetWeight(visible ? Weights.Weight(StageEffect.Signs) * LightShowCurve.Dim(ShowT) : 0f);
                 if (_rig.Crowd != null) _rig.Crowd.Tick(dt, Weights.Weight(StageEffect.Crowd));
             }
             if (_camT < 1f) _camT = Mathf.Min(1f, _camT + dt / CameraBlendSeconds);

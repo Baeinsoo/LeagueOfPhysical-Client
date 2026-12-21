@@ -43,6 +43,15 @@ namespace LOP.Tests
                         root.Q("lobbyhome-root").EnableInClassList("ranked", ranked);
                         // 화면 없는 CI에서도 실제 패널의 스타일과 레이아웃을 갱신한다.
                         root.panel.Pick(Vector2.zero);
+                        Assert.AreEqual(new Color32(33, 22, 66, 255), (Color32)root.Q(ranked ? "queue-ranked" : "queue-casual").resolvedStyle.color);
+                        Assert.AreEqual(new Color32(229, 222, 255, 255), (Color32)root.Q(ranked ? "queue-casual" : "queue-ranked").resolvedStyle.color);
+                        var play = root.Q<Button>("play-button");
+                        var face = play.Q<KitPlate>();
+                        Assert.AreEqual(PickingMode.Ignore, face.pickingMode);
+                        Assert.AreEqual(play.worldBound.width, face.worldBound.width, 1);
+                        Assert.AreEqual(play.worldBound.height, face.worldBound.height, 1);
+                        Assert.AreEqual(root.Q("lobbyhome-root").ClassListContains("compact") ? 70 : ranked ? 78 : 92,
+                            root.Q("play-label").resolvedStyle.fontSize, 0.1);
                         var bounds = frame.worldBound;
                         Assert.AreEqual(safe.width / scale, bounds.width, 2);
                         var middle = ranked ? "ranked-chip" : "game-chip";
@@ -68,6 +77,20 @@ namespace LOP.Tests
                         Assert.Greater(root.Q("nav-season").worldBound.yMin, root.Q("daily-meter").worldBound.yMax);
                     }
                 }
+                // 다른 화면처럼 로비 스타일과 랭크 상태 없이 키트만 적용한다.
+                root.styleSheets.Remove(AssetDatabase.LoadAssetAtPath<StyleSheet>("Assets/UI/LobbyHome/LobbyHomeView.uss"));
+                var pair = root.Q(className: "kit-switch");
+                root.Add(pair);
+                root.Add(root.Q("xp-fill").parent);
+                root.Add(root.Q("league-track"));
+                pair.style.height = 143;
+                pair.style.width = 480;
+                pair.AddToClassList("kit-switch--second");
+                root.panel.Pick(Vector2.zero);
+                Assert.AreEqual(new Color32(33, 22, 66, 255), (Color32)pair.Q("queue-ranked").resolvedStyle.color);
+                Assert.AreEqual(45, pair.Q("queue-ranked").resolvedStyle.fontSize, 0.1);
+                Assert.AreEqual(17, root.Q("xp-fill").parent.resolvedStyle.height, 1);
+                Assert.AreEqual(12, root.Q("league-track").resolvedStyle.height, 1);
             }
             finally
             {

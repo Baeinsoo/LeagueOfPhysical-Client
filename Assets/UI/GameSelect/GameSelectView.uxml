@@ -22,7 +22,7 @@
             <ui:VisualElement class="gameselect-maps">
                 <ui:VisualElement class="venue-heading">
                     <ui:Label text="경기장" class="kit-title gameselect-map-label" />
-                    <ui:Button name="map-all" text="전체 보기" class="venue-action" />
+                    <ui:Button name="map-all" text="전체 보기" class="kit-press venue-action" />
                 </ui:VisualElement>
                 <ui:ScrollView name="map-row" mode="Horizontal" horizontal-scroller-visibility="Auto" vertical-scroller-visibility="Hidden" class="gameselect-map-row" />
             </ui:VisualElement>
@@ -31,7 +31,7 @@
             </ui:Button>
             <ui:VisualElement class="venue-overlay">
                 <ui:VisualElement class="venue-heading">
-                    <ui:Button name="map-close" text="◀ 돌아가기" class="venue-action" />
+                    <ui:Button name="map-close" text="◀ 돌아가기" class="kit-press venue-action" />
                     <ui:Label text="경기장 선택" class="kit-title gameselect-title" />
                 </ui:VisualElement>
                 <ui:ScrollView name="map-grid" />

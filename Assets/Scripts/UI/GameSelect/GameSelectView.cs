@@ -100,8 +100,8 @@ namespace LOP.UI
                 _vm.SelectMap(index);
                 Root.RemoveFromClassList("show-maps");
             });
-            chip.name = (grid ? "grid-map-" : "row-map-") + map.MapId;
             chip.AddToClassList("kit-press");
+            chip.name = (grid ? "grid-map-" : "row-map-") + map.MapId;
             chip.AddToClassList("venue");
             var art = new VisualElement { pickingMode = PickingMode.Ignore };
             art.AddToClassList("venue-art");

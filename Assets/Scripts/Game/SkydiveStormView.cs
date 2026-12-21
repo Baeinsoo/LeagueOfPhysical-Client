@@ -50,6 +50,8 @@ namespace LOP
             public Vector3 LastSquash;
             public long SquashHitTick = -1;
             public float SquashFrom;
+            public long StunSeenHitTick = -1;
+            public long StunShownEndTick;
         }
         private readonly Dictionary<string, Body> bodies = new Dictionary<string, Body>();
 
@@ -394,6 +396,11 @@ namespace LOP
                     continue;
                 }
                 body.ShownHitTick = storm.LastHitTick;
+                body.StunSeenHitTick = storm.LastHitTick;
+                //  엉덩방아는 납작 모양이 따로 따라잡는다(SkydiveStumbleLook) — 여기서 늘리지 않는다.
+                body.StunShownEndTick = storm.LastHitKind == StormHazardKind.HardLanding
+                    ? storm.StunEndTick
+                    : ShownStunEndTick(storm.LastHitTick, storm.StunEndTick, (long)Math.Floor(renderTick));
                 Vector3 at = GameFramework.World.EntityMotionExtensions.GetPosition(entity) + Vector3.up * 2.4f;
                 switch (storm.LastHitKind)
                 {
@@ -462,6 +469,15 @@ namespace LOP
             return lastHitTick >= 0 && lastHitTick != shownHitTick && nowTick - lastHitTick <= FreshTicks;
         }
 
+        /// <summary>빙글·별을 언제까지 그리나 — 남의 기절은 서버 확정이 왕복 시간만큼 늦게 오므로, 처음 본 때부터 원래 길이만큼.
+        /// 바로 본 기절(내 몸)은 원래 끝 그대로다.</summary>
+        public static long ShownStunEndTick(long hitTick, long stunEndTick, long seenTick)
+            => stunEndTick <= hitTick ? stunEndTick : Math.Max(stunEndTick, seenTick + (stunEndTick - hitTick));
+
+        /// <summary>늘린 끝은 처음 본 그 맞음에만 쓴다 — 되감기로 맞음이 취소돼 맞은 틱이 돌아가면 늘리지 않는다.</summary>
+        public static bool StunShown(long tick, long stunEndTick, long lastHitTick, long seenHitTick, long shownEndTick)
+            => tick < stunEndTick || (seenHitTick == lastHitTick && stunEndTick > lastHitTick && tick < shownEndTick);
+
         private void RemovePop(int index)
         {
             pops[index].Label?.Destroy();
@@ -488,7 +504,8 @@ namespace LOP
                 Vector3 head = visual.position + Vector3.up * (config.BodyHeight + 0.35f);
 
                 bool downed = entity.Has<SkydiveDowned>();   //  쓰러짐 장면이 별·몸을 맡는다 — 겹쳐 그리지 않는다
-                bool stunned = downed == false && tick < storm.StunEndTick;
+                bool stunned = downed == false
+                    && StunShown(tick, storm.StunEndTick, storm.LastHitTick, body.StunSeenHitTick, body.StunShownEndTick);
                 bool lifting = tick < storm.LiftEndTick;
                 bool stumbling = stunned && storm.LastHitKind == StormHazardKind.HardLanding;
                 if (stunned && stumbling == false)

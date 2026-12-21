@@ -212,6 +212,68 @@ namespace LOP.Tests
             Assert.IsTrue(handler.MatchesRemote(0, Fixture.Snap(other.Id, tick: 0)), "양성 대조");
         }
 
+        //  남의 몸 기절은 서버 값으로만 보인다(스펙 §8.8). 클라는 그 사이 조작만 잠가 둔다(PendingStun) —
+        //  서버가 "기절 없음"이라고 하면 잠금을 풀어야 하고, 기절을 보내면 그 값이 잠금을 맡는다.
+
+        [Test]
+        public void 남의_몸을_기다리게_했는데_서버가_기절이_없다고_하면_되감는다()
+        {
+            var handler = Fixture.Handler(out var world, out _, out var other);
+            var s = other.Get<StormState>();
+            s.PendingStunStartTick = -20;
+            s.PendingStunEndTick = 70;
+            world.Tick(0, Fixture.TickInterval);
+            world.SaveState(0);
+
+            Assert.IsFalse(handler.MatchesRemote(0, Fixture.Snap(other.Id, tick: 0)), "기다린 지 20틱 — 서버가 아니라면 풀어야 한다");
+        }
+
+        [Test]
+        public void 남의_몸_기다림이_막_시작됐으면_서버의_기절_없음은_아직_답이_아니다()
+        {
+            var handler = Fixture.Handler(out var world, out _, out var other);
+            var s = other.Get<StormState>();
+            s.PendingStunStartTick = -5;
+            s.PendingStunEndTick = 70;
+            world.Tick(0, Fixture.TickInterval);
+            world.SaveState(0);
+
+            Assert.IsTrue(handler.MatchesRemote(0, Fixture.Snap(other.Id, tick: 0)), "서버는 몇 틱 늦게 맞을 수 있다");
+        }
+
+        [Test]
+        public void 서버가_기절이_없다고_하면_남의_몸_기다림을_푼다()
+        {
+            var handler = Fixture.Handler(out _, out _, out var other);
+            var s = other.Get<StormState>();
+            s.PendingStunStartTick = 100;
+            s.PendingStunEndTick = 170;
+
+            handler.ApplyAuthoritative(other, Fixture.Snap(other.Id, tick: 115), Fixture.TickInterval);
+
+            Assert.AreEqual(0, s.PendingStunEndTick);
+            Assert.IsFalse(s.ControlLocked(116), "다시 움직인다");
+        }
+
+        [Test]
+        public void 서버_기절이_오면_남의_몸_기다림은_서버_기절에_넘긴다()
+        {
+            var handler = Fixture.Handler(out _, out _, out var other);
+            var s = other.Get<StormState>();
+            s.PendingStunStartTick = 100;
+            s.PendingStunEndTick = 170;
+            var snap = Fixture.Snap(other.Id, tick: 103);
+            snap.stormStunEndTick = 160;
+            snap.stormLastHitKind = (int)StormHazardKind.StormCloud;
+            snap.stormLastHitTick = 101;
+
+            handler.ApplyAuthoritative(other, snap, Fixture.TickInterval);
+
+            Assert.AreEqual(0, s.PendingStunEndTick, "서버 기절보다 길게 잠그지 않는다");
+            Assert.AreEqual(160, s.StunEndTick, "기절 장면은 서버 값으로 보인다");
+            Assert.AreEqual(StormHazardKind.StormCloud, s.LastHitKind);
+        }
+
         [Test]
         public void 기절_끝_틱이_같으면_맞는다()
         {

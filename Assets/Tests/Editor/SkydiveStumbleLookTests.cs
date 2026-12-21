@@ -33,6 +33,26 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 늦게_본_엉덩방아는_쿵부터_빨리_감는다()
+        {
+            //  남의 엉덩방아는 서버 확정 뒤에 처음 보인다(스펙 §8.8) — 0.5초 중 0.2초가 지나 납작한 순간을 이미 지났다.
+            float from = SkydiveStumbleLook.CatchUpFrom(0.4f);
+            Assert.AreEqual(0.4f, from, 1e-6f);
+            Assert.AreEqual(0f, SkydiveStumbleLook.Shown(0.4f, from), 1e-6f, "처음 본 순간은 쿵 직전부터");
+            float atSquash = from + SkydiveStumbleLook.SquashAt / 2f;
+            Assert.AreEqual(SkydiveStumbleLook.SquashAt, SkydiveStumbleLook.Shown(atSquash, from), 1e-5f, "납작한 순간을 건너뛰지 않는다");
+            Assert.AreEqual(0.9f, SkydiveStumbleLook.Shown(0.9f, from), 1e-6f, "따라잡으면 실제 진행 그대로");
+        }
+
+        [Test]
+        public void 제때_본_엉덩방아와_너무_늦게_본_것은_따라잡지_않는다()
+        {
+            Assert.AreEqual(0f, SkydiveStumbleLook.CatchUpFrom(0f), "내 몸은 맞은 틱에 본다");
+            Assert.AreEqual(0f, SkydiveStumbleLook.CatchUpFrom(0.8f), "끝나 가는 것(재접속 등)은 그 자리부터");
+            Assert.AreEqual(0.55f, SkydiveStumbleLook.Shown(0.55f, 0f), 1e-6f);
+        }
+
+        [Test]
         public void 새로_맞은_틱만_글을_띄운다()
         {
             Assert.IsTrue(SkydiveStormView.ShouldPop(lastHitTick: 100, shownHitTick: 40, nowTick: 102), "새로 맞음");

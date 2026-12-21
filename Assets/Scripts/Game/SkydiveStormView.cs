@@ -580,7 +580,7 @@ namespace LOP
                 if (body.SquashHitTick != storm.LastHitTick)
                 {
                     body.SquashHitTick = storm.LastHitTick;
-                    body.SquashFrom = SkydiveStumbleLook.CatchUpFrom(k);
+                    body.SquashFrom = SkydiveStumbleLook.NextFrom(body.Squashing, body.SquashFrom, k);
                 }
                 body.LastSquash = SkydiveStumbleLook.Squash(SkydiveStumbleLook.Shown(k, body.SquashFrom));
                 tilt.DownedScale = body.LastSquash;

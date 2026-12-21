@@ -137,6 +137,12 @@ namespace LOP
                 storm.UpdraftReadyTick = snap.stormUpdraftReadyTick;
                 storm.LastHitKind = (StormHazardKind)snap.stormLastHitKind;
                 storm.LastHitTick = snap.stormLastHitTick;
+                //  움직이는 물체 쉬는 시간은 와이어에 없다 — 서버가 맞힌 틱에서 되살려, 재생에서 같은 물체에 또 맞지 않게 한다(리뷰 M-2).
+                if (storm.LastHitKind == StormHazardKind.MovingImpact && storm.LastHitTick >= 0)
+                {
+                    storm.ImpactReadyTick = System.Math.Max(storm.ImpactReadyTick,
+                        storm.LastHitTick + StormHazardSystem.Ticks(MovingImpact.CooldownSeconds, deltaTime));
+                }
                 //  남의 몸 기절 기다림: 서버 기절이 왔으면 그쪽이 잠금을 맡고, 충분히 지나도 없으면 푼다.
                 storm.ResolvePending(snap.tick, snap.stormStunEndTick);
             }

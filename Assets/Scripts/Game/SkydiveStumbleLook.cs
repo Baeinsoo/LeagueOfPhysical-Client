@@ -15,6 +15,13 @@ namespace LOP
         public static float CatchUpFrom(float firstSeen) => firstSeen > 0f && firstSeen <= CatchUpMaxLate ? firstSeen : 0f;
 
         /// <summary>보여 줄 진행률 — 처음 본 순간 쿵 직전(0)부터 두 배로 감다가 실제 진행을 따라잡으면 그대로.</summary>
+        /// <summary>
+        /// 맞은 틱이 바뀌었을 때의 따라잡기 시작점. 이미 납작한 도중이면 되감기가 맞은 틱을 한두 틱 옮긴 것이라 그대로 둔다 —
+        /// 새로 잡으면 튀어 오른 몸이 다시 쿵 납작해진다(리뷰 I-1). 처음 보는 엉덩방아만 따라잡는다.
+        /// </summary>
+        public static float NextFrom(bool alreadySquashing, float currentFrom, float firstSeen)
+            => alreadySquashing ? currentFrom : CatchUpFrom(firstSeen);
+
         public static float Shown(float k, float from) => SkydiveDownedLook.CatchUp(k, from);
 
         /// <summary>

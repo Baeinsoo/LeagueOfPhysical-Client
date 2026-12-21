@@ -275,6 +275,35 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 서버가_움직이는_물체에_맞혔으면_재생에서_다시_맞지_않게_쉬는_시간을_되살린다()
+        {
+            //  리뷰 M-2: 쉬는 시간(ImpactReadyTick)은 와이어에 없다. 서버가 더 일찍 맞힌 틱으로 되감으면 재생에서 또 맞아
+            //  두 번 밀리고, 남의 몸은 서버 기절보다 긴 기다림이 남았다.
+            var handler = Fixture.Handler(out _, out _, out var other);
+            var snap = Fixture.Snap(other.Id, tick: 102);
+            snap.stormLastHitKind = (int)StormHazardKind.MovingImpact;
+            snap.stormLastHitTick = 100;
+
+            handler.ApplyAuthoritative(other, snap, Fixture.TickInterval);
+
+            Assert.AreEqual(100 + StormHazardSystem.Ticks(MovingImpact.CooldownSeconds, Fixture.TickInterval),
+                            other.Get<StormState>().ImpactReadyTick);
+        }
+
+        [Test]
+        public void 다른_것에_맞았으면_물체_쉬는_시간은_그대로다()
+        {
+            var handler = Fixture.Handler(out _, out _, out var other);
+            var snap = Fixture.Snap(other.Id, tick: 102);
+            snap.stormLastHitKind = (int)StormHazardKind.StormCloud;
+            snap.stormLastHitTick = 100;
+
+            handler.ApplyAuthoritative(other, snap, Fixture.TickInterval);
+
+            Assert.AreEqual(0, other.Get<StormState>().ImpactReadyTick);
+        }
+
+        [Test]
         public void 기절_끝_틱이_같으면_맞는다()
         {
             var handler = Fixture.Handler(out var world, out var diver);

@@ -53,6 +53,17 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 납작한_도중에_서버가_맞은_틱을_한두_틱_옮겨도_다시_쿵하지_않는다()
+        {
+            //  리뷰 I-1: 되감기가 LastHitTick을 바꿀 때마다 따라잡기를 새로 잡으면, 튀어 오른 몸이 다시 납작해졌다.
+            Assert.AreEqual(0f, SkydiveStumbleLook.NextFrom(alreadySquashing: true, currentFrom: 0f, firstSeen: 0.3f),
+                            "이미 보이던 엉덩방아는 따라잡기를 새로 잡지 않는다");
+            Assert.AreEqual(0.2f, SkydiveStumbleLook.NextFrom(alreadySquashing: true, currentFrom: 0.2f, firstSeen: 0.5f), 1e-6f);
+            Assert.AreEqual(0.4f, SkydiveStumbleLook.NextFrom(alreadySquashing: false, currentFrom: 0f, firstSeen: 0.4f), 1e-6f,
+                            "양성 대조 — 처음 보는 엉덩방아는 따라잡는다");
+        }
+
+        [Test]
         public void 새로_맞은_틱만_글을_띄운다()
         {
             Assert.IsTrue(SkydiveStormView.ShouldPop(lastHitTick: 100, shownHitTick: 40, nowTick: 102), "새로 맞음");

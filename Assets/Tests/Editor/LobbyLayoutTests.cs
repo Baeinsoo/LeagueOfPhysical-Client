@@ -1,31 +1,28 @@
-using System.Collections;
 using LOP.UI;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 
 namespace LOP.Tests
 {
     public class LobbyLayoutTests
     {
-        private sealed class Preview : EditorWindow { }
-
-        [UnityTest]
-        public IEnumerator LobbyControlsStayInsideSafeArea()
+        [Test]
+        public void LobbyControlsStayInsideSafeArea()
         {
-            var preview = ScriptableObject.CreateInstance<Preview>();
+            var settings = ScriptableObject.CreateInstance<PanelSettings>();
+            var host = new GameObject("lobby-layout-test") { hideFlags = HideFlags.HideAndDontSave };
             try
             {
-                preview.position = new Rect(0, 0, 360, 200);
-                preview.ShowUtility();
+                var document = host.AddComponent<UIDocument>();
+                document.panelSettings = settings;
                 var root = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/LobbyHome/LobbyHomeView.uxml").Instantiate();
                 root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>("Assets/UI/Kit/Kit.uss"));
                 root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>("Assets/UI/LobbyHome/LobbyHomeView.uss"));
                 root.style.position = Position.Absolute;
                 root.style.left = root.style.top = 0;
-                preview.rootVisualElement.Add(root);
+                document.rootVisualElement.Add(root);
                 root.Q<Label>("game-chip-text").text = "넉백 생존전";
                 root.Q<Label>("map-name").text = "용암 결투장";
                 root.Q<Label>("coin-value").text = "4,429";
@@ -44,8 +41,8 @@ namespace LOP.Tests
                     foreach (bool ranked in new[] { false, true })
                     {
                         root.Q("lobbyhome-root").EnableInClassList("ranked", ranked);
-                        yield return null;
-                        yield return null;
+                        // 화면 없는 CI에서도 실제 패널의 스타일과 레이아웃을 갱신한다.
+                        root.panel.Pick(Vector2.zero);
                         var bounds = frame.worldBound;
                         Assert.AreEqual(safe.width / scale, bounds.width, 2);
                         var middle = ranked ? "ranked-chip" : "game-chip";
@@ -72,7 +69,11 @@ namespace LOP.Tests
                     }
                 }
             }
-            finally { preview.Close(); }
+            finally
+            {
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(settings);
+            }
         }
     }
 }

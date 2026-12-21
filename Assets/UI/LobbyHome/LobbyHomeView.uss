@@ -84,13 +84,14 @@
 .queue-track { position:absolute; left:11px; right:11px; top:9px; bottom:15px; }
 .queue-slider { width:50%; height:100%; --plate-top:#81EBFF; --plate-bottom:#20B6F0; --plate-rim:#E4FFFF; translate:0 0; transition-property:translate; transition-duration:160ms; transition-timing-function:ease-out-cubic; }
 .ranked .queue-slider { translate:100% 0; --plate-top:#FFE891; --plate-bottom:#FFB532; --plate-rim:#FFF4BE; }
-.lobbyhome-root .queue-option { width:50%; height:100%; font-size:45px; color:#E5DEFF; -unity-text-align:middle-center; -unity-text-outline-width:0; text-shadow:0 2px 0 #281343; }
-.lobbyhome-root .queue-selected { color:#211642; text-shadow:0 2px 0 rgba(255,255,255,0.36); }
+.lobbyhome-root .queue-option { width:50%; height:100%; font-size:45px; color:#E5DEFF; -unity-text-align:middle-center; -unity-text-outline-width:0; text-shadow:0 0 0 transparent; }
+.lobbyhome-root .queue-selected { color:#211642; }
 #play-button { width:31%; height:100%; flex-shrink:0; align-items:center; justify-content:center; padding-bottom:14px; }
 .play-base { --plate-top:#FFEA68; --plate-bottom:#FFAD06; --plate-rim:#FFF9CE; --plate-edge:#E5670D; --plate-depth:15; }
 .ranked .play-base { --plate-top:#FF7984; --plate-bottom:#F2204F; --plate-rim:#FFDDD6; --plate-edge:#AF1542; }
 #play-button:active { translate:0 6px; }
-#play-label { font-size:92px; -unity-text-outline-width:5px; text-shadow:0 6px 0 #210C40; -unity-font-style:italic; }
+/* 필터의 경계에서 기울인 글자의 획과 그림자가 잘리지 않도록 여백을 둔다. */
+#play-label { padding:12px 32px; filter:blur(0.25px); font-size:92px; -unity-text-outline-width:5px; text-shadow:0 6px 1.5px #210C40; -unity-font-style:italic; }
 .ranked #play-label { font-size:78px; }
 .lobbyhome-gamechip, .lobbyhome-rankedchip { flex-grow:1; flex-basis:0; height:96%; margin:0 13px; }
 #game-chip { flex-direction:row; align-items:stretch; justify-content:flex-end; }

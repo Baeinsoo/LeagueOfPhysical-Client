@@ -51,7 +51,8 @@ namespace LOP.UI
                 Layer(ctx, width, height, 0, _depth, Ink, Ink);
                 Layer(ctx, width, height, 4, _depth, _edge, _edge);
             }
-            Layer(ctx, width, height, 0, 0, Ink, Ink);
+            // 앞판과 옆면의 접합부에서 검은 외곽선이 두 겹이 되지 않게 한다.
+            Layer(ctx, width, height, 0, 0, Ink, _depth > 0 ? _edge : Ink);
             Layer(ctx, width, height, 4, 0, _rim, _bottom);
             Layer(ctx, width, height, 9, 0, _top, _bottom);
             if (_art != null)
@@ -72,13 +73,22 @@ namespace LOP.UI
         }
 
         // 둥근 모서리 부분만 세분화한 가로 띠. 그림의 UV는 화면 좌표 기준이라 그림 자체는 기울지 않는다.
-        private static void Layer(MeshGenerationContext ctx, float width, float height, float inset,
+        private void Layer(MeshGenerationContext ctx, float width, float height, float inset,
             float offset, Color top, Color bottom, Texture2D art = null)
         {
-            const int segments = 8;
+            const int segments = 14;
             const int rows = (segments + 1) * 2;
-            var mesh = ctx.Allocate(rows * 2, (rows - 1) * 6, art);
-            float skew = height * .19f;
+            // 기존 경계의 중심(바깥 0.675px)을 유지하고 양쪽으로 알파를 분산한다.
+            // 각 면을 같은 폭으로 처리해야 검은 테두리가 배율에 따라 두꺼워지지 않는다.
+            const int stride = 8; // 왼쪽과 오른쪽 각각 네 단계의 피복률
+            var mesh = ctx.Allocate(rows * stride, ((rows - 1) * (stride - 1) + 6) * 6, art);
+            float pixel = 1f / Mathf.Max(.25f, scaledPixelsPerPoint);
+            float center = .675f * pixel;
+            // 폭이 좁은 테두리에서도 가운데 불투명한 구간을 유지한다.
+            float band = Mathf.Min(1.85f * pixel, 1.95f);
+
+            const float tilt = .19f;
+            float skew = height * tilt;
             float radius = Mathf.Min(26f, height * .2f) - inset;
             float span = height - inset * 2;
             float artWidth = width * .46f;
@@ -95,25 +105,64 @@ namespace LOP.UI
                 float lean = skew * (1 - (inset + y) / height);
                 float left = inset + corner + lean;
                 float right = art ? artWidth + lean - skew * .5f : width - inset - corner - skew + lean;
-                for (int side = 0; side < 2; side++)
-                {
-                    float x = side == 0 ? left : right;
-                    mesh.SetNextVertex(new Vertex
-                    {
-                        position = new Vector3(x, inset + y + offset, Vertex.nearZ),
-                        tint = Color.Lerp(top, bottom, t),
-                        uv = new Vector2(.5f + (x / (artWidth + skew * .5f) - .5f) * uvWidth, .5f + (.5f - t) * uvHeight)
-                    });
-                }
+                var tint = (Color32)Color.Lerp(top, bottom, t);
+                float dy = (lower ? 1f : -1f) * Mathf.Cos(angle);
+                float dx = Mathf.Sin(angle);
+                // 기울인 윤곽의 바깥 법선. 그림 오른쪽만 둥글지 않은 직선이다.
+                var leftNormal = new Vector2(-dx, dy - tilt * dx).normalized;
+                // 직선 끝도 각 띠의 높이에 맞춰 이동한다. 첫 띠의 안쪽 정점이 다음 띠를 넘지 않게 한다.
+                var rightNormal = art
+                    ? new Vector2(1f - tilt * dy, dy)
+                    : new Vector2(dx, dy + tilt * dx).normalized;
+                Vector2 l = new Vector2(left, inset + y + offset);
+                Vector2 r = new Vector2(right, l.y);
+                Vector2 uvL = new Vector2(.5f + (left / (artWidth + skew * .5f) - .5f) * uvWidth, .5f + (.5f - t) * uvHeight);
+                Vector2 uvR = new Vector2(.5f + (right / (artWidth + skew * .5f) - .5f) * uvWidth, uvL.y);
+                AddEdge(mesh, l, leftNormal, uvL, tint, center, band, false);
+                AddEdge(mesh, r, rightNormal, uvR, tint, center, band, true);
+
                 if (i == 0) continue;
-                ushort v = (ushort)(2 * (i - 1));
-                mesh.SetNextIndex(v);
-                mesh.SetNextIndex((ushort)(v + 1));
-                mesh.SetNextIndex((ushort)(v + 2));
-                mesh.SetNextIndex((ushort)(v + 2));
-                mesh.SetNextIndex((ushort)(v + 1));
-                mesh.SetNextIndex((ushort)(v + 3));
+                int v = stride * (i - 1);
+                for (int j = v; j < v + stride - 1; j++)
+                    Quad(mesh, j, j + 1, j + stride, j + stride + 1);
             }
+
+            // 가로변도 옆면과 같은 알파를 공유해 둥근 모서리에서 이음새가 보이지 않게 한다.
+            int last = (rows - 1) * stride;
+            for (int j = 0; j < 3; j++)
+            {
+                Quad(mesh, j, 7 - j, j + 1, 6 - j);
+                Quad(mesh, last + j + 1, last + 6 - j, last + j, last + 7 - j);
+            }
+        }
+
+        // 단일 선형 구간 대신 부드러운 S자 곡선을 근사한다. 좌우 정점은 모두 왼쪽부터 기록한다.
+        private static void AddEdge(MeshWriteData mesh, Vector2 point, Vector2 normal, Vector2 uv,
+            Color32 color, float center, float band, bool right)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                int step = right ? 3 - i : i;
+                var tint = color;
+                tint.a = (byte)Mathf.RoundToInt(color.a * (step switch { 0 => 0f, 1 => .21f, 2 => .79f, _ => 1f }));
+                float distance = center + band * (1f - step * (2f / 3f));
+                AddVertex(mesh, point + normal * distance, tint, uv);
+            }
+        }
+
+        private static void AddVertex(MeshWriteData mesh, Vector2 point, Color32 tint, Vector2 uv)
+        {
+            mesh.SetNextVertex(new Vertex { position = new Vector3(point.x, point.y, Vertex.nearZ), tint = tint, uv = uv });
+        }
+
+        private static void Quad(MeshWriteData mesh, int a, int b, int c, int d)
+        {
+            mesh.SetNextIndex((ushort)a);
+            mesh.SetNextIndex((ushort)b);
+            mesh.SetNextIndex((ushort)c);
+            mesh.SetNextIndex((ushort)c);
+            mesh.SetNextIndex((ushort)b);
+            mesh.SetNextIndex((ushort)d);
         }
     }
 }

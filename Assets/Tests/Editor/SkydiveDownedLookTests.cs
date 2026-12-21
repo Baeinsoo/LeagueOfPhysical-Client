@@ -156,31 +156,12 @@ namespace LOP.Tests
             Assert.AreEqual(0.8f, pose.Offset.y, 1e-3f);
         }
 
-        //  셔터 판은 두꺼워(2.8m) 끼는 순간 몸 전체가 판 속인 일이 많다 — 위에서 보는 카메라에 선 영수증이 안 보인다(12-20 실판 촬영).
-        //  그래서 선 장면부터 몸 위쪽 60%가 판 윗면 위로 나오게 올린다. 판 윗면까지 높이(paperLift) 2m = 발이 윗면보다 2m 아래.
+        //  선 영수증은 끼인 자리 그대로 둔다 — 판 속에 묻혀 잘 안 보여도 그림 위치를 속이지 않는다(사용자 12-21).
         [Test]
-        public void 판_속에_묻힌_선_영수증은_윗부분이_판_위로_나오게_올린다()
+        public void 판_속에_묻힌_선_영수증도_끼인_자리_그대로_선다()
         {
-            const float lift = 2f;
-            var standing = SkydiveDownedLook.ModelPose(SkydiveRespawnCause.Door, 0.2f, 0f, lift);
-            float stuckDepth = lift - standing.Offset.y;   // 몸 아랫부분이 판 윗면 아래에 남은 길이
-            Assert.AreEqual(0.4f * 1.8f, stuckDepth, 0.05f, "몸 40%만 판 속에 꽂힌 채 선다");
-        }
-
-        [Test]
-        public void 얕게_낀_선_영수증은_더_올리지_않는다()
-        {
-            //  발이 윗면 바로 아래면 이미 위로 나와 있다 — 예전 모습 그대로.
-            var standing = SkydiveDownedLook.ModelPose(SkydiveRespawnCause.Door, 0.2f, 0f, 0.3f);
-            Assert.AreEqual(0f, standing.Offset.y, 1e-3f);
-        }
-
-        [Test]
-        public void 끼는_순간부터_멈춘_컷_사이에_올라온다()
-        {
-            //  한 프레임에 튀어 오르지 않게 눌리는 동안(그림 시간 0~0.09) 올린다 — 첫 순간은 제자리, 다 눌리면 다 올라와 있다.
-            Assert.AreEqual(0f, SkydiveDownedLook.ModelPose(SkydiveRespawnCause.Door, 0f, 0f, 2f).Offset.y, 1e-3f);
-            Assert.AreEqual(2f - 0.72f, SkydiveDownedLook.ModelPose(SkydiveRespawnCause.Door, 0.09f, 0f, 2f).Offset.y, 0.05f);
+            Assert.AreEqual(0f, SkydiveDownedLook.ModelPose(SkydiveRespawnCause.Door, 0.09f, 0f, 2f).Offset.y, 1e-3f);
+            Assert.AreEqual(0f, SkydiveDownedLook.ModelPose(SkydiveRespawnCause.Door, 0.2f, 0f, 2f).Offset.y, 1e-3f);
         }
 
         [Test]

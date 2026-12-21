@@ -58,8 +58,6 @@ namespace LOP
 
         /// <summary>몸 높이(m) — 위치 흔들림의 기준.</summary>
         private const float BodyHeight = 1.8f;
-        private const float StuckDepth = 0.4f;    //  셔터에 낀 선 영수증이 판 속에 꽂혀 있는 몸 비율
-        private const float DoorRiseEnd = 0.09f;  //  셔터에 눌려 납작해지는 동안(쾅 컷 포함) 묻힌 영수증이 올라온다
 
         public struct Pose
         {
@@ -189,10 +187,7 @@ namespace LOP
 
             float falling = Phase(t, 0.27f, 0.54f);
             float drift = 0.12f * BodyHeight * size * Mathf.Sin(falling * Mathf.PI) * 0.5f;
-            //  셔터 판이 두꺼워 끼는 순간 몸 전체가 판 속일 수 있다 — 위에서 보는 카메라에 선 영수증이 안 보인다.
-            //  선 동안은 몸 아래 StuckDepth만 판 속에 남기고 올린다. 한 프레임에 튀지 않게 눌리는 동안 올라온다.
-            float standLift = Mathf.Max(0f, paperLift - StuckDepth * BodyHeight * size) * OutCubic(Phase(t, 0f, DoorRiseEnd));
-            pose.Offset = yaw * new Vector3(drift, 0f, 0f) + Vector3.up * Mathf.Lerp(standLift, paperLift, Mathf.SmoothStep(0f, 1f, falling));
+            pose.Offset = yaw * new Vector3(drift, 0f, 0f) + Vector3.up * (paperLift * Mathf.SmoothStep(0f, 1f, falling));
         }
 
         private static void Laser(float t, float size, ref Pose pose)

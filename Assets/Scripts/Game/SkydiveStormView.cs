@@ -48,6 +48,8 @@ namespace LOP
             public float LiftYaw;
             public bool Squashing;
             public Vector3 LastSquash;
+            public long SquashHitTick = -1;
+            public float SquashFrom;
         }
         private readonly Dictionary<string, Body> bodies = new Dictionary<string, Body>();
 
@@ -573,8 +575,14 @@ namespace LOP
             if (stumbling)
             {
                 double length = Math.Max(1, storm.StunEndTick - storm.LastHitTick);
-                float k = (float)((renderTick - storm.LastHitTick) / length);
-                body.LastSquash = SkydiveStumbleLook.Squash(k);
+                float k = Mathf.Clamp01((float)((renderTick - storm.LastHitTick) / length));
+                //  남의 엉덩방아는 서버 확정 뒤에 처음 보인다(스펙 §8.8) — 놓친 쿵을 건너뛰지 않고 빨리 감는다.
+                if (body.SquashHitTick != storm.LastHitTick)
+                {
+                    body.SquashHitTick = storm.LastHitTick;
+                    body.SquashFrom = SkydiveStumbleLook.NextFrom(body.Squashing, body.SquashFrom, k);
+                }
+                body.LastSquash = SkydiveStumbleLook.Squash(SkydiveStumbleLook.Shown(k, body.SquashFrom));
                 tilt.DownedScale = body.LastSquash;
                 body.Squashing = true;
             }

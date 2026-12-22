@@ -21,7 +21,7 @@
         </ui:VisualElement>
         <!-- 준비 1초 동안 가운데 큰 주문. 튀어나와 머물다 위 띠 자리로 작아지며 사라진다(위 띠가 이어받는다). -->
         <ui:VisualElement name="ask-box" class="ask-box" picking-mode="Ignore">
-            <ui:Label name="prep-title" class="prep-title" text="" picking-mode="Ignore" />
+            <ui:Label name="prep-title" class="kit-title prep-title" text="" picking-mode="Ignore" />
             <ui:VisualElement name="ask-plate" class="ask-plate" picking-mode="Ignore">
                 <ui:Label name="ask-text" class="ask-text" text="" enable-rich-text="true" picking-mode="Ignore" />
                 <ui:VisualElement name="ask-pic" class="ask-pic" picking-mode="Ignore" />

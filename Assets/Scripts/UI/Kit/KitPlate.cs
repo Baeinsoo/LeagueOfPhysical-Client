@@ -14,7 +14,18 @@ namespace LOP.UI
         private static readonly CustomStyleProperty<float> Depth = new("--plate-depth");
         private static readonly Color Ink = new Color32(30, 15, 65, 255);
         private Color _top, _bottom, _rim, _edge;
+        private static readonly CustomStyleProperty<float> Tilt = new("--plate-tilt");
+        private float _tilt = .19f;
         private float _depth;
+
+        public static KitPlate AddBackground(VisualElement host, string style)
+        {
+            var plate = new KitPlate();
+            plate.AddToClassList("kit-slant");
+            plate.AddToClassList(style);
+            host.Insert(0, plate);
+            return plate;
+        }
         private Texture2D _art;
 
         public KitPlate()
@@ -39,6 +50,7 @@ namespace LOP.UI
             styles.TryGetValue(Rim, out _rim);
             styles.TryGetValue(Edge, out _edge);
             styles.TryGetValue(Depth, out _depth);
+            _tilt = styles.TryGetValue(Tilt, out var tilt) ? Mathf.Clamp(tilt, 0, .19f) : .19f;
             MarkDirtyRepaint();
         }
 
@@ -87,7 +99,7 @@ namespace LOP.UI
             // 폭이 좁은 테두리에서도 가운데 불투명한 구간을 유지한다.
             float band = Mathf.Min(1.85f * pixel, 1.95f);
 
-            const float tilt = .19f;
+            float tilt = _tilt;
             float skew = height * tilt;
             float radius = Mathf.Min(26f, height * .2f) - inset;
             float span = height - inset * 2;

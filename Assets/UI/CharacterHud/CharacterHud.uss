@@ -23,7 +23,7 @@
     margin-bottom: 10px;
 
     /* 게이지 홈. 흰 테두리를 둘러 톤을 맞춘다 */
-    background-color: var(--lop-surface-sunken);
+    background-color: var(--arena-track);
     border-color: var(--lop-outline);
     border-width: var(--lop-border-xs);
     border-radius: var(--lop-radius-s);
@@ -41,15 +41,15 @@
 }
 
 .hp-fill {
-    background-color: rgb(210, 60, 60);
+    background-color: var(--arena-red);
 }
 
 .mp-fill {
-    background-color: rgb(60, 110, 220);
+    background-color: var(--arena-cyan);
 }
 
 .exp-fill {
-    background-color: rgb(220, 190, 60);
+    background-color: var(--arena-gold);
 }
 
 /* 채움 색 위에 얹히는 글자라 테두리로 읽히게 한다 */
@@ -59,4 +59,10 @@
     font-size: 20px;
     -unity-text-outline-width: 2px;
     -unity-text-outline-color: rgba(60, 30, 10, 0.9);
+}
+
+.hud-root {
+    --lop-surface: #FFF3D8;
+    --lop-surface-line: #322059;
+    --lop-text: #211642;
 }

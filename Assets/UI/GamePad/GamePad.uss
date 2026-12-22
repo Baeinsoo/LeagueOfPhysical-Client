@@ -23,9 +23,9 @@
     width: 200px;
     height: 200px;
     border-radius: var(--lop-radius-pill);
-    background-color: rgba(255, 255, 255, 0.18);
+    background-color: var(--arena-stick);
     border-width: var(--lop-border-m);
-    border-color: var(--lop-outline);
+    border-color: var(--arena-ring);
 }
 
 .joystick-handle {
@@ -35,9 +35,9 @@
     width: 90px;
     height: 90px;
     border-radius: var(--lop-radius-pill);
-    background-color: rgba(255, 255, 255, 0.6);
+    background-color: var(--arena-handle);
     border-width: var(--lop-border-xs);
-    border-color: var(--lop-outline);
+    border-color: var(--arena-ring);
 }
 
 .action-buttons {
@@ -57,4 +57,13 @@
     padding-left: 0;
     padding-right: 0;
     border-width: var(--lop-border-m);
+}
+
+.gamepad-root {
+    --lop-primary: #FFB526;
+    --lop-primary-shade: #843019;
+    --lop-nav2: #20B6F0;
+    --lop-nav2-shade: #14447E;
+    --lop-nav3: #8C64ED;
+    --lop-nav3-shade: #3D247C;
 }

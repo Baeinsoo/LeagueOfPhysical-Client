@@ -16,7 +16,7 @@
     height: 64px;
     padding-left: 24px;
     border-radius: 20px;
-    background-color: rgba(17, 14, 12, 0.72);
+    background-color: transparent;
     justify-content: center;
 }
 
@@ -36,14 +36,14 @@
     padding-left: 28px;
     padding-right: 28px;
     border-radius: 24px;
-    background-color: rgba(17, 14, 12, 0.72);
+    background-color: var(--arena-glass);
     justify-content: center;
 }
 
 .race-progress-track {
     height: 14px;
     border-radius: 6px;
-    background-color: rgb(58, 49, 42);
+    background-color: var(--arena-track);
 }
 
 /* 내 진행 — 호박색. 폭은 코드가 정한다(0이어도 끝이 보이게 최소 8px). */
@@ -55,7 +55,7 @@
     width: 0;
     min-width: 8px;
     border-radius: 6px;
-    background-color: rgb(255, 179, 71);
+    background-color: var(--arena-gold);
 }
 
 /* 결승 — 트랙 끝 흰 세로줄. */
@@ -122,7 +122,7 @@
     width: 184px;
     height: 116px;
     border-radius: 24px;
-    background-color: rgba(17, 14, 12, 0.72);
+    background-color: transparent;
     flex-direction: row;
     justify-content: center;
     align-items: center;

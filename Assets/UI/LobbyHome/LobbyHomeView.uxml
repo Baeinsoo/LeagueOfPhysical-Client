@@ -105,12 +105,18 @@
             <ui:VisualElement class="lobbyhome-corner lobbyhome-corner--bl" picking-mode="Ignore" />
             <ui:VisualElement class="lobbyhome-corner lobbyhome-corner--br" picking-mode="Ignore" />
 
-            <ui:VisualElement class="ticker-bleed" picking-mode="Ignore" />
             <!-- 맨 아래: 띠 -->
             <ui:VisualElement class="kit-ticker lobbyhome-ticker">
-                <lop:StickerElement class="kit-ticker__tag"><ui:VisualElement class="kit-ticker__dot" /><ui:Label name="ticker-tag" text="LIVE" class="kit-title kit-ticker__tag-text" /></lop:StickerElement>
+                <ui:VisualElement class="kit-ticker__bleed" picking-mode="Ignore" />
+                <ui:VisualElement class="kit-ticker__tag">
+                    <lop:KitPlate class="kit-slant kit-ticker__tag-face" />
+                    <ui:VisualElement class="kit-ticker__dot" /><ui:Label name="ticker-tag" text="LIVE" class="kit-title kit-ticker__tag-text" />
+                </ui:VisualElement>
                 <ui:Label name="ticker-text" class="kit-ticker__text" />
-                <lop:StickerElement class="kit-ticker__season"><ui:Label text="시즌 1" class="kit-ticker__season-text" /></lop:StickerElement>
+                <ui:VisualElement class="kit-ticker__season">
+                    <lop:KitPlate class="kit-slant kit-ticker__season-face" />
+                    <ui:Label text="시즌 1" class="kit-ticker__season-text" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

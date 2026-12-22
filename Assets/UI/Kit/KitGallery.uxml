@@ -37,18 +37,16 @@
         </ui:VisualElement>
         <ui:VisualElement class="kit-gallery__row ranked">
             <ui:Button class="kit-press kit-card">
-                <lop:StickerElement class="sticker--card">
-                    <ui:VisualElement class="kit-card__art kit-card__art--0"><ui:Label text="활" class="kit-title kit-card__art-text" /></ui:VisualElement>
-                    <ui:Label text="활쏘기" class="kit-card__name" />
-                    <ui:Label text="바람을 읽고 과녁 한가운데를 노려요" class="kit-text kit-card__desc kit-ellipsis" />
-                </lop:StickerElement>
+                <lop:KitPlate class="kit-slant kit-choice" />
+                <ui:VisualElement class="kit-card__art kit-card__art--0"><ui:Label text="활" class="kit-title kit-card__art-text" /></ui:VisualElement>
+                <ui:Label text="활쏘기" class="kit-title kit-card__name" />
+                <ui:Label text="바람을 읽고 과녁 한가운데를 노려요" class="kit-text kit-card__desc kit-ellipsis" />
             </ui:Button>
             <ui:Button class="kit-press kit-card kit-card--picked">
-                <lop:StickerElement class="sticker--card">
-                    <ui:VisualElement class="kit-card__art kit-card__art--1"><ui:Label text="피" class="kit-title kit-card__art-text" /></ui:VisualElement>
-                    <ui:Label text="피하기" class="kit-card__name" />
-                    <ui:Label text="날아오는 공을 끝까지 피해요" class="kit-text kit-card__desc kit-ellipsis" />
-                </lop:StickerElement>
+                <lop:KitPlate class="kit-slant kit-choice" />
+                <ui:VisualElement class="kit-card__art kit-card__art--1"><ui:Label text="피" class="kit-title kit-card__art-text" /></ui:VisualElement>
+                <ui:Label text="피하기" class="kit-title kit-card__name" />
+                <ui:Label text="날아오는 공을 끝까지 피해요" class="kit-text kit-card__desc kit-ellipsis" />
             </ui:Button>
             <ui:Button class="kit-press kit-play">
                 <lop:StickerElement><ui:Label text="출전" class="kit-title kit-play__label" /></lop:StickerElement>
@@ -69,9 +67,15 @@
         </ui:VisualElement>
         <ui:VisualElement class="kit-gallery__row">
             <ui:VisualElement class="kit-ticker kit-gallery__ticker">
-                <lop:StickerElement class="kit-ticker__tag"><ui:VisualElement class="kit-ticker__dot" /><ui:Label text="LIVE" class="kit-title kit-ticker__tag-text" /></lop:StickerElement>
+                <ui:VisualElement class="kit-ticker__tag">
+                    <lop:KitPlate class="kit-slant kit-ticker__tag-face" />
+                    <ui:VisualElement class="kit-ticker__dot" /><ui:Label text="LIVE" class="kit-title kit-ticker__tag-text" />
+                </ui:VisualElement>
                 <ui:Label text="시즌 1 진행 중 · 오늘도 한 판 붙어 볼까요" class="kit-text kit-ticker__text kit-ellipsis" />
-                <lop:StickerElement class="kit-ticker__season"><ui:Label text="시즌 1" class="kit-ticker__season-text" /></lop:StickerElement>
+                <ui:VisualElement class="kit-ticker__season">
+                    <lop:KitPlate class="kit-slant kit-ticker__season-face" />
+                    <ui:Label text="시즌 1" class="kit-ticker__season-text" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement class="kit-gallery__row">
@@ -103,8 +107,8 @@
                 <lop:StickerElement class="kit-lt__body"><ui:Label text="종목 · 선수 · 중계" class="kit-lt__body-text" /></lop:StickerElement>
             </ui:VisualElement>
             <ui:VisualElement class="kit-panel kit-gallery__panel">
-                <ui:VisualElement class="kit-panel__back" />
-                <ui:VisualElement class="kit-panel__face"><ui:Label text="경기장에 닿지 않아요" class="kit-title kit-text" style="font-size: 48px;" /></ui:VisualElement>
+                <lop:KitPlate class="kit-panel__back kit-sheet" />
+                <ui:VisualElement class="kit-panel__face kit-sheet__content"><ui:Label text="경기장에 닿지 않아요" class="kit-title kit-text" style="font-size: 48px;" /></ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

@@ -1,4 +1,4 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements">
+<ui:UXML xmlns:lop="LOP.UI" xmlns:ui="UnityEngine.UIElements">
     <Style src="ArcheryCatapultHud.uss" />
     <!-- 보여 주기만 한다 — 아래 조작 패드의 입력을 막지 않게 전부 picking-mode="Ignore". -->
     <ui:VisualElement name="catapult-root" class="catapult-root" picking-mode="Ignore">
@@ -17,11 +17,12 @@
         </ui:VisualElement>
         <ui:VisualElement name="popups" class="catapult-popups" picking-mode="Ignore" />
         <ui:VisualElement name="result" class="catapult-result" picking-mode="Ignore">
-            <ui:Label text="라운드 결과" class="catapult-result-title" picking-mode="Ignore" />
+            <lop:KitPlate class="kit-hud-plate kit-hud-plate--result" picking-mode="Ignore" />
+            <ui:Label text="라운드 결과" class="kit-title catapult-result-title" picking-mode="Ignore" />
             <ui:VisualElement name="result-list" class="catapult-result-list" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:VisualElement name="intro" class="catapult-intro" picking-mode="Ignore">
-            <ui:Label name="intro-title" class="catapult-intro-title" picking-mode="Ignore" />
+            <ui:Label name="intro-title" class="kit-title catapult-intro-title" picking-mode="Ignore" />
             <ui:Label name="intro-detail" class="catapult-intro-detail" picking-mode="Ignore" />
         </ui:VisualElement>
     </ui:VisualElement>

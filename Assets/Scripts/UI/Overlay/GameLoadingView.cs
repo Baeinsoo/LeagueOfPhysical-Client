@@ -19,6 +19,7 @@ namespace LOP.UI
         private IVisualElementScheduledItem _refresh;
         private IVisualElementScheduledItem _dots;
         private int _dot;
+        private (int mode, int map)? _shownArt;
 
         public GameLoadingView(IMatchmakingDataStore matchmaking, IRoomDataStore room, LOP.MasterData.LOPMasterData masterData)
         {
@@ -39,6 +40,7 @@ namespace LOP.UI
             //  걸쳐 3D 위로 하얀 빛이 차오르고, 0.5초 뒤 하양이 걷히며 판이 드러난다.
             Root.schedule.Execute(() => root.RemoveFromClassList("loading-root--enter")).StartingIn(FlashInDelayMs);
             Root.schedule.Execute(() => flash.RemoveFromClassList("loading-flash--on")).StartingIn(FlashOutDelayMs);
+            _shownArt = null;
             Refresh();
             _refresh = Root.schedule.Execute(Refresh).Every(RefreshMs);
             _dots = Root.schedule.Execute(AdvanceDots).Every(DotsMs);
@@ -54,17 +56,29 @@ namespace LOP.UI
         /// <summary>로딩판 글자. 마스터데이터가 아직 없으면(재접속 — 입구 씬) 던지지 않고 "경기장 입장 중…".</summary>
         public static LoadingBoardText ComposeText(int queueId, int gameModeId, int mapId, Match match, LOP.MasterData.Tables tables)
         {
-            if (tables == null) return LoadingBoardText.From(false, null, null, null);
+            return ResolveBoard(queueId, gameModeId, mapId, match, tables).text;
+        }
+
+        private static (LoadingBoardText text, int mode, int map) ResolveBoard(int queueId, int gameModeId,
+            int mapId, Match match, LOP.MasterData.Tables tables)
+        {
+            if (tables == null) return (LoadingBoardText.From(false, null, null, null), 0, 0);
             int rankedQueueId = QueueChoice.QueueId(QueueKind.Ranked, tables.TbQueue);
-            var (ranked, modeId, mapId2) = LoadingBoardSource.Resolve(queueId, gameModeId, mapId, match, rankedQueueId);
+            var (ranked, modeId, resolvedMap) = LoadingBoardSource.Resolve(queueId, gameModeId, mapId, match, rankedQueueId);
             var mode = modeId == 0 ? null : tables.TbGameMode.GetOrDefault(modeId);
-            var map = mapId2 == 0 ? null : tables.TbMap.GetOrDefault(mapId2);
-            return LoadingBoardText.From(ranked, mode?.Name, map?.Name, mode?.Description);
+            var map = resolvedMap == 0 ? null : tables.TbMap.GetOrDefault(resolvedMap);
+            return (LoadingBoardText.From(ranked, mode?.Name, map?.Name, mode?.Description), modeId, resolvedMap);
         }
 
         private void Refresh()
         {
-            var text = ComposeText(_matchmaking.queueId, _matchmaking.gameModeId, _matchmaking.mapId, _room.match, _masterData.Tables);
+            var (text, mode, map) = ResolveBoard(_matchmaking.queueId, _matchmaking.gameModeId,
+                _matchmaking.mapId, _room.match, _masterData.Tables);
+            if (_shownArt != (mode, map))
+            {
+                LobbyArtwork.Apply(Root.Q("loading-art"), mode, map);
+                _shownArt = (mode, map);
+            }
 
             var tag = Root.Q<Label>("loading-tag");
             tag.text = text.Tag;

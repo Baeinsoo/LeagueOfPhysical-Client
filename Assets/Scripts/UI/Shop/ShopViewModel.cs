@@ -61,6 +61,7 @@ namespace LOP.UI
     {
         private readonly EconomyStore _store;
         private readonly CosmeticCatalog _catalog;
+        internal LOP.MasterData.Cosmetic CosmeticById(int id) => _catalog.ById(id);
         private readonly IUserDataStore _users;
         private readonly Func<string, PurchaseCosmeticRequest, CancellationToken, UniTask<PurchaseCosmeticResponse>> _purchase;
         private readonly CancellationTokenSource _cts = new();

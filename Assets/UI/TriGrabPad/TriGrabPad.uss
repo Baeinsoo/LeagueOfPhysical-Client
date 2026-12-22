@@ -9,11 +9,11 @@
 
 .joystick-bg {
     position: absolute; width: 160px; height: 160px;
-    border-radius: 80px; background-color: rgba(255, 255, 255, 0.12);
+    border-radius: 80px; background-color: var(--arena-stick);
 }
 .joystick-handle {
     position: absolute; width: 64px; height: 64px;
-    border-radius: 32px; background-color: rgba(255, 255, 255, 0.45);
+    border-radius: 32px; background-color: var(--arena-handle);
 }
 
 .fire-button {
@@ -37,6 +37,6 @@
 /* 왼쪽 위. 오른쪽 위는 점수판 자리라 덮인다. 디버그 손잡이(왼쪽 위 8px, 88×44)를 피해 그 오른쪽에 둔다(RaceHud 기록 시간과 같은 자리). */
 .leave-button {
     position: absolute; left: 108px; top: 8px; height: 44px; padding: 0 16px;
-    font-size: 20px; color: white; background-color: rgba(0, 0, 0, 0.45);
+    font-size: 20px; color: white; background-color: var(--arena-glass);
     border-radius: 22px; border-width: 0;
 }

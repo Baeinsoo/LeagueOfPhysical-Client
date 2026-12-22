@@ -7,6 +7,19 @@
  * 시작값이며 눈으로 보고 조정한다.
  */
 :root {
+    /* 경기 중 표시와 조작부. 상태별 경고색은 종목별 스타일이 담당한다. */
+    --arena-ink: #211642;
+    --arena-board: rgba(33, 22, 66, 0.91);
+    --arena-glass: rgba(35, 23, 70, 0.76);
+    --arena-track: rgba(18, 11, 47, 0.78);
+    --arena-gold: #FFCA41;
+    --arena-cyan: #36C6F5;
+    --arena-mint: #29E8AB;
+    --arena-red: #F34062;
+    --arena-stick: rgba(42, 34, 94, 0.36);
+    --arena-handle: rgba(106, 222, 255, 0.82);
+    --arena-ring: rgba(205, 245, 255, 0.86);
+
     /* 폰트 — 주아체 SDF.
      * SDF여야 하는 이유: 글자 테두리(-unity-text-outline-*)와 그림자(text-shadow)가
      * SDF 폰트에서만 동작한다. 비트맵으로 만들면 테두리가 안 나온다. */

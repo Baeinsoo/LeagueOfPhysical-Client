@@ -2,8 +2,8 @@
     <!-- 결과판 — 왼쪽 키트 큰 판 + 아래 중계 자막 줄 + 오른쪽 아래 확인. 오른쪽 절반은 비워 3D 시상대가 보이게 -->
     <ui:VisualElement name="matchresult-root" class="kit matchresult-root">
         <ui:VisualElement name="matchresult-board" class="kit-panel matchresult-board matchresult-board--out">
-            <ui:VisualElement class="kit-panel__back" />
-            <ui:VisualElement class="kit-panel__face matchresult-face">
+            <lop:KitPlate class="kit-panel__back kit-sheet" />
+            <ui:VisualElement class="kit-panel__face kit-sheet__content matchresult-face">
                 <ui:VisualElement class="matchresult-head">
                     <ui:Label name="matchresult-tag" text="LIVE" class="matchresult-tag" />
                     <ui:Label name="matchresult-title" text="경기 결과" class="kit-title matchresult-title" />
@@ -36,8 +36,9 @@
                 <ui:VisualElement name="matchresult-quest-rows" class="matchresult-lt__body matchresult-quest__rows" />
             </ui:VisualElement>
         </ui:VisualElement>
-        <ui:Button name="confirm-button" class="kit-press kit-btn kit-btn--primary matchresult-confirm matchresult-confirm--out">
-            <lop:StickerElement><ui:Label text="확인" class="kit-btn__label" /></lop:StickerElement>
+        <ui:Button name="confirm-button" class="kit-press kit-action kit-action--small kit-btn kit-btn--primary matchresult-confirm matchresult-confirm--out">
+            <lop:KitPlate class="kit-slant kit-action__face" />
+            <ui:Label text="확인" class="kit-title kit-btn__label" />
         </ui:Button>
         <ui:VisualElement name="matchresult-flash" class="matchresult-flash matchresult-flash--on" picking-mode="Ignore" />
     </ui:VisualElement>

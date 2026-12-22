@@ -10,7 +10,6 @@ namespace LOP.UI
     /// </summary>
     public class SettingsView : ShellView
     {
-        private const string OnClass = "kit-toggle__opt--on";
 
         private Button _shakeOn;
         private Button _shakeOff;
@@ -121,16 +120,11 @@ namespace LOP.UI
             bool fx = BrickWallStageLighting.HighFx;
             bool locked = MoveStickPrefs.Locked;
             bool showPing = NetworkDisplayPrefs.ShowPing;
-            _stickFollow?.EnableInClassList(OnClass, !locked);
-            _stickLocked?.EnableInClassList(OnClass, locked);
-            _fxOn?.EnableInClassList(OnClass, fx);
-            _fxOff?.EnableInClassList(OnClass, !fx);
-            _shakeOn?.EnableInClassList(OnClass, !shakeOff);
-            _shakeOff?.EnableInClassList(OnClass, shakeOff);
-            _namesHide?.EnableInClassList(OnClass, !showNames);
-            _namesShow?.EnableInClassList(OnClass, showNames);
-            _pingHide?.EnableInClassList(OnClass, !showPing);
-            _pingShow?.EnableInClassList(OnClass, showPing);
+            _stickFollow?.parent.EnableInClassList("kit-switch--second", locked);
+            _fxOn?.parent.EnableInClassList("kit-switch--second", !fx);
+            _shakeOn?.parent.EnableInClassList("kit-switch--second", shakeOff);
+            _namesHide?.parent.EnableInClassList("kit-switch--second", showNames);
+            _pingHide?.parent.EnableInClassList("kit-switch--second", showPing);
         }
     }
 }

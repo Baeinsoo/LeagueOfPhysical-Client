@@ -11,11 +11,11 @@
    발사 중심은 오른쪽에서 33%·아래에서 36%, 필살기 중심은 오른쪽에서 60%·아래에서 25%. */
 .joystick-bg {
     position: absolute; width: 294px; height: 294px;
-    border-radius: 147px; background-color: rgba(255, 255, 255, 0.12);
+    border-radius: 147px; background-color: var(--arena-stick);
 }
 .joystick-handle {
     position: absolute; width: 140px; height: 140px;
-    border-radius: 70px; background-color: rgba(255, 255, 255, 0.45);
+    border-radius: 70px; background-color: var(--arena-handle);
 }
 
 /* 엄지가 쉬는 자리 — 모서리에 붙이면 폰에서 손이 멀다(12-08 폰 판). */
@@ -32,7 +32,7 @@
 }
 /* 손잡이 = 빨간 버튼에 아래 두께, 가운데 장갑. */
 .fire-handle {
-    width: 140px; height: 140px; border-radius: 70px; background-color: rgba(255, 70, 84, 0.9);
+    width: 140px; height: 140px; border-radius: 70px; background-color: var(--arena-red);
     border-width: 4px; border-bottom-width: 9px;
     border-color: rgba(255, 255, 255, 0.85); border-bottom-color: rgb(165, 34, 57);
     align-items: center; justify-content: center;
@@ -47,7 +47,7 @@
 .ammo-bar {
     position: absolute; right: 289px; bottom: 545px; height: 60px;
     padding: 0 15px; align-items: center; justify-content: center;
-    background-color: rgba(24, 23, 43, 0.9);
+    background-color: var(--arena-board);
     border-width: 4px; border-color: rgba(255, 255, 255, 0.32);
     border-bottom-width: 9px; border-bottom-color: rgb(16, 16, 33);
     border-radius: 21px;
@@ -62,7 +62,7 @@
 /* 필살기 버튼 — 발사 버튼 왼쪽. 채움은 아래에서 위로. */
 .super-button {
     position: absolute; right: 582px; bottom: 202px; width: 140px; height: 140px;
-    border-radius: 70px; background-color: rgba(40, 35, 57, 0.78);
+    border-radius: 70px; background-color: var(--arena-board);
     border-width: 4px; border-color: rgba(255, 255, 255, 0.55);
     overflow: hidden; justify-content: flex-end; align-items: center;
     transform-origin: center;

@@ -12,7 +12,7 @@
     -unity-text-align: middle-center;
 }
 
-.scoreboard { margin-top: 8px; background-color: rgba(0, 0, 0, 0.45); border-radius: 8px; padding: 6px 10px; }
+.scoreboard { margin-top: 8px; background-color: var(--arena-glass); border-radius: 8px; padding: 6px 10px; }
 /* 행 높이는 고정하지 않는다 — 칸마다 기호 줄과 누적 줄을 세로로 쌓는데, 런타임 기본 테마가 라벨에 여백을 붙여
    고정 높이를 넘치면 글자가 칸 위아래로 삐져나온다. */
 .score-row { flex-direction: row; align-items: stretch; min-height: 40px; padding: 2px 0; }
@@ -32,7 +32,7 @@
     height: 40%;
     width: 18px;
     border-radius: 9px;
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: var(--arena-track);
     border-width: 1px;
     border-color: rgba(255, 255, 255, 0.16);
     justify-content: flex-end;

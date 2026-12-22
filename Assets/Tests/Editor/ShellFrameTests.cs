@@ -24,6 +24,35 @@ namespace LOP.Tests
             StringAssert.Contains("class=\"kit shell-root", uxml);
         }
 
+        [TestCase("Locker/LockerView", "locker-grid")]
+        [TestCase("Shell/ProfileView", "profile-history")]
+        [TestCase("Shop/ShopView", "shop-grid")]
+        [TestCase("Quest/QuestView", "quest-scroll")]
+        [TestCase("Shell/SettingsView", "settings-stick-follow")]
+        public void 메뉴_조작부는_안전영역_안에_있다(string view, string control)
+        {
+            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>($"Assets/UI/{view}.uxml").Instantiate();
+            Assert.AreEqual(1, SafeArea.ApplyTo(tree, new UnityEngine.Vector4(130, 0, 130, 60)));
+            var safe = tree.Q(className: SafeArea.ClassName);
+            Assert.IsNotNull(safe.Q(control));
+            Assert.IsNotNull(safe.Q<Button>("back-button"));
+            Assert.IsNotNull(safe.Q("shell-coin-text"));
+            Assert.AreEqual(PickingMode.Ignore, tree.Q<ArenaBackdrop>().pickingMode);
+        }
+
+        [Test]
+        public void 카탈로그_품목은_목록과_장착_바로가기에_그림을_쓴다()
+        {
+            foreach (var item in TestEconomyTables.Cosmetics.DataList)
+            {
+                var card = ShopView.BuildCard(item.Name, 0, () => { }, out _, item);
+                var button = LockerView.EquippedShortcut(item, "부위", () => { });
+                Assert.AreEqual(PickingMode.Ignore, card.Q<CosmeticIcon>().pickingMode, item.Code);
+                Assert.AreEqual(PickingMode.Ignore, button.Q<CosmeticIcon>().pickingMode, item.Code);
+                Assert.AreEqual(item.Name, button.tooltip);
+            }
+        }
+
         [Test]
         public void 셸_틀_요소() => AssertShellFrame(File.ReadAllText(Uxml));
 
@@ -57,7 +86,8 @@ namespace LOP.Tests
             view.OnOpen();
 
             Assert.AreEqual(DisplayStyle.Flex, root.Q("shell-coin").style.display.value);
-            Assert.AreEqual("🪙 -", root.Q<Label>("shell-coin-text").text, "받기 전엔 로비 칩처럼 '-'");
+            Assert.IsNotNull(root.Q("shell-coin").Q(className: "kit-wallet__token"));
+            Assert.AreEqual("-", root.Q<Label>("shell-coin-text").text, "받기 전엔 로비 칩처럼 '-'");
             Assert.AreEqual("설정", root.Q<Label>("shell-title").text);
             view.Dispose();
         }

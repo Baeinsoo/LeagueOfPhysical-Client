@@ -70,6 +70,34 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 캐릭터를_바꿔_입히면_그림과_표정_렌더러가_함께_바뀐다()
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ChibiPath));
+            try
+            {
+                PlayerLook Look(int style) => new PlayerLook(new System.Collections.Generic.Dictionary<string, string> { ["face"] = "face_dummy_b" },
+                    "테스터", 1, new CharacterAppearance(0, 0, style));
+                string[] Shown() => go.GetComponentsInChildren<SkinnedMeshRenderer>().Select(r => r.name).ToArray();
+
+                ChibiDresser.Dress(go, null, Look(1), Catalog(), Palette());
+                CollectionAssert.AreEquivalent(new[] { "Body_Boy", "Hair_Boy", "Goggles_Boy" }, Shown());
+
+                ChibiDresser.Dress(go, null, Look(2), Catalog(), Palette());
+                CollectionAssert.AreEquivalent(new[] { "Body_Girl", "Hair_Girl" }, Shown());
+                var face = ChibiFace.ModelFaceRenderer(go);
+                Assert.AreEqual("Body_Girl", face.name);
+                var block = new MaterialPropertyBlock();
+                face.GetPropertyBlock(block);
+                Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Cheer), block.GetVector("_FaceMap_ST"), "바뀐 몸에 표정이 옮겨 가야 한다");
+
+                go.GetComponent<ChibiFace>().SetExpression(ChibiExpression.Dizzy);
+                face.GetPropertyBlock(block);
+                Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Dizzy), block.GetVector("_FaceMap_ST"));
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void 입히면_얼굴_판과_저지가_붙고_두_번_입혀도_하나다()
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ChibiPath));

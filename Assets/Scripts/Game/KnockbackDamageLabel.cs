@@ -28,7 +28,6 @@ namespace LOP
         public const float HotPulseSeconds = 1.2f;
         /// <summary>뜨거운 구간 빨간 빛의 번짐(px). 글꼴 여백이 이만큼 담아야 가장자리가 잘리지 않는다.</summary>
         public const float HotGlowBlur = 14f;
-        private const string ToonShaderName = "LOP/Toon";
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
         private static readonly int RimStrengthId = Shader.PropertyToID("_RimStrength");
 
@@ -237,6 +236,10 @@ namespace LOP
             }
         }
 
+        //  얼굴 판(LOP/ToonDecal)은 뺀다 — 표정 위에 빛이 번진다.
+        private static bool IsBodyShader(Shader shader) =>
+            shader != null && (shader.name == "LOP/Toon" || shader.name == "LOP/ToonCharacter");
+
         private static void CacheBody(Entry entry, GameObject model)
         {
             entry.bodyOwner = model;
@@ -245,7 +248,7 @@ namespace LOP
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             {
                 var m = r.sharedMaterial;
-                if (m != null && m.shader != null && m.shader.name == ToonShaderName) found.Add(r);
+                if (m != null && IsBodyShader(m.shader)) found.Add(r);
             }
             entry.bodyRenderers = found.ToArray();
             entry.baseRimColors = new Color[found.Count];

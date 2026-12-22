@@ -4,7 +4,7 @@ namespace LOP
 {
     /// <summary>
     /// 둥근 새 탈것의 자리와 엎드린 기수 자세(spec 2026-12-17 §4). 탈것 뷰와 덮음 시험이 같은 식을 쓴다.
-    /// 값은 시안 렌더(round-41~43)에서 옮겼다. 새+기수가 판정 원(몸통 중심, 반지름 0.45)을 빈틈없이 덮고, 반지름의 25%까지만 삐져나온다.
+    /// 값은 시안 렌더(round-41~43)에서 출발해 새 몸(소년·소녀)에 다시 맞췄다. 새+기수가 판정 원(몸통 중심, 반지름 0.45)을 빈틈없이 덮고, 반지름의 25%까지만 삐져나온다.
     /// </summary>
     public static class FlappyRoundMountPose
     {
@@ -18,10 +18,10 @@ namespace LOP
         public const float BirdYaw = -35f;
         public const float RiderYaw = -10f;
         public const float RiderScale = 0.7f;
-        /// <summary>엉덩이 자리 — 몸통 중심에서 뒤 0.28·위 0.06·카메라 쪽 0.28(배율 전).</summary>
-        public static readonly Vector3 Seat = new Vector3(-0.28f, 0.06f, -0.28f);
-        /// <summary>엎드리기: 앞으로 80°, 카메라 쪽으로 50° 굴림.</summary>
-        public static readonly Vector3 RiderEuler = new Vector3(80f, 0f, -50f);
+        /// <summary>엉덩이 자리 — 몸통 중심에서 뒤·위·카메라 쪽(배율 전).</summary>
+        public static readonly Vector3 Seat = new Vector3(-0.374f, 0.049f, -0.263f);
+        /// <summary>엎드리기: 앞으로 80° 숙이고 카메라 쪽으로 50° 굴린 자세를, 머리가 원 안에 들게 진행 방향으로 19° 더 숙인 값.</summary>
+        public static readonly Vector3 RiderEuler = new Vector3(99.31f, 20.74f, -29.54f);
 
         private const float StandingHipHeight = 0.40f;
         private static readonly Quaternion RaceFrame = Quaternion.Euler(0f, 90f, 0f);   // 치비가 보는 +z → 진행 방향 +x

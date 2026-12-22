@@ -128,7 +128,7 @@ namespace LOP.Tests
             var go = BodyWithFaceMaterial(out var renderer, out _);
             try
             {
-                ChibiOutfit.Apply(go, new ChibiColors(Color.red, Color.white, Color.black, Color.blue, Color.white));
+                ChibiOutfit.Apply(go, new ChibiColors(Color.red, Color.white, Color.black, Color.blue));
                 var face = go.AddComponent<ChibiFace>();
                 face.Build();
                 face.SetExpression(ChibiExpression.Surprise);
@@ -157,7 +157,7 @@ namespace LOP.Tests
                 face.Build();
                 face.SetExpression(ChibiExpression.Despair);
 
-                ChibiOutfit.Apply(go, new ChibiColors(Color.red, Color.white, Color.black, Color.blue, Color.white));
+                ChibiOutfit.Apply(go, new ChibiColors(Color.red, Color.white, Color.black, Color.blue));
 
                 Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Despair), FaceCell(renderer));
             }

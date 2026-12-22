@@ -128,7 +128,7 @@ public class SkydiveSeeThroughTests
         foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:Material", new[] { "Assets/Characters", "Assets/Art/Characters" }))
         {
             var m = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
-            if (m == null || m.shader != toon) continue;
+            if (m == null || m.shader != toon) continue;   // LOP/ToonCharacter는 비치기 코드가 아예 없다
             Assert.That(m.GetFloat("_UseRegions"), Is.EqualTo(1f), m.name);
             checkedCount++;
         }

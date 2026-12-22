@@ -17,7 +17,7 @@ namespace LOP
             CharacterAppearanceInfo appearanceInfo = null)
         {
             var appearance = appearanceInfo != null
-                ? new CharacterAppearance(appearanceInfo.SkinColorId, appearanceInfo.HairColorId)
+                ? new CharacterAppearance(appearanceInfo.SkinColorId, appearanceInfo.HairColorId, appearanceInfo.BodyStyleId)
                 : default;
             var slots = new Dictionary<string, string>();
             if (look != null)

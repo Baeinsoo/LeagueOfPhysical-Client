@@ -32,7 +32,7 @@ namespace LOP.CharacterEditor
 
         private static readonly Dictionary<string, float> Glide = Mirror(new Dictionary<string, float>
         {
-            { "Arm Down-Up", -0.3f }, { "Arm Front-Back", -0.5f }, { "Forearm Stretch", 1f },
+            { "Arm Down-Up", -0.3f }, { "Arm Front-Back", -0.3f }, { "Forearm Stretch", 1f },
             { "Upper Leg In-Out", -0.1f }, { "Lower Leg Stretch", 0.8f },
         });
 

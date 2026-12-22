@@ -6,7 +6,8 @@ using UnityEngine;
 namespace LOP.CharacterEditor
 {
     /// <summary>
-    /// 선수 몸(치비 뼈대에 옮겨 입힌 RodinA) 프리팹을 처음부터 만든다(몇 번 돌려도 같은 결과). 스크립트는 붙이지 않는다 — 서버도 로드한다.
+    /// 선수 몸 프리팹을 처음부터 만든다(몇 번 돌려도 같은 결과). 스크립트는 붙이지 않는다 — 서버도 로드한다.
+    /// 몸 메시 하나를 소년·소녀 재질로 두 벌 두고 머리·고글을 이름 끝(_Boy/_Girl)으로 가른다(<see cref="LOP.ChibiBodyStyles"/>).
     /// 애니메이션은 PolyOne 치비 것을 그대로 쓴다(휴머노이드 근육 곡선이라 뼈 길이가 달라도 맞는다).
     /// </summary>
     public static class ChibiPrefabBuilder
@@ -14,44 +15,16 @@ namespace LOP.CharacterEditor
         public const string PrefabPath = "Assets/Characters/Chibi/Chibi.prefab";
         private const string Dir = "Assets/Characters/Chibi";
         private const string Anim = "Assets/Art/PolyOne/Chibi Character/Animation/";
-        private const string Rodin = "Assets/Art/Characters/RodinA";
-        private const string Model = Rodin + "/RodinA.fbx";
-        private const string Detail = Rodin + "/Textures/RodinA_Detail.png";
-        private const string FaceAtlas = Rodin + "/Textures/RodinA_FaceAtlas.png";
+        private const string Player = "Assets/Art/Characters/Player";
+        private const string Model = Player + "/Player.fbx";
 
-        //  옛 PolyOne 치비와 같은 키가 되는 배율 — 둘 다 모델 정수리가 0.4753이라 0.4753 × 3 ≈ 1.43m(캡슐 1.5m).
+        //  옛 몸과 같은 키가 되는 배율 — 모델 0.475 × 3 ≈ 1.43 m(캡슐 1.5 m).
         private const float ModelScale = 3f;
-
-        //  모자 자리 — 바보털을 뺀 머리카락 정수리(모델 단위, 기본 자세). 머리 정점 높이 상위 1%가 0.467이고 그 높이의 앞뒤 가운데가 −0.026이다.
-        private static readonly Vector3 HatSpotInModel = new Vector3(0f, 0.468f, -0.026f);
 
         [MenuItem("LOP/Chibi/Build Prefab")]
         public static void Build()
         {
-            Directory.CreateDirectory(Rodin + "/Materials");
-            var toon = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/LOP/LOPToon.shader");
-
-            //  영역 색 × 흑백 디테일(주름·그늘). 디테일은 sRGB를 끈 선형 값이다.
-            var body = new Material(toon);
-            body.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Detail));
-            body.SetFloat("_UseRegions", 1f);
-            body.SetShaderPassEnabled("SRPDefaultUnlit", true);   // 외곽선
-            body = Save(Rodin + "/Materials/Toon_RodinA_Body.mat", body);   // 값을 다 넣은 뒤에 에셋으로 만든다
-
-            //  얼굴 면은 UV가 표정 그림용이라 디테일을 깔면 엉뚱한 무늬가 나온다 — 피부 영역 색만 칠한다.
-            var faceSkin = new Material(toon);
-            faceSkin.SetFloat("_UseRegions", 1f);
-            faceSkin.SetShaderPassEnabled("SRPDefaultUnlit", false);   // 얼굴 면 테두리에 선이 그어지지 않게
-            faceSkin = Save(Rodin + "/Materials/Toon_RodinA_FaceSkin.mat", faceSkin);
-
-            //  피부 위에 표정 칸을 겹쳐 그린다(ChibiFace가 칸을 고른다). 기본 칸 = 보통 얼굴.
-            var faceDecal = new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/LOP/LOPToonDecal.shader"));
-            faceDecal.SetTexture("_FaceMap", AssetDatabase.LoadAssetAtPath<Texture2D>(FaceAtlas));
-            Vector4 normal = LOP.ChibiFaceAtlas.CellST(LOP.ChibiExpression.Normal);
-            faceDecal.SetTextureScale("_FaceMap", new Vector2(normal.x, normal.y));
-            faceDecal.SetTextureOffset("_FaceMap", new Vector2(normal.z, normal.w));
-            faceDecal = Save(Rodin + "/Materials/RodinA_Face.mat", faceDecal);
-
+            Directory.CreateDirectory(Player + "/Materials");
             var controller = BuildController(Dir + "/ChibiArcher.controller");
 
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(Model);
@@ -62,20 +35,15 @@ namespace LOP.CharacterEditor
             modelGo.name = "Model";
             modelGo.transform.SetParent(go.transform, false);
             modelGo.transform.localScale = Vector3.one * ModelScale;
-            foreach (var smr in modelGo.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            {
-                //  서브메시 0 = 몸, 1 = 얼굴 면. 재질이 서브메시보다 하나 많으면 마지막 서브메시(얼굴)를 한 번 더 그린다 — 거기에 표정을 얹는다.
-                smr.sharedMaterials = new[] { body, faceSkin, faceDecal };
-            }
+            Dress(modelGo);
             var animator = modelGo.GetComponent<Animator>();
             animator.runtimeAnimatorController = controller;
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
             //  모자·머리 위 카드·별은 정수리 자리를, 철썩 카드는 얼굴 자리를 따른다(ChibiHeadSpots). 위 = 세상 위, 앞 = 몸 앞(기본 자세 기준).
-            AddHeadSpot(animator, LOP.ChibiHeadSpots.HatAnchorName, HatSpotInModel, Quaternion.identity);
-            var faceFront = FaceFrontInModel(modelGo.GetComponentInChildren<SkinnedMeshRenderer>(true));
-            AddHeadSpot(animator, LOP.ChibiHeadSpots.FaceAnchorName, faceFront, Quaternion.identity);
+            AddHeadSpot(animator, LOP.ChibiHeadSpots.HatAnchorName, CrownInModel(Find(modelGo, "Hair_Boy")), Quaternion.identity);
+            AddHeadSpot(animator, LOP.ChibiHeadSpots.FaceAnchorName, FaceFrontInModel(Find(modelGo, "Body_Boy")), Quaternion.identity);
 
             //  지우지 않고 덮어쓴다 — 지우면 GUID가 바뀌어 원격 에셋(Addressables) 등록이 끊긴다(서버·클라가 치비를 못 찾는다).
             PrefabUtility.SaveAsPrefabAsset(go, PrefabPath);
@@ -102,22 +70,110 @@ namespace LOP.CharacterEditor
             return spot;
         }
 
-        //  얼굴 그림 면(서브메시 1)의 앞 가운데 — 높이·좌우는 면의 가운데, 앞뒤는 가장 앞(기본 자세, 모델 좌표).
+        private static void Dress(GameObject modelGo)
+        {
+            var body = Find(modelGo, "Body");
+            var girlBody = Object.Instantiate(body.gameObject, body.transform.parent).GetComponent<SkinnedMeshRenderer>();
+            body.name = "Body_Boy";
+            girlBody.name = "Body_Girl";
+
+            foreach (var style in new[] { LOP.ChibiBodyStyle.Boy, LOP.ChibiBodyStyle.Girl })
+            {
+                string suffix = LOP.ChibiBodyStyles.SuffixOf(style);
+                var own = LOP.ChibiBodyStyles.DefaultColors(style);
+
+                var skin = NewMaterial("Player_Body" + suffix, own);
+                skin.SetTexture("_RegionMask", Texture("Player_Mask" + suffix));
+                skin.SetTexture("_FaceMap", Texture("Player_Face" + suffix));
+                skin.SetFloat("_UseFace", 1f);
+                Vector4 normal = LOP.ChibiFaceAtlas.CellST(LOP.ChibiExpression.Normal);
+                skin.SetTextureScale("_FaceMap", new Vector2(normal.x, normal.y));
+                skin.SetTextureOffset("_FaceMap", new Vector2(normal.z, normal.w));
+                Find(modelGo, "Body" + suffix).sharedMaterials = new[] { Save("Body" + suffix, skin) };
+
+                var hair = NewMaterial("Player_Hair" + suffix, own);
+                hair.SetFloat("_HairAmount", 1f);
+                hair.SetFloat("_Gloss", 0.08f);
+                hair.SetFloat("_OutlineInset", 0.022f);   // 머리 다발 사이 얕은 골에는 선을 긋지 않는다
+                Find(modelGo, "Hair" + suffix).sharedMaterials = new[] { Save("Hair" + suffix, hair) };
+            }
+
+            var goggles = NewMaterial("Player_Goggles", LOP.ChibiBodyStyles.DefaultColors(LOP.ChibiBodyStyle.Boy));
+            goggles.SetFloat("_Gloss", 0.55f);
+            goggles.SetFloat("_GlossPower", 60f);
+            Find(modelGo, "Goggles_Boy").sharedMaterials = new[] { Save("Goggles", goggles) };
+
+            LOP.ChibiBodyStyles.Apply(modelGo, LOP.ChibiBodyStyle.Boy);
+        }
+
+        private static Material NewMaterial(string texture, LOP.ChibiColors colors)
+        {
+            var m = new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/LOP/LOPToonCharacter.shader"));
+            m.SetTexture("_BaseMap", Texture(texture));
+            m.SetColor("_SkinColor", colors.Skin);
+            m.SetColor("_TopColor", colors.Top);
+            m.SetColor("_BottomColor", colors.Bottom);
+            m.SetColor("_HairColor", colors.Hair);
+            return m;
+        }
+
+        private static Texture2D Texture(string name)
+        {
+            string path = Player + "/Textures/" + name + ".png";
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            return texture != null ? texture : throw new FileNotFoundException("[Chibi] 그림이 없다: " + path);
+        }
+
+        private static SkinnedMeshRenderer Find(GameObject modelGo, string name)
+        {
+            foreach (var r in modelGo.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (r.name == name) return r;
+            }
+            throw new System.InvalidOperationException("[Chibi] 모델에 " + name + "이 없다: " + Model);
+        }
+
+        //  모자가 얹힐 정수리 — 삐죽 솟은 머리카락 끝을 뺀 높이(높은 쪽 5%를 버린다), 앞뒤는 머리 가운데.
+        private static Vector3 CrownInModel(SkinnedMeshRenderer hair)
+        {
+            var points = PointsInModel(hair, out _);
+            var heights = new System.Collections.Generic.List<float>();
+            float minZ = float.MaxValue, maxZ = float.MinValue;
+            foreach (var p in points)
+            {
+                heights.Add(p.y);
+                minZ = Mathf.Min(minZ, p.z);
+                maxZ = Mathf.Max(maxZ, p.z);
+            }
+            heights.Sort();
+            return new Vector3(0f, heights[(int)(heights.Count * 0.95f)], (minZ + maxZ) * 0.5f);
+        }
+
+        //  얼굴 그림이 그려지는 면(둘째 UV가 0~1)의 앞 가운데 — 높이는 면의 가운데, 앞뒤는 가장 앞(기본 자세, 모델 좌표).
         private static Vector3 FaceFrontInModel(SkinnedMeshRenderer body)
         {
-            var baked = new Mesh();
-            body.BakeMesh(baked, true);
-            var verts = baked.vertices;
-            var model = body.GetComponentInParent<Animator>().transform;
-            Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
-            foreach (int i in baked.GetTriangles(1))
+            var points = PointsInModel(body, out var faceUV);
+            float minY = float.MaxValue, maxY = float.MinValue, maxZ = float.MinValue;
+            for (int i = 0; i < points.Length; i++)
             {
-                var p = model.InverseTransformPoint(body.transform.TransformPoint(verts[i]));
-                min = Vector3.Min(min, p);
-                max = Vector3.Max(max, p);
+                if (faceUV[i].x < 0f || faceUV[i].x > 1f || faceUV[i].y < 0f || faceUV[i].y > 1f) continue;
+                minY = Mathf.Min(minY, points[i].y);
+                maxY = Mathf.Max(maxY, points[i].y);
+                maxZ = Mathf.Max(maxZ, points[i].z);
             }
+            return new Vector3(0f, (minY + maxY) * 0.5f, maxZ);
+        }
+
+        private static Vector3[] PointsInModel(SkinnedMeshRenderer renderer, out Vector2[] faceUV)
+        {
+            var baked = new Mesh();
+            renderer.BakeMesh(baked, true);
+            var points = baked.vertices;
+            faceUV = baked.uv2;
             Object.DestroyImmediate(baked);
-            return new Vector3((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f, max.z);
+            var model = renderer.GetComponentInParent<Animator>(true).transform;
+            for (int i = 0; i < points.Length; i++) points[i] = model.InverseTransformPoint(renderer.transform.TransformPoint(points[i]));
+            return points;
         }
 
         private static AnimatorController BuildController(string path)
@@ -225,8 +281,9 @@ namespace LOP.CharacterEditor
         private static AnimationClip Clip(string name) => AssetDatabase.LoadAssetAtPath<AnimationClip>(Anim + name + ".anim");
 
         //  이미 있으면 그 재질에 값만 옮긴다(GUID 유지).
-        private static Material Save(string path, Material m)
+        private static Material Save(string name, Material m)
         {
+            string path = Player + "/Materials/" + name + ".mat";
             var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (existing == null)
             {
@@ -235,7 +292,6 @@ namespace LOP.CharacterEditor
             }
             existing.shader = m.shader;
             existing.CopyPropertiesFromMaterial(m);
-            existing.SetShaderPassEnabled("SRPDefaultUnlit", m.GetShaderPassEnabled("SRPDefaultUnlit"));
             EditorUtility.SetDirty(existing);
             Object.DestroyImmediate(m);
             return existing;

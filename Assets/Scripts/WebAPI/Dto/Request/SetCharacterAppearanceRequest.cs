@@ -5,5 +5,6 @@ namespace LOP
     {
         public int skinColorId;
         public int hairColorId;
+        public int bodyStyleId;
     }
 }

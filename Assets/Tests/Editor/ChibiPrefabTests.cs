@@ -31,34 +31,45 @@ namespace LOP.Tests
             Assert.IsEmpty(custom);
         }
 
+        private static SkinnedMeshRenderer Find(GameObject go, string name) =>
+            go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == name);
+
         [Test]
-        public void 몸은_RodinA_영역_메시와_외곽선_켠_툰_재질이고_얼굴_면에_피부와_표정_그림을_겹친다()
+        public void 두_캐릭터의_그림이_함께_있고_처음엔_소년만_켜져_있다()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
-            Assert.IsNotNull(prefab, Path);
-            var body = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
-            Assert.AreEqual("RodinA_Body", body.sharedMesh.name);
-            Assert.AreEqual(2, body.sharedMesh.subMeshCount);
-            var mats = body.sharedMaterials;
-            Assert.AreEqual(3, mats.Length, "몸 · 얼굴 피부 · 얼굴 그림(마지막 서브메시를 한 번 더 그린다)");
-            Assert.AreEqual("LOP/Toon", mats[0].shader.name);
-            Assert.AreEqual(1f, mats[0].GetFloat("_UseRegions"));
-            Assert.IsTrue(mats[0].GetShaderPassEnabled("SRPDefaultUnlit"));
-            Assert.IsNotNull(mats[0].GetTexture("_BaseMap"), "흑백 디테일");
-            Assert.AreEqual("LOP/Toon", mats[1].shader.name);
-            Assert.AreEqual(1f, mats[1].GetFloat("_UseRegions"));
-            Assert.IsNull(mats[1].GetTexture("_BaseMap"), "얼굴 UV는 디테일 텍스처와 다른 자리라 바탕 그림 없이 피부색만");
-            Assert.AreEqual("LOP/ToonDecal", mats[2].shader.name);
-            Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Normal), mats[2].GetVector("_FaceMap_ST"));
-            Assert.AreSame(body, ChibiFace.ModelFaceRenderer(prefab));
+            var all = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            CollectionAssert.AreEquivalent(new[] { "Body_Boy", "Hair_Boy", "Goggles_Boy", "Body_Girl", "Hair_Girl" }, all.Select(r => r.name));
+            CollectionAssert.AreEquivalent(new[] { "Body_Boy", "Hair_Boy", "Goggles_Boy" }, all.Where(r => r.gameObject.activeSelf).Select(r => r.name));
+            Assert.AreSame(Find(prefab, "Body_Boy").sharedMesh, Find(prefab, "Body_Girl").sharedMesh, "몸 메시는 하나를 같이 쓴다");
+            Assert.AreSame(Find(prefab, "Body_Boy"), ChibiFace.ModelFaceRenderer(prefab));
+        }
+
+        [TestCase("_Boy")]
+        [TestCase("_Girl")]
+        public void 몸_재질은_색_구역과_표정_그림을_갖고_머리_재질은_얼굴을_그리지_않는다(string suffix)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
+            var body = Find(prefab, "Body" + suffix).sharedMaterials.Single();
+            Assert.AreEqual("LOP/ToonCharacter", body.shader.name);
+            Assert.AreEqual("Player_Mask" + suffix, body.GetTexture("_RegionMask").name);
+            Assert.AreEqual("Player_Face" + suffix, body.GetTexture("_FaceMap").name);
+            Assert.AreEqual(1f, body.GetFloat("_UseFace"));
+            Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Normal), body.GetVector("_FaceMap_ST"));
+            Assert.Greater(body.GetFloat("_OutlineWidth"), 0f);
+
+            var hair = Find(prefab, "Hair" + suffix).sharedMaterials.Single();
+            Assert.AreEqual("LOP/ToonCharacter", hair.shader.name);
+            Assert.AreEqual(1f, hair.GetFloat("_HairAmount"));
+            Assert.AreEqual(0f, hair.GetFloat("_UseFace"));
         }
 
         //  에디터(기본 설정)와 기기·서버 번들(플랫폼 설정)이 같은 크기로 줄여 가져와야 화면에서 본 얼굴 화질이 기기와 같다.
-        //  3072×2048 원본 → 2048×1365, 칸 하나 약 682 px(얼굴은 화면에서 300 px 안팎이라 충분).
-        [Test]
-        public void 표정_아틀라스는_모든_빌드에서_2048로_같게_들어간다()
+        [TestCase("Boy")]
+        [TestCase("Girl")]
+        public void 표정_아틀라스는_모든_빌드에서_2048로_같게_들어간다(string who)
         {
-            var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/Art/Characters/RodinA/Textures/RodinA_FaceAtlas.png");
+            var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/Art/Characters/Player/Textures/Player_Face_" + who + ".png");
             Assert.IsNotNull(importer);
             Assert.AreEqual(2048, importer.GetDefaultPlatformTextureSettings().maxTextureSize, "기본(에디터)");
             foreach (var platform in new[] { "Standalone", "Android", "iPhone" })
@@ -69,28 +80,27 @@ namespace LOP.Tests
             }
         }
 
-        //  치비와 같은 키(정수리 0.4753 × 3) — 발은 뿌리 높이(바닥)에 닿는다.
-        [Test]
-        public void 키는_옛_치비와_같고_발이_바닥에_닿는다()
+        //  발은 뿌리 높이(바닥)에 닿고, 키는 옛 몸과 비슷하다(캡슐 1.5 m 안).
+        [TestCase("_Boy")]
+        [TestCase("_Girl")]
+        public void 키는_옛_몸과_비슷하고_발이_바닥에_닿는다(string suffix)
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Path));
             try
             {
-                var body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
-                var baked = new Mesh();
-                body.BakeMesh(baked, true);
-                float min = float.MaxValue, max = float.MinValue;
-                foreach (var v in baked.vertices)
-                {
-                    float y = body.transform.TransformPoint(v).y;
-                    min = Mathf.Min(min, y);
-                    max = Mathf.Max(max, y);
-                }
-                Object.DestroyImmediate(baked);
-                Assert.AreEqual(0f, min, 0.01f, "발");
-                Assert.AreEqual(0.4753f * 3f, max, 0.01f, "정수리");
+                Assert.AreEqual(0f, WorldHeights(Find(go, "Body" + suffix)).Min(), 0.01f, "발");
+                Assert.That(WorldHeights(Find(go, "Hair" + suffix)).Max(), Is.InRange(1.36f, 1.5f), "정수리");
             }
             finally { Object.DestroyImmediate(go); }
+        }
+
+        private static float[] WorldHeights(SkinnedMeshRenderer renderer)
+        {
+            var baked = new Mesh();
+            renderer.BakeMesh(baked, true);
+            var heights = baked.vertices.Select(v => renderer.transform.TransformPoint(v).y).ToArray();
+            Object.DestroyImmediate(baked);
+            return heights;
         }
 
         [Test]
@@ -104,7 +114,8 @@ namespace LOP.Tests
                 Assert.IsNotNull(spot);
                 Assert.That(Vector3.Dot(spot.up, Vector3.up), Is.GreaterThan(0.999f), "모자 자리의 위가 세상 위");
                 Assert.That(Vector3.Dot(spot.forward, Vector3.forward), Is.GreaterThan(0.999f), "모자 자리의 앞이 몸 앞");
-                Assert.AreEqual(1.40f, spot.position.y, 0.03f, "정수리 높이(바보털 빼고)");
+                float top = WorldHeights(Find(go, "Hair_Boy")).Max();
+                Assert.That(spot.position.y, Is.InRange(top - 0.15f, top - 0.01f), "정수리 높이(삐죽 솟은 끝은 빼고)");
             }
             finally { Object.DestroyImmediate(go); }
         }

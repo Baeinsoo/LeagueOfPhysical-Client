@@ -29,6 +29,9 @@ namespace LOP.Tests
             public long Father;
         }
 
+        //  윈도우에서 받으면 줄바꿈이 CRLF일 수 있다 — 아래 정규식은 \n만 본다.
+        private static string SceneText() => File.ReadAllText(ScenePath).Replace("\r\n", "\n");
+
         private static Dictionary<long, string> Docs(string text)
         {
             var docs = new Dictionary<long, string>();
@@ -105,7 +108,7 @@ namespace LOP.Tests
         [TestCase("WallR")]
         public void 복도가_출발선부터_결승_너머까지_덮는다(string part)
         {
-            var docs = Docs(File.ReadAllText(ScenePath));
+            var docs = Docs(SceneText());
             var marker = World(docs, "CardRushRules");
             Assert.Less(Quaternion.Angle(Quaternion.identity, marker.rotation), 0.01f, "마커가 +z를 봐야 이 시험의 축 계산이 맞다");
             var (position, scale, rotation) = World(docs, part);
@@ -122,9 +125,9 @@ namespace LOP.Tests
         [Test]
         public void 바닥이_여덟_레인을_덮는다()
         {
-            var docs = Docs(File.ReadAllText(ScenePath));
+            var docs = Docs(SceneText());
             var floor = World(docs, "HallFloor");
-            var spacing = F(Regex.Match(File.ReadAllText(ScenePath), @"\n  laneSpacing: ([-\d.eE]+)").Groups[1].Value);
+            var spacing = F(Regex.Match(SceneText(), @"\n  laneSpacing: ([-\d.eE]+)").Groups[1].Value);
             Assert.GreaterOrEqual(floor.scale.x * 0.5f, spacing * CardRushLanes.MaxLanes * 0.5f);
         }
     }

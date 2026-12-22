@@ -8,16 +8,19 @@ namespace LOP.Tests
     /// 둥근 새 + 엎드린 기수가 판정 원(몸통 중심, 반지름 0.45)을 빈틈없이 덮고, 반지름의 25%까지만 삐져나온다(spec 2026-12-17 §1.1).
     /// 기울기는 몸통 중심을 축으로 돌므로 기울어도 같아야 한다.
     /// </summary>
-    [TestFixture("Assets/Art/Mounts/WingBird/WingBirdYellow.prefab")]
-    [TestFixture("Assets/Art/Mounts/WingBird/WingBirdBlue.prefab")]
+    [TestFixture("Assets/Art/Mounts/WingBird/WingBirdYellow.prefab", ChibiBodyStyle.Boy)]
+    [TestFixture("Assets/Art/Mounts/WingBird/WingBirdBlue.prefab", ChibiBodyStyle.Boy)]
+    [TestFixture("Assets/Art/Mounts/WingBird/WingBirdBlue.prefab", ChibiBodyStyle.Girl)]
     public class FlappyRoundMountCoverageTests
     {
         private const string ChibiPath = "Assets/Characters/Chibi/Chibi.prefab";
         private readonly string BirdPath;
+        private readonly ChibiBodyStyle style;
 
-        public FlappyRoundMountCoverageTests(string birdPath)
+        public FlappyRoundMountCoverageTests(string birdPath, ChibiBodyStyle style)
         {
             BirdPath = birdPath;
+            this.style = style;
         }
         private const float Radius = 0.45f;
         private static readonly Vector3 Center = new Vector3(0f, Radius, 0f);
@@ -31,6 +34,7 @@ namespace LOP.Tests
         public void SetUp()
         {
             rider = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(ChibiPath));
+            ChibiBodyStyles.Apply(rider, style);
             bird = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(BirdPath), rider.transform, false);
             animator = ChibiRig.AnimatorOf(rider);
             handler = new HumanPoseHandler(animator.avatar, animator.transform);

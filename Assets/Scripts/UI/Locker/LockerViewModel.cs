@@ -7,13 +7,13 @@ using UnityEngine;
 
 namespace LOP.UI
 {
-    /// <summary>라커룸 왼쪽 한 줄 — 옷 슬롯이면 입은 것, 외형 줄(피부·머리)이면 지금 색 이름.</summary>
+    /// <summary>라커룸 왼쪽 한 줄 — 옷 슬롯이면 입은 것, 외형 줄(캐릭터·피부·머리)이면 지금 고른 것의 이름.</summary>
     public readonly struct LockerRow
     {
         public readonly int SlotId;
         public readonly string SlotName;
         public readonly string EquippedName;
-        /// <summary>외형 줄(피부·머리)이면 true. 이때 <see cref="SlotId"/>는 <see cref="LockerViewModel.SkinRowId"/>·<see cref="LockerViewModel.HairRowId"/>다.</summary>
+        /// <summary>외형 줄이면 true. 이때 <see cref="SlotId"/>는 <see cref="LockerViewModel.BodyRowId"/>·<see cref="LockerViewModel.SkinRowId"/>·<see cref="LockerViewModel.HairRowId"/>다.</summary>
         public readonly bool IsAppearance;
 
         public LockerRow(int slotId, string slotName, string equippedName, bool isAppearance = false)
@@ -47,7 +47,7 @@ namespace LOP.UI
     }
 
     /// <summary>
-    /// 라커룸 ViewModel. 맨 위 외형 줄(피부·머리)은 색표에서 고르고, 옷 슬롯은 가진 것만 보여 주고 누르면 바로 입는다(사는 것은 상점).
+    /// 라커룸 ViewModel. 맨 위 외형 줄은 캐릭터(소년·소녀)와 색표의 피부·머리를 고르고, 옷 슬롯은 가진 것만 보여 주고 누르면 바로 입는다(사는 것은 상점).
     /// 입은 것·가진 것·외형은 전부 스토어(<see cref="EconomyStore"/>·<see cref="CharacterAppearanceStore"/>)에서 파생한다 — 자기 플래그를 따로 들지 않는다.
     /// </summary>
     public sealed class LockerViewModel : IDisposable
@@ -55,6 +55,7 @@ namespace LOP.UI
         /// <summary>외형 줄의 자리 번호 — 카탈로그 슬롯 번호(양수)와 겹치지 않게 음수.</summary>
         public const int SkinRowId = -1;
         public const int HairRowId = -2;
+        public const int BodyRowId = -3;
 
         private readonly EconomyStore _store;
         private readonly CosmeticCatalog _catalog;
@@ -114,13 +115,30 @@ namespace LOP.UI
             _appearance.RefreshAsync(_cts.Token).Forget();
         }
 
-        /// <summary>그리드 칸을 눌렀다 — 외형 줄이면 그 색을 고르고, 옷 슬롯이면 그 품목을 입는다.</summary>
+        /// <summary>그리드 칸을 눌렀다 — 외형 줄이면 그 캐릭터·색을 고르고, 옷 슬롯이면 그 품목을 입는다.</summary>
         public UniTask SelectItemAsync(int id) => _selectedSlotId.Value switch
         {
+            BodyRowId => ChooseBodyAsync(ChibiBodyStyles.Resolve(id)),
             SkinRowId => ChooseColorAsync(AppearanceColorPalette.SkinPart, id),
             HairRowId => ChooseColorAsync(AppearanceColorPalette.HairPart, id),
             _ => EquipAsync(id),
         };
+
+        private async UniTask ChooseBodyAsync(ChibiBodyStyle style)
+        {
+            if (_busy.Value || !AppearanceKnown || CurrentStyle == style) return;
+
+            _busy.Value = true;
+            try
+            {
+                var stored = _appearance.Current.CurrentValue;
+                await SetAppearanceAsync(stored.SkinColorId, stored.HairColorId, (int)style);
+            }
+            finally
+            {
+                if (!_disposed) _busy.Value = false;
+            }
+        }
 
         public async UniTask ChooseColorAsync(string part, int colorId)
         {
@@ -135,7 +153,7 @@ namespace LOP.UI
                 var stored = _appearance.Current.CurrentValue;
                 int skin = part == AppearanceColorPalette.SkinPart ? colorId : stored.SkinColorId;
                 int hair = part == AppearanceColorPalette.HairPart ? colorId : stored.HairColorId;
-                await SetAppearanceAsync(skin, hair);
+                await SetAppearanceAsync(skin, hair, stored.BodyStyleId);
             }
             finally
             {
@@ -168,7 +186,7 @@ namespace LOP.UI
             }
         }
 
-        /// <summary>기본이 아닌 슬롯마다 기본 품목으로 차례로 갈아입는다. 하나라도 실패하면 거기서 멈춘다 —
+        /// <summary>기본이 아닌 슬롯마다 기본 품목으로 차례로 갈아입는다. 고른 캐릭터는 그대로 둔다. 하나라도 실패하면 거기서 멈춘다 —
         /// 이미 바뀐 슬롯은 서버 응답대로 둔다.</summary>
         public async UniTask ResetAllAsync()
         {
@@ -183,7 +201,7 @@ namespace LOP.UI
                     int defaultHair = _palette.DefaultId(AppearanceColorPalette.HairPart);
                     //  받은 값 그대로 비교한다 — 모르는 색이 기본색으로 보여도 서버엔 그 색이 남아 있다.
                     var stored = _appearance.Current.CurrentValue;
-                    if ((stored.SkinColorId, stored.HairColorId) != (defaultSkin, defaultHair) && !await SetAppearanceAsync(defaultSkin, defaultHair)) return;
+                    if ((stored.SkinColorId, stored.HairColorId) != (defaultSkin, defaultHair) && !await SetAppearanceAsync(defaultSkin, defaultHair, stored.BodyStyleId)) return;
                 }
 
                 foreach (var slot in _catalog.Slots)
@@ -245,12 +263,12 @@ namespace LOP.UI
 
         private void RefreshStore() => _store.RefreshAsync(_cts.Token).Forget();
 
-        private async UniTask<bool> SetAppearanceAsync(int skin, int hair)
+        private async UniTask<bool> SetAppearanceAsync(int skin, int hair, int body)
         {
             string userId = _users.user?.id;
             if (string.IsNullOrEmpty(userId)) return false;
 
-            var request = new SetCharacterAppearanceRequest { skinColorId = skin, hairColorId = hair };
+            var request = new SetCharacterAppearanceRequest { skinColorId = skin, hairColorId = hair, bodyStyleId = body };
             //  옷과 같은 이유로 화면을 닫아도 끝까지 기다린다 — 로비 치비가 서버와 같아야 한다.
             CharacterAppearanceResponse response;
             try
@@ -283,6 +301,8 @@ namespace LOP.UI
         //  아직 못 받았으면(0,0) 모른다 — 지금 색을 지어내지 않는다. 받은 값은 백엔드가 늘 채워 준다.
         private bool AppearanceKnown => _appearance.Current.CurrentValue != default;
 
+        private ChibiBodyStyle CurrentStyle => ChibiBodyStyles.Resolve(_appearance.Current.CurrentValue.BodyStyleId);
+
         private (int skin, int hair) CurrentAppearanceIds()
         {
             var current = _appearance.Current.CurrentValue;
@@ -312,12 +332,15 @@ namespace LOP.UI
             return _catalog.DefaultOf(slotId)?.Id ?? 0;
         }
 
+        private string ColorName(string part, int id) => id != 0 && id == _palette.DefaultId(part) ? "기본" : _palette.NameOf(id);
+
         private void Rebuild()
         {
-            var rows = new List<LockerRow>(_catalog.Slots.Count + 2);
+            var rows = new List<LockerRow>(_catalog.Slots.Count + 3);
             var (skin, hair) = AppearanceKnown ? CurrentAppearanceIds() : (0, 0);
-            rows.Add(new LockerRow(SkinRowId, "피부", _palette.NameOf(skin), isAppearance: true));
-            rows.Add(new LockerRow(HairRowId, "머리", _palette.NameOf(hair), isAppearance: true));
+            rows.Add(new LockerRow(BodyRowId, "캐릭터", AppearanceKnown ? ChibiBodyStyles.NameOf(CurrentStyle) : string.Empty, isAppearance: true));
+            rows.Add(new LockerRow(SkinRowId, "피부", ColorName(AppearanceColorPalette.SkinPart, skin), isAppearance: true));
+            rows.Add(new LockerRow(HairRowId, "머리", ColorName(AppearanceColorPalette.HairPart, hair), isAppearance: true));
             foreach (var slot in _catalog.Slots)
             {
                 rows.Add(new LockerRow(slot.Id, slot.Name, _catalog.ById(EquippedIdOf(slot.Id))?.Name ?? string.Empty));
@@ -325,6 +348,17 @@ namespace LOP.UI
             _rows.Value = rows;
 
             int slotId = _selectedSlotId.Value;
+            if (slotId == BodyRowId)
+            {
+                var styles = new List<LockerItem>();
+                foreach (var style in new[] { ChibiBodyStyle.Boy, ChibiBodyStyle.Girl })
+                {
+                    styles.Add(new LockerItem((int)style, ChibiBodyStyles.NameOf(style), AppearanceKnown && style == CurrentStyle, isDefault: false,
+                        ChibiBodyStyles.DefaultColors(style).Hair));
+                }
+                _owned.Value = styles;
+                return;
+            }
             if (slotId == SkinRowId || slotId == HairRowId)
             {
                 string part = slotId == SkinRowId ? AppearanceColorPalette.SkinPart : AppearanceColorPalette.HairPart;
@@ -333,7 +367,11 @@ namespace LOP.UI
                 var colors = new List<LockerItem>();
                 foreach (var option in _palette.Options(part))
                 {
-                    colors.Add(new LockerItem(option.Id, option.Name, option.Id == current, option.Id == defaultId, option.Color));
+                    //  기본 색은 캐릭터가 처음부터 가진 색이라 색표의 색이 아니라 그 색을 보인다.
+                    bool isDefault = option.Id == defaultId;
+                    var own = ChibiBodyStyles.DefaultColors(CurrentStyle);
+                    var swatch = !isDefault ? option.Color : slotId == SkinRowId ? own.Skin : own.Hair;
+                    colors.Add(new LockerItem(option.Id, ColorName(part, option.Id), option.Id == current, isDefault, swatch));
                 }
                 _owned.Value = colors;
                 return;

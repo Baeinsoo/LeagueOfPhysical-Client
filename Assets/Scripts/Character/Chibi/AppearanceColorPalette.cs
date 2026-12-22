@@ -53,6 +53,13 @@ namespace LOP
             }
         }
 
+        /// <summary>그 부위에서 기본이 아닌 색을 골랐으면 그 색, 아니면(모름·기본·지워진 번호) null — 캐릭터가 처음부터 가진 색으로 그린다.</summary>
+        public Color? Chosen(string part, int id)
+        {
+            int resolved = Resolve(part, id);
+            return resolved == DefaultId(part) ? (Color?)null : ColorOf(part, resolved);
+        }
+
         public Color Skin(int id) => ColorOf(SkinPart, id);
         public Color Hair(int id) => ColorOf(HairPart, id);
 

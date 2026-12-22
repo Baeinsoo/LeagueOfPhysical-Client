@@ -32,9 +32,10 @@ namespace LOP
         public static void Dress(GameObject visual, Material faceMaterial,
             PlayerLook look, CosmeticCatalog catalog, AppearanceColorPalette palette)
         {
+            ChibiBodyStyles.Apply(visual, ChibiLookApplier.StyleFor(look));
             ChibiOutfit.Apply(visual, ChibiLookApplier.ColorsFor(look, catalog, palette));
 
-            //  RodinA처럼 얼굴 그림이 몸에 들어 있으면 판 재질 없이도 표정을 고를 수 있다.
+            //  선수 몸처럼 얼굴 그림이 몸에 들어 있으면 판 재질 없이도 표정을 고를 수 있다.
             bool canShowFace = faceMaterial != null || ChibiFace.ModelFaceRenderer(visual) != null;
             if (canShowFace && visual.GetComponent<ChibiFace>() == null)
             {
@@ -47,7 +48,8 @@ namespace LOP
             if (existingFace != null)
             {
                 existingFace.restExpression = ChibiLookApplier.ExpressionFor(look, catalog);
-                existingFace.SetExpression(existingFace.restExpression);
+                existingFace.expression = existingFace.restExpression;
+                existingFace.Build();   // 캐릭터를 바꿔 입으면 얼굴을 그리는 렌더러도 바뀐다
             }
 
             ChibiLookApplier.ApplyPrimitives(visual, look, catalog);

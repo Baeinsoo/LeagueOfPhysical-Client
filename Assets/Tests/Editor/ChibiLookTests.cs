@@ -92,37 +92,59 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 상의_틴트가_있으면_덮고_하의는_기본_옷_색이다()
+        public void 상의_틴트를_골라_입으면_덮고_하의는_캐릭터_처음_색이다()
         {
             var look = LookWith(("top", "top_tint_green"));
 
             var colors = ChibiLookApplier.ColorsFor(look, NewCatalog(), NewPalette());
 
             Assert.AreEqual(ColorFromHtml("#3CB371"), colors.Top);
-            Assert.AreEqual(ColorFromHtml("#3A3450"), colors.Bottom);
+            Assert.AreEqual(Boy.Bottom, colors.Bottom);
         }
 
+        private static ChibiColors Boy => ChibiBodyStyles.DefaultColors(ChibiBodyStyle.Boy);
+        private static ChibiColors Girl => ChibiBodyStyles.DefaultColors(ChibiBodyStyle.Girl);
+
         [Test]
-        public void 마스터데이터에_없는_코드는_기본_옷_색이다()
+        public void 마스터데이터에_없는_코드는_캐릭터_처음_색이다()
         {
             var look = LookWith(("top", "no_such_item"));
 
             var colors = ChibiLookApplier.ColorsFor(look, NewCatalog(), NewPalette());
 
-            Assert.AreEqual(ColorFromHtml("#3B82F6"), colors.Top);
+            Assert.AreEqual(Boy.Top, colors.Top);
         }
 
-        //  사람 아닌 몸이나 옛 서버 — 기본 옷(마스터데이터 기본 품목)과 기본 피부·머리.
+        //  사람 아닌 몸이나 옛 서버, 에디터 미리보기.
         [Test]
-        public void 룩이_없으면_모두_기본값이다()
+        public void 룩이나_자료가_없으면_소년의_처음_색이다()
         {
-            var colors = ChibiLookApplier.ColorsFor(null, NewCatalog(), NewPalette());
-
-            Assert.AreEqual(ColorFromHtml("#3B82F6"), colors.Top);
-            Assert.AreEqual(ColorFromHtml("#3A3450"), colors.Bottom);
-            Assert.AreEqual(ColorFromHtml("#F7D2AE"), colors.Skin);
-            Assert.AreEqual(ColorFromHtml("#4A3222"), colors.Hair);
+            Assert.AreEqual(Boy, ChibiLookApplier.ColorsFor(null, NewCatalog(), NewPalette()));
+            Assert.AreEqual(Boy, ChibiLookApplier.ColorsFor(null, null, null));
         }
+
+        //  기본 품목·기본 색은 "고르지 않음"이다 — 소녀가 소년의 파란 상의·머리로 칠해지면 안 된다.
+        [Test]
+        public void 기본_품목과_기본_색은_고른_캐릭터의_처음_색이다()
+        {
+            var catalog = NewCatalog();
+            var palette = NewPalette();
+            var slots = new Dictionary<string, string>
+            {
+                ["top"] = catalog.DefaultOf(catalog.SlotByCode("top").Id).Code,
+                ["bottom"] = catalog.DefaultOf(catalog.SlotByCode("bottom").Id).Code,
+            };
+            int skin = palette.DefaultId(AppearanceColorPalette.SkinPart), hair = palette.DefaultId(AppearanceColorPalette.HairPart);
+
+            Assert.AreEqual(Girl, ChibiLookApplier.ColorsFor(new PlayerLook(slots, "Kim", 1, new CharacterAppearance(skin, hair, 2)), catalog, palette));
+            Assert.AreEqual(Boy, ChibiLookApplier.ColorsFor(new PlayerLook(slots, "Kim", 1, new CharacterAppearance(skin, hair, 1)), catalog, palette));
+        }
+
+        [TestCase(0, ChibiBodyStyle.Boy)]
+        [TestCase(1, ChibiBodyStyle.Boy)]
+        [TestCase(2, ChibiBodyStyle.Girl)]
+        [TestCase(99, ChibiBodyStyle.Boy)]
+        public void 모르는_캐릭터_번호는_소년이다(int id, ChibiBodyStyle want) => Assert.AreEqual(want, ChibiBodyStyles.Resolve(id));
 
         [Test]
         public void 캐릭터_외형의_피부_머리를_입힌다()
@@ -148,32 +170,6 @@ namespace LOP.Tests
             Assert.AreEqual(ca.Top, cb.Top);
             Assert.AreEqual(ca.Skin, cb.Skin);
             Assert.AreEqual(ca.Hair, cb.Hair);
-        }
-
-        //  에디터 미리보기처럼 자료가 없을 때 — 오류 색이 아니라 기본값 상수로 그린다.
-        [Test]
-        public void 자료가_없으면_기본값_상수다()
-        {
-            var colors = ChibiLookApplier.ColorsFor(null, null, null);
-
-            Assert.AreEqual(ChibiLookApplier.FallbackTop, colors.Top);
-            Assert.AreEqual(ChibiLookApplier.FallbackBottom, colors.Bottom);
-            Assert.AreEqual(ChibiLookApplier.FallbackSkin, colors.Skin);
-            Assert.AreEqual(ChibiLookApplier.FallbackHair, colors.Hair);
-        }
-
-        //  기본값 상수는 자료가 없을 때만 쓴다 — 마스터데이터 기본값과 어긋나면 미리보기와 실제가 다르게 보인다.
-        [Test]
-        public void 기본값_상수는_마스터데이터_기본값과_같다()
-        {
-            var catalog = NewCatalog();
-            var palette = NewPalette();
-            Assert.IsTrue(ChibiLookApplier.TryParseHex(catalog.DefaultOf(catalog.SlotByCode("top").Id).AssetKey, out var top));
-            Assert.IsTrue(ChibiLookApplier.TryParseHex(catalog.DefaultOf(catalog.SlotByCode("bottom").Id).AssetKey, out var bottom));
-            Assert.AreEqual(top, ChibiLookApplier.FallbackTop);
-            Assert.AreEqual(bottom, ChibiLookApplier.FallbackBottom);
-            Assert.AreEqual(palette.Skin(0), ChibiLookApplier.FallbackSkin);
-            Assert.AreEqual(palette.Hair(0), ChibiLookApplier.FallbackHair);
         }
 
         [Test]

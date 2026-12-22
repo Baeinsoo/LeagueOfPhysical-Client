@@ -66,8 +66,15 @@ namespace LOP
             long predictedStun = predicted.Storm?.StunEndTick ?? 0;
             return MotionMatches(predicted, snap)
                 && predictedStun == snap.stormStunEndTick
+                && PendingStunHolds(tick, predicted, snap)
                 && DownedMatches(predicted, snap);
         }
+
+        //  남의 기절은 서버 값으로만 보이고, 클라는 그 사이 조작만 잠가 둔다(스펙 §8.8). 서버가 충분히 지나도 기절이 없다면
+        //  예측이 틀린 것 — 되감아(ApplyAuthoritative) 잠금을 푼다. 안 그러면 서버에선 움직이는 몸이 끝 틱까지 묶여 있다.
+        private static bool PendingStunHolds(long tick, in SkydiveSavedState predicted, EntitySnap snap)
+            => predicted.Storm is not StormSavedState storm
+               || !StormState.PendingDenied(storm.PendingStunStartTick, storm.PendingStunEndTick, tick, snap.stormStunEndTick);
 
         //  쓰러짐의 최종 답은 서버다(내 몸은 착지·레이저·셔터를 예측한다). 있고 없음이 다르거나 끝 틱이 다르면 예측이 갈린 것이라 되감는다.
         private static bool DownedMatches(in SkydiveSavedState predicted, EntitySnap snap)
@@ -130,6 +137,14 @@ namespace LOP
                 storm.UpdraftReadyTick = snap.stormUpdraftReadyTick;
                 storm.LastHitKind = (StormHazardKind)snap.stormLastHitKind;
                 storm.LastHitTick = snap.stormLastHitTick;
+                //  움직이는 물체 쉬는 시간은 와이어에 없다 — 서버가 맞힌 틱에서 되살려, 재생에서 같은 물체에 또 맞지 않게 한다(리뷰 M-2).
+                if (storm.LastHitKind == StormHazardKind.MovingImpact && storm.LastHitTick >= 0)
+                {
+                    storm.ImpactReadyTick = System.Math.Max(storm.ImpactReadyTick,
+                        storm.LastHitTick + StormHazardSystem.Ticks(MovingImpact.CooldownSeconds, deltaTime));
+                }
+                //  남의 몸 기절 기다림: 서버 기절이 왔으면 그쪽이 잠금을 맡고, 충분히 지나도 없으면 푼다.
+                storm.ResolvePending(snap.tick, snap.stormStunEndTick);
             }
 
             //  예측한 레이저 쓰러짐을 서버가 부정했으면 거기서 생긴 부활 보호도 서버엔 없다 — 남기면 그동안 내 레이저 예측이 꺼진다.

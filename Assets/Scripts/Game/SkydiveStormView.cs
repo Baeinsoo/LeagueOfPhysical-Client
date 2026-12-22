@@ -24,6 +24,7 @@ namespace LOP
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly ActorRegistry actorRegistry;
         private readonly SkydiveConfig config;
+        private readonly IGameDataStore gameDataStore;
 
         private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         private GameObject root;
@@ -48,6 +49,10 @@ namespace LOP
             public float LiftYaw;
             public bool Squashing;
             public Vector3 LastSquash;
+            public long SquashHitTick = -1;
+            public float SquashFrom;
+            public long StunSeenHitTick = -1;
+            public long StunSeenTick;
         }
         private readonly Dictionary<string, Body> bodies = new Dictionary<string, Body>();
 
@@ -66,8 +71,10 @@ namespace LOP
         private double renderTick;
 
         public SkydiveStormView(GameFramework.Runner.IRunner runner, StormHazardField field, ObstacleField obstacles, DoorField doors,
-                                GameFramework.World.EntityRegistry entityRegistry, ActorRegistry actorRegistry, SkydiveConfig config)
+                                GameFramework.World.EntityRegistry entityRegistry, ActorRegistry actorRegistry, SkydiveConfig config,
+                                IGameDataStore gameDataStore)
         {
+            this.gameDataStore = gameDataStore;
             this.runner = runner;
             this.field = field;
             this.obstacles = obstacles;
@@ -391,7 +398,12 @@ namespace LOP
                 {
                     continue;
                 }
+                long previousHitTick = body.ShownHitTick;
                 body.ShownHitTick = storm.LastHitTick;
+                body.StunSeenHitTick = storm.LastHitTick;
+                //  엉덩방아는 납작 모양이 따로 따라잡는다(SkydiveStumbleLook) — 여기서 늘리지 않는다.
+                body.StunSeenTick = StunSeenTick(entity.Id == gameDataStore.userEntityId || storm.LastHitKind == StormHazardKind.HardLanding,
+                    storm.LastHitTick, previousHitTick, (long)Math.Floor(renderTick));
                 Vector3 at = GameFramework.World.EntityMotionExtensions.GetPosition(entity) + Vector3.up * 2.4f;
                 switch (storm.LastHitKind)
                 {
@@ -460,6 +472,16 @@ namespace LOP
             return lastHitTick >= 0 && lastHitTick != shownHitTick && nowTick - lastHitTick <= FreshTicks;
         }
 
+        /// <summary>빙글·별을 셀 출발 틱 — 남의 새 맞음은 서버 확정이 왕복 시간만큼 늦게 오므로 처음 본 틱부터.
+        /// 내 몸(예측이라 늦지 않다 — 되감기로 맞은 틱이 옮겨도 늘리면 안 된다)과, 되감겨 돌아온 옛 맞음은 맞은 틱 그대로.</summary>
+        public static long StunSeenTick(bool mine, long hitTick, long previousHitTick, long nowTick)
+            => mine || hitTick <= previousHitTick ? hitTick : Math.Max(hitTick, nowTick);
+
+        /// <summary>서버 기절 중이거나, 처음 본 그 맞음을 본 틱부터 지금 기절 길이만큼. 길이는 매번 다시 재서 기절이 줄면 같이 준다.</summary>
+        public static bool StunShown(long tick, long stunEndTick, long lastHitTick, long seenHitTick, long seenTick)
+            => tick < stunEndTick
+               || (seenHitTick == lastHitTick && stunEndTick > lastHitTick && tick < seenTick + (stunEndTick - lastHitTick));
+
         private void RemovePop(int index)
         {
             pops[index].Label?.Destroy();
@@ -486,7 +508,8 @@ namespace LOP
                 Vector3 head = visual.position + Vector3.up * (config.BodyHeight + 0.35f);
 
                 bool downed = entity.Has<SkydiveDowned>();   //  쓰러짐 장면이 별·몸을 맡는다 — 겹쳐 그리지 않는다
-                bool stunned = downed == false && tick < storm.StunEndTick;
+                bool stunned = downed == false
+                    && StunShown(tick, storm.StunEndTick, storm.LastHitTick, body.StunSeenHitTick, body.StunSeenTick);
                 bool lifting = tick < storm.LiftEndTick;
                 bool stumbling = stunned && storm.LastHitKind == StormHazardKind.HardLanding;
                 if (stunned && stumbling == false)
@@ -573,8 +596,14 @@ namespace LOP
             if (stumbling)
             {
                 double length = Math.Max(1, storm.StunEndTick - storm.LastHitTick);
-                float k = (float)((renderTick - storm.LastHitTick) / length);
-                body.LastSquash = SkydiveStumbleLook.Squash(k);
+                float k = Mathf.Clamp01((float)((renderTick - storm.LastHitTick) / length));
+                //  남의 엉덩방아는 서버 확정 뒤에 처음 보인다(스펙 §8.8) — 놓친 쿵을 건너뛰지 않고 빨리 감는다.
+                if (body.SquashHitTick != storm.LastHitTick)
+                {
+                    body.SquashHitTick = storm.LastHitTick;
+                    body.SquashFrom = SkydiveStumbleLook.NextFrom(body.Squashing, body.SquashFrom, k);
+                }
+                body.LastSquash = SkydiveStumbleLook.Squash(SkydiveStumbleLook.Shown(k, body.SquashFrom));
                 tilt.DownedScale = body.LastSquash;
                 body.Squashing = true;
             }

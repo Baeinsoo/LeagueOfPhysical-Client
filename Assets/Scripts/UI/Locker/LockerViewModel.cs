@@ -268,7 +268,7 @@ namespace LOP.UI
             string userId = _users.user?.id;
             if (string.IsNullOrEmpty(userId)) return false;
 
-            var request = new SetCharacterAppearanceRequest { skinColorId = skin, hairColorId = hair, bodyStyleId = body };
+            var request = new SetCharacterAppearanceRequest { skinColorId = skin, hairColorId = hair, bodyStyleId = body == 0 ? null : body };
             //  옷과 같은 이유로 화면을 닫아도 끝까지 기다린다 — 로비 치비가 서버와 같아야 한다.
             CharacterAppearanceResponse response;
             try

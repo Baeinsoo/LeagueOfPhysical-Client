@@ -263,7 +263,10 @@ namespace LOP.Tests
                 if (m == null || m.HasProperty("_FaceMap") == false || m.GetTexture("_FaceMap") == null) continue;
                 atlases.Add(AssetDatabase.GetAssetPath(m.GetTexture("_FaceMap")));
             }
-            Assert.GreaterOrEqual(atlases.Count, 2, "RodinA·치비 그림판을 찾아야 이 시험이 의미가 있다");
+            foreach (var name in new[] { "Player_Face_Boy", "Player_Face_Girl" })
+            {
+                Assert.IsTrue(atlases.Any(p => p.Contains(name)), name + " 그림판을 찾아야 이 시험이 의미가 있다");
+            }
             foreach (var path in atlases)
             {
                 var tex = new Texture2D(2, 2);

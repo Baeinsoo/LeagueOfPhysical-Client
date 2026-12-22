@@ -67,8 +67,9 @@ namespace LOP.Tests
         }
 
         //  옛 치비의 머리 위 카드는 정수리 위 0.22 m에 아래 끝이 있었다(머리 뼈 + 0.45 + 0.55, 정수리 = 뼈 + 0.78).
-        [Test]
-        public void 선수_몸_머리_위_카드_아래_끝은_정수리_바로_위다()
+        [TestCase(ChibiBodyStyle.Boy)]
+        [TestCase(ChibiBodyStyle.Girl)]
+        public void 선수_몸_머리_위_카드_아래_끝은_정수리_바로_위다(ChibiBodyStyle style)
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ChibiPath));
             try
@@ -77,7 +78,7 @@ namespace LOP.Tests
                 var crown = ChibiHeadSpots.Crown(go.transform.Find(ChibiRig.ModelChildName), head);
                 float h = CardRushHeadCardView.MineHeight;
                 float bottom = CardRushHeadCardView.CardCenter(crown, h).y - h * 0.5f;
-                float top = TopOfBody(go);
+                float top = TopOfBody(go, style);
                 Assert.That(bottom - top, Is.InRange(0.1f, 0.3f), "카드 아래 끝 − 몸 꼭대기(바보털 포함)");
             }
             finally { Object.DestroyImmediate(go); }
@@ -131,9 +132,9 @@ namespace LOP.Tests
             }
         }
 
-        private static float TopOfBody(GameObject go)
+        private static float TopOfBody(GameObject go, ChibiBodyStyle style)
         {
-            var body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == "Hair_Boy");
+            var body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == "Hair" + ChibiBodyStyles.SuffixOf(style));
             var baked = new Mesh();
             body.BakeMesh(baked, true);
             float top = baked.vertices.Max(v => body.transform.TransformPoint(v).y);

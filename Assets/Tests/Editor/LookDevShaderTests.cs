@@ -8,6 +8,7 @@ namespace LOP.Tests
     public class LookDevShaderTests
     {
         [TestCase("Assets/Shaders/LOP/LOPToon.shader", "LOP/Toon")]
+        [TestCase("Assets/Shaders/LOP/LOPToonCharacter.shader", "LOP/ToonCharacter")]
         [TestCase("Assets/Shaders/LOP/LOPToonDecal.shader", "LOP/ToonDecal")]
         [TestCase("Assets/Shaders/LOP/LOPWatercolorSky.shader", "LOP/WatercolorSky")]
         [TestCase("Assets/Shaders/LOP/LOPStormWall.shader", "LOP/StormWall")]
@@ -26,10 +27,11 @@ namespace LOP.Tests
             Assert.IsFalse(ShaderUtil.ShaderHasError(shader), string.Join("\n", messages));
         }
 
-        [Test]
-        public void 툰_셰이더에_외곽선_그림자_깊이_패스가_있다()
+        [TestCase("Assets/Shaders/LOP/LOPToon.shader")]
+        [TestCase("Assets/Shaders/LOP/LOPToonCharacter.shader")]
+        public void 툰_셰이더에_외곽선_그림자_깊이_패스가_있다(string path)
         {
-            var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/LOP/LOPToon.shader");
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
             Assert.IsNotNull(shader);
             var sub = ShaderUtil.GetShaderData(shader).GetSubshader(0);
             var names = new List<string>();

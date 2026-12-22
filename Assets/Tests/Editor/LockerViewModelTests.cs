@@ -79,23 +79,23 @@ namespace LOP.Tests
                 owned = owned,
             }));
             store.RefreshAsync(CancellationToken.None).Forget();
-            var appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(AppearanceOk(0, 0)));
+            var appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(AppearanceOk(0, 0, 0)));
             var vm = new LockerViewModel(store, Catalog, users, appearance, Palette, setLoadout, null);
             return (vm, store);
         }
 
         private static readonly AppearanceColorPalette Palette = new AppearanceColorPalette(TestEconomyTables.AppearanceColors);
 
-        private static CharacterAppearanceResponse AppearanceOk(int skin, int hair) => new CharacterAppearanceResponse
+        private static CharacterAppearanceResponse AppearanceOk(int skin, int hair, int body = 1) => new CharacterAppearanceResponse
         {
             code = ResponseCode.SUCCESS,
-            characterAppearance = new CharacterAppearanceDto { skinColorId = skin, hairColorId = hair },
+            characterAppearance = new CharacterAppearanceDto { skinColorId = skin, hairColorId = hair, bodyStyleId = body },
         };
 
         //  외형 시험용 — 서버가 준 외형(skin, hair)으로 시작한다. (0, 0)은 아직 못 받은 상태.
         private static (LockerViewModel vm, CharacterAppearanceStore appearance) NewAppearanceViewModel(
             int skin, int hair,
-            Func<string, SetCharacterAppearanceRequest, CancellationToken, UniTask<CharacterAppearanceResponse>> setAppearance)
+            Func<string, SetCharacterAppearanceRequest, CancellationToken, UniTask<CharacterAppearanceResponse>> setAppearance, int body = 1)
         {
             var users = new FakeUserDataStore { user = new User { id = "me" } };
             var store = new EconomyStore(users, Catalog, (userId, ct) => UniTask.FromResult(new GetEconomyResponse
@@ -107,7 +107,7 @@ namespace LOP.Tests
                 owned = DefaultOwned(),
             }));
             store.RefreshAsync(CancellationToken.None).Forget();
-            var appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(AppearanceOk(skin, hair)));
+            var appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(AppearanceOk(skin, hair, body)));
             appearance.RefreshAsync(CancellationToken.None).Forget();
             var vm = new LockerViewModel(store, Catalog, users, appearance, Palette, null, setAppearance);
             return (vm, appearance);
@@ -119,7 +119,7 @@ namespace LOP.Tests
             (userId, request, ct) =>
             {
                 seen.Add(request);
-                return UniTask.FromResult(AppearanceOk(request.skinColorId, request.hairColorId));
+                return UniTask.FromResult(AppearanceOk(request.skinColorId, request.hairColorId, request.bodyStyleId ?? 0));
             };
 
         //  성공 응답: 받은 요청을 기록하고, 지금 로드아웃에서 그 슬롯만 바꿔 돌려준다(서버와 같은 모양).
@@ -329,16 +329,18 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 맨_위에_피부_머리_줄이_있고_지금_색_이름이다()
+        public void 맨_위에_캐릭터_피부_머리_줄이_있고_지금_고른_이름이다()
         {
-            var (vm, _) = NewAppearanceViewModel(104, 0, SaveAppearance(new List<SetCharacterAppearanceRequest>()));
+            var (vm, _) = NewAppearanceViewModel(104, 0, SaveAppearance(new List<SetCharacterAppearanceRequest>()), body: 2);
 
             var rows = vm.Rows.CurrentValue;
-            Assert.AreEqual(LockerViewModel.SkinRowId, rows[0].SlotId);
-            Assert.AreEqual(LockerViewModel.HairRowId, rows[1].SlotId);
-            Assert.AreEqual("피부", rows[0].SlotName);
-            Assert.AreEqual("구릿빛", rows[0].EquippedName);
-            Assert.AreEqual("갈색", rows[1].EquippedName, "고른 적 없으면 기본 머리");
+            Assert.AreEqual(LockerViewModel.BodyRowId, rows[0].SlotId);
+            Assert.AreEqual(LockerViewModel.SkinRowId, rows[1].SlotId);
+            Assert.AreEqual(LockerViewModel.HairRowId, rows[2].SlotId);
+            Assert.AreEqual("소녀", rows[0].EquippedName);
+            Assert.AreEqual("피부", rows[1].SlotName);
+            Assert.AreEqual("구릿빛", rows[1].EquippedName);
+            Assert.AreEqual("기본", rows[2].EquippedName, "고른 적 없으면 그 캐릭터의 처음 머리색");
             Assert.IsTrue(rows[0].IsAppearance);
             Assert.IsFalse(RowOf(vm, Hat.Id).IsAppearance);
         }
@@ -369,8 +371,8 @@ namespace LOP.Tests
 
             Assert.AreEqual(1, seen.Count);
             Assert.AreEqual((103, 204), (seen[0].skinColorId, seen[0].hairColorId));
-            Assert.AreEqual(new CharacterAppearance(103, 204), appearance.Current.CurrentValue);
-            Assert.AreEqual("금발", vm.Rows.CurrentValue[1].EquippedName);
+            Assert.AreEqual(new CharacterAppearance(103, 204, 1), appearance.Current.CurrentValue);
+            Assert.AreEqual("금발", RowOf(vm, LockerViewModel.HairRowId).EquippedName);
         }
 
         //  백엔드는 고른 적 없는 사람에게도 기본값을 채워 준다 — 0은 "아직 못 받음"뿐이다. 그때 고르면
@@ -379,13 +381,61 @@ namespace LOP.Tests
         public void 받기_전엔_색을_골라도_요청하지_않는다()
         {
             var seen = new List<SetCharacterAppearanceRequest>();
-            var (vm, _) = NewAppearanceViewModel(0, 0, SaveAppearance(seen));
+            var (vm, _) = NewAppearanceViewModel(0, 0, SaveAppearance(seen), body: 0);
             vm.SelectSlot(LockerViewModel.HairRowId);
 
             vm.SelectItemAsync(202).Forget();
 
             Assert.AreEqual(0, seen.Count);
-            Assert.AreEqual(string.Empty, vm.Rows.CurrentValue[1].EquippedName);
+            Assert.AreEqual(string.Empty, RowOf(vm, LockerViewModel.HairRowId).EquippedName);
+            Assert.AreEqual(string.Empty, RowOf(vm, LockerViewModel.BodyRowId).EquippedName);
+        }
+
+        [Test]
+        public void 캐릭터를_고르면_색은_그대로_두고_캐릭터만_저장한다()
+        {
+            var seen = new List<SetCharacterAppearanceRequest>();
+            var (vm, appearance) = NewAppearanceViewModel(103, 202, SaveAppearance(seen));
+            vm.SelectSlot(LockerViewModel.BodyRowId);
+            CollectionAssert.AreEqual(new[] { "소년", "소녀" }, System.Linq.Enumerable.Select(vm.Owned.CurrentValue, i => i.Name));
+            Assert.IsTrue(vm.Owned.CurrentValue[0].Equipped);
+
+            vm.SelectItemAsync((int)ChibiBodyStyle.Boy).Forget();
+            Assert.AreEqual(0, seen.Count, "이미 고른 캐릭터");
+
+            vm.SelectItemAsync((int)ChibiBodyStyle.Girl).Forget();
+            Assert.AreEqual(1, seen.Count);
+            Assert.AreEqual((103, 202, 2), (seen[0].skinColorId, seen[0].hairColorId, seen[0].bodyStyleId ?? 0));
+            Assert.AreEqual(new CharacterAppearance(103, 202, 2), appearance.Current.CurrentValue);
+            Assert.IsTrue(vm.Owned.CurrentValue[1].Equipped);
+        }
+
+        //  기본 색은 캐릭터마다 다르다 — 색표의 갈색을 보여 주면 소년의 파란 머리와 어긋난다.
+        [Test]
+        public void 기본_색_칸은_고른_캐릭터의_처음_색을_보인다()
+        {
+            var (vm, _) = NewAppearanceViewModel(101, 201, SaveAppearance(new List<SetCharacterAppearanceRequest>()));
+
+            vm.SelectSlot(LockerViewModel.HairRowId);
+
+            Assert.AreEqual(ChibiBodyStyles.DefaultColors(ChibiBodyStyle.Boy).Hair, vm.Owned.CurrentValue[0].Swatch.Value);
+            Assert.AreEqual("기본", vm.Owned.CurrentValue[0].Name);
+        }
+
+        //  캐릭터 칸을 모르는 옛 백엔드는 0으로 온다 — 0을 보내면 어느 백엔드든 400으로 거절한다.
+        [Test]
+        public void 캐릭터를_모르면_색만_바꿀_때_캐릭터_칸을_빼고_보낸다()
+        {
+            var seen = new List<SetCharacterAppearanceRequest>();
+            var (vm, _) = NewAppearanceViewModel(103, 202, SaveAppearance(seen), body: 0);
+            vm.SelectSlot(LockerViewModel.HairRowId);
+
+            vm.SelectItemAsync(204).Forget();
+            StringAssert.DoesNotContain("bodyStyleId", GameFramework.Http.HttpJson.SerializeObject(seen[0]));
+
+            vm.SelectSlot(LockerViewModel.BodyRowId);
+            vm.SelectItemAsync((int)ChibiBodyStyle.Girl).Forget();
+            StringAssert.Contains("bodyStyleId", GameFramework.Http.HttpJson.SerializeObject(seen[1]));
         }
 
         [Test]
@@ -426,21 +476,21 @@ namespace LOP.Tests
 
             vm.SelectItemAsync(104).Forget();
 
-            Assert.AreEqual("고를 수 없는 색이에요", vm.Message.CurrentValue);
-            Assert.AreEqual(new CharacterAppearance(103, 202), appearance.Current.CurrentValue);
+            Assert.AreEqual("고를 수 없는 외형이에요", vm.Message.CurrentValue);
+            Assert.AreEqual(new CharacterAppearance(103, 202, 1), appearance.Current.CurrentValue);
         }
 
         [Test]
         public void 전부_기본으로는_외형도_기본값으로_한_번_저장한다()
         {
             var seen = new List<SetCharacterAppearanceRequest>();
-            var (vm, appearance) = NewAppearanceViewModel(104, 203, SaveAppearance(seen));
+            var (vm, appearance) = NewAppearanceViewModel(104, 203, SaveAppearance(seen), body: 2);
 
             vm.ResetAllAsync().Forget();
 
             Assert.AreEqual(1, seen.Count);
             Assert.AreEqual((101, 201), (seen[0].skinColorId, seen[0].hairColorId));
-            Assert.AreEqual(new CharacterAppearance(101, 201), appearance.Current.CurrentValue);
+            Assert.AreEqual(new CharacterAppearance(101, 201, 2), appearance.Current.CurrentValue, "고른 캐릭터는 되돌리지 않는다");
         }
 
         [Test]

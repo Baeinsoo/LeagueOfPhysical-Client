@@ -6,7 +6,7 @@ using R3;
 namespace LOP
 {
     /// <summary>
-    /// "내 캐릭터 외형"(피부·머리 색 번호). 앱 범위 — 입장 때 받고 라커룸 변경 응답을 반영한다(ADR 0021).
+    /// "내 캐릭터 외형"(피부·머리 색 번호, 캐릭터 번호). 앱 범위 — 입장 때 받고 라커룸 변경 응답을 반영한다(ADR 0021).
     /// 조회가 실패하면 이전 값을 그대로 둔다. 받기 전엔 0(모름) — 그리는 쪽이 기본값으로 그린다.
     /// </summary>
     public class CharacterAppearanceStore : IDisposable
@@ -68,7 +68,8 @@ namespace LOP
         private bool TrySet(CharacterAppearanceResponse response)
         {
             if (response == null || response.code != ResponseCode.SUCCESS || response.characterAppearance == null) return false;
-            _current.Value = new CharacterAppearance(response.characterAppearance.skinColorId, response.characterAppearance.hairColorId);
+            _current.Value = new CharacterAppearance(response.characterAppearance.skinColorId, response.characterAppearance.hairColorId,
+                response.characterAppearance.bodyStyleId);
             return true;
         }
 

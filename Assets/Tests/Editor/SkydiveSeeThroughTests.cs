@@ -128,10 +128,25 @@ public class SkydiveSeeThroughTests
         foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:Material", new[] { "Assets/Characters", "Assets/Art/Characters" }))
         {
             var m = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
-            if (m == null || m.shader != toon) continue;
+            if (m == null || m.shader != toon) continue;   // LOP/ToonCharacter는 비치기 코드가 아예 없다
             Assert.That(m.GetFloat("_UseRegions"), Is.EqualTo(1f), m.name);
             checkedCount++;
         }
-        Assert.That(checkedCount, Is.GreaterThanOrEqualTo(3), "치비·RodinA 몸·얼굴");
+        Assert.That(checkedCount, Is.GreaterThanOrEqualTo(1), "LOP/Toon을 쓰는 캐릭터 재질");
+    }
+
+    //  선수 셰이더에는 비치기 코드가 없어야 한다 — 있으면 가림 처리 때 내 몸까지 점으로 지워진다.
+    [Test]
+    public void 선수_재질은_비치기를_모르는_셰이더를_쓴다()
+    {
+        StringAssert.DoesNotContain("_LOPSeeThrough", System.IO.File.ReadAllText("Assets/Shaders/LOP/LOPToonCharacter.shader"));
+        var player = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Characters/Chibi/Chibi.prefab");
+        var renderers = player.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        Assert.That(renderers.Length, Is.EqualTo(5));
+        foreach (var r in renderers)
+        foreach (var m in r.sharedMaterials)
+        {
+            Assert.That(m.shader.name, Is.EqualTo("LOP/ToonCharacter"), r.name);
+        }
     }
 }

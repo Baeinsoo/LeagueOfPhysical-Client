@@ -13,7 +13,7 @@ namespace LOP.UI
             ResponseCode.ACCOUNT_FROZEN => "계정이 일시 정지 상태",
             ResponseCode.ECONOMY_DISABLED => "지금은 상점을 쓸 수 없습니다",
             ResponseCode.WALLET_FULL => "지갑이 가득 찼습니다",
-            ResponseCode.INVALID_APPEARANCE_COLOR => "고를 수 없는 색이에요",
+            ResponseCode.INVALID_APPEARANCE_COLOR => "고를 수 없는 외형이에요",
             _ => "잠시 뒤 다시 시도",
         };
     }

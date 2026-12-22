@@ -67,8 +67,9 @@ namespace LOP.Tests
         }
 
         //  옛 치비의 머리 위 카드는 정수리 위 0.22 m에 아래 끝이 있었다(머리 뼈 + 0.45 + 0.55, 정수리 = 뼈 + 0.78).
-        [Test]
-        public void RodinA_머리_위_카드_아래_끝은_정수리_바로_위다()
+        [TestCase(ChibiBodyStyle.Boy)]
+        [TestCase(ChibiBodyStyle.Girl)]
+        public void 선수_몸_머리_위_카드_아래_끝은_정수리_바로_위다(ChibiBodyStyle style)
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ChibiPath));
             try
@@ -77,14 +78,14 @@ namespace LOP.Tests
                 var crown = ChibiHeadSpots.Crown(go.transform.Find(ChibiRig.ModelChildName), head);
                 float h = CardRushHeadCardView.MineHeight;
                 float bottom = CardRushHeadCardView.CardCenter(crown, h).y - h * 0.5f;
-                float top = TopOfBody(go);
+                float top = TopOfBody(go, style);
                 Assert.That(bottom - top, Is.InRange(0.1f, 0.3f), "카드 아래 끝 − 몸 꼭대기(바보털 포함)");
             }
             finally { Object.DestroyImmediate(go); }
         }
 
         [Test]
-        public void RodinA_얼굴_자리는_얼굴_그림_면의_앞_가운데이고_몸_앞을_본다()
+        public void 선수_몸_얼굴_자리는_얼굴_그림이_그려지는_면의_앞_가운데이고_몸_앞을_본다()
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ChibiPath));
             try
@@ -94,11 +95,12 @@ namespace LOP.Tests
                 Assert.IsNotNull(spot);
                 Assert.That(Vector3.Dot(spot.forward, Vector3.forward), Is.GreaterThan(0.999f));
 
-                var body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
+                var body = ChibiFace.ModelFaceRenderer(go);
                 var baked = new Mesh();
                 body.BakeMesh(baked, true);
-                var verts = baked.vertices;
-                var face = baked.GetTriangles(1).Select(i => body.transform.TransformPoint(verts[i])).ToArray();
+                var uv = baked.uv2;
+                var face = baked.vertices.Where((_, i) => uv[i].x >= 0f && uv[i].x <= 1f && uv[i].y >= 0f && uv[i].y <= 1f)
+                    .Select(v => body.transform.TransformPoint(v)).ToArray();
                 Object.DestroyImmediate(baked);
                 float minY = face.Min(p => p.y), maxY = face.Max(p => p.y), maxZ = face.Max(p => p.z);
                 Assert.AreEqual((minY + maxY) * 0.5f, spot.position.y, 0.03f, "얼굴 높이 가운데");
@@ -130,9 +132,9 @@ namespace LOP.Tests
             }
         }
 
-        private static float TopOfBody(GameObject go)
+        private static float TopOfBody(GameObject go, ChibiBodyStyle style)
         {
-            var body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
+            var body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == "Hair" + ChibiBodyStyles.SuffixOf(style));
             var baked = new Mesh();
             body.BakeMesh(baked, true);
             float top = baked.vertices.Max(v => body.transform.TransformPoint(v).y);

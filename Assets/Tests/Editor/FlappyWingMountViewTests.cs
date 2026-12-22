@@ -640,6 +640,29 @@ namespace LOP.Tests
                             "기울기 " + tilt.ToString("F1") + "° 잰 머리 꼭대기 " + measured.ToString("F3"));
         }
 
+        //  두 캐릭터는 머리 모양이 다르다 — 고른 캐릭터의 머리에 맞아야 별이 머리에 묻히거나 뜨지 않는다.
+        [TestCase(true, 0f)]
+        [TestCase(true, 0.6f)]
+        [TestCase(true, -0.6f)]
+        [TestCase(false, 0f)]
+        [TestCase(false, 0.6f)]
+        [TestCase(false, -0.6f)]
+        public void 소녀여도_머리_꼭대기_높이가_실제_머리와_맞는다(bool round, float step)
+        {
+            Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
+            ChibiBodyStyles.Apply(visual, ChibiBodyStyle.Girl);
+            world.GameplayStartTick = 0;
+            if (round) assets.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Blue);
+            assets.State[Blue] = MountLoad.Ready;
+            for (int i = 0; i < 30; i++)
+            {
+                visual.transform.position = new Vector3(0f, i * step, 0f);
+                view.LateTick(1f / 30f);
+            }
+            float measured = MountSilhouette.HighestY(new[] { Model.gameObject }) - (visual.transform.position.y + 0.9f);
+            Assert.AreEqual(measured, FlappyMountHead.TopAboveBallOf(visual.transform), 0.015f, "잰 머리 꼭대기 " + measured.ToString("F3"));
+        }
+
         //  내 새의 그림은 한 틱 뒤 시각에 그려진다 — 기울기도 그 시각의 시뮬 속도로. 최신 틱 속도를 쓰면 날갯짓에 부리가 먼저 든다.
         [Test]
         public void 내_새_기울기는_그리는_시각의_시뮬_속도를_따른다()

@@ -110,12 +110,12 @@ namespace LOP.Tests
             {
                 DisplayName = "Kim",
                 AccountLevel = 2,
-                CharacterAppearance = new CharacterAppearanceInfo { SkinColorId = 103, HairColorId = 204 },
+                CharacterAppearance = new CharacterAppearanceInfo { SkinColorId = 103, HairColorId = 204, BodyStyleId = 2 },
             };
 
             var look = PlayerLookFromProto.Convert(proto);
 
-            Assert.AreEqual(new CharacterAppearance(103, 204), look.CharacterAppearance);
+            Assert.AreEqual(new CharacterAppearance(103, 204, 2), look.CharacterAppearance);
         }
 
         //  옛 서버는 칸을 비워 보낸다 — 0(모름)으로 받아 그리는 쪽이 기본값으로 바꾼다. 끊기지 않는다.

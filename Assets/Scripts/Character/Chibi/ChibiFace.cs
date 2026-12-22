@@ -3,7 +3,7 @@ using UnityEngine;
 namespace LOP
 {
     /// <summary>
-    /// 표정 칸을 고른다. 몸 메시에 얼굴 그림 재질(<c>_FaceMap</c>)이 이미 달려 있으면(RodinA) 그 재질의 칸만 바꾸고,
+    /// 표정 칸을 고른다. 몸 재질이 얼굴 그림(<c>_FaceMap</c>)까지 그리면(선수 몸) 그 재질의 칸만 바꾸고,
     /// 없으면(PolyOne 치비 등) 머리 앞에 곡면 얼굴 판을 붙이고 모델의 원래 눈 메시는 끈다.
     /// 판의 반지름·중심·방향은 머리 뼈 로컬 좌표 — 기본값은 <see cref="ChibiHeadFrame"/>(PolyOne 치비 관례)다.
     /// </summary>
@@ -67,18 +67,24 @@ namespace LOP
             if (instance != null) { DestroyImmediate(instance); }
         }
 
-        /// <summary>몸 메시 중 얼굴 그림 재질(<c>_FaceMap</c>)을 단 렌더러. 없으면 null — 그때는 얼굴 판을 붙인다.</summary>
+        /// <summary>
+        /// 몸 메시 중 얼굴 그림(<c>_FaceMap</c>)을 그리는 렌더러. 없으면 null — 그때는 얼굴 판을 붙인다.
+        /// 캐릭터 둘의 몸이 함께 들어 있으면 켜진 쪽이 먼저다(머리카락도 같은 셰이더라 <c>_UseFace</c>가 켜진 재질만 본다).
+        /// </summary>
         public static SkinnedMeshRenderer ModelFaceRenderer(GameObject body)
         {
             if (body == null) return null;
+            SkinnedMeshRenderer hidden = null;
             foreach (var r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 foreach (var m in r.sharedMaterials)
                 {
-                    if (m != null && m.HasProperty("_FaceMap")) return r;
+                    if (m == null || !m.HasProperty("_FaceMap") || m.HasProperty("_UseFace") && m.GetFloat("_UseFace") < 0.5f) continue;
+                    if (r.gameObject.activeSelf) return r;
+                    hidden = hidden != null ? hidden : r;
                 }
             }
-            return null;
+            return hidden;
         }
 
         public void Build()

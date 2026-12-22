@@ -72,11 +72,11 @@ namespace LOP.Tests
         public void 캐릭터_외형을_저장한다()
         {
             var m = Message();
-            m.Placements[0].CharacterAppearance = new CharacterAppearanceInfo { SkinColorId = 105, HairColorId = 202 };
+            m.Placements[0].CharacterAppearance = new CharacterAppearanceInfo { SkinColorId = 105, HairColorId = 202, BodyStyleId = 2 };
 
             var a = MatchResultCapture.From(m, "M1", Match()).participants[0];
 
-            Assert.AreEqual(new CharacterAppearance(105, 202), a.look.CharacterAppearance);
+            Assert.AreEqual(new CharacterAppearance(105, 202, 2), a.look.CharacterAppearance);
         }
 
         [Test]

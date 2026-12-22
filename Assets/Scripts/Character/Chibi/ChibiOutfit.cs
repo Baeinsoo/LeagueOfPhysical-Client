@@ -4,12 +4,11 @@ namespace LOP
 {
     public readonly struct ChibiColors
     {
-        public readonly Color Top, Skin, Hair, Bottom, Shoe, Outline;
+        public readonly Color Top, Skin, Hair, Bottom;
 
-        public ChibiColors(Color top, Color skin, Color hair, Color bottom, Color shoe)
+        public ChibiColors(Color top, Color skin, Color hair, Color bottom)
         {
-            Top = top; Skin = skin; Hair = hair; Bottom = bottom; Shoe = shoe;
-            Outline = new Color(top.r * 0.4f, top.g * 0.4f, top.b * 0.4f, 1f);
+            Top = top; Skin = skin; Hair = hair; Bottom = bottom;
         }
     }
 
@@ -23,12 +22,9 @@ namespace LOP
             {
                 r.GetPropertyBlock(block);
                 block.SetColor("_TopColor", c.Top);
-                block.SetColor("_SleeveColor", c.Top);
                 block.SetColor("_BottomColor", c.Bottom);
-                block.SetColor("_ShoeColor", c.Shoe);
                 block.SetColor("_SkinColor", c.Skin);
                 block.SetColor("_HairColor", c.Hair);
-                block.SetColor("_OutlineColor", c.Outline);
                 r.SetPropertyBlock(block);
             }
         }

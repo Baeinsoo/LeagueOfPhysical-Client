@@ -1,3 +1,5 @@
+using Newtonsoft.Json;
+
 namespace LOP
 {
     /// <summary>외형을 통째로 바꾼다 — 한 부위만 바꿀 때도 다른 부위의 지금 값을 함께 보낸다.</summary>
@@ -5,5 +7,9 @@ namespace LOP
     {
         public int skinColorId;
         public int hairColorId;
+
+        /// <summary>모르면(캐릭터 칸이 없는 옛 백엔드에서 받음) null — 빼고 보내야 저장된 캐릭터를 덮지 않고, 옛 백엔드도 거절하지 않는다.</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? bodyStyleId;
     }
 }

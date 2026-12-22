@@ -1,20 +1,25 @@
-/* 타이틀 — 시안 title-a.html A1. 1920×1080 기준, 패널 Expand(ADR 0019)라 위·아래 가운데 묶음은 비율과 상관없이 가운데에 선다 */
-.title-root { flex-grow: 1; background-color: #262458; }
-.title-root .kit-stage__light { left: 24%; width: 52%; top: 10%; height: 80%; }
-
-.title-logo { position: absolute; left: 0; right: 0; top: 150px; align-items: center; rotate: -4deg; }
-.title-logo__top { margin-bottom: -18px; }
-.title-logo__top .sticker__face { padding: 10px 56px; }
-.title-logo__top-text { font-size: 64px; color: var(--lop-ink); letter-spacing: 6px; white-space: nowrap; }
-.title-logo__big { --sticker-face: var(--lop-reward); --sticker-back-x: 12; --sticker-back-y: 18; }
-.title-logo__big .sticker__face { padding: 10px 90px 0 90px; }
-.title-logo__big-text { font-size: 190px; color: var(--lop-ink); letter-spacing: 4px; white-space: nowrap; }
-.title-logo__sub { margin-top: 34px; }
-
-.title-progress { position: absolute; left: 0; right: 0; bottom: 150px; align-items: center; }
-.title-progress__bar { width: 900px; }
-.title-progress__step { margin-top: 16px; font-size: 30px; color: var(--lop-face); text-shadow: 2px 3px 0 var(--lop-ink-deep); -unity-text-align: middle-center; }
-
-.title-version { position: absolute; left: 80px; bottom: 76px; font-size: 22px; color: var(--lop-face); opacity: 0.7; }
-
-.title-ticker { position: absolute; left: 0; right: 0; bottom: 0; }
+.title-root { flex-grow:1; background-color:#211642; overflow:hidden; }
+.title-entrance {
+    position:absolute; left:0; right:0; top:0; bottom:0;
+    background-image:url("Entrance.png");
+    background-size:cover;
+    background-position:38% 94%;
+    background-repeat:no-repeat;
+}
+.title-safe { flex-grow:1; align-items:center; }
+.title-logo { position:absolute; left:48px; top:74px; transform-origin:0 0; scale:0.39 0.39; width:1150px; height:476px; align-items:center; justify-content:center; rotate:-4deg; }
+.title-logo__top, .title-logo__big, .title-logo__sub { align-items:center; justify-content:center; flex-shrink:0; }
+.title-logo__top { width:650px; height:122px; margin-bottom:-12px; padding-bottom:8px; }
+.title-logo__top-text { font-size:66px; letter-spacing:6px; color:#FFFFFF; white-space:nowrap; }
+.title-logo__big { width:1100px; height:256px; padding-bottom:16px; }
+.title-logo__big-text { font-size:181px; color:#FFFDF0; -unity-font-style:italic; -unity-text-outline-width:9px; -unity-text-outline-color:#231348; padding:0 44px; white-space:nowrap; }
+.title-logo__sub { width:448px; height:98px; margin-top:-24px; padding-bottom:6px; }
+.title-logo__sub-text { font-size:46px; color:#FFE68D; letter-spacing:3px; }
+.title-medal { position:absolute; top:-100px; width:158px; height:126px; background-image:url("../LobbyHome/Art/Medal.png"); }
+.title-progress { position:absolute; bottom:94px; width:54%; max-width:1120px; align-items:center; }
+.title-track { width:100%; background-color:#211342; border-radius:22px; padding:6px; border-width:3px; border-color:#918AEC; }
+.title-progress .title-progress__bar { height:22px; width:100%; border-radius:12px; }
+.title-progress__bar .kit-meter__fill { background-color:#FFD341; border-top-width:5px; border-top-color:#FFF19D; border-radius:12px; }
+.title-progress__step { margin-top:14px; font-size:32px; color:white; -unity-text-outline-color:#211642; -unity-text-outline-width:2px; }
+.title-version { position:absolute; right:34px; top:28px; font-size:22px; color:#FFFFFF; background-color:rgba(26,14,66,0.72); padding:4px 14px; border-radius:16px; }
+.title-ticker { position:absolute; left:0; right:0; bottom:0; }

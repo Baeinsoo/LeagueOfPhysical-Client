@@ -1,5 +1,6 @@
 /* 로그인 — 타이틀 위 아래 가운데에 버튼 줄. 화면 전체를 덮는 판이 없다(뒤의 타이틀이 그대로 보인다) */
 .login-root { flex-grow: 1; }
+.login-safe { flex-grow:1; }
 .login-group { position: absolute; left: 0; right: 0; bottom: 120px; align-items: center; }
 .login-row { flex-direction: row; align-items: center; }
 .login-root .login-guest { width: 400px; height: 150px; margin-right: 40px; }

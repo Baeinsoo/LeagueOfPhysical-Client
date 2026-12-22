@@ -50,8 +50,7 @@ namespace LOP.UI
                 var button = new Button(() => _vm.SelectGame(index));
                 button.AddToClassList("kit-press");
                 button.AddToClassList("kit-card");
-                var sticker = new StickerElement();
-                sticker.AddToClassList("sticker--card");
+                KitPlate.AddBackground(button, "kit-choice");
 
                 var art = new VisualElement();
                 art.AddToClassList("kit-card__art");
@@ -59,15 +58,15 @@ namespace LOP.UI
 
                 var name = new Label();
                 name.AddToClassList("kit-card__name");
+                name.AddToClassList("kit-title");
                 KitEllipsis.SetText(name, game.Name);
                 var desc = new Label();
                 desc.AddToClassList("kit-card__desc");
                 KitEllipsis.SetText(desc, game.Description);
 
-                sticker.Add(art);
-                sticker.Add(name);
-                sticker.Add(desc);
-                button.Add(sticker);
+                button.Add(art);
+                button.Add(name);
+                button.Add(desc);
                 _cards.Add(button);
             }
         }
@@ -103,6 +102,7 @@ namespace LOP.UI
             chip.AddToClassList("kit-press");
             chip.name = (grid ? "grid-map-" : "row-map-") + map.MapId;
             chip.AddToClassList("venue");
+            KitPlate.AddBackground(chip, "kit-choice");
             var art = new VisualElement { pickingMode = PickingMode.Ignore };
             art.AddToClassList("venue-art");
             LobbyArtwork.Apply(art, _vm.Games[_vm.GameIndex.CurrentValue].GameModeId, map.MapId);

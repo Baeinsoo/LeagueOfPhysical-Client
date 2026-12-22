@@ -69,7 +69,7 @@
         <ui:VisualElement name="tags" class="tags" picking-mode="Ignore" />
         <!-- 선수 입장: 위 제목, 아래 자리 순서 이름표. 입장 중에만 보인다. -->
         <ui:VisualElement name="intro" class="intro" picking-mode="Ignore">
-            <ui:Label name="intro-title" class="intro-title" text="벽 허물기" picking-mode="Ignore" />
+            <ui:Label name="intro-title" class="kit-title intro-title" text="벽 허물기" picking-mode="Ignore" />
             <ui:Label name="intro-sub" class="intro-sub" text="선수 입장" picking-mode="Ignore" />
             <ui:VisualElement name="intro-chips" class="intro-chips" picking-mode="Ignore" />
         </ui:VisualElement>

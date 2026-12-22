@@ -116,8 +116,10 @@ namespace LOP.UI
                 tab.AddToClassList("kit-press");
                 tab.AddToClassList("kit-chip");
                 tab.AddToClassList("shop-tab");
+                KitPlate.AddBackground(tab, "kit-choice");
                 var text = new Label();
                 text.AddToClassList("kit-chip__text");
+                text.AddToClassList("kit-title");
                 KitEllipsis.SetText(text, slot.Name);
                 tab.Add(text);
                 tab.userData = slotId;
@@ -143,12 +145,13 @@ namespace LOP.UI
             _grid.Clear();
             if (items == null) return;
 
+            _grid.EnableInClassList("shop-grid--featured", items.Count <= 4);
             long coins = _viewModel.Coins.CurrentValue;
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];
                 int cosmeticId = item.CosmeticId;
-                var card = BuildCard(item.Name, i, () => _viewModel.Select(cosmeticId), out var state);
+                var card = BuildCard(item.Name, i, () => _viewModel.Select(cosmeticId), out var state, _viewModel.CosmeticById(cosmeticId));
                 var (text, dim) = ShopFormat.StateLine(item, coins);
                 state.text = text;
                 state.EnableInClassList("shop-card__state--dim", dim);
@@ -172,36 +175,31 @@ namespace LOP.UI
             else _confirmRemaining.text = remaining;
         }
 
-        /// <summary>상점·라커룸이 같이 쓰는 카드 — 아이콘 자리(이름 첫 글자), 이름(말줄임), 상태 줄.</summary>
-        internal static Button BuildCard(string itemName, int index, System.Action onClick, out Label state)
+        /// <summary>상점과 라커룸에서 같은 품목을 같은 아이콘으로 표시한다.</summary>
+        internal static Button BuildCard(string itemName, int index, System.Action onClick, out Label state, LOP.MasterData.Cosmetic cosmetic = null)
         {
             var card = new Button(onClick);
             card.AddToClassList("kit-press");
             card.AddToClassList("kit-card");
             card.AddToClassList("shop-card");
-            var sticker = new StickerElement();
-            sticker.AddToClassList("sticker--card");
+            KitPlate.AddBackground(card, "kit-choice");
 
-            //  아이템 그림이 아직 없어 이름 첫 글자를 색 판 위에 둔다(종목 카드와 같은 자리).
-            var art = new VisualElement();
+            var art = new VisualElement { pickingMode = PickingMode.Ignore };
             art.AddToClassList("kit-card__art");
             art.AddToClassList($"kit-card__art--{index % 5}");
-            var initial = new Label(string.IsNullOrEmpty(itemName) ? "?" : itemName.Substring(0, 1));
-            initial.AddToClassList("kit-title");
-            initial.AddToClassList("kit-card__art-text");
-            art.Add(initial);
+            if (cosmetic != null) art.Add(new CosmeticIcon(cosmetic));
 
             var name = new Label();
             name.AddToClassList("kit-card__name");
+            name.AddToClassList("kit-title");
             KitEllipsis.SetText(name, itemName);
 
             state = new Label();
             state.AddToClassList("kit-card__desc");
 
-            sticker.Add(art);
-            sticker.Add(name);
-            sticker.Add(state);
-            card.Add(sticker);
+            card.Add(art);
+            card.Add(name);
+            card.Add(state);
             return card;
         }
 

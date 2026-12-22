@@ -1,14 +1,15 @@
 /* 키트 라커룸 — 1920×1080 기준. 왼쪽 슬롯 줄(560), 오른쪽 가진 것 그리드(상점 카드 꼴), 아래 버튼 줄. */
 .locker-body { justify-content: flex-start; align-items: stretch; }
-.locker-main { flex-direction: row; flex-grow: 1; }
+.locker-main { flex-direction: row; flex-grow: 1; flex-basis:0; min-height:0; }
 
-.locker-slots { width: 560px; flex-shrink: 0; margin-right: 32px; }
-.locker-slot { height: 120px; margin: 8px 12px 16px 6px; }
-.locker-slot .sticker { flex-grow: 1; }
-.locker-slot .sticker__face { align-items: flex-start; justify-content: center; padding: 0 28px; }
-.locker-slot--picked .sticker { --sticker-ring: var(--lop-reward); --sticker-ring-width: 6; }
-.locker-slot__name { font-size: 24px; color: var(--lop-ink); opacity: 0.6; white-space: nowrap; }
-.locker-slot__equipped { font-size: 34px; color: var(--lop-ink); max-width: 480px; overflow: hidden; white-space: nowrap; }
+.locker-slots { flex-grow:1; min-height:0; }
+.locker-slot { height:108px; flex-shrink:0; margin:4px 8px 10px 0; }
+.locker-slot .kit-choice { --plate-tilt:0.12; }
+.locker-slot.kit-press { align-items:flex-start; justify-content:center; padding:0 22px 6px 84px; }
+.locker-slot .locker-slot__name, .locker-slot .locker-slot__equipped { color:#FFF8E8; }
+.locker-slot--picked .locker-slot__name, .locker-slot--picked .locker-slot__equipped { color:#211642; }
+.locker-slot__name { font-size: 24px; color: var(--lop-ink); opacity: 0.88; white-space: nowrap; }
+.locker-slot__equipped { font-size: 34px; color: var(--lop-ink); max-width: 310px; overflow: hidden; white-space: nowrap; }
 
 .locker-grid { flex-grow: 1; }
 
@@ -21,3 +22,24 @@
 .locker-swatch { width: 120px; height: 120px; border-radius: 60px; border-width: 6px; border-color: var(--lop-ink); }
 /* 칩 뒤판은 무채색 — 종목 카드처럼 칸마다 다른 색 판이면 같은 피부색도 달라 보인다 */
 .kit-card__art.locker-swatch-art { background-color: var(--lop-face); }
+.locker-rail { width:28%; flex-shrink:0; margin-right:26px; }
+.locker-inventory { flex-grow:1; flex-basis:0; }
+.locker-number { position:absolute; left:24px; color:#8ADFFF; font-size:34px; }
+.locker-slot--picked .locker-number { color:#9C4A11; }
+.locker-grid .shop-card { width:30%; margin:8px 1.5% 18px 1.5%; }
+.locker-grid .kit-card__art { border-radius:17px; }
+.locker-grid .locker-swatch { border-width:5px; border-color:#322155; border-top-color:#FFFFFF; }
+.locker-empty { position:absolute; top:45%; align-self:center; color:#F6EDFF; font-size:32px; display:none; }
+.locker-bar { margin-top:14px; background-color:rgba(24,13,66,0.68); padding:0 24px; border-radius:24px; }
+.locker-message { color:#FFDA70; }
+.locker-loadout { height:212px; flex-shrink:0; margin-top:12px; border-top-width:2px; border-top-color:#7466BF; }
+.locker-loadout-title { font-size:32px; color:#FFDB71; margin:14px 0 10px 4px; }
+.locker-loadout-list .unity-scroll-view__content-container { flex-direction:row; }
+.locker-shortcut.kit-press { width:130px; height:132px; flex-shrink:0; margin-right:12px; align-items:center; justify-content:center; background-color:#524597; border-width:3px; border-color:#8673D4; border-radius:19px; }
+.locker-shortcut.kit-press:hover, .locker-shortcut.kit-press:focus { background-color:#6554AA; }
+.locker-shortcut.kit-press.locker-shortcut--selected { background-color:#74529C; border-color:#FFDB71; }
+.locker-shortcut .locker-shortcut__icon { width:108px; height:88px; }
+.locker-shortcut .cosmetic-title { font-size:20px; padding:4px; }
+.locker-shortcut__caption { font-size:23px; color:white; }
+.locker-empty { top:32%; }
+.locker-grid .shop-card .kit-card__name, .locker-grid .shop-card .kit-card__desc { align-self:stretch; max-width:500px; }

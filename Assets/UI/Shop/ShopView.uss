@@ -5,9 +5,10 @@
 
 .shop-grid { flex-grow: 1; }
 .shop-grid .unity-scroll-view__content-container { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; padding: 8px 0; }
+.shop-card .kit-card__art { height: 168px; }
 .shop-card { height: 300px; flex-shrink: 0; margin: 8px 20px 16px 20px; }
 .shop-card__state--dim { opacity: 0.45; }
-.shop-card--picked .sticker { --sticker-ring: var(--lop-primary); --sticker-ring-width: 6; }
+.shop-card--picked .kit-card__name { color:#FFDD75; }
 
 .shop-message { flex-shrink: 0; font-size: 28px; color: var(--lop-live); -unity-font-style: bold; margin-bottom: 8px; display: none; }
 
@@ -31,4 +32,29 @@
 .shop-confirm__no { margin-right: 32px; }
 .shop-confirm__no .sticker { --sticker-face: var(--lop-ink); --sticker-back: var(--lop-ink-deep); }
 .shop-confirm__no .kit-btn__label { color: var(--lop-face); }
-
+.shop-tabs .shop-tab { height:76px; min-width:138px; padding:0 30px 6px 30px; justify-content:center; margin:0 10px 8px 0; background-color:transparent; border-width:0; }
+.shop-tab .kit-choice { --plate-tilt:0.14; }
+.shop-tab .kit-chip__text { color:white; font-size:30px; }
+.shop-tab.kit-chip--picked .kit-choice { --plate-top:#FFE891; --plate-bottom:#FFB532; --plate-rim:#FFF4BE; --plate-edge:#D36309; }
+.shop-tab.kit-chip--picked .kit-chip__text { color:#211642; }
+.shop-body .shop-grid { padding:12px 16px; background-color:rgba(28,16,72,0.68); border-radius:26px; }
+.shop-body .shop-card { width:18%; margin:8px 1% 18px 1%; }
+.shop-bar { padding:0 26px; background-color:rgba(24,13,66,0.8); border-radius:24px; margin-top:14px; }
+.shop-card .kit-card__art { border-radius:16px; }
+.shop-card .kit-card__art--0 { background-color:#FFAF8C; }
+.shop-card .kit-card__art--1 { background-color:#68E2DC; }
+.shop-card .kit-card__art--2 { background-color:#B5A6FF; }
+.shop-card .kit-card__art--3 { background-color:#FFDE88; }
+.shop-card .kit-card__art--4 { background-color:#99CDFF; }
+.cosmetic-icon { width:100%; height:100%; align-items:center; justify-content:center; }
+.cosmetic-title { color:white; background-color:#362269; padding:8px 24px; border-radius:16px; font-size:32px; }
+.shop-card .kit-card__name, .shop-card .kit-card__desc { align-self:stretch; max-width:500px; }
+.shop-card .kit-card__name { background-color:transparent; }
+.shop-card--picked .kit-card__name { color:#271448; }
+.shop-body .shop-tabs { justify-content:center; }
+.shop-grid--featured .unity-scroll-view__content-container { justify-content:center; padding-top:32px; }
+.shop-grid--featured .shop-card { width:22%; height:446px; }
+.shop-grid--featured .kit-card__art { height:300px; }
+.shop-grid--featured .kit-card__name { font-size:36px; }
+.shop-grid--featured .kit-card__desc { font-size:30px; }
+.shop-grid--featured .cosmetic-icon { width:88%; height:88%; }

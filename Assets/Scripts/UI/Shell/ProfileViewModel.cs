@@ -81,6 +81,8 @@ namespace LOP.UI
         private readonly CancellationTokenSource _cts = new();
 
         private readonly ReactiveProperty<IReadOnlyList<ProfileQueueStats>> _stats = new(null);
+        private readonly ReactiveProperty<string> _historyNotice = new("경기 기록을 불러오는 중…");
+        public ReadOnlyReactiveProperty<string> HistoryNotice => _historyNotice;
         private readonly ReactiveProperty<string> _status = new("불러오는 중…");
         private readonly ReactiveProperty<IReadOnlyList<ProfileMatchEntry>> _matches = new(null);
         private readonly ReactiveProperty<string> _identity = new(string.Empty);
@@ -217,6 +219,7 @@ namespace LOP.UI
             _stats.Dispose();
             _status.Dispose();
             _matches.Dispose();
+            _historyNotice.Dispose();
             _identity.Dispose();
             //  Level은 EconomyStore 소유라 여기서 dispose하지 않는다(스토어는 앱 범위로 더 길게 산다).
             _levelText.Dispose();
@@ -230,6 +233,7 @@ namespace LOP.UI
             if (string.IsNullOrEmpty(userId))
             {
                 _status.Value = "전적을 불러올 수 없습니다.";
+                _historyNotice.Value = "경기 기록을 불러오지 못했어요";
                 return;
             }
 
@@ -253,6 +257,7 @@ namespace LOP.UI
                 if (_cts.IsCancellationRequested) return;
 
                 _status.Value = "전적을 불러오지 못했습니다.";
+                _historyNotice.Value = "경기 기록을 불러오지 못했어요";
                 return;
             }
 
@@ -286,7 +291,9 @@ namespace LOP.UI
                 var response = await WebAPI.GetMatchHistory(userId, HistoryLimit, _cts.Token);
                 if (_cts.IsCancellationRequested) return;
 
-                _matches.Value = BuildMatches(response.matches, userId);
+                var entries = BuildMatches(response.matches, userId);
+                _historyNotice.Value = entries.Count == 0 ? "첫 경기를 마치면 여기에 기록이 표시돼요" : string.Empty;
+                _matches.Value = entries;
             }
             catch (OperationCanceledException)
             {
@@ -296,6 +303,7 @@ namespace LOP.UI
                 Debug.LogError($"Failed to load match history. Error: {e.Message}");
                 if (_cts.IsCancellationRequested) return;
 
+                _historyNotice.Value = "경기 기록을 불러오지 못했어요";
                 _matches.Value = new List<ProfileMatchEntry>();
             }
         }

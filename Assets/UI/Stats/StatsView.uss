@@ -58,3 +58,11 @@
     padding-right: 0;
     border-width: var(--lop-border-xs);
 }
+
+.stats-root {
+    --lop-surface: #FFF3D8;
+    --lop-surface-line: #322059;
+    --lop-text: #211642;
+    --lop-primary: #FFB526;
+    --lop-primary-shade: #843019;
+}

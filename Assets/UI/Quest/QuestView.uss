@@ -24,3 +24,9 @@
 /* I1: 크림 바탕에 노랑 글자는 대비가 거의 없다 — 잉크 글자 + 노랑 배지로(난이도 칩과 같은 꼴). */
 .quest-card__stamp { margin-left: auto; font-size: 28px; color: var(--lop-ink); background-color: var(--lop-reward); border-radius: 12px; padding: 4px 14px; rotate: -6deg; }
 .quest-card--done { opacity: 0.6; }
+.quest-section { background-color:rgba(26,15,72,0.72); border-radius:28px; padding:18px 22px; }
+.quest-section__title { color:#FFE280; }
+.quest-card { width:32%; margin-right:1%; margin-bottom:22px; }
+.quest-card__tier { flex-shrink:0; }
+.quest-card__reward { flex-shrink:1; white-space:normal; }
+.quest-card__reroll { flex-shrink:0; padding-left:20px; padding-right:20px; }

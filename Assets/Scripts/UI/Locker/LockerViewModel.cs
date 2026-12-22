@@ -59,6 +59,7 @@ namespace LOP.UI
 
         private readonly EconomyStore _store;
         private readonly CosmeticCatalog _catalog;
+        internal LOP.MasterData.Cosmetic CosmeticById(int id) => _catalog.ById(id);
         private readonly IUserDataStore _users;
         private readonly CharacterAppearanceStore _appearance;
         private readonly AppearanceColorPalette _palette;
@@ -321,7 +322,7 @@ namespace LOP.UI
 
         //  로드아웃에 그 슬롯 줄이 없으면 기본 품목을 입은 것으로 본다(캐릭터도 기본으로 그린다).
         //  단 아직 한 번도 못 받았으면(진행도 없음) 아무것도 입지 않은 것으로 둔다 — 지어내지 않는다.
-        private int EquippedIdOf(int slotId)
+        internal int EquippedIdOf(int slotId)
         {
             if (_store.Progress.CurrentValue == null) return 0;
 

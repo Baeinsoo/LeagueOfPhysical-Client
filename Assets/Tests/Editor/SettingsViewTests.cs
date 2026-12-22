@@ -14,7 +14,11 @@ namespace LOP.Tests
     {
         private const string Uxml = "Assets/UI/Shell/SettingsView.uxml";
         private const string Uss = "Assets/UI/Shell/SettingsView.uss";
-        private const string On = "kit-toggle__opt--on";
+        private static bool IsSelected(VisualElement option)
+        {
+            bool second = option.parent.ClassListContains("kit-switch--second");
+            return option.ClassListContains(second ? "kit-switch__second" : "kit-switch__first");
+        }
 
         private static readonly string[] Keys = { FlappyDisplayPrefs.ShakeOffKey, FlappyDisplayPrefs.ShowOpponentNamesKey, BrickWallStageLighting.HighFxKey, MoveStickPrefs.LockedKey };
         private readonly bool[] had = new bool[4];
@@ -56,14 +60,14 @@ namespace LOP.Tests
         public void 이동_조이스틱은_기본_따라오기이고_고정을_고르면_저장된다()
         {
             var root = Open();
-            Assert.IsTrue(root.Q("settings-stick-follow").ClassListContains(On), "기본 따라오기");
-            Assert.IsFalse(root.Q("settings-stick-locked").ClassListContains(On));
+            Assert.IsTrue(IsSelected(root.Q("settings-stick-follow")), "기본 따라오기");
+            Assert.IsFalse(IsSelected(root.Q("settings-stick-locked")));
 
             view.SetMoveStickLocked(true);
 
             Assert.IsTrue(MoveStickPrefs.Locked);
-            Assert.IsTrue(root.Q("settings-stick-locked").ClassListContains(On));
-            Assert.IsFalse(root.Q("settings-stick-follow").ClassListContains(On));
+            Assert.IsTrue(IsSelected(root.Q("settings-stick-locked")));
+            Assert.IsFalse(IsSelected(root.Q("settings-stick-follow")));
         }
 
         [Test]
@@ -81,7 +85,7 @@ namespace LOP.Tests
             {
                 StringAssert.Contains($"name=\"{n}\"", x);
             }
-            StringAssert.Contains("kit-toggle", x);
+            StringAssert.Contains("kit-switch", x);
         }
 
         [Test]
@@ -89,10 +93,10 @@ namespace LOP.Tests
         {
             var root = Open();
 
-            Assert.IsTrue(root.Q("settings-shake-on").ClassListContains(On), "흔들림 켜기");
-            Assert.IsFalse(root.Q("settings-shake-off").ClassListContains(On));
-            Assert.IsTrue(root.Q("settings-names-hide").ClassListContains(On), "상대 이름 숨기기");
-            Assert.IsFalse(root.Q("settings-names-show").ClassListContains(On));
+            Assert.IsTrue(IsSelected(root.Q("settings-shake-on")), "흔들림 켜기");
+            Assert.IsFalse(IsSelected(root.Q("settings-shake-off")));
+            Assert.IsTrue(IsSelected(root.Q("settings-names-hide")), "상대 이름 숨기기");
+            Assert.IsFalse(IsSelected(root.Q("settings-names-show")));
         }
 
         [Test]
@@ -103,8 +107,8 @@ namespace LOP.Tests
             view.SetShakeOff(true);
 
             Assert.IsTrue(FlappyDisplayPrefs.ShakeOff);
-            Assert.IsTrue(root.Q("settings-shake-off").ClassListContains(On));
-            Assert.IsFalse(root.Q("settings-shake-on").ClassListContains(On));
+            Assert.IsTrue(IsSelected(root.Q("settings-shake-off")));
+            Assert.IsFalse(IsSelected(root.Q("settings-shake-on")));
         }
 
         [Test]
@@ -115,8 +119,8 @@ namespace LOP.Tests
             view.SetShowOpponentNames(true);
 
             Assert.IsTrue(FlappyDisplayPrefs.ShowOpponentNames);
-            Assert.IsTrue(root.Q("settings-names-show").ClassListContains(On));
-            Assert.IsFalse(root.Q("settings-names-hide").ClassListContains(On));
+            Assert.IsTrue(IsSelected(root.Q("settings-names-show")));
+            Assert.IsFalse(IsSelected(root.Q("settings-names-hide")));
         }
 
         [Test]
@@ -124,13 +128,13 @@ namespace LOP.Tests
         {
             var root = Open();
             Assert.IsTrue(BrickWallStageLighting.HighFx, "기본 켜짐");
-            Assert.IsTrue(root.Q("settings-fx-on").ClassListContains(On));
+            Assert.IsTrue(IsSelected(root.Q("settings-fx-on")));
 
             view.SetHighFx(false);
 
             Assert.IsFalse(BrickWallStageLighting.HighFx);
-            Assert.IsTrue(root.Q("settings-fx-off").ClassListContains(On));
-            Assert.IsFalse(root.Q("settings-fx-on").ClassListContains(On));
+            Assert.IsTrue(IsSelected(root.Q("settings-fx-off")));
+            Assert.IsFalse(IsSelected(root.Q("settings-fx-on")));
 
             view.SetHighFx(true);
             Assert.IsTrue(BrickWallStageLighting.HighFx);

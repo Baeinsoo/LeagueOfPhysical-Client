@@ -1,10 +1,11 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements">
+<ui:UXML xmlns:lop="LOP.UI" xmlns:ui="UnityEngine.UIElements">
     <!-- Flappy 정보 HUD(spec §1·§5) — 위쪽은 정보, 아래쪽 엄지는 FlapPad. 전부 표시 전용(picking 통과). -->
     <Style src="RaceHud.uss" />
     <ui:VisualElement name="race-hud-root" class="race-hud-root" picking-mode="Ignore">
         <!-- 아이폰 카메라 쪽 여백·홈 막대를 피한다. 윈도우 매니저가 이 틀을 안전 영역만큼 들인다. -->
         <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
             <ui:VisualElement name="race-clock-plate" class="race-clock-plate" picking-mode="Ignore">
+                <lop:KitPlate class="kit-hud-plate" picking-mode="Ignore" />
                 <ui:Label name="race-clock" class="kit-title race-clock" text="0:00.0" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="race-progress" class="race-progress" picking-mode="Ignore">
@@ -18,6 +19,7 @@
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="race-rank-plate" class="race-rank-plate" picking-mode="Ignore">
+                <lop:KitPlate class="kit-hud-plate" picking-mode="Ignore" />
                 <ui:Label name="race-rank" class="kit-title race-rank" text="" picking-mode="Ignore" />
                 <ui:VisualElement class="race-rank-side" picking-mode="Ignore">
                     <ui:Label name="race-rank-unit" class="race-rank-unit" text="위" picking-mode="Ignore" />

@@ -22,7 +22,7 @@
     align-items: center;
     height: 105px;
     min-width: 582px;
-    background-color: rgba(24, 23, 43, 0.9);
+    background-color: var(--arena-board);
     border-width: 4px;
     border-color: rgba(255, 255, 255, 0.32);
     border-bottom-width: 10px;
@@ -38,7 +38,7 @@
     height: 100%;
     padding-left: 30px;
     padding-right: 24px;
-    background-color: rgb(198, 45, 58);
+    background-color: var(--arena-red);
 }
 
 .live-dot {
@@ -96,7 +96,7 @@
 .zone-bar {
     height: 10px;
     border-radius: 5px;
-    background-color: rgba(255, 255, 255, 0.16);
+    background-color: var(--arena-track);
     overflow: hidden;
 }
 
@@ -115,7 +115,7 @@
     width: 321px;
     height: 144px;
     padding: 6px 24px 0 24px;
-    background-color: rgba(24, 23, 43, 0.88);
+    background-color: var(--arena-board);
     border-width: 4px;
     border-color: rgba(255, 255, 255, 0.32);
     border-bottom-width: 10px;
@@ -195,7 +195,7 @@
     margin-left: 10px;
     padding-top: 8px;
     align-items: center;
-    background-color: rgba(24, 23, 43, 0.86);
+    background-color: var(--arena-board);
     border-width: 3px;
     border-bottom-width: 6px;
     border-color: rgba(255, 255, 255, 0.32);

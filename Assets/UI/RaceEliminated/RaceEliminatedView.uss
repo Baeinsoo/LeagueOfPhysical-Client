@@ -8,12 +8,16 @@
 
 .race-eliminated-title {
     font-size: 72px;
-    color: rgb(255, 92, 92);
+    color: var(--arena-red);
+    -unity-text-outline-width: 4px;
+    -unity-text-outline-color: var(--arena-ink);
     -unity-text-align: middle-center;
 }
 
 .race-eliminated-note {
     font-size: 26px;
-    color: rgba(255, 255, 255, 0.6);
+    color: white;
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: var(--arena-ink);
     -unity-text-align: middle-center;
 }

@@ -9,14 +9,14 @@
 }
 .round-text {
     padding: 2px 10px; border-radius: 5px;
-    background-color: rgba(10, 12, 20, 0.7);
+    background-color: var(--arena-glass);
     color: rgb(170, 178, 200); font-size: 18px;
 }
 .time-bar {
     margin-top: 4px; width: 260px; height: 8px; border-radius: 4px;
-    background-color: rgba(10, 12, 20, 0.7); overflow: hidden;
+    background-color: var(--arena-track); overflow: hidden;
 }
-.time-fill { height: 100%; width: 100%; background-color: rgb(120, 214, 140); }
+.time-fill { height: 100%; width: 100%; background-color: var(--arena-mint); }
 .time-fill--low { background-color: rgb(255, 92, 92); }
 
 .rule-row { flex-direction: row; align-items: center; margin-top: 4px; }
@@ -26,7 +26,7 @@
 }
 .rule-text {
     margin-top: 0; padding: 4px 16px; border-radius: 6px;
-    background-color: rgba(10, 12, 20, 0.82);
+    background-color: var(--arena-glass);
     color: rgb(233, 237, 245); font-size: 30px; -unity-font-style: bold;
     -unity-text-align: middle-center; white-space: nowrap;
 }
@@ -34,7 +34,7 @@
 .scoreboard {
     position: absolute; top: 14px; right: 14px; width: 260px;
     padding: 6px 8px; border-radius: 6px;
-    background-color: rgba(10, 12, 20, 0.7);
+    background-color: var(--arena-glass);
 }
 .score-row { flex-direction: row; align-items: center; height: 26px; }
 .score-row--mine { background-color: rgba(255, 255, 255, 0.12); border-radius: 4px; }
@@ -49,7 +49,7 @@
 }
 .prep-title {
     padding: 3px 14px; border-radius: 12px;
-    background-color: rgb(255, 210, 63);
+    background-color: var(--arena-gold);
     color: rgb(20, 16, 30); font-size: 26px;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
     rotate: -3deg;
@@ -58,7 +58,7 @@
 .ask-plate {
     flex-direction: row; align-items: center;
     padding: 10px 30px; border-radius: 26px;
-    background-color: rgb(28, 24, 46);
+    background-color: var(--arena-board);
     border-width: 6px; border-color: rgb(255, 255, 255);
 }
 .ask-text {
@@ -85,7 +85,7 @@
 
 .toast-sub {
     margin-top: 6px; padding: 4px 14px; border-radius: 6px;
-    background-color: rgba(10, 12, 20, 0.75);
+    background-color: var(--arena-glass);
     color: rgb(233, 237, 245); font-size: 22px; -unity-font-style: bold;
     -unity-text-align: middle-center; white-space: nowrap;
 }

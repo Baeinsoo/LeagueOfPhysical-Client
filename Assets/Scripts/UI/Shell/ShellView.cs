@@ -46,7 +46,7 @@ namespace LOP.UI
                     var coinText = Root.Q<Label>("shell-coin-text");
                     //  로비 칩과 같은 표기 — 아직 못 받았으면 "-".
                     Disposables.Add(_economy.Progress.CombineLatest(_economy.Coins, LobbyHomeView.CoinChipText)
-                        .Subscribe(text => coinText.text = $"🪙 {text}"));
+                        .Subscribe(text => coinText.text = text));
                 }
             }
         }

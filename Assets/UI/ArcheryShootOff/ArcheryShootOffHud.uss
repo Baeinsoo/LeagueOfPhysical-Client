@@ -42,7 +42,7 @@
 .shootoff-time {
     width: 220px;
     height: 10px;
-    background-color: rgba(12, 16, 20, 0.55);
+    background-color: var(--arena-track);
     border-top-left-radius: 5px; border-top-right-radius: 5px;
     border-bottom-left-radius: 5px; border-bottom-right-radius: 5px;
     overflow: hidden;
@@ -50,7 +50,7 @@
 .shootoff-time-fill {
     height: 100%;
     width: 100%;
-    background-color: rgb(255, 236, 150);
+    background-color: var(--arena-gold);
 }
 .shootoff-wind {
     flex-direction: row;
@@ -78,7 +78,7 @@
     font-size: 26px;
     -unity-font-style: bold;
     color: rgb(255, 255, 255);
-    background-color: rgba(12, 16, 20, 0.62);
+    background-color: var(--arena-glass);
     border-top-left-radius: 24px; border-top-right-radius: 24px;
     border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
 }
@@ -90,7 +90,7 @@
     align-self: center;
     width: 720px;
     padding: 14px 20px;
-    background-color: rgba(12, 16, 20, 0.72);
+    background-color: transparent;
     border-top-left-radius: 16px; border-top-right-radius: 16px;
     border-bottom-left-radius: 16px; border-bottom-right-radius: 16px;
 }
@@ -140,7 +140,7 @@
 .shootoff-intro {
     position: absolute;
     left: 0; right: 0; top: 0; bottom: 0;
-    background-color: rgb(20, 24, 32);
+    background-color: var(--arena-board);
     align-items: center;
     justify-content: center;
     opacity: 0;
@@ -163,7 +163,7 @@
 .cutin { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: none; }
 .cutin-band {
     position: absolute; left: -8%; right: -8%; top: 22%; height: 56%;
-    rotate: -7deg; background-color: rgb(14, 11, 18); overflow: hidden;
+    rotate: -7deg; background-color: var(--arena-board); overflow: hidden;
     border-top-width: 6px; border-bottom-width: 6px; border-top-color: rgb(255, 255, 255); border-bottom-color: rgb(255, 255, 255);
 }
 .cutin-lines { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }

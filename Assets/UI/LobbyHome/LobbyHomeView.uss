@@ -84,7 +84,7 @@
 .sport-copy { width:54%; padding:0 28px 6px 6px; justify-content:center; align-items:center; }
 .sport-heading { width:100%; align-items:center; }
 .sport-name, .sport-map { width:96%; max-width:440px; overflow:hidden; white-space:nowrap; -unity-text-align:middle-center; font-size:51px; }
-.lobbyhome-root .sport-map { color:#FFBCE6; font-size:36px; -unity-text-outline-width:0; }
+.lobbyhome-root .sport-map { color:#FFBCE6; font-size:36px; -unity-text-outline-width:0; text-shadow:0 0 0 transparent; }
 .lobbyhome-rankedchip { padding:6px 46px 12px 46px; justify-content:center; }
 .league-note { position:absolute; top:20px; right:40px; color:#FFE590; font-size:23px; }
 .lobbyhome-rankcard__text { flex-grow:1; flex-shrink:1; overflow:hidden; }
@@ -98,7 +98,6 @@
 .ranked .lobbyhome-col--left { bottom:505px; }
 .ranked .lobbyhome-col--left .side-action { width:157px; height:109px; }
 .ranked .lobbyhome-col--left .caption { font-size:32px; bottom:-13px; }
-.ticker-bleed { position:absolute; left:-50%; right:-50%; bottom:-50%; height:50%; background-color:var(--lop-ink); }
 .compact .kit-switch__option { font-size:37px; }
 .compact .sport-name { font-size:38px; }
 .compact .sport-map { font-size:29px; }

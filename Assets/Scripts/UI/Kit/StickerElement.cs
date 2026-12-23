@@ -13,6 +13,8 @@ namespace LOP.UI
     [UxmlElement]
     public partial class StickerElement : VisualElement
     {
+        private static readonly CustomStyleProperty<float> GlossProp = new("--sticker-gloss");
+        private float _gloss;
         private static readonly CustomStyleProperty<float> TiltProp = new("--sticker-tilt");
         private static readonly CustomStyleProperty<float> TailProp = new("--sticker-tail");
         private static readonly CustomStyleProperty<float> RadiusProp = new("--sticker-radius");
@@ -56,6 +58,7 @@ namespace LOP.UI
         private void OnStyleResolved(CustomStyleResolvedEvent e)
         {
             var s = e.customStyle;
+            _gloss = s.TryGetValue(GlossProp, out var gloss) ? gloss : 0f;
             if (s.TryGetValue(TiltProp, out var t)) Tilt = t;
             if (s.TryGetValue(TailProp, out var tail)) TailPx = tail;
             if (s.TryGetValue(RadiusProp, out var r)) Radius = r;
@@ -94,11 +97,36 @@ namespace LOP.UI
         {
             var face = Shape(Box(Face));
             if (face.Length == 0) return;
-            Fill(ctx.painter2D, face, FaceColor, Box(Face), 0f, 0f);
+            var p = ctx.painter2D;
+            Fill(p, face, FaceColor, Box(Face), 0f, 0f);
+            if (_gloss <= 0 || Face.layout.height < 48) return;
+
+            // 반사광과 하단 음영도 앞면의 기울기를 따른다.
+            void Band(float top, float bottom, Color color)
+            {
+                p.fillColor = color;
+                p.BeginPath();
+                p.MoveTo(Vector2.Lerp(face[3], face[0], top));
+                p.LineTo(Vector2.Lerp(face[2], face[1], top));
+                p.LineTo(Vector2.Lerp(face[2], face[1], bottom));
+                p.LineTo(Vector2.Lerp(face[3], face[0], bottom));
+                p.ClosePath();
+                p.Fill();
+            }
+            Band(.10f, .42f, new Color(1, 1, 1, .22f * _gloss));
+            Band(.80f, .92f, new Color(.72f, .12f, .36f, .12f * _gloss));
+            p.lineWidth = Face.layout.height * .058f;
+            p.lineCap = LineCap.Round;
+            p.strokeColor = new Color(1, 1, 1, .82f * _gloss);
+            var start = face[3] + new Vector2(12, Face.layout.height * .076f);
+            p.BeginPath();
+            p.MoveTo(start);
+            p.LineTo(start + Vector2.right * (face[2].x - face[3].x) * .25f);
+            p.Stroke();
         }
 
-        //  둥근 판은 기울이지 않는다(1부 §3.3) — 모서리 둥글기가 있으면 곧은 사각형으로.
-        private Vector2[] Shape(Rect r) => StickerGeometry.Face(r, Radius > 0f ? 0f : Tilt, Radius > 0f ? 0f : TailPx);
+        // 광택 버튼은 둥근 모서리에도 기울기를 유지한다.
+        private Vector2[] Shape(Rect r) => StickerGeometry.Face(r, Radius > 0f ? 0f : Tilt, Radius > 0f && _gloss <= 0 ? 0f : TailPx);
 
         private void Fill(Painter2D p, Vector2[] pts, Color color, Rect r, float dx, float dy)
         {
@@ -110,7 +138,13 @@ namespace LOP.UI
         private void BuildPath(Painter2D p, Vector2[] pts, Rect r, float dx, float dy)
         {
             p.BeginPath();
-            if (Radius > 0f)
+            if (_gloss > 0 && Radius > 0f)
+            {
+                p.MoveTo((pts[3] + pts[0]) * .5f);
+                for (int i = 0; i < 4; i++)
+                    p.ArcTo(pts[i], (pts[i] + pts[(i + 1) % 4]) * .5f, Radius);
+            }
+            else if (Radius > 0f)
             {
                 var b = new Rect(r.x + dx, r.y + dy, r.width, r.height);
                 float rad = Mathf.Min(Radius, b.width * 0.5f, b.height * 0.5f);

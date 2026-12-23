@@ -39,6 +39,17 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 종목을_다시_고르면_선택한_맵을_기억한다()
+        {
+            var (vm, applied) = Make(0, 1);
+            vm.SelectGame(1);
+            vm.SelectGame(0);
+            Assert.AreEqual(1, vm.MapIndex.CurrentValue);
+            Assert.IsEmpty(applied);
+            vm.Dispose();
+        }
+
+        [Test]
         public void 확인만_반영한다()
         {
             var (vm, applied) = Make(0, 1);

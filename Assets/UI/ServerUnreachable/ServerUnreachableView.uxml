@@ -2,12 +2,13 @@
     <!-- 서버 연결 실패 (시안 title.html 공통). 타이틀 위 크림 판, 뒤는 어둡게(기본 백드롭) -->
     <ui:VisualElement name="unreachable-root" class="kit unreachable-root">
         <ui:VisualElement class="kit-panel unreachable-panel">
-            <ui:VisualElement class="kit-panel__back" />
-            <ui:VisualElement class="kit-panel__face">
+            <lop:KitPlate class="kit-panel__back kit-sheet" />
+            <ui:VisualElement class="kit-panel__face kit-sheet__content">
                 <ui:Label text="경기장에 닿지 않아요" class="kit-title unreachable-title" />
                 <ui:Label name="unreachable-message" text="" class="kit-text unreachable-message" />
-                <ui:Button name="unreachable-retry" class="kit-press kit-play unreachable-retry">
-                    <lop:StickerElement><ui:Label text="다시 시도" class="kit-title kit-play__label unreachable-retry__label" /></lop:StickerElement>
+                <ui:Button name="unreachable-retry" class="kit-press kit-action kit-play unreachable-retry">
+                    <lop:KitPlate class="kit-slant kit-action__face" />
+                    <ui:Label text="다시 시도" class="kit-action__label kit-play__label unreachable-retry__label" />
                 </ui:Button>
             </ui:VisualElement>
         </ui:VisualElement>

@@ -72,13 +72,13 @@ namespace LOP.UI
 
             //  I1: kit-panel은 모양이 없다 — back·face 자식이 바탕을 그린다(ShopView.uxml:28-30과 같은 짜임).
             //  code-built라 자식을 직접 만든다. 내용은 face에 넣는다.
-            var back = new VisualElement();
+            var back = KitPlate.AddBackground(root, "kit-sheet");
             back.AddToClassList("kit-panel__back");
-            root.Add(back);
 
             var face = new VisualElement();
             face.AddToClassList("kit-panel__face");
             face.AddToClassList("quest-card__face");
+            face.AddToClassList("kit-sheet__content");
             root.Add(face);
 
             var head = new VisualElement();
@@ -93,20 +93,14 @@ namespace LOP.UI
             head.Add(title);
             face.Add(head);
 
-            //  진행 막대 — 키트 .kit-progress와 같은 마크업(타이틀 화면 부팅 막대).
             var bar = new VisualElement();
-            bar.AddToClassList("kit-progress");
+            bar.AddToClassList("kit-meter");
+            bar.AddToClassList("kit-meter--gold");
             bar.AddToClassList("quest-card__bar");
-            var track = new StickerElement();
-            track.AddToClassList("kit-progress__track");
-            var inner = new VisualElement();
-            inner.AddToClassList("kit-progress__inner");
-            var fill = new StickerElement();
-            fill.AddToClassList("kit-progress__fill");
+            var fill = new VisualElement();
+            fill.AddToClassList("kit-meter__fill");
             KitProgress.SetRatio(fill, card.Ratio);
-            inner.Add(fill);
-            bar.Add(track);
-            bar.Add(inner);
+            bar.Add(fill);
             face.Add(bar);
 
             var foot = new VisualElement();
@@ -132,17 +126,18 @@ namespace LOP.UI
                 var reroll = new Button(() => _viewModel.RerollAsync(id).Forget());
                 reroll.AddToClassList("kit-press");
                 reroll.AddToClassList("kit-btn");
-                //  사람 확인: --info(또는 --primary) 없이는 스티커 기본 바탕이 크림이라 .kit-btn__label의
-                //  흰 글자가 거의 안 보인다(다른 kit-btn은 전부 --primary나 --info를 쓴다). 파랑 바탕 + 흰 글자로.
+                reroll.AddToClassList("kit-action");
+                reroll.AddToClassList("kit-action--small");
+                reroll.AddToClassList("kit-action--blue");
                 reroll.AddToClassList("kit-btn--info");
                 reroll.AddToClassList("quest-card__reroll");
                 //  .kit-press:disabled(Kit.uss)가 기본 테마의 흐림을 그대로 쓴다 — 버튼은 남고 흐려질 뿐이다.
                 reroll.SetEnabled(card.CanReroll);
-                var sticker = new StickerElement();
+                KitPlate.AddBackground(reroll, "kit-action__face");
                 var label = new Label("바꾸기");
                 label.AddToClassList("kit-btn__label");
-                sticker.Add(label);
-                reroll.Add(sticker);
+                label.AddToClassList("kit-title");
+                reroll.Add(label);
                 foot.Add(reroll);
             }
             face.Add(foot);

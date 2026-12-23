@@ -23,6 +23,7 @@ namespace LOP
         private LobbyPlayer _player;
         private StageEffects _effects;
         private Camera _cam;
+        private LobbyBackdrop _backdrop;
         private StageCameraPose _runStart;
 
         private void Start()
@@ -38,16 +39,22 @@ namespace LOP
             var lighting = gameObject.AddComponent<LobbyLighting>();
             lighting.Init(lights, ranked);
 
-            _rig = StageRig.Build(transform, layout);
-            _rig.Signs = StageSigns.Build(_rig.transform, layout);
-            _rig.Crowd = CrowdAmbience.Build(_rig.transform);
+            _rig = BuildRig(transform, layout);
             _matchmaking.RankCard.Subscribe(card => _rig.Signs.SetRank(card)).AddTo(_subscriptions);
             var effects = _effects = gameObject.AddComponent<StageEffects>();
             effects.Init(_rig, lighting, cam, ranked);
+            var backdrop = gameObject.AddComponent<LobbyBackdrop>();
+            if (backdrop.Init(cam))
+            {
+                _backdrop = backdrop;
+                ShowBackdrop(true);
+            }
+            else Destroy(backdrop);
             _matchmaking.SelectedQueue.Subscribe(q =>
             {
                 bool r = q == QueueKind.Ranked;
                 lighting.SetRanked(r);
+                if (_backdrop) _backdrop.SetRanked(r);
                 effects.SetRanked(r);
             }).AddTo(_subscriptions);
 
@@ -69,8 +76,27 @@ namespace LOP
             if (_rig != null) LobbyTunnel.DestroyMaterials(_rig.gameObject);
         }
 
+        internal static StageRig BuildRig(Transform parent, TunnelLayout layout)
+        {
+            var rig = StageRig.Build(parent, layout);
+            // 배경 그림이 보이는 동안 리그는 꺼진다. 꺼지면 간판은 시각 트리를 잃고 함성은 멈추므로 둘은 리그 밖에 둔다.
+            rig.Signs = StageSigns.Build(parent, layout);
+            rig.Crowd = CrowdAmbience.Build(parent);
+            return rig;
+        }
+
+        private void ShowBackdrop(bool visible)
+        {
+            if (!_backdrop) return;
+            _backdrop.enabled = visible;
+            _tunnel.SetActive(!visible);
+            _rig.gameObject.SetActive(!visible);
+            _lights.FootPool.gameObject.SetActive(!visible);
+        }
+
         public void BeginRunOut()
         {
+            ShowBackdrop(false);
             if (_cam != null) _runStart = new StageCameraPose(_cam.transform.position, _cam.transform.position + _cam.transform.forward * 10f);
             if (_effects != null) _effects.CameraOverride = true;
         }
@@ -86,6 +112,7 @@ namespace LOP
 
         public void ResetRunOut()
         {
+            ShowBackdrop(true);
             if (_player != null) _player.ResetRunOut();
             if (_effects != null) _effects.CameraOverride = false;
         }

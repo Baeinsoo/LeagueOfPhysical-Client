@@ -3,25 +3,61 @@
     <Style src="../Shell/ShellView.uss" />
     <Style src="../Shop/ShopView.uss" />
     <ui:VisualElement name="shell-root" class="kit shell-root">
-        <ui:VisualElement class="shell-head">
-            <ui:Button name="back-button" class="kit-press kit-btn shell-back"><lop:StickerElement><ui:Label text="◀ 뒤로" class="kit-btn__label" /></lop:StickerElement></ui:Button>
-            <ui:Label name="shell-title" class="kit-title shell-title" />
-            <ui:VisualElement name="shell-coin" class="kit-coin shell-coin"><lop:StickerElement><ui:Label name="shell-coin-text" text="🪙 -" class="kit-coin__text" /></lop:StickerElement></ui:VisualElement>
-        </ui:VisualElement>
-        <ui:VisualElement name="shell-body" class="shell-body locker-body">
-            <ui:VisualElement class="locker-main">
-                <ui:ScrollView name="locker-slots" class="locker-slots" />
-                <ui:ScrollView name="locker-grid" class="shop-grid locker-grid" />
+        <lop:ArenaBackdrop />
+        <ui:VisualElement class="safe-area shell-safe">
+            <ui:VisualElement class="shell-head">
+                <ui:Button name="back-button" class="kit-press kit-action kit-action--small kit-action--cream kit-btn shell-back">
+                    <lop:KitPlate class="kit-slant kit-action__face" />
+                    <ui:Label text="◀ 뒤로" class="kit-title kit-btn__label" />
+                </ui:Button>
+                <ui:VisualElement class="shell-icon shell-icon--Locker" picking-mode="Ignore" />
+                <ui:Label name="shell-title" class="kit-title shell-title" />
+                <ui:VisualElement name="shell-coin" class="kit-wallet shell-coin">
+                    <ui:VisualElement class="kit-wallet__token" picking-mode="Ignore" />
+                    <ui:Label name="shell-coin-text" text="-" class="kit-title kit-wallet__value" />
+                </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement class="locker-bar">
-                <ui:Label name="locker-message" class="locker-message" />
-                <ui:Button name="locker-reset" class="kit-press kit-btn locker-reset"><lop:StickerElement><ui:Label text="전부 기본으로" class="kit-btn__label" /></lop:StickerElement></ui:Button>
-                <ui:Button name="locker-to-shop" class="kit-press kit-btn kit-btn--info"><lop:StickerElement><ui:Label text="상점으로 ▶" class="kit-btn__label" /></lop:StickerElement></ui:Button>
+            <ui:VisualElement name="shell-body" class="shell-body locker-body">
+                <ui:VisualElement class="locker-main">
+                    <ui:VisualElement class="shell-panel locker-rail">
+                        <ui:VisualElement class="shell-section">
+                            <ui:Label text="장착 부위" class="kit-title shell-section__title" />
+                        </ui:VisualElement>
+                        <ui:ScrollView name="locker-slots" class="locker-slots" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="shell-panel locker-inventory">
+                        <ui:VisualElement class="shell-section">
+                            <ui:Label name="locker-category" text="보유 아이템" class="kit-title shell-section__title" />
+                            <ui:Label name="locker-count" class="kit-title shell-section__count" />
+                        </ui:VisualElement>
+                        <ui:ScrollView name="locker-grid" class="shop-grid locker-grid" />
+                        <ui:VisualElement class="locker-loadout">
+                            <ui:Label text="현재 장착 중" class="kit-title locker-loadout-title" />
+                            <ui:ScrollView name="locker-loadout" mode="Horizontal" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden" class="locker-loadout-list" />
+                        </ui:VisualElement>
+                        <ui:Label name="locker-empty" class="locker-empty" text="이 부위에 보유한 아이템이 없어요" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="locker-bar">
+                    <ui:Label name="locker-message" class="locker-message" />
+                    <ui:Button name="locker-reset" class="kit-press kit-action kit-action--small kit-action--cream kit-btn locker-reset">
+                        <lop:KitPlate class="kit-slant kit-action__face" />
+                        <ui:Label text="전부 기본으로" class="kit-title kit-btn__label" />
+                    </ui:Button>
+                    <ui:Button name="locker-to-shop" class="kit-press kit-action kit-action--small kit-action--blue kit-btn kit-btn--info">
+                        <lop:KitPlate class="kit-slant kit-action__face" />
+                        <ui:Label text="상점으로 ▶" class="kit-title kit-btn__label" />
+                    </ui:Button>
+                </ui:VisualElement>
             </ui:VisualElement>
-        </ui:VisualElement>
-        <ui:VisualElement name="shell-ticker" class="kit-ticker shell-ticker">
-            <lop:StickerElement class="kit-ticker__tag"><ui:VisualElement class="kit-ticker__dot" /><ui:Label text="LIVE" class="kit-title kit-ticker__tag-text" /></lop:StickerElement>
-            <ui:Label text="피지컬 리그" class="kit-ticker__text" />
+            <ui:VisualElement name="shell-ticker" class="kit-ticker shell-ticker">
+                <ui:VisualElement class="kit-ticker__bleed" picking-mode="Ignore" />
+                <ui:VisualElement class="kit-ticker__tag">
+                    <lop:KitPlate class="kit-slant kit-ticker__tag-face" />
+                    <ui:VisualElement class="kit-ticker__dot" /><ui:Label text="LIVE" class="kit-title kit-ticker__tag-text" />
+                </ui:VisualElement>
+                <ui:Label text="아이템을 누르면 바로 장착해요" class="kit-ticker__text" />
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

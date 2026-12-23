@@ -17,12 +17,12 @@
    흰 반투명은 밝은 모래·구름 위에서 거의 안 보였다(12-14 판에서 비교). */
 .joystick-bg {
     position: absolute; width: 294px; height: 294px;
-    border-radius: 147px; background-color: rgba(35, 46, 56, 0.35);
-    border-width: 3px; border-color: rgba(255, 255, 255, 0.55);
+    border-radius: 147px; background-color: var(--arena-stick);
+    border-width: 3px; border-color: var(--arena-ring);
 }
 .joystick-handle {
     position: absolute; width: 140px; height: 140px;
-    border-radius: 70px; background-color: rgba(255, 255, 255, 0.85);
+    border-radius: 70px; background-color: var(--arena-handle);
 }
 /* 가운데 원(넉백과 같다): 손잡이를 밀면 드러난다. 크기는 코드가 잡는다. */
 .stick-center-dot {
@@ -76,7 +76,7 @@
 /* 레일: 어두운 반투명 + 옅은 흰 테두리. 켜진 자세 구간만 흰색. 구간 폭·눈금 자리는 뷰가 넣는다. */
 .posture-rail {
     position: absolute; left: 0;
-    border-radius: 15px; background-color: rgba(35, 46, 56, 0.5);
+    border-radius: 15px; background-color: var(--arena-track);
 }
 .posture-rail-outline {
     position: absolute; left: -3px; right: -3px; top: -3px; bottom: -3px;

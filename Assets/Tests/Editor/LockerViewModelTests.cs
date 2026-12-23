@@ -544,5 +544,104 @@ namespace LOP.Tests
             Assert.AreEqual(1, seen.Count);
             Assert.AreEqual((101, 201), (seen[0].skinColorId, seen[0].hairColorId));
         }
+
+        //  실제 UXML·USS로 라커룸을 열어 본다. 키가 작은 화면이라 아래쪽 칸은 스크롤해야 보인다.
+        private static void WithOpenView(LockerViewModel vm, Action<UnityEngine.UIElements.VisualElement> check)
+        {
+            var settings = UnityEngine.ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>();
+            var host = new UnityEngine.GameObject("locker-view-test") { hideFlags = UnityEngine.HideFlags.HideAndDontSave };
+            var view = new LockerView(vm);
+            try
+            {
+                var document = host.AddComponent<UnityEngine.UIElements.UIDocument>();
+                document.panelSettings = settings;
+                var root = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.VisualTreeAsset>("Assets/UI/Locker/LockerView.uxml").Instantiate();
+                foreach (var uss in new[] { "Assets/UI/Kit/Kit.uss", "Assets/UI/Shell/ShellView.uss", "Assets/UI/Shop/ShopView.uss", "Assets/UI/Locker/LockerView.uss" })
+                    root.styleSheets.Add(UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.StyleSheet>(uss));
+                root.style.position = UnityEngine.UIElements.Position.Absolute;
+                root.style.width = 1920;
+                root.style.height = 1080;
+                document.rootVisualElement.Add(root);
+                view.Initialize(root);
+                view.OnOpen();
+                root.panel.Pick(UnityEngine.Vector2.zero);
+                check(root);
+            }
+            finally
+            {
+                view.OnClose();
+                view.Dispose();
+                UnityEngine.Object.DestroyImmediate(host);
+                UnityEngine.Object.DestroyImmediate(settings);
+            }
+        }
+
+        [Test]
+        public void 장착_중_바로가기를_누르면_그_칸을_고르고_목록이_거기까지_내려간다()
+        {
+            var items = new List<OwnedCosmeticDto>();
+            foreach (var slot in Catalog.Slots) items.Add(Own("u-" + slot.Id, Catalog.DefaultOf(slot.Id)));
+            var (vm, _) = NewViewModel(Array.Empty<LoadoutSlotDto>(), items.ToArray());
+            WithOpenView(vm, root =>
+            {
+                var slots = UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.ScrollView>(root, "locker-slots");
+                var loadout = UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.ScrollView>(root, "locker-loadout");
+                Assert.Greater(slots.contentContainer.layout.height, slots.contentViewport.layout.height, "이 시험은 목록이 화면보다 길어야 뜻이 있다");
+                var last = loadout[loadout.childCount - 1];
+                int slotId = (int)last.userData;
+
+                using (var evt = UnityEngine.UIElements.NavigationSubmitEvent.GetPooled())
+                {
+                    evt.target = last;
+                    last.SendEvent(evt);
+                }
+
+                Assert.AreEqual(slotId, vm.SelectedSlotId.CurrentValue);
+                Assert.Greater(slots.scrollOffset.y, 0f);
+            });
+        }
+
+        [Test]
+        public void 아직_못_받았으면_보유한_아이템이_없다고_하지_않는다()
+        {
+            var users = new FakeUserDataStore { user = new User { id = "me" } };
+            GetEconomyResponse response = new GetEconomyResponse { code = 1 };
+            var store = new EconomyStore(users, Catalog, (userId, ct) => UniTask.FromResult(response));
+            var appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(AppearanceOk(101, 201)));
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+            try
+            {
+                var vm = new LockerViewModel(store, Catalog, users, appearance, Palette, null, null);
+                WithOpenView(vm, root =>
+                {
+                    var empty = UnityEngine.UIElements.UQueryExtensions.Q(root, "locker-empty");
+                    var count = UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.Label>(root, "locker-count");
+                    Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.None, empty.style.display.value, "조회 실패");
+                    Assert.AreEqual("", count.text, "모르는 개수를 0이라고 하지 않는다");
+
+                    response = new GetEconomyResponse
+                    {
+                        code = ResponseCode.SUCCESS,
+                        wallets = Array.Empty<WalletDto>(),
+                        progress = new ProgressDto { level = 1 },
+                        loadout = Array.Empty<LoadoutSlotDto>(),
+                        owned = Array.Empty<OwnedCosmeticDto>(),
+                    };
+                    store.RefreshAsync(CancellationToken.None).Forget();
+                    Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.Flex, empty.style.display.value, "받았는데 정말 없으면 알린다");
+                    Assert.AreEqual("0개 보유", count.text);
+                });
+            }
+            finally { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false; }
+        }
+
+        //  이 버튼은 피부·머리색도 되돌린다 — 장비만 되돌린다고 읽히면 고른 색을 잃는다.
+        [Test]
+        public void 초기화_버튼은_장비만이라고_말하지_않는다()
+        {
+            var uxml = System.IO.File.ReadAllText("Assets/UI/Locker/LockerView.uxml");
+            StringAssert.Contains("text=\"전부 기본으로\"", uxml);
+            StringAssert.DoesNotContain("기본 장비로", uxml);
+        }
     }
 }

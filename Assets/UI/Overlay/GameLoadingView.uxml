@@ -1,18 +1,28 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements">
+<ui:UXML xmlns:lop="LOP.UI" xmlns:ui="UnityEngine.UIElements">
     <!-- 로딩판 — 출전 연출의 하얀 빛에서 이어지는 종목 소개판. 경기가 실제로 시작되면 닫힌다 -->
     <ui:VisualElement name="loading-root" class="kit loading-root loading-root--enter">
-        <ui:VisualElement class="kit-panel loading-board">
-            <ui:VisualElement class="kit-panel__back" />
-            <ui:VisualElement class="kit-panel__face loading-board__face">
-                <ui:Label name="loading-tag" class="kit-title loading-tag" />
-                <ui:Label name="loading-title" class="kit-title loading-title" />
-                <ui:Label name="loading-map" class="loading-map" />
-                <ui:Label name="loading-desc" class="loading-desc" />
-                <ui:Label name="loading-dots" text="●  ○  ○" class="kit-title loading-dots" />
+        <ui:VisualElement class="arena-scene" picking-mode="Ignore" />
+        <lop:ArenaBackdrop class="arena-wash" />
+        <ui:VisualElement class="safe-area loading-safe">
+            <ui:VisualElement class="loading-board">
+                <lop:KitPlate class="kit-slant loading-base" />
+                <ui:VisualElement name="loading-art" class="loading-art" picking-mode="Ignore" />
+                <ui:VisualElement class="loading-copy">
+                    <ui:Label name="loading-tag" class="kit-title loading-tag" />
+                    <ui:Label name="loading-title" class="kit-title loading-title" />
+                    <ui:Label name="loading-map" class="kit-title loading-map" />
+                    <ui:Label name="loading-desc" class="loading-desc" />
+                    <ui:Label name="loading-dots" text="●  ○  ○" class="loading-dots" />
+                </ui:VisualElement>
             </ui:VisualElement>
-        </ui:VisualElement>
-        <ui:VisualElement class="kit-ticker loading-ticker">
-            <ui:Label text="곧 경기가 시작됩니다" class="kit-ticker__text" />
+            <ui:VisualElement class="kit-ticker loading-ticker">
+                <ui:VisualElement class="kit-ticker__bleed" picking-mode="Ignore" />
+                <ui:VisualElement class="kit-ticker__tag">
+                    <lop:KitPlate class="kit-slant kit-ticker__tag-face" />
+                    <ui:VisualElement class="kit-ticker__dot" /><ui:Label text="LIVE" class="kit-title kit-ticker__tag-text" />
+                </ui:VisualElement>
+                <ui:Label text="곧 경기가 시작됩니다" class="kit-ticker__text" />
+            </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="loading-flash" class="loading-flash loading-flash--on" picking-mode="Ignore" />
     </ui:VisualElement>

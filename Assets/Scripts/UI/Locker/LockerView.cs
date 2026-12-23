@@ -47,7 +47,7 @@ namespace LOP.UI
             Disposables.Add(_viewModel.SelectedSlotId.Subscribe(_ => MarkSelectedSlot()));
             Disposables.Add(_viewModel.Owned.Subscribe(RebuildGrid));
             Disposables.Add(_viewModel.Busy.Subscribe(_ => RefreshEnabled()));
-            Disposables.Add(_viewModel.Message.Subscribe(text => _message.text = text));
+            Disposables.Add(_viewModel.Message.Subscribe(text => { _message.text = text; RefreshEnabled(); }));
         }
 
         public override void OnClose()
@@ -65,13 +65,15 @@ namespace LOP.UI
         private void RebuildSlots(IReadOnlyList<LockerRow> rows)
         {
             _slots.Clear();
+            var loadout = Root.Q<ScrollView>("locker-loadout");
+            loadout.Clear();
             foreach (var row in rows)
             {
                 int slotId = row.SlotId;
                 var button = new Button(() => _viewModel.SelectSlot(slotId));
                 button.AddToClassList("kit-press");
                 button.AddToClassList("locker-slot");
-                var sticker = new StickerElement();
+                KitPlate.AddBackground(button, "kit-choice");
 
                 var name = new Label(row.SlotName);
                 name.AddToClassList("locker-slot__name");
@@ -80,15 +82,43 @@ namespace LOP.UI
                 equipped.AddToClassList("locker-slot__equipped");
                 KitEllipsis.SetText(equipped, row.EquippedName);
 
-                sticker.Add(name);
-                sticker.Add(equipped);
-                button.Add(sticker);
+                var number = new Label($"{_slots.childCount + 1:00}");
+                number.AddToClassList("kit-title");
+                number.AddToClassList("locker-number");
+                button.Add(number);
+                button.Add(name);
+                button.Add(equipped);
                 button.userData = slotId;
                 _slots.Add(button);
+                if (row.IsAppearance) continue;
+                var worn = _viewModel.CosmeticById(_viewModel.EquippedIdOf(slotId));
+                if (worn == null) continue;
+                var shortcut = EquippedShortcut(worn, row.SlotName, () =>
+                {
+                    //  칸을 고르면 목록이 새로 만들어져 이 버튼이 빠진다 — 스크롤이 먼저다.
+                    _slots.ScrollTo(button);
+                    _viewModel.SelectSlot(slotId);
+                });
+                shortcut.userData = slotId;
+                loadout.Add(shortcut);
             }
 
             MarkSelectedSlot();
             RefreshEnabled();
+        }
+
+        internal static Button EquippedShortcut(LOP.MasterData.Cosmetic item, string slot, System.Action select)
+        {
+            var button = new Button(select) { tooltip = item.Name };
+            button.AddToClassList("kit-press");
+            button.AddToClassList("locker-shortcut");
+            var icon = new CosmeticIcon(item);
+            icon.AddToClassList("locker-shortcut__icon");
+            button.Add(icon);
+            var caption = new Label(slot) { pickingMode = PickingMode.Ignore };
+            caption.AddToClassList("locker-shortcut__caption");
+            button.Add(caption);
+            return button;
         }
 
         private void MarkSelectedSlot()
@@ -96,20 +126,28 @@ namespace LOP.UI
             if (_slots == null) return;
 
             int selected = _viewModel.SelectedSlotId.CurrentValue;
+            foreach (var shortcut in Root.Q<ScrollView>("locker-loadout").Children())
+                shortcut.EnableInClassList("locker-shortcut--selected", shortcut.userData is int id && id == selected);
             foreach (var child in _slots.Children())
             {
-                child.EnableInClassList("locker-slot--picked", child.userData is int slotId && slotId == selected);
+                bool active = child.userData is int slotId && slotId == selected;
+                child.EnableInClassList("locker-slot--picked", active);
+                if (active)
+                    Root.Q<Label>("locker-category").text = child.Q<Label>(className: "locker-slot__name").text;
             }
         }
 
         private void RebuildGrid(IReadOnlyList<LockerItem> items)
         {
             _grid.Clear();
+            Root.Q<Label>("locker-count").text = _viewModel.ItemsKnown ? $"{items.Count}개 보유" : string.Empty;
+
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];
                 int id = item.CosmeticId;
-                var card = ShopView.BuildCard(item.Name, i, () => _viewModel.SelectItemAsync(id).Forget(), out var state);
+                var card = ShopView.BuildCard(item.Name, i, () => _viewModel.SelectItemAsync(id).Forget(), out var state,
+                    item.Swatch.HasValue ? null : _viewModel.CosmeticById(id));
                 state.text = StateLine(item);
                 card.EnableInClassList("shop-card--picked", item.Equipped);
                 if (item.Swatch is UnityEngine.Color swatch) AddSwatch(card, swatch);
@@ -142,6 +180,8 @@ namespace LOP.UI
             if (_grid == null) return;
 
             bool busy = _viewModel.Busy.CurrentValue;
+            Root.Q("locker-empty").style.display = !busy && _viewModel.ItemsKnown && _grid.childCount == 0 && string.IsNullOrEmpty(_viewModel.Message.CurrentValue)
+                ? DisplayStyle.Flex : DisplayStyle.None;
             _reset.SetEnabled(!busy);
             foreach (var child in _grid.Children()) child.SetEnabled(!busy);
         }

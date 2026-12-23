@@ -23,7 +23,7 @@
     padding-top: 4px;
     padding-bottom: 4px;
     border-radius: 28px;
-    background-color: rgba(28, 22, 16, 0.45);
+    background-color: var(--arena-glass);
     font-size: 40px;
     color: rgb(243, 235, 226);
     -unity-text-align: middle-center;
@@ -39,7 +39,7 @@
     font-size: 30px;
     color: rgba(243, 235, 226, 0.85);
     -unity-text-align: middle-center;
-    background-color: rgba(28, 22, 16, 0.35);
+    background-color: var(--arena-glass);
     padding-left: 18px;
     padding-right: 18px;
     padding-top: 3px;

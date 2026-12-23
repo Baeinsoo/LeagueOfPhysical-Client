@@ -1,10 +1,26 @@
-/* 메뉴 공통 셸 틀 — 1920×1080 기준. 위 머리띠(뒤로·제목·코인), 몸통, 아래 LIVE 띠.
- * 셸은 3D 무대 위가 아니라 화면을 덮으므로 바탕을 칠한다(USS엔 그라데이션이 없어 터널 인디고 단색). */
-.shell-root { flex-grow: 1; background-color: var(--lop-ink-deep); }
-.shell-head { flex-direction: row; align-items: center; height: 120px; padding: 0 32px; flex-shrink: 0; }
-.shell-back .kit-btn__label { color: var(--lop-ink); }
-.shell-title { font-size: 56px; color: var(--lop-face); margin-left: 24px; flex-shrink: 1; }
-.shell-coin { margin-left: auto; }
-.shell-body { flex-grow: 1; padding: 0 32px 16px 32px; }
-.shell-soon { font-size: 48px; color: var(--lop-face); align-self: center; margin-top: 200px; }
-.shell-ticker { flex-shrink: 0; }
+.shell-root { flex-grow:1; background-color:#251554; overflow:hidden; }
+.shell-safe { flex-grow:1; }
+.shell-head { flex-direction:row; align-items:center; height:144px; padding:0 52px; flex-shrink:0;
+    background-color:rgba(23,12,66,0.68); border-bottom-width:5px; border-bottom-color:#7060C5; }
+.shell-back .kit-btn__label { color:var(--lop-ink); }
+.shell-icon { width:132px; height:104px; margin-left:38px; background-size:100% 100%; }
+.shell-title { font-size:64px; color:white; margin-left:16px; flex-shrink:1;
+    -unity-text-outline-color:#24113F; -unity-text-outline-width:4px; -unity-font-style:italic; padding-right:20px; }
+.shell-coin { margin-left:auto; }
+.shell-body { flex-grow:1; flex-basis:0; min-height:0; padding:30px 52px 22px 52px; }
+.shell-soon { font-size:48px; color:var(--lop-face); align-self:center; margin-top:200px; }
+.shell-ticker { flex-shrink:0; }
+.shell-section { flex-direction:row; align-items:center; height:78px; flex-shrink:0; }
+.shell-section__title { font-size:39px; color:white; }
+.shell-section__count { font-size:29px; color:#FFDF70; margin-left:auto; }
+.shell-panel { background-color:rgba(28,16,72,0.78); border-radius:30px; border-width:3px; border-color:#7868CE; padding:0 24px 16px 24px; }
+.shell-icon--Locker { background-image:url("../LobbyHome/Art/Locker.png"); }
+.shell-icon--Records { background-image:url("../LobbyHome/Art/Records.png"); }
+.shell-icon--Shop { background-image:url("../LobbyHome/Art/Shop.png"); }
+.shell-icon--Quests { background-image:url("../LobbyHome/Art/Quests.png"); }
+.shell-icon--Settings { background-image:url("../LobbyHome/Art/Settings.png"); }
+.shell-icon--Medal { background-image:url("../LobbyHome/Art/Medal.png"); }
+.shell-body .unity-scroller--vertical { width:16px; min-width:16px; margin-left:6px; }
+.shell-body .unity-scroller--vertical .unity-repeat-button { display:none; }
+.shell-body .unity-scroller--vertical .unity-base-slider__tracker { background-color:#201347; border-width:0; border-radius:8px; }
+.shell-body .unity-scroller--vertical .unity-base-slider__dragger { background-color:#96A2FF; border-width:0; border-radius:8px; min-width:12px; }

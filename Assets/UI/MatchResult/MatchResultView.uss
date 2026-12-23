@@ -48,8 +48,8 @@
 .matchresult-quest__row { height: 40px; -unity-text-align: middle-left; }
 
 /* 랭크 반전판 — 인디고 판·크림 글자, 내 줄 빨강, 나감 노랑, 랭크 줄 크게(1부 §3.8) */
-.ranked .matchresult-board .kit-panel__face { background-color: #2C2A6B; }
-.ranked .matchresult-board .kit-panel__back { background-color: #1F1D4A; }
+
+.ranked .matchresult-board .kit-panel__back { --plate-top:#353171; --plate-bottom:#19163F; --plate-rim:#FFDC85; --plate-edge:#946328; }
 .ranked .matchresult-title, .ranked .matchresult-subtitle, .ranked .matchresult-row__rank, .ranked .matchresult-row__name, .ranked .matchresult-row__score, .ranked .matchresult-empty { color: #FFF8E8; }
 .ranked .matchresult-draw { background-color: #FFF8E8; color: #2C2A6B; }
 .ranked .matchresult-row { border-color: rgba(255, 248, 232, 0.15); }

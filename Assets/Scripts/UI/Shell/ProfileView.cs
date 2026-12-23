@@ -21,7 +21,7 @@ namespace LOP.UI
             _viewModel = viewModel;
         }
 
-        protected override string Title => "선수 카드";
+        protected override string Title => "경기 기록";
 
         /// <summary>[라커룸]을 누르면 부를 동작. 여는 쪽(FrontEndCoordinator)이 셸 교체로 잇는다.</summary>
         public void SetLockerCallback(System.Action onLocker) => _onLocker = onLocker;
@@ -106,13 +106,18 @@ namespace LOP.UI
                 }
             }));
 
+            var notice = Root.Q<Label>("history-notice");
+            Disposables.Add(_viewModel.HistoryNotice.Subscribe(message =>
+            {
+                notice.text = message;
+                notice.style.display = string.IsNullOrEmpty(message) ? DisplayStyle.None : DisplayStyle.Flex;
+            }));
             Disposables.Add(_viewModel.Matches.Subscribe(matches =>
             {
                 history.Clear();
 
-                //  전적이 없거나 못 불러온 판은 제목까지 숨긴다 — 빈 상자만 남기지 않는다.
                 bool has = matches != null && matches.Count > 0;
-                historyTitle.style.display = has ? DisplayStyle.Flex : DisplayStyle.None;
+                historyTitle.text = has ? $"최근 경기   {matches.Count}" : "최근 경기";
                 history.style.display = has ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!has) return;
 
@@ -165,11 +170,18 @@ namespace LOP.UI
             rows.AddToClassList("profile-match__rows");
             rows.EnableInClassList("profile-match__rows--open", open);
 
-            var head = new Button(() => rows.ToggleInClassList("profile-match__rows--open"));
+            var toggle = new Label(open ? "접기" : "상세");
+            toggle.AddToClassList("profile-match__toggle");
+            var head = new Button(() =>
+            {
+                rows.ToggleInClassList("profile-match__rows--open");
+                toggle.text = rows.ClassListContains("profile-match__rows--open") ? "접기" : "상세";
+            });
             head.AddToClassList("kit-press");
             head.AddToClassList("profile-match__head");
 
-            var mode = new Label(match.GameModeName);
+            var mode = new Label();
+            KitEllipsis.SetText(mode, match.GameModeName);
             mode.AddToClassList("kit-title");
             mode.AddToClassList("profile-match__mode");
             head.Add(mode);
@@ -196,6 +208,7 @@ namespace LOP.UI
             //  내 결과가 없으면 시각이 오른쪽 끝으로 간다.
             if (!match.HasMyResult) date.style.marginLeft = new StyleLength(StyleKeyword.Auto);
             head.Add(date);
+            head.Add(toggle);
 
             //  "공동 N등" 표기는 그 등수에 몇 명이 몰려 있는지로 정한다 — 결과 화면과 같은 판정.
             var placements = new List<int>(match.Rows.Count);

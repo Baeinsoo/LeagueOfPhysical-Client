@@ -16,7 +16,7 @@
     color: var(--lop-ink);
 }
 
-.kit-title {
+.kit-title, .kit-switch__option, .kit-action__label {
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
 }
 
@@ -117,15 +117,10 @@
 /* 종목 카드 — 곧은 판, 모서리 10, 뒷면 4·7. 그림이 위를 채우고 이름은 남색 띠 (시안 kit.css .card) */
 .sticker--card { --sticker-radius: 10; --sticker-back-x: 4; --sticker-back-y: 7; }
 .kit-card { width: 300px; margin: 0 20px; }
-.kit-card .sticker { flex-grow: 1; }
-.kit-card .sticker__face { justify-content: flex-start; align-items: stretch; padding: 0; }
 .kit-card__art { height: 180px; border-top-left-radius: 10px; border-top-right-radius: 10px; justify-content: center; align-items: center; }
 .kit-card__art-text { font-size: 96px; color: #FFFFFF; }
 .kit-card__name { font-size: 30px; padding: 10px 16px; background-color: var(--lop-ink); color: var(--lop-face); -unity-text-align: middle-center; overflow: hidden; white-space: nowrap; max-width: 300px; }
 .kit-card__desc { min-height: 52px; font-size: 26px; padding: 10px 16px; color: var(--lop-ink); -unity-text-align: middle-center; overflow: hidden; white-space: nowrap; max-width: 300px; }
-/* 고른 카드 — 바깥 노란 테두리. 앞면에 두면 Painter2D 앞면이 테두리를 덮는다. 폭·여백을 6씩 늘리고 줄여 옆 카드가 안 밀린다 */
-/* 고른 카드 — 스티커가 앞면 둘레에 테두리를 그린다(버튼 border는 직사각형이라 그림자와 어긋나고 크기를 먹는다) */
-.kit-card--picked .sticker { --sticker-ring: var(--lop-reward); --sticker-ring-width: 6; }
 
 /* 경기장 칩 — 기울인 스티커, 고른 것은 노란 면 (시안 modes.html .maps) */
 /* 카드 줄 넘김(KitCarousel) — 화살표는 줄 양 끝 위에 뜬다. 넘길 곳이 없으면 숨는다 */
@@ -153,16 +148,28 @@
 .kit-card__art--4 { background-color: #4A9FE0; }
 
 /* LIVE 띠 — 화면 폭 남색 띠. 왼쪽 빨간 태그·오른쪽 노란 시즌 칸은 기운 스티커(뒷면 없음) (시안 kit.css .ticker) */
-.kit-ticker { height: 60px; flex-direction: row; background-color: var(--lop-ink); }
-.kit-ticker__tag { --sticker-face: var(--lop-live); --sticker-tail: 16; --sticker-back-x: 0; --sticker-back-y: 0; margin-left: -16px; }
-.kit-ticker__tag .sticker__face { flex-direction: row; padding-left: 96px; padding-right: 44px; }
-.kit-ticker__dot { width: 14px; height: 14px; border-radius: 7px; background-color: #FFFFFF; margin-right: 12px; }
-.kit-ticker__tag-text { font-size: 26px; color: #FFFFFF; letter-spacing: 2px; white-space: nowrap; }
-.kit-ticker__text { flex-grow: 1; flex-shrink: 1; padding: 0 32px; font-size: 26px; color: var(--lop-face); -unity-text-align: middle-left; overflow: hidden; white-space: nowrap; max-width: 1300px; }
-/* 글자 칸은 말줄임 때문에 최대 폭이 있어 넓은 화면에선 다 못 채운다 — 시즌 라벨은 auto 여백으로 오른쪽 끝에 붙인다(시안 lobby.html) */
-.kit-ticker__season { --sticker-face: var(--lop-reward); --sticker-tail: 16; --sticker-back-x: 0; --sticker-back-y: 0; margin-left: auto; margin-right: -16px; }
-.kit-ticker__season .sticker__face { padding-left: 48px; padding-right: 96px; }
-.kit-ticker__season-text { font-size: 26px; color: var(--lop-reward-ink); }
+.kit-ticker {
+    height:72px; flex-shrink:0; flex-direction:row; align-items:center; padding:0 28px;
+    background-color:#1D1246; border-top-width:3px; border-top-color:#7562C5;
+}
+.kit-ticker__bleed {
+    position:absolute; left:-50%; right:-50%; top:-3px; bottom:-200px;
+    background-color:#1D1246; border-top-width:3px; border-top-color:#7562C5;
+}
+.kit-ticker__tag, .kit-ticker__season {
+    height:60px; flex-shrink:0; flex-direction:row; align-items:center;
+    justify-content:center; padding:0 30px 4px 30px;
+}
+.kit-ticker__tag-face { --plate-top:#FF778E; --plate-bottom:#EB1F4F; --plate-rim:#FFBDCA; --plate-depth:4; --plate-edge:#A01346; }
+.kit-ticker__dot { width:13px; height:13px; border-radius:7px; background-color:white; margin-right:10px; }
+.kit-ticker__tag-text { font-size:28px; color:white; letter-spacing:2px; white-space:nowrap; }
+.kit-ticker__text { align-self:stretch; flex-grow:1; flex-shrink:1; padding:0 26px; font-size:28px; color:#F4F0FF; -unity-text-align:middle-left; overflow:hidden; white-space:nowrap; max-width:1300px; }
+.kit-ticker__season { margin-left:auto; min-width:152px; }
+.kit-ticker__season-face { --plate-top:#FFED97; --plate-bottom:#FFB330; --plate-rim:#FFF9CD; --plate-depth:4; --plate-edge:#C46A17; }
+.kit-ticker__season-text { font-size:27px; color:#241342; }
+.arena-scene { position:absolute; left:0; right:0; top:0; bottom:0; background-image:url("../../Resources/LobbyArt/Arena.jpg"); background-size:cover; }
+.arena-wash { opacity:0.48; }
+
 
 /* 알림 배지 — 흰 테두리 빨간 원, 글자는 .kit-title과 함께 쓴다(데이터가 생기기 전까지 숨김) */
 .kit-badge { position: absolute; top: -14px; right: -14px; min-width: 44px; height: 44px; padding: 0 10px; border-radius: 22px; border-width: 4px; border-color: #FFFFFF; background-color: var(--lop-live); color: #FFFFFF; font-size: 24px; -unity-text-align: middle-center; display: none; }
@@ -228,3 +235,79 @@
 .kit-panel { }
 .kit-panel__back { position: absolute; left: 6px; top: 9px; right: -6px; bottom: -9px; border-radius: 10px; background-color: var(--lop-ink); }
 .kit-panel__face { padding: 48px; border-radius: 10px; background-color: var(--lop-face); align-items: center; }
+
+/* KitPlate: 버튼과 카드의 배경. 크기와 위치는 사용하는 화면에서 결정한다. */
+.kit-meter { background-color:#1B103F; height:17px; border-radius:10px; overflow:hidden; }
+.kit-meter__fill { background-color:#29F7BE; height:100%; }
+/* 한 개의 선택 표시만 이동한다. 실제 입력 영역은 양쪽 절반에 고정한다. */
+.kit-slant { position:absolute; left:0; right:0; top:0; bottom:0; }
+.kit-switch { flex-direction:row; align-items:center; padding:0 13px 6px 13px; }
+.kit-switch__base { --plate-top:#4D3584; --plate-bottom:#271947; --plate-rim:#9575D4; --plate-depth:6; --plate-edge:#1B103E; }
+.kit-switch__track { position:absolute; left:11px; right:11px; top:9px; bottom:15px; }
+.kit-switch__slider { width:50%; height:100%; --plate-top:#81EBFF; --plate-bottom:#20B6F0; --plate-rim:#E4FFFF; translate:0 0; transition-property:translate; transition-duration:160ms; transition-timing-function:ease-out-cubic; }
+.ranked .kit-switch__slider, .kit-switch--second .kit-switch__slider { translate:100% 0; --plate-top:#FFE891; --plate-bottom:#FFB532; --plate-rim:#FFF4BE; }
+.kit-switch .kit-switch__option { width:50%; height:100%; font-size:45px; color:#E5DEFF; -unity-text-align:middle-center; -unity-text-outline-width:0; text-shadow:0 0 0 transparent; }
+.kit-switch .kit-switch__first, .ranked .kit-switch__second, .kit-switch--second .kit-switch__second { color:#211642; }
+.ranked .kit-switch__first, .kit-switch--second .kit-switch__first { color:#E5DEFF; }
+.kit-action { align-items:center; justify-content:center; padding-bottom:14px; }
+.kit-action__face, .kit-logo-face { --plate-top:#FFEA68; --plate-bottom:#FFAD06; --plate-rim:#FFF9CE; --plate-edge:#E5670D; --plate-depth:15; }
+.ranked .kit-action__face, .kit-action--red .kit-action__face { --plate-top:#FF7984; --plate-bottom:#F2204F; --plate-rim:#FFDDD6; --plate-edge:#AF1542; }
+.kit-action:active { translate:0 6px; }
+/* 필터의 경계에서 기울인 글자의 획과 그림자가 잘리지 않도록 여백을 둔다. */
+.kit-action .kit-action__label { color:white; -unity-text-outline-color:#24113F; padding:12px 32px; filter:blur(0.25px); font-size:92px; -unity-text-outline-width:5px; text-shadow:0 6px 1.5px #210C40; -unity-font-style:italic; }
+.kit-slant--art { --plate-top:#55205D; --plate-bottom:#280F42; --plate-rim:#FF85D8; --plate-depth:7; --plate-edge:#891B68; }
+.kit-slant--navy { --plate-top:#253E75; --plate-bottom:#0D183C; --plate-rim:#FFDC85; --plate-depth:7; --plate-edge:#946328; }
+.kit-meter--gold { height:12px; background-color:#050B24; overflow:hidden; border-radius:8px; }
+.kit-meter--gold .kit-meter__fill { height:100%; background-color:#FFC53D; transition-property:width; transition-duration:0.32s; }
+
+/* 팝업과 메뉴는 기존 터치 영역을 유지하고 앞판의 깊이만 줄인다. */
+.kit-action--small { min-width:100px; min-height:60px; padding:0 36px 6px 36px; }
+.kit-action--small .kit-action__face { --plate-depth:6; }
+.kit-action--small:active { translate:0 3px; }
+.kit-action--small .kit-btn__label { white-space:nowrap; -unity-text-outline-color:#24113F; -unity-text-outline-width:2px; text-shadow:0 2px 0 #210C40; }
+.kit-action--cream .kit-action__face { --plate-top:#FFFCEF; --plate-bottom:#FFDF9E; --plate-rim:#FFFFFF; --plate-edge:#DB9040; }
+.kit-action--cream .kit-btn__label { color:#211642; -unity-text-outline-width:0; text-shadow:0 0 0 transparent; }
+.kit-action--blue .kit-action__face { --plate-top:#81EBFF; --plate-bottom:#20B6F0; --plate-rim:#E4FFFF; --plate-edge:#2364B1; }
+.kit-action--navy .kit-action__face { --plate-top:#51408D; --plate-bottom:#271947; --plate-rim:#9575D4; --plate-edge:#1B103E; }
+.kit-switch--small { width:386px; height:88px; flex-shrink:0; }
+.kit-switch--small .kit-switch__option { font-size:30px; }
+.kit-action--arrow { padding-bottom:6px; }
+.kit-action--arrow .kit-action__face { --plate-depth:6; }
+
+/* 큰 패널은 수직으로, 가로 선택지는 완만하게 기울인다. */
+.kit-panel__back.kit-sheet {
+    left:0; right:0; top:0; bottom:-8px; background-color:transparent;
+    --plate-tilt:0; --plate-depth:8; --plate-top:#FFFCF2; --plate-bottom:#FFECC7;
+    --plate-rim:#FFFFFF; --plate-edge:#A46343;
+}
+.kit-panel__face.kit-sheet__content { background-color:transparent; }
+.kit-choice {
+    --plate-tilt:0; --plate-depth:6; --plate-top:#463A81; --plate-bottom:#231744;
+    --plate-rim:#8872D0; --plate-edge:#151030;
+}
+.kit-card--picked .kit-choice, .shop-card--picked .kit-choice,
+.locker-slot--picked .kit-choice, .venue--picked .kit-choice {
+    --plate-top:#FFF0A0; --plate-bottom:#FFBC31; --plate-rim:#FFFCE1; --plate-edge:#CD620E;
+}
+.kit-card:active, .locker-slot:active, .venue:active { translate:0 3px; }
+.kit-card { padding:10px 10px 16px 10px; align-items:stretch; justify-content:flex-start; }
+.kit-card .kit-card__name { background-color:#241745; padding:6px 10px; max-width:280px; }
+.kit-card .kit-card__desc { color:#FFF8E8; min-height:44px; padding:5px 10px; max-width:280px; }
+.kit-card--picked .kit-card__desc, .shop-card--picked .kit-card__desc { color:#211642; }
+
+/* 경기 정보판은 입력을 받지 않고 원래 레이아웃 밖에 그린다. */
+.kit-hud-plate {
+    position:absolute; left:-5px; right:-5px; top:-3px; bottom:-6px;
+    --plate-top:#443680; --plate-bottom:#211642; --plate-rim:#8E80D7;
+    --plate-edge:#120B2F; --plate-depth:5; --plate-tilt:0.06;
+    opacity:0.94;
+}
+.kit-hud-plate--result { --plate-rim:#FFDC85; --plate-tilt:0; }
+
+.kit-wallet {
+    height:78px; min-width:224px; padding:0 24px 0 6px;
+    align-items:center; flex-direction:row; background-color:#24194F;
+    border-radius:39px; border-width:3px; border-color:#665394;
+}
+.kit-wallet__token { width:64px; height:64px; background-image:url("../LobbyHome/Art/Token.png"); }
+.kit-wallet__value { font-size:36px; color:#FFE499; margin-left:9px; -unity-text-outline-width:0; }

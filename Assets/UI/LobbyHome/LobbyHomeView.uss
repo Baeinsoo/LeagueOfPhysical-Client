@@ -1,42 +1,21 @@
-/* 로비 홈 — 1부 시안 lobby.html. 1920×1080 기준, 좌우 80 · 위 32.
- * 패널은 Expand라 높이가 1080보다 작아지지 않는다 — 넓은 폰은 가로만, 태블릿은 세로만 늘고 버튼은 모서리에 붙어 있다 */
 .lobbyhome-root { flex-grow: 1; background-color: rgba(0, 0, 0, 0); }
-
-/* 가운데는 3D 선수 입장 터널(LobbyStage)이 그린다 — 여긴 배경을 두지 않는다 */
-
-.lobbyhome-safe { position: absolute; left: 80px; right: 80px; top: 32px; bottom: 0; }
-
-/* 일반 이름표와 랭크 티어 카드는 같은 크기 — 모드를 바꿔도 아래 버튼 줄이 움직이지 않는다 */
-.lobbyhome-plate { position: absolute; left: 0; top: 0; height: 96px; min-width: 560px; }
 .lobbyhome-plate .tier-shape { width: 44px; height: 44px; }
 /* 이름표 티어 도형은 랭크를 받아 티어를 알 때만(.has-tier). 랭크 모드에선 티어 카드가 대신한다 */
 #player-tier { display: none; }
 .has-tier #player-tier { display: flex; }
 .lobbyhome-rankcard { display: none; flex-direction: row; align-items: center; }
-.lobbyhome-plate .lobbyhome-rankcard__emblem { width: 60px; height: 60px; margin-right: 16px; }
-.lobbyhome-rankcard__head { font-size: 32px; color: var(--lop-ink); }
-.lobbyhome-rankcard__sub { font-size: 22px; color: var(--lop-ink); opacity: 0.8; }
-.lobbyhome-coin { position: absolute; right: 0; top: 0; }
-
-.lobbyhome-col { position: absolute; top: 118px; }
-.lobbyhome-col--left { left: 0; }
-.lobbyhome-col--right { right: 0; }
-
-.lobbyhome-play-group { position: absolute; right: 0; bottom: 92px; align-items: flex-end; }
-.lobbyhome-play-group > * { margin-top: 16px; }
 .lobbyhome-rankedchip { display: none; }
 
 .lobbyhome-ticker { position: absolute; left: 0; right: 0; bottom: 0; }
 
 /* 랭크 — 배치는 같고 톤만 가라앉는다(1부 §3.8) */
 .ranked .lobbyhome-rankcard { display: flex; }
-.ranked .lobbyhome-plate .kit-plate__name, .ranked .lobbyhome-plate .kit-plate__meta, .ranked.has-tier #player-tier, .ranked #player-tier { display: none; }
 .ranked .lobbyhome-gamechip { display: none; }
 .ranked .lobbyhome-rankedchip { display: flex; }
 .ranked .kit-ticker__tag-text { letter-spacing: 3px; }
 
 /* 방송 선수 소개 자막 — 랭크에서 왼쪽 밖에서 미끄러져 들어온다(0.25초 뒤, 0.55초) */
-.lobbyhome-lower { position: absolute; left: 0; bottom: 92px; max-width: 640px; translate: -800px 0; transition-property: translate; transition-duration: 0.55s; transition-delay: 0.25s; transition-timing-function: ease-out-cubic; }
+.lobbyhome-lower { position: absolute; left: 0; bottom: 305px; max-width: 640px; translate: -800px 0; transition-property: translate; transition-duration: 0.55s; transition-delay: 0.25s; transition-timing-function: ease-out-cubic; }
 .ranked .lobbyhome-lower { translate: 0 0; }
 .lobbyhome-lower__tag { align-self: flex-start; background-color: #E8322F; color: #FFF8E8; font-size: 22px; padding: 4px 18px; letter-spacing: 3px; white-space: nowrap; }
 .lobbyhome-lower__name { flex-direction: row; align-items: flex-end; background-color: #FFF8E8; padding: 6px 24px 2px 24px; }
@@ -51,7 +30,7 @@
 .lobbyhome-lower__sub { color: #FFF8E8; font-size: 22px; white-space: nowrap; }
 
 /* 중계 표시 — 랭크에서만 */
-.lobbyhome-broadcast { position: absolute; top: 44px; left: 50%; translate: -50% 0; max-width: 420px; flex-direction: row; align-items: center; background-color: rgba(14, 12, 42, 0.82); border-radius: 6px; padding: 8px 22px; opacity: 0; transition-property: opacity; transition-duration: 0.4s; }
+.lobbyhome-broadcast { position: absolute; top: 12px; left: 50%; translate: -50% 0; max-width: 420px; flex-direction: row; align-items: center; background-color: rgba(14, 12, 42, 0.82); border-radius: 6px; padding: 8px 22px; opacity: 0; transition-property: opacity; transition-duration: 0.4s; }
 .ranked .lobbyhome-broadcast { opacity: 1; }
 .lobbyhome-broadcast__live { color: #FF4B47; font-size: 22px; letter-spacing: 3px; margin-right: 14px; white-space: nowrap; }
 .lobbyhome-broadcast__text { color: #FFF8E8; font-size: 22px; white-space: nowrap; }
@@ -65,3 +44,69 @@
 /* 출전 — 로비 UI가 0.25초에 사라진다 */
 .lobbyhome-root { transition-property: opacity; transition-duration: 0.25s; }
 .runout.lobbyhome-root { opacity: 0; }
+
+/* 1080 기준. 기기 여백은 부모 safe-area가 처리한다. */
+.lobbyhome-safe { position:absolute; left:32px; right:32px; top:18px; bottom:0; }
+.lobbyhome-root .kit-title { color:white; -unity-text-outline-color:#24113F; -unity-text-outline-width:3px; text-shadow:0 4px 0 #210C40; }
+.lobbyhome-plate { position:absolute; left:0; top:0; width:505px; height:116px; flex-direction:row; align-items:center; justify-content:flex-start; }
+.profile-base { position:absolute; left:35px; right:0; top:6px; bottom:12px; --sticker-face:#49338B; --sticker-back:#251954; --sticker-tail:18; --sticker-back-x:0; --sticker-back-y:6; --sticker-ring:#201641; --sticker-ring-width:4; }
+.portrait { width:144px; height:124px; background-image:url("Art/Portrait.png"); }
+.identity { width:294px; margin-left:6px; margin-bottom:12px; }
+.identity-line { flex-direction:row; align-items:center; }
+.identity-line .kit-title { font-size:36px; white-space:nowrap; }
+#player-name { max-width:142px; overflow:hidden; }
+.lobbyhome-plate .kit-meter { margin-top:5px; }
+.lobbyhome-coin { position:absolute; top:4px; right:104px; height:88px; min-width:275px; background-color:#24194F; border-radius:44px; border-width:3px; border-color:#665394; padding:0 30px 0 6px; align-items:center; flex-direction:row; }
+.token { width:72px; height:72px; background-image:url("Art/Token.png"); }
+#coin-value { font-size:40px; color:#FFE499; -unity-text-outline-width:0; text-shadow:0 2px 0 #190E36; margin-left:9px; }
+#nav-settings { position:absolute; right:0; top:3px; width:90px; height:90px; background-image:url("Art/Settings.png"); }
+.lobbyhome-col { position:absolute; top:146px; bottom:322px; justify-content:space-between; }
+.lobbyhome-col--left { left:0; }
+.lobbyhome-col--right { right:0; bottom:362px; }
+.side-action { width:208px; height:166px; flex-shrink:0; }
+#nav-shop { background-image:url("Art/Shop.png"); }
+#nav-locker { background-image:url("Art/Locker.png"); }
+#nav-records { background-image:url("Art/Records.png"); }
+#nav-quests { background-image:url("Art/Quests.png"); }
+#nav-season { background-image:url("Art/Season.png"); }
+.lobbyhome-root .caption { position:absolute; bottom:-20px; left:0; right:0; font-size:42px; -unity-text-align:middle-center; -unity-text-outline-width:2px; }
+#daily-meter { position:absolute; bottom:-64px; height:38px; width:190px; background-color:#230E49; border-radius:20px; flex-direction:row; align-items:center; justify-content:center; }
+#daily-meter .kit-meter { width:106px; margin-top:0; margin-right:9px; background-color:#5D407F; }
+#daily-count { font-size:24px; }
+.side-action, #nav-settings { transition-property:scale; transition-duration:140ms; transition-timing-function:ease-out-back; }
+.side-action:active, #nav-settings:active, .lobbyhome-plate:active { scale:0.94 0.92; }
+.lobbyhome-play-group { position:absolute; left:0; right:0; bottom:81px; height:191px; flex-direction:row; align-items:center; }
+.queue-pair { width:24%; height:143px; }
+#play-button { width:31%; height:100%; flex-shrink:0; }
+.ranked #play-label { font-size:78px; }
+.lobbyhome-gamechip, .lobbyhome-rankedchip { flex-grow:1; flex-basis:0; height:96%; margin:0 13px; }
+#game-chip { flex-direction:row; align-items:stretch; justify-content:flex-end; }
+.sport-copy { width:54%; padding:0 28px 6px 6px; justify-content:center; align-items:center; }
+.sport-heading { width:100%; align-items:center; }
+.sport-name, .sport-map { width:96%; max-width:440px; overflow:hidden; white-space:nowrap; -unity-text-align:middle-center; font-size:51px; }
+.lobbyhome-root .sport-map { color:#FFBCE6; font-size:36px; -unity-text-outline-width:0; text-shadow:0 0 0 transparent; }
+.lobbyhome-rankedchip { padding:6px 46px 12px 46px; justify-content:center; }
+.league-note { position:absolute; top:20px; right:40px; color:#FFE590; font-size:23px; }
+.lobbyhome-rankcard__text { flex-grow:1; flex-shrink:1; overflow:hidden; }
+.compact .league-note { font-size:20px; }
+.rank-medal { width:105px; height:105px; margin-right:24px; border-radius:55px; border-color:#FFD77C; border-width:5px; background-color:#25396D; align-items:center; justify-content:center; }
+.lobbyhome-rankcard__emblem { width:88px; height:88px; }
+.lobbyhome-root .rank-star { position:absolute; color:#FFDB75; font-size:48px; }
+.lobbyhome-root .lobbyhome-rankcard__head { color:#FFDA74; font-size:44px; }
+.lobbyhome-rankcard__sub { color:#FFF8E8; font-size:26px; }
+#league-track { margin-top:6px; }
+.ranked .lobbyhome-col--left { bottom:505px; }
+.ranked .lobbyhome-col--left .side-action { width:157px; height:109px; }
+.ranked .lobbyhome-col--left .caption { font-size:32px; bottom:-13px; }
+.compact .kit-switch__option { font-size:37px; }
+.compact .sport-name { font-size:38px; }
+.compact .sport-map { font-size:29px; }
+.compact #play-label { font-size:70px; }
+.compact .lobbyhome-plate { width:462px; }
+.compact .identity { width:256px; }
+
+.lobbyhome-root .lobbyhome-lower__player { color:#2C2A6B; -unity-text-outline-width:0; text-shadow:0 0 0 transparent; }
+.lobbyhome-root .lobbyhome-lower__rank { color:#875D05; -unity-text-outline-width:0; text-shadow:0 0 0 transparent; }
+.lobbyhome-root .lobbyhome-lower__tag, .lobbyhome-root .lobbyhome-lower__chip, .lobbyhome-root .kit-badge, .lobbyhome-root .kit-ticker__tag-text, .lobbyhome-root .lobbyhome-broadcast__live { -unity-text-outline-width:0; text-shadow:0 0 0 transparent; }
+.lobbyhome-root .kit-badge { right:0; top:0; }
+.lobbyhome-root .lobbyhome-broadcast__live { color:#FF525A; }

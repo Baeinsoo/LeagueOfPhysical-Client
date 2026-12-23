@@ -26,9 +26,9 @@
     width: 200px;
     height: 200px;
     border-radius: 50%;
-    background-color: rgba(255, 255, 255, 0.16);
+    background-color: var(--arena-stick);
     border-width: 2px;
-    border-color: rgba(255, 255, 255, 0.45);
+    border-color: var(--arena-ring);
 }
 
 .move-handle {
@@ -37,9 +37,9 @@
     width: 90px;
     height: 90px;
     border-radius: 50%;
-    background-color: rgba(255, 255, 255, 0.55);
+    background-color: var(--arena-handle);
     border-width: 1px;
-    border-color: rgba(255, 255, 255, 0.7);
+    border-color: var(--arena-ring);
 }
 
 /* 활 버튼 — 기본은 오른쪽. 자리·크기·둥글기는 View가 화면에 맞춰 써 넣는다.
@@ -86,7 +86,7 @@
 .cancel-button {
     align-items: center;
     justify-content: center;
-    background-color: rgba(20, 24, 26, 0.42);
+    background-color: var(--arena-glass);
     border-left-width: 3px; border-right-width: 3px;
     border-top-width: 3px; border-bottom-width: 3px;
     border-left-color: rgba(255, 255, 255, 0.6);
@@ -128,7 +128,7 @@
 .layout-handle {
     align-items: center;
     justify-content: center;
-    background-color: rgba(0, 0, 0, 0.38);
+    background-color: var(--arena-glass);
     border-left-width: 2px; border-right-width: 2px;
     border-top-width: 2px; border-bottom-width: 2px;
     border-left-color: rgba(255, 255, 255, 0.55);
@@ -277,7 +277,7 @@
     padding: 4px 10px;
     font-size: 16px;
     color: rgb(255, 255, 255);
-    background-color: rgba(0, 0, 0, 0.45);
+    background-color: var(--arena-glass);
     border-width: 0;
     border-top-left-radius: 6px; border-top-right-radius: 6px;
     border-bottom-left-radius: 6px; border-bottom-right-radius: 6px;

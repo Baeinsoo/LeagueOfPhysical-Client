@@ -53,7 +53,7 @@
 .kill-line {
     font-size: 26px;
     color: rgb(255, 255, 255);
-    background-color: rgba(0, 0, 0, 0.45);
+    background-color: var(--arena-glass);
     padding: 4px 12px;
     margin-bottom: 4px;
     border-radius: 6px;
@@ -103,7 +103,7 @@
     height: 32px;
     margin-left: -180px;
     display: none;
-    background-color: rgba(0, 0, 0, 0.55);
+    background-color: var(--arena-track);
     border-radius: 8px;
     overflow: hidden;
 }
@@ -114,7 +114,7 @@
     top: 0;
     bottom: 0;
     width: 100%;
-    background-color: rgb(80, 200, 90);
+    background-color: var(--arena-mint);
 }
 
 .hp-text {

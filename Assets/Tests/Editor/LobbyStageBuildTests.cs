@@ -13,6 +13,16 @@ namespace LOP.Tests
         [TearDown] public void TearDown() => Object.DestroyImmediate(_root);
 
         [Test]
+        public void 배경_그림이_리그를_꺼도_함성과_간판은_살아_있다()
+        {
+            //  AudioSource는 꺼지면 멈추고 다시 켜도 저절로 재생되지 않는다 — 함성이 리그와 함께 꺼지면 랭크 로비가 조용해진다.
+            var rig = LobbyStage.BuildRig(_root.transform, new TunnelLayout());
+            rig.gameObject.SetActive(false);
+            Assert.IsTrue(rig.Crowd.gameObject.activeInHierarchy, "함성");
+            Assert.IsTrue(rig.Signs.gameObject.activeInHierarchy, "간판");
+        }
+
+        [Test]
         public void 터널은_부품_31개에_출구가_열려_있고_콜라이더가_없다()
         {
             var layout = new TunnelLayout();

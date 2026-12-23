@@ -21,7 +21,7 @@
 .catapult-time {
     width: 220px;
     height: 10px;
-    background-color: rgba(12, 16, 20, 0.55);
+    background-color: var(--arena-track);
     border-top-left-radius: 5px; border-top-right-radius: 5px;
     border-bottom-left-radius: 5px; border-bottom-right-radius: 5px;
     overflow: hidden;
@@ -29,7 +29,7 @@
 .catapult-time-fill {
     height: 100%;
     width: 100%;
-    background-color: rgb(255, 236, 150);
+    background-color: var(--arena-gold);
 }
 
 /* 라운드 결과 — 위쪽 가운데 반투명 판. 아래쪽 사대가 보이게 화면 전체를 덮지 않는다. */
@@ -38,7 +38,7 @@
     top: 216px;
     align-self: center;
     padding: 14px 20px;
-    background-color: rgba(12, 16, 20, 0.72);
+    background-color: transparent;
     border-top-left-radius: 16px; border-top-right-radius: 16px;
     border-bottom-left-radius: 16px; border-bottom-right-radius: 16px;
     display: none;
@@ -68,7 +68,7 @@
 .catapult-intro {
     position: absolute;
     left: 0; right: 0; top: 0; bottom: 0;
-    background-color: rgba(20, 24, 32, 0.85);
+    background-color: var(--arena-board);
     align-items: center;
     justify-content: center;
     display: none;
@@ -89,8 +89,8 @@
 .catapult-cue { position: absolute; top: 18%; width: 100%; -unity-text-align: middle-center; font-size: 44px; color: rgb(255, 255, 255); -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); display: none; }
 .catapult-stun { position: absolute; bottom: 22%; width: 100%; align-items: center; display: none; }
 .catapult-stun-text { font-size: 30px; color: rgb(255, 90, 90); -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.7); }
-.catapult-stun-bar { width: 220px; height: 10px; background-color: rgba(0, 0, 0, 0.45); border-radius: 5px; }
-.catapult-stun-fill { height: 100%; background-color: rgb(255, 90, 90); border-radius: 5px; }
+.catapult-stun-bar { width: 220px; height: 10px; background-color: var(--arena-track); border-radius: 5px; }
+.catapult-stun-fill { height: 100%; background-color: var(--arena-red); border-radius: 5px; }
 .catapult-popups { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .catapult-popup { position: absolute; font-size: 28px; -unity-font-style: bold; -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.7); translate: -50% -100%; }
 .catapult-popup--big { font-size: 52px; -unity-text-outline-width: 3px; }

@@ -9,6 +9,27 @@ namespace LOP.Tests
     /// <summary>로그인·연결 실패 — 키트로 바뀌었고, View가 찾는 이름은 그대로인지.</summary>
     public class TitleScreensUssTests
     {
+        [TestCase("Title/TitleView")]
+        [TestCase("Overlay/GameLoadingView")]
+        [TestCase("LobbyHome/LobbyHomeView")]
+        [TestCase("Locker/LockerView")]
+        [TestCase("Shop/ShopView")]
+        [TestCase("Quest/QuestView")]
+        [TestCase("Shell/ProfileView")]
+        [TestCase("Shell/SettingsView")]
+        [TestCase("Shell/ShellView")]
+        public void BroadcastStripUsesSharedPlateAndSafeArea(string view)
+        {
+            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>($"Assets/UI/{view}.uxml").Instantiate();
+            var frame = tree.Q(className: SafeArea.ClassName);
+            Assert.IsNotNull(frame, view);
+            var ticker = frame.Q(className: "kit-ticker");
+            Assert.IsNotNull(ticker, view);
+            Assert.IsNotNull(ticker.Q<Label>(className: "kit-ticker__text"));
+            Assert.AreEqual(PickingMode.Ignore, ticker.Q<KitPlate>(className: "kit-ticker__tag-face").pickingMode);
+            Assert.AreEqual(PickingMode.Ignore, ticker.Q(className: "kit-ticker__bleed").pickingMode);
+        }
+
         [Test]
         public void 옛_그림과_옛_카드를_쓰지_않는다()
         {

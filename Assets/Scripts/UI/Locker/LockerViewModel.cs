@@ -59,6 +59,7 @@ namespace LOP.UI
 
         private readonly EconomyStore _store;
         private readonly CosmeticCatalog _catalog;
+        internal LOP.MasterData.Cosmetic CosmeticById(int id) => _catalog.ById(id);
         private readonly IUserDataStore _users;
         private readonly CharacterAppearanceStore _appearance;
         private readonly AppearanceColorPalette _palette;
@@ -77,6 +78,9 @@ namespace LOP.UI
         public ReadOnlyReactiveProperty<int> SelectedSlotId => _selectedSlotId;
         public ReadOnlyReactiveProperty<IReadOnlyList<LockerItem>> Owned => _owned;
         public ReadOnlyReactiveProperty<string> Message => _message;
+
+        /// <summary>고른 칸의 목록을 아는가. 옷은 조회가 끝나야 안다 — 그 전의 빈 목록은 "없음"이 아니라 "모름"이다.</summary>
+        public bool ItemsKnown => _catalog.SlotById(_selectedSlotId.Value) == null || _store.Progress.CurrentValue != null;
 
         /// <summary>로드아웃 요청이 응답을 기다리는 동안 true. 그동안 다른 요청은 무시한다.</summary>
         public ReadOnlyReactiveProperty<bool> Busy => _busy;
@@ -321,7 +325,7 @@ namespace LOP.UI
 
         //  로드아웃에 그 슬롯 줄이 없으면 기본 품목을 입은 것으로 본다(캐릭터도 기본으로 그린다).
         //  단 아직 한 번도 못 받았으면(진행도 없음) 아무것도 입지 않은 것으로 둔다 — 지어내지 않는다.
-        private int EquippedIdOf(int slotId)
+        internal int EquippedIdOf(int slotId)
         {
             if (_store.Progress.CurrentValue == null) return 0;
 

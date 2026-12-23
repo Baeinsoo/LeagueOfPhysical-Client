@@ -95,8 +95,9 @@ namespace LOP.UI
                 if (worn == null) continue;
                 var shortcut = EquippedShortcut(worn, row.SlotName, () =>
                 {
-                    _viewModel.SelectSlot(slotId);
+                    //  칸을 고르면 목록이 새로 만들어져 이 버튼이 빠진다 — 스크롤이 먼저다.
                     _slots.ScrollTo(button);
+                    _viewModel.SelectSlot(slotId);
                 });
                 shortcut.userData = slotId;
                 loadout.Add(shortcut);
@@ -139,7 +140,7 @@ namespace LOP.UI
         private void RebuildGrid(IReadOnlyList<LockerItem> items)
         {
             _grid.Clear();
-            Root.Q<Label>("locker-count").text = $"{items.Count}개 보유";
+            Root.Q<Label>("locker-count").text = _viewModel.ItemsKnown ? $"{items.Count}개 보유" : string.Empty;
 
             for (int i = 0; i < items.Count; i++)
             {
@@ -179,7 +180,7 @@ namespace LOP.UI
             if (_grid == null) return;
 
             bool busy = _viewModel.Busy.CurrentValue;
-            Root.Q("locker-empty").style.display = !busy && _grid.childCount == 0 && string.IsNullOrEmpty(_viewModel.Message.CurrentValue)
+            Root.Q("locker-empty").style.display = !busy && _viewModel.ItemsKnown && _grid.childCount == 0 && string.IsNullOrEmpty(_viewModel.Message.CurrentValue)
                 ? DisplayStyle.Flex : DisplayStyle.None;
             _reset.SetEnabled(!busy);
             foreach (var child in _grid.Children()) child.SetEnabled(!busy);

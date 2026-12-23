@@ -39,10 +39,7 @@ namespace LOP
             var lighting = gameObject.AddComponent<LobbyLighting>();
             lighting.Init(lights, ranked);
 
-            _rig = StageRig.Build(transform, layout);
-            // UIDocument는 비활성화하면 시각 트리를 잃는다. 간판은 리그와 분리해 투명도로 숨긴다.
-            _rig.Signs = StageSigns.Build(transform, layout);
-            _rig.Crowd = CrowdAmbience.Build(_rig.transform);
+            _rig = BuildRig(transform, layout);
             _matchmaking.RankCard.Subscribe(card => _rig.Signs.SetRank(card)).AddTo(_subscriptions);
             var effects = _effects = gameObject.AddComponent<StageEffects>();
             effects.Init(_rig, lighting, cam, ranked);
@@ -77,6 +74,15 @@ namespace LOP
             LobbyTunnel.DestroyMaterials(_tunnel);
             if (_lights?.FootPool != null) LobbyTunnel.DestroyMaterials(_lights.FootPool.gameObject);
             if (_rig != null) LobbyTunnel.DestroyMaterials(_rig.gameObject);
+        }
+
+        internal static StageRig BuildRig(Transform parent, TunnelLayout layout)
+        {
+            var rig = StageRig.Build(parent, layout);
+            // 배경 그림이 보이는 동안 리그는 꺼진다. 꺼지면 간판은 시각 트리를 잃고 함성은 멈추므로 둘은 리그 밖에 둔다.
+            rig.Signs = StageSigns.Build(parent, layout);
+            rig.Crowd = CrowdAmbience.Build(parent);
+            return rig;
         }
 
         private void ShowBackdrop(bool visible)

@@ -79,6 +79,9 @@ namespace LOP.UI
         public ReadOnlyReactiveProperty<IReadOnlyList<LockerItem>> Owned => _owned;
         public ReadOnlyReactiveProperty<string> Message => _message;
 
+        /// <summary>고른 칸의 목록을 아는가. 옷은 조회가 끝나야 안다 — 그 전의 빈 목록은 "없음"이 아니라 "모름"이다.</summary>
+        public bool ItemsKnown => _catalog.SlotById(_selectedSlotId.Value) == null || _store.Progress.CurrentValue != null;
+
         /// <summary>로드아웃 요청이 응답을 기다리는 동안 true. 그동안 다른 요청은 무시한다.</summary>
         public ReadOnlyReactiveProperty<bool> Busy => _busy;
 

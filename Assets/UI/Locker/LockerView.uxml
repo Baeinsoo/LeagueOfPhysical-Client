@@ -42,7 +42,7 @@
                     <ui:Label name="locker-message" class="locker-message" />
                     <ui:Button name="locker-reset" class="kit-press kit-action kit-action--small kit-action--cream kit-btn locker-reset">
                         <lop:KitPlate class="kit-slant kit-action__face" />
-                        <ui:Label text="기본 장비로 초기화" class="kit-title kit-btn__label" />
+                        <ui:Label text="전부 기본으로" class="kit-title kit-btn__label" />
                     </ui:Button>
                     <ui:Button name="locker-to-shop" class="kit-press kit-action kit-action--small kit-action--blue kit-btn kit-btn--info">
                         <lop:KitPlate class="kit-slant kit-action__face" />

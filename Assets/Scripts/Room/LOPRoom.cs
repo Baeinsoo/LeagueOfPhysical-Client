@@ -220,6 +220,7 @@ namespace LOP
             double start = Time.unscaledTimeAsDouble;
             double drift = 0;
             bool disconnected = false;
+            bool settled = false;
 
             try
             {
@@ -244,7 +245,9 @@ namespace LOP
                     if (runner.networkTime.Rtt > 0)
                     {
                         detector.Feed(now, drift);
-                        if (detector.IsSettled)
+                        //  튄 값을 버리는 동안엔 평균이 멈춰 있어 안정처럼 보인다 — 실제로 들어간 값 5개를 같이 본다.
+                        settled = detector.IsSettled && NetworkTime.steadyPongs >= 5;
+                        if (settled)
                         {
                             break;
                         }
@@ -263,13 +266,15 @@ namespace LOP
                 return;   // 오브젝트가 사라지는 중 — 조용히 끝낸다
             }
 
+            NetworkTime.EndStartup();
+
             double total = Time.unscaledTimeAsDouble - start;
             string amplitudeText = double.IsNaN(detector.Amplitude) ? "미측정" : $"{detector.Amplitude:F4}";
             if (disconnected)
             {
                 Debug.Log($"[ClockSettle] 연결 끊김 elapsed={total:F2}s");
             }
-            else if (detector.IsSettled)
+            else if (settled)
             {
                 Debug.Log(
                     $"[ClockSettle] settled elapsed={total:F2}s amplitude={amplitudeText}" +

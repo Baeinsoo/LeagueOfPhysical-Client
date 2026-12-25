@@ -48,7 +48,7 @@ namespace LOP.Tests
         public void GraduallyFasterPongs_StillEndOnTheFastOnes()
         {
             foreach (double rtt in new[] { 1.0, 0.6, 0.35, 0.2, 0.11, 0.06, 0.03 }) Pong(rtt, -867 + rtt);
-            for (int i = 0; i < 5; i++) Pong(0.03, -866.97);
+            for (int i = 0; i < 20; i++) Pong(0.03, -866.97);
 
             Assert.AreEqual(-866.97, NetworkTime.predictionErrorUnadjusted, 0.02);
         }
@@ -60,6 +60,40 @@ namespace LOP.Tests
             Pong(0.82, -866.3);
 
             Assert.AreEqual(-867, NetworkTime.predictionErrorUnadjusted, 0.001);
+        }
+
+        //  흔들리는 연결(VPN)에서 유난히 빠른 값 하나 — 이게 시계를 가져가면 0.1초 뒤처진 채 시작해 입력이 늦는다.
+        [Test]
+        public void OneFastPongOnJitteryLink_DoesNotTakeOverClock()
+        {
+            for (int i = 0; i < 5; i++) Pong(0.2, -866.85);
+            Pong(0.09, -866.96);
+
+            Assert.AreEqual(-866.85, NetworkTime.predictionErrorUnadjusted, 0.02);
+        }
+
+        //  값을 버리는 동안 평균이 멈춘 것은 "안정"이 아니다.
+        [Test]
+        public void DroppedPong_RestartsSteadyCount()
+        {
+            for (int i = 0; i < 5; i++) Pong(0.14, -867);
+            Assert.AreEqual(5, NetworkTime.steadyPongs);
+
+            Pong(0.82, -866.3);
+            Assert.AreEqual(0, NetworkTime.steadyPongs);
+
+            Pong(0.14, -867);
+            Assert.AreEqual(1, NetworkTime.steadyPongs);
+        }
+
+        [Test]
+        public void AfterStartup_OnePongNeverMovesClockMuch()
+        {
+            for (int i = 0; i < 6; i++) Pong(1.2, -866);
+            NetworkTime.EndStartup();   // 시계 대기가 끝나고 판이 시작됐다
+            Pong(0.1, -867.1);
+
+            Assert.AreEqual(-866.1, NetworkTime.predictionErrorUnadjusted, 0.02);
         }
 
         [Test]

@@ -10,7 +10,7 @@ namespace LOP.Tests
     {
         /// <summary>filter가 걸린 요소는 부모의 투명도를 안 따라가, 출전 때 로비가 사라져도 "플레이" 글자만 남았다(폰 빌드 36).</summary>
         [Test]
-        public void LobbyHasNoFilteredElement_SoRunOutFadesEverything()
+        public void LobbyHasNoFilteredElement()
         {
             var settings = ScriptableObject.CreateInstance<PanelSettings>();
             var host = new GameObject("lobby-filter-test") { hideFlags = HideFlags.HideAndDontSave };

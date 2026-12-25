@@ -32,8 +32,8 @@ namespace LOP
         private const float ProtoToScreen = 1080f / 585f;
         /// <summary>화면 글자를 놓는 카메라 앞 거리(m).</summary>
         private const float ScreenDepth = 6f;
-        /// <summary>화면 위에서 23%. 시안의 27%는 바로 아래 중계 자막을 덮었다.</summary>
-        internal static readonly Vector2 BigViewport = new Vector2(0.5f, 0.77f);
+        /// <summary>시안 #big은 화면 위에서 27%.</summary>
+        private static readonly Vector2 BigViewport = new Vector2(0.5f, 0.73f);
 
         internal sealed class Slot
         {

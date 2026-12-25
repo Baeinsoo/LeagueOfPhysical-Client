@@ -145,12 +145,12 @@
     transform-origin: 30% 60%;
 }
 
-/* 중계 자막: 큰 글자("장외!", KnockbackPopWords.BigViewport) 아래, "경기 종료!" 위. 큰 글자가 화면 높이를 따라가므로 여기도 %로. */
+/* 중계 자막: 남은 사람·원 안내 띠 아래 */
 .ko-panel {
     position: absolute;
     left: 0;
     right: 0;
-    top: 33.5%;
+    top: 280px;
     align-items: center;
 }
 
@@ -169,7 +169,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 46%;
+    top: 38%;
     font-size: 110px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;

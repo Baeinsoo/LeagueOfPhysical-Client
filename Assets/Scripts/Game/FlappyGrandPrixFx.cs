@@ -1,0 +1,285 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using VContainer.Unity;
+using Object = UnityEngine.Object;
+
+namespace LOP
+{
+    /// <summary>
+    /// 광산 그랑프리의 살아 있는 그림: 굴착기가 덮치기 직전의 빨간 등과 우르르, 덮친 순간의 쿵(흔들림·먼지), 승강기·낙석의 경고등,
+    /// 열차 꼬리의 바람 줄, 도는 도르래, 들썩이는 관중.
+    ///
+    /// <para><b>그림·소리만이다.</b> 박자는 시뮬과 같은 식을 내 예측 틱으로 읽는다 — 판정이 그 틱으로 서 있으므로 등이 꺼지는 순간이 곧 움직이는 순간이다.
+    /// 맵 그림과의 약속은 이름 앞머리 셋뿐이다(굽기 <c>FlappyGrandPrixDressing</c>). 그런 이름이 없는 맵에서는 아무 일도 하지 않는다.</para>
+    /// </summary>
+    public class FlappyGrandPrixFx : ITickable, IDisposable
+    {
+        /// <summary>"Crowd_…" 관중 한 명 · "Beacon_…" 경고등 · "Spin_이름_±도/초_번호" 제자리에서 도는 장식.</summary>
+        public const string CrowdPrefix = "Crowd_", BeaconPrefix = "Beacon_", SpinPrefix = "Spin_";
+        /// <summary>움직이기 몇 초 전부터 등이 깜박이나. 굴착기가 멈칫하는 시간(0.9초)의 뒤쪽 절반이다.</summary>
+        internal const float AlarmSeconds = 0.45f;
+        private const float ViewHalf = 26f;          // 화면 밖(카메라에서 이보다 먼 것)은 건너뛴다
+        private const float SlamRange = 17f;         // 이 안에서 덮쳐야 흔들리고 소리가 난다
+        private const float SlamTrauma = 0.5f;
+        private const float BlinkHz = 7f, CrowdHz = 1.6f, CrowdHop = 0.16f;
+        private const int WindLines = 12;
+        private static readonly Color DustColor = new Color(0.86f, 0.72f, 0.55f, 0.9f), BeaconOff = new Color(0.48f, 0.16f, 0.19f), BeaconOn = new Color(1.6f, 0.28f, 0.24f);
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+
+        private readonly Func<long> currentTick;
+        private readonly Func<double> secondsPerTick;
+        private readonly Func<float?> viewX;
+        private readonly Action<float> addTrauma;
+        private readonly Action<Vector3> dust;
+        private readonly IFlappyAudio audio;
+        private readonly Func<bool> mapArrived;
+
+        private sealed class Beacon { public MeshRenderer Renderer; public int Slot; public FlappyCycleMover Mover; public FlappyRockfall Rockfall; public bool? Lit; }
+        private readonly List<Beacon> beacons = new List<Beacon>();
+        private readonly List<(Transform t, Vector3 home, float beat)> crowd = new List<(Transform, Vector3, float)>();
+        private readonly List<(Transform t, float speed)> spins = new List<(Transform, float)>();
+        private readonly List<FlappyCycleMover> diggers = new List<FlappyCycleMover>();
+        private readonly List<FlappyPathMover> windy = new List<FlappyPathMover>();
+        private readonly Dictionary<FlappyCycleMover, bool> wasMoving = new Dictionary<FlappyCycleMover, bool>(), wasAlarmed = new Dictionary<FlappyCycleMover, bool>();
+        private readonly List<SpriteRenderer> lines = new List<SpriteRenderer>();
+        private MaterialPropertyBlock block;
+        private GameObject root;
+        private Texture2D lineTexture;
+        private Sprite lineSprite;
+        private Transform probe;             // 찾아 둔 것 중 하나 — 사라졌으면 맵이 다시 올라온 것이다
+        private float clock, nextSearchAt;
+        private int searches;
+        private const int MaxSearches = 6;   // 맵은 따로 올라온다 — 1초 간격으로 몇 번만 찾고 그만둔다
+
+        [VContainer.Inject]
+        public FlappyGrandPrixFx(GameFramework.Runner.IRunner runner, EntityRenderClock renderClock, FlappyCameraShake shake, FlappyBurstFx burst, IFlappyAudio audio)
+            : this(() => runner.tickUpdater?.tick ?? 0, () => renderClock.SecondsPerTick, () => Camera.main != null ? Camera.main.transform.position.x : (float?)null,
+                   shake.AddTrauma, at => burst.Burst(at, DustColor, 9, 3.4f, 0.55f, 0.3f), audio, FlappyMapArrival.Arrived)
+        {
+        }
+
+        internal FlappyGrandPrixFx(Func<long> currentTick, Func<double> secondsPerTick, Func<float?> viewX, Action<float> addTrauma, Action<Vector3> dust, IFlappyAudio audio, Func<bool> mapArrived = null)
+        {
+            this.currentTick = currentTick;
+            this.secondsPerTick = secondsPerTick;
+            this.viewX = viewX;
+            this.addTrauma = addTrauma;
+            this.dust = dust;
+            this.audio = audio;
+            this.mapArrived = mapArrived ?? (() => true);
+        }
+
+        internal int LitBeacons { get { int n = 0; foreach (var b in beacons) { if (b.Lit == true) { n++; } } return n; } }
+        internal int VisibleWindLines { get { int n = 0; foreach (var l in lines) { if (l.enabled) { n++; } } return n; } }
+
+        /// <summary>
+        /// 박자 안의 이 순간: 지금 움직이는 중인가, 아니면 다음 움직임까지 몇 초 남았나. 표가 끝난 뒤(또는 첫 점 앞)는 다음 바퀴의 첫 움직임까지 센다.
+        /// 움직임이 없는 표면 남은 시간은 무한대.
+        /// </summary>
+        internal static bool MovingAt(Vector2[] keys, float period, double s, out float untilMove)
+        {
+            untilMove = float.PositiveInfinity;
+            for (int lap = 0; lap < 2; lap++)
+            {
+                for (int i = 1; i < keys.Length; i++)
+                {
+                    if (Mathf.Approximately(keys[i].y, keys[i - 1].y)) { continue; }
+                    float from = keys[i - 1].x + lap * period, to = keys[i].x + lap * period;
+                    if (s >= from && s < to) { untilMove = 0f; return true; }
+                    if (from > s) { untilMove = (float)(from - s); return false; }
+                }
+            }
+            return false;
+        }
+
+        public void Tick() => Tick(Time.deltaTime);
+
+        internal void Tick(float deltaTime)
+        {
+            clock += deltaTime;
+            if (probe == null && Search() == false) { return; }
+            float? view = viewX();
+            double spt = secondsPerTick();
+            if (view == null || spt <= 0d) { return; }
+            long tick = currentTick();
+
+            UpdateBeacons(view.Value, tick, (float)spt);
+            UpdateDiggers(view.Value, tick, (float)spt);
+            UpdateWind(view.Value);
+            foreach (var (t, home, beat) in crowd)
+            {
+                if (Mathf.Abs(t.position.x - view.Value) > ViewHalf) { continue; }
+                float hop = Mathf.Abs(Mathf.Sin((clock * CrowdHz + beat) * Mathf.PI));
+                t.localPosition = home + Vector3.up * (hop * CrowdHop);
+            }
+            foreach (var (t, speed) in spins)
+            {
+                if (Mathf.Abs(t.position.x - view.Value) <= ViewHalf + 8f) { t.localRotation = Quaternion.Euler(0f, 0f, Mathf.Repeat(clock * speed, 360f)); }
+            }
+        }
+
+        private bool Search()
+        {
+            if (searches > 0 && ReferenceEquals(probe, null) == false)
+            {
+                Forget();   // 맵이 다시 올라왔다(라운드마다) — 처음부터 다시 찾는다
+            }
+            if (searches >= MaxSearches || clock < nextSearchAt) { return false; }
+            nextSearchAt = clock + 1f;
+            if (mapArrived() == false) { return false; }   // 맵을 받는 중 — 횟수를 세지 않는다
+            searches++;
+            foreach (var line in Object.FindObjectsByType<FlappyCorridorLine>(FindObjectsSortMode.None))
+            {
+                foreach (Transform t in line.GetComponentsInChildren<Transform>()) { Take(t); }
+            }
+            foreach (var m in Object.FindObjectsByType<FlappyCycleMover>(FindObjectsSortMode.None))
+            {
+                if (beacons.Count > 0 && m.Wheels.Length > 0) { diggers.Add(m); }
+            }
+            foreach (var m in Object.FindObjectsByType<FlappyPathMover>(FindObjectsSortMode.None)) { if (m.TailWind && m.Path != null) { windy.Add(m); } }
+            return probe != null;
+        }
+
+        private void Take(Transform t)
+        {
+            if (t.name.StartsWith(CrowdPrefix, StringComparison.Ordinal))
+            {
+                crowd.Add((t, t.localPosition, crowd.Count * 0.37f % 1f));
+                probe = t;
+            }
+            else if (t.name.StartsWith(SpinPrefix, StringComparison.Ordinal))
+            {
+                string[] parts = t.name.Split('_');
+                if (parts.Length > 2 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float speed))
+                {
+                    spins.Add((t, speed));
+                    probe = t;
+                }
+            }
+            else if (t.name.StartsWith(BeaconPrefix, StringComparison.Ordinal) && t.TryGetComponent(out MeshRenderer r))
+            {
+                int slot = Array.FindIndex(r.sharedMaterials, m => m != null && m.name == "Beacon");
+                if (slot < 0) { return; }
+                beacons.Add(new Beacon { Renderer = r, Slot = slot, Mover = t.GetComponentInParent<FlappyCycleMover>(), Rockfall = t.GetComponentInParent<FlappyRockfall>() });
+                probe = t;
+            }
+        }
+
+        private void UpdateBeacons(float view, long tick, float spt)
+        {
+            bool blink = Mathf.Repeat(clock * BlinkHz, 1f) < 0.55f;
+            foreach (Beacon b in beacons)
+            {
+                if (Mathf.Abs(b.Renderer.transform.position.x - view) > ViewHalf) { continue; }
+                bool on;
+                if (b.Rockfall != null)
+                {
+                    FlappyRockfall r = b.Rockfall;
+                    on = blink && FlappyRockfallWarnFx.WarnLevel(r.Period, r.Speed, r.Drop, r.Phase, tick, spt, FlappyRockfallWarnFx.WarnSeconds) > 0f;
+                }
+                else
+                {
+                    on = b.Mover != null && (Moving(b.Mover, tick, spt, out float until) || (until <= AlarmSeconds && blink));
+                }
+                if (b.Lit == on) { continue; }
+                b.Lit = on;
+                block ??= new MaterialPropertyBlock();
+                block.SetColor(BaseColor, on ? BeaconOn : BeaconOff);
+                b.Renderer.SetPropertyBlock(block, b.Slot);
+            }
+        }
+
+        private void UpdateDiggers(float view, long tick, float spt)
+        {
+            foreach (FlappyCycleMover m in diggers)
+            {
+                float x = m.Wheels[0].position.x;
+                bool moving = Moving(m, tick, spt, out float until), alarmed = moving == false && until <= AlarmSeconds;
+                //  처음 본 순간은 기억만 한다 — 판에 막 들어왔을 때 헛 쿵이 나지 않게.
+                bool known = wasMoving.TryGetValue(m, out bool moved);
+                wasAlarmed.TryGetValue(m, out bool warned);
+                wasMoving[m] = moving;
+                wasAlarmed[m] = alarmed;
+                float far = Mathf.Abs(x - view);
+                if (known == false || far > SlamRange) { continue; }
+                if (alarmed && warned == false) { audio?.Play(FlappySfx.Rumble); }
+                if (moved && moving == false)
+                {
+                    addTrauma(SlamTrauma * (1f - 0.5f * far / SlamRange));
+                    audio?.Play(FlappySfx.CrashFar);
+                    foreach (Transform wheel in m.Wheels) { dust(new Vector3(wheel.position.x, wheel.position.y, -1.2f)); }
+                }
+            }
+        }
+
+        private static bool Moving(FlappyCycleMover m, long tick, float spt, out float until)
+            => MovingAt(m.Keys, m.Period, FlappyCycleCurve.SecondsInCycle(m.Period, m.PhaseSeconds, tick, spt), out until);
+
+        //  바람 줄은 판정과 같은 띠(FlappyTailWind)에만 그린다 — 줄이 보이는 곳이 곧 빨라지는 곳이다.
+        private void UpdateWind(float view)
+        {
+            int used = 0;
+            foreach (FlappyPathMover m in windy)
+            {
+                float rear = m.transform.position.x - m.RearOffset;
+                if (rear < m.WindFromX || rear > m.WindToX || Mathf.Abs(rear - view) > ViewHalf + FlappyTailWind.Length) { continue; }
+                for (int i = 0; i < WindLines; i++, used++)
+                {
+                    SpriteRenderer line = Line(used);
+                    float behind = Mathf.Repeat(i * 0.77f + clock * 7f + i * i * 0.13f, FlappyTailWind.Length);
+                    float x = rear - behind;
+                    FlappyTailWind.Band(behind, out float low, out float high);
+                    float above = Mathf.Lerp(low + 0.25f, high - 0.25f, i * 0.618f % 1f);
+                    float slope = Mathf.Atan2(m.Path.HeightAt(x + 0.5f) - m.Path.HeightAt(x - 0.5f), 1f) * Mathf.Rad2Deg;
+                    line.transform.SetPositionAndRotation(new Vector3(x, m.Path.HeightAt(x) + above, 0.4f), Quaternion.Euler(0f, 0f, slope));
+                    line.transform.localScale = new Vector3(1.5f, 0.075f, 1f);
+                    float fade = Mathf.Min(1f, behind / 0.8f);
+                    line.color = new Color(1f, 1f, 1f, 0.85f * fade * FlappyTailWind.Strength(Mathf.Max(0.01f, behind), above));
+                    line.enabled = true;
+                }
+            }
+            for (int i = used; i < lines.Count; i++) { lines[i].enabled = false; }
+        }
+
+        private SpriteRenderer Line(int i)
+        {
+            if (root == null)
+            {
+                root = new GameObject("FlappyGrandPrixFx");
+                //  양 끝이 옅어지는 가로줄 한 칸(가로 1 m).
+                lineTexture = new Texture2D(16, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "FlappyWindLine" };
+                for (int x = 0; x < 16; x++) { lineTexture.SetPixel(x, 0, new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Sin((x + 0.5f) / 16f * Mathf.PI) * 1.6f))); }
+                lineTexture.Apply();
+                lineSprite = Sprite.Create(lineTexture, new Rect(0, 0, 16, 1), new Vector2(0.5f, 0.5f), 16f);
+            }
+            while (lines.Count <= i)
+            {
+                var r = new GameObject("WindLine").AddComponent<SpriteRenderer>();
+                r.transform.SetParent(root.transform, false);
+                r.sprite = lineSprite;
+                lines.Add(r);
+            }
+            return lines[i];
+        }
+
+        private void Forget()
+        {
+            beacons.Clear(); crowd.Clear(); spins.Clear(); diggers.Clear(); windy.Clear(); wasMoving.Clear(); wasAlarmed.Clear();
+            probe = null;
+            searches = 0;
+            nextSearchAt = 0f;
+        }
+
+        public void Dispose()
+        {
+            foreach (Object o in new Object[] { root, lineSprite, lineTexture })
+            {
+                if (o == null) { continue; }
+                if (UnityEngine.Application.isPlaying) { Object.Destroy(o); } else { Object.DestroyImmediate(o); }
+            }
+            lines.Clear();
+            Forget();
+        }
+    }
+}

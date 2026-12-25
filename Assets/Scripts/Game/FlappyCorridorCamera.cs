@@ -41,6 +41,8 @@ namespace LOP
         internal System.Func<Vector3?> followPoint;
         internal System.Action<Vector3> applyPivot;
         internal float Offset { get; private set; }
+        /// <summary>지금 자리에서 맵이 더 물러나라고 한 거리(m). 표시가 없으면 0.</summary>
+        internal float ExtraDistance { get; private set; }
 
         public FlappyCorridorCamera(CameraController cameraController)
         {
@@ -94,6 +96,7 @@ namespace LOP
                 return;
             }
             Vector3 f = follow.Value;
+            ExtraDistance = line.ExtraDistanceAt(f.x);
 
             //  처음엔 지금 카메라가 보는 높이(오프셋 0)에서 출발한다 — 맵을 찾는 순간 덜컹이지 않는다.
             if (hasCenter == false)
@@ -113,6 +116,7 @@ namespace LOP
             hasCenter = false;
             centerVelocity = 0f;
             Offset = 0f;
+            ExtraDistance = 0f;
             applyPivot(Vector3.zero);
         }
 

@@ -21,6 +21,7 @@ namespace LOP
         private float courseStartX;
         private float courseLength;
         private bool measured;
+        private bool paintedAir;   // 맵이 공기 색을 직접 그렸다 — 안개를 씌우면 그 색이 죽는다
 
         //  원본 스카이박스는 서브모듈 에셋(공유)이라 그대로 칠하면 플레이할 때마다 .mat이
         //  더러워진다. 처음 한 번만 복사본을 만들어 그것만 칠한다.
@@ -61,6 +62,10 @@ namespace LOP
             }
 
             Measure();
+            if (paintedAir)
+            {
+                return;
+            }
             Apply(FlappyRace.CourseSectionRule.Progress(transform.Position.X, courseStartX, courseLength));
         }
 
@@ -117,6 +122,8 @@ namespace LOP
             {
                 return;   // 맵이 아직 안 올라왔다 — 다음 틱에 다시 본다
             }
+            var corridor = Object.FindFirstObjectByType<FlappyCorridorLine>();
+            paintedAir = corridor != null && corridor.PaintedAir;
             courseStartX = 0f;
             courseLength = finish.transform.position.x - courseStartX;
             measured = true;

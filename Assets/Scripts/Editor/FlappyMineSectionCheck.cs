@@ -52,6 +52,11 @@ namespace LOP.EditorTools
                 return "[광산 구간 검사] FlappyConfig를 못 읽었다.";
             }
             Physics.SyncTransforms();
+            if (Object.FindFirstObjectByType<LOP.FlappyPathMover>() != null)
+            {
+                return CheckSections(cfg, FlappySceneMovers.Collect(), GrandPrixCourse.Sections.Select(s => (s.Name, s.X)).Append(("결승", GrandPrixCourse.Length)).ToList(),
+                    x => ((float)GrandPrixCourse.Floor(x), (float)GrandPrixCourse.Ceil(x)), new List<MineTube>(), onlySection, out failures);
+            }
             var course = MineCourseRule.Layout(new MinePhysics(cfg.ForwardSpeed, cfg.FlapImpulse, cfg.Gravity, cfg.MaxFallSpeed, TickSeconds));
             var movers = FlappySceneMovers.Collect();
             //  코스 규칙과 구운 씬이 다르면(코드만 바꾸고 안 구웠다) 검사가 엉뚱한 장애물을 본다.
@@ -64,6 +69,15 @@ namespace LOP.EditorTools
             var sections = new List<(string name, float x)>();
             foreach (MineSection s in course.Sections) { sections.Add((s.Name, s.X)); }
             sections.Add(("결승", course.Length));
+            return CheckSections(cfg, movers, sections, x => (course.CenterAt(x) - course.HalfAt(x), course.CenterAt(x) + course.HalfAt(x)), course.Tubes, onlySection, out failures);
+        }
+
+        //  코스가 무엇이든 같은 검사: 구간 이름·시작 x, 통로 바닥·천장, 고수 굴 목록만 받는다.
+        private static string CheckSections(LOP.MasterData.FlappyConfig cfg, FlappySceneMovers movers, List<(string name, float x)> sections,
+                                            System.Func<float, (float lo, float hi)> corridorAt, IReadOnlyList<MineTube> tubes, string onlySection, out int failures)
+        {
+            failures = -1;
+            var scene = EditorSceneManager.GetActiveScene();
             //  onlySection 오타(10-14 리뷰 M2) — 맞는 구간이 0개면 아래 루프가 전부 건너뛰어 failures = 0("막힘 0건")으로 조용히 끝난다.
             //  --detach 폴링으로 반복 돌릴 때 그걸 "통과"로 읽으면 안 되니, 여기서 미리 큰 소리로 실패시킨다.
             if (onlySection != null)
@@ -103,6 +117,7 @@ namespace LOP.EditorTools
                 //  게임과 같은 몸: 지름보다 길면 누운 캡슐(FlappyBodyShape.IsLying), 아니면 공(세운 캡슐 높이 = 지름).
                 float lying = cfg.BodyLength > cfg.BodyRadius * 2f ? cfg.BodyLength : 0f;
                 float dx = cfg.ForwardSpeed * TickSeconds;
+                long now = 0;
 
                 //  머리는 새의 기울기만큼 돈다(spec 2026-12-10 §1.1) — 탐색이 상태마다 그 기울기를 준다.
                 (bool, float) Step(float x, float y, float vy, float tilt)
@@ -115,6 +130,8 @@ namespace LOP.EditorTools
                     {
                         return (false, y);
                     }
+                    //  꼬리 바람을 타면 빨라져서 이 탐색(일정한 전진 속도)이 틀려진다 — 바람 밖으로만 지나가는 길을 찾는다. 바람은 덤이지 필수가 아니다.
+                    if (movers.Paths > 0 && movers.InTailWind(x, y + cfg.BodyHeight * 0.5f, now, TickSeconds)) { return (false, y); }
                     var r = KinematicMover.Move(new KinematicMoveInput(foot, new Vector3(cfg.ForwardSpeed, vy, 0f),
                         cfg.BodyRadius, cfg.BodyHeight, TickSeconds, mask, stepOffset: 0f, groundProbe: 0f, lyingLength: lying), query);
                     //  안 닿았으면 커널은 정확히 속도만큼 옮긴다 — 어긋났으면 어딘가 닿아 멈추거나 미끄러진 것(게임은 그때 스턴).
@@ -124,8 +141,8 @@ namespace LOP.EditorTools
 
                 sb.AppendLine($"[광산 구간 검사] 몸 {(lying > 0f ? $"누운 캡슐 {lying}" : $"공 지름 {cfg.BodyRadius * 2f}")}"
                               + (head.Exists ? $" + 머리 원 r{head.Radius:F2}(위 {head.Up:F2}·뒤 {head.Back:F2}, 키 {cfg.BodyHeight * 0.5f + head.Up + head.Radius:F2})" : "")
-                              + $" · 코스 {course.Length:F1} m"
-                              + $" · 움직이는 장애물 승강기 {movers.Lifts}·광차 {movers.Pendulums}·낙석 {movers.Rockfalls}");
+                              + $" · 코스 {sections[sections.Count - 1].x:F1} m"
+                              + $" · 움직이는 장애물 승강기 {movers.Lifts}·광차 {movers.Pendulums}·낙석 {movers.Rockfalls}·박자 {movers.Cycles}·길 {movers.Paths}");
                 failures = 0;
                 var watch = System.Diagnostics.Stopwatch.StartNew();
                 for (int i = 0; i + 1 < sections.Count; i++)
@@ -137,9 +154,9 @@ namespace LOP.EditorTools
                     for (long t = PhaseStepTicks; t < cycle; t += PhaseStepTicks) { starts.Add(t); }
                     //  근처에 장애물이 없는 구간은 구운 자세로 — 앞 구간이 세운 자세가 남아 있으면 엉뚱한 자리에 서 있다.
                     if (cycle == 0) { movers.Restore(); }
-                    System.Action<long> pose = cycle > 0 ? t => movers.PoseForTick(t, TickSeconds) : (System.Action<long>)null;
+                    System.Action<long> pose = cycle > 0 ? t => { now = t; movers.PoseForTick(t, TickSeconds); } : (System.Action<long>)null;
                     MineTube tunnel = null;
-                    foreach (MineTube t in course.Tubes)
+                    foreach (MineTube t in tubes)
                     {
                         if (float.IsNaN(t.Low) == false && t.X0 > x0 && t.X0 < x1 && (tunnel == null || t.Gap < tunnel.Gap)) { tunnel = t; }
                     }
@@ -164,7 +181,7 @@ namespace LOP.EditorTools
                             long firstBlockStart = 0;
                             foreach (long t0 in ticks)
                             {
-                                SectionReachResult r = SectionReach.RunRefining(x0, x1, StartHeights(course, x0, TopHeight(cfg)),
+                                SectionReachResult r = SectionReach.RunRefining(x0, x1, StartHeights(corridorAt(x0), x0, TopHeight(cfg)),
                                     cfg.ForwardSpeed, cfg.FlapImpulse, cfg.Gravity, cfg.MaxFallSpeed, TickSeconds, limit, Step, keep,
                                     beginTick: pose, startTick: t0);
                                 if (r.Passed)
@@ -213,7 +230,7 @@ namespace LOP.EditorTools
         private static float TopHeight(LOP.MasterData.FlappyConfig cfg) =>
             cfg.HeadRadius > 0f ? cfg.BodyHeight * 0.5f + cfg.HeadUp + cfg.HeadRadius : cfg.BodyHeight;
 
-        private static List<float> StartHeights(MineCourse c, float x, float topHeight) =>
-            SectionReach.StartFeetHeights(c.CenterAt(x) - c.HalfAt(x), c.CenterAt(x) + c.HalfAt(x), topHeight).ToList();
+        private static List<float> StartHeights((float lo, float hi) corridor, float x, float topHeight) =>
+            SectionReach.StartFeetHeights(corridor.lo, corridor.hi, topHeight).ToList();
     }
 }

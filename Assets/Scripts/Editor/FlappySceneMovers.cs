@@ -12,12 +12,18 @@ namespace LOP.EditorTools
     {
         //  구간 근처 장애물을 찾을 때 구간 양끝에서 더 보는 거리 — 진자 광차가 축에서 앞뒤 ±2.5 m 흔들린다.
         private const float NearMargin = 8f;
+        //  새 몸(누운 길이 절반 + 머리)이 닿을 수 있는 여유 — 제자리에서만 움직이는 것에 쓴다.
+        private const float TouchMargin = 1f;
+        //  길을 도는 것(열차·광차)은 되풀이 구간 양 끝 이만큼이 바위 속이라 닿을 수 없다(GrandPrixCourse가 그렇게 짜여 있다).
+        private const float HiddenEnds = 8f;
 
         private readonly LOP.FlappyPendulumField pendulums = new LOP.FlappyPendulumField();
         private readonly LOP.FlappyLiftField lifts = new LOP.FlappyLiftField();
         private readonly LOP.FlappyRockfallField rockfalls = new LOP.FlappyRockfallField();
+        private readonly LOP.FlappyCycleMoverField cycles = new LOP.FlappyCycleMoverField();
+        private readonly LOP.FlappyPathMoverField paths = new LOP.FlappyPathMoverField();
         private readonly List<(Transform t, Vector3 pos, Quaternion rot)> rest = new List<(Transform, Vector3, Quaternion)>();
-        private readonly List<(float x, float period)> periods = new List<(float, float)>();
+        private readonly List<(float x0, float x1, float period)> periods = new List<(float, float, float)>();
         private long posedTick = long.MinValue;
         //  장애물마다 콜라이더 묶음 — 맵 검사기의 정적 훑기가 이것을 빼고 재고(풍차를 빼는 것과 같은 규칙),
         //  관문이 움직이는 장애물에 걸치는지를 x 범위로 가른다.
@@ -28,10 +34,12 @@ namespace LOP.EditorTools
         /// <summary>장애물 콜라이더 전부(진자 팔·매단 수레, 승강기 우리, 낙석 바위).</summary>
         public IReadOnlyCollection<Collider> Colliders => colliders;
 
-        public int Count => pendulums.Count + lifts.Count + rockfalls.Count;
+        public int Count => pendulums.Count + lifts.Count + rockfalls.Count + cycles.Count + paths.Count;
         public int Lifts => lifts.Count;
         public int Pendulums => pendulums.Count;
         public int Rockfalls => rockfalls.Count;
+        public int Cycles => cycles.Count;
+        public int Paths => paths.Count;
 
         public static FlappySceneMovers Collect()
         {
@@ -55,8 +63,28 @@ namespace LOP.EditorTools
             {
                 if (r.Rock == null) { continue; }
                 m.rockfalls.Add(r);
-                m.Remember(r.Rock, r.transform.position.x, r.Period);
+                m.Remember(r.Rock, r.transform.position.x, r.Period, r.Size * 0.5f + TouchMargin);
                 m.AddGroup(r.Rock, null);
+            }
+            foreach (var c in Object.FindObjectsByType<LOP.FlappyCycleMover>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (c.Body == null) { continue; }
+                m.cycles.Add(c);
+                m.rest.Add((c.Body, c.Body.localPosition, c.Body.localRotation));
+                foreach (Transform w in c.Wheels) { m.rest.Add((w, w.localPosition, w.localRotation)); }
+                m.AddGroup(c.Body, null);
+                float lo = float.MaxValue, hi = float.MinValue;
+                foreach (Collider box in c.Body.GetComponentsInChildren<Collider>()) { lo = Mathf.Min(lo, box.bounds.min.x); hi = Mathf.Max(hi, box.bounds.max.x); }
+                m.periods.Add((lo - TouchMargin, hi + TouchMargin, c.Period));
+                if (c.WheelRepeatSeconds > 0f) { m.periods.Add((lo - TouchMargin, hi + TouchMargin, c.WheelRepeatSeconds)); }
+            }
+            foreach (var p in Object.FindObjectsByType<LOP.FlappyPathMover>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (p.Path == null) { continue; }
+                m.paths.Add(p);
+                m.rest.Add((p.transform, p.transform.localPosition, p.transform.localRotation));
+                m.AddGroup(p.transform, null);
+                m.periods.Add((p.StartX + HiddenEnds, p.StartX + p.LoopLength - HiddenEnds, p.PatternSeconds));
             }
             return m;
         }
@@ -120,10 +148,10 @@ namespace LOP.EditorTools
             return false;
         }
 
-        private void Remember(Transform t, float x, float period)
+        private void Remember(Transform t, float x, float period, float margin = NearMargin)
         {
             rest.Add((t, t.localPosition, t.localRotation));
-            periods.Add((x, period));
+            periods.Add((x - margin, x + margin, period));
         }
 
         /// <summary>이 틱 자세로 세운다. 같은 틱을 다시 세우면 바로 돌아온다(필드가 SyncTransforms까지 부르므로 공짜가 아니다).</summary>
@@ -133,6 +161,8 @@ namespace LOP.EditorTools
             pendulums.PoseForTick(tick, tickSeconds);
             lifts.PoseForTick(tick, tickSeconds);
             rockfalls.PoseForTick(tick, tickSeconds);
+            cycles.PoseForTick(tick, tickSeconds);
+            paths.PoseForTick(tick, tickSeconds);
             posedTick = tick;
         }
 
@@ -144,9 +174,9 @@ namespace LOP.EditorTools
         public int CycleTicksNear(float x0, float x1, float tickSeconds)
         {
             long cycle = 0;
-            foreach (var (x, period) in periods)
+            foreach (var (from, to, period) in periods)
             {
-                if (x < x0 - NearMargin || x > x1 + NearMargin) { continue; }
+                if (to < x0 || from > x1) { continue; }
                 long ticks = TicksOf(period, tickSeconds);
                 cycle = cycle == 0 ? ticks : cycle / Gcd(cycle, ticks) * ticks;
             }
@@ -158,7 +188,7 @@ namespace LOP.EditorTools
         public int PhaseSpaceTicks(float tickSeconds)
         {
             int longest = 1;
-            foreach (var (_, period) in periods) { longest = Mathf.Max(longest, TicksOf(period, tickSeconds)); }
+            foreach (var (_, _, period) in periods) { longest = Mathf.Max(longest, TicksOf(period, tickSeconds)); }
             return longest;
         }
 
@@ -170,6 +200,12 @@ namespace LOP.EditorTools
             while (b != 0) { (a, b) = (b, a % b); }
             return a;
         }
+
+        /// <summary>발밑 (x, y)의 몸 가운데가 이 틱에 열차 꼬리 바람 속인가 — 바람을 타면 빨라져서, 일정한 속도로 재는 검사가 틀려진다.</summary>
+        public bool InTailWind(float x, float bodyCenterY, long tick, float tickSeconds) => paths.TryTailWind(x, bodyCenterY, tick, tickSeconds, out _, out _);
+
+        /// <summary>몸 가운데 (x, y)가 이 틱에 받는 열차 꼬리 바람(게임과 같은 식).</summary>
+        public bool TailWind(float x, float y, long tick, float tickSeconds, out float strength, out float cap) => paths.TryTailWind(x, y, tick, tickSeconds, out strength, out cap);
 
         /// <summary>구운 자세에서 벗어난 Transform 수 — <see cref="Restore"/> 뒤 0이어야 한다.
         /// 스크립트로 바꾼 자세는 씬을 더티로 만들지 않아 isDirty로는 새는 걸 못 본다.</summary>

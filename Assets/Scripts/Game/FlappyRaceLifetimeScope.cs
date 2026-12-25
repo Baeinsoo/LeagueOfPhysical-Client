@@ -52,6 +52,10 @@ namespace LOP
             // 승강기·낙석 마커도 맵 로드 때 여기 들어온다(진자·셔터와 같은 이유) — 클·서 양쪽 다 등록해야 한다.
             builder.Register<FlappyLiftField>(Lifetime.Singleton);
             builder.Register<FlappyRockfallField>(Lifetime.Singleton);
+            // 광산 그랑프리의 굴착기·발판·승강기(박자 움직임)와 열차·비탈 광차(길 따라 달리기). 꼬리 바람도 뒤엣것이 답하므로
+            // 한쪽만 등록하면 전진 속도까지 갈린다.
+            builder.Register<FlappyCycleMoverField>(Lifetime.Singleton);
+            builder.Register<FlappyPathMoverField>(Lifetime.Singleton);
             // 부스트 패드도 같은 이유로 등록이 필요하다. 이건 특히 양쪽 다 해야 한다 — 한쪽만
             // 등록하면 그쪽만 패드를 밟아 전진 속도가 갈린다.
             builder.Register<FlappyBoostPadField>(Lifetime.Singleton);
@@ -81,7 +85,8 @@ namespace LOP
                 c.Resolve<GameFramework.World.IMotionBridge>(),
                 LayerMask.GetMask("Default", FlappyHologram.LayerName), c.Resolve<FlappyPendulumField>(), c.Resolve<FlappyShutterField>(),
                 c.Resolve<FlappyLiftField>(), c.Resolve<FlappyRockfallField>(), c.Resolve<FlappyMoteField>(),
-                c.Resolve<FlappyFlapComboSystem>()), Lifetime.Singleton)
+                c.Resolve<FlappyFlapComboSystem>(),
+                c.Resolve<FlappyCycleMoverField>(), c.Resolve<FlappyPathMoverField>()), Lifetime.Singleton)
                 .As<GameFramework.World.IWorld>().AsSelf();
             builder.Register<ICharacterCreator, FlappyBirdCreator>(Lifetime.Singleton);
             //  스턴은 서버 권위다. 내 새는 클라가 굴리므로 "내가 맵에 부딪혔나"를 예측하게 되는데,
@@ -164,6 +169,8 @@ namespace LOP
             builder.RegisterEntryPoint<FlappyDiveFx>();
             //  낙석 예고(떨어지기 0.7초 전 균열에서 먼지 → 0.35초 전 판정 없는 그림 바위가 비집고 나와 떪 + 우르르) — 판정과 무관한 화면·소리 연출(10-24, 11-01).
             builder.RegisterEntryPoint<FlappyRockfallWarnFx>();
+            //  광산 그랑프리의 경고등·쿵·바람 줄·관중(그런 그림이 없는 맵에선 아무 일도 하지 않는다).
+            builder.RegisterEntryPoint<FlappyGrandPrixFx>();
 
             //  내 새 흰 테두리·노란 화살표(spec §2) — 판정과 무관한 클라 전용 연출.
             builder.RegisterEntryPoint<FlappyMyBirdMarker>();
@@ -183,7 +190,7 @@ namespace LOP
             //  카메라 중심을 통로에 고정 — 원조처럼 플레이필드 높이가 일정하다(맵에 FlappyCorridorLine
             //  표시가 없으면 아무것도 안 한다. 전통 코스는 표시가 없다 — 전통 굽기가 광산 표시를 뗀다).
             //  계산은 CameraController.BeforeFollow에서 한다(그려진 몸 위치 기준).
-            builder.RegisterEntryPoint<FlappyCorridorCamera>();
+            builder.RegisterEntryPoint<FlappyCorridorCamera>().AsSelf();
 
             //  개인 기록(spec §7) — 완주 시간을 게임 공용 기록지에 적는다(서버 등수가 와야). 판정과 무관하다.
             builder.RegisterEntryPoint<FlappyFinishRecorder>();

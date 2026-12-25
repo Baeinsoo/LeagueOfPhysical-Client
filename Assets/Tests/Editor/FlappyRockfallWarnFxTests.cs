@@ -232,6 +232,19 @@ public class FlappyRockfallWarnFxTests
     }
 
     [Test]
+    public void 맵이_늦게_떠도_예고가_나오고_낙석_없는_맵에선_그만_찾는다()
+    {
+        bool arrived = false;
+        int asked = 0;
+        fx = new FlappyRockfallWarnFx(() => tick, () => Dt, () => { asked++; return new FlappyRockfall[0]; }, mapArrived: () => arrived);
+        for (int i = 0; i < 1500; i++) { fx.Tick(Dt); }
+        Assert.AreEqual(0, asked, "맵이 없으면 세지도 않는다");
+        arrived = true;
+        for (int i = 0; i < 1500; i++) { fx.Tick(Dt); }
+        Assert.AreEqual(6, asked);
+    }
+
+    [Test]
     public void 우르르는_엿보기가_시작될_때_난다()
     {
         var near = MakeRockfall(110f, 5f);

@@ -52,6 +52,7 @@ namespace LOP
         private readonly Func<IReadOnlyList<FlappyRockfall>> findRockfalls;
         private readonly Func<float?> myBirdX;
         private readonly IFlappyAudio audio;
+        private readonly Func<bool> mapArrived;
 
         private GameObject root;
         private Sprite dot;
@@ -81,18 +82,19 @@ namespace LOP
         public FlappyRockfallWarnFx(GameFramework.Runner.IRunner runner, EntityRenderClock renderClock,
                                     ActorRegistry actorRegistry, IGameDataStore gameDataStore, IFlappyAudio audio)
             : this(() => runner.tickUpdater?.tick ?? 0, () => renderClock.SecondsPerTick, FindInScene,
-                   () => MyBirdX(actorRegistry, gameDataStore), audio)
+                   () => MyBirdX(actorRegistry, gameDataStore), audio, FlappyMapArrival.Arrived)
         {
         }
 
         internal FlappyRockfallWarnFx(Func<long> currentTick, Func<double> secondsPerTick, Func<IReadOnlyList<FlappyRockfall>> findRockfalls,
-                                      Func<float?> myBirdX = null, IFlappyAudio audio = null)
+                                      Func<float?> myBirdX = null, IFlappyAudio audio = null, Func<bool> mapArrived = null)
         {
             this.currentTick = currentTick;
             this.secondsPerTick = secondsPerTick;
             this.findRockfalls = findRockfalls;
             this.myBirdX = myBirdX ?? (() => null);
             this.audio = audio;
+            this.mapArrived = mapArrived ?? (() => true);
         }
 
         //  내 새 그림의 x. 판 시작 직후엔 내 id가 비어 있다 — 사전에 null 키를 넣으면 터진다(FlappyMyBirdMarker와 같다).
@@ -253,8 +255,9 @@ namespace LOP
                 {
                     return;
                 }
-                searches++;
                 nextSearchAt = searchClock + 1f;
+                if (mapArrived() == false) { return; }   // 맵을 받는 중 — 횟수를 세지 않는다
+                searches++;
                 rockfalls = findRockfalls() ?? Array.Empty<FlappyRockfall>();
                 if (rockfalls.Count == 0)
                 {

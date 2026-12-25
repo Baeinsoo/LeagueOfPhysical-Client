@@ -47,6 +47,32 @@ public class FlappyAtmosphereTests
         return new FlappyAtmosphere(new FakeContext { entityId = "me" }, registry);
     }
 
+    //  열린 씬에 결승선이 있으면 그것을 먼저 찾을 수 있어, 표시(PaintedAir)는 씬 것까지 함께 맞춰 두고 되돌린다.
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 공기를_직접_그린_맵에는_안개를_씌우지_않는다(bool painted)
+    {
+        var finish = new GameObject("finish", typeof(FinishLine));
+        var line = new GameObject("line", typeof(FlappyCorridorLine));
+        var all = Object.FindObjectsByType<FlappyCorridorLine>(FindObjectsSortMode.None);
+        var before = System.Array.ConvertAll(all, l => l.PaintedAir);
+        try
+        {
+            foreach (var l in all) { l.PaintedAir = painted; }
+            RenderSettings.fog = false;
+
+            Make(10f).Tick();
+
+            Assert.AreEqual(painted == false, RenderSettings.fog);
+        }
+        finally
+        {
+            for (int i = 0; i < all.Length; i++) { all[i].PaintedAir = before[i]; }
+            Object.DestroyImmediate(finish);
+            Object.DestroyImmediate(line);
+        }
+    }
+
     [Test]
     public void 안개를_켜고_지수제곱으로_둔다()
     {

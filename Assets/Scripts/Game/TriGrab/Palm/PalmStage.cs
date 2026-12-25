@@ -29,7 +29,7 @@ namespace LOP
             public bool Placed;
             public readonly List<PalmPupil> Queue = new List<PalmPupil>();
             public readonly List<PalmPupil> Aside = new List<PalmPupil>();
-            /// <summary>문제판, 왼손, 오른손. 남의 길은 문제판만 있다.</summary>
+            /// <summary>문제판, 왼손, 오른손.</summary>
             public BrickWallFace[] Faces;
             public (int idx, int tries) FaceKey = (-1, -1);
         }
@@ -146,7 +146,7 @@ namespace LOP
         {
             var node = CardRushDraw.Node("Lane_" + p.Seat, root.transform).transform;
             var lane = new Lane { EntityId = p.EntityId, Mine = mine, Root = node, Racer = new PalmRacer(look, node), Shown = p.Idx };
-            lane.Faces = new BrickWallFace[mine ? 3 : 1];
+            lane.Faces = new BrickWallFace[3];
             for (int i = 0; i < lane.Faces.Length; i++) lane.Faces[i] = BrickWallFace.Create("PalmFace" + i, node);
             return lane;
         }
@@ -232,16 +232,12 @@ namespace LOP
             {
                 lane.FaceKey = key;
                 Write(lane.Faces[0], q.Value.Word, q.Value.Ink);
-                if (lane.Mine)
-                {
-                    Write(lane.Faces[1], q.Value.LeftWord, q.Value.LeftInk);
-                    Write(lane.Faces[2], q.Value.RightWord, q.Value.RightInk);
-                }
+                Write(lane.Faces[1], q.Value.LeftWord, q.Value.LeftInk);
+                Write(lane.Faces[2], q.Value.RightWord, q.Value.RightInk);
             }
             //  문제판이 켜질 때 살짝 튀어나온다.
             float bump = 1f + 0.35f * (1f - PalmMotion.Out((now - front.WokenAt) / 0.14f));
-            Stick(lane.Faces[0], front.Board, 0.075f, 2f * bump);
-            if (!lane.Mine) return;
+            Stick(lane.Faces[0], front.Board, 0.075f, 2.4f * bump);
             Stick(lane.Faces[1], front.Palms[0], 0.125f, 1.35f);
             Stick(lane.Faces[2], front.Palms[1], 0.125f, 1.35f);
         }

@@ -207,6 +207,22 @@ namespace LOP.Tests
             Assert.AreEqual(NetworkQualityCause.None, CausesAfterTick(m) & NetworkQualityCause.HighPing);
         }
 
+        //  멈춤 뒤 남은 표본 하나만 보고 "핑 높음"이 떴다(12-25: 271ms 하나).
+        [Test]
+        public void OneSampleAfterHitch_IsNotEnoughForHighPing()
+        {
+            var m = Make();
+            RunSteady(m);
+            frameDelta = 0.4;
+            now += 0.4;
+            snapshots.Record(lastTick++, SnapNow);
+            m.Tick();
+            frameDelta = 0.016;
+            now += 0.5;
+            subscribed(0.271);
+            Assert.AreEqual(NetworkQualityCause.None, CausesAfterTick(m) & NetworkQualityCause.HighPing);
+        }
+
         [Test]
         public void SinglePingSpike_IsNotJitter()
         {

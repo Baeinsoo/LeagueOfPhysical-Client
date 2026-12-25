@@ -112,7 +112,7 @@ namespace LOP
             if (playing())
             {
                 //  Mirror 평균은 로딩 때 멈춘 프레임의 퐁까지 섞여 한동안 부풀어 있다 — 멈춘 프레임을 뺀 표본이 있으면 그걸로 본다.
-                //  거른 표본이 하나도 없는데 최근에 멈췄다면 그 평균도 못 믿는다 — 핑으로는 판정하지 않는다.
+                //  거른 표본이 모자란데 최근에 멈췄다면 그 평균도 못 믿는다 — 핑으로는 판정하지 않는다.
                 double clean = judgedSamples.Mean(t);
                 judgedPing = clean >= 0 ? clean : frameHitches.Count > 0 ? 0 : rtt();
                 judge.Update(t, judgedPing, jitter, incoming, snapshots.AverageInterval);

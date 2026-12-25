@@ -16,9 +16,8 @@ namespace LOP.UI
         private Button leave;
         private System.Action onLeave;
         private IVisualElementScheduledItem tick;
-        private int pointerId = -1;
-        private Vector2 pointerStart;
-        private bool pointerFired, disposed;
+        private readonly PalmTouch touch = new PalmTouch();
+        private bool disposed;
         private int shownRemaining = -1, shownTime = -2, shownRank = -1, shownStreak = -1, shownEnd = -2;
 
         public PalmHudView(PalmHudViewModel viewModel)
@@ -53,7 +52,7 @@ namespace LOP.UI
             root.RegisterCallback<PointerDownEvent>(OnDown);
             root.RegisterCallback<PointerMoveEvent>(OnMove);
             root.RegisterCallback<PointerUpEvent>(OnUp);
-            root.RegisterCallback<PointerCaptureOutEvent>(_ => pointerId = -1);
+            root.RegisterCallback<PointerCaptureOutEvent>(e => touch.Cancel(e.pointerId));
             if (leave != null) leave.clicked += OnLeaveClicked;
             tick = Root.schedule.Execute(_ => Refresh()).Every(0);
         }
@@ -165,31 +164,22 @@ namespace LOP.UI
 
         private void OnDown(PointerDownEvent evt)
         {
-            if (pointerId != -1 || !ReferenceEquals(evt.target, root)) return;
-            pointerId = evt.pointerId;
-            pointerStart = evt.position;
-            pointerFired = false;
+            if (!ReferenceEquals(evt.target, root)) return;
+            touch.Down(evt.pointerId, evt.position);
             root.CapturePointer(evt.pointerId);
         }
 
-        private void OnMove(PointerMoveEvent evt)
-        {
-            if (evt.pointerId != pointerId || pointerFired) return;
-            int dir = PalmHudViewModel.SwipeDir((Vector2)evt.position - pointerStart, root.layout.width);
-            if (dir < 0) return;
-            pointerFired = true;
-            viewModel.Swipe(dir);
-        }
+        private void OnMove(PointerMoveEvent evt) => Swipe(touch.Move(evt.pointerId, evt.position, root.layout.width));
 
         private void OnUp(PointerUpEvent evt)
         {
-            if (evt.pointerId != pointerId) return;
-            bool fired = pointerFired;
-            bool still = ((Vector2)evt.position - pointerStart).magnitude <= root.layout.width * PalmHudViewModel.SwipeThresholdOfWidth;
-            root.ReleasePointer(evt.pointerId);
-            pointerId = -1;
-            //  아래로 끈 것은 아무 방향도 아니다 — 누름으로 치면 엉뚱하게 틀린다.
-            if (!fired && still) viewModel.Swipe(PalmHudViewModel.TapDir(evt.position.x, root.layout.width));
+            Swipe(touch.Up(evt.pointerId, evt.position, root.layout.width));
+            if (root.HasPointerCapture(evt.pointerId)) root.ReleasePointer(evt.pointerId);
+        }
+
+        private void Swipe(int dir)
+        {
+            if (dir >= 0) viewModel.Swipe(dir);
         }
 
         protected override void Dispose(bool disposing)

@@ -33,7 +33,7 @@ namespace LOP
         //  지금 벌어지는 일(그림 시각 기준).
         private float hitAt = -100f, missAt = -100f, doneAt = -100f;
         private int hitSide = 1, missSide = 1;
-        private bool pinching, longMiss, done;
+        private bool pinching, longMiss;
 
         public PalmRacer(PalmLook look, Transform lane)
         {
@@ -71,7 +71,6 @@ namespace LOP
                     longMiss = e.Kind == PalmFxKind.LongMiss;
                     break;
                 case PalmFxKind.Finish:
-                    done = true;
                     doneAt = now;
                     break;
             }
@@ -144,7 +143,7 @@ namespace LOP
         }
 
         /// <summary>한 프레임 자세(애니메이터가 뼈를 쓴 뒤에 부른다). 좌표는 시안 좌표 — 길 가운데, 앞이 -z.</summary>
-        public void Pose(float now)
+        public void Pose(float now, bool done)
         {
             foreach (var c in cheeks) c.gameObject.SetActive(false);
             if (model == null) return;

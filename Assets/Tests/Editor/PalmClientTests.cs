@@ -113,6 +113,85 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void Touch_OverlappingThumbs_BothCount()
+        {
+            var touch = new PalmTouch();
+            touch.Down(1, new Vector2(200f, 500f));
+            touch.Down(2, new Vector2(800f, 500f));
+            Assert.AreEqual(PalmDir.Left, touch.Up(1, new Vector2(202f, 500f), 1000f));
+            Assert.AreEqual(PalmDir.Right, touch.Up(2, new Vector2(801f, 500f), 1000f));
+        }
+
+        [Test]
+        public void Touch_FlickSeenOnlyAtRelease_Counts_AndNeverTwice()
+        {
+            var touch = new PalmTouch();
+            touch.Down(1, new Vector2(500f, 500f));
+            Assert.AreEqual(PalmDir.Up, touch.Up(1, new Vector2(510f, 300f), 1000f));
+            touch.Down(1, new Vector2(500f, 500f));
+            Assert.AreEqual(PalmDir.Right, touch.Move(1, new Vector2(600f, 500f), 1000f));
+            Assert.AreEqual(-1, touch.Move(1, new Vector2(700f, 500f), 1000f));
+            Assert.AreEqual(-1, touch.Up(1, new Vector2(700f, 500f), 1000f));
+            touch.Down(1, new Vector2(500f, 500f));
+            Assert.AreEqual(-1, touch.Up(1, new Vector2(500f, 800f), 1000f), "아래로 끌기");
+            touch.Down(1, new Vector2(500f, 500f));
+            touch.Cancel(1);
+            Assert.AreEqual(-1, touch.Up(1, new Vector2(500f, 500f), 1000f), "끊긴 손가락");
+        }
+
+        [Test]
+        public void Racer_CelebratesOnlyWhileDone_AndReturnsBody()
+        {
+            using var look = new PalmLook();
+            var lane = new GameObject("lane"); spawned.Add(lane);
+            var visual = new GameObject("visual"); spawned.Add(visual);
+            var model = new GameObject(ChibiRig.ModelChildName).transform;
+            model.SetParent(visual.transform, false);
+            model.localPosition = new Vector3(0f, 0.2f, 0f);
+            var racer = new PalmRacer(look, lane.transform);
+            racer.Borrow(visual);
+            racer.On(new PalmFxEvent(Me, true, PalmFxKind.Finish, 1, 1, 39), 1f);
+            racer.Pose(5f, false);
+            var working = model.rotation;
+            racer.Pose(5f, true);
+            Assert.Greater(Quaternion.Angle(working, model.rotation), 90f, "완주하면 돌아선다");
+            racer.Pose(5.1f, false);
+            Assert.Less(Quaternion.Angle(working, model.rotation), 1f, "서버가 완주를 물리면 다시 문제를 본다");
+            racer.Return();
+            Assert.AreEqual(new Vector3(0f, 0.2f, 0f), model.localPosition);
+            Assert.AreEqual(Vector3.one, model.localScale);
+        }
+
+        [Test]
+        public void Stage_HidesOthersQuestions_AndSkyDarkens()
+        {
+            var stage = new PalmStage(state, null, new ActorRegistry(), null);
+            stage.Start();
+            try
+            {
+                float now = 1f;
+                stage.Refresh(now, Open);
+                stage.Refresh(now += 0.05f, Open + 3);
+                var early = RenderSettings.fogColor;
+                Assert.AreEqual(3, Words(stage, Bot).Count);
+                CollectionAssert.AreEqual(new[] { "?", "?", "?" }, Words(stage, Bot));
+                CollectionAssert.DoesNotContain(Words(stage, Me), "?");
+                for (int i = 0; i < 20; i++) state.PredictSwipe(Right(state.Me), Open + 4);
+                for (int i = 0; i < 20; i++) stage.Refresh(now += 0.05f, Open + 5);
+                Assert.Less(RenderSettings.fogColor.grayscale, early.grayscale - 0.05f);
+            }
+            finally { stage.Dispose(); }
+        }
+
+        private List<string> Words(PalmStage stage, string id)
+        {
+            var words = new List<string>();
+            foreach (var d in stage.Root.Find("Lane_" + state.Match.Get(id).Seat).GetComponentsInChildren<UnityEngine.UIElements.UIDocument>())
+                words.Add(UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.Label>(d.rootVisualElement, "word").text);
+            return words;
+        }
+
+        [Test]
         public void FxTracker_OncePerSwipe_EvenWhenServerRewritesTheTick()
         {
             var tracker = new PalmFxTracker();

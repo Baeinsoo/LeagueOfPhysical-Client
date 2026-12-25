@@ -18,6 +18,9 @@ namespace LOP
         private const int MyQueue = 4, OtherQueue = 3;
         private const float GateEvery = 16f;
         private const int GateCount = 5;
+        private static readonly Color HiddenInk = new Color(0.42f, 0.36f, 0.42f);
+        /// <summary>마지막 제자 앞에서 하늘·안개에 곱하는 색(저녁).</summary>
+        private static readonly Color Dusk = new Color(0.68f, 0.52f, 0.72f);
 
         private sealed class Lane
         {
@@ -53,6 +56,7 @@ namespace LOP
         private Transform floor;
         private KnockbackLateUpdateDriver driver;
         private float shake, lastTime = -1f;
+        private Color horizon = PalmLook.Horizon;
 
         private bool fogSaved, fog;
         private FogMode fogMode;
@@ -118,6 +122,7 @@ namespace LOP
                 if (lane.Mine) myShown = lane.Shown;
             }
             Scroll(myShown);
+            Darken(myShown / state.Match.Height);
             StepBits(now, dt);
             foreach (var e in events) Fx?.Invoke(e);
         }
@@ -204,7 +209,7 @@ namespace LOP
             }
 
             if (actors != null && actors.TryGet(lane.EntityId, out var actor)) lane.Racer.Borrow(actor.visualGameObject);
-            lane.Racer.Pose(now);
+            lane.Racer.Pose(now, p.Done);
             DrawFaces(lane, p, open, tick, now);
         }
 
@@ -231,9 +236,14 @@ namespace LOP
             if (lane.FaceKey != key)
             {
                 lane.FaceKey = key;
-                Write(lane.Faces[0], q.Value.Word, q.Value.Ink);
-                Write(lane.Faces[1], q.Value.LeftWord, q.Value.LeftInk);
-                Write(lane.Faces[2], q.Value.RightWord, q.Value.RightInk);
+                if (lane.Mine)
+                {
+                    Write(lane.Faces[0], q.Value.Word, q.Value.Ink);
+                    Write(lane.Faces[1], q.Value.LeftWord, q.Value.LeftInk);
+                    Write(lane.Faces[2], q.Value.RightWord, q.Value.RightInk);
+                }
+                //  모두 같은 순서로 문제를 푼다 — 앞선 사람의 문제를 보이면 내 다음 문제가 샌다.
+                else foreach (var f in lane.Faces) f?.Show("?", HiddenInk, Color.clear, Color.clear, null, false);
             }
             //  문제판이 켜질 때 살짝 튀어나온다.
             float bump = 1f + 0.35f * (1f - PalmMotion.Out((now - front.WokenAt) / 0.14f));
@@ -273,6 +283,13 @@ namespace LOP
             floor.localPosition = new Vector3(0f, 0f, -Mathf.Repeat(far, PalmLook.TileLoop));
             for (int i = 0; i < GateCount; i++)
                 gates[i].localPosition = new Vector3(0f, 0f, (i + 0.75f) * GateEvery - Mathf.Repeat(far, GateEvery));
+        }
+
+        private void Darken(float progress)
+        {
+            look.Sky.color = Color.Lerp(Color.white, Dusk, progress);
+            horizon = PalmLook.Horizon * look.Sky.color;
+            RenderSettings.fogColor = horizon;
         }
 
         private void Burst(Transform lane, float now)
@@ -328,7 +345,7 @@ namespace LOP
             var from = PalmMotion.Pos(new Vector3(sx, 2.95f + back * 0.35f + sy, 4.9f * back));
             var to = PalmMotion.Pos(new Vector3(0f, 1.72f, -2f));
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = PalmLook.Horizon;
+            camera.backgroundColor = horizon;
             camera.fieldOfView = 48f;
             camera.farClipPlane = Mathf.Max(farClip, 150f);
             camera.transform.SetPositionAndRotation(Origin + from, Quaternion.LookRotation(to - from));

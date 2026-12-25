@@ -1,0 +1,20 @@
+{
+  "name": "knockback-solo-dev",
+  "description": "개발 서버(dev)에서 혼자 넉백 큐를 잡아 봇 판이 열리는지 본다. 최소 인원 1 + dev의 KNOCKBACK_TEST_BOTS=8이 켜져 있어야 한다. 볼 것: 10초쯤 뒤 매칭, 남은 사람 8, 5초에 캡슐 착지.",
+  "repeat": 1,
+  "setup": [
+    { "op": "play_exit" },
+    { "op": "set_environment", "env": "dev" },
+    { "op": "play_enter" },
+    { "op": "boot_to_lobby", "timeout_s": 180 }
+  ],
+  "loop": [
+    { "op": "select_game", "game_mode_id": 11, "queue": "casual" },
+    { "op": "ui_click", "name": "play-button", "timeout_s": 20 },
+    { "op": "wait_state", "state": "InMatch", "timeout_s": 180 },
+    { "op": "wait", "seconds": 45 }
+  ],
+  "teardown": [
+    { "op": "play_exit" }
+  ]
+}

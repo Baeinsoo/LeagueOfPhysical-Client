@@ -5,31 +5,29 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 뽑기 캡슐 그림. 월드의 캡슐 목록(서버 사실)과 화면 시각만으로 그린다 — 반투명 색 공 안에 흰 알이 든 모양이고 천천히 돈다.
-    /// 착지 전 예고 동안은 바닥에 색 고리와 커지는 그림자를 두고 위에서 떨어뜨린다.
-    /// 깨진 틱이 되면 사라지며 짧게 퍼지는 고리를 남긴다. 되감아 틱이 거꾸로 가면 다시 나타난다(목록이 곧 사실이라서).
+    /// 뽑기 캡슐 그림. 월드의 캡슐 목록(서버 사실)과 화면 시각만으로 그린다 — 모양은 <see cref="KnockbackCapsuleModel"/>.
+    /// 착지 전 예고 동안은 바닥에 색 고리와 커지는 그림자를 두고 위에서 떨어뜨리고, 닿으면 한 번 눌렸다 튄다.
+    /// 깨진 틱이 되면 사라지며 뚜껑·그릇이 갈라지고 별이 튄다. 되감아 틱이 거꾸로 가면 다시 나타난다(목록이 곧 사실이라서).
     /// </summary>
     public class KnockbackCapsuleView : IStartable, System.IDisposable
     {
-        private const float SpinDegreesPerSecond = 50f;
+        private const float RockSpeed = 2.4f;
         private const float MarkHeight = 0.04f;
-        private static readonly Color[] Palette =
-        {
-            new Color(0.3f, 0.8f, 1f, 0.55f), new Color(1f, 0.5f, 0.75f, 0.55f),
-            new Color(0.5f, 1f, 0.5f, 0.55f), new Color(1f, 0.85f, 0.3f, 0.55f),
-        };
-
+        private const float StarSize = 0.38f;
         private sealed class Piece
         {
-            public GameObject root;
+            public KnockbackCapsuleModel model;
             public GameObject mark;
             public Transform shadow;
         }
 
         private sealed class Burst
         {
-            public GameObject go;
-            public Material material;
+            public GameObject root;
+            public Transform ring;
+            public Material ringMaterial;
+            public Transform[] bits;
+            public Vector3[] velocities;
             public float startedAt;
             public Color color;
         }
@@ -42,52 +40,31 @@ namespace LOP
         private readonly List<int> scratch = new List<int>();
         private readonly HashSet<int> alive = new HashSet<int>();
         private GameObject root;
-        private Material eggMaterial;
-        private readonly List<Material> shellMaterials = new List<Material>();
         private KnockbackLateUpdateDriver driver;
 
         private readonly KnockbackConfig config;
         private Mesh shadowMesh;
         private Material shadowMaterial;
-        private readonly KnockbackTheme theme;
         private readonly KnockbackShapes shapes = new KnockbackShapes();
-        private Color[] palette = Palette;
+        private readonly Color[] palette;
+        private readonly CameraController cameraController;
 
-        public KnockbackCapsuleView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackTheme theme, KnockbackConfig config)
+        public KnockbackCapsuleView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackTheme theme, KnockbackConfig config,
+                                    CameraController cameraController)
         {
             this.config = config;
-            this.theme = theme;
+            palette = theme.CapsuleShells;
+            this.cameraController = cameraController;
             this.runner = runner;
             this.world = world;
-        }
-
-        private static Color[] ShellPalette(KnockbackTheme theme)
-        {
-            var colors = new Color[theme.CapsuleShells.Length];
-            for (int i = 0; i < colors.Length; i++)
-            {
-                colors[i] = theme.CapsuleShells[i];
-                colors[i].a = 0.6f;
-            }
-            return colors;
         }
 
         public void Start()
         {
             root = new GameObject("KnockbackCapsules");
-            var unlit = Shader.Find("Universal Render Pipeline/Unlit");
             shadowMesh = KnockbackCrateView.BuildDiscMesh();
             shadowMaterial = KnockbackAimIndicatorView.CreateTransparentMaterial();
             shadowMaterial.color = new Color(0f, 0f, 0f, 0.55f);
-            eggMaterial = new Material(unlit) { color = Color.white };
-            //  껍데기 색은 맵이 정한다(기본은 하늘·분홍·연두·노랑).
-            palette = theme.Kind == KnockbackThemeKind.Plain ? Palette : ShellPalette(theme);
-            for (int i = 0; i < palette.Length; i++)
-            {
-                var m = KnockbackAimIndicatorView.CreateTransparentMaterial();
-                m.color = palette[i];
-                shellMaterials.Add(m);
-            }
             driver = KnockbackLateUpdateDriver.Create("KnockbackCapsuleViewDriver", Place);
         }
 
@@ -123,12 +100,7 @@ namespace LOP
                     pieces[c.Id] = piece;
                 }
                 UpdateMark(piece, c, falling, renderTick, diameter);
-                float bob = falling ? KnockbackCrateDisplay.FallHeight(renderTick, c.SpawnTick, config.CapsuleDropWarnTicks)
-                    : theme.Kind == KnockbackThemeKind.Arcade
-                    ? Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f + c.Id)) * diameter * 0.35f : 0f;
-                piece.root.transform.SetPositionAndRotation(
-                    new Vector3(c.Position.x, diameter * 0.5f + 0.05f + bob, c.Position.y),
-                    Quaternion.Euler(0f, Time.unscaledTime * SpinDegreesPerSecond + c.Id * 37f, 0f));
+                PlacePiece(piece, c, falling, renderTick, interval);
             }
 
             scratch.Clear();
@@ -140,13 +112,40 @@ namespace LOP
             {
                 var piece = pieces[scratch[i]];
                 // 깨져서 사라진 것만 터지는 고리를 남긴다(되감겨 잠깐 사라진 경우도 짧은 고리는 무해하다).
-                SpawnBurst(piece.root.transform.position, palette[scratch[i] % palette.Length]);
-                Object.Destroy(piece.root);
+                SpawnBurst(piece.model.Root.transform.position, palette[scratch[i] % palette.Length]);
+                Object.Destroy(piece.model.Root);
                 if (piece.mark != null) Object.Destroy(piece.mark);
                 pieces.Remove(scratch[i]);
             }
 
             UpdateBursts();
+        }
+
+        private void PlacePiece(Piece piece, in KnockbackCapsules.Capsule c, bool falling, double renderTick, double interval)
+        {
+            var ground = new Vector3(c.Position.x, 0f, c.Position.y);
+            var at = ground;
+            float scale = 1f;
+            var squash = Vector2.one;
+            if (falling)
+            {
+                float p = KnockbackCrateDisplay.WarnProgress01(renderTick, c.SpawnTick, config.CapsuleDropWarnTicks);
+                at.y = KnockbackCapsuleDisplay.FallHeight(p);
+                var camera = cameraController != null ? cameraController.MainCamera : null;
+                float warnSeconds = (float)(config.CapsuleDropWarnTicks * interval);
+                scale = (camera != null ? KnockbackCapsuleDisplay.PerspectiveScale(camera.transform.position, camera.transform.forward, at, ground) : 1f)
+                    * Mathf.Clamp01(p * warnSeconds / KnockbackCapsuleDisplay.PopInSeconds);
+            }
+            else
+            {
+                squash = KnockbackCapsuleDisplay.LandSquash((float)((renderTick - c.SpawnTick) * interval));
+            }
+            var model = piece.model;
+            model.Root.transform.position = at;
+            model.Body.localScale = new Vector3(squash.x * scale, squash.y * scale, squash.x * scale);
+            model.SetRock(Time.unscaledTime * RockSpeed + c.Id * 1.6f);
+            if (model.Glow.gameObject.activeSelf == falling) model.Glow.gameObject.SetActive(!falling);
+            if (!falling) model.Glow.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(Time.unscaledTime * 3f + c.Id));
         }
 
         /// <summary>착지가 예고됐고 아직 바닥에 닿지 않았나.</summary>
@@ -180,49 +179,39 @@ namespace LOP
         }
 
         private Piece CreatePiece(int id, float diameter)
-        {
-            var go = new GameObject($"Capsule_{id}");
-            go.transform.SetParent(root.transform, false);
-            if (theme.Kind == KnockbackThemeKind.Arcade)
+            => new Piece
             {
-                // 뽑기 캡슐: 위 색 반구 + 아래 흰 반구 + 가운데 남색 띠.
-                float r = diameter * 0.5f;
-                var color = palette[id % palette.Length];
-                color.a = 1f;
-                KnockbackShapes.Piece(shapes.Dome(), go.transform, Vector3.zero, Vector3.one * r, shapes.Lit(color), name: "Top");
-                KnockbackShapes.Piece(shapes.Dome(), go.transform, Vector3.zero, Vector3.one * r, shapes.Lit(Color.white),
-                                      Quaternion.Euler(180f, 0f, 0f), "Bottom");
-                KnockbackShapes.Piece(shapes.Torus(0.08f, 32, 6), go.transform, Vector3.zero, Vector3.one * r * 1.01f,
-                                      shapes.Lit(KnockbackTheme.Hex(0x2A1250)), name: "Band");
-                return new Piece { root = go };
+                model = KnockbackCapsuleModel.Build(shapes, root.transform, $"Capsule_{id}", palette[id % palette.Length], diameter * 0.5f),
+            };
+
+        private void SpawnBurst(Vector3 ground, Color color)
+        {
+            float radius = world.Capsules.Radius;
+            var go = new GameObject("CapsuleBurst");
+            go.transform.SetParent(root.transform, false);
+            go.transform.position = new Vector3(ground.x, radius, ground.z);
+            var ringMaterial = KnockbackAimIndicatorView.CreateTransparentMaterial();
+            var ring = KnockbackShapes.Piece(shapes.FlatRing(0.8f, 40), go.transform, new Vector3(0f, 0.05f - radius, 0f), Vector3.one, ringMaterial, name: "Ring");
+            const int stars = 6;
+            var bits = new Transform[stars + 2];
+            var velocities = new Vector3[stars + 2];
+            bits[0] = KnockbackShapes.Piece(shapes.Dome(), go.transform, Vector3.zero, Vector3.one * radius, shapes.Unlit(color), name: "Lid").transform;
+            velocities[0] = new Vector3(1.8f, 5f, 2.2f);
+            bits[1] = KnockbackShapes.Piece(shapes.Dome(), go.transform, Vector3.zero, Vector3.one * radius,
+                                            shapes.Unlit(KnockbackCapsuleModel.BowlColor(color)), Quaternion.Euler(180f, 0f, 0f), "Bowl").transform;
+            velocities[1] = new Vector3(-1.8f, 3f, -2.2f);
+            for (int i = 0; i < stars; i++)
+            {
+                float a = (i + 0.5f) * Mathf.PI * 2f / stars;
+                bits[i + 2] = KnockbackShapes.Piece(shapes.Star(), go.transform, Vector3.zero, new Vector3(StarSize, 0.08f, StarSize),
+                                                    shapes.Unlit(i % 2 == 0 ? KnockbackCapsuleModel.StarColor : color), name: "Star").transform;
+                velocities[i + 2] = new Vector3(Mathf.Cos(a) * 4f, 3.5f, Mathf.Sin(a) * 4f);
             }
-            var shell = CreateSphere("Shell", go.transform, shellMaterials[id % shellMaterials.Count], diameter);
-            shell.transform.localPosition = Vector3.zero;
-            var egg = CreateSphere("Egg", go.transform, eggMaterial, diameter * 0.55f);
-            egg.transform.localPosition = new Vector3(0.12f * diameter, -0.05f * diameter, 0f);
-            return new Piece { root = go };
-        }
-
-        private static GameObject CreateSphere(string name, Transform parent, Material material, float diameter)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Object.Destroy(go.GetComponent<Collider>());
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.localScale = Vector3.one * diameter;
-            var r = go.GetComponent<MeshRenderer>();
-            r.sharedMaterial = material;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            return go;
-        }
-
-        private void SpawnBurst(Vector3 at, Color color)
-        {
-            var material = KnockbackAimIndicatorView.CreateTransparentMaterial();
-            var go = CreateSphere("CapsuleBurst", root.transform, material, 1f);
-            go.transform.position = at;
-            bursts.Add(new Burst { go = go, material = material, startedAt = Time.unscaledTime, color = color });
+            bursts.Add(new Burst
+            {
+                root = go, ring = ring.transform, ringMaterial = ringMaterial, bits = bits, velocities = velocities,
+                startedAt = Time.unscaledTime, color = color,
+            });
         }
 
         private void UpdateBursts()
@@ -230,18 +219,29 @@ namespace LOP
             for (int i = bursts.Count - 1; i >= 0; i--)
             {
                 var b = bursts[i];
-                float t = (Time.unscaledTime - b.startedAt) / KnockbackItemDisplay.BurstSeconds;
+                float seconds = Time.unscaledTime - b.startedAt;
+                float t = seconds / KnockbackCapsuleDisplay.BreakSeconds;
                 if (t >= 1f)
                 {
-                    Object.Destroy(b.go);
-                    Object.Destroy(b.material);
+                    Object.Destroy(b.root);
+                    Object.Destroy(b.ringMaterial);
                     bursts.RemoveAt(i);
                     continue;
                 }
-                b.go.transform.localScale = Vector3.one * Mathf.Lerp(1.1f, 2.6f, t);
+                float ringSize = Mathf.Lerp(0.6f, 1.7f, 1f - (1f - t) * (1f - t));
+                b.ring.localScale = new Vector3(ringSize, 1f, ringSize);
                 var c = b.color;
-                c.a = Mathf.Lerp(0.6f, 0f, t);
-                b.material.color = c;
+                c.a = 0.8f * (1f - t);
+                b.ringMaterial.color = c;
+                float shrink = 1f - t * t * t * t;
+                for (int k = 0; k < b.bits.Length; k++)
+                {
+                    var v = b.velocities[k];
+                    b.bits[k].localPosition = v * seconds + Vector3.down * (9f * seconds * seconds);
+                    b.bits[k].localRotation = Quaternion.Euler(k == 1 ? 180f + seconds * 320f : seconds * (k == 0 ? 320f : 0f), seconds * 260f, 0f);
+                    float size = (k < 2 ? world.Capsules.Radius : StarSize) * shrink;
+                    b.bits[k].localScale = new Vector3(size, k < 2 ? size : 0.08f, size);
+                }
             }
         }
 
@@ -250,18 +250,13 @@ namespace LOP
             if (driver != null) Object.Destroy(driver.gameObject);
             foreach (var b in bursts)
             {
-                if (b.material != null) Object.Destroy(b.material);
+                if (b.ringMaterial != null) Object.Destroy(b.ringMaterial);
             }
             bursts.Clear();
             if (root != null) Object.Destroy(root);
-            if (eggMaterial != null) Object.Destroy(eggMaterial);
             if (shadowMesh != null) Object.Destroy(shadowMesh);
             if (shadowMaterial != null) Object.Destroy(shadowMaterial);
             shapes.Dispose();
-            foreach (var m in shellMaterials)
-            {
-                if (m != null) Object.Destroy(m);
-            }
         }
     }
 }

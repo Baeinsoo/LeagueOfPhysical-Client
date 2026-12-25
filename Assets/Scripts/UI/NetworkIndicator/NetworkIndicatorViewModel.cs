@@ -46,17 +46,16 @@ namespace LOP.UI
 
         public bool PingVisible => showPing && inPlay();
 
-        public PingSignal Signal => SignalFor(rttMs(), AlertVisible);
+        public PingSignal Signal => SignalFor(rttMs());
 
         /// <summary>게임 화면과 수명을 같이한다 — 판이 서고 로딩판이 걷힌 뒤부터 판이 끝날 때까지(카운트다운 포함). 남을 관전하는 동안은 내 핑이 헷갈리므로 숨긴다.</summary>
         public static bool InPlay(GameFramework.Runner.RunnerState state, bool loading, bool spectating) =>
             state == GameFramework.Runner.RunnerState.Playing && loading == false && spectating == false;
 
-        /// <summary>경고가 떠 있으면 핑이 낮아도 빨강 1칸 — 가운데 경고와 말이 엇갈리지 않게. 첫 퐁 전(0)은 빈 막대.</summary>
-        public static PingSignal SignalFor(double ms, bool alert)
+        /// <summary>색과 칸은 옆에 적힌 핑 숫자만 말한다 — 경고 중이라고 20ms를 빨갛게 칠하면 숫자와 색이 서로 다른 말을 한다. 첫 퐁 전(0)은 빈 막대.</summary>
+        public static PingSignal SignalFor(double ms)
         {
             if (ms <= 0) return new PingSignal(0, PingTone.None);
-            if (alert) return new PingSignal(1, PingTone.Bad);
             if (ms < GoodMs) return new PingSignal(4, PingTone.Good);
             if (ms < FairMs) return new PingSignal(3, PingTone.Fair);
             return new PingSignal(2, PingTone.Bad);

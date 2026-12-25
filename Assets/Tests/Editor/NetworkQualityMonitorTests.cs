@@ -31,7 +31,7 @@ namespace LOP.Tests
             return new NetworkQualityMonitor(
                 new NetworkQualityJudge(NetworkQualityThresholds.Default), snapshots,
                 () => rtt, cb => subscribed = cb, cb => unsubscribed = cb,
-                () => now, () => SnapNow, () => frameDelta, () => playing, devDiagnostics: false);
+                () => now, () => SnapNow, () => frameDelta, () => playing, () => 0.02, devDiagnostics: false);
         }
 
         //  스냅샷이 0.02초마다 고르게 오는 판을 t=0~4까지 돌린다(첫 스냅샷 뒤 유예 3초가 지남).
@@ -67,7 +67,7 @@ namespace LOP.Tests
         {
             var m = Make();
             RunSteady(m);
-            m.OnTimingWindow(5, 0, 0);
+            m.OnTimingWindow(6, 0, 0);
             m.Tick();
             Assert.AreEqual(NetworkQualityLevel.Critical, m.Level);
             Assert.AreEqual(NetworkQualityCause.InputLate, m.Causes);
@@ -158,6 +158,175 @@ namespace LOP.Tests
             frameDelta = 0.016;
             m.Tick();
             Assert.AreEqual(NetworkQualityLevel.None, m.Level);
+        }
+
+        //  폰이 멈춘 동안은 입력도 못 보낸다 — 그때 늦은 입력은 네트워크가 아니다.
+        [Test]
+        public void LateInput_AfterFrameHitch_IsNotNetwork()
+        {
+            var m = Make();
+            RunSteady(m);
+            frameDelta = 0.3;
+            now += 0.02;
+            snapshots.Record(lastTick++, SnapNow);
+            m.Tick();
+            frameDelta = 0.016;
+            now += 0.5;
+            snapshots.Record(lastTick++, SnapNow - 0.48);
+            snapshots.Record(lastTick++, SnapNow);
+            m.OnTimingWindow(14, 14, 0);
+            Assert.AreEqual(NetworkQualityCause.None, CausesAfterTick(m) & NetworkQualityCause.InputLate);
+        }
+
+        [Test]
+        public void SmallHitch_DoesNotHideLargeLateness()
+        {
+            var m = Make();
+            RunSteady(m);
+            frameDelta = 0.065;
+            now += 0.02;
+            m.Tick();
+            frameDelta = 0.016;
+            m.OnTimingWindow(14, 14, 14);
+            Assert.AreEqual(NetworkQualityCause.InputLate, CausesAfterTick(m) & NetworkQualityCause.InputLate);
+        }
+
+        [Test]
+        public void LongFreeze_InflatedAverage_IsNotHighPing()
+        {
+            var m = Make();
+            RunSteady(m);
+            subscribed(0.02);
+            frameDelta = 4;
+            now += 4;
+            rtt = 0.4;             // Mirror 평균은 멈춘 동안 묵은 퐁을 이미 먹었다
+            subscribed(4);
+            snapshots.Record(lastTick++, SnapNow);
+            m.Tick();
+            frameDelta = 0.016;
+            Assert.AreEqual(NetworkQualityCause.None, CausesAfterTick(m) & NetworkQualityCause.HighPing);
+        }
+
+        //  멈춤 뒤 남은 표본 하나만 보고 "핑 높음"이 떴다(12-25: 271ms 하나).
+        [Test]
+        public void OneSampleAfterHitch_IsNotEnoughForHighPing()
+        {
+            var m = Make();
+            RunSteady(m);
+            frameDelta = 0.4;
+            now += 0.4;
+            snapshots.Record(lastTick++, SnapNow);
+            m.Tick();
+            frameDelta = 0.016;
+            now += 0.5;
+            subscribed(0.271);
+            Assert.AreEqual(NetworkQualityCause.None, CausesAfterTick(m) & NetworkQualityCause.HighPing);
+        }
+
+        [Test]
+        public void SinglePingSpike_IsNotJitter()
+        {
+            var m = Make();
+            RunSteady(m);
+            for (int i = 0; i < 30; i++) subscribed(i == 15 ? 0.3 : 0.02);
+            Assert.AreEqual(NetworkQualityCause.None, CausesAfterTick(m) & NetworkQualityCause.PingJitter);
+        }
+
+        [Test]
+        public void RepeatedPingSpikes_AreJitter()
+        {
+            var m = Make();
+            RunSteady(m);
+            for (int i = 0; i < 30; i++) subscribed(i % 5 == 0 ? 0.13 : 0.02);
+            Assert.AreEqual(NetworkQualityCause.PingJitter, CausesAfterTick(m) & NetworkQualityCause.PingJitter);
+        }
+
+        private static NetworkQualityCause CausesAfterTick(NetworkQualityMonitor m)
+        {
+            m.Tick();
+            return m.Causes;
+        }
+
+        //  로딩 때 멈춘 프레임에 받은 퐁이 평균 핑을 부풀려, 실제 20ms인데 판 시작에 경고가 떴다.
+        [Test]
+        public void InflatedAverage_WithCleanSamples_IsNotHighPing()
+        {
+            var m = Make(rttSeconds: 0.4);
+            long tick = 1;
+            for (; now <= 4; now += 0.02)
+            {
+                if (tick % 5 == 0) subscribed(0.02);
+                snapshots.Record(tick++, SnapNow);
+                m.Tick();
+            }
+            Assert.AreEqual(NetworkQualityLevel.None, m.Level);
+        }
+
+        [Test]
+        public void CleanSamplesHigh_IsHighPing()
+        {
+            var m = Make(rttSeconds: 0.02);
+            long tick = 1;
+            for (; now <= 4; now += 0.02)
+            {
+                if (tick % 5 == 0) subscribed(0.2);
+                snapshots.Record(tick++, SnapNow);
+                m.Tick();
+            }
+            Assert.AreEqual(NetworkQualityCause.HighPing, m.Causes);
+        }
+
+        //  접속할 때 Mirror가 자기 값을 초기화한다. 그때 구독까지 지워져 "핑 흔들림"이 한 번도 안 재졌다.
+        [Test]
+        public void MirrorReset_KeepsRttSubscribers()
+        {
+            Action<double> cb = _ => { };
+            Mirror.NetworkTime.OnRttSample += cb;
+            try
+            {
+                Mirror.NetworkTime.ResetStatics();
+                var field = typeof(Mirror.NetworkTime).GetField("OnRttSample", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+                var current = (Delegate)field.GetValue(null);
+                Assert.IsNotNull(current);
+                CollectionAssert.Contains(current.GetInvocationList(), cb);
+            }
+            finally
+            {
+                Mirror.NetworkTime.OnRttSample -= cb;
+            }
+        }
+
+        //  멈춘 프레임 바로 다음 프레임에 도착한 퐁도 멈춘 시간을 품고 있다(12-25 측정: 편차 1272ms).
+        [Test]
+        public void RttSample_ArrivingAfterHitch_ButSentBefore_IsIgnored()
+        {
+            var m = Make();
+            RunSteady(m);
+            subscribed(0.05);
+            frameDelta = 0.4;
+            now += 0.02;
+            m.Tick();
+            frameDelta = 0.016;
+            now += 0.03;
+            subscribed(0.45);
+            m.Tick();
+            Assert.AreEqual(NetworkQualityCause.None, m.Causes & (NetworkQualityCause.PingJitter | NetworkQualityCause.HighPing));
+        }
+
+        [Test]
+        public void RttSample_SentAfterHitch_Counts()
+        {
+            var m = Make();
+            RunSteady(m);
+            frameDelta = 0.4;
+            now += 0.02;
+            m.Tick();
+            frameDelta = 0.016;
+            now += 0.5;
+            subscribed(0.05);
+            subscribed(0.3);
+            m.Tick();
+            Assert.AreNotEqual(NetworkQualityCause.None, m.Causes & NetworkQualityCause.PingJitter);
         }
 
         [Test]

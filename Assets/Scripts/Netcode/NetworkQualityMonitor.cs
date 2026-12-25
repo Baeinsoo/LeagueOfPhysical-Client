@@ -12,7 +12,7 @@ namespace LOP
     /// <see cref="OnTimingWindow"/>로 넘김), 스냅샷 도착 간격, Mirror 핑. 판정 규칙은 GameFramework <see cref="NetworkQualityJudge"/>.
     /// 화면 가운데 위 경고(<c>NetworkIndicatorView</c>)와 디버그 HUD가 읽는다. spec 2026-12-19-network-quality-indicator.
     /// <para>폰이 한 프레임 멈추면(GC 등) 그 사이 스냅샷·퐁이 몰려 네트워크가 흔들린 것처럼 보인다. 프레임 멈칫은 네트워크가
-    /// 아니므로(spec §1) 최근 가장 긴 프레임만큼 스냅샷 간격에서 빼고, 멈춘 프레임에 받은 핑은 흔들림 계산에서 뺀다.</para>
+    /// 아니므로(spec §1) 최근 가장 긴 프레임만큼 스냅샷 간격에서 빼고, 오가는 사이 폰이 멈춘 핑은 높음·흔들림 계산에서 뺀다.</para>
     /// </summary>
     public sealed class NetworkQualityMonitor : ITickable, IDisposable
     {
@@ -28,6 +28,7 @@ namespace LOP
         private readonly Func<double> snapshotNow;
         private readonly Func<double> frameDelta;
         private readonly Func<bool> playing;
+        private readonly Func<double> tickSeconds;
         private readonly bool devDiagnostics;
         private readonly Action<double> onRttSample;
         private readonly Queue<(double time, double delta)> frameHitches = new Queue<(double, double)>();
@@ -49,13 +50,15 @@ namespace LOP
                 () => Time.timeAsDouble,
                 () => Time.unscaledDeltaTime,
                 () => runner.gameState == GameFramework.Runner.RunnerState.Playing,
+                () => runner.tickUpdater?.interval ?? 0,
                 devDiagnostics: UnityEngine.Application.isEditor || Debug.isDebugBuild)
         {
         }
 
         public NetworkQualityMonitor(NetworkQualityJudge judge, SnapshotArrivalStats snapshots, Func<double> rtt,
             Action<Action<double>> subscribeRtt, Action<Action<double>> unsubscribeRtt,
-            Func<double> now, Func<double> snapshotNow, Func<double> frameDelta, Func<bool> playing, bool devDiagnostics)
+            Func<double> now, Func<double> snapshotNow, Func<double> frameDelta, Func<bool> playing, Func<double> tickSeconds,
+            bool devDiagnostics)
         {
             this.judge = judge;
             this.snapshots = snapshots;
@@ -65,6 +68,7 @@ namespace LOP
             this.snapshotNow = snapshotNow;
             this.frameDelta = frameDelta;
             this.playing = playing;
+            this.tickSeconds = tickSeconds;
             this.devDiagnostics = devDiagnostics;
             onRttSample = OnRttSample;
             subscribeRtt(onRttSample);
@@ -86,7 +90,8 @@ namespace LOP
         {
             lastMaxD = maxD;
             lastPrune = pruneCount;
-            judge.OnTimingWindow(now(), maxD, pruneCount, seqGapCount);
+            //  폰이 멈추면 입력도 못 보낸다 — 멈춘 만큼은 네트워크 탓이 아니다.
+            judge.OnTimingWindow(now(), maxD, pruneCount, seqGapCount, HitchTicks(now()));
         }
 
         public void Tick()
@@ -103,9 +108,14 @@ namespace LOP
             double incoming = Math.Max(snapshots.RecentMaxInterval(st), snapshots.SinceLastArrival(st));
             incoming = Math.Max(0, incoming - RecentLongestFrame(t));
             double jitter = judgedSamples.StdDev(t);
+            double judgedPing = rtt();
             if (playing())
             {
-                judge.Update(t, rtt(), jitter, incoming, snapshots.AverageInterval);
+                //  Mirror 평균은 로딩 때 멈춘 프레임의 퐁까지 섞여 한동안 부풀어 있다 — 멈춘 프레임을 뺀 표본이 있으면 그걸로 본다.
+                //  거른 표본이 모자란데 최근에 멈췄다면 그 평균도 못 믿는다 — 핑으로는 판정하지 않는다.
+                double clean = judgedSamples.Mean(t);
+                judgedPing = clean >= 0 ? clean : frameHitches.Count > 0 ? 0 : rtt();
+                judge.Update(t, judgedPing, jitter, incoming, snapshots.AverageInterval);
             }
             else
             {
@@ -117,7 +127,7 @@ namespace LOP
             {
                 loggedLevel = judge.Level;
                 loggedCauses = judge.Causes;
-                Debug.LogWarning(FormatLog(judge.Level, judge.Causes, RttMs, jitter * 1000, incoming * 1000, lastMaxD, lastPrune, frameHitches.Count));
+                Debug.LogWarning(FormatLog(judge.Level, judge.Causes, judgedPing * 1000, jitter * 1000, incoming * 1000, lastMaxD, lastPrune, frameHitches.Count));
             }
         }
 
@@ -139,10 +149,30 @@ namespace LOP
         {
             double t = now();
             Samples.Add(t, sample);
-            if (frameDelta() <= FrameHitchSeconds)
+            if (frameDelta() <= FrameHitchSeconds && HitchedSince(t - sample) == false)
             {
                 judgedSamples.Add(t, sample);
             }
+        }
+
+        //  핑을 보낸 뒤 폰이 멈췄으면 그 값엔 멈춘 시간이 들어 있다 — 멈춤이 끝난 다음 프레임에 받아도 마찬가지다.
+        private bool HitchedSince(double sentAt)
+        {
+            foreach (var (time, _) in frameHitches)
+            {
+                if (time >= sentAt)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private int HitchTicks(double t)
+        {
+            double longest = RecentLongestFrame(t);
+            double tick = tickSeconds();
+            return longest > 0 && tick > 0 ? (int)Math.Ceiling(longest / tick) : 0;
         }
 
         private void RecordFrameHitch(double t)

@@ -135,11 +135,14 @@ namespace Mirror
             PingInterval = DefaultPingInterval;
             lastPingTime = 0;
             _rtt = new ExponentialMovingAverage(PingWindowSize);
-            OnRttSample = null;   // LOP 로컬 수정 — 도메인 리로드를 끈 재생에서 옛 구독이 남지 않게
 #if !UNITY_2020_3_OR_NEWER
             stopwatch.Restart();
 #endif
         }
+
+        // LOP 로컬 수정 — 도메인 리로드를 끈 재생에서 옛 구독이 남지 않게. ResetStatics에 두면 접속할 때마다(OnTransportConnected) 구독이 지워진다.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ClearRttSubscribers() => OnRttSample = null;
 
         internal static void UpdateClient()
         {

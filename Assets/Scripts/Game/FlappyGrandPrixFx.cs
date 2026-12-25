@@ -33,6 +33,7 @@ namespace LOP
         private readonly Action<float> addTrauma;
         private readonly Action<Vector3> dust;
         private readonly IFlappyAudio audio;
+        private readonly Func<bool> mapArrived;
 
         private sealed class Beacon { public MeshRenderer Renderer; public int Slot; public FlappyCycleMover Mover; public FlappyRockfall Rockfall; public bool? Lit; }
         private readonly List<Beacon> beacons = new List<Beacon>();
@@ -54,11 +55,11 @@ namespace LOP
         [VContainer.Inject]
         public FlappyGrandPrixFx(GameFramework.Runner.IRunner runner, EntityRenderClock renderClock, FlappyCameraShake shake, FlappyBurstFx burst, IFlappyAudio audio)
             : this(() => runner.tickUpdater?.tick ?? 0, () => renderClock.SecondsPerTick, () => Camera.main != null ? Camera.main.transform.position.x : (float?)null,
-                   shake.AddTrauma, at => burst.Burst(at, DustColor, 9, 3.4f, 0.55f, 0.3f), audio)
+                   shake.AddTrauma, at => burst.Burst(at, DustColor, 9, 3.4f, 0.55f, 0.3f), audio, FlappyMapArrival.Arrived)
         {
         }
 
-        internal FlappyGrandPrixFx(Func<long> currentTick, Func<double> secondsPerTick, Func<float?> viewX, Action<float> addTrauma, Action<Vector3> dust, IFlappyAudio audio)
+        internal FlappyGrandPrixFx(Func<long> currentTick, Func<double> secondsPerTick, Func<float?> viewX, Action<float> addTrauma, Action<Vector3> dust, IFlappyAudio audio, Func<bool> mapArrived = null)
         {
             this.currentTick = currentTick;
             this.secondsPerTick = secondsPerTick;
@@ -66,6 +67,7 @@ namespace LOP
             this.addTrauma = addTrauma;
             this.dust = dust;
             this.audio = audio;
+            this.mapArrived = mapArrived ?? (() => true);
         }
 
         internal int LitBeacons { get { int n = 0; foreach (var b in beacons) { if (b.Lit == true) { n++; } } return n; } }
@@ -124,8 +126,9 @@ namespace LOP
                 Forget();   // 맵이 다시 올라왔다(라운드마다) — 처음부터 다시 찾는다
             }
             if (searches >= MaxSearches || clock < nextSearchAt) { return false; }
-            searches++;
             nextSearchAt = clock + 1f;
+            if (mapArrived() == false) { return false; }   // 맵을 받는 중 — 횟수를 세지 않는다
+            searches++;
             foreach (var line in Object.FindObjectsByType<FlappyCorridorLine>(FindObjectsSortMode.None))
             {
                 foreach (Transform t in line.GetComponentsInChildren<Transform>()) { Take(t); }

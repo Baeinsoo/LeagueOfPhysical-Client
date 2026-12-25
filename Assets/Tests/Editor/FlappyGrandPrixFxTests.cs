@@ -113,6 +113,19 @@ public class FlappyGrandPrixFxTests
     }
 
     [Test]
+    public void 맵이_늦게_떠도_연출이_나온다()
+    {
+        bool arrived = false;
+        fx.Dispose();
+        fx = new FlappyGrandPrixFx(() => tick, () => Dt, () => view, traumas.Add, dusts.Add, audio, () => arrived);
+        for (int i = 0; i < 1500; i++) { fx.Tick(Dt); }   // 30초 동안 맵이 없다
+        Digger();
+        arrived = true;
+        RunTo(120);
+        Assert.AreEqual(1, traumas.Count);
+    }
+
+    [Test]
     public void 먼_굴착기는_흔들지_않는다()
     {
         Digger();

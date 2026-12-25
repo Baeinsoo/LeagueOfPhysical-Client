@@ -96,10 +96,11 @@ namespace LOP.MapTools
         /// <param name="shapesAt">출발부터 몇 틱째 → 그 틱에 구간 근처에 있는 도형.</param>
         /// <param name="speedAt">(틱, x, 몸 가운데 y) → 그 자리에서의 전진 속도(열차 꼬리 바람). null이면 늘 같은 속도.</param>
         /// <param name="margin">도형을 이만큼 부풀려 잰다(m) — 여유 있는 길만 통과로 친다.</param>
+        /// <param name="maxNodes">틱마다 들고 갈 상태 수의 상한. 넘으면 고르게 솎는다 — "길이 있다"는 그대로 믿을 수 있고, "없다"만 못 믿게 된다.</param>
         /// <param name="startYs">출발 때 몸 가운데 높이들.</param>
         public static FlightResult Run(FlightBody b, float x0, float x1, IEnumerable<float> startYs, int minFlapTicks,
                                        Func<int, FlightShape[]> shapesAt, HeightTable floor, HeightTable ceiling,
-                                       Func<int, float, float, float> speedAt, float margin, float grid)
+                                       Func<int, float, float, float> speedAt, float margin, float grid, int maxNodes = int.MaxValue)
         {
             var layers = new List<Node[]>();
             var first = new List<Node>();
@@ -157,6 +158,12 @@ namespace LOP.MapTools
                     }
                 }
                 if (next.Count == 0) { return new FlightResult(false, hi, 0f, null); }
+                if (next.Count > maxNodes)
+                {
+                    var thin = new List<Node>(maxNodes);
+                    for (int i = 0; i < maxNodes; i++) { thin.Add(next[(int)((long)i * next.Count / maxNodes)]); }
+                    next = thin;
+                }
                 layers.Add(next.ToArray());
                 foreach (Node node in next) { if (node.X >= x1 - 1e-4f) { done = s + 1; break; } }
 

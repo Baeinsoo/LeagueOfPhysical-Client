@@ -26,7 +26,7 @@ namespace LOP.EditorTools
         //  구간 시작보다 이만큼 앞에서 출발한다 — 구간 입구로 들어가는 높이도 고를 수 있게.
         private const float LeadIn = 4f;
         public static readonly int[] FlapTickLimits = { 12, 15 };
-        internal static int PhaseStepTicks = 5;   // 출발 박자를 0.1초마다 훑는다(spec §4)
+        private const int PhaseStepTicks = 5;   // 출발 박자를 0.1초마다 훑는다(spec §4)
         private const int ReferenceLimit = 15;   // 합격선 — 초당 3.3번
         private const float MaxCycleSeconds = 30f;   // 출발 박자 한 바퀴 상한 — 넘으면 돌리지 않고 알린다
 

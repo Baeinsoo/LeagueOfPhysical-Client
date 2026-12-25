@@ -123,19 +123,17 @@ namespace LOP.Tests
             Assert.IsFalse(DodgePadViewModel.Spectating(known: false, eliminatedTick: 120), "내 상태를 아직 모른다");
         }
 
-        //  신호 막대 넷과 색 — 80ms 아래 초록 4칸, 150ms 아래 노랑 3칸(150은 경고가 켜지는 핑), 그 위 빨강 2칸, 경고 중이면 빨강 1칸.
-        [TestCase(46, false, 4, PingTone.Good)]
-        [TestCase(79.4, false, 4, PingTone.Good)]
-        [TestCase(80, false, 3, PingTone.Fair)]
-        [TestCase(149, false, 3, PingTone.Fair)]
-        [TestCase(150, false, 2, PingTone.Bad)]
-        [TestCase(400, false, 2, PingTone.Bad)]
-        [TestCase(40, true, 1, PingTone.Bad)]
-        [TestCase(0, false, 0, PingTone.None)]
-        [TestCase(0, true, 0, PingTone.None)]
-        public void PingSignal_BarsAndTone(double ms, bool alert, int bars, PingTone tone)
+        //  신호 막대 넷과 색 — 80ms 아래 초록 4칸, 150ms 아래 노랑 3칸(150은 경고가 켜지는 핑), 그 위 빨강 2칸. 경고와는 상관없다.
+        [TestCase(46, 4, PingTone.Good)]
+        [TestCase(79.4, 4, PingTone.Good)]
+        [TestCase(80, 3, PingTone.Fair)]
+        [TestCase(149, 3, PingTone.Fair)]
+        [TestCase(150, 2, PingTone.Bad)]
+        [TestCase(400, 2, PingTone.Bad)]
+        [TestCase(0, 0, PingTone.None)]
+        public void PingSignal_BarsAndTone(double ms, int bars, PingTone tone)
         {
-            var s = NetworkIndicatorViewModel.SignalFor(ms, alert);
+            var s = NetworkIndicatorViewModel.SignalFor(ms);
             Assert.AreEqual(bars, s.Bars);
             Assert.AreEqual(tone, s.Tone);
         }
@@ -147,7 +145,9 @@ namespace LOP.Tests
             var vm = Make();
             Assert.AreEqual(PingTone.Good, vm.Signal.Tone);
             level = NetworkQualityLevel.Warning;
-            Assert.AreEqual(1, vm.Signal.Bars, "경고가 켜지면 같은 VM이 바로 1칸");
+            Assert.AreEqual(PingTone.Good, vm.Signal.Tone, "경고 중이어도 색은 핑 숫자를 따른다");
+            rttMs = 200;
+            Assert.AreEqual(PingTone.Bad, vm.Signal.Tone);
         }
 
         //  핑 칸: 반투명 알약 안에 신호 막대 넷 + 숫자.

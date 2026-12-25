@@ -12,7 +12,7 @@ namespace LOP
     /// <see cref="OnTimingWindow"/>로 넘김), 스냅샷 도착 간격, Mirror 핑. 판정 규칙은 GameFramework <see cref="NetworkQualityJudge"/>.
     /// 화면 가운데 위 경고(<c>NetworkIndicatorView</c>)와 디버그 HUD가 읽는다. spec 2026-12-19-network-quality-indicator.
     /// <para>폰이 한 프레임 멈추면(GC 등) 그 사이 스냅샷·퐁이 몰려 네트워크가 흔들린 것처럼 보인다. 프레임 멈칫은 네트워크가
-    /// 아니므로(spec §1) 최근 가장 긴 프레임만큼 스냅샷 간격에서 빼고, 멈춘 프레임에 받은 핑은 흔들림 계산에서 뺀다.</para>
+    /// 아니므로(spec §1) 최근 가장 긴 프레임만큼 스냅샷 간격에서 빼고, 오가는 사이 폰이 멈춘 핑은 높음·흔들림 계산에서 뺀다.</para>
     /// </summary>
     public sealed class NetworkQualityMonitor : ITickable, IDisposable
     {
@@ -86,7 +86,8 @@ namespace LOP
         {
             lastMaxD = maxD;
             lastPrune = pruneCount;
-            judge.OnTimingWindow(now(), maxD, pruneCount, seqGapCount);
+            //  폰이 멈추면 입력도 못 보낸다 — 그때 늦은 입력은 네트워크 탓이 아니다.
+            judge.OnTimingWindow(now(), maxD, pruneCount, seqGapCount, localHitch: RecentLongestFrame(now()) > 0);
         }
 
         public void Tick()
@@ -105,7 +106,9 @@ namespace LOP
             double jitter = judgedSamples.StdDev(t);
             if (playing())
             {
-                judge.Update(t, rtt(), jitter, incoming, snapshots.AverageInterval);
+                //  Mirror 평균은 로딩 때 멈춘 프레임의 퐁까지 섞여 한동안 부풀어 있다 — 멈춘 프레임을 뺀 표본이 있으면 그걸로 본다.
+                double clean = judgedSamples.Mean(t);
+                judge.Update(t, clean >= 0 ? clean : rtt(), jitter, incoming, snapshots.AverageInterval);
             }
             else
             {
@@ -139,10 +142,23 @@ namespace LOP
         {
             double t = now();
             Samples.Add(t, sample);
-            if (frameDelta() <= FrameHitchSeconds)
+            if (frameDelta() <= FrameHitchSeconds && HitchedSince(t - sample) == false)
             {
                 judgedSamples.Add(t, sample);
             }
+        }
+
+        //  핑을 보낸 뒤 폰이 멈췄으면 그 값엔 멈춘 시간이 들어 있다 — 멈춤이 끝난 다음 프레임에 받아도 마찬가지다.
+        private bool HitchedSince(double sentAt)
+        {
+            foreach (var (time, _) in frameHitches)
+            {
+                if (time >= sentAt)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void RecordFrameHitch(double t)

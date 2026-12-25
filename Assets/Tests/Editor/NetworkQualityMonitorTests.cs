@@ -160,6 +160,112 @@ namespace LOP.Tests
             Assert.AreEqual(NetworkQualityLevel.None, m.Level);
         }
 
+        //  폰이 멈춘 동안은 입력도 못 보낸다 — 그때 늦은 입력은 네트워크가 아니다.
+        [Test]
+        public void LateInput_AfterFrameHitch_IsNotNetwork()
+        {
+            var m = Make();
+            RunSteady(m);
+            frameDelta = 0.3;
+            now += 0.02;
+            snapshots.Record(lastTick++, SnapNow);
+            m.Tick();
+            frameDelta = 0.016;
+            now += 0.5;
+            snapshots.Record(lastTick++, SnapNow - 0.48);
+            snapshots.Record(lastTick++, SnapNow);
+            m.OnTimingWindow(14, 14, 0);
+            Assert.AreEqual(NetworkQualityCause.None, CausesAfterTick(m) & NetworkQualityCause.InputLate);
+        }
+
+        private static NetworkQualityCause CausesAfterTick(NetworkQualityMonitor m)
+        {
+            m.Tick();
+            return m.Causes;
+        }
+
+        //  로딩 때 멈춘 프레임에 받은 퐁이 평균 핑을 부풀려, 실제 20ms인데 판 시작에 경고가 떴다.
+        [Test]
+        public void InflatedAverage_WithCleanSamples_IsNotHighPing()
+        {
+            var m = Make(rttSeconds: 0.4);
+            long tick = 1;
+            for (; now <= 4; now += 0.02)
+            {
+                if (tick % 5 == 0) subscribed(0.02);
+                snapshots.Record(tick++, SnapNow);
+                m.Tick();
+            }
+            Assert.AreEqual(NetworkQualityLevel.None, m.Level);
+        }
+
+        [Test]
+        public void CleanSamplesHigh_IsHighPing()
+        {
+            var m = Make(rttSeconds: 0.02);
+            long tick = 1;
+            for (; now <= 4; now += 0.02)
+            {
+                if (tick % 5 == 0) subscribed(0.2);
+                snapshots.Record(tick++, SnapNow);
+                m.Tick();
+            }
+            Assert.AreEqual(NetworkQualityCause.HighPing, m.Causes);
+        }
+
+        //  접속할 때 Mirror가 자기 값을 초기화한다. 그때 구독까지 지워져 "핑 흔들림"이 한 번도 안 재졌다.
+        [Test]
+        public void MirrorReset_KeepsRttSubscribers()
+        {
+            Action<double> cb = _ => { };
+            Mirror.NetworkTime.OnRttSample += cb;
+            try
+            {
+                Mirror.NetworkTime.ResetStatics();
+                var field = typeof(Mirror.NetworkTime).GetField("OnRttSample", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+                var current = (Delegate)field.GetValue(null);
+                Assert.IsNotNull(current);
+                CollectionAssert.Contains(current.GetInvocationList(), cb);
+            }
+            finally
+            {
+                Mirror.NetworkTime.OnRttSample -= cb;
+            }
+        }
+
+        //  멈춘 프레임 바로 다음 프레임에 도착한 퐁도 멈춘 시간을 품고 있다(12-25 측정: 편차 1272ms).
+        [Test]
+        public void RttSample_ArrivingAfterHitch_ButSentBefore_IsIgnored()
+        {
+            var m = Make();
+            RunSteady(m);
+            subscribed(0.05);
+            frameDelta = 0.4;
+            now += 0.02;
+            m.Tick();
+            frameDelta = 0.016;
+            now += 0.03;
+            subscribed(0.45);
+            m.Tick();
+            Assert.AreEqual(NetworkQualityCause.None, m.Causes & (NetworkQualityCause.PingJitter | NetworkQualityCause.HighPing));
+        }
+
+        [Test]
+        public void RttSample_SentAfterHitch_Counts()
+        {
+            var m = Make();
+            RunSteady(m);
+            frameDelta = 0.4;
+            now += 0.02;
+            m.Tick();
+            frameDelta = 0.016;
+            now += 0.5;
+            subscribed(0.05);
+            subscribed(0.3);
+            m.Tick();
+            Assert.AreNotEqual(NetworkQualityCause.None, m.Causes & NetworkQualityCause.PingJitter);
+        }
+
         [Test]
         public void Dispose_UnsubscribesRttSample()
         {

@@ -19,7 +19,7 @@ namespace LOP.UI
             {
                 2 => "Flappy", 7 => "Archery", 13 => "Catapult",
                 15 or 16 => "Lava", 21 or 22 => "Crack", 25 or 26 => "Arcade",
-                24 => "Wall", _ => Sport(gameId)
+                24 => "Wall", 27 => "Palm", _ => Sport(gameId)
             };
             var art = Resources.Load<Texture2D>("LobbyArt/" + key);
             if (target is KitPlate plate) plate.SetArt(art);

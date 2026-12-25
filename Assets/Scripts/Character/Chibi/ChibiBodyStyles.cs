@@ -10,7 +10,7 @@ namespace LOP
     }
 
     /// <summary>
-    /// 프리팹 하나에 두 캐릭터의 그림(몸 재질·머리·고글)이 함께 들어 있고, 고른 쪽만 켠다 — 뼈대·크기·판정은 같다.
+    /// 프리팹 하나에 두 캐릭터의 부위(머리·살·윗옷·바지·신발·고글)가 함께 들어 있고, 고른 쪽만 켠다 — 뼈대·크기·판정은 같다.
     /// 어느 쪽 그림인지는 렌더러 이름 끝(_Boy / _Girl)으로 가른다. 프리팹은 서버도 로드해서 스크립트를 붙일 수 없기 때문이다.
     /// </summary>
     public static class ChibiBodyStyles
@@ -22,14 +22,17 @@ namespace LOP
 
         public static string NameOf(ChibiBodyStyle style) => style == ChibiBodyStyle.Girl ? "소녀" : "소년";
 
-        /// <summary>그 캐릭터가 처음부터 가진 색. 옷·머리·피부를 따로 고르지 않은 사람은 이 색으로 그린다.</summary>
+        /// <summary>
+        /// 그 캐릭터가 처음부터 가진 색 — 그림에 칠해진 그 구역의 평균색. 옷·머리·피부를 따로 고르지 않은 사람은 이 색으로 그린다.
+        /// 셰이더는 "고른 색 − 이 색"만큼만 바꾸므로(재질의 _Own*Color), 그림을 바꾸면 이 값도 다시 재고 프리팹을 다시 만든다.
+        /// </summary>
         public static ChibiColors DefaultColors(ChibiBodyStyle style) => style == ChibiBodyStyle.Girl ? GirlColors : BoyColors;
 
         private static readonly ChibiColors BoyColors = new ChibiColors(
-            top: Rgb(54, 70, 220), skin: Rgb(252, 186, 154), hair: Rgb(58, 72, 224), bottom: Rgb(54, 70, 220));
+            top: Rgb(49, 67, 205), skin: Rgb(249, 191, 174), hair: Rgb(45, 46, 139), bottom: Rgb(45, 64, 197));
 
         private static readonly ChibiColors GirlColors = new ChibiColors(
-            top: Rgb(238, 235, 247), skin: Rgb(252, 186, 154), hair: Rgb(196, 106, 68), bottom: Rgb(66, 62, 158));
+            top: Rgb(228, 214, 239), skin: Rgb(249, 193, 178), hair: Rgb(175, 93, 69), bottom: Rgb(96, 67, 174));
 
         public static void Apply(GameObject visual, ChibiBodyStyle style)
         {
@@ -40,6 +43,17 @@ namespace LOP
                 if (r.name.EndsWith(on, System.StringComparison.Ordinal)) r.gameObject.SetActive(true);
                 else if (r.name.EndsWith(off, System.StringComparison.Ordinal)) r.gameObject.SetActive(false);
             }
+        }
+
+        /// <summary>그 캐릭터의 부위(머리는 "Head"). 켜져 있으면(<c>activeSelf</c>) 지금 입은 캐릭터다. 없는 몸이면 null.</summary>
+        public static Transform PartOf(GameObject visual, string part, ChibiBodyStyle style)
+        {
+            string name = part + SuffixOf(style);
+            foreach (var r in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (r.name == name) return r.transform;
+            }
+            return null;
         }
 
         private static Color Rgb(byte r, byte g, byte b) => new Color32(r, g, b, 255);

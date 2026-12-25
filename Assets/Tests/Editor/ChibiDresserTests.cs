@@ -80,12 +80,12 @@ namespace LOP.Tests
                 string[] Shown() => go.GetComponentsInChildren<SkinnedMeshRenderer>().Select(r => r.name).ToArray();
 
                 ChibiDresser.Dress(go, null, Look(1), Catalog(), Palette());
-                CollectionAssert.AreEquivalent(new[] { "Body_Boy", "Hair_Boy", "Goggles_Boy" }, Shown());
+                CollectionAssert.AreEquivalent(new[] { "Head_Boy", "Skin_Boy", "Top_Boy", "Bottom_Boy", "Shoes_Boy", "Goggles_Boy" }, Shown());
 
                 ChibiDresser.Dress(go, null, Look(2), Catalog(), Palette());
-                CollectionAssert.AreEquivalent(new[] { "Body_Girl", "Hair_Girl" }, Shown());
+                CollectionAssert.AreEquivalent(new[] { "Head_Girl", "Skin_Girl", "Top_Girl", "Bottom_Girl", "Shoes_Girl" }, Shown());
                 var face = ChibiFace.ModelFaceRenderer(go);
-                Assert.AreEqual("Body_Girl", face.name);
+                Assert.AreEqual("Head_Girl", face.name);
                 var block = new MaterialPropertyBlock();
                 face.GetPropertyBlock(block);
                 Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Cheer), block.GetVector("_FaceMap_ST"), "바뀐 몸에 표정이 옮겨 가야 한다");

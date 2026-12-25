@@ -142,7 +142,7 @@ public class SkydiveSeeThroughTests
         StringAssert.DoesNotContain("_LOPSeeThrough", System.IO.File.ReadAllText("Assets/Shaders/LOP/LOPToonCharacter.shader"));
         var player = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Characters/Chibi/Chibi.prefab");
         var renderers = player.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-        Assert.That(renderers.Length, Is.EqualTo(5));
+        Assert.That(renderers.Length, Is.EqualTo(11));   // 두 캐릭터의 머리·살·윗옷·바지·신발 + 소년 고글
         foreach (var r in renderers)
         foreach (var m in r.sharedMaterials)
         {

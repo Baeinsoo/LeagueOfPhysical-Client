@@ -59,6 +59,7 @@ namespace LOP
             }).AddTo(_subscriptions);
 
             var player = _player = new GameObject("LobbyPlayer").AddComponent<LobbyPlayer>();
+            player.SmilesAtRest = true;
             player.transform.SetParent(transform, false);
             player.Init(_catalog, _palette);
             _economy.Loadout.CombineLatest(_economy.Progress, _appearance.Current, (loadout, progress, appearance) => (loadout, progress, appearance))

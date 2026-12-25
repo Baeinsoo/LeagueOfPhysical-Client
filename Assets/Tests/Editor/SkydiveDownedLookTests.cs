@@ -356,7 +356,7 @@ namespace LOP.Tests
         [Test]
         public void 기절_표정은_그림판_6번째_칸()
         {
-            Assert.AreEqual(new Vector4(1f / 3f, 0.5f, 2f / 3f, 0f), ChibiFaceAtlas.CellST(ChibiExpression.Dizzy));
+            Assert.AreEqual(new Vector4(1f / 3f, 1f / 3f, 2f / 3f, 1f / 3f), ChibiFaceAtlas.CellST(ChibiExpression.Dizzy));
         }
 
         [Test]

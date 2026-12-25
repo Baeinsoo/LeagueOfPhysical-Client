@@ -52,6 +52,7 @@ namespace LOP
                 existingFace.Build();   // 캐릭터를 바꿔 입으면 얼굴을 그리는 렌더러도 바뀐다
             }
 
+            ChibiHairSway.AttachTo(visual);
             ChibiLookApplier.ApplyPrimitives(visual, look, catalog);
         }
     }

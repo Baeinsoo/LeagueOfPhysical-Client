@@ -31,22 +31,77 @@ namespace LOP
         //  머리 모양이 다른 두 캐릭터는 점도 따로 둔다 — 합치면 낮은 쪽이 최대 4 cm 뜬다.
         private static readonly Vector3[] BoyCrownPoints =
         {
-            new Vector3(-0.0159f, 0.0340f, -0.0165f),
-            new Vector3(-0.0118f, 0.0316f, 0.0069f),
-            new Vector3(0.0346f, -0.0169f, 0.0938f),
-            new Vector3(0.0202f, -0.0243f, 0.1017f),
-            new Vector3(0.0617f, -0.0425f, -0.0720f),
-            new Vector3(0.0325f, 0.0251f, -0.0094f),
+            new Vector3(-0.0488f, -0.0461f, 0.1107f),
+            new Vector3(0.0383f, -0.0799f, -0.0959f),
+            new Vector3(0.0957f, -0.0106f, 0.0518f),
+            new Vector3(-0.1054f, -0.0338f, -0.0376f),
+            new Vector3(-0.0177f, 0.0375f, -0.0136f),
+            new Vector3(0.0963f, -0.0186f, -0.0342f),
+            new Vector3(-0.0265f, -0.0442f, -0.1008f),
+            new Vector3(0.0420f, -0.0473f, 0.1051f),
+            new Vector3(-0.1222f, -0.0716f, 0.0059f),
+            new Vector3(0.0273f, 0.0264f, 0.0297f),
+            new Vector3(0.1224f, -0.0705f, 0.0109f),
+            new Vector3(-0.0503f, 0.0062f, -0.0520f),
+            new Vector3(0.0477f, 0.0202f, -0.0263f),
+            new Vector3(-0.0679f, -0.0346f, 0.0818f),
+            new Vector3(-0.0154f, -0.0302f, 0.1049f),
+            new Vector3(-0.0451f, -0.0243f, 0.0942f),
+            new Vector3(-0.0384f, 0.0301f, -0.0157f),
+            new Vector3(0.0464f, 0.0253f, 0.0189f),
+            new Vector3(-0.0658f, -0.0456f, 0.0973f),
+            new Vector3(0.0550f, -0.0523f, -0.0787f),
+            new Vector3(0.0275f, 0.0234f, -0.0320f),
+            new Vector3(-0.0259f, -0.0401f, 0.1125f),
+            new Vector3(0.0206f, -0.0331f, 0.1032f),
+            new Vector3(-0.0298f, 0.0332f, -0.0225f),
+            new Vector3(-0.0229f, 0.0366f, -0.0078f),
+            new Vector3(0.0613f, -0.0684f, -0.0814f),
         };
         private static readonly Vector3[] GirlCrownPoints =
         {
-            new Vector3(0.0275f, 0.0304f, 0.0218f),
-            new Vector3(0.0240f, 0.0292f, 0.0293f),
-            new Vector3(0.0322f, 0.0223f, 0.0425f),
-            new Vector3(0.0198f, -0.0515f, -0.0779f),
-            new Vector3(0.0372f, 0.0183f, -0.0023f),
-            new Vector3(0.0325f, 0.0245f, 0.0040f),
-            new Vector3(0.0272f, 0.0301f, 0.0138f),
+            new Vector3(0.1173f, -0.0877f, 0.0218f),
+            new Vector3(-0.1176f, -0.1244f, -0.0412f),
+            new Vector3(0.0147f, 0.0275f, 0.0324f),
+            new Vector3(0.0382f, -0.1172f, -0.0917f),
+            new Vector3(-0.1022f, -0.1257f, 0.0535f),
+            new Vector3(-0.0031f, -0.0731f, 0.1008f),
+            new Vector3(0.0517f, 0.0097f, 0.0653f),
+            new Vector3(-0.1055f, -0.0733f, 0.0213f),
+            new Vector3(-0.0049f, -0.0387f, -0.0530f),
+            new Vector3(0.1045f, -0.1257f, -0.0510f),
+            new Vector3(-0.0181f, -0.1314f, -0.1019f),
+            new Vector3(0.0533f, -0.0451f, -0.0394f),
+            new Vector3(-0.0502f, -0.0560f, 0.0745f),
+            new Vector3(-0.0071f, 0.0146f, 0.0084f),
+            new Vector3(-0.0791f, -0.1298f, -0.0804f),
+            new Vector3(0.0367f, 0.0203f, 0.0255f),
+            new Vector3(0.0991f, -0.0948f, 0.0593f),
+            new Vector3(0.0129f, 0.0229f, 0.0086f),
+            new Vector3(0.1099f, -0.0775f, -0.0001f),
+            new Vector3(0.0304f, -0.0641f, 0.0960f),
+            new Vector3(-0.0496f, -0.0517f, -0.0394f),
+            new Vector3(0.0266f, 0.0181f, 0.0565f),
+            new Vector3(-0.0619f, -0.0364f, 0.0432f),
+            new Vector3(-0.1208f, -0.1271f, 0.0195f),
+            new Vector3(0.0095f, -0.0478f, -0.0608f),
+            new Vector3(0.0335f, 0.0248f, 0.0395f),
+            new Vector3(-0.0016f, 0.0221f, 0.0245f),
+            new Vector3(0.0020f, 0.0197f, 0.0390f),
+            new Vector3(-0.1077f, -0.1132f, -0.0469f),
+            new Vector3(0.0929f, -0.1146f, -0.0580f),
+            new Vector3(0.0504f, 0.0130f, 0.0435f),
+            new Vector3(-0.0998f, -0.0805f, 0.0377f),
+            new Vector3(0.0243f, 0.0263f, 0.0207f),
+            new Vector3(0.0694f, -0.0800f, 0.0790f),
+            new Vector3(-0.0061f, -0.0569f, 0.0939f),
+            new Vector3(-0.1106f, -0.1344f, 0.0473f),
+            new Vector3(0.0378f, 0.0200f, 0.0552f),
+            new Vector3(0.0547f, -0.1024f, -0.0768f),
+            new Vector3(0.0065f, 0.0262f, 0.0217f),
+            new Vector3(-0.1108f, -0.1234f, -0.0510f),
+            new Vector3(0.1157f, -0.0856f, 0.0069f),
+            new Vector3(0.0404f, 0.0106f, 0.0659f),
         };
         public const string MountName = "WingMount";
         //  날개가 쉼 자세에서 벌어지는 최대 각. 위로는 조금만 — 더 올리면 날개 끝이 판정 원 밖으로 25% 넘게 나간다(10°에서 25%).
@@ -83,7 +138,7 @@ namespace LOP
             public Animator Animator;
             public Transform Hips;
             public FlappyMountHead Head;
-            public Transform GirlHair;   // 켜져 있으면 소녀 — 머리 꼭대기 점을 고른다
+            public Transform GirlHead;   // 켜져 있으면 소녀 — 머리 꼭대기 점을 고른다
             public Transform Crown;   // 몸의 정수리 자리. 없는 몸이면 머리 높이를 자세별 고정값으로
         }
 
@@ -244,7 +299,7 @@ namespace LOP
                 seat.Animator = animator;
                 seat.Hips = animator.GetBoneTransform(HumanBodyBones.Hips);
                 var headBone = animator.GetBoneTransform(HumanBodyBones.Head);
-                seat.GirlHair = animator.transform.Find("Hair" + ChibiBodyStyles.SuffixOf(ChibiBodyStyle.Girl));
+                seat.GirlHead = ChibiBodyStyles.PartOf(animator.gameObject, "Head", ChibiBodyStyle.Girl);
                 seat.Crown = headBone != null ? headBone.Find(ChibiHeadSpots.HatAnchorName) : null;
             }
             //  별·내 새 화살표가 기수 머리 꼭대기에 맞춘다 — 새를 둘 다 못 불러와도 걸터앉은 자세라 그 높이.
@@ -371,7 +426,7 @@ namespace LOP
                 return;
             }
             float top = float.MinValue;
-            bool girl = seat.GirlHair != null && seat.GirlHair.gameObject.activeSelf;
+            bool girl = seat.GirlHead != null && seat.GirlHead.gameObject.activeSelf;
             foreach (var p in girl ? GirlCrownPoints : BoyCrownPoints)
             {
                 top = Mathf.Max(top, seat.Crown.TransformPoint(p).y);

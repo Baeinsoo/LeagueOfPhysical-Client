@@ -5,15 +5,22 @@ Shader "LOP/ToonCharacter"
     Properties
     {
         [MainTexture] _BaseMap ("Detail (tinted) / Fixed Color", 2D) = "white" {}
-        [NoScaleOffset] _RegionMask ("Region Mask (R skin, G top, B bottom)", 2D) = "black" {}
+        [NoScaleOffset] _RegionMask ("Region Mask (R skin, G top or hair, B bottom)", 2D) = "black" {}
+        [Toggle] _HairInGreen ("Green Is Hair", Float) = 0
         [MainColor] _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
-        _HairAmount ("Whole Mesh Is Hair", Range(0, 1)) = 0
         [Toggle] _UseFace ("Draw Face", Float) = 0
-        _FaceMap ("Face Atlas", 2D) = "black" {}
+        _FaceMap ("Face Atlas (this cell draws the mouth)", 2D) = "black" {}
+        [HideInInspector] _FaceEyes_ST ("Cell For The Eyes", Vector) = (0.3333333, 0.3333333, 0, 0.6666667)
+        [NoScaleOffset] _FaceMask ("Face Atlas Mask (R skin, G hair and brows)", 2D) = "black" {}
         _SkinColor ("Skin", Color) = (0.988, 0.729, 0.604, 1)
         _TopColor ("Top", Color) = (1, 1, 1, 1)
         _BottomColor ("Bottom", Color) = (1, 1, 1, 1)
         _HairColor ("Hair", Color) = (1, 1, 1, 1)
+        _OwnSkinColor ("Painted Skin", Color) = (0.988, 0.729, 0.604, 1)
+        _OwnTopColor ("Painted Top", Color) = (1, 1, 1, 1)
+        _OwnBottomColor ("Painted Bottom", Color) = (1, 1, 1, 1)
+        _OwnHairColor ("Painted Hair", Color) = (1, 1, 1, 1)
+        _ShadowSkip ("Ignore Shadows Cast Within (m)", Range(0, 2)) = 0.9
         _ShadeDepth ("Shade Depth", Range(0, 1)) = 0.8
         _Threshold ("Shade Threshold", Range(0, 1)) = 0.48
         _Softness ("Shade Softness", Range(0.001, 0.4)) = 0.09
@@ -37,14 +44,20 @@ Shader "LOP/ToonCharacter"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             float4 _FaceMap_ST;
+            float4 _FaceEyes_ST;
             half4 _BaseColor;
             half4 _SkinColor;
             half4 _TopColor;
             half4 _BottomColor;
             half4 _HairColor;
+            half4 _OwnSkinColor;
+            half4 _OwnTopColor;
+            half4 _OwnBottomColor;
+            half4 _OwnHairColor;
             half4 _RimColor;
             half4 _FxTint;
-            half _HairAmount;
+            half _HairInGreen;
+            half _ShadowSkip;
             half _UseFace;
             half _ShadeDepth;
             half _Threshold;
@@ -61,16 +74,37 @@ Shader "LOP/ToonCharacter"
         TEXTURE2D(_BaseMap);    SAMPLER(sampler_BaseMap);
         TEXTURE2D(_RegionMask); SAMPLER(sampler_RegionMask);
         TEXTURE2D(_FaceMap);    SAMPLER(sampler_FaceMap);
+        TEXTURE2D(_FaceMask);   SAMPLER(sampler_FaceMask);
 
-        //  구역이 칠해진 곳은 흑백 결 × 그 구역 색, 아닌 곳(줄무늬·배지·신발)은 그림에 적힌 색 그대로.
+        //  그림에 칠해진 색(own)을 고른 색(want)으로 바꿀 때 더할 값. 고르지 않았으면(want = own) 0이라 그림 그대로다.
+        //  밝아지는 채널은 그 자리 밝기만큼 더하고, 어두워지는 채널은 같은 비율로 줄인다 — 더하기만 하면 어두운 색에서 색이 뒤집힌다.
+        half3 Swap(half3 base, half3 own, half3 want)
+        {
+            const half3 luma = half3(0.2126h, 0.7152h, 0.0722h);
+            half3 up = (want - own) * (dot(base, luma) / max(dot(own, luma), 0.01h));
+            half3 down = base * (want / max(own, 0.001h) - 1.0h);
+            return want > own ? up : down;
+        }
+
+        //  구역이 칠해진 곳(살·머리·윗옷·바지)만 색을 바꾸고, 아닌 곳(줄무늬·배지·신발·눈)은 그림에 적힌 색 그대로.
         half3 CharacterAlbedo(float2 uv)
         {
             half3 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).rgb;
             half3 w = SAMPLE_TEXTURE2D(_RegionMask, sampler_RegionMask, uv).rgb;
-            half rest = saturate(1.0h - w.r - w.g - w.b);
-            half3 tint = w.r * _SkinColor.rgb + w.g * _TopColor.rgb + w.b * _BottomColor.rgb + rest;
-            tint = lerp(tint, _HairColor.rgb, _HairAmount);
-            return base * tint * _BaseColor.rgb;
+            half3 green = lerp(Swap(base, _OwnTopColor.rgb, _TopColor.rgb), Swap(base, _OwnHairColor.rgb, _HairColor.rgb), _HairInGreen);
+            half3 color = base + w.r * Swap(base, _OwnSkinColor.rgb, _SkinColor.rgb) + w.g * green
+                               + w.b * Swap(base, _OwnBottomColor.rgb, _BottomColor.rgb);
+            return color * _BaseColor.rgb;
+        }
+
+        //  얼굴 그림판의 한 칸. 칸 경계에서 작은 밉이 섞이지 않게 기울기는 얼굴 좌표로 잰다.
+        half4 SampleFace(float2 f, float2 inFace, float4 st, out half2 mask)
+        {
+            float2 uv = inFace * st.xy + st.zw;
+            float2 dx = ddx(f) * st.xy;
+            float2 dy = ddy(f) * st.xy;
+            mask = SAMPLE_TEXTURE2D_GRAD(_FaceMask, sampler_FaceMask, uv, dx, dy).rg;
+            return SAMPLE_TEXTURE2D_GRAD(_FaceMap, sampler_FaceMap, uv, dx, dy);
         }
         ENDHLSL
 
@@ -118,15 +152,32 @@ Shader "LOP/ToonCharacter"
 
                 //  표정: 얼굴 앞에서 본 좌표(둘째 UV)가 0~1인 곳에만 표정 칸을 얹는다. 칠(_FxTint) 위에 남아 표정이 보인다.
                 //  칸 경계를 넘나들지 않게 밉 단계는 칸으로 옮기기 전 좌표로 정한다.
+                //  얼굴 위쪽(눈)과 아래쪽(입)은 칸을 따로 고른다 — 웃는 입 그대로 눈만 깜박인다.
                 float2 f = i.uv.zw;
-                float2 cell = saturate(f) * _FaceMap_ST.xy + _FaceMap_ST.zw;
-                half4 face = SAMPLE_TEXTURE2D_GRAD(_FaceMap, sampler_FaceMap, cell, ddx(f) * _FaceMap_ST.xy, ddy(f) * _FaceMap_ST.xy);
+                float2 inFace = saturate(f);
+                half2 faceMask;
+                half4 face = SampleFace(f, inFace, f.y > 0.24 ? _FaceEyes_ST : _FaceMap_ST, faceMask);
+                //  눈 아래 끝과 입꼬리는 높이가 겹친다 — 그 띠에서는 눈 칸 위에 입 칸을 덮는다.
+                UNITY_BRANCH
+                if (f.y > 0.24 && f.y < 0.3 && abs(f.x - 0.5) < 0.2)
+                {
+                    half2 mouthMask;
+                    half4 mouth = SampleFace(f, inFace, _FaceMap_ST, mouthMask);
+                    half total = mouth.a + face.a * (1.0h - mouth.a);
+                    half share = mouth.a / max(total, 0.001h);
+                    face = half4(lerp(face.rgb, mouth.rgb, share), total);
+                    faceMask = lerp(faceMask, mouthMask, share);
+                }
+                half3 faceColor = face.rgb + faceMask.r * Swap(face.rgb, _OwnSkinColor.rgb, _SkinColor.rgb)
+                                           + faceMask.g * Swap(face.rgb, _OwnHairColor.rgb, _HairColor.rgb);
                 half inside = (f.x > 0.0 && f.x < 1.0 && f.y > 0.0 && f.y < 1.0) ? _UseFace : 0.0h;
-                albedo = lerp(albedo, face.rgb * _BaseColor.rgb, face.a * inside);
+                albedo = lerp(albedo, faceColor * _BaseColor.rgb, face.a * inside);
 
                 half3 n = normalize(i.normalWS);
                 half3 v = GetWorldSpaceNormalizeViewDir(i.positionWS);
-                Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+                //  큰 머리가 제 몸에, 앞머리가 제 얼굴에 드리우는 그림자는 지저분하다 — 해 쪽으로 옮긴 자리에서 재서 남이 만든 그림자만 받는다.
+                Light light = GetMainLight();
+                light.shadowAttenuation = GetMainLight(TransformWorldToShadowCoord(i.positionWS + light.direction * _ShadowSkip)).shadowAttenuation;
                 half ndl = dot(n, light.direction) * 0.5h + 0.5h;
                 half lit = ndl * lerp(0.35h, 1.0h, light.shadowAttenuation);
 

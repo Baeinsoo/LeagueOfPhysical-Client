@@ -25,12 +25,14 @@ namespace LOP
         public string hiddenEyeMesh = "SM_Chibi_Eye";
 
         private const string FaceMapST = "_FaceMap_ST";
+        private const string FaceEyesST = "_FaceEyes_ST";
 
         private GameObject plate;
         private Mesh mesh;
         private Material instance;
         private SkinnedMeshRenderer modelFace;
         private MaterialPropertyBlock block;
+        private bool eyesClosed;
 
         private void OnEnable()
         {
@@ -49,6 +51,19 @@ namespace LOP
                 }
             };
 #endif
+        }
+
+        private void Update()
+        {
+            if (UnityEngine.Application.isPlaying && modelFace != null) SetEyesClosed(ChibiBlink.EyesClosed(Time.time, GetInstanceID()));
+        }
+
+        /// <summary>깜박임 — 입은 두고 눈 칸만 감은 눈으로 바꾼다. 깜박이지 않는 표정(<see cref="ChibiBlink.CanBlink"/>)이면 그림은 그대로다.</summary>
+        public void SetEyesClosed(bool closed)
+        {
+            if (eyesClosed == closed) return;
+            eyesClosed = closed;
+            if (modelFace != null && ChibiBlink.CanBlink(expression)) ApplyModelFace();
         }
 
         //  끌 때는 숨기기만 한다(비활성화 도중 지우면 유니티가 거절한다). 정리는 OnDestroy에서.
@@ -165,7 +180,11 @@ namespace LOP
         {
             block ??= new MaterialPropertyBlock();
             modelFace.GetPropertyBlock(block);
-            block.SetVector(FaceMapST, ChibiFaceAtlas.CellST(expression));
+            var eyes = eyesClosed && ChibiBlink.CanBlink(expression) ? ChibiExpression.Blink : expression;
+            //  감은 눈 칸에는 보통 입이 함께 그려져 있다 — 보통 얼굴은 칸을 통째로 바꿔야 눈 아래 끝이 입 칸에서 비치지 않는다.
+            var mouth = expression == ChibiExpression.Normal ? eyes : expression;
+            block.SetVector(FaceMapST, ChibiFaceAtlas.CellST(mouth));
+            block.SetVector(FaceEyesST, ChibiFaceAtlas.CellST(eyes));
             modelFace.SetPropertyBlock(block);
         }
 

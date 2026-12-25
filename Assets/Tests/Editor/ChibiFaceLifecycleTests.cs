@@ -122,6 +122,42 @@ namespace LOP.Tests
             }
         }
 
+        //  깜박임은 눈 칸만 감은 눈으로 바꾼다 — 웃는 입은 그대로다.
+        [Test]
+        public void 깜박이면_눈만_감고_입은_그대로다()
+        {
+            var go = BodyWithFaceMaterial(out var renderer, out _);
+            try
+            {
+                var face = go.AddComponent<ChibiFace>();
+                face.Build();
+                face.SetExpression(ChibiExpression.Grin);
+                Vector4 Eyes()
+                {
+                    var block = new MaterialPropertyBlock();
+                    renderer.GetPropertyBlock(block);
+                    return block.GetVector("_FaceEyes_ST");
+                }
+                Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Grin), Eyes());
+
+                face.SetEyesClosed(true);
+                Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Blink), Eyes());
+                Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Grin), FaceCell(renderer));
+
+                face.SetExpression(ChibiExpression.Surprise);
+                Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Surprise), Eyes(), "놀란 눈은 감기지 않는다");
+
+                face.SetExpression(ChibiExpression.Normal);
+                face.SetEyesClosed(false);
+                Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Normal), Eyes());
+            }
+            finally
+            {
+                foreach (var m in renderer.sharedMaterials) Object.DestroyImmediate(m);
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [Test]
         public void 얼굴_칸을_바꿔도_옷_색은_지워지지_않는다()
         {

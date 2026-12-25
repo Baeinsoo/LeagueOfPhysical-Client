@@ -13,7 +13,7 @@ namespace LOP
         private readonly List<Mesh> meshes = new List<Mesh>();
         private readonly Dictionary<string, Mesh> meshCache = new Dictionary<string, Mesh>();
 
-        private const int LitKind = 0, UnlitKind = 1, ClearKind = 2;
+        private const int LitKind = 0, UnlitKind = 1, ClearKind = 2, OutlineKind = 3;
 
         /// <summary>빛을 받는 불투명 재질.</summary>
         public Material Lit(Color c) => Get(LitKind, c);
@@ -21,6 +21,9 @@ namespace LOP
         public Material Unlit(Color c) => Get(UnlitKind, c);
         /// <summary>반투명(알파는 색의 a).</summary>
         public Material Clear(Color c) => Get(ClearKind, c);
+
+        /// <summary>겉테두리 — 조금 더 큰 도형의 안쪽 면만 그려, 앞에 놓인 도형 둘레로만 보인다.</summary>
+        public Material Outline(Color c) => Get(OutlineKind, c);
 
         /// <summary>색을 따로 바꿀 재질(빛 무시). 돌려 쓰지 않고, Dispose 때 같이 지운다.</summary>
         public Material Fresh(Color c)
@@ -46,10 +49,11 @@ namespace LOP
             var key = (kind, (Color32)c);
             if (materials.TryGetValue(key, out var m)) return m;
             m = kind == LitKind ? new Material(Shader.Find("Universal Render Pipeline/Lit"))
-                : kind == UnlitKind ? new Material(Shader.Find("Universal Render Pipeline/Unlit"))
+                : kind == UnlitKind || kind == OutlineKind ? new Material(Shader.Find("Universal Render Pipeline/Unlit"))
                 : KnockbackAimIndicatorView.CreateTransparentMaterial();
             m.color = c;
             if (kind == LitKind) m.SetFloat("_Smoothness", 0.25f);
+            if (kind == OutlineKind) m.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Front);
             materials[key] = m;
             return m;
         }

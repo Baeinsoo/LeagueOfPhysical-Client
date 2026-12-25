@@ -10,7 +10,7 @@ namespace LOP.Tests
             => KnockbackJuiceRules.CuesFor(fx, kind, d, pick);
 
         private static KnockbackFx Hit(bool mine, bool aboutMe = false, bool big = false)
-            => new KnockbackFx(KnockbackFxKind.Hit, Vector3.zero, "a", "b", mine, aboutMe, big);
+            => new KnockbackFx(KnockbackFxKind.Hit, Vector3.zero, "a", "b", mine, aboutMe, big, amount: 8);
 
         [Test]
         public void Hit_MyShot_HitWordAndRing26()
@@ -19,7 +19,7 @@ namespace LOP.Tests
             Assert.IsTrue(c.HasPop("팡!"));
             Assert.AreEqual(2.6f, c.Rings[0].R1);
             Assert.AreEqual(16, c.Bursts[0].Count);
-            Assert.IsTrue(c.HasPop("+12%"));
+            Assert.IsTrue(c.HasPop("+8%"));
             Assert.AreEqual(1f, c.Sounds[0].volume);
         }
 
@@ -28,7 +28,7 @@ namespace LOP.Tests
         {
             var c = Cues(Hit(false), d: 12f);
             Assert.IsFalse(c.HasPop("뿅!") || c.HasPop("팡!") || c.HasPop("빵!"));
-            Assert.IsTrue(c.HasPop("+12%"));
+            Assert.IsTrue(c.HasPop("+8%"));
             Assert.AreEqual(1.8f, c.Rings[0].R1);
             Assert.AreEqual(7, c.Bursts[0].Count);
             Assert.AreEqual(KnockbackAudio.Near(false, 12f), c.Sounds[0].volume, 1e-5f);

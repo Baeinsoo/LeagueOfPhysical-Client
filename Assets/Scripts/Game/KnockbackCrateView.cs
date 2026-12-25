@@ -160,7 +160,8 @@ namespace LOP
         }
 
         // 반지름 1짜리 납작한 원판(+y를 본다). 크기는 스케일로 바꾼다.
-        private static Mesh BuildDiscMesh()
+        /// <summary>바닥 그림자 원판(반지름 1). 떨어지는 캡슐도 같은 것을 쓴다.</summary>
+        internal static Mesh BuildDiscMesh()
         {
             var verts = new Vector3[ShadowSegments + 1];
             var tris = new int[ShadowSegments * 3];

@@ -38,7 +38,7 @@ namespace LOP
         public readonly Vector2 Direction;
         /// <summary>쏨·맞음의 탄 발사 틱(없으면 -1). 폭탄 하나가 여럿을 맞혀도 같은 탄이다.</summary>
         public readonly long FireTick;
-        /// <summary>게이지 줍기: 게이지가 실제로 오른 양(100에서 멈추면 0).</summary>
+        /// <summary>게이지 줍기: 게이지가 실제로 오른 양(100에서 멈추면 0). 맞음: 오른 위험도.</summary>
         public readonly int Amount;
         /// <summary>줍기: 주운 아이템 번호(없으면 -1).</summary>
         public readonly int ItemId;

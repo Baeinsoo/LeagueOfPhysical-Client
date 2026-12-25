@@ -34,6 +34,7 @@ namespace LOP
             IPublisher<TriGrabRingStateToC> triGrabState,
             IPublisher<TriGrabCardsToC> triGrabCards,
             IPublisher<BrickWallStateToC> brickWallState,
+            IPublisher<PalmTrainingStateToC> palmTrainingState,
             IPublisher<PlayerPresenceToC> playerPresence,
             IPublisher<MatchEndedToC> matchEnded,
             IPublisher<MatchStartToC> matchStart,
@@ -56,6 +57,7 @@ namespace LOP
             Register(triGrabState);
             Register(triGrabCards);
             Register(brickWallState);
+            Register(palmTrainingState);
             Register(playerPresence);
             Register(matchEnded);
             Register(matchStart);

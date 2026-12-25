@@ -20,6 +20,18 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void HazardWord_BesideBody_NotOverPercent()
+        {
+            foreach (float roll in new[] { -0.5f, -0.01f, 0f, 0.01f, 0.49f })
+            {
+                var at = KnockbackHazardFx.CuesFor(true, new Vector3(3f, 0f, 4f), KnockbackThemeKind.Arcade, roll).Pops[0].At;
+                Assert.GreaterOrEqual(Mathf.Abs(at.x - 3f), 1.8f, "머리 위 숫자(반폭 약 1 m)와 글자(반폭 약 0.8 m)가 옆으로 안 겹친다");
+                Assert.Less(at.y, 1.2f, "머리 위가 아니라 몸 옆");
+                Assert.AreEqual(roll < 0f, at.x < 3f, "좌우 번갈아");
+            }
+        }
+
+        [Test]
         public void Hazard_Every045s()
         {
             float clock = 0f;

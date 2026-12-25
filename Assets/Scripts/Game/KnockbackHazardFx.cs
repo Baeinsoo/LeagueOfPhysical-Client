@@ -17,6 +17,9 @@ namespace LOP
         /// <summary>시안 dt×16의 절반.</summary>
         public const float TileSparkRate = 8f;
         public const float Jitter = 0.06f;
+        /// <summary>"찌릿!" 글자 자리: 몸 옆으로 이만큼. 머리 위에 두면 위험도 숫자를 가린다.</summary>
+        public const float WordSide = 1.9f;
+        public const float WordHeight = 0.8f;
 
         private readonly KnockbackWorld world;
         private readonly KnockbackTheme theme;
@@ -61,7 +64,7 @@ namespace LOP
             return true;
         }
 
-        /// <summary>몸 하나가 0.45초 박자에 낼 연출. 소리·글자는 내 몸만, 발밑 불꽃은 모두(spec §5).</summary>
+        /// <summary>몸 하나가 0.45초 박자에 낼 연출. 소리·글자는 내 몸만, 발밑 불꽃은 모두(spec §5). jitterX(-0.5~0.5)는 글자를 좌우 어느 쪽에 띄울지도 정한다.</summary>
         public static KnockbackCues CuesFor(bool mine, Vector3 at, KnockbackThemeKind kind, float jitterX)
         {
             var c = new KnockbackCues();
@@ -72,7 +75,8 @@ namespace LOP
                 : new BurstSpec(at + Vector3.up * 0.3f, 6, look.Hazard, 3.5f, 2f, 0.07f, 0f, 0.2f));
             if (!mine) return c;
             c.Sounds.Add((KnockbackSfx.Sizzle, 1f));
-            if (look.HotWord != null) c.Pops.Add(new PopSpec(at + new Vector3(jitterX, 1.8f, 0f), look.HotWord, KnockbackPopStyle.Hot, 0.6f));
+            float side = jitterX < 0f ? -WordSide : WordSide;
+            if (look.HotWord != null) c.Pops.Add(new PopSpec(at + new Vector3(side + jitterX * 0.4f, WordHeight, 0f), look.HotWord, KnockbackPopStyle.Hot, 0.6f));
             return c;
         }
 

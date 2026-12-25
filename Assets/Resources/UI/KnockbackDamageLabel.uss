@@ -13,15 +13,15 @@
 
 /* 이름 색은 코드가 준다: 나 초록, 개인전 흰색, 팀전 우리 팀 하늘색. 노랑·주황·빨강은 위험도 몫.
    35px = 가로 아이폰에서 약 11.3pt(애플 최소 글자). 24px(약 7.8pt)는 브롤스타즈 이름(약 10pt)보다 작아 폰에서 가늘게 흐렸다.
-   외곽선은 글자 안쪽으로도 먹는다 — 글자 크기의 9% 남짓으로 둔다(넘으면 작은 한글 획이 검은 덩어리가 된다).
-   아래 그림자는 브롤스타즈처럼 글자를 바닥에서 띄운다 — 무지개 바닥의 초록 칸 위에서도 초록 이름이 묻히지 않게. */
+   외곽선은 글자 크기의 6% 남짓 — 9%였을 때 획 사이가 획만큼 검게 차서 외곽선이 먼저 보였다. 3%면 초록 바닥에 초록 이름이 묻힌다.
+   아래 그림자는 옅고 짧게 — 진하면 외곽선과 겹쳐 글자 아래쪽만 두꺼워 보인다. */
 .name-text {
     font-size: 35px;
     color: rgb(255, 255, 255);
     -unity-text-align: middle-center;
-    -unity-text-outline-width: 3px;
+    -unity-text-outline-width: 2.25px;
     -unity-text-outline-color: rgb(16, 16, 33);
-    text-shadow: 0px 3px 0px rgba(16, 16, 33, 0.9);
+    text-shadow: 0px 1.5px 0px rgba(16, 16, 33, 0.4);
     margin-bottom: -3px;
     padding: 0;
 }
@@ -36,9 +36,9 @@
     font-size: 44px;
     color: rgb(255, 255, 255);
     -unity-text-align: middle-center;
-    -unity-text-outline-width: 3.5px;
+    -unity-text-outline-width: 2.75px;
     -unity-text-outline-color: rgb(16, 16, 33);
-    text-shadow: 0px 4px 0px rgba(16, 16, 33, 0.9);
+    text-shadow: 0px 1.5px 0px rgba(16, 16, 33, 0.4);
     padding: 0;
 }
 

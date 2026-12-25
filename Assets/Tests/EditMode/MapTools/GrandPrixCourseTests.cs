@@ -201,4 +201,38 @@ public class GrandPrixCourseTests
     }
 
     static Vector2[] Keys((float t, float y)[] k) => k.Select(q => new Vector2(q.t, q.y)).ToArray();
+
+    [Test]
+    public void 저장된_맵_씬의_낙석_마커는_코스와_같다()
+    {
+        //  코스 숫자를 고치고 맵을 안 구우면 여기서 걸린다 — 서버·클라가 코스와 다른 박자로 돈다.
+        string text = System.IO.File.ReadAllText(System.IO.Path.Combine(Application.dataPath, "Art/Scenes/FlappyRaceMap.unity"));
+        string[] docs = System.Text.RegularExpressions.Regex.Split(text, "\n--- ");
+        var names = new Dictionary<string, string>();
+        foreach (string d in docs)
+        {
+            var go = System.Text.RegularExpressions.Regex.Match(d, @"^!u!1 &(\d+)");
+            if (go.Success) { names[go.Groups[1].Value] = System.Text.RegularExpressions.Regex.Match(d, @"m_Name: (.*)").Groups[1].Value.Trim(); }
+        }
+        float Field(string d, string key) => float.Parse(System.Text.RegularExpressions.Regex.Match(d, $@"\n  {key}: (\S+)").Groups[1].Value,
+                                                         System.Globalization.CultureInfo.InvariantCulture);
+        var scene = new Dictionary<string, string>();
+        foreach (string d in docs)
+        {
+            if (d.Contains("\n  HiddenRise: ") == false) { continue; }
+            string owner = System.Text.RegularExpressions.Regex.Match(d, @"m_GameObject: \{fileID: (\d+)\}").Groups[1].Value;
+            scene[names[owner]] = d;
+        }
+        Assert.AreEqual(GrandPrixCourse.Chutes.Length, scene.Count, "씬 낙석 마커 수 = 코스 줄 수");
+        foreach (GrandPrixCourse.Chute c in GrandPrixCourse.Chutes)
+        {
+            string name = $"Rockfall_{c.X:F1}";
+            Assert.IsTrue(scene.TryGetValue(name, out string d), $"{name} 마커가 씬에 없다");
+            Assert.AreEqual((c.Period - c.FallAt) / c.Period * 360f, Field(d, "Phase"), 1e-3f, $"{name} 위상");
+            Assert.AreEqual(c.Period, Field(d, "Period"), 1e-6f, $"{name} 주기");
+            Assert.AreEqual(c.Speed, Field(d, "Speed"), 1e-6f, $"{name} 속도");
+            Assert.AreEqual(GrandPrixCourse.Ceil(c.X) - GrandPrixCourse.Floor(c.X) + c.Radius * 2f, Field(d, "Drop"), 1e-4f, $"{name} 낙하 거리");
+            Assert.AreEqual(c.Radius * 2f, Field(d, "Size"), 1e-6f, $"{name} 크기");
+        }
+    }
 }

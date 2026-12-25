@@ -36,7 +36,7 @@ namespace LOP.Tests
             capsules = new List<KnockbackCapsules.Capsule>();
             now = 100;
             version = 0;
-            source = new KnockbackFxSource(state, registry, () => "me", () => now, () => shots);
+            source = new KnockbackFxSource(state, registry, () => "me", () => now, () => shots, damagePerHit: 8);
             fx = new List<KnockbackFx>();
             source.Fx += f => fx.Add(f);
         }
@@ -92,6 +92,7 @@ namespace LOP.Tests
             Assert.AreEqual(1, Count(KnockbackFxKind.Hit));
             Assert.IsTrue(fx[0].AboutMe);
             Assert.IsFalse(fx[0].Mine);
+            Assert.AreEqual(8, fx[0].Amount, "글자는 설정의 맞을 때 위험도를 따른다");
         }
 
         [Test]

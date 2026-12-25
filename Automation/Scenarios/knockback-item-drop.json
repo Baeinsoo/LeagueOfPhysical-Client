@@ -1,0 +1,22 @@
+{
+  "name": "knockback-item-drop",
+  "description": "넉백 떨어지는 캡슐 확인. 로컬 서버 에디터(픽스처 gameModeId 11·mapId 25, '넉백 시험 봇 채우기' 켬)에 붙는다. 서버 재시작 창에서 바깥 드라이버가 서버 재생을 켜고 강제 키(ForceGameModeId=11·ForceMapId=25)를 건다. 볼 것: 출발 직후 빈 바닥 → 3.5초 색 고리와 커지는 그림자 8개 → 5초에 착지, 13.5초부터 10초마다 3개.",
+  "repeat": 1,
+  "setup": [
+    { "op": "play_exit" },
+    { "op": "set_environment", "env": "local" },
+    { "op": "play_enter" },
+    { "op": "boot_to_lobby", "timeout_s": 180 }
+  ],
+  "loop": [
+    { "op": "select_game", "game_mode_id": 9, "queue": "casual" },
+    { "op": "log", "message": "서버 재시작 창" },
+    { "op": "wait", "seconds": 25 },
+    { "op": "ui_click", "name": "play-button", "timeout_s": 20 },
+    { "op": "wait_state", "state": "InMatch", "timeout_s": 180 },
+    { "op": "wait", "seconds": 45 }
+  ],
+  "teardown": [
+    { "op": "play_exit" }
+  ]
+}

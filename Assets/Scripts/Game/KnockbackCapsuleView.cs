@@ -6,11 +6,13 @@ namespace LOP
 {
     /// <summary>
     /// 뽑기 캡슐 그림. 월드의 캡슐 목록(서버 사실)과 화면 시각만으로 그린다 — 반투명 색 공 안에 흰 알이 든 모양이고 천천히 돈다.
+    /// 착지 전 예고 동안은 바닥에 색 고리와 커지는 그림자를 두고 위에서 떨어뜨린다.
     /// 깨진 틱이 되면 사라지며 짧게 퍼지는 고리를 남긴다. 되감아 틱이 거꾸로 가면 다시 나타난다(목록이 곧 사실이라서).
     /// </summary>
     public class KnockbackCapsuleView : IStartable, System.IDisposable
     {
         private const float SpinDegreesPerSecond = 50f;
+        private const float MarkHeight = 0.04f;
         private static readonly Color[] Palette =
         {
             new Color(0.3f, 0.8f, 1f, 0.55f), new Color(1f, 0.5f, 0.75f, 0.55f),
@@ -20,6 +22,8 @@ namespace LOP
         private sealed class Piece
         {
             public GameObject root;
+            public GameObject mark;
+            public Transform shadow;
         }
 
         private sealed class Burst
@@ -42,12 +46,16 @@ namespace LOP
         private readonly List<Material> shellMaterials = new List<Material>();
         private KnockbackLateUpdateDriver driver;
 
+        private readonly KnockbackConfig config;
+        private Mesh shadowMesh;
+        private Material shadowMaterial;
         private readonly KnockbackTheme theme;
         private readonly KnockbackShapes shapes = new KnockbackShapes();
         private Color[] palette = Palette;
 
-        public KnockbackCapsuleView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackTheme theme)
+        public KnockbackCapsuleView(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackTheme theme, KnockbackConfig config)
         {
+            this.config = config;
             this.theme = theme;
             this.runner = runner;
             this.world = world;
@@ -68,6 +76,9 @@ namespace LOP
         {
             root = new GameObject("KnockbackCapsules");
             var unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            shadowMesh = KnockbackCrateView.BuildDiscMesh();
+            shadowMaterial = KnockbackAimIndicatorView.CreateTransparentMaterial();
+            shadowMaterial.color = new Color(0f, 0f, 0f, 0.55f);
             eggMaterial = new Material(unlit) { color = Color.white };
             //  껍데기 색은 맵이 정한다(기본은 하늘·분홍·연두·노랑).
             palette = theme.Kind == KnockbackThemeKind.Plain ? Palette : ShellPalette(theme);
@@ -100,7 +111,8 @@ namespace LOP
             for (int i = 0; i < all.Count; i++)
             {
                 var c = all[i];
-                if (!c.IsAliveAt(tick))
+                bool falling = IsFalling(c, renderTick, config.CapsuleDropWarnTicks);
+                if (!falling && !c.IsAliveAt(tick))
                 {
                     continue;
                 }
@@ -110,7 +122,9 @@ namespace LOP
                     piece = CreatePiece(c.Id, diameter);
                     pieces[c.Id] = piece;
                 }
-                float bob = theme.Kind == KnockbackThemeKind.Arcade
+                UpdateMark(piece, c, falling, renderTick, diameter);
+                float bob = falling ? KnockbackCrateDisplay.FallHeight(renderTick, c.SpawnTick, config.CapsuleDropWarnTicks)
+                    : theme.Kind == KnockbackThemeKind.Arcade
                     ? Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f + c.Id)) * diameter * 0.35f : 0f;
                 piece.root.transform.SetPositionAndRotation(
                     new Vector3(c.Position.x, diameter * 0.5f + 0.05f + bob, c.Position.y),
@@ -128,10 +142,41 @@ namespace LOP
                 // 깨져서 사라진 것만 터지는 고리를 남긴다(되감겨 잠깐 사라진 경우도 짧은 고리는 무해하다).
                 SpawnBurst(piece.root.transform.position, palette[scratch[i] % palette.Length]);
                 Object.Destroy(piece.root);
+                if (piece.mark != null) Object.Destroy(piece.mark);
                 pieces.Remove(scratch[i]);
             }
 
             UpdateBursts();
+        }
+
+        /// <summary>착지가 예고됐고 아직 바닥에 닿지 않았나.</summary>
+        public static bool IsFalling(in KnockbackCapsules.Capsule capsule, double renderTick, int warnTicks)
+            => renderTick >= capsule.SpawnTick - warnTicks && renderTick < capsule.SpawnTick;
+
+        private void UpdateMark(Piece piece, in KnockbackCapsules.Capsule c, bool falling, double renderTick, float diameter)
+        {
+            if (!falling)
+            {
+                if (piece.mark != null) Object.Destroy(piece.mark);
+                piece.mark = null;
+                return;
+            }
+            if (piece.mark == null)
+            {
+                piece.mark = new GameObject($"CapsuleMark_{c.Id}");
+                piece.mark.transform.SetParent(root.transform, false);
+                piece.mark.transform.position = new Vector3(c.Position.x, MarkHeight, c.Position.y);
+                var color = palette[c.Id % palette.Length];
+                color.a = 1f;
+                //  어두운 바닥에선 그림자가 안 보여 캡슐 색 고리를 같이 둔다.
+                KnockbackShapes.Piece(shapes.Torus(0.08f, 32, 6), piece.mark.transform, Vector3.zero,
+                                      new Vector3(diameter, 0.2f, diameter), shapes.Lit(color), name: "Ring");
+                piece.shadow = KnockbackShapes.Piece(shadowMesh, piece.mark.transform, Vector3.zero, Vector3.one, shadowMaterial,
+                                                     name: "Shadow").transform;
+            }
+            float p = KnockbackCrateDisplay.WarnProgress01(renderTick, c.SpawnTick, config.CapsuleDropWarnTicks);
+            float r = Mathf.Lerp(0.3f, 0.95f, p) * diameter;
+            piece.shadow.localScale = new Vector3(r, 1f, r);
         }
 
         private Piece CreatePiece(int id, float diameter)
@@ -210,6 +255,8 @@ namespace LOP
             bursts.Clear();
             if (root != null) Object.Destroy(root);
             if (eggMaterial != null) Object.Destroy(eggMaterial);
+            if (shadowMesh != null) Object.Destroy(shadowMesh);
+            if (shadowMaterial != null) Object.Destroy(shadowMaterial);
             shapes.Dispose();
             foreach (var m in shellMaterials)
             {

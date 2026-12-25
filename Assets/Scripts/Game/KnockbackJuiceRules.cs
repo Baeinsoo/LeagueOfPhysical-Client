@@ -178,7 +178,7 @@ namespace LOP
                     c.Bursts.Add(new BurstSpec(Up(p, 0.9f), fx.Mine || fx.AboutMe ? 16 : 7, look.Hit, 5f, 4f, 0.13f, 12f, 0.45f,
                                                fx.Direction * 0.7f, lava ? look.Smoke : (Color?)null));
                     c.Rings.Add(new RingSpec(p, 0.4f, fx.Mine ? 2.6f : 1.8f, 0.35f, look.HitRing, 0.85f));
-                    c.Pops.Add(new PopSpec(p + new Vector3(0.7f, 1.4f, 0f), "+12%", KnockbackPopStyle.Small, 0.7f));
+                    c.Pops.Add(new PopSpec(p + new Vector3(0.7f, 1.4f, 0f), "+" + fx.Amount + "%", KnockbackPopStyle.Small, 0.7f));
                     if (fx.Mine)
                     {
                         var words = look.HitWords;

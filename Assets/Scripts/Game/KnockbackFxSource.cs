@@ -34,6 +34,7 @@ namespace LOP
         private IDisposable subscription;
 
         private readonly HashSet<(KnockbackFxKind, string, long, string)> fired = new HashSet<(KnockbackFxKind, string, long, string)>();
+        private readonly int damagePerHit;
         private bool seeded;
         private readonly HashSet<int> seenItems = new HashSet<int>();
         private readonly Dictionary<string, (long start, long slam, bool slammed)> superEpisode = new Dictionary<string, (long, long, bool)>();
@@ -43,18 +44,21 @@ namespace LOP
 
         [Inject]
         public KnockbackFxSource(KnockbackWorld world, KnockbackClientState state, GameFramework.World.EntityRegistry registry,
-                                 IPlayerContext player, GameFramework.Runner.IRunner runner, ISubscriber<WorldEventBatchToC> batches)
+                                 IPlayerContext player, GameFramework.Runner.IRunner runner, ISubscriber<WorldEventBatchToC> batches,
+                                 KnockbackConfig config)
             : this(state, registry, () => player.entityId, () => runner.tickUpdater.tick, () => world.Shots.Shots,
-                   world.CollectPredictedShieldBlocks)
+                   world.CollectPredictedShieldBlocks, config.DamagePerHit)
         {
             subscription = batches.Subscribe(OnBatch);
         }
 
         internal KnockbackFxSource(KnockbackClientState state, GameFramework.World.EntityRegistry registry, Func<string> myId,
                                    Func<long> tick, Func<IReadOnlyList<KnockbackShot>> shots,
-                                   Action<List<(string blockerId, KnockbackShot shot, Vector2 direction)>> collectPredictedBlocks = null)
+                                   Action<List<(string blockerId, KnockbackShot shot, Vector2 direction)>> collectPredictedBlocks = null,
+                                   int damagePerHit = 0)
         {
             this.collectPredictedBlocks = collectPredictedBlocks;
+            this.damagePerHit = damagePerHit;
             this.state = state;
             this.registry = registry;
             this.myId = myId;
@@ -120,7 +124,7 @@ namespace LOP
             bool mine = shooterId == me;
             bool big = mine && state.DamageOf(victimId) >= BigDamagePercent;
             Emit(new KnockbackFx(KnockbackFxKind.Hit, PositionOf(victimId), shooterId, victimId, mine, victimId == me, big,
-                                 direction: direction, fireTick: fireTick));
+                                 direction: direction, fireTick: fireTick, amount: damagePerHit));
         }
 
         internal void OnPickup(string actorId, KnockbackPickupSource source, int itemKind, Vector2 position, int id, bool toGauge = false, int gaugeGain = 0)

@@ -24,6 +24,14 @@ public class FlightSearchTests
     }
 
     [Test]
+    public void 여유를_두면_빠듯한_틈은_막힌다()
+    {
+        FlightResult With(float margin) => FlightSearch.Run(Bird, 0f, 14f, new[] { -1f, 0f, 1f }, 15, _ => Gate(-2f, 2f), Flat(-9f), Flat(9f), null, margin, 0.05f);
+        Assert.IsTrue(With(0.2f).Passed);
+        Assert.IsFalse(With(1.2f).Passed);
+    }
+
+    [Test]
     public void 머리가_천장에_닿으면_막힌다()
     {
         Assert.IsTrue(Fly(_ => new FlightShape[0], ceiling: -3f + 1.6f + 2f).Passed);

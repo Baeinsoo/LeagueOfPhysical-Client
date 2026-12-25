@@ -62,7 +62,14 @@ namespace LOP.EditorTools
             if (save) { FlappyClassicCourseBuilder.EditorSceneManagerSave(); }
             return $"[광산 그랑프리] 길이 {GP.Length:F0} m · 콜라이더 {composed.GetComponentsInChildren<Collider>().Length}개"
                  + $" · 박자 {composed.GetComponentsInChildren<LOP.FlappyCycleMover>().Length} · 길 {composed.GetComponentsInChildren<LOP.FlappyPathMover>().Length}"
-                 + $" · 낙석 {composed.GetComponentsInChildren<LOP.FlappyRockfall>().Length} · {dressed}";
+                 + $" · 낙석 {composed.GetComponentsInChildren<LOP.FlappyRockfall>().Length} · {dressed}{Strays(composed)}";
+        }
+
+        //  맵 씬의 뿌리는 "---이름---" 묶음과 ComposedMap뿐이다. 다른 모드의 실행 중 그림이 열린 씬에 흘러들어 같이 저장된 적이 두 번 있다.
+        private static string Strays(GameObject composed)
+        {
+            string[] names = composed.scene.GetRootGameObjects().Where(g => g != composed && g.name.StartsWith("---") == false).Select(g => g.name).ToArray();
+            return names.Length == 0 ? "" : $" · ⚠ 맵 것이 아닌 물체가 씬에 섞여 있다: {string.Join(", ", names)}";
         }
 
         /// <summary>판정이 있는 것 전부를 <paramref name="root"/> 아래에 세운다(그림 없음).</summary>
@@ -145,10 +152,8 @@ namespace LOP.EditorTools
                 if (p.HasLow)
                 {
                     Box(t, "Low", -GP.PipeHalf, p.Low - PipeReach, GP.PipeHalf, p.Low);
-                    Box(t, "LowLip", -GP.LipHalf, p.Low - GP.LipHeight, GP.LipHalf, p.Low);
                 }
                 Box(t, "High", -GP.PipeHalf, p.High, GP.PipeHalf, p.High + PipeReach);
-                Box(t, "HighLip", -GP.LipHalf, p.High, GP.LipHalf, p.High + GP.LipHeight);
             }
         }
 
@@ -295,6 +300,7 @@ namespace LOP.EditorTools
             }
             line.Points = points.ToArray();
             line.ExtraDistances = extra.ToArray();
+            line.PaintedAir = true;
             EditorUtility.SetDirty(line);
         }
 

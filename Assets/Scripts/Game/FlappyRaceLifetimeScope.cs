@@ -169,6 +169,8 @@ namespace LOP
             builder.RegisterEntryPoint<FlappyDiveFx>();
             //  낙석 예고(떨어지기 0.7초 전 균열에서 먼지 → 0.35초 전 판정 없는 그림 바위가 비집고 나와 떪 + 우르르) — 판정과 무관한 화면·소리 연출(10-24, 11-01).
             builder.RegisterEntryPoint<FlappyRockfallWarnFx>();
+            //  광산 그랑프리의 경고등·쿵·바람 줄·관중(그런 그림이 없는 맵에선 아무 일도 하지 않는다).
+            builder.RegisterEntryPoint<FlappyGrandPrixFx>();
 
             //  내 새 흰 테두리·노란 화살표(spec §2) — 판정과 무관한 클라 전용 연출.
             builder.RegisterEntryPoint<FlappyMyBirdMarker>();

@@ -1,0 +1,270 @@
+{
+  "name": "flappy-grand-prix",
+  "description": "광산 그랑프리 한 판 — 자동 비행으로 끝까지 날며 6초마다 화면을 남긴다(구간 그림·경고등·바람 줄·결승문). 전제: 로컬 서버 에디터가 새 맵으로 떠 있다(배포 전엔 서버가 S3의 옛 맵을 읽는다).",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit",
+      "optional": true
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "auto_flap",
+      "on": true
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 60,
+      "optional": true
+    },
+    {
+      "op": "ui_click",
+      "text": "확인",
+      "timeout_s": 5,
+      "optional": true
+    }
+  ],
+  "loop": [
+    {
+      "op": "wait",
+      "seconds": 3,
+      "optional": true
+    },
+    {
+      "op": "select_game",
+      "game_mode_id": 6,
+      "map_id": 2,
+      "queue": "casual",
+      "optional": true
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 60,
+      "optional": true
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 180
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race00"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race01"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race02"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race03"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race04"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race05"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race06"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race07"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race08"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race09"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race10"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race11"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race12"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race13"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race14"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race15"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race16"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race17"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race18"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race19"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race20"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race21"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race22"
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "race23"
+    },
+    {
+      "op": "wait_state",
+      "state": "PostMatch",
+      "scene": "Result",
+      "timeout_s": 400
+    },
+    {
+      "op": "screenshot",
+      "as": "result"
+    }
+  ],
+  "teardown": [
+    {
+      "op": "auto_flap",
+      "on": false
+    },
+    {
+      "op": "play_exit",
+      "optional": true
+    }
+  ]
+}

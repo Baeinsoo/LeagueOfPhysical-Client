@@ -102,7 +102,8 @@ namespace LOP.MapTools
         public static double NearRail(double x) => x < 150 || x > 288 ? 0 : x < 156 ? (x - 150) / 6 : x < 280 ? 1 : (288 - x) / 8;
 
         // ── 파이프 ──
-        public const float PipeHalf = 0.8f, LipHalf = 1.1f, LipHeight = 0.7f;
+        //  테와 몸통의 폭이 같다 — 테만 넓으면 위 파이프에 턱이 생겨, 거기 앉은 새가 앞은 파이프·아래는 턱에 막혀 영영 갇힌다(12-26 실제 판).
+        public const float PipeHalf = 1.1f;
 
         /// <summary>구리 파이프 관문. <see cref="Low"/>가 NaN이면 아래 파이프가 없다(발판이 대신한다).</summary>
         public readonly struct Pipe

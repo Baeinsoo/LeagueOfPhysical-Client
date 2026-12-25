@@ -9,14 +9,36 @@ namespace LOP.Tests
         [Test]
         public void Hazard_OnlyMyBody()
         {
-            var other = KnockbackHazardFx.CuesFor(false, Vector3.zero, KnockbackThemeKind.Arcade, 0f);
+            var other = KnockbackHazardFx.CuesFor(false, Vector3.zero, KnockbackThemeKind.Arcade, 1f);
             Assert.AreEqual(0, other.Sounds.Count);
             Assert.AreEqual(0, other.Pops.Count);
             Assert.AreEqual(1, other.Bursts.Count, "발밑 불꽃은 남도");
-            var mine = KnockbackHazardFx.CuesFor(true, Vector3.zero, KnockbackThemeKind.Arcade, 0f);
+            var mine = KnockbackHazardFx.CuesFor(true, Vector3.zero, KnockbackThemeKind.Arcade, 1f);
             Assert.IsTrue(mine.HasSound(KnockbackSfx.Sizzle));
             Assert.IsTrue(mine.HasPop("찌릿!"));
-            Assert.IsTrue(KnockbackHazardFx.CuesFor(true, Vector3.zero, KnockbackThemeKind.Lava, 0f).HasPop("앗뜨!"));
+            Assert.IsTrue(KnockbackHazardFx.CuesFor(true, Vector3.zero, KnockbackThemeKind.Lava, 1f).HasPop("앗뜨!"));
+        }
+
+        [Test]
+        public void HazardWord_BesideBody_NotOverPercent()
+        {
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var at = KnockbackHazardFx.CuesFor(true, new Vector3(3f, 0f, 4f), KnockbackThemeKind.Arcade, side).Pops[0].At;
+                Assert.GreaterOrEqual((at.x - 3f) * side, 1.8f, "머리 위 숫자(반폭 약 1 m)와 글자(반폭 약 0.8 m)가 옆으로 안 겹친다");
+                Assert.Less(at.y, 1.2f, "머리 위가 아니라 몸 옆");
+            }
+        }
+
+        [Test]
+        public void HazardWord_BehindMovement_AlternatesWhenStill()
+        {
+            //  글자는 뜬 자리에 남고 숫자는 몸을 따라간다 — 가는 쪽에 띄우면 걸어가며 숫자와 겹친다.
+            Assert.AreEqual(-1f, KnockbackHazardFx.WordSideFor(4f, 1f));
+            Assert.AreEqual(-1f, KnockbackHazardFx.WordSideFor(4f, -1f), "가는 동안은 계속 뒤쪽");
+            Assert.AreEqual(1f, KnockbackHazardFx.WordSideFor(-4f, -1f));
+            Assert.AreEqual(-1f, KnockbackHazardFx.WordSideFor(0.1f, 1f), "서 있으면 번갈아");
+            Assert.AreEqual(1f, KnockbackHazardFx.WordSideFor(0.1f, -1f), "서 있으면 번갈아");
         }
 
         [Test]

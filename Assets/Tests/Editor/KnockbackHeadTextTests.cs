@@ -108,14 +108,25 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 이름과_숫자_아래에_짙은_그림자가_있다_밝은_바닥에서도_떠_보이게()
+        public void 이름과_숫자_아래에_옅은_그림자가_있다_바닥에서_떠_보이되_검은_덩어리는_아니게()
         {
             foreach (var selector in new[] { "name-text", "percent-text" })
             {
                 var shadow = Shadow(Block(LabelUssPath, selector));
                 Assert.IsTrue(shadow.HasValue, $".{selector}에 text-shadow가 없다");
                 Assert.Greater(shadow.Value.y, 0f, $".{selector} 그림자는 아래로 내려가야 한다");
-                Assert.GreaterOrEqual(shadow.Value.alpha, 0.5f, $".{selector} 그림자가 너무 옅다");
+                Assert.LessOrEqual(shadow.Value.y, 2f, $".{selector} 그림자가 길면 글자 아래쪽만 두꺼워 보인다");
+                Assert.That(shadow.Value.alpha, Is.InRange(0.3f, 0.5f), $".{selector} 그림자 진하기");
+            }
+        }
+
+        [Test]
+        public void 외곽선은_글자_크기의_5에서_7퍼센트다_두꺼우면_한글_안쪽까지_검게_차고_얇으면_초록_바닥에_묻힌다()
+        {
+            foreach (var selector in new[] { "name-text", "percent-text" })
+            {
+                string block = Block(LabelUssPath, selector);
+                Assert.That(Px(block, "-unity-text-outline-width") / Px(block, "font-size"), Is.InRange(0.05f, 0.07f), selector);
             }
         }
 

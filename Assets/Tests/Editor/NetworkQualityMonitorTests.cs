@@ -31,7 +31,7 @@ namespace LOP.Tests
             return new NetworkQualityMonitor(
                 new NetworkQualityJudge(NetworkQualityThresholds.Default), snapshots,
                 () => rtt, cb => subscribed = cb, cb => unsubscribed = cb,
-                () => now, () => SnapNow, () => frameDelta, () => playing, devDiagnostics: false);
+                () => now, () => SnapNow, () => frameDelta, () => playing, () => 0.02, devDiagnostics: false);
         }
 
         //  스냅샷이 0.02초마다 고르게 오는 판을 t=0~4까지 돌린다(첫 스냅샷 뒤 유예 3초가 지남).
@@ -67,7 +67,7 @@ namespace LOP.Tests
         {
             var m = Make();
             RunSteady(m);
-            m.OnTimingWindow(5, 0, 0);
+            m.OnTimingWindow(6, 0, 0);
             m.Tick();
             Assert.AreEqual(NetworkQualityLevel.Critical, m.Level);
             Assert.AreEqual(NetworkQualityCause.InputLate, m.Causes);
@@ -176,6 +176,53 @@ namespace LOP.Tests
             snapshots.Record(lastTick++, SnapNow);
             m.OnTimingWindow(14, 14, 0);
             Assert.AreEqual(NetworkQualityCause.None, CausesAfterTick(m) & NetworkQualityCause.InputLate);
+        }
+
+        [Test]
+        public void SmallHitch_DoesNotHideLargeLateness()
+        {
+            var m = Make();
+            RunSteady(m);
+            frameDelta = 0.065;
+            now += 0.02;
+            m.Tick();
+            frameDelta = 0.016;
+            m.OnTimingWindow(14, 14, 14);
+            Assert.AreEqual(NetworkQualityCause.InputLate, CausesAfterTick(m) & NetworkQualityCause.InputLate);
+        }
+
+        [Test]
+        public void LongFreeze_InflatedAverage_IsNotHighPing()
+        {
+            var m = Make();
+            RunSteady(m);
+            subscribed(0.02);
+            frameDelta = 4;
+            now += 4;
+            rtt = 0.4;             // Mirror 평균은 멈춘 동안 묵은 퐁을 이미 먹었다
+            subscribed(4);
+            snapshots.Record(lastTick++, SnapNow);
+            m.Tick();
+            frameDelta = 0.016;
+            Assert.AreEqual(NetworkQualityCause.None, CausesAfterTick(m) & NetworkQualityCause.HighPing);
+        }
+
+        [Test]
+        public void SinglePingSpike_IsNotJitter()
+        {
+            var m = Make();
+            RunSteady(m);
+            for (int i = 0; i < 30; i++) subscribed(i == 15 ? 0.3 : 0.02);
+            Assert.AreEqual(NetworkQualityCause.None, CausesAfterTick(m) & NetworkQualityCause.PingJitter);
+        }
+
+        [Test]
+        public void RepeatedPingSpikes_AreJitter()
+        {
+            var m = Make();
+            RunSteady(m);
+            for (int i = 0; i < 30; i++) subscribed(i % 5 == 0 ? 0.13 : 0.02);
+            Assert.AreEqual(NetworkQualityCause.PingJitter, CausesAfterTick(m) & NetworkQualityCause.PingJitter);
         }
 
         private static NetworkQualityCause CausesAfterTick(NetworkQualityMonitor m)

@@ -8,7 +8,7 @@ namespace LOP
         public const float DropHeight = 5f;
         public const float LandSeconds = 0.35f;
         public const float PopInSeconds = 0.18f;
-        public const float BreakSeconds = 0.45f;
+        public const float BreakSeconds = 0.55f;
 
         /// <summary>떨어지는 높이(m). 처음엔 천천히, 닿을 때 가장 빠르다.</summary>
         public static float FallHeight(float progress01) => DropHeight * (1f - progress01 * progress01);

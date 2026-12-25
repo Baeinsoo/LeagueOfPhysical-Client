@@ -13,6 +13,7 @@ namespace LOP
     {
         private const float RockSpeed = 2.4f;
         private const float MarkHeight = 0.04f;
+        private const float StarSize = 0.38f;
         private sealed class Piece
         {
             public KnockbackCapsuleModel model;
@@ -130,9 +131,9 @@ namespace LOP
             {
                 float p = KnockbackCrateDisplay.WarnProgress01(renderTick, c.SpawnTick, config.CapsuleDropWarnTicks);
                 at.y = KnockbackCapsuleDisplay.FallHeight(p);
-                var camera = cameraController.MainCamera.transform;
+                var camera = cameraController != null ? cameraController.MainCamera : null;
                 float warnSeconds = (float)(config.CapsuleDropWarnTicks * interval);
-                scale = KnockbackCapsuleDisplay.PerspectiveScale(camera.position, camera.forward, at, ground)
+                scale = (camera != null ? KnockbackCapsuleDisplay.PerspectiveScale(camera.transform.position, camera.transform.forward, at, ground) : 1f)
                     * Mathf.Clamp01(p * warnSeconds / KnockbackCapsuleDisplay.PopInSeconds);
             }
             else
@@ -202,7 +203,7 @@ namespace LOP
             for (int i = 0; i < stars; i++)
             {
                 float a = (i + 0.5f) * Mathf.PI * 2f / stars;
-                bits[i + 2] = KnockbackShapes.Piece(shapes.Star(), go.transform, Vector3.zero, new Vector3(0.2f, 0.05f, 0.2f),
+                bits[i + 2] = KnockbackShapes.Piece(shapes.Star(), go.transform, Vector3.zero, new Vector3(StarSize, 0.08f, StarSize),
                                                     shapes.Unlit(i % 2 == 0 ? KnockbackCapsuleModel.StarColor : color), name: "Star").transform;
                 velocities[i + 2] = new Vector3(Mathf.Cos(a) * 4f, 3.5f, Mathf.Sin(a) * 4f);
             }
@@ -232,14 +233,14 @@ namespace LOP
                 var c = b.color;
                 c.a = 0.8f * (1f - t);
                 b.ringMaterial.color = c;
-                float shrink = 1f - t * t;
+                float shrink = 1f - t * t * t * t;
                 for (int k = 0; k < b.bits.Length; k++)
                 {
                     var v = b.velocities[k];
                     b.bits[k].localPosition = v * seconds + Vector3.down * (9f * seconds * seconds);
-                    b.bits[k].localRotation = Quaternion.Euler(k == 1 ? 180f + seconds * 500f : seconds * (k == 0 ? 500f : 0f), seconds * 400f, 0f);
-                    float size = (k < 2 ? world.Capsules.Radius : 0.2f) * shrink;
-                    b.bits[k].localScale = new Vector3(size, k < 2 ? size : 0.05f, size);
+                    b.bits[k].localRotation = Quaternion.Euler(k == 1 ? 180f + seconds * 320f : seconds * (k == 0 ? 320f : 0f), seconds * 260f, 0f);
+                    float size = (k < 2 ? world.Capsules.Radius : StarSize) * shrink;
+                    b.bits[k].localScale = new Vector3(size, k < 2 ? size : 0.08f, size);
                 }
             }
         }

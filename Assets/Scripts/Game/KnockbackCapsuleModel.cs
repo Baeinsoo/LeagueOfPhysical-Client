@@ -3,7 +3,7 @@ using UnityEngine;
 namespace LOP
 {
     /// <summary>
-    /// 뽑기 캡슐 모양 — 색 있는 뚜껑에 비치는 별, 같은 색을 연하게 한 아래 그릇, 가운데 크림색 띠, 어두운 테두리, 바닥의 색 빛.
+    /// 뽑기 캡슐 모양 — 색 있는 뚜껑에 붙은 별, 같은 색을 연하게 한 아래 그릇, 가운데 크림색 띠, 어두운 테두리, 바닥의 색 빛.
     /// 에셋 파일 없이 <see cref="KnockbackShapes"/>로 짓는다. 크기는 반지름 1 기준이고 부르는 쪽이 줄인다.
     /// </summary>
     public sealed class KnockbackCapsuleModel

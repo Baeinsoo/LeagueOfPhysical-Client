@@ -1,0 +1,23 @@
+{
+  "name": "room-clock-settle",
+  "description": "앱을 한 번 켜고 개발 서버 판에 두 번 연달아 들어간다. 볼 것: 콘솔 [ClockSettle] 줄이 두 판 모두 settled이고 1초 안팎인가(둘째 판이 앞 판 서버 시간에서 출발하면 7초 TIMEOUT이 뜬다).",
+  "repeat": 2,
+  "setup": [
+    { "op": "play_exit" },
+    { "op": "set_environment", "env": "dev" },
+    { "op": "play_enter" },
+    { "op": "boot_to_lobby", "timeout_s": 180 }
+  ],
+  "loop": [
+    { "op": "select_game", "game_mode_id": 11, "queue": "casual" },
+    { "op": "ui_click", "name": "play-button", "timeout_s": 20 },
+    { "op": "wait_state", "state": "InMatch", "timeout_s": 180 },
+    { "op": "ui_click", "name": "spectate-leave", "timeout_s": 150, "note": "가만히 서 있다가 탈락하면 뜬다" },
+    { "op": "ui_wait", "name": "leave-confirm", "clickable": true, "timeout_s": 10 },
+    { "op": "ui_click", "name": "leave-confirm", "timeout_s": 10 },
+    { "op": "wait_state", "state": "FrontEnd", "timeout_s": 60 }
+  ],
+  "teardown": [
+    { "op": "play_exit" }
+  ]
+}

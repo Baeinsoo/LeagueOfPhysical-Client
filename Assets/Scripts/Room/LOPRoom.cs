@@ -200,8 +200,8 @@ namespace LOP
         // 서버 시간 추정이 자리를 잡을 때까지 기다린다.
         //
         // 왜 필요한가: Mirror는 접속 즉시 첫 핑을 보내는데 그 순간이 인증·씬·스폰으로 가장 바쁘다.
-        // 실측상 첫 표본만 왕복 1052ms(이후 180~200ms)로 부풀고, Mirror의 평균은 첫 표본을 그대로
-        // 채택한 뒤 한 번에 9.5%씩만 교정한다. 그 상태에서 출발선을 그으면 0.7초(35틱) 어긋난 채
+        // 실측상 첫 표본만 왕복 1052~1545ms(이후 130~200ms)로 부푼다. NetworkTime이 더 빠른 퐁이 오면
+        // 부푼 값을 버리지만(LOP 로컬 수정), 그 퐁이 올 때까지는 기다려야 한다. 부푼 상태에서 출발선을 그으면 0.7초(35틱) 어긋난 채
         // 시작하고 시계는 초당 5%씩만 따라잡아 10초 넘게 어긋나 있다 — 입장 직후 러버밴딩의 원인.
         //
         // 판정: drift(예측시간 − 실시간)가 창 안에서 거의 안 변하면 추정이 멈춘 것 = 안정.
@@ -220,6 +220,7 @@ namespace LOP
             double start = Time.unscaledTimeAsDouble;
             double drift = 0;
             bool disconnected = false;
+            bool settled = false;
 
             try
             {
@@ -244,7 +245,9 @@ namespace LOP
                     if (runner.networkTime.Rtt > 0)
                     {
                         detector.Feed(now, drift);
-                        if (detector.IsSettled)
+                        //  튄 값을 버리는 동안엔 평균이 멈춰 있어 안정처럼 보인다 — 실제로 들어간 값 5개를 같이 본다.
+                        settled = detector.IsSettled && NetworkTime.steadyPongs >= 5;
+                        if (settled)
                         {
                             break;
                         }
@@ -263,13 +266,15 @@ namespace LOP
                 return;   // 오브젝트가 사라지는 중 — 조용히 끝낸다
             }
 
+            NetworkTime.EndStartup();
+
             double total = Time.unscaledTimeAsDouble - start;
             string amplitudeText = double.IsNaN(detector.Amplitude) ? "미측정" : $"{detector.Amplitude:F4}";
             if (disconnected)
             {
                 Debug.Log($"[ClockSettle] 연결 끊김 elapsed={total:F2}s");
             }
-            else if (detector.IsSettled)
+            else if (settled)
             {
                 Debug.Log(
                     $"[ClockSettle] settled elapsed={total:F2}s amplitude={amplitudeText}" +

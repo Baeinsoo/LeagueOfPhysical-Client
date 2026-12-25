@@ -128,6 +128,22 @@ namespace Mirror
         // LOP 로컬 수정 — 순간 핑(평균에 섞기 전 값)을 밖으로 낸다(네트워크 상태 표시, 2026-12-19). Mirror 업데이트 때 다시 단다.
         public static event Action<double> OnRttSample;
 
+        // LOP 로컬 수정 — 접속 직후 이만큼(약 5초)의 퐁 동안만 부푼 값을 버린다.
+        const int StartupPongs = 50;
+        const double StartupSpikeSeconds = 0.05;
+        // 첫 값이 이만큼은 부풀어 있어야 버린다 — 흔들리는 연결의 유난히 빠른 값 하나에 시계를 맡기지 않게.
+        const double StartupInflatedSeconds = 0.2;
+        // 이만큼 이어서 느리면 튄 게 아니라 정말 느려진 연결이다.
+        const int StartupMaxDroppedInRow = 3;
+        static int pongsSinceReset;
+        static int droppedInRow;
+
+        /// <summary>새로 재기 시작했거나 값을 버린 뒤로 평균에 이어서 들어간 퐁 수. 버리는 동안 평균이 멈춘 것을 "안정"으로 보지 않으려고 본다.</summary>
+        public static int steadyPongs { get; private set; }
+
+        /// <summary>시계를 기다리는 일이 끝났다 — 판이 도는 동안은 값 하나로 시계가 튀지 않게 원래 평균만 쓴다.</summary>
+        public static void EndStartup() => pongsSinceReset = StartupPongs;
+
         // RuntimeInitializeOnLoadMethod -> fast playmode without domain reload
         [RuntimeInitializeOnLoadMethod]
         public static void ResetStatics()
@@ -135,6 +151,11 @@ namespace Mirror
             PingInterval = DefaultPingInterval;
             lastPingTime = 0;
             _rtt = new ExponentialMovingAverage(PingWindowSize);
+            // LOP 로컬 수정 — 새 방은 서버 시계가 다르다. 안 비우면 앞 방의 시간 차이(수백 초)에서 출발해 7초 넘게 안 맞는다.
+            _predictionErrorUnadjusted = new ExponentialMovingAverage(PredictionErrorWindowSize);
+            pongsSinceReset = 0;
+            droppedInRow = 0;
+            steadyPongs = 0;
 #if !UNITY_2020_3_OR_NEWER
             stopwatch.Restart();
 #endif
@@ -203,6 +224,31 @@ namespace Mirror
 
             // how long did this message take to come back
             double newRtt = localTime - message.localTime;
+
+            // LOP 로컬 수정 — 접속 순간은 바빠서 첫 퐁이 1초 넘게 걸리기도 하고, 평균은 그 값을 그대로 물어 6초쯤 끌려다닌다.
+            // 훨씬 빠른 퐁이 오면 그 전 값들은 혼잡 탓이므로 버리고 새로 잰다.
+            if (pongsSinceReset < StartupPongs)
+            {
+                pongsSinceReset++;
+                // 로딩으로 프레임이 멈춘 사이의 퐁도 부푼다 — 뚜렷이 튄 값은 평균에 넣지 않는다.
+                bool spike = _rtt.Value > 0 && newRtt > _rtt.Value * 2 && newRtt > _rtt.Value + StartupSpikeSeconds;
+                if (spike && droppedInRow < StartupMaxDroppedInRow)
+                {
+                    droppedInRow++;
+                    steadyPongs = 0;
+                    OnRttSample?.Invoke(newRtt);
+                    return;
+                }
+                droppedInRow = spike ? droppedInRow : 0;
+                if (newRtt < _rtt.Value * 0.5 && _rtt.Value - newRtt > StartupInflatedSeconds)
+                {
+                    steadyPongs = 0;
+                    _rtt.Reset();
+                    _predictionErrorUnadjusted.Reset();
+                }
+            }
+
+            steadyPongs++;
             _rtt.Add(newRtt);
             OnRttSample?.Invoke(newRtt);   // LOP 로컬 수정 — 위 OnRttSample 참고
 

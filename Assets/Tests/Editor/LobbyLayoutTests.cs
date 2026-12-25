@@ -8,6 +8,31 @@ namespace LOP.Tests
 {
     public class LobbyLayoutTests
     {
+        /// <summary>filter가 걸린 요소는 부모의 투명도를 안 따라가, 출전 때 로비가 사라져도 "플레이" 글자만 남았다(폰 빌드 36).</summary>
+        [Test]
+        public void LobbyHasNoFilteredElement()
+        {
+            var settings = ScriptableObject.CreateInstance<PanelSettings>();
+            var host = new GameObject("lobby-filter-test") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                var document = host.AddComponent<UIDocument>();
+                document.panelSettings = settings;
+                var root = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/LobbyHome/LobbyHomeView.uxml").Instantiate();
+                root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>("Assets/UI/Kit/Kit.uss"));
+                root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>("Assets/UI/LobbyHome/LobbyHomeView.uss"));
+                document.rootVisualElement.Add(root);
+                root.panel.Pick(Vector2.zero);
+                Assert.AreEqual(92, root.Q("play-label").resolvedStyle.fontSize, 0.1, "키트 스타일이 실제로 걸렸다");
+                root.Query().ForEach(e => Assert.IsEmpty(e.resolvedStyle.filter ?? System.Array.Empty<FilterFunction>(), $"{e.name} {string.Join(" ", e.GetClasses())}"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(settings);
+            }
+        }
+
         [Test]
         public void LobbyControlsStayInsideSafeArea()
         {

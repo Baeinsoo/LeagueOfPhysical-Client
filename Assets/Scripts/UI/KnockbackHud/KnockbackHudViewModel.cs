@@ -20,8 +20,7 @@ namespace LOP.UI
         private readonly KnockbackKoBroadcaster koBroadcaster;
 
         private const float KoLineSeconds = 3f;
-        private const int KoLineMax = 3;
-        private readonly List<(string text, float expireAt)> koLines = new List<(string, float)>();
+        private readonly KnockbackKoLines koLines = new KnockbackKoLines();
         private readonly ReactiveProperty<string> koText = new ReactiveProperty<string>("");
         private readonly ReactiveProperty<string> finishText = new ReactiveProperty<string>("");
 
@@ -158,6 +157,8 @@ namespace LOP.UI
 
         private void OnKo(KoAnnouncement a)
         {
+            //  내가 날렸으면 같은 자리에 큰 글자가 뜬다(KnockbackKoJuice) — 그동안 자막은 비켜 있는다.
+            if (KnockbackKoJuice.ReactTo(a).BigWord != null) koLines.Hide(Time.unscaledTime, KnockbackKoJuice.BigWordSeconds);
             AddLine(KoLine(a, theme.Kind), KoLineSeconds);
             if (a.VictimIsMe && !finished)
             {
@@ -195,9 +196,8 @@ namespace LOP.UI
 
         private void AddLine(string text, float seconds)
         {
-            koLines.Insert(0, (text, Time.unscaledTime + seconds));
-            if (koLines.Count > KoLineMax) koLines.RemoveRange(KoLineMax, koLines.Count - KoLineMax);
-            RenderKo();
+            koLines.Add(text, Time.unscaledTime, seconds);
+            koText.Value = koLines.TextAt(Time.unscaledTime);
         }
 
         public const string CrateNoticeText = "보급 상자! 주우면 다음 탄이 충격파 폭탄";
@@ -213,17 +213,6 @@ namespace LOP.UI
 
         /// <summary>첫 상자가 예고될 때 한 번만 안내한다.</summary>
         public static bool ShouldAnnounceCrate(bool alreadyAnnounced, bool crateExists) => crateExists && !alreadyAnnounced;
-
-        private void RenderKo()
-        {
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < koLines.Count; i++)
-            {
-                if (i > 0) sb.Append('\n');
-                sb.Append(koLines[i].text);
-            }
-            koText.Value = sb.ToString();
-        }
 
         /// <summary>문장에 팀 색을 입힌다. 이름 속 꺾쇠는 rich text로 읽히지 않게 뺀다.</summary>
         public static string KoLine(KoAnnouncement a, KnockbackThemeKind kind = KnockbackThemeKind.Plain)
@@ -369,7 +358,7 @@ namespace LOP.UI
                 AddLine(spectateText, RevealSeconds);
             }
             heatGlow.Value = glow.Heat;
-            if (koLines.RemoveAll(l => Time.unscaledTime >= l.expireAt) > 0) RenderKo();
+            koText.Value = koLines.TextAt(Time.unscaledTime);
 
             if (ShouldAnnounceCrate(crateAnnounced, state.Crate.HasValue))
             {

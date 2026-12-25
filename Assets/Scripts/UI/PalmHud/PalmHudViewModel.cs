@@ -125,7 +125,8 @@ namespace LOP.UI
             Remaining = me != null ? match.Remaining(me) : match.Height;
             Streak = me?.Streak ?? 0;
             long end = me != null && me.Done ? me.DoneTick : tick;
-            TimeTenths = open != long.MaxValue && tick >= open ? (int)((end - open) * PalmConfig.TickSeconds * 10f) : -1;
+            //  판이 끝나면 못 끝낸 사람의 시계도 멈춘다.
+            if (match.Phase != PalmPhase.Over || (me != null && me.Done) || TimeTenths < 0) TimeTenths = open != long.MaxValue && tick >= open ? (int)((end - open) * PalmConfig.TickSeconds * 10f) : -1;
             EndTenths = match.Phase == PalmPhase.Live && match.EndTick >= 0 ? Mathf.Max(0, (int)((match.EndTick - local) * PalmConfig.TickSeconds * 10d)) : -1;
             Rank = RankOf(match, state.MyEntityId);
 

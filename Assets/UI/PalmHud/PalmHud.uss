@@ -1,0 +1,50 @@
+.palm-hud-root, .palm-safe { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.palm-tags { position: absolute; left: 0; top: 0; }
+
+.palm-tag {
+    position: absolute; padding: 3px 16px; border-radius: 16px;
+    background-color: var(--arena-glass); border-width: 0; border-bottom-width: 5px;
+    color: rgb(255, 255, 255); font-size: 26px; white-space: nowrap; translate: -50% -100%;
+}
+
+/* 왼쪽 위 — 나가기 버튼(높이 44) 아래. */
+.palm-stats { position: absolute; left: 22px; top: 62px; width: 230px; padding: 13px 19px; border-radius: 26px; background-color: var(--arena-glass); }
+.palm-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.palm-remaining { font-size: 64px; color: rgb(255, 255, 255); -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
+.palm-caption { font-size: 21px; color: rgb(207, 198, 239); }
+.palm-time { font-size: 24px; color: rgb(207, 198, 239); }
+.palm-rank { font-size: 32px; color: rgb(255, 210, 63); -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
+.palm-streak { font-size: 29px; color: rgb(255, 226, 173); height: 38px; -unity-text-align: middle-left; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
+
+.palm-track {
+    position: absolute; top: 42px; left: 50%; width: 640px; margin-left: -320px; height: 16px;
+    border-radius: 8px; background-color: var(--arena-track);
+}
+.palm-dot {
+    position: absolute; top: -8px; width: 32px; height: 32px; margin-left: -16px; border-radius: 16px;
+    border-width: 3px; border-color: rgb(32, 18, 28);
+}
+.palm-dot--me { top: -16px; width: 48px; height: 48px; margin-left: -24px; border-radius: 24px; border-width: 5px; border-color: rgb(255, 255, 255); }
+
+.palm-pill {
+    height: 67px; padding: 0 32px; border-radius: 34px; background-color: var(--arena-board);
+    align-items: center; justify-content: center; margin: 0 6px;
+}
+.palm-pill-text { font-size: 35px; color: rgb(255, 248, 234); white-space: nowrap; -unity-text-align: middle-center; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
+.palm-why { font-size: 42px; }
+.palm-end { position: absolute; top: 22px; right: 29px; background-color: rgba(120, 20, 40, 0.85); display: none; }
+.palm-bottom { position: absolute; left: 0; right: 0; bottom: 32px; flex-direction: row; justify-content: center; }
+
+.palm-pop, .palm-count {
+    position: absolute; left: 0; right: 0; -unity-text-align: middle-center; white-space: nowrap; display: none;
+    -unity-text-outline-width: 10px; -unity-text-outline-color: rgb(32, 18, 28); -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+}
+/* 문제판과 손바닥 글자를 덮지 않게 내 얼굴 아래에 띄운다. */
+.palm-pop { top: 73%; height: 144px; font-size: 102px; }
+.palm-count { top: 34%; height: 240px; font-size: 192px; color: rgb(255, 248, 234); }
+.palm-count--waiting { font-size: 48px; -unity-text-outline-width: 5px; }
+
+.palm-leave {
+    position: absolute; left: 108px; top: 8px; height: 44px; padding: 0 16px;
+    font-size: 20px; color: white; background-color: var(--arena-glass); border-radius: 22px; border-width: 0;
+}

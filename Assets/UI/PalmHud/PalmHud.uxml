@@ -1,0 +1,35 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="PalmHud.uss" />
+    <!-- 화면 전체가 쓸기 영역. 안의 글자는 입력을 받지 않는다. -->
+    <ui:VisualElement name="palm-hud-root" class="palm-hud-root">
+        <ui:VisualElement name="tags" class="palm-tags" picking-mode="Ignore" />
+        <ui:Label name="pop-text" class="palm-pop" text="" picking-mode="Ignore" />
+        <ui:Label name="count-text" class="palm-count" text="" picking-mode="Ignore" />
+        <ui:VisualElement name="safe-area" class="palm-safe" picking-mode="Ignore">
+            <ui:VisualElement name="stats" class="palm-stats" picking-mode="Ignore">
+                <ui:VisualElement class="palm-row" picking-mode="Ignore">
+                    <ui:Label name="remaining-text" class="palm-remaining" text="" picking-mode="Ignore" />
+                    <ui:Label class="palm-caption" text="남은 제자" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="palm-row" picking-mode="Ignore">
+                    <ui:Label name="time-text" class="palm-time" text="" picking-mode="Ignore" />
+                    <ui:Label name="rank-text" class="palm-rank" text="" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="streak-text" class="palm-streak" text="" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="track" class="palm-track" picking-mode="Ignore" />
+            <ui:VisualElement name="end-pill" class="palm-pill palm-end" picking-mode="Ignore">
+                <ui:Label name="end-text" class="palm-pill-text" text="" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="palm-bottom" picking-mode="Ignore">
+                <ui:VisualElement name="why-pill" class="palm-pill" picking-mode="Ignore">
+                    <ui:Label name="why-text" class="palm-pill-text palm-why" text="" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="hint-pill" class="palm-pill" picking-mode="Ignore">
+                    <ui:Label name="hint-text" class="palm-pill-text" text="둘 다 아니면 위로 쓸기" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Button name="leave-button" class="palm-leave" text="나가기" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

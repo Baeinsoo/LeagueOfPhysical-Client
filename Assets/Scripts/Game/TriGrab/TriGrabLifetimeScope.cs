@@ -24,8 +24,8 @@ namespace LOP
         // 이 모드는 점수다 — 체력 바는 헷갈린다.
         protected override bool ShowHealthBars => false;
 
-        //  벽 허물기는 남의 이름·남은 수를 탑 위 이름표가 보이고, 내 이름표는 내 탑 가운데를 가린다.
-        protected override bool ShowNameplates => !IsBrickWallMap;
+        //  벽 허물기·손바닥 수련은 HUD가 남의 이름·남은 수를 직접 보이고, 내 이름표는 문제를 가린다.
+        protected override bool ShowNameplates => !IsBrickWallMap && !IsPalmMap;
 
         protected override void ConfigureGame(IContainerBuilder builder)
         {
@@ -60,6 +60,10 @@ namespace LOP
             {
                 ConfigureBrickWall(builder);
             }
+            else if (IsPalmMap)
+            {
+                ConfigurePalm(builder);
+            }
             else
             {
                 ConfigureRing(builder);
@@ -74,11 +78,16 @@ namespace LOP
                 message => NetworkClient.Send(new CustomMirrorMessage { payload = message })), Lifetime.Singleton);
         }
 
+        public const int PalmMapId = 27;
+
+        private bool IsBrickWallMap => CurrentMapId == BrickWallSeats.BrickWallMapId;
+        private bool IsPalmMap => CurrentMapId == PalmMapId;
+
         /// <summary>
-        /// 맵 24(벽 허물기)인가. 컨테이너를 만들기 전이라 부모(Room) 컨테이너에서 방 데이터를 직접 읽는다.
+        /// 이번 판의 맵. 컨테이너를 만들기 전이라 부모(Room) 컨테이너에서 방 데이터를 직접 읽는다.
         /// 읽을 수 없으면 원판(23) — 기존 판이 바뀌지 않게 하는 쪽으로 기운다.
         /// </summary>
-        private bool IsBrickWallMap
+        private int CurrentMapId
         {
             get
             {
@@ -91,7 +100,7 @@ namespace LOP
                         resolvedMapId = Parent == null ? 0 : MapIdOf(Parent.Container.Resolve<IRoomDataStore>());
                     }
                 }
-                return resolvedMapId == BrickWallSeats.BrickWallMapId;
+                return resolvedMapId;
             }
         }
 
@@ -139,6 +148,33 @@ namespace LOP
             builder.Register<BrickWallHudView>(Lifetime.Transient);
         }
 
+        private void ConfigurePalm(IContainerBuilder builder)
+        {
+            builder.Register(c => new PalmClientState(c.Resolve<IGameDataStore>(),
+                () => c.Resolve<GameFramework.World.IWorld>().GameplayStartTick), Lifetime.Singleton);
+            builder.Register(c =>
+            {
+                var input = c.Resolve<PlayerInputManager>();
+                var state = c.Resolve<PalmClientState>();
+                return new BrickWallSwipeInput(() => input.NextInputTick, yaw => input.SetFire(yaw), state.CanSwipe);
+            }, Lifetime.Singleton);
+            builder.Register<PalmPredictSystem>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<PalmStateHandler>();
+
+            //  벽 허물기와 같은 까닭으로 틱 끝에 문다.
+            builder.RegisterBuildCallback(container =>
+                container.Resolve<GameFramework.Runner.IRunner>()
+                    .RegisterSystem<LOP.Event.LOPRunner.Update.End>(container.Resolve<PalmPredictSystem>()));
+
+            builder.RegisterEntryPoint<PalmStage>().AsSelf();
+            builder.RegisterEntryPoint<PalmAudio>().AsSelf();
+            builder.RegisterEntryPoint<BrickWallStageLighting>().AsSelf();
+            builder.RegisterEntryPoint<PalmHudCoordinator>();
+            builder.RegisterEntryPoint<PalmRecordReporter>().AsSelf();
+            builder.Register<PalmHudViewModel>(Lifetime.Transient);
+            builder.Register<PalmHudView>(Lifetime.Transient);
+        }
+
         private void ConfigureRing(IContainerBuilder builder)
         {
             builder.Register<TriGrabClientState>(Lifetime.Singleton);
@@ -164,7 +200,11 @@ namespace LOP
         protected override void RegisterViewFactories(
             IObjectResolver container, IWindowManager windowManager, List<IDisposable> sink)
         {
-            if (!IsBrickWallMap)
+            if (IsPalmMap)
+            {
+                sink.Add(windowManager.RegisterViewFactory<PalmHudView>(() => container.Resolve<PalmHudView>()));
+            }
+            else if (!IsBrickWallMap)
             {
                 sink.Add(windowManager.RegisterViewFactory<TriGrabPadView>(() => container.Resolve<TriGrabPadView>()));
                 sink.Add(windowManager.RegisterViewFactory<TriGrabHudView>(() => container.Resolve<TriGrabHudView>()));

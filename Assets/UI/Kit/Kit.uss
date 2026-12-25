@@ -253,8 +253,8 @@
 .kit-action__face, .kit-logo-face { --plate-top:#FFEA68; --plate-bottom:#FFAD06; --plate-rim:#FFF9CE; --plate-edge:#E5670D; --plate-depth:15; }
 .ranked .kit-action__face, .kit-action--red .kit-action__face { --plate-top:#FF7984; --plate-bottom:#F2204F; --plate-rim:#FFDDD6; --plate-edge:#AF1542; }
 .kit-action:active { translate:0 6px; }
-/* 필터의 경계에서 기울인 글자의 획과 그림자가 잘리지 않도록 여백을 둔다. */
-.kit-action .kit-action__label { color:white; -unity-text-outline-color:#24113F; padding:12px 32px; filter:blur(0.25px); font-size:92px; -unity-text-outline-width:5px; text-shadow:0 6px 1.5px #210C40; -unity-font-style:italic; }
+/* filter는 걸지 않는다 — 걸린 글자는 부모가 투명해져도 혼자 남는다. */
+.kit-action .kit-action__label { color:white; -unity-text-outline-color:#24113F; padding:12px 32px; font-size:92px; -unity-text-outline-width:5px; text-shadow:0 6px 1.5px #210C40; -unity-font-style:italic; }
 .kit-slant--art { --plate-top:#55205D; --plate-bottom:#280F42; --plate-rim:#FF85D8; --plate-depth:7; --plate-edge:#891B68; }
 .kit-slant--navy { --plate-top:#253E75; --plate-bottom:#0D183C; --plate-rim:#FFDC85; --plate-depth:7; --plate-edge:#946328; }
 .kit-meter--gold { height:12px; background-color:#050B24; overflow:hidden; border-radius:8px; }

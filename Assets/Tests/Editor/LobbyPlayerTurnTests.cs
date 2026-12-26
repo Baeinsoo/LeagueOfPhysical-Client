@@ -60,6 +60,23 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 끌던_손가락을_안_떼고_출전해도_정면을_지킨다()
+        {
+            var turn = new LobbyPlayerTurn();
+            turn.Drag(100f);
+            Settle(turn);
+            turn.FaceFront();
+            turn.Drag(225f);
+            Settle(turn);
+            Assert.AreEqual(0f, turn.Yaw, 0.1f);
+
+            turn.Release();
+            turn.Drag(100f);
+            Settle(turn);
+            Assert.AreEqual(-100f * LobbyPlayerTurn.DegreesPerPixel, turn.Yaw, 0.1f, "출전이 취소되면 다시 돌릴 수 있다");
+        }
+
+        [Test]
         public void 선수_몸이_돌고_다시_입혀_세워도_각이_남는다()
         {
             var player = new GameObject("player").AddComponent<LobbyPlayer>();

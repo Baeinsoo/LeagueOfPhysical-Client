@@ -122,6 +122,7 @@ namespace LOP
 
         public void ResetRunOut()
         {
+            _turn?.Release();
             ShowBackdrop(true);
             if (_player != null) _player.ResetRunOut();
             if (_effects != null) _effects.CameraOverride = false;

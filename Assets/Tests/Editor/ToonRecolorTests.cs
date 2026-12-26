@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LOP.Tests
 {
@@ -16,6 +17,13 @@ namespace LOP.Tests
         private Texture2D basePixel;
         private RenderTexture target;
         private bool asyncBefore;
+
+        //  빌드 맥은 그림 장치 없이(-nographics) 시험을 돌려 그려진 색을 읽을 수 없다. 에디터에서만 잰다.
+        [OneTimeSetUp]
+        public void RequireGraphics()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("그림 장치가 없어 색을 잴 수 없다");
+        }
 
         [SetUp]
         public void SetUp()

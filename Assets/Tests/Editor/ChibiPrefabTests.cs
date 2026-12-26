@@ -34,34 +34,89 @@ namespace LOP.Tests
         private static SkinnedMeshRenderer Find(GameObject go, string name) =>
             go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == name);
 
+        private static readonly string[] BoyParts = { "Head_Boy", "Skin_Boy", "Top_Boy", "Bottom_Boy", "Shoes_Boy", "Goggles_Boy" };
+        private static readonly string[] GirlParts = { "Head_Girl", "Skin_Girl", "Top_Girl", "Bottom_Girl", "Shoes_Girl" };
+
+        //  옷·신발을 갈아입힐 수 있게 부위마다 메시가 따로다.
         [Test]
-        public void 두_캐릭터의_그림이_함께_있고_처음엔_소년만_켜져_있다()
+        public void 두_캐릭터의_부위가_따로_있고_처음엔_소년만_켜져_있다()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
             var all = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            CollectionAssert.AreEquivalent(new[] { "Body_Boy", "Hair_Boy", "Goggles_Boy", "Body_Girl", "Hair_Girl" }, all.Select(r => r.name));
-            CollectionAssert.AreEquivalent(new[] { "Body_Boy", "Hair_Boy", "Goggles_Boy" }, all.Where(r => r.gameObject.activeSelf).Select(r => r.name));
-            Assert.AreSame(Find(prefab, "Body_Boy").sharedMesh, Find(prefab, "Body_Girl").sharedMesh, "몸 메시는 하나를 같이 쓴다");
-            Assert.AreSame(Find(prefab, "Body_Boy"), ChibiFace.ModelFaceRenderer(prefab));
+            CollectionAssert.AreEquivalent(BoyParts.Concat(GirlParts), all.Select(r => r.name));
+            CollectionAssert.AreEquivalent(BoyParts, all.Where(r => r.gameObject.activeSelf).Select(r => r.name));
+            Assert.AreSame(Find(prefab, "Head_Boy"), ChibiFace.ModelFaceRenderer(prefab));
         }
 
         [TestCase("_Boy")]
         [TestCase("_Girl")]
-        public void 몸_재질은_색_구역과_표정_그림을_갖고_머리_재질은_얼굴을_그리지_않는다(string suffix)
+        public void 머리_재질은_표정과_살_머리_구역을_갖고_옷은_얼굴을_그리지_않는다(string suffix)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
-            var body = Find(prefab, "Body" + suffix).sharedMaterials.Single();
-            Assert.AreEqual("LOP/ToonCharacter", body.shader.name);
-            Assert.AreEqual("Player_Mask" + suffix, body.GetTexture("_RegionMask").name);
-            Assert.AreEqual("Player_Face" + suffix, body.GetTexture("_FaceMap").name);
-            Assert.AreEqual(1f, body.GetFloat("_UseFace"));
-            Assert.AreEqual(ChibiFaceAtlas.CellST(ChibiExpression.Normal), body.GetVector("_FaceMap_ST"));
-            Assert.Greater(body.GetFloat("_OutlineWidth"), 0f);
+            var head = Find(prefab, "Head" + suffix).sharedMaterials.Single();
+            Assert.AreEqual("LOP/ToonCharacter", head.shader.name);
+            Assert.AreEqual("Player_HeadMask" + suffix, head.GetTexture("_RegionMask").name);
+            Assert.AreEqual("Player_Face" + suffix, head.GetTexture("_FaceMap").name);
+            Assert.AreEqual("Player_FaceMask" + suffix, head.GetTexture("_FaceMask").name);
+            Assert.AreEqual(1f, head.GetFloat("_UseFace"));
+            Assert.AreEqual(1f, head.GetFloat("_HairInGreen"));
+            Vector4 normal = ChibiFaceAtlas.CellST(ChibiExpression.Normal);
+            Assert.AreEqual(normal, head.GetVector("_FaceMap_ST"));
+            Assert.AreEqual(normal, head.GetVector("_FaceEyes_ST"));
+            Assert.Greater(head.GetFloat("_OutlineWidth"), 0f);
 
-            var hair = Find(prefab, "Hair" + suffix).sharedMaterials.Single();
-            Assert.AreEqual("LOP/ToonCharacter", hair.shader.name);
-            Assert.AreEqual(1f, hair.GetFloat("_HairAmount"));
-            Assert.AreEqual(0f, hair.GetFloat("_UseFace"));
+            foreach (var part in new[] { "Skin", "Top", "Bottom", "Shoes" })
+            {
+                var m = Find(prefab, part + suffix).sharedMaterials.Single();
+                Assert.AreEqual("LOP/ToonCharacter", m.shader.name, part);
+                Assert.AreEqual(0f, m.GetFloat("_UseFace"), part);
+                Assert.AreEqual(0f, m.GetFloat("_HairInGreen"), part);
+            }
+        }
+
+        //  고르지 않은 색이면 그림 그대로 나와야 한다 — 셰이더는 "고른 색 − 처음 색"만큼만 바꾸므로 두 값이 같아야 한다.
+        [TestCase(ChibiBodyStyle.Boy)]
+        [TestCase(ChibiBodyStyle.Girl)]
+        public void 재질의_처음_색은_캐릭터의_처음_색과_같다(ChibiBodyStyle style)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
+            var own = ChibiBodyStyles.DefaultColors(style);
+            foreach (var part in new[] { "Head", "Skin", "Top", "Bottom", "Shoes" })
+            {
+                var m = Find(prefab, part + ChibiBodyStyles.SuffixOf(style)).sharedMaterial;
+                foreach (var (name, want) in new[] { ("Skin", own.Skin), ("Top", own.Top), ("Bottom", own.Bottom), ("Hair", own.Hair) })
+                {
+                    Assert.AreEqual((Color32)want, (Color32)m.GetColor("_" + name + "Color"), part + " " + name);
+                    Assert.AreEqual((Color32)want, (Color32)m.GetColor("_Own" + name + "Color"), part + " 처음 " + name);
+                }
+            }
+        }
+
+        //  가까이서는 곱게, 멀어지면 가볍게 — 여덟 명이 한 화면에 선다.
+        [Test]
+        public void 부위마다_멀리서_쓸_가벼운_단계가_있다()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
+            foreach (var parts in new[] { BoyParts, GirlParts })
+            {
+                long near = 0, far = 0;
+                foreach (var name in parts)
+                {
+                    var mesh = Find(prefab, name).sharedMesh;
+                    near += mesh.GetIndexCount(0) / 3;
+                    far += mesh.GetLod(0, mesh.lodCount - 1).indexCount / 3;
+                }
+                Assert.Less(near, 50000, "가까이");
+                Assert.Less(far, 8000, "멀리");
+            }
+        }
+
+        [Test]
+        public void 머리카락_끝을_흔들_뼈가_있다()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
+            var head = ChibiRig.AnimatorOf(prefab).GetBoneTransform(HumanBodyBones.Head);
+            foreach (var name in new[] { "HairTop_Boy", "HairTop_Girl", "HairLow_Girl" }) Assert.IsNotNull(head.Find(name), name);
         }
 
         //  에디터(기본 설정)와 기기·서버 번들(플랫폼 설정)이 같은 크기로 줄여 가져와야 화면에서 본 얼굴 화질이 기기와 같다.
@@ -88,8 +143,8 @@ namespace LOP.Tests
             var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Path));
             try
             {
-                Assert.AreEqual(0f, WorldHeights(Find(go, "Body" + suffix)).Min(), 0.01f, "발");
-                Assert.That(WorldHeights(Find(go, "Hair" + suffix)).Max(), Is.InRange(1.36f, 1.5f), "정수리");
+                Assert.AreEqual(0f, WorldHeights(Find(go, "Shoes" + suffix)).Min(), 0.01f, "발");
+                Assert.That(WorldHeights(Find(go, "Head" + suffix)).Max(), Is.InRange(1.36f, 1.5f), "정수리");
             }
             finally { Object.DestroyImmediate(go); }
         }
@@ -114,7 +169,7 @@ namespace LOP.Tests
                 Assert.IsNotNull(spot);
                 Assert.That(Vector3.Dot(spot.up, Vector3.up), Is.GreaterThan(0.999f), "모자 자리의 위가 세상 위");
                 Assert.That(Vector3.Dot(spot.forward, Vector3.forward), Is.GreaterThan(0.999f), "모자 자리의 앞이 몸 앞");
-                float top = WorldHeights(Find(go, "Hair_Boy")).Max();
+                float top = WorldHeights(Find(go, "Head_Boy")).Max();
                 Assert.That(spot.position.y, Is.InRange(top - 0.15f, top - 0.01f), "정수리 높이(삐죽 솟은 끝은 빼고)");
             }
             finally { Object.DestroyImmediate(go); }
@@ -161,7 +216,6 @@ namespace LOP.Tests
         [Test]
         public void 달리기와_대기가_반복된다()
         {
-            //  PolyOne Run(0.63초)·Idle은 루프가 꺼져 있어 한 번 돌고 마지막 자세로 멈췄다(스카이다이브 착지 뒤 걷기에서 드러남).
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
             var controller = (UnityEditor.Animations.AnimatorController)ChibiRig.AnimatorOf(prefab).runtimeAnimatorController;
             foreach (var name in new[] { "Run", "Idle" })
@@ -169,6 +223,37 @@ namespace LOP.Tests
                 var state = controller.layers[0].stateMachine.states.Select(s => s.state).FirstOrDefault(s => s.name == name);
                 Assert.IsNotNull(state, name);
                 Assert.IsTrue(state.motion.isLooping, name + " 클립이 반복되지 않는다");
+            }
+        }
+
+        //  이 몸에 맞춰 손본 동작이 폴더에 있다 — 빌더가 PolyOne 원본으로 덮으면 다듬은 것이 사라진다.
+        [Test]
+        public void 동작은_이_몸에_맞춘_클립을_쓴다()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
+            var controller = (UnityEditor.Animations.AnimatorController)ChibiRig.AnimatorOf(prefab).runtimeAnimatorController;
+            foreach (var name in new[] { "Idle", "Run", "Happy", "Sad", "Fall" })
+            {
+                var state = controller.layers[0].stateMachine.states.Select(s => s.state).Single(s => s.name == name);
+                Assert.AreEqual("Assets/Characters/Chibi/Anim/" + name + ".anim", AssetDatabase.GetAssetPath(state.motion));
+            }
+        }
+
+        //  부위 상자가 작으면 화면 가장자리에서 몸은 보이는데 뻗은 손발만 먼저 사라진다.
+        [Test]
+        public void 부위들은_온몸을_감싸는_같은_상자를_쓴다()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
+            foreach (var parts in new[] { BoyParts, GirlParts })
+            {
+                var first = Find(prefab, parts[0]).localBounds;
+                foreach (var name in parts)
+                {
+                    var part = Find(prefab, name);
+                    Assert.AreEqual(first, part.localBounds, name);
+                    Assert.AreEqual("Hips", part.rootBone.name, name);
+                }
+                Assert.Greater(first.size.x, 0.45f, "머리끝부터 발끝까지(모델 단위 키 0.475)");
             }
         }
     }

@@ -163,5 +163,41 @@ namespace LOP.Tests
             player.Stand(Vector3.zero, 180f, 0.6f);
             Assert.AreEqual(1.8f, _body.transform.localScale.x, 1e-4);
         }
+
+        [Test]
+        public void 로비에_서면_웃고_결과_반응이_오면_그_표정이다()
+        {
+            var player = MakeWithFace(out var face);
+            player.AttachVisual(_body);
+            Assert.AreEqual(ChibiExpression.Grin, face.expression);
+            player.React(ResultReaction.Sad);
+            Assert.AreEqual(ChibiExpression.Despair, face.expression);
+        }
+
+        [Test]
+        public void 시상대에서는_반응_전에_웃지_않는다()
+        {
+            var player = MakeWithFace(out var face);
+            player.SmilesAtRest = false;
+            player.AttachVisual(_body);
+            Assert.AreEqual(ChibiExpression.Normal, face.expression);
+        }
+
+        [Test]
+        public void 고른_얼굴이_있으면_로비에서도_그_얼굴이다()
+        {
+            var player = MakeWithFace(out var face);
+            face.restExpression = face.expression = ChibiExpression.Focus;
+            player.AttachVisual(_body);
+            Assert.AreEqual(ChibiExpression.Focus, face.expression);
+        }
+
+        private LobbyPlayer MakeWithFace(out ChibiFace face)
+        {
+            var player = Make(false);
+            player.SmilesAtRest = true;
+            face = _body.AddComponent<ChibiFace>();
+            return player;
+        }
     }
 }

@@ -44,6 +44,9 @@ namespace LOP
         /// <summary>기뻐하는 선수가 기쁨 동작을 다시 하는 간격(동작 2초 + 쉼).</summary>
         public const float CelebrateEverySeconds = 3f;
 
+        /// <summary>로비에 선 선수는 웃고 있다. 시상대에서는 켜지 않는다 — 진 사람이 웃다가 우는 일이 없게.</summary>
+        public bool SmilesAtRest { get; set; }
+
         private bool _celebrating;
         private float _celebrateTimer;
 
@@ -165,9 +168,14 @@ namespace LOP
         //  결과 반응 표정은 판이 떠 있는 동안 유지한다(환호 / 낙담, 덤덤은 기본 표정 그대로). 얼굴은 입히기 뒤에 생겨 그때도 다시 건다.
         private void ApplyFace()
         {
-            if (Visual == null || LastReaction == ResultReaction.None) return;
+            if (Visual == null) return;
             var face = Visual.GetComponent<ChibiFace>();
             if (face == null) return;
+            if (LastReaction == ResultReaction.None)
+            {
+                if (SmilesAtRest && face.restExpression == ChibiExpression.Normal) face.SetExpression(ChibiExpression.Grin);
+                return;
+            }
             face.SetReaction(LastReaction == ResultReaction.Happy ? ChibiExpression.Cheer : ChibiExpression.Despair);
         }
 

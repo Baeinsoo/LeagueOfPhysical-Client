@@ -7,14 +7,13 @@ namespace LOP.CharacterEditor
 {
     /// <summary>
     /// 선수 몸 프리팹을 처음부터 만든다(몇 번 돌려도 같은 결과). 스크립트는 붙이지 않는다 — 서버도 로드한다.
-    /// 몸 메시 하나를 소년·소녀 재질로 두 벌 두고 머리·고글을 이름 끝(_Boy/_Girl)으로 가른다(<see cref="LOP.ChibiBodyStyles"/>).
-    /// 애니메이션은 PolyOne 치비 것을 그대로 쓴다(휴머노이드 근육 곡선이라 뼈 길이가 달라도 맞는다).
+    /// 모델 파일 하나에 뼈대 하나와 두 캐릭터의 부위(머리·살·윗옷·바지·신발·고글)가 들어 있고, 이름 끝(_Boy/_Girl)으로 가른다(<see cref="LOP.ChibiBodyStyles"/>).
+    /// 동작(Idle·Run·Happy·Sad·Fall)은 이 몸에 맞춰 손본 클립이 Anim 폴더에 있다 — 여기서는 꽂기만 한다. 하늘 자세만 <see cref="ChibiSkyPoses"/>가 만든다.
     /// </summary>
     public static class ChibiPrefabBuilder
     {
         public const string PrefabPath = "Assets/Characters/Chibi/Chibi.prefab";
         private const string Dir = "Assets/Characters/Chibi";
-        private const string Anim = "Assets/Art/PolyOne/Chibi Character/Animation/";
         private const string Player = "Assets/Art/Characters/Player";
         private const string Model = Player + "/Player.fbx";
 
@@ -42,8 +41,8 @@ namespace LOP.CharacterEditor
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
             //  모자·머리 위 카드·별은 정수리 자리를, 철썩 카드는 얼굴 자리를 따른다(ChibiHeadSpots). 위 = 세상 위, 앞 = 몸 앞(기본 자세 기준).
-            AddHeadSpot(animator, LOP.ChibiHeadSpots.HatAnchorName, CrownInModel(Find(modelGo, "Hair_Boy")), Quaternion.identity);
-            AddHeadSpot(animator, LOP.ChibiHeadSpots.FaceAnchorName, FaceFrontInModel(Find(modelGo, "Body_Boy")), Quaternion.identity);
+            AddHeadSpot(animator, LOP.ChibiHeadSpots.HatAnchorName, CrownInModel(Find(modelGo, "Head_Boy")), Quaternion.identity);
+            AddHeadSpot(animator, LOP.ChibiHeadSpots.FaceAnchorName, FaceFrontInModel(Find(modelGo, "Head_Boy")), Quaternion.identity);
 
             //  지우지 않고 덮어쓴다 — 지우면 GUID가 바뀌어 원격 에셋(Addressables) 등록이 끊긴다(서버·클라가 치비를 못 찾는다).
             PrefabUtility.SaveAsPrefabAsset(go, PrefabPath);
@@ -72,48 +71,66 @@ namespace LOP.CharacterEditor
 
         private static void Dress(GameObject modelGo)
         {
-            var body = Find(modelGo, "Body");
-            var girlBody = Object.Instantiate(body.gameObject, body.transform.parent).GetComponent<SkinnedMeshRenderer>();
-            body.name = "Body_Boy";
-            girlBody.name = "Body_Girl";
-
             foreach (var style in new[] { LOP.ChibiBodyStyle.Boy, LOP.ChibiBodyStyle.Girl })
             {
                 string suffix = LOP.ChibiBodyStyles.SuffixOf(style);
                 var own = LOP.ChibiBodyStyles.DefaultColors(style);
 
-                var skin = NewMaterial("Player_Body" + suffix, own);
-                skin.SetTexture("_RegionMask", Texture("Player_Mask" + suffix));
-                skin.SetTexture("_FaceMap", Texture("Player_Face" + suffix));
-                skin.SetFloat("_UseFace", 1f);
+                var head = NewMaterial("Player_Head" + suffix, "Player_HeadMask" + suffix, own);
+                head.SetFloat("_HairInGreen", 1f);
+                head.SetFloat("_OutlineInset", 0.022f);   // 머리 다발 사이 얕은 골에는 선을 긋지 않는다
+                head.SetColor("_RimColor", style == LOP.ChibiBodyStyle.Boy ? new Color(0.40f, 0.42f, 1f) : new Color(1f, 0.62f, 0.42f));
+                head.SetFloat("_RimStrength", 0.1f);
+                head.SetTexture("_FaceMap", Texture("Player_Face" + suffix));
+                head.SetTexture("_FaceMask", Texture("Player_FaceMask" + suffix));
+                head.SetFloat("_UseFace", 1f);
                 Vector4 normal = LOP.ChibiFaceAtlas.CellST(LOP.ChibiExpression.Normal);
-                skin.SetTextureScale("_FaceMap", new Vector2(normal.x, normal.y));
-                skin.SetTextureOffset("_FaceMap", new Vector2(normal.z, normal.w));
-                Find(modelGo, "Body" + suffix).sharedMaterials = new[] { Save("Body" + suffix, skin) };
+                head.SetTextureScale("_FaceMap", new Vector2(normal.x, normal.y));
+                head.SetTextureOffset("_FaceMap", new Vector2(normal.z, normal.w));
+                head.SetVector("_FaceEyes_ST", normal);
+                Put(modelGo, "Head" + suffix, head);
 
-                var hair = NewMaterial("Player_Hair" + suffix, own);
-                hair.SetFloat("_HairAmount", 1f);
-                hair.SetFloat("_Gloss", 0.08f);
-                hair.SetFloat("_OutlineInset", 0.022f);   // 머리 다발 사이 얕은 골에는 선을 긋지 않는다
-                Find(modelGo, "Hair" + suffix).sharedMaterials = new[] { Save("Hair" + suffix, hair) };
+                Put(modelGo, "Skin" + suffix, NewMaterial("Player_Skin" + suffix, "Player_SkinMask", own));
+                Put(modelGo, "Top" + suffix, NewMaterial("Player_Top" + suffix, "Player_TopMask" + suffix, own));
+                Put(modelGo, "Bottom" + suffix, NewMaterial("Player_Bottom" + suffix, "Player_BottomMask" + suffix, own));
+                Put(modelGo, "Shoes" + suffix, NewMaterial("Player_Shoes" + suffix, null, own));
             }
+            Put(modelGo, "Goggles_Boy", NewMaterial("Player_Goggles_Boy", null, LOP.ChibiBodyStyles.DefaultColors(LOP.ChibiBodyStyle.Boy)));
 
-            var goggles = NewMaterial("Player_Goggles", LOP.ChibiBodyStyles.DefaultColors(LOP.ChibiBodyStyle.Boy));
-            goggles.SetFloat("_Gloss", 0.55f);
-            goggles.SetFloat("_GlossPower", 60f);
-            Find(modelGo, "Goggles_Boy").sharedMaterials = new[] { Save("Goggles", goggles) };
-
+            ShareBounds(modelGo, "_Boy");
+            ShareBounds(modelGo, "_Girl");
             LOP.ChibiBodyStyles.Apply(modelGo, LOP.ChibiBodyStyle.Boy);
         }
 
-        private static Material NewMaterial(string texture, LOP.ChibiColors colors)
+        //  부위마다 제 크기 상자를 쓰면 화면 가장자리에서 뻗은 손발만 먼저 사라지고, 부위마다 다른 때에 가벼운 단계로 바뀐다.
+        //  상자는 뿌리 뼈(모든 부위가 Hips) 기준이라 그대로 합쳐도 된다.
+        private static void ShareBounds(GameObject modelGo, string suffix)
+        {
+            var parts = System.Array.FindAll(modelGo.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name.EndsWith(suffix));
+            var all = parts[0].localBounds;
+            foreach (var part in parts) all.Encapsulate(part.localBounds);
+            foreach (var part in parts) part.localBounds = all;
+        }
+
+        private static void Put(GameObject modelGo, string part, Material material)
+            => Find(modelGo, part).sharedMaterials = new[] { Save(part, material) };
+
+        private static Material NewMaterial(string texture, string mask, LOP.ChibiColors colors)
         {
             var m = new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/LOP/LOPToonCharacter.shader"));
             m.SetTexture("_BaseMap", Texture(texture));
-            m.SetColor("_SkinColor", colors.Skin);
-            m.SetColor("_TopColor", colors.Top);
-            m.SetColor("_BottomColor", colors.Bottom);
-            m.SetColor("_HairColor", colors.Hair);
+            if (mask != null) m.SetTexture("_RegionMask", Texture(mask));
+            foreach (var (name, color) in new[] { ("Skin", colors.Skin), ("Top", colors.Top), ("Bottom", colors.Bottom), ("Hair", colors.Hair) })
+            {
+                m.SetColor("_" + name + "Color", color);
+                m.SetColor("_Own" + name + "Color", color);
+            }
+            //  그늘은 부드럽게, 번들거림은 없이 — 원본 그림의 매끈한 채색.
+            m.SetFloat("_Gloss", 0f);
+            m.SetFloat("_Softness", 0.2f);
+            m.SetFloat("_Smooth", 0.75f);
+            m.SetColor("_RimColor", new Color(1f, 0.9f, 0.8f));
+            m.SetFloat("_RimStrength", 0.06f);
             return m;
         }
 
@@ -187,16 +204,16 @@ namespace LOP.CharacterEditor
             c.AddParameter("Falling", AnimatorControllerParameterType.Bool);   // 스카이다이브 — 공중이면 켠다
             var sm = c.layers[0].stateMachine;
             var idle = sm.AddState("Idle");
-            idle.motion = LoopingCopy("Idle", Dir + "/Anim/Idle.anim");   // 원본은 루프가 꺼져 있어 한 번 돌고 멈춘다
+            idle.motion = Clip("Idle");
             var run = sm.AddState("Run");
-            run.motion = LoopingCopy("Run", Dir + "/Anim/Run.anim");
+            run.motion = Clip("Run");
             AddRunSpeed(c, run);
             var happy = sm.AddState("Happy");
             happy.motion = Clip("Happy");
             var sad = sm.AddState("Sad");
             sad.motion = Clip("Sad");
             var fall = sm.AddState("Fall");
-            fall.motion = LoopingCopy("Jumping Down", Dir + "/Anim/Fall.anim");
+            fall.motion = Clip("Fall");
             sm.defaultState = idle;
             foreach (var from in new[] { idle, run })
             {
@@ -264,21 +281,12 @@ namespace LOP.CharacterEditor
             run.speedParameter = LOP.KnockbackRunFxView.RunSpeedParameter;
         }
 
-        //  PolyOne 원본 클립은 루프가 아니다 — 원본은 두고 루프를 켠 복사본을 만든다.
-        private static AnimationClip LoopingCopy(string source, string path)
+        private static AnimationClip Clip(string name)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            var copy = Object.Instantiate(Clip(source));
-            copy.name = Path.GetFileNameWithoutExtension(path);
-            var settings = AnimationUtility.GetAnimationClipSettings(copy);
-            settings.loopTime = true;
-            AnimationUtility.SetAnimationClipSettings(copy, settings);
-            AssetDatabase.DeleteAsset(path);
-            AssetDatabase.CreateAsset(copy, path);
-            return copy;
+            string path = Dir + "/Anim/" + name + ".anim";
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            return clip != null ? clip : throw new FileNotFoundException("[Chibi] 동작이 없다: " + path);
         }
-
-        private static AnimationClip Clip(string name) => AssetDatabase.LoadAssetAtPath<AnimationClip>(Anim + name + ".anim");
 
         //  이미 있으면 그 재질에 값만 옮긴다(GUID 유지).
         private static Material Save(string name, Material m)

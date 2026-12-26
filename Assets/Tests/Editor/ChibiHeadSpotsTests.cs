@@ -134,7 +134,7 @@ namespace LOP.Tests
 
         private static float TopOfBody(GameObject go, ChibiBodyStyle style)
         {
-            var body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == "Hair" + ChibiBodyStyles.SuffixOf(style));
+            var body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == "Head" + ChibiBodyStyles.SuffixOf(style));
             var baked = new Mesh();
             body.BakeMesh(baked, true);
             float top = baked.vertices.Max(v => body.transform.TransformPoint(v).y);

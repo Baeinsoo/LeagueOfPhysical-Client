@@ -9,19 +9,19 @@ namespace LOP
     public static class FlappyRoundMountPose
     {
         /// <summary>기수 자리·크기 배율(몸통 중심 기준).</summary>
-        public const float Scale = 0.94f;
+        public const float Scale = 0.9475f;
         /// <summary>새 배율. 새 몸통이 판정 원보다 조금 커서 원을 덮는다 — fbx 원래 크기 그대로(승인 시안 round-43과 같다).</summary>
         public const float BirdScale = 1f;
         /// <summary>몸통 중심 기준 이동(m, 진행 방향 +x). 배율 뒤, 기울기 앞에 더한다.</summary>
-        public static readonly Vector3 Shift = new Vector3(-0.01f, 0.03f, 0f);
+        public static readonly Vector3 Shift = new Vector3(-0.0205f, 0.0395f, 0f);
         /// <summary>새를 세로축으로 돌려 두 눈·부리가 카메라에 보이게(도).</summary>
         public const float BirdYaw = -35f;
         public const float RiderYaw = -10f;
-        public const float RiderScale = 0.7f;
+        public const float RiderScale = 0.7449f;
         /// <summary>엉덩이 자리 — 몸통 중심에서 뒤·위·카메라 쪽(배율 전).</summary>
-        public static readonly Vector3 Seat = new Vector3(-0.374f, 0.049f, -0.263f);
-        /// <summary>엎드리기: 앞으로 80° 숙이고 카메라 쪽으로 50° 굴린 자세를, 머리가 원 안에 들게 진행 방향으로 19° 더 숙인 값.</summary>
-        public static readonly Vector3 RiderEuler = new Vector3(99.31f, 20.74f, -29.54f);
+        public static readonly Vector3 Seat = new Vector3(-0.3197f, 0.106f, -0.263f);
+        /// <summary>엎드리기: 앞으로 깊이 숙이고 카메라 쪽으로 굴린 자세. 자리·배율과 함께 "빈틈 없음, 25% 안"이 두 캐릭터 모두 되도록 찾은 값이라 하나만 바꾸지 않는다.</summary>
+        public static readonly Vector3 RiderEuler = new Vector3(103.152f, 47.8994f, -24.916f);
 
         private const float StandingHipHeight = 0.40f;
         private static readonly Quaternion RaceFrame = Quaternion.Euler(0f, 90f, 0f);   // 치비가 보는 +z → 진행 방향 +x

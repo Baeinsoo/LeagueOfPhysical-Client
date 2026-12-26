@@ -15,6 +15,7 @@ namespace LOP
         [Inject] private CosmeticCatalog _catalog;
         [Inject] private AppearanceColorPalette _palette;
         [Inject] private RunOutDirector _runOut;
+        [Inject] private LobbyPlayerTurn _turn;
 
         private readonly CompositeDisposable _subscriptions = new CompositeDisposable();
         private GameObject _tunnel;
@@ -68,6 +69,13 @@ namespace LOP
             _runOut?.Attach(this);
         }
 
+        private void Update()
+        {
+            if (_player == null) return;
+            _turn.Tick(Time.deltaTime);
+            _player.SetTurn(_turn.Yaw);
+        }
+
         private void OnDestroy()
         {
             _runOut?.Detach(this);
@@ -97,6 +105,7 @@ namespace LOP
 
         public void BeginRunOut()
         {
+            _turn?.FaceFront();
             ShowBackdrop(false);
             if (_cam != null) _runStart = new StageCameraPose(_cam.transform.position, _cam.transform.position + _cam.transform.forward * 10f);
             if (_effects != null) _effects.CameraOverride = true;
@@ -113,6 +122,7 @@ namespace LOP
 
         public void ResetRunOut()
         {
+            _turn?.Release();
             ShowBackdrop(true);
             if (_player != null) _player.ResetRunOut();
             if (_effects != null) _effects.CameraOverride = false;

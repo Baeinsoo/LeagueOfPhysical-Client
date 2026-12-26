@@ -1,6 +1,8 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:lop="LOP.UI">
     <!-- 로비 홈 (1부 시안 lobby.html). 랭크면 루트에 .ranked가 붙어 톤만 바뀐다. -->
     <ui:VisualElement name="lobbyhome-root" class="kit lobbyhome-root">
+        <!-- 버튼 뒤에 깔린 빈 판 — 여기를 끌면 선수가 돈다 -->
+        <ui:VisualElement name="player-turn" class="lobbyhome-turn" />
         <ui:VisualElement class="safe-area" picking-mode="Ignore">
             <ui:VisualElement class="lobbyhome-safe" picking-mode="Ignore">
                 <ui:Button name="player-plate" class="kit-press lobbyhome-plate">

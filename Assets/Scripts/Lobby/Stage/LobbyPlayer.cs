@@ -24,6 +24,8 @@ namespace LOP
         private Vector3 _standPosition = StandPosition;
         private float _standYaw = 180f;   // 카메라(-z 쪽)를 본다
         private float _standScale = 1f;
+        private float _baseYaw = 180f;   // 지금 자세(서 있기·출전)의 각
+        private float _turnYaw;          // 그 위에 손가락으로 돌린 각
         //  몸 프리팹 뿌리의 원래 크기 — 새 치비는 1, 옛 원격 프리팹은 3. 자리 크기는 이 위에 곱한다.
         private Vector3 _bodyScale = Vector3.one;
         private ResultReaction _pendingReaction = ResultReaction.None;
@@ -138,8 +140,21 @@ namespace LOP
         private void PlaceVisual()
         {
             Visual.transform.position = _standPosition;
-            Visual.transform.rotation = Quaternion.Euler(0f, _standYaw, 0f);
+            Face(_standYaw);
             Visual.transform.localScale = _bodyScale * _standScale;
+        }
+
+        /// <summary>손가락으로 돌린 각을 지금 자세 위에 얹는다.</summary>
+        public void SetTurn(float yaw)
+        {
+            _turnYaw = yaw;
+            if (Visual != null) Face(_baseYaw);
+        }
+
+        private void Face(float yaw)
+        {
+            _baseYaw = yaw;
+            Visual.transform.rotation = Quaternion.Euler(0f, yaw + _turnYaw, 0f);
         }
 
         private void ApplyReaction(ResultReaction reaction)
@@ -214,7 +229,7 @@ namespace LOP
         {
             if (Visual == null) return;
             Visual.transform.position = new Vector3(StandPosition.x, StandPosition.y, z);
-            Visual.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            Face(yaw);
             SetRun(running);
         }
 

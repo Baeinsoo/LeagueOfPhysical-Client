@@ -1,4 +1,5 @@
 .lobbyhome-root { flex-grow: 1; background-color: rgba(0, 0, 0, 0); }
+.lobbyhome-turn { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .lobbyhome-plate .tier-shape { width: 44px; height: 44px; }
 /* 이름표 티어 도형은 랭크를 받아 티어를 알 때만(.has-tier). 랭크 모드에선 티어 카드가 대신한다 */
 #player-tier { display: none; }

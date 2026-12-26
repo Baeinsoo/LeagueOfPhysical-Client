@@ -222,7 +222,7 @@ namespace LOP.Tests
         [Test]
         public void Stage_HidesOthersQuestions_AndSkyDarkens()
         {
-            var stage = new PalmStage(state, null, new ActorRegistry(), null);
+            var stage = new PalmStage(state, null, new ActorRegistry(), null, null, null, null);
             stage.Start();
             try
             {
@@ -236,6 +236,37 @@ namespace LOP.Tests
                 for (int i = 0; i < 20; i++) state.PredictSwipe(Right(state.Me), Open + 4);
                 for (int i = 0; i < 20; i++) stage.Refresh(now += 0.05f, Open + 5);
                 Assert.Less(RenderSettings.fogColor.grayscale, early.grayscale - 0.05f);
+            }
+            finally { stage.Dispose(); }
+        }
+
+        [Test]
+        public void Stage_DressesThePlayerInTheirOwnLook()
+        {
+            var entity = new GameFramework.World.Entity(Me);
+            entity.Add(new PlayerLook(null, "나", 1, new CharacterAppearance(0, 0, (int)ChibiBodyStyle.Girl)));
+            var registry = new GameFramework.World.EntityRegistry();
+            registry.Add(entity);
+            var go = new GameObject("Actor_me"); spawned.Add(go);
+            var view = go.AddComponent<LOPEntityView>();
+            var actor = go.AddComponent<LOPActor>();
+            actor.SetEntityId(Me);
+            actor.SetView(view);
+            var visual = (GameObject)Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Characters/Chibi/Chibi.prefab"), go.transform);
+            typeof(LOPEntityView).GetField("_visualGameObject", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(view, visual);
+            var actors = new ActorRegistry();
+            actors.Add(actor);
+
+            var stage = new PalmStage(state, null, actors, null, registry, null, null);
+            stage.Start();
+            try
+            {
+                stage.Refresh(1f, Open);
+                var block = new MaterialPropertyBlock();
+                ChibiFace.ModelFaceRenderer(visual).GetPropertyBlock(block);
+                Vector4 want = ChibiBodyStyles.DefaultColors(ChibiBodyStyle.Girl).Hair, got = block.GetColor("_HairColor");
+                Assert.Less(Vector4.Distance(want, got), 0.01f);
+                Assert.IsNotNull(visual.GetComponent<ChibiFace>(), "표정을 바꿀 수 있다");
             }
             finally { stage.Dispose(); }
         }
@@ -338,7 +369,7 @@ namespace LOP.Tests
             bool fog = RenderSettings.fog;
             var fogColor = RenderSettings.fogColor;
 
-            var stage = new PalmStage(state, null, new ActorRegistry(), controller);
+            var stage = new PalmStage(state, null, new ActorRegistry(), controller, null, null, null);
             var got = new List<PalmFxEvent>();
             stage.Fx += got.Add;
             stage.Start();

@@ -97,7 +97,7 @@ namespace LOP
                     break;
                 case PalmSfx.LongMiss:
                     for (int i = 0; i < 3; i++)
-                        parts.Add(Part.Tone(150f * (1f + i * 0.3f), PalmMotion.TugEvery - 0.04f, Wave.Triangle, 0.24f, i * PalmMotion.TugEvery, 1.7f));
+                        parts.Add(Part.Tone(150f * (1f + i * 0.3f), (i < 2 ? PalmMotion.TugEvery : PalmMotion.LongMissHold - 2f * PalmMotion.TugEvery) - 0.04f, Wave.Triangle, 0.24f, i * PalmMotion.TugEvery, 1.7f));
                     Snap(parts, 1f, PalmMotion.LongMissHold);
                     break;
                 case PalmSfx.Finish:

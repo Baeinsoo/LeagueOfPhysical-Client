@@ -39,8 +39,8 @@
     position: absolute; left: 0; right: 0; -unity-text-align: middle-center; white-space: nowrap; display: none;
     -unity-text-outline-width: 10px; -unity-text-outline-color: rgb(32, 18, 28); -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
 }
-/* 문제판과 손바닥 글자를 덮지 않게 내 얼굴 아래에 띄운다. */
-.palm-pop { top: 73%; height: 144px; font-size: 102px; }
+/* 문제판과 손바닥 글자를 덮지 않고 늘어난 볼도 가리지 않게 다리께에 띄운다. */
+.palm-pop { top: 79%; height: 130px; font-size: 84px; }
 .palm-count { top: 34%; height: 240px; font-size: 192px; color: rgb(255, 248, 234); }
 .palm-count--waiting { font-size: 48px; -unity-text-outline-width: 5px; }
 

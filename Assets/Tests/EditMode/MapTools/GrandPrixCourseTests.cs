@@ -6,7 +6,7 @@ using LOP.MapTools;
 using NUnit.Framework;
 using UnityEngine;
 
-//  확정 웹 시안(docs/mockups/flappy-mine/core.js)을 node로 돌려 뽑은 값과 대조한다. 위에서 막는 것은 머리 몫(HeadRoom)만큼 위에 있어야 한다.
+//  확정 웹 시안(docs/mockups/flappy-mine/core.js)을 node로 돌려 뽑은 값과 대조한다. 틈을 넓히거나 좁히면 여기서 걸린다.
 public class GrandPrixCourseTests
 {
     const float Dt = 0.02f, Tol = 0.002f;
@@ -102,7 +102,7 @@ public class GrandPrixCourseTests
     static bool Near(double x, double a, double b) => x > a && x < b;
 
     [Test]
-    public void 통로는_시안과_같고_위쪽만_머리만큼_높다()
+    public void 통로는_시안과_같다()
     {
         Assert.Greater(Golden.Length, 300);
         for (int i = 0; i < Golden.Length; i += 5)
@@ -112,9 +112,8 @@ public class GrandPrixCourseTests
             //  열차는 바위 속 끝(297)까지만 다닌다 — 그 뒤 레일 값은 쓰는 곳이 없다.
             if (x < 300) { Assert.AreEqual(Golden[i + 2], GrandPrixCourse.Rail(x), Tol, $"레일 x={x}"); }
             bool roof = Near(x, 185.5, 199), bed = Near(x, 219.5, 233);
-            double near = GrandPrixCourse.NearRail(x);
-            if (!bed) { Assert.AreEqual(Golden[i + 3] - GrandPrixCourse.HeadRoom * near, GrandPrixCourse.Floor(x), Tol, $"바닥 x={x}"); }
-            if (!roof) { Assert.AreEqual(Golden[i + 4] + GrandPrixCourse.HeadRoom, GrandPrixCourse.Ceil(x), Tol, $"천장 x={x}"); }
+            if (!bed) { Assert.AreEqual(Golden[i + 3], GrandPrixCourse.Floor(x), Tol, $"바닥 x={x}"); }
+            if (!roof) { Assert.AreEqual(Golden[i + 4], GrandPrixCourse.Ceil(x), Tol, $"천장 x={x}"); }
         }
     }
 
@@ -134,10 +133,10 @@ public class GrandPrixCourseTests
         foreach (var (t, a, b, c, e) in new[] { (0f, -22f, -37f, -36.7f, -19.8f), (1.3f, -23.2021f, -38.2021f, -37.9021f, -21.0021f), (2.4f, -26f, -41f, -40.7f, -23.8f), (3.6f, -23.2021f, -38.2021f, -37.9021f, -21.0021f) })
         {
             float off = FlappyCycleCurve.OffsetAt(keys, GrandPrixCourse.BitePeriod, 0f, Mathf.RoundToInt(t / Dt), Dt);
-            Assert.AreEqual(a + GrandPrixCourse.HeadRoom, d[0].Main.Y + off, Tol, $"t={t}");
+            Assert.AreEqual(a, d[0].Main.Y + off, Tol, $"t={t}");
             Assert.AreEqual(b, d[1].Main.Y + off, Tol, $"t={t}");
             Assert.AreEqual(c, d[0].Jaws[0].Y + off, Tol, $"t={t}");
-            Assert.AreEqual(e + GrandPrixCourse.HeadRoom, d[1].Jaws[1].Y + off, Tol, $"t={t}");
+            Assert.AreEqual(e, d[1].Jaws[1].Y + off, Tol, $"t={t}");
         }
     }
 
@@ -190,13 +189,13 @@ public class GrandPrixCourseTests
     }
 
     [Test]
-    public void 파이프_틈은_시안보다_머리만큼_넓다()
+    public void 파이프_틈은_시안과_같다()
     {
         var pipes = GrandPrixCourse.Pipes();
         Assert.AreEqual(28, pipes.Count);
         var first = pipes.First(p => Mathf.Approximately(p.X, 14f));
         Assert.AreEqual(0f, first.Low, Tol);
-        Assert.AreEqual(3.6f + GrandPrixCourse.HeadRoom, first.High, Tol);
+        Assert.AreEqual(3.6f, first.High, Tol);
         Assert.AreEqual(10, pipes.Count(p => !p.HasLow));
     }
 

@@ -6,17 +6,11 @@ namespace LOP.MapTools
     /// <summary>
     /// 광산 그랑프리 코스의 모양 — 확정 웹 시안 <c>league-of-physical/docs/mockups/flappy-mine/core.js</c>의 식을 그대로 옮긴 것이다.
     ///
-    /// <para><b>시안과 다른 점 하나</b>: 게임의 새는 몸통 원 위에 기수 머리 원이 더 있어 <see cref="HeadRoom"/>만큼 키가 크다.
-    /// 그래서 <b>위에서 막는 것은 전부 그만큼 올렸다</b>(천장·위 파이프·위 바퀴·매달린 바구니·승강기 칸의 아랫면).
-    /// 아래에서 막는 것은 그대로라, 발밑 높이로 보면 시안과 똑같은 길이다 — 시안에서 맞춘 난이도가 그대로 옮겨진다.</para>
-    ///
     /// <para>박자는 통과 검사가 전부 훑을 수 있게 틱(0.02초)의 배수로 다듬었다(spec §4 표).</para>
     /// </summary>
     public static class GrandPrixCourse
     {
         public const float Length = 534f;
-        /// <summary>기수 머리가 몸통 원 위로 더 나온 높이(m) — 머리 중심 0.70 + 반지름 0.31 − 몸 반지름 0.45.</summary>
-        public const float HeadRoom = 0.56f;
 
         // ── 구간 ──
         public readonly struct Section
@@ -66,9 +60,9 @@ namespace LOP.MapTools
 
         public static double Ceil(double x)
         {
-            double y = Mid(x) + Curve(UpPoints, x, ease: false) + HeadRoom;
+            double y = Mid(x) + Curve(UpPoints, x, ease: false);
             if (x > 509) { y += Math.Min(30, (x - 509) * 6); }
-            double over = Rail(x) + 6.9 + HeadRoom + 1.5 * Smooth((x - 233) / 6) * (1 - Smooth((x - 256) / 8));
+            double over = Rail(x) + 6.9 + 1.5 * Smooth((x - 233) / 6) * (1 - Smooth((x - 256) / 8));
             y += (over - y) * NearRail(x);
             double closed = Shut(RoofClosed, x);
             return y + (Rail(x) + 3.2 - y) * closed;
@@ -77,8 +71,7 @@ namespace LOP.MapTools
         public static double Floor(double x)
         {
             double y = Mid(x) + Curve(DownPoints, x, ease: false);
-            //  레일 아래로 지나는 길은 레일이 "위에서 막는 것"이라, 올릴 수 없는 대신 바닥을 내린다.
-            y += (Rail(x) - 4.75 - HeadRoom - y) * NearRail(x);
+            y += (Rail(x) - 4.75 - y) * NearRail(x);
             double closed = Shut(BedClosed, x);
             return y + (Rail(x) - 0.55 - y) * closed;
         }
@@ -87,7 +80,7 @@ namespace LOP.MapTools
         public static double CameraY(double x)
         {
             double n = NearRail(x);
-            return Mid(x) * (1 - n) + (Rail(x) + 1.1) * n + HeadRoom * 0.5;
+            return Mid(x) * (1 - n) + (Rail(x) + 1.1) * n;
         }
 
         /// <summary>카메라가 더 물러나는 거리(m) — 큰 기계가 한눈에 들어오게.</summary>
@@ -126,12 +119,12 @@ namespace LOP.MapTools
             for (int i = 0; i < PipeRows.Length; i += 3)
             {
                 double y = Mid(PipeRows[i]) + PipeRows[i + 1], half = PipeRows[i + 2] / 2;
-                list.Add(new Pipe(PipeRows[i], y - half, y + half + HeadRoom));
+                list.Add(new Pipe(PipeRows[i], y - half, y + half));
             }
             foreach (Pad p in Pads())
             {
-                list.Add(new Pipe(p.X0 + 3.6, double.NaN, p.Top + 3.8 + HeadRoom));
-                list.Add(new Pipe(p.X1 - 0.6, double.NaN, p.Top + 3.6 + HeadRoom));
+                list.Add(new Pipe(p.X0 + 3.6, double.NaN, p.Top + 3.8));
+                list.Add(new Pipe(p.X1 - 0.6, double.NaN, p.Top + 3.6));
             }
             list.Sort((a, b) => a.X.CompareTo(b.X));
             return list;
@@ -217,7 +210,7 @@ namespace LOP.MapTools
             var list = new List<Digger>();
             foreach (var (x, side) in new[] { (314.0, 1), (335.5, -1) })
             {
-                double At(int s, double arm, double tooth, double lift) => Mid(x) + s * (DiggerGapHalf + arm + tooth - lift) + (s > 0 ? HeadRoom : 0);
+                double At(int s, double arm, double tooth, double lift) => Mid(x) + s * (DiggerGapHalf + arm + tooth - lift);
                 var jaws = new Wheel[3];
                 for (int k = 0; k < 3; k++)
                 {
@@ -249,8 +242,8 @@ namespace LOP.MapTools
             new Shaft(420.3, true, 2.6, 7.4, 1.32, 0.25, 3 / 7.4),
         };
 
-        /// <summary>칸의 윗면·아랫면(칸 가운데 기준). 아랫면을 머리만큼 올려, 아래로 지나는 길이 시안과 같다.</summary>
-        public const float SlabTop = 1.15f, SlabBottom = -1.15f + HeadRoom;
+        /// <summary>칸의 윗면·아랫면(칸 가운데 기준).</summary>
+        public const float SlabTop = 1.15f, SlabBottom = -1.15f;
         public const int SlabCount = 7;
         /// <summary>움직임 0일 때 k번째 칸의 높이.</summary>
         public static double SlabY(Shaft s, int k) => Mid(s.X) - 13 + (k - 1) * s.Spacing;
@@ -263,9 +256,9 @@ namespace LOP.MapTools
         private static readonly (bool hanging, double reach)[] TubPattern = { (false, 1.1), (true, 1.4), (false, 0.5), (true, 1.1), (true, 0.6), (false, 1.4) };
         private const double DropFrom = 472, DropTo = 478;   // 급강하 — 이 사이에서는 광차가 바위 속으로 들어간다
 
-        //  시안 그대로면 초당 3.3번으로는 "바구니 밑 → 광차 위"로 못 올라오는 출발 박자가 있다(통과 검사 12-26). 전체를 0.65배로 줄이고,
-        //  가장 가파른 첫 오르막에서는 0.8 m 더 물린다.
-        private const double TubReachScale = 0.65, TubSteepCut = 0.8;
+        //  시안 그대로면 초당 3.3번으로는 지나갈 길이 없는 출발 박자가 대부분이다(통과 검사 12-26: 180개 중 161개).
+        //  0.4배로 줄이고, 가장 가파른 첫 오르막에서는 0.8 m 더 물려야 막힘이 0이 된다(0.5배에서 다시 막힌다).
+        private const double TubReachScale = 0.4, TubSteepCut = 0.8;
         public static bool TubHangs(int i) => TubPattern[i].hanging;
 
         /// <summary>i번째 광차의 끝 원(통로 쪽) 가운데 높이.</summary>
@@ -274,7 +267,7 @@ namespace LOP.MapTools
             double sink = 9 * Smooth((x - DropFrom + 4.5) / 4) * (1 - Smooth((x - DropTo - 0.5) / 4)) + 9 * (1 - Smooth((x - 454) / 6)) + 9 * Smooth((x - 500) / 6);
             var (hanging, reach) = TubPattern[i];
             reach = reach * TubReachScale - TubSteepCut * (1 - Smooth((x - 468) / 8));
-            return hanging ? Mid(x) - reach + TubRadius + HeadRoom + sink : Mid(x) + reach - TubRadius - sink;
+            return hanging ? Mid(x) - reach + TubRadius + sink : Mid(x) + reach - TubRadius - sink;
         }
 
         // ── 식 ──

@@ -9,7 +9,7 @@ namespace LOP
     /// </summary>
     public sealed class PalmLook : System.IDisposable
     {
-        public const string Skin = "#ffd2ad", Slapped = "#ff8f86", Pinched = "#ffb3a0", Ink = "#20121c";
+        public const string Skin = "#ffd2ad", White = "#ffffff", Pinched = "#ffb3a0", Ink = "#20121c";
         private const string PalmSkin = "#fbe6cc", Gold = "#c9a24a", Board = "#191024", Mark = "#7b6a80", Mouth = "#7a3030";
 
         /// <summary>10명마다 바뀌는 도복 색 — 갈색 → 남색 → 붉은색 → 검은색. 마지막은 사부의 흰 도복.</summary>
@@ -17,7 +17,7 @@ namespace LOP
 
         private static readonly string[] Palette =
         {
-            Skin, Slapped, Pinched, Ink, PalmSkin, Gold, Board, Mark, Mouth,
+            Skin, Pinched, Ink, PalmSkin, Gold, Board, Mark, Mouth,
             Robes[0], Robes[1], Robes[2], Robes[3], Robes[4],
             "#3a2622", "#3a2a3c", "#8a5a44", "#5b4638", "#f3efe6", "#ffffff", "#7c3b2c", "#5b2b25", "#ffe2ad", "#ff6a3d", "#d06b9c",
         };
@@ -36,8 +36,10 @@ namespace LOP
         public Mesh HeadSquint { get; }
         public Mesh BossHead { get; }
         public Mesh BossHeadSquint { get; }
+        public static readonly Color DefaultSkin = BrickWallLook.Hex(Skin);
         public Mesh PinchedCheek { get; }
-        public Mesh SlappedCheek { get; }
+        /// <summary>선수의 볼. 흰색이라 선수마다 다른 살색을 곱해 쓴다.</summary>
+        public Mesh RacerCheek { get; }
         public Mesh[] Palms { get; }
         public Mesh BoardMesh { get; }
         /// <summary>아직 차례가 아닌 문제판의 물음표.</summary>
@@ -46,6 +48,23 @@ namespace LOP
         public Mesh FloorMesh { get; }
         public Mesh SkyMesh { get; }
         public Mesh[] Confetti { get; }
+
+        public const float CheekRadius = 0.17f;
+
+        //  +x(바깥)로 갈수록 가늘다 — 얼굴에서 뽑혀 나온 살처럼 보인다.
+        private static Mesh MakeRacerCheek()
+        {
+            var mesh = new Shape().Ball(White, CheekRadius, Vector3.zero, Vector3.one, 14).Build("Palm_RacerCheek");
+            var v = mesh.vertices;
+            for (int i = 0; i < v.Length; i++)
+            {
+                float thin = Mathf.Lerp(1.1f, 0.5f, Mathf.SmoothStep(0f, 1f, (v[i].x / CheekRadius + 1f) * 0.5f));
+                v[i] = new Vector3(v[i].x, v[i].y * thin, v[i].z * thin);
+            }
+            mesh.vertices = v;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
 
         public PalmLook()
         {
@@ -68,7 +87,7 @@ namespace LOP
             BossHead = Own(MakeHead(true, false));
             BossHeadSquint = Own(MakeHead(true, true));
             PinchedCheek = Own(new Shape().Ball(Pinched, 0.17f, Vector3.zero, Vector3.one, 14).Build("Palm_Cheek"));
-            SlappedCheek = Own(new Shape().Ball(Slapped, 0.17f, Vector3.zero, Vector3.one, 14).Build("Palm_CheekRed"));
+            RacerCheek = Own(MakeRacerCheek());
             Palms = new[] { Own(MakePalm(-1)), Own(MakePalm(1)) };
             BoardMesh = Own(new Shape()
                 .Box(Gold, new Vector3(2.3f, 1.16f, 0.08f), Vector3.zero)

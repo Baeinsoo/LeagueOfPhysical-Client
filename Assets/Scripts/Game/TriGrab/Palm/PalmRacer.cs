@@ -10,7 +10,12 @@ namespace LOP
     {
         /// <summary>진짜 치비(키 1.3 m)를 시안 몸 크기에 맞추는 배율.</summary>
         public const float BodyScale = 1.2f;
-        private const float HandScale = 0.75f;
+        /// <summary>팔을 뻗을 때 손을 이만큼 키운다 — 큰 손바닥과 맞닿아도 보이게.</summary>
+        private const float ReachHandScale = 1.6f;
+        //  볼의 자리와 크기 — 얼굴 앞 가운데에서 잰다(모델 배율을 곱한다).
+        private const float CheekScale = 0.2f, CheekRoot = 0.1f, CheekUp = -0.17f, CheekBack = -0.14f;
+        private static readonly int SkinColor = Shader.PropertyToID("_SkinColor"), BaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly Color Flush = new Color(1f, 0.45f, 0.4f);
 
         private sealed class Arm
         {
@@ -19,14 +24,15 @@ namespace LOP
             public Quaternion UpperRot, ForeRot;
         }
 
-        private readonly PalmLook look;
         private readonly Transform lane;
         private readonly Transform[] cheeks = new Transform[2];
-        private readonly MeshFilter[] cheekMeshes = new MeshFilter[2];
         //  0은 자기 오른손 — 등을 보이고 서므로 화면에서도 오른쪽이다.
         private readonly Arm[] arms = new Arm[2];
 
-        private Transform model, headBone, headTop;
+        private Transform model, headBone;
+        private GameObject visual;
+        private ChibiFace face;
+        private Color cheekColor;
         private Vector3 modelPos, modelScale, headScale;
         private Quaternion modelRot;
 
@@ -37,12 +43,10 @@ namespace LOP
 
         public PalmRacer(PalmLook look, Transform lane)
         {
-            this.look = look;
             this.lane = lane;
             for (int i = 0; i < 2; i++)
             {
-                cheekMeshes[i] = BrickWallLook.MeshObject("Cheek", lane, look.SlappedCheek, look.Body, Vector3.zero, Quaternion.identity, Vector3.one).GetComponent<MeshFilter>();
-                cheeks[i] = cheekMeshes[i].transform;
+                cheeks[i] = BrickWallLook.MeshObject("Cheek", lane, look.RacerCheek, look.Body, Vector3.zero, Quaternion.identity, Vector3.one).transform;
                 cheeks[i].gameObject.SetActive(false);
             }
         }
@@ -68,6 +72,7 @@ namespace LOP
                 case PalmFxKind.LongMiss:
                     missAt = now;
                     missSide = e.Side;
+                    if (model != null) TintCheeks();
                     longMiss = e.Kind == PalmFxKind.LongMiss;
                     break;
                 case PalmFxKind.Finish:
@@ -88,7 +93,7 @@ namespace LOP
             modelRot = found.localRotation;
             modelScale = found.localScale;
             headBone = Find("Head");
-            headTop = Find("HeadTop_End");
+            this.visual = visual;
             headScale = headBone != null ? headBone.localScale : Vector3.one;
             arms[0] = MakeArm("RightArm", "RightForeArm", "RightHand");
             arms[1] = MakeArm("Left_Arm", "Left_ForeArm", "Left_Hand");
@@ -139,6 +144,8 @@ namespace LOP
                 model.localRotation = modelRot;
                 model.localScale = modelScale;
             }
+            if (face != null) face.SetReaction(ChibiExpression.Normal);
+            face = null;
             model = null;
         }
 
@@ -154,10 +161,9 @@ namespace LOP
             float yaw = Mathf.PI, roll = 0f, headYaw = 0f, headRoll = 0f, headTall = 1f, reach = 0f, handScale = 1f;
             var hands = new Vector3(0.42f, 0.62f, 0.18f);
             int only = -1;
-            Vector3 cheekAt = default, cheekSize = default;
-            float cheekWave = 0f;
-            int cheekSide = 0;
-            bool cheeksOn = false, red = true;
+            float stretch = 0f;
+            bool cheeksOn = false;
+            var expression = ChibiExpression.Normal;
 
             if (done && m < 0f && now - doneAt > PalmMotion.HitSeconds)
             {
@@ -165,53 +171,19 @@ namespace LOP
                 yaw = 0f;
                 hands = new Vector3(0.5f, 1.75f, 0.1f);
                 reach = 1f;
+                expression = ChibiExpression.Joy;
             }
             else if (m >= 0f)
             {
-                int s = missSide;
-                float d = PalmMotion.MissSeconds(longMiss);
-                cheeksOn = true;
-                if (!longMiss)
-                {
-                    float k = Mathf.Min(1f, m / 0.24f);
-                    headYaw = m > d - 0.1f ? 0f : -s * Mathf.PI * (1f + 2f * PalmMotion.Out(k));
-                    headRoll = s * 0.25f;
-                    at.x = -s * 0.3f * PalmMotion.Out(k);
-                    cheekSide = s;
-                    cheekAt = new Vector3(0.27f, -0.12f, 0.27f);
-                    cheekSize = Vector3.one * 0.75f;
-                }
-                else if (m < PalmMotion.PullStart)
-                {
-                    int f = PalmMotion.SlapSide(m);
-                    headYaw = Mathf.PI + f * 1.05f;
-                    headRoll = f * 0.3f;
-                    at.x = f * 0.13f;
-                    cheekAt = new Vector3(0.27f, -0.12f, 0.27f);
-                    cheekSize = Vector3.one * (0.3f + m * 0.8f);
-                }
-                else
-                {
-                    float p = m - PalmMotion.PullStart;
-                    headYaw = m > d - 0.08f ? 0f : Mathf.PI;
-                    red = false;
-                    if (p < PalmMotion.PullSeconds)
-                    {
-                        float u = PalmMotion.Pull(p);
-                        cheekAt = new Vector3(0.27f + u * 0.55f, -0.17f, 0.1f);
-                        cheekSize = new Vector3(1.25f + u * 2.5f, 1.5f - u * 0.35f, 1.1f);
-                        cheekWave = Mathf.Sin(p * 19f) * 0.17f;
-                        roll = Mathf.Sin(p * 19f) * 0.07f;
-                    }
-                    else
-                    {
-                        float w = PalmMotion.Boing(p - PalmMotion.PullSeconds);
-                        cheekAt = new Vector3(0.3f + w * 0.2f, -0.17f, 0.1f);
-                        cheekSize = new Vector3(1.15f + w * 1.1f, 1.15f - w * 0.6f, 1f);
-                        roll = w * 0.15f;
-                        headTall = 1f + w * 0.14f;
-                    }
-                }
+                //  고개만 카메라 쪽으로 돌아가 볼을 잡힌다. 표정은 끝까지 근엄하다.
+                float d = PalmMotion.MissSeconds(longMiss), hold = PalmMotion.HoldSeconds(longMiss);
+                stretch = PalmMotion.CheekStretch(m, longMiss);
+                headYaw = Mathf.PI * PalmMotion.Out(m / 0.08f) * (1f - Mathf.Clamp01((m - d + 0.1f) / 0.1f));
+                cheeksOn = m > 0.05f && m < d - 0.1f;
+                expression = m < hold ? ChibiExpression.Focus : ChibiExpression.Blink;
+                if (longMiss) roll = PalmMotion.Wiggle(m, true, 1) * 0.6f;
+                else headRoll = -missSide * 0.4f * stretch;
+                if (m >= hold) headTall = 1f + stretch * 0.4f;
             }
             else if (pinching && h >= 0f && h < PalmMotion.PinchSeconds)
             {
@@ -242,10 +214,13 @@ namespace LOP
                 if (reach <= 0.01f || arms[i] == null || (only >= 0 && only != i)) continue;
                 int s = i == 1 ? 1 : -1;
                 var target = lane.TransformPoint(PalmMotion.Pos(at + turn * new Vector3(s * hands.x, hands.y, hands.z)));
-                Stretch(arms[i], Vector3.Lerp(arms[i].Hand.position, target, reach), handScale * Mathf.Lerp(1f, HandScale + 0.5f, reach));
+                Stretch(arms[i], Vector3.Lerp(arms[i].Hand.position, target, reach), handScale * Mathf.Lerp(1f, ReachHandScale, reach));
             }
             PoseHead(turn, headYaw, headRoll, headTall);
-            if (cheeksOn) PoseCheeks(turn, headYaw, headRoll, cheekAt, cheekSize, cheekWave, cheekSide, red);
+            if (cheeksOn) PoseCheeks(turn, headYaw, headRoll, m, stretch);
+            //  얼굴은 옷을 입힐 때 붙어서 몸보다 늦게 올 수 있다.
+            if (face == null) face = visual.GetComponent<ChibiFace>();
+            if (face != null) face.SetReaction(expression);
         }
 
         private static void Stretch(Arm a, Vector3 target, float handScale)
@@ -267,24 +242,40 @@ namespace LOP
             headBone.localScale = Vector3.Scale(headScale, new Vector3(1f, tall, 1f));
         }
 
-        private void PoseCheeks(Quaternion turn, float yaw, float roll, Vector3 at, Vector3 size, float wave, int onlySide, bool red)
+        private void PoseCheeks(Quaternion turn, float yaw, float roll, float missAge, float stretch)
         {
-            if (headBone == null || headTop == null) return;
-            var face = turn * PalmMotion.Turn(0f, yaw, roll);
-            var center = Vector3.Lerp(headBone.position, headTop.position, 0.42f);
-            //  시안 머리(반지름 0.42)와 진짜 머리의 크기 비.
-            float r = Vector3.Distance(headBone.position, headTop.position) * 0.5f / 0.42f;
+            if (headBone == null) return;
+            var facing = turn * PalmMotion.Turn(0f, yaw, roll);
+            var front = ChibiHeadSpots.FaceFront(model, headBone);
+            float size = model.lossyScale.y * CheekScale;
             for (int i = 0; i < 2; i++)
             {
                 int s = i == 1 ? 1 : -1;
-                if (onlySide != 0 && s != onlySide) continue;
-                float y = wave * (i == 1 ? -1f : 1f);
-                cheekMeshes[i].sharedMesh = red ? look.SlappedCheek : look.PinchedCheek;
+                if (!longMiss && s != missSide) continue;
+                float wiggle = PalmMotion.Wiggle(missAge, longMiss, s);
+                float length = 1.2f + stretch * 3f, thick = 1.15f - Mathf.Max(0f, stretch) * 0.25f;
                 cheeks[i].gameObject.SetActive(true);
-                cheeks[i].position = center + lane.TransformVector(PalmMotion.Pos(face * new Vector3(s * at.x, at.y + y * 0.5f, at.z) * r));
-                cheeks[i].rotation = lane.rotation * PalmMotion.Rot(face * PalmMotion.Turn(0f, 0f, s * y * 1.4f));
-                cheeks[i].localScale = size * r;
+                cheeks[i].position = front + lane.TransformVector(PalmMotion.Pos(facing * new Vector3(
+                    s * (CheekRoot + length * PalmLook.CheekRadius), CheekUp + wiggle * 0.5f, CheekBack) * size));
+                cheeks[i].rotation = lane.rotation * PalmMotion.Rot(facing * PalmMotion.Turn(0f, 0f, s * wiggle * 1.4f) * PalmMotion.Turn(0f, s < 0 ? Mathf.PI : 0f, 0f));
+                cheeks[i].localScale = new Vector3(length, thick, thick) * size;
             }
+        }
+
+        //  볼은 그 선수의 살색에 붉은 기를 조금 섞는다.
+        private void TintCheeks()
+        {
+            var skin = ChibiFace.ModelFaceRenderer(model.gameObject);
+            if (skin == null) return;
+            var block = new MaterialPropertyBlock();
+            skin.GetPropertyBlock(block);
+            var color = block.HasColor(SkinColor) ? block.GetColor(SkinColor)
+                : skin.sharedMaterial.HasProperty(SkinColor) ? skin.sharedMaterial.GetColor(SkinColor) : PalmLook.DefaultSkin;
+            if (color == cheekColor) return;
+            cheekColor = color;
+            var tint = new MaterialPropertyBlock();
+            tint.SetColor(BaseColor, Color.Lerp(color, Flush, 0.1f));
+            foreach (var c in cheeks) c.GetComponent<MeshRenderer>().SetPropertyBlock(tint);
         }
     }
 }

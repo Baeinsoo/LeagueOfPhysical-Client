@@ -97,7 +97,19 @@ namespace LOP.CharacterEditor
             }
             Put(modelGo, "Goggles_Boy", NewMaterial("Player_Goggles_Boy", null, LOP.ChibiBodyStyles.DefaultColors(LOP.ChibiBodyStyle.Boy)));
 
+            ShareBounds(modelGo, "_Boy");
+            ShareBounds(modelGo, "_Girl");
             LOP.ChibiBodyStyles.Apply(modelGo, LOP.ChibiBodyStyle.Boy);
+        }
+
+        //  부위마다 제 크기 상자를 쓰면 화면 가장자리에서 뻗은 손발만 먼저 사라지고, 부위마다 다른 때에 가벼운 단계로 바뀐다.
+        //  상자는 뿌리 뼈(모든 부위가 Hips) 기준이라 그대로 합쳐도 된다.
+        private static void ShareBounds(GameObject modelGo, string suffix)
+        {
+            var parts = System.Array.FindAll(modelGo.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name.EndsWith(suffix));
+            var all = parts[0].localBounds;
+            foreach (var part in parts) all.Encapsulate(part.localBounds);
+            foreach (var part in parts) part.localBounds = all;
         }
 
         private static void Put(GameObject modelGo, string part, Material material)

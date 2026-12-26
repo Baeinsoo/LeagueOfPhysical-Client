@@ -81,7 +81,9 @@ Shader "LOP/ToonCharacter"
         half3 Swap(half3 base, half3 own, half3 want)
         {
             const half3 luma = half3(0.2126h, 0.7152h, 0.0722h);
-            half3 up = (want - own) * (dot(base, luma) / max(dot(own, luma), 0.01h));
+            //  어두운 그림의 하이라이트는 바탕보다 몇 배 밝다 — 그대로 곱하면 밝은 색이 흰색을 넘어 타므로, 고른 색이 흰색에 닿는 데서 멈춘다.
+            half gain = min(dot(base, luma) / max(dot(own, luma), 0.01h), 1.0h / max(max(want.r, max(want.g, want.b)), 0.01h));
+            half3 up = min((want - own) * gain, max(1.0h - base, 0.0h));
             half3 down = base * (want / max(own, 0.001h) - 1.0h);
             return want > own ? up : down;
         }

@@ -78,5 +78,32 @@ namespace LOP.Tests
             Assert.That(Bend, Is.InRange(0f, 27f));
             Assert.IsFalse(float.IsNaN(tuft.localRotation.x));
         }
+
+        //  납작해졌다 펴지는 연출은 판 어디에서 하든 똑같이 보인다. 원점에서 멀다고 머리카락이 더 휘지 않는다.
+        [Test]
+        public void 몸을_눌러도_판_자리와_상관없이_똑같이_휜다()
+        {
+            float near = MostBendWhileSquashed(Vector3.zero);
+            float far = MostBendWhileSquashed(new Vector3(40f, 0f, 50f));
+            Assert.Greater(near, 1f, "눌릴 때 머리가 내려가니 조금은 휜다");
+            Assert.AreEqual(near, far, 0.5f);
+        }
+
+        private float MostBendWhileSquashed(Vector3 at)
+        {
+            body.transform.position = at;
+            var model = ChibiRig.AnimatorOf(body).transform;
+            var full = model.localScale;
+            for (int i = 0; i < 120; i++) sway.Tick(Dt);
+            float most = 0f;
+            for (int i = 1; i <= 40; i++)
+            {
+                model.localScale = full * Mathf.Lerp(1f, 0.8f, i / 9f);
+                sway.Tick(Dt);
+                most = Mathf.Max(most, Bend);
+            }
+            model.localScale = full;
+            return most;
+        }
     }
 }

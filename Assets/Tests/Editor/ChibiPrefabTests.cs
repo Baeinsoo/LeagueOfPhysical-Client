@@ -238,5 +238,23 @@ namespace LOP.Tests
                 Assert.AreEqual("Assets/Characters/Chibi/Anim/" + name + ".anim", AssetDatabase.GetAssetPath(state.motion));
             }
         }
+
+        //  부위 상자가 작으면 화면 가장자리에서 몸은 보이는데 뻗은 손발만 먼저 사라진다.
+        [Test]
+        public void 부위들은_온몸을_감싸는_같은_상자를_쓴다()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
+            foreach (var parts in new[] { BoyParts, GirlParts })
+            {
+                var first = Find(prefab, parts[0]).localBounds;
+                foreach (var name in parts)
+                {
+                    var part = Find(prefab, name);
+                    Assert.AreEqual(first, part.localBounds, name);
+                    Assert.AreEqual("Hips", part.rootBone.name, name);
+                }
+                Assert.Greater(first.size.x, 0.45f, "머리끝부터 발끝까지(모델 단위 키 0.475)");
+            }
+        }
     }
 }

@@ -28,6 +28,8 @@ namespace LOP
             public float Frequency;
             public float MaxDegrees;
             public Vector3 Tip, Velocity, Target;
+            public Vector3 Root;        // 뿌리가 지금까지 온 길(모델 단위) — 월드 자리를 배율로 나누면 몸이 눌릴 때 멀리 간 것으로 보인다
+            public Vector3 BoneAt;      // 지난번 뿌리 자리(월드)
         }
 
         private readonly List<Tuft> tufts = new List<Tuft>();
@@ -76,17 +78,21 @@ namespace LOP
             foreach (var t in tufts)
             {
                 t.Bone.localRotation = t.Rest;
-                var target = t.Bone.position / scale + head.rotation * t.Direction * t.Length;
+                var boneAt = t.Bone.position;
+                if (started) t.Root += (boneAt - t.BoneAt) / scale;
+                t.BoneAt = boneAt;
+                var target = t.Root + head.rotation * t.Direction * t.Length;
                 float moved = Vector3.Distance(target, t.Target);
                 if (!started || moved > Mathf.Max(TeleportDistance, TeleportSpeed * dt))
                 {
-                    t.Tip = t.Target = target;
+                    t.Root = Vector3.zero;
+                    t.Tip = t.Target = head.rotation * t.Direction * t.Length;
                     t.Velocity = Vector3.zero;
                     continue;
                 }
                 if (dt > 0f) Follow(t, target, Mathf.Min(dt, LongestTick));
                 t.Target = target;
-                Bend(t, scale);
+                Bend(t);
             }
             started = true;
         }
@@ -106,10 +112,10 @@ namespace LOP
             }
         }
 
-        private void Bend(Tuft t, float scale)
+        private void Bend(Tuft t)
         {
             var straight = head.rotation * t.Direction;
-            var toTip = t.Tip - t.Bone.position / scale;
+            var toTip = t.Tip - t.Root;
             float angle = Vector3.Angle(straight, toTip);
             if (angle < 0.01f || toTip.sqrMagnitude < 1e-8f) return;
             //  큰 각은 한계로 부드럽게 눌러 담는다.

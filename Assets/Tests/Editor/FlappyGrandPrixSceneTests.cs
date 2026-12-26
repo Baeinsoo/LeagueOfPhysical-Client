@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using LOP;
 using LOP.EditorTools;
+using LOP.MapTools;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -37,6 +38,33 @@ public class FlappyGrandPrixSceneTests
         {
             foreach (var c in fresh.GetComponentsInChildren<MeshCollider>()) { Object.DestroyImmediate(c.sharedMesh); }
             Object.DestroyImmediate(fresh);
+            if (opened) { EditorSceneManager.CloseScene(scene, removeScene: true); }
+        }
+    }
+
+    [Test]
+    public void 승강기_칸은_그린_크기와_판정이_같다()
+    {
+        //  부품 크기는 블렌더 스크립트에 따로 적혀 있다 — 코스 숫자만 바꾸면 "안 닿았는데 맞는" 칸이 된다(12-26 리뷰에서 발견).
+        Scene scene = SceneManager.GetSceneByPath(ScenePath);
+        bool opened = scene.isLoaded == false;
+        if (opened) { scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive); }
+        try
+        {
+            Transform[] drawn = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).Where(t => t.name.StartsWith("LiftUp") || t.name.StartsWith("LiftDown")).ToArray();
+            Assert.AreEqual(GrandPrixCourse.Shafts.Length * GrandPrixCourse.SlabCount, drawn.Length);
+            foreach (Transform t in drawn)
+            {
+                Bounds box = t.parent.GetComponentInChildren<BoxCollider>().bounds;
+                Renderer[] parts = t.GetComponentsInChildren<Renderer>();
+                Assert.AreEqual(box.max.y, parts.Max(r => r.bounds.max.y), 0.03f, $"{t.parent.name} 윗면");
+                Assert.AreEqual(box.min.y, parts.Min(r => r.bounds.min.y), 0.03f, $"{t.parent.name} 아랫면");
+                Assert.AreEqual(box.min.x, parts.Min(r => r.bounds.min.x), 0.03f, $"{t.parent.name} 왼쪽");
+                Assert.AreEqual(box.max.x, parts.Max(r => r.bounds.max.x), 0.03f, $"{t.parent.name} 오른쪽");
+            }
+        }
+        finally
+        {
             if (opened) { EditorSceneManager.CloseScene(scene, removeScene: true); }
         }
     }

@@ -197,6 +197,21 @@ public class GrandPrixCourseTests
         Assert.AreEqual(0f, first.Low, Tol);
         Assert.AreEqual(3.6f, first.High, Tol);
         Assert.AreEqual(10, pipes.Count(p => !p.HasLow));
+        //  시안 GATE의 틈 전부(왼쪽부터)와, 발판에서 윗 파이프까지의 높이.
+        float[] gaps = { 3.6f, 3.6f, 3.4f, 3.5f, 3.6f, 3.6f, 3.6f, 3.6f, 3.6f, 6f, 4.6f, 4f, 3.4f, 4.2f, 6f, 4.3f, 3.7f, 3.7f };
+        CollectionAssert.AreEqual(gaps, pipes.Where(p => p.HasLow).Select(p => Mathf.Round((p.High - p.Low) * 100f) / 100f).ToArray());
+        foreach (var pad in GrandPrixCourse.Pads())
+        {
+            Assert.AreEqual(pad.Top + 3.8f, pipes.First(p => Mathf.Abs(p.X - pad.X0 - 3.6f) < Tol).High, Tol);
+            Assert.AreEqual(pad.Top + 3.6f, pipes.First(p => Mathf.Abs(p.X - pad.X1 + 0.6f) < Tol).High, Tol);
+        }
+    }
+
+    [Test]
+    public void 승강기_칸은_시안과_같은_두께다()
+    {
+        Assert.AreEqual(1.15f, GrandPrixCourse.SlabTop, Tol);
+        Assert.AreEqual(-1.15f, GrandPrixCourse.SlabBottom, Tol);
     }
 
     static Vector2[] Keys((float t, float y)[] k) => k.Select(q => new Vector2(q.t, q.y)).ToArray();

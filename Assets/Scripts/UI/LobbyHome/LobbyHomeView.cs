@@ -25,6 +25,7 @@ namespace LOP.UI
         private readonly IUserDataStore _userData;
         private readonly IRunOutDirector _runOut;
         private readonly QuestStore _quests;
+        private readonly LobbyPlayerTurn _turn;
         private readonly CompositeDisposable _subscriptions = new CompositeDisposable();
 
         private Breather _breather;
@@ -35,7 +36,7 @@ namespace LOP.UI
         private string _shownName;
         private int _tickerIndex;
 
-        public LobbyHomeView(MatchmakingViewModel matchmaking, LobbyHomeViewModel viewModel, EconomyStore economy, IUserDataStore userData, IRunOutDirector runOut, QuestStore quests)
+        public LobbyHomeView(MatchmakingViewModel matchmaking, LobbyHomeViewModel viewModel, EconomyStore economy, IUserDataStore userData, IRunOutDirector runOut, QuestStore quests, LobbyPlayerTurn turn)
         {
             _matchmaking = matchmaking;
             _viewModel = viewModel;
@@ -43,6 +44,7 @@ namespace LOP.UI
             _userData = userData;
             _runOut = runOut;
             _quests = quests;
+            _turn = turn;
         }
 
         public override UILayer Layer => UILayer.Window;
@@ -58,6 +60,7 @@ namespace LOP.UI
             }
             Root.Q(className: SafeArea.ClassName).RegisterCallback<GeometryChangedEvent>(OnSafeLayout);
             Root.Q<Button>("play-button").clicked += OnPlayClicked;
+            Root.Q("player-turn").AddManipulator(new TouchZoneManipulator(delta => _turn.Drag(delta.x)));
             Root.Q<Button>("queue-casual").clicked += () => _matchmaking.SelectQueue(QueueKind.Casual);
             Root.Q<Button>("queue-ranked").clicked += () => _matchmaking.SelectQueue(QueueKind.Ranked);
 

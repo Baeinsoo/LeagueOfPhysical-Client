@@ -41,6 +41,9 @@ namespace LOP
             //  출전 연출 지휘. 생성자에서 로딩판 문을 건다 — 빌드 콜백 첫 줄에서 바로 만들어 둔다.
             builder.Register<RunOutDirector>(Lifetime.Scoped).AsSelf().As<IRunOutDirector>();
 
+            //  로비 화면이 끈 만큼 넣고 3D 무대가 읽는다 — 같은 인스턴스여야 한다.
+            builder.Register<LobbyPlayerTurn>(Lifetime.Scoped);
+
             // 마지막으로 플레이한 게임·맵 기억(기기 로컬). VM이 생성될 때 복원해 쓴다.
             builder.Register<LastPlayedSelectionStore>(Lifetime.Scoped);
 

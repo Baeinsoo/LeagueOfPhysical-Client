@@ -97,12 +97,15 @@ Shader "LOP/ToonCharacter"
             return color * _BaseColor.rgb;
         }
 
+        //  멀리서도 눈이 보이게 얼굴은 두 단계 또렷한 밉을 읽는다 — 제 밉이면 눈동자가 살색에 섞여 사라진다.
+        #define FACE_SHARPEN 0.25
+
         //  얼굴 그림판의 한 칸. 칸 경계에서 작은 밉이 섞이지 않게 기울기는 얼굴 좌표로 잰다.
         half4 SampleFace(float2 f, float2 inFace, float4 st, out half2 mask)
         {
             float2 uv = inFace * st.xy + st.zw;
-            float2 dx = ddx(f) * st.xy;
-            float2 dy = ddy(f) * st.xy;
+            float2 dx = ddx(f) * st.xy * FACE_SHARPEN;
+            float2 dy = ddy(f) * st.xy * FACE_SHARPEN;
             mask = SAMPLE_TEXTURE2D_GRAD(_FaceMask, sampler_FaceMask, uv, dx, dy).rg;
             return SAMPLE_TEXTURE2D_GRAD(_FaceMap, sampler_FaceMap, uv, dx, dy);
         }

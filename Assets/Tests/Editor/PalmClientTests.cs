@@ -162,6 +162,63 @@ namespace LOP.Tests
             Assert.AreEqual(Vector3.one, model.localScale);
         }
 
+        //  진짜 선수 몸으로 재 본다 — 몸이 새로 바뀌면 손이 볼을 비껴갈 수 있다.
+        [TestCase(ChibiBodyStyle.Boy, false)]
+        [TestCase(ChibiBodyStyle.Boy, true)]
+        [TestCase(ChibiBodyStyle.Girl, false)]
+        [TestCase(ChibiBodyStyle.Girl, true)]
+        public void Miss_PupilPinchesMyCheeks_OnTheRealBody(ChibiBodyStyle style, bool longMiss)
+        {
+            using var look = new PalmLook();
+            var lane = new GameObject("lane"); spawned.Add(lane);
+            var visual = (GameObject)Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Characters/Chibi/Chibi.prefab"));
+            spawned.Add(visual);
+            var racer = new PalmRacer(look, lane.transform);
+            racer.Borrow(visual);
+            ChibiDresser.Dress(visual, null, null, null, null);
+            ChibiBodyStyles.Apply(visual, style);
+            var pupil = new PalmPupil(look, lane.transform);
+            pupil.Assign(0, 40);
+            pupil.Wake(0f, true);
+            var face = visual.GetComponent<ChibiFace>();
+
+            racer.On(new PalmFxEvent(Me, true, longMiss ? PalmFxKind.LongMiss : PalmFxKind.Miss, 1, 0, 0), 10f);
+            float at = 10f + PalmMotion.HoldSeconds(longMiss) - 0.02f;
+            racer.Pose(at, false);
+            pupil.PoseQueue(at, 0f, racer.MissAge(at), racer.LongMiss, racer.MissSide);
+
+            var cheeks = new List<Transform>();
+            foreach (var t in lane.GetComponentsInChildren<Transform>()) if (t.name == "Cheek" && t.parent == lane.transform) cheeks.Add(t);
+            Assert.AreEqual(longMiss ? 2 : 1, cheeks.Count, "짧으면 한 볼, 길면 두 볼");
+            foreach (var cheek in cheeks)
+            {
+                var palm = pupil.Palms[cheek.position.x > 0f ? 1 : 0];
+                var bounds = cheek.GetComponent<Renderer>().bounds;
+                Assert.Less(Vector3.Distance(bounds.ClosestPoint(palm.position), palm.position), 0.3f, "손이 볼에 닿는다");
+                Assert.Greater(bounds.extents.x, 0.2f, "눈에 보이게 늘어난다");
+            }
+            if (!longMiss) Assert.Greater(cheeks[0].position.x, 0f, "잘못 고른 쪽 볼을 잡힌다");
+            var head = visual.transform.Find(ChibiRig.ModelChildName).GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Head);
+            Assert.Less(ChibiHeadSpots.FaceFront(racer.Model, head).z, head.position.z - 0.1f, "얼굴이 카메라를 본다");
+            Assert.AreEqual(ChibiExpression.Focus, face.expression);
+
+            racer.Pose(20f, false);
+            Assert.AreEqual(ChibiExpression.Normal, face.expression);
+            Assert.IsFalse(cheeks[0].gameObject.activeSelf);
+            racer.Return();
+        }
+
+        [Test]
+        public void CheekStretch_LongPullGrowsTugByTug_ThenLetsGo()
+        {
+            float first = PalmMotion.CheekStretch(0.3f, true), last = PalmMotion.CheekStretch(PalmMotion.LongMissHold - 0.01f, true);
+            Assert.Greater(last, first * 2f);
+            Assert.Greater(last, PalmMotion.CheekStretch(PalmMotion.MissHold - 0.01f, false) * 1.5f, "연달아 틀린 쪽이 더 늘어난다");
+            Assert.Less(Mathf.Abs(PalmMotion.CheekStretch(PalmMotion.MissSeconds(true), true)), 0.05f);
+            Assert.Less(PalmMotion.LongMissHold, PalmMotion.MissSeconds(true) - 0.2f);
+            Assert.Less(PalmMotion.MissHold, PalmMotion.MissSeconds(false) - 0.2f);
+        }
+
         [Test]
         public void Stage_HidesOthersQuestions_AndSkyDarkens()
         {

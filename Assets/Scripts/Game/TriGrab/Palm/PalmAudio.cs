@@ -90,14 +90,15 @@ namespace LOP
                     parts.Add(Part.Tone(280f, 0.18f, Wave.Triangle, 0.15f, 0f, 720f / 280f));
                     parts.Add(Part.Tone(900f, 0.2f, Wave.Sine, 0.2f, PalmMotion.PinchHold, 260f / 900f));
                     break;
+                //  내가 잡힌 소리는 낮게 — 내가 제자를 꼬집은 소리(높다)와 귀로 갈린다.
                 case PalmSfx.Miss:
-                    Slap(parts, 1.1f, 0f);
+                    parts.Add(Part.Tone(170f, PalmMotion.MissHold, Wave.Triangle, 0.24f, 0f, 1.7f));
+                    Snap(parts, 0.7f, PalmMotion.MissHold);
                     break;
                 case PalmSfx.LongMiss:
-                    Slap(parts, 1.1f, 0f);
-                    for (int i = 1; i < 7; i++) Slap(parts, 1f, 0.12f + i * PalmMotion.SlapEvery);
-                    parts.Add(Part.Tone(300f, 0.48f, Wave.Triangle, 0.15f, PalmMotion.PullStart, 3f));
-                    parts.Add(Part.Tone(900f, 0.32f, Wave.Sine, 0.25f, PalmMotion.PullStart + PalmMotion.PullSeconds, 220f / 900f));
+                    for (int i = 0; i < 3; i++)
+                        parts.Add(Part.Tone(150f * (1f + i * 0.3f), PalmMotion.TugEvery - 0.04f, Wave.Triangle, 0.24f, i * PalmMotion.TugEvery, 1.7f));
+                    Snap(parts, 1f, PalmMotion.LongMissHold);
                     break;
                 case PalmSfx.Finish:
                     var notes = new[] { 523f, 659f, 784f, 1047f };
@@ -107,6 +108,13 @@ namespace LOP
                 case PalmSfx.Go: parts.Add(Part.Tone(880f, 0.3f, Wave.Triangle, 0.17f)); break;
             }
             return parts.ToArray();
+        }
+
+        //  당긴 볼을 놓는 "뽀용".
+        private static void Snap(List<Part> parts, float v, float when)
+        {
+            parts.Add(Part.Noise(0.04f, 0.3f * v, 900f, 0.8f, when));
+            parts.Add(Part.Tone(520f, 0.24f, Wave.Sine, 0.32f * v, when, 130f / 520f));
         }
 
         private static void Slap(List<Part> parts, float v, float when)

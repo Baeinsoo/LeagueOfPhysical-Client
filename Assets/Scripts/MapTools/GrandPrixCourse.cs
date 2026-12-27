@@ -190,7 +190,9 @@ namespace LOP.MapTools
         public const float DiggerDegPerSecond = 360f / DiggerTeeth, JawDegPerSecond = 360f / JawTeeth / 0.8f;
         /// <summary>멈칫 0.9초 → 1.1초 만에 확 → 멈칫 → 확.</summary>
         public static readonly (float t, float y)[] BiteKeys = { (0, BiteReach), (0.9f, BiteReach), (2, -BiteReach), (2.9f, -BiteReach), (4, BiteReach) };
-        private const double DiggerGapHalf = 2.6;
+        /// <summary>시안(틈 5.2 m)보다 위아래로 더 벌린 거리 — 폰에서 여러 번 해도 못 지나가 넓혔다(12-28).</summary>
+        public const float DiggerEase = 0.5f;
+        private const double DiggerGapHalf = 2.6 + DiggerEase;
 
         public readonly struct Wheel
         {

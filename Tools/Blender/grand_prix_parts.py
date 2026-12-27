@@ -15,10 +15,10 @@ ART, ONLY = ARGS[0], set(ARGS[1:])
 OUT = os.path.join(ART, 'Models', 'MineGrandPrix')
 TAU = math.tau
 
-# 확정 웹 시안(docs/mockups/flappy-mine/draw.js)의 색.
+# 웹 시안(docs/mockups/flappy-mine/draw.js)의 색에서, 흙빛 굴에 맞춰 열차·구리·나무·돌을 다시 정했다.
 PALETTE = dict(
-    Ink='241f58', Cream='fff0cf', Hazard='ffd257', Yellow='ffbd42', Amber='e08f24', Orange='ff7a2f', Red='c94a2b', Gold='ffd257',
-    Copper='c4603a', CopperDark='a94d31', Bolt='ffd9b0', Wood='a3683f', WoodDark='74482e', Shade='4a3150', RockBrown='8a4f2c', RockLight='b9733f',
+    Ink='241f58', Cream='fff0cf', Hazard='ffd257', Yellow='ffbd42', Amber='e08f24', Orange='e5482f', Red='a9302a', Gold='ffd257',
+    Copper='d9704a', CopperDark='b5533a', Bolt='ffd9b0', Wood='c58a52', WoodDark='946038', Shade='4a3150', RockBrown='c4977a', RockLight='e6c3a0',
     Glow='fff3b8', Aqua='5fd3ff', Pink='ff8fd0', Steel='596184', SteelLight='9aa3c8', Navy='2c3160', Tooth='eef1fb', Blue='3d8fc4',
     Skin='ffdcc0', Mouth='a8483c', Violet='4a42ab', Mauve='a8506a', MauveLight='c46a7c', ShirtRed='e8896a', ShirtBlue='7fb0d8', ShirtGreen='8fbf8a',
     WoodFar='c08a5e')

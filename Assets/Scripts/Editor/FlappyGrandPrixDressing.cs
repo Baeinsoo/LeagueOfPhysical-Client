@@ -26,12 +26,15 @@ namespace LOP.EditorTools
         private const float RockFront = -1.25f, RockDepth = 46f, ChunkLength = 40f, RimWidth = 0.1f;
         private const float BackdropZ = 14f, FarZ = 9f, StandZ = 3.2f;
 
-        //  막마다 공기 색(x, 위, 아래, 먼 그림자) — 지상 노을 → 하늘빛 갱 → 굴착장 → 보랏빛 깊은 갱 → 햇빛.
+        //  막마다 공기 색(x, 위, 아래) — 출발과 결승만 지상의 햇빛, 그 사이는 등불 켠 흙빛 굴이다.
+        //  굴은 새·열차·장애물보다 어둡게 둔다. 밝은 흙색이면 주황 물건이 배경에 묻힌다.
         private static readonly (float x, string top, string bottom)[] Air =
         {
-            (0, "ffe9bf", "ffc9a0"), (24, "ffe9bf", "ffc9a0"), (44, "e6f6ff", "a5d2f0"), (290, "e6f6ff", "a5d2f0"), (320, "fff1d6", "f3cfa4"), (348, "fff1d6", "f3cfa4"),
-            (366, "dcd6ff", "a9a0e6"), (424, "dcd6ff", "a9a0e6"), (446, "cfe6f5", "93b9dc"), (470, "cfe6f5", "93b9dc"), (498, "fff0c9", "f7c79a"), (512, "d6f1ff", "ffe9bf"), (600, "d6f1ff", "ffe9bf"),
+            (0f, "ffe9bf", "ffc9a0"), (24f, "ffe9bf", "ffc9a0"), (46f, "7d5a4c", "543c3d"), (478f, "7d5a4c", "543c3d"),
+            (500f, "fff0c9", "f7c79a"), (512f, "d6f1ff", "ffe9bf"), (600f, "d6f1ff", "ffe9bf"),
         };
+        //  땅속 소품(버팀목·등불·먼 바위)이 서는 구간.
+        private const float CaveFrom = 40f, CaveTo = 490f;
 
         private static Dictionary<string, GameObject> models;
         private static Dictionary<string, Material> materials;
@@ -116,21 +119,59 @@ namespace LOP.EditorTools
                 Mesh(parent, $"{name}Rim_{from:F0}", rim, "Rim", origin);
                 Mesh(parent, $"{name}Ledge_{from:F0}", ledge, "Ledge", origin);
 
-                //  바위 면의 옅은 돌 무늬 — 둥근 네모를 흩는다. 자리는 x로 정해 굽기마다 같다.
-                var patch = new Quads();
-                for (float x = p[0].x + 1.5f; x < p[p.Count - 1].x - 1.5f; x += 2.3f)
+                //  바위 면의 각진 돌과 광맥. 자리는 x로 정해 굽기마다 같다.
+                Quads dark = new Quads(), light = new Quads(), mint = new Quads(), gold = new Quads(), shine = new Quads();
+                for (float x = p[0].x + 1.5f; x < p[p.Count - 1].x - 1.5f; x += 3.1f)
                 {
+                    float seed = up ? 91f : 0f;
+                    float edge = up ? (float)System.Math.Max(GP.Ceil(x - 1.5), GP.Ceil(x + 1.5)) : (float)System.Math.Min(GP.Floor(x - 1.5), GP.Floor(x + 1.5));
                     for (int k = 0; k < 5; k++)
                     {
-                        float h = Hash(x * 3.7f + k * 17.3f + (up ? 91f : 0f)), h2 = Hash(x * 1.9f + k * 7.7f + 5f);
-                        if (h < 0.35f) { continue; }
-                        float edge = up ? (float)System.Math.Max(GP.Ceil(x - 1), GP.Ceil(x + 1)) : (float)System.Math.Min(GP.Floor(x - 1), GP.Floor(x + 1));
-                        float y = edge + side * (1.0f + k * 2.2f + h2 * 1.1f);
-                        RoundedBox(patch, new Vector3(x + h2 - 0.5f, y, RockFront - 0.03f) - origin, 0.65f + h * 0.6f, 0.36f, 0.24f);
+                        float h = Hash(x * 3.7f + k * 17.3f + seed), h2 = Hash(x * 1.9f + k * 7.7f + 5f + seed);
+                        if (h < 0.2f) { continue; }
+                        float r = 0.9f + h2 * 0.9f;
+                        Vector3 at = new Vector3(x + (h2 - 0.5f) * 1.6f, edge + side * (r + 0.5f + k * 2.7f), RockFront - 0.03f) - origin;
+                        Shard(dark, at, r, h * 50f);
+                        Shard(light, at + new Vector3(-0.12f, 0.16f, -0.01f) * r, r * 0.72f, h * 50f);
+                    }
+                    if (Hash(x * 5.3f + seed) < 0.42f)
+                    {
+                        Quads ore = Hash(x * 2.3f + seed) < 0.5f ? mint : gold;
+                        var c = new Vector3(x + 1.2f, edge + side * (1.5f + Hash(x + seed) * 1.6f), RockFront - 0.06f) - origin;
+                        for (int g = 0; g < 4; g++)
+                        {
+                            float a = (g * 90f + Hash(x + g) * 60f) * Mathf.Deg2Rad, r = 0.26f + Hash(x * 7f + g) * 0.22f;
+                            Vector3 at = c + new Vector3(Mathf.Cos(a) * 0.62f, Mathf.Sin(a) * 0.5f, -0.01f * g);
+                            Gem(ore, at, r);
+                            Gem(shine, at + new Vector3(-0.22f * r, 0.3f * r, -0.005f), r * 0.38f);
+                        }
                     }
                 }
-                Mesh(parent, $"{name}Patch_{from:F0}", patch, "RockPatch", origin);
+                Mesh(parent, $"{name}Patch_{from:F0}", dark, "RockPatch", origin);
+                Mesh(parent, $"{name}Light_{from:F0}", light, "RockLight", origin);
+                if (mint.Any) { Mesh(parent, $"{name}OreMint_{from:F0}", mint, "OreMint", origin); }
+                if (gold.Any) { Mesh(parent, $"{name}OreGold_{from:F0}", gold, "OreGold", origin); }
+                if (shine.Any) { Mesh(parent, $"{name}OreShine_{from:F0}", shine, "OreShine", origin); }
             }
+        }
+
+        //  각진 돌 한 장: 반지름이 들쭉날쭉한 칠각형.
+        private static void Shard(Quads q, Vector3 c, float r, float seed)
+        {
+            var ring = new List<Vector3>();
+            for (int i = 0; i < 7; i++)
+            {
+                float a = (i + (Hash(seed + i) - 0.5f) * 0.5f) / 7f * Mathf.PI * 2f, d = r * (0.72f + 0.32f * Hash(seed * 1.7f + i));
+                ring.Add(c + new Vector3(Mathf.Cos(a) * d * 1.25f, Mathf.Sin(a) * d));
+            }
+            q.Fan(c, ring, Vector3.back);
+        }
+
+        private static void Gem(Quads q, Vector3 c, float r)
+        {
+            var ring = new List<Vector3>();
+            foreach (var (x, y) in new[] { (0f, 1f), (0.75f, 0.45f), (0.6f, -0.6f), (0f, -1f), (-0.6f, -0.6f), (-0.75f, 0.45f) }) { ring.Add(c + new Vector3(x, y) * r); }
+            q.Fan(c, ring, Vector3.back);
         }
 
         private static List<Vector2> Cut(List<Vector2> line, float x0, float x1)
@@ -166,21 +207,61 @@ namespace LOP.EditorTools
             }
             Mesh(parent, "Air", sky, "Air", Vector3.zero);
 
-            //  먼 톱니바퀴와 바위 기둥 그림자 — 갈수록 이어지는 기계 갱의 느낌만 준다.
+            //  먼 바위 — 위아래에서 뾰족하게 나온 동굴 벽.
             Transform far = Course.Child(parent, "Far", Vector3.zero);
-            var columns = new Quads();
-            for (float x = 30f; x < 508f; x += 6.5f)
+            var teeth = new Quads();
+            for (float x = CaveFrom - 6f; x < CaveTo + 6f; x += 5.2f)
             {
                 float h = Hash(x), h2 = Hash(x + 40f), y = (float)GP.CameraY(x);
-                RoundedBox(columns, new Vector3(x, y - 13f + h * 2.5f, FarZ + 2f), 2.9f, 6f, 1.6f);
-                RoundedBox(columns, new Vector3(x + 2f, y + 13f - h2 * 2.5f, FarZ + 2f), 2.6f, 6f, 1.4f);
+                Tooth(teeth, new Vector3(x, y - 24f, FarZ + 3f), 5f, 14f + h * 7f);
+                Tooth(teeth, new Vector3(x + 2.4f, y + 24f, FarZ + 3f), 4.6f, -(13f + h2 * 7f));
             }
-            Mesh(far, "Columns", columns, "Far", Vector3.zero);
-            int i = 0;
-            for (float x = -20f; x < 540f; x += 19f, i++)
+            Mesh(far, "Teeth", teeth, "Far", Vector3.zero);
+            Timbers(far);
+        }
+
+        //  밑변이 넓고 끝이 뭉툭한 바위 이빨. height가 음수면 아래로 매달린다.
+        private static void Tooth(Quads q, Vector3 root, float half, float height)
+            => q.Add(root + Vector3.left * half, root + Vector3.right * half, root + new Vector3(half * 0.28f, height), root + new Vector3(-half * 0.4f, height * 0.94f), Vector3.back);
+
+        // ── 갱도 버팀목과 등불 ──
+        //  새가 나는 면(z 0)보다 한참 뒤에, 장애물보다 흐린 나무색으로 세운다.
+        private static void Timbers(Transform parent)
+        {
+            const float z = 6f, halfSpan = 4.6f, post = 0.55f;
+            Quads wood = new Quads(), edge = new Quads(), lamp = new Quads(), glow = new Quads();
+            for (float x = CaveFrom + 6f; x < CaveTo - 6f; x += 15.5f)
             {
-                Transform spin = Course.Child(far, $"{SpinPrefix}Far_{(i % 2 == 0 ? "+" : "-")}20_{i}", new Vector3(x, (float)GP.CameraY(x) + (Hash(i) - 0.5f) * 9f, FarZ));
-                Put("FarWheel", spin, Vector3.zero, Vector3.one * (3f + Hash(i + 4) * 2.6f));
+                float x0 = x - halfSpan, x1 = x + halfSpan;
+                float top0 = (float)GP.Ceil(x0) - 1.3f, top1 = (float)GP.Ceil(x1) - 1.3f, low0 = (float)GP.Floor(x0) - 5f, low1 = (float)GP.Floor(x1) - 5f;
+                Plank(new Vector2(x0, low0), new Vector2(x0, top0), post);
+                Plank(new Vector2(x1, low1), new Vector2(x1, top1), post);
+                Plank(new Vector2(x0, top0 - 3.2f), Vector2.Lerp(new Vector2(x0, top0), new Vector2(x1, top1), 0.3f), 0.34f);
+                Plank(new Vector2(x1, top1 - 3.2f), Vector2.Lerp(new Vector2(x0, top0), new Vector2(x1, top1), 0.7f), 0.34f);
+                Vector2 along = (new Vector2(x1, top1) - new Vector2(x0, top0)).normalized * 1.3f;
+                Plank(new Vector2(x0, top0) - along, new Vector2(x1, top1) + along, 0.7f);
+
+                var hang = new Vector3(x, (top0 + top1) * 0.5f, z - 0.3f);
+                edge.Add(hang + new Vector3(-0.05f, -1.5f), hang + new Vector3(0.05f, -1.5f), hang + new Vector3(0.05f, 0f), hang + new Vector3(-0.05f, 0f), Vector3.back);
+                Vector3 bulb = hang + new Vector3(0f, -2.1f, 0f);
+                RoundedBox(lamp, bulb, 0.42f, 0.55f, 0.3f);
+                Box(edge, bulb + new Vector3(0f, 0.62f, -0.02f), 0.5f, 0.13f);
+                Vector3 g = bulb + Vector3.back * 0.05f;
+                const float r = 5.2f;
+                glow.Add(g + new Vector3(-r, -r), g + new Vector3(r, -r), g + new Vector3(r, r), g + new Vector3(-r, r), Vector3.back, Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
+            }
+            Mesh(parent, "Timber", wood, "Timber", Vector3.zero);
+            Mesh(parent, "TimberEdge", edge, "TimberLight", Vector3.zero);
+            Mesh(parent, "Lamp", lamp, "Lamp", Vector3.zero);
+            Mesh(parent, "LampGlow", glow, "LampGlow", Vector3.zero);
+
+            void Plank(Vector2 a, Vector2 b, float half)
+            {
+                Vector2 d = (b - a).normalized, n = new Vector2(-d.y, d.x) * half;
+                if (n.y < 0f || (Mathf.Abs(n.y) < 0.01f && n.x > 0f)) { n = -n; }     // 밝은 모서리는 늘 위·왼쪽
+                Vector3 P(Vector2 p, float dz) => new Vector3(p.x, p.y, z - dz);
+                wood.Add(P(a - n, 0f), P(b - n, 0f), P(b + n, 0f), P(a + n, 0f), Vector3.back);
+                edge.Add(P(a + n * 0.55f, 0.02f), P(b + n * 0.55f, 0.02f), P(b + n, 0.02f), P(a + n, 0.02f), Vector3.back);
             }
         }
 
@@ -417,19 +498,26 @@ namespace LOP.EditorTools
             });
 
             Toon("Palette", Color.white, palette);
-            Toon("Rock", Hex("3d4a92"));
-            Toon("RockPatch", Hex("35407f"));
-            Toon("Ledge", Hex("6d86dc"));
+            Toon("Rock", Hex("2f2228"));
+            Toon("RockPatch", Hex("261b21"));
+            Toon("RockLight", Hex("4a363a"));
+            Toon("OreMint", Hex("64cdb9")); Toon("OreGold", Hex("eab85c"));
+            Unlit("OreShine", Hex("fff6dc"));
+            Toon("Ledge", Hex("8d6450"));
             Toon("Flag0", Hex("ff8a3d")); Toon("Flag1", Hex("ffe45c")); Toon("Flag2", Hex("5fd3ff")); Toon("Flag3", Hex("ff8fb1"));
             Toon("Guide", Hex("5a6398"));
             Toon("RailMetal", Hex("fff0cf"));
-            Unlit("Rim", Hex("a9e4ff"));
-            Unlit("Hole", Hex("2a2566"));
+            Unlit("Rim", Hex("ffd9a3"));
+            Unlit("Hole", Hex("160f13"));
             Unlit("Beacon", Hex("7a2a30"));
             Unlit("Sun", Hex("fff6c8"));
             Unlit("Air", Color.white, air);
             Unlit("Signs", Color.white, signs);
-            Unlit("Far", Hex("4a4f96", 0.13f));
+            Unlit("Far", Hex("3b2a2f", 0.4f));
+            Unlit("Timber", Hex("684838"));
+            Unlit("TimberLight", Hex("845d46"));
+            Unlit("Lamp", Hex("ffe2a0"));
+            Unlit("LampGlow", Hex("ffb45c", 0.5f), glow);
             Unlit("WellUp", Hex("e8936a", 0.3f));
             Unlit("WellDown", Hex("5f7cc8", 0.32f));
             Unlit("FinishStripe", new Color(1f, 1f, 1f, 0.65f));
@@ -594,6 +682,8 @@ namespace LOP.EditorTools
             private readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>();
             private readonly List<Vector2> uv = new List<Vector2>();
             private readonly List<int> t = new List<int>();
+
+            public bool Any => v.Count > 0;
 
             public void Add(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector2 ua = default, Vector2 ub = default, Vector2 uc = default, Vector2 ud = default)
             {

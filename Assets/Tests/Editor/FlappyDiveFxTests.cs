@@ -115,18 +115,36 @@ public class FlappyDiveFxTests
         Fall(11.25f);
         fx.Tick(0.1f);
         Assert.AreEqual(0.125f, fx.HeatOf("me"), 1e-3f);
-        for (int i = 0; i < 20; i++) { fx.Tick(0.05f); }
-        Assert.AreEqual(1f, fx.HeatOf("me"));
-        Assert.AreEqual(1f, feed.DiveHeat.CurrentValue);
+        for (int i = 0; i < 12; i++) { fx.Tick(0.05f); }
+        Assert.That(fx.HeatOf("me"), Is.InRange(0.8f, 0.99f));
+        Assert.AreEqual(FlappyDiveFx.HeatColor(0.9f), feed.DiveColor.CurrentValue);
         Color hot = fx.AuraColorOf("me");
         Assert.Greater(hot.r, hot.b + 0.4f, "주황");
 
         Fall(-10f);   // 날갯짓
         fx.Tick(0.016f);
         Assert.AreEqual(0f, fx.HeatOf("me"));
-        Assert.AreEqual(0f, feed.DiveHeat.CurrentValue);
+        Assert.AreEqual(Color.clear, feed.DiveColor.CurrentValue);
         Assert.AreNotEqual(FlappyDiveFx.HeatColor(0.2f), FlappyDiveFx.HeatColor(0.5f));
         Assert.AreNotEqual(FlappyDiveFx.HeatColor(0.5f), FlappyDiveFx.HeatColor(0.9f));
+    }
+
+    [Test]
+    public void 가장_깊으면_색이_무지개로_돈다()
+    {
+        Make(deep: true);
+        Fall(11.25f);
+        for (int i = 0; i < 60; i++) { fx.Tick(0.016f); }
+        Assert.AreEqual(1f, fx.HeatOf("me"));
+        var hues = new HashSet<int>();
+        for (int i = 0; i < 80; i++)
+        {
+            fx.Tick(0.016f);
+            Color.RGBToHSV(feed.DiveColor.CurrentValue, out float h, out _, out _);
+            hues.Add(Mathf.FloorToInt(h * 6f));
+        }
+        Assert.GreaterOrEqual(hues.Count, 6, "버튼 색이 무지개를 한 바퀴 돈다");
+        StringAssert.IsMatch("^(<color=#[0-9A-F]{6}>.</color>){3}$", FlappyDiveFx.RainbowText("+83"));
     }
 
     private List<FlappyMotePopup> GainPopups(System.Action end, float from = 0.1f, float to = 0.9f)

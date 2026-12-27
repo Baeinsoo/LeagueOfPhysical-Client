@@ -31,6 +31,7 @@ namespace LOP
         private ArcheryCrowdLayout layout;
         private ArcheryCrowdDirector director;
         private Mesh arrowMesh;
+        private readonly List<ArcheryTarget> hitScratch = new List<ArcheryTarget>();
         private readonly List<Fan> fans = new List<Fan>();
         private readonly List<Vector3> heads = new List<Vector3>();
         private readonly List<Collider> colliders = new List<Collider>();
@@ -323,9 +324,12 @@ namespace LOP
                         {
                             director.React(ArcheryCrowdMood.Boo, 0.7f, 1.5f, now);   // 새 둥지·응원 깃발·어린이 풍선을 쏘다니
                         }
-                        else if (hit.points >= 5)
+                        else if (runner?.tickUpdater != null
+                                 && ArcheryCatapultHits.TryLocate(course, world.GameplayStartTick, (float)runner.tickUpdater.interval,
+                                                                  hit, hitScratch, out var target, out _)
+                                 && ArcherySoundRules.IsBigHit(target))
                         {
-                            director.React(ArcheryCrowdMood.Cheer, 0.8f, 1.6f, now); // 대박(황금 종·피냐타)
+                            director.React(ArcheryCrowdMood.Cheer, 0.8f, 1.6f, now); // 대박(황금 종·피냐타)과 사과맨의 사과
                         }
                         continue;   // 같은 묶음의 다음 사건도 봐야 한다
                     }

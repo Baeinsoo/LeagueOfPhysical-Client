@@ -16,7 +16,7 @@ namespace LOP.Tests
         [TestCase(new[] { 0, -4 }, -4, "2등 · 1등까지 4점")]
         [TestCase(new[] { 3 }, 3, "")]
         public void 등수와_점수_차를_말한다(int[] scores, int mine, string expected)
-            => Assert.AreEqual(expected, ArcheryCatapultHudText.RankText(ArcheryStanding.Of(scores, mine), scores.Length));
+            => Assert.AreEqual(expected, ArcheryCatapultHudText.RankText(ArcheryStanding.Of(new System.Collections.Generic.List<int>(scores), mine), scores.Length));
 
         [TestCase("철수", "철수가 가로챘다!")]
         [TestCase("영준", "영준이 가로챘다!")]
@@ -61,6 +61,18 @@ namespace LOP.Tests
             Assert.IsFalse(At30(2f, 121), "멀리 지나갔다");
             Assert.IsFalse(At30(0.7f, 118), "아직 안 지나갔다");
             Assert.IsFalse(At30(0.7f, 130), "한참 전에 지나갔다");
+        }
+
+        //  앞 무리는 다음 "준비!" 동안에도 살아 있고 1배다 — 그때 2배라고 하면 거짓말이다.
+        [Test]
+        public void 황금_타임_표시는_두_배_과녁이_뜬_뒤에_켜진다()
+        {
+            var s = new ArcheryCatapultSettings(3, 80, 1250, 110, 180, 35, 215, 180, 0.6f, 16f, 0.28f);
+            long cue = ArcheryCatapultSchedule.CueTick(s, 15, 0), launch = ArcheryCatapultSchedule.LaunchTick(s, 15, 0);
+            Assert.IsFalse(ArcheryCatapultSchedule.IsGoldenAt(s, cue + 5, 0));
+            Assert.IsFalse(ArcheryCatapultSchedule.IsGoldenAt(s, launch - 1, 0));
+            Assert.IsTrue(ArcheryCatapultSchedule.IsGoldenAt(s, launch, 0));
+            Assert.IsTrue(ArcheryCatapultSchedule.IsGoldenAt(s, ArcheryCatapultSchedule.LaunchTick(s, 17, 0) + 10, 0));
         }
 
         [TestCase(0)]

@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -12,6 +13,21 @@ namespace LOP.Tests
             Assert.Less(ArcheryBowPose.NockZ(1f), ArcheryBowPose.NockZ(0.5f));
             Assert.Less(ArcheryBowPose.NockZ(0.5f), ArcheryBowPose.NockZ(0f));
             Assert.AreEqual(ArcheryBowPose.LimbPoint(1f, 0f).z, ArcheryBowPose.NockZ(0f), 1e-5f, "안 당기면 시위가 곧다");
+        }
+
+        //  활은 카메라에 매달려 있다 — 씬이 내려가며 카메라가 먼저 사라져도 만든 메시·재질을 남기면 안 된다.
+        [Test]
+        public void 카메라가_먼저_사라져도_만든_것을_다_지운다()
+        {
+            int Count() => Resources.FindObjectsOfTypeAll<Mesh>().Count(m => m.name.StartsWith("ArcheryBow"));
+            int before = Count();
+            var camera = new GameObject("camera").transform;
+            var view = new ArcheryBowView(null, null, null, null, null, null);
+            view.Build(camera);
+            Assert.Greater(Count(), before);
+            Object.DestroyImmediate(camera.gameObject);
+            view.Dispose();
+            Assert.AreEqual(before, Count());
         }
 
         [Test]

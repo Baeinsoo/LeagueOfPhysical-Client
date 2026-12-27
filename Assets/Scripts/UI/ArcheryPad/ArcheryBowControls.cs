@@ -72,8 +72,10 @@ namespace LOP.UI
         /// <param name="onRelease">화살이 실제로 나갈 놓기에 부른다. 인수 = 그 순간 시위가 걸렸나. null 가능.</param>
         /// <param name="referenceFov">겨누는 속도의 기준 화각 = 그 모드의 당기지 않은 화각(도).</param>
         /// <param name="bodyRelativeMove">참이면 스틱을 카메라 기준으로 돌리지 않고 그대로 넘긴다(말 활쏘기: 위 = 말 앞, 좌우 = 돌리기).</param>
+        /// <param name="classicAim">참이면 과녁 팡팡의 새 감도·가속·설정을 쓰지 않는다(말 활쏘기 — 조준 도움이 옛 값에 맞춰져 있다).</param>
         public ArcheryBowControls(IBowInput input, IAimCamera camera, System.Func<float> drawRatio, System.Action<bool> onRelease,
-                                  float referenceFov = ArcheryAimView.WideFov, bool bodyRelativeMove = false)
+                                  float referenceFov = ArcheryAimView.WideFov, bool bodyRelativeMove = false,
+                                  bool classicAim = false)
         {
             ReferenceFov = referenceFov;
             this.bodyRelativeMove = bodyRelativeMove;
@@ -82,14 +84,16 @@ namespace LOP.UI
             this.drawRatio = drawRatio;
             this.onRelease = onRelease;
             AimAccel = ArcheryAimAccel.LoadStrength();
-            sensitivity = ArcheryAimPrefs.Sensitivity;
+            this.classicAim = classicAim;
+            baseGain = classicAim ? ClassicDragBaseGain : DragBaseGain * ArcheryAimPrefs.Sensitivity;
         }
 
         /// <summary>조준 가속 세기. 개발 빌드에서만 화면 버튼으로 바꾼다.</summary>
         public ArcheryAimAccel.Strength AimAccel { get; private set; }
 
-        //  설정에서 고른 감도. 설정은 로비에서만 열리므로 판이 시작될 때 한 번 읽는다.
-        private readonly float sensitivity;
+        private readonly bool classicAim;
+        //  설정에서 고른 감도까지 곱한 값. 설정은 로비에서만 열리므로 판이 시작될 때 한 번 읽는다.
+        private readonly float baseGain;
 
         public string AimAccelLabel => ArcheryAimAccel.LabelOf(AimAccel);
 
@@ -282,7 +286,8 @@ namespace LOP.UI
             Vector2 moveInHeights = new Vector2(deltaFraction.x * screenWidthInHeights, deltaFraction.y);
             float speed = finger.Speed.Add(moveInHeights.magnitude, finger.SecondsSinceMove);
             finger.SecondsSinceMove = 0f;
-            float gain = ArcheryAimAccel.Gain(speed, ArcheryAimAccel.MaxGainOf(AimAccel));
+            float maxGain = ArcheryAimAccel.MaxGainOf(AimAccel);
+            float gain = classicAim ? ArcheryAimAccel.ClassicGain(speed, maxGain) : ArcheryAimAccel.Gain(speed, maxGain);
 
             if (router.RoleOf(pointerId) == ArcheryPointerRouter.Role.Bow)
             {
@@ -458,12 +463,13 @@ namespace LOP.UI
         /// <summary>끈 거리 → 각도의 기본 배율. 1이면 손가락 밑 물체가 손가락을 그대로 따라온다(1:1).
         /// 10-18 사람 판 "더 빠릿하게" — 투석기 표적이 넓게 흩어져 1:1로는 엄지가 못 따라간다.</summary>
         public const float DragBaseGain = 1.8f;
+        private const float ClassicDragBaseGain = 1.6f;
         /// <summary>위아래만 더 곱한다 — 엄지가 위아래로 움직일 수 있는 거리가 좌우보다 짧다.</summary>
         public const float DragPitchExtra = 1.25f;
 
         private void AimByDrag(Vector2 deltaFraction, float accelGain)
         {
-            AimBy(new Vector2(deltaFraction.x * HorizontalFov, deltaFraction.y * CurrentFov * DragPitchExtra) * (DragBaseGain * sensitivity * accelGain));
+            AimBy(new Vector2(deltaFraction.x * HorizontalFov, deltaFraction.y * CurrentFov * DragPitchExtra) * (baseGain * accelGain));
         }
 
         private void BeginAimReturn()

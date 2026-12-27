@@ -51,6 +51,17 @@ namespace LOP.UI
             return 1f + (gain - 1f) * (maxGain - 1f) / (CurveMaxGain - 1f);
         }
 
+        /// <summary>과녁 팡팡 이전의 곡선(초당 0.3 화면까지 1배, 2 화면에서 상한, S자). 말 활쏘기가 그대로 쓴다.</summary>
+        public static float ClassicGain(float speedInHeightsPerSecond, float maxGain)
+        {
+            if (maxGain <= 1f)
+            {
+                return 1f;
+            }
+            float t = Mathf.Clamp01((speedInHeightsPerSecond - 0.3f) / (2f - 0.3f));
+            return 1f + (maxGain - 1f) * t * t * (3f - 2f * t);
+        }
+
         /// <summary>개발용 세기. 출시 빌드는 늘 <see cref="DefaultStrength"/>다.</summary>
         public enum Strength { Off, Weak, Medium, Strong }
 

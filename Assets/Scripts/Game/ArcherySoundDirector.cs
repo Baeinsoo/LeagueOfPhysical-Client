@@ -111,13 +111,16 @@ namespace LOP
             if (cuedVolley != v && tick < launch)
             {
                 cuedVolley = v;
-                bool goldenStarts = ArcheryCatapultSchedule.IsGolden(s, v) && ArcheryCatapultSchedule.IsGolden(s, v - 1) == false;
-                sound.Play(goldenStarts ? ArcherySfx.Golden : ArcherySfx.Cue);
+                sound.Play(ArcherySfx.Cue);
             }
             if (poppedVolley != v && ArcheryCatapultSpawnPop.IsRevealing(renderTick, launch, interval))
             {
                 poppedVolley = v;
                 sound.Play(ArcherySfx.Pop);
+                if (ArcheryCatapultSchedule.IsGolden(s, v) && ArcheryCatapultSchedule.IsGolden(s, v - 1) == false)
+                {
+                    sound.Play(ArcherySfx.Golden);
+                }
             }
         }
 
@@ -139,7 +142,7 @@ namespace LOP
                                                      hit, scratch, out var target, out _))
                 {
                     code = md.Tables.TbArcheryTarget.GetOrDefault(target.KindId)?.Code;
-                    isJackpot = target.IsJackpot;
+                    isJackpot = ArcherySoundRules.IsBigHit(target);
                 }
                 sound.Play(ArcherySoundRules.HitOf(code, isTrap), ArcherySoundRules.VolumeOf(mine));
                 var crowd = ArcherySoundRules.CrowdOf(isTrap, isJackpot);

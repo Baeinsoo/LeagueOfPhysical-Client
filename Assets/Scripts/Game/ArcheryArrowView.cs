@@ -237,7 +237,8 @@ namespace LOP
                         {
                             AddSuctionCup(arrow);
                         }
-                        bool didSplit = TrySplitEarlier(impact.Wave, impact.Slot, impact.OffsetFromTarget);
+                        //  몸에 나란히 붙은 두 발은 벌점이다 — 화살 쪼개기로 치면 관중이 환호한다.
+                        bool didSplit = target.StaysOnHit == false && TrySplitEarlier(impact.Wave, impact.Slot, impact.OffsetFromTarget);
                         stuck[key] = new StuckArrow(arrow, target, impact.Wave, impact.Slot, impact.OffsetFromTarget);
                         landings.Publish(new ArcheryArrowLanding(shots[i].ShooterId, ArcheryLandingKind.Target,
                                                                  arrow.transform.position, didSplit));

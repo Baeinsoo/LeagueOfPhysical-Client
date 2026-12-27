@@ -28,7 +28,7 @@ public class FlappyDiveFxTests
                             bodyRadius: 0.45f, bodyHeight: 0.9f, restitution: 0.35f, stunTime: 1.2f, invulnTime: 0.6f,
                             dashMult: 2.2f, dashDuration: 0.48f, dashChargeBase: 0f, dashChargeDive: 1.3f);
 
-    private Dictionary<string, UnityEngine.Transform> Make(bool dive = true)
+    private Dictionary<string, UnityEngine.Transform> Make(bool dive = true, bool deep = false)
     {
         registry = new EntityRegistry();
         foreach (string id in new[] { "me", "other" })
@@ -42,7 +42,8 @@ public class FlappyDiveFxTests
             registry.Add(e);
         }
         var rules = new FlappyMapRulesField();
-        rules.Set(chaser: false, manualDash: true, diveCharge: dive);
+        rules.Set(chaser: false, manualDash: true, diveCharge: dive,
+                  diveRate: deep ? 2.2f : FlappyMapRulesField.DefaultDiveRate, diveStartRate: deep ? 0.05f : 0f, diveRampSeconds: deep ? 0.8f : 0f);
         feed = new FlappyMoteFeed();
         fx = new LOP.FlappyDiveFx(new PlayerContext { entityId = "me" }, registry, rules, Config(), feed);
         var views = new Dictionary<string, UnityEngine.Transform>();
@@ -103,6 +104,89 @@ public class FlappyDiveFxTests
         me.Get<FlappyDash>().Charge = 1.2f;
         fx.Tick(0.016f);
         Assert.IsTrue(popups.Exists(p => p.Text == "대시 1칸!"));
+    }
+
+    private void Fall(float speed) => registry.Get("me").Get<Velocity>().Linear = new System.Numerics.Vector3(0f, -speed, 0f);
+
+    [Test]
+    public void 깊은_낙하는_색이_하늘에서_노랑_주황으로_바뀌고_버튼에도_알린다()
+    {
+        Make(deep: true);
+        Fall(11.25f);
+        fx.Tick(0.1f);
+        Assert.AreEqual(0.125f, fx.HeatOf("me"), 1e-3f);
+        for (int i = 0; i < 20; i++) { fx.Tick(0.05f); }
+        Assert.AreEqual(1f, fx.HeatOf("me"));
+        Assert.AreEqual(1f, feed.DiveHeat.CurrentValue);
+        Color hot = fx.AuraColorOf("me");
+        Assert.Greater(hot.r, hot.b + 0.4f, "주황");
+
+        Fall(-10f);   // 날갯짓
+        fx.Tick(0.016f);
+        Assert.AreEqual(0f, fx.HeatOf("me"));
+        Assert.AreEqual(0f, feed.DiveHeat.CurrentValue);
+        Assert.AreNotEqual(FlappyDiveFx.HeatColor(0.2f), FlappyDiveFx.HeatColor(0.5f));
+        Assert.AreNotEqual(FlappyDiveFx.HeatColor(0.5f), FlappyDiveFx.HeatColor(0.9f));
+    }
+
+    private List<FlappyMotePopup> GainPopups(System.Action end, float from = 0.1f, float to = 0.9f)
+    {
+        var popups = new List<FlappyMotePopup>();
+        using var _ = feed.Popups.Subscribe(popups.Add);
+        var dash = registry.Get("me").Get<FlappyDash>();
+        dash.Charge = from;
+        fx.Tick(0.016f);
+        Fall(11.25f);
+        fx.Tick(0.016f);
+        dash.Charge = to;
+        fx.Tick(0.016f);
+        end();
+        fx.Tick(0.016f);
+        fx.Tick(0.016f);
+        return popups.FindAll(p => p.Kind == FlappyMotePopupKind.Dive);
+    }
+
+    [Test]
+    public void 날갯짓으로_낙하가_끝나면_모은_게이지를_숫자로_한_번_띄운다()
+    {
+        Make(deep: true);
+        var shown = GainPopups(() => { Fall(-10f); registry.Get("me").Get<FlappyDash>().Charge = 0.93f; });
+        Assert.AreEqual(1, shown.Count);
+        Assert.AreEqual("+83", shown[0].Text, "날갯짓한 틱의 마지막 몫까지");
+        Assert.AreEqual(1f, shown[0].Strength);
+    }
+
+    [Test]
+    public void 대시로_끝나도_쓴_한_칸은_빼지_않는다()
+    {
+        Make(deep: true);
+        var shown = GainPopups(() => { Fall(0f); registry.Get("me").Get<FlappyDash>().Charge = 0.4f; }, from: 0.9f, to: 1.4f);
+        Assert.AreEqual("+50", shown[0].Text);
+    }
+
+    [Test]
+    public void 박아서_끝났거나_거의_못_모았거나_예전_맵이면_숫자가_없다()
+    {
+        Make(deep: true);
+        Assert.IsEmpty(GainPopups(() => { Fall(0f); registry.Get("me").Get<FlappyStun>().StunRemaining = 1.2f; }), "박음");
+        fx.Dispose();
+        Make(deep: true);
+        Assert.IsEmpty(GainPopups(() => Fall(-10f), from: 0.1f, to: 0.15f), "조금");
+        fx.Dispose();
+        Make();
+        Assert.IsEmpty(GainPopups(() => Fall(-10f)), "예전 맵");
+    }
+
+    [Test]
+    public void 깊은_낙하는_바람_소리가_점점_커진다()
+    {
+        Make(deep: true);
+        Fall(11.25f);
+        for (int i = 0; i < 12; i++) { fx.Tick(0.016f); }
+        float early = fx.FillVolume;
+        for (int i = 0; i < 50; i++) { fx.Tick(0.016f); }
+        Assert.Greater(early, 0f);
+        Assert.Greater(fx.FillVolume, early * 2f);
     }
 
     [Test]

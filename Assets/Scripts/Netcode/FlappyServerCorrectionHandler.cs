@@ -49,8 +49,8 @@ namespace LOP
             return (int)predictedCharge == (int)snapCharge || System.Math.Abs(predictedCharge - snapCharge) < StackTolerance;
         }
 
-        /// <summary>칸 경계를 사이에 둬도 같다고 볼 게이지 차이. 다이브 최고 세기의 한 틱 몫(0.011)보다 크게.</summary>
-        public const float StackTolerance = 0.02f;
+        /// <summary>칸 경계를 사이에 둬도 같다고 볼 게이지 차이. 다이브 최고 세기의 한 틱 몫(깊은 낙하 2.2칸/초 × 0.02초 = 0.044)보다 크게.</summary>
+        public const float StackTolerance = 0.05f;
 
         /// <summary>켜짐/꺼짐만 본다. 남은 시간의 미세한 차이는 다음 틱 시뮬이 알아서 좁힌다.</summary>
         public static bool StunMatches(float predictedStun, float predictedInvuln,
@@ -105,6 +105,7 @@ namespace LOP
             {
                 dash.DashRemaining = FlappyTickDuration.RemainingSeconds(snap.dashEndTick, snap.tick, deltaTime);
                 dash.Charge = snap.dashCharge;
+                dash.DiveTicks = snap.diveTicks;
             }
 
             //  연속 날갯짓 수도 서버 것으로 — 게이지와 짝이다. 게이지만 덮고 수를 남기면 재생이 고비를 한 번 더 지나거나 건너뛴다.

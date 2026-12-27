@@ -58,6 +58,26 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 깊은_낙하의_한_틱_몫만큼_어긋나도_되돌리지_않는다()
+        {
+            float oneTick = 2.2f * Fixture.TickInterval;
+            Assert.IsTrue(FlappyServerCorrectionHandler.DashStacksMatch(predictedCharge: 1.002f, snapCharge: 1.002f - oneTick));
+        }
+
+        [Test]
+        public void 되돌릴_때_이어_떨어진_틱도_서버_것으로_덮는다()
+        {
+            var handler = Fixture.Handler(Fixture.NeverHit, out _, out var bird);
+            bird.Add(new FlappyDash { DiveTicks = 5 });
+            var snap = Fixture.Snap(bird.Id, Fixture.SnapTick);
+            snap.diveTicks = 31;
+
+            handler.ApplyAuthoritative(bird, snap, Fixture.TickInterval);
+
+            Assert.AreEqual(31, bird.Get<FlappyDash>().DiveTicks);
+        }
+
+        [Test]
         public void 교정_비교에_칸_수가_실제로_물려_있다()
         {
             //  정적 함수만 시험하면 Matches에서 그 줄을 지워도 초록이다 — 저장된 예측과 스냅을 실제로 맞대 본다.

@@ -43,6 +43,25 @@ public class FlappyGrandPrixSceneTests
     }
 
     [Test]
+    public void 저장된_맵은_깊은_낙하_규칙으로_돈다()
+    {
+        Scene scene = SceneManager.GetSceneByPath(ScenePath);
+        bool opened = scene.isLoaded == false;
+        if (opened) { scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive); }
+        try
+        {
+            FlappyMapRules rules = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<FlappyMapRules>()).Single();
+            Assert.IsTrue(rules.ManualDash && rules.DiveCharge);
+            Assert.AreEqual(FlappyGrandPrixCourseBuilder.DeepDive, (rules.DiveStartRate, rules.DiveRate, rules.DiveRampSeconds));
+            Assert.IsTrue(rules.ComboOverride && rules.ComboStep == 0, "연속 날갯짓 보상은 이 맵에서 끈다");
+        }
+        finally
+        {
+            if (opened) { EditorSceneManager.CloseScene(scene, removeScene: true); }
+        }
+    }
+
+    [Test]
     public void 승강기_칸은_그린_크기와_판정이_같다()
     {
         //  부품 크기는 블렌더 스크립트에 따로 적혀 있다 — 코스 숫자만 바꾸면 "안 닿았는데 맞는" 칸이 된다(12-26 리뷰에서 발견).

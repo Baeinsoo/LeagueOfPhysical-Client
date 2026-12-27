@@ -345,7 +345,7 @@ namespace LOP.EditorTools
         //  없으면 붙이고, 있으면 값만 바꾼다. 마커가 없는 맵은 둘 다 꺼진 것과 같지만, 굽기는 뜻을 씬에 남긴다.
         internal static void ApplyMapRules(GameObject composed, bool chaser, bool manualDash, bool moteCharge = false,
                                            float? moteValue = null, float? moteReach = null, bool diveCharge = false,
-                                           float? stunLoss = null)
+                                           float? stunLoss = null, (float start, float full, float ramp)? deepDive = null, bool comboReward = true)
         {
             var rules = composed.GetComponent<LOP.FlappyMapRules>();
             if (rules == null)
@@ -362,7 +362,12 @@ namespace LOP.EditorTools
             rules.MoteReach = moteReach ?? LOP.FlappyMapRulesField.DefaultMoteReach;
             rules.DiveCharge = diveCharge;
             rules.DiveMinFallRatio = LOP.FlappyMapRulesField.DefaultDiveMinFallRatio;
-            rules.DiveRate = LOP.FlappyMapRulesField.DefaultDiveRate;
+            rules.DiveRate = deepDive?.full ?? LOP.FlappyMapRulesField.DefaultDiveRate;
+            rules.DiveStartRate = deepDive?.start ?? 0f;
+            rules.DiveRampSeconds = deepDive?.ramp ?? 0f;
+            //  보상을 끄는 맵만 덮어쓴다 — 나머지는 코드 기본표를 따른다.
+            rules.ComboOverride = comboReward == false;
+            rules.ComboStep = comboReward ? LOP.FlappyFlapComboRules.DefaultStep : 0;
             rules.StunLoss = stunLoss ?? LOP.FlappyMapRulesField.DefaultStunLoss;   // 박아서 잃는 칸 — 맵마다 바꾸려면 이 인자로
             EditorUtility.SetDirty(rules);
         }

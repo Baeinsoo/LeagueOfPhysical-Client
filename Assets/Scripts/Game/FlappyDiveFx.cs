@@ -22,6 +22,14 @@ namespace LOP
         private static readonly Color LightCyan = new Color(0.78f, 0.97f, 1f, 1f);
         private static readonly Color DeepCyan = new Color(0.22f, 0.78f, 1f, 1f);
 
+        //  깊은 낙하 맵(12-27 사용자 "좋다"): 이어 떨어진 시간으로 하늘 → 노랑 → 주황, 바람 소리가 커지고 음이 계단으로 오른다.
+        private static readonly Color HeatSky = new Color(0.56f, 0.9f, 1f, 1f);
+        private static readonly Color HeatYellow = new Color(1f, 0.89f, 0.36f, 1f);
+        private static readonly Color HeatOrange = new Color(1f, 0.54f, 0.24f, 1f);
+        private const float RushVolume = 0.12f;
+        private const float GainShown = 0.08f;       // 이보다 적게 모은 낙하는 숫자를 안 띄운다(칸)
+        private const float GainFull = 0.6f;         // 이만큼 모으면 숫자가 가장 크다(칸)
+
         private readonly IPlayerContext playerContext;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly FlappyMapRulesField rules;
@@ -44,6 +52,15 @@ namespace LOP
         private AudioSource fill;
         private AudioClip fillClip;
         private AudioClip blipClip;
+        private AudioSource step;
+        private AudioClip rushClip;
+        private AudioClip stepClip;
+        private Sprite ringSprite;
+        private SpriteRenderer ring;
+        private int heatStep;
+        private float diveFrom;
+        private float diveGain;
+        private bool diving;
         private readonly Dictionary<string, Bird> birds = new Dictionary<string, Bird>();
         private readonly Dictionary<string, LOPEntityView> views = new Dictionary<string, LOPEntityView>();
         private float nextScan;
@@ -71,6 +88,7 @@ namespace LOP
         internal Vector3 StreakPositionOf(string entityId, int index) => birds[entityId].Streaks[index].transform.position;
         internal int ScatterCount => scatters.Count;
         internal float FillVolume => fill != null ? fill.volume : 0f;   // 테스트 seam — 게이지 차는 소리 크기
+        internal float HeatOf(string entityId) => birds.TryGetValue(entityId, out var b) ? b.Heat : 0f;
         internal float FillPitch => fill != null ? fill.pitch : 0f;     // 테스트 seam — 게이지 차는 소리 높이
 
         private class Bird
@@ -80,6 +98,8 @@ namespace LOP
             public bool HasLast;
             public float RenderVy;
             public float Strength;   // 0 = 충전 안 함, 0.4~1 = 충전 세기
+            public float DiveTime;   // 이어 떨어진 시간(초)
+            public float Heat;       // 0~1, 깊은 낙하 맵에서만
             public bool Seen;        // 이번 프레임에 그림을 찾았나
             public Color Tint = Cyan; // 지금 색(단계 색으로 부드럽게 옮겨 간다)
             public int ActiveStreaks;
@@ -161,12 +181,14 @@ namespace LOP
                     target = 0.4f + 0.6f * k;
                 }
                 bird.Strength = target;
+                bird.DiveTime = target > 0f ? bird.DiveTime + deltaTime : 0f;
+                bird.Heat = Deep ? Mathf.Clamp01(bird.DiveTime / rules.DiveRampSeconds) : 0f;
                 AnimateBird(bird, center, deltaTime);
 
                 if (mine)
                 {
                     mineSeen = true;
-                    UpdateMine(entity, center, bird.Strength, deltaTime);
+                    UpdateMine(entity, center, bird, deltaTime);
                 }
             }
 
@@ -195,8 +217,16 @@ namespace LOP
             if (mineSeen == false)
             {
                 FadeFill(deltaTime);
+                diving = false;
+                ShowRing(default, 0f);
+                feed.SetDiveHeat(0f);
             }
         }
+
+        private bool Deep => rules.DiveRampSeconds > 0f;
+
+        /// <summary>깊이 색: 하늘 → 노랑(0.4부터) → 주황(0.8부터). 섞지 않고 단계로 바뀌어 "지금부터 빨리 찬다"가 읽힌다.</summary>
+        internal static Color HeatColor(float heat) => heat < 0.4f ? HeatSky : heat < 0.8f ? HeatYellow : HeatOrange;
 
         //  게이지 차는 소리를 목표 0으로 서서히 줄이고, 다 줄면 멈춘다(내 새가 안 보일 때 전용).
         private void FadeFill(float deltaTime)
@@ -239,9 +269,9 @@ namespace LOP
         private void AnimateBird(Bird bird, Vector3 center, float deltaTime)
         {
             bool on = bird.Strength > 0f;
-            float level = Level(bird.Strength);
+            float level = Deep ? bird.Heat : Level(bird.Strength);
             //  색은 단계 색으로 부드럽게 옮겨 간다. 꺼지면 다음 충전이 옅은 하늘부터 시작하게 그쪽으로 되돌린다.
-            Color target = on ? TierColor(level) : LightCyan;
+            Color target = on ? (Deep ? HeatColor(level) : TierColor(level)) : LightCyan;
             bird.Tint = Color.Lerp(bird.Tint, target, Mathf.Min(1f, deltaTime * 12f));
 
             var ac = bird.Tint;
@@ -269,8 +299,9 @@ namespace LOP
             }
         }
 
-        private void UpdateMine(GameFramework.World.Entity entity, Vector3 center, float strength, float deltaTime)
+        private void UpdateMine(GameFramework.World.Entity entity, Vector3 center, Bird bird, float deltaTime)
         {
+            float strength = bird.Strength;
             float charge = entity.Get<FlappyDash>()?.Charge ?? 0f;
             int stacks = Mathf.FloorToInt(charge + 1e-6f);
             float fraction = charge >= FlappyDash.MaxCharge ? 1f : charge - stacks;
@@ -285,23 +316,33 @@ namespace LOP
                     SpawnScatter(center, lost);
                 }
             }
+            UpdateGain(center, charge, strength > 0f, stunned);
             wasStunned = stunned;
             lastCharge = charge;
+            feed.SetDiveHeat(bird.Heat);
+            ShowRing(center, bird.Heat);
 
             //  게이지 차는 소리(10-26 사용자: 반짝 차오름이 별로 — 작게, 일반 게이지 차는 소리로): 차는 동안
             //  (fraction < 1f, 꽉 찼을 때 끈다 — 기운은 그대로, 소리만) 조용한 사인파를 조금씩 키운다. 세기가 셀수록
             //  살짝 더 크게(최대 0.07로 일부러 작게). 음높이는 칸 안 몫(fraction)으로 올라가다가 칸이 완성되면 뚝 떨어진다.
             bool charging = strength > 0f && fraction < 1f;
-            float targetVolume = charging ? Mathf.Min(FillVolumeMax, FillVolumeStep + FillVolumeStrengthScale * strength) : 0f;
-            fill.volume = Mathf.MoveTowards(fill.volume, targetVolume, deltaTime * FillFadeRate);
-            fill.pitch = FillPitchBase + FillPitchRange * fraction;
-            if (fill.volume > 0f && fill.isPlaying == false)
+            if (Deep)
             {
-                fill.Play();
+                UpdateRush(bird.Heat, charging, deltaTime);
             }
-            else if (fill.volume <= 0f && fill.isPlaying)
+            else
             {
-                fill.Stop();
+                float targetVolume = charging ? Mathf.Min(FillVolumeMax, FillVolumeStep + FillVolumeStrengthScale * strength) : 0f;
+                fill.volume = Mathf.MoveTowards(fill.volume, targetVolume, deltaTime * FillFadeRate);
+                fill.pitch = FillPitchBase + FillPitchRange * fraction;
+                if (fill.volume > 0f && fill.isPlaying == false)
+                {
+                    fill.Play();
+                }
+                else if (fill.volume <= 0f && fill.isPlaying)
+                {
+                    fill.Stop();
+                }
             }
 
             //  칸이 막 찼다 — 글자와 짧은 소리(버튼 튕김은 FlapPadView가 한다). 되감기 교정으로 경계에서 흔들려(1.002 → 0.998 → 1.004)
@@ -314,6 +355,10 @@ namespace LOP
             {
                 feed.Publish(new FlappyMotePopup(center + Vector3.up * 1.4f, "대시 1칸!", FlappyMotePopupKind.Count));
                 sfx.PlayOneShot(blipClip, 0.4f);
+                if (Deep)
+                {
+                    Burst(center, 10, HeatOrange);
+                }
                 announcedStacks = stacks;
             }
             else if (charge < announcedStacks - 0.5f)
@@ -339,17 +384,81 @@ namespace LOP
         private void SpawnScatter(Vector3 center, float lost)
         {
             //  0.3칸이면 약 9알 — 잃은 양이 눈에 들어오게.
-            int n = Mathf.Clamp(Mathf.RoundToInt(lost * 30f), 3, 24);
+            Burst(center, Mathf.Clamp(Mathf.RoundToInt(lost * 30f), 3, 24), Cyan);
+            sfx.PlayOneShot(blipClip, 0.25f);
+        }
+
+        private void Burst(Vector3 center, int n, Color color)
+        {
             for (int i = 0; i < n; i++)
             {
                 float a = Random.Range(0f, Mathf.PI * 2f);
                 float speed = Random.Range(2f, 6f);
-                var r = MakeSprite("DiveLoss", glow, 3, Cyan);
+                var r = MakeSprite("DiveLoss", glow, 3, color);
                 r.transform.position = center;
                 r.transform.localScale = Vector3.one * 0.35f;
                 scatters.Add(new Scatter { Renderer = r, Velocity = new Vector3(Mathf.Cos(a) * speed, Mathf.Sin(a) * speed + 2f, 0f), Life = Random.Range(0.6f, 0.9f) });
             }
-            sfx.PlayOneShot(blipClip, 0.25f);
+        }
+
+        //  한 번 떨어져 모은 게이지를 낙하가 끝나는 순간(날갯짓·대시) "+83"으로 띄운다. 박아서 끝나면 안 띄운다.
+        //  실제로 늘어난 게이지만 센다 — 가득 차서 안 들어간 몫을 보여 주면 거짓말이 된다.
+        private void UpdateGain(Vector3 center, float charge, bool falling, bool stunned)
+        {
+            if (Deep == false)
+            {
+                return;
+            }
+            if (falling)
+            {
+                if (diving == false)
+                {
+                    diving = true;
+                    diveFrom = lastCharge >= 0f ? Mathf.Min(lastCharge, charge) : charge;
+                }
+                diveGain = charge - diveFrom;
+                return;
+            }
+            if (diving == false)
+            {
+                return;
+            }
+            diving = false;
+            //  날갯짓한 틱도 게이지가 먼저 차고 나서 뜬다 — 그 마지막 몫까지. 대시로 끝났으면 한 칸 줄어 있어 앞 장 값이 남는다.
+            float gain = Mathf.Max(diveGain, charge - diveFrom);
+            if (stunned == false && gain > GainShown)
+            {
+                feed.Publish(new FlappyMotePopup(center + Vector3.up * 1.5f, "+" + Mathf.RoundToInt(gain * 100f),
+                                                 FlappyMotePopupKind.Dive, Mathf.Clamp01(gain / GainFull)));
+            }
+        }
+
+        //  바람 소리가 깊이만큼 커지고 높아진다. 깊이 네 단계마다 음이 한 계단씩 오른다.
+        private void UpdateRush(float heat, bool charging, float deltaTime)
+        {
+            fill.volume = Mathf.MoveTowards(fill.volume, charging ? heat * RushVolume : 0f, deltaTime * FillFadeRate);
+            fill.pitch = 0.5f + 1.3f * heat;
+            if (fill.clip != rushClip) { fill.clip = rushClip; }
+            if (fill.volume > 0f && fill.isPlaying == false) { fill.Play(); }
+            else if (fill.volume <= 0f && fill.isPlaying) { fill.Stop(); }
+
+            int now = charging ? 1 + Mathf.FloorToInt(heat * 4f) : 0;
+            if (now > heatStep && now > 1)
+            {
+                step.pitch = (300f + 110f * now) / 520f;
+                step.PlayOneShot(stepClip, 0.12f);
+            }
+            heatStep = now;
+        }
+
+        //  내 새 둘레의 고리 — 깊을수록 크고 진하다.
+        private void ShowRing(Vector3 center, float heat)
+        {
+            Color c = HeatColor(heat);
+            c.a = heat > 0.1f ? 0.25f + 0.35f * heat : 0f;
+            ring.color = c;
+            ring.transform.position = new Vector3(center.x, center.y, center.z + 0.05f);
+            ring.transform.localScale = Vector3.one * (1.5f + 0.4f * heat);
         }
 
         private void AnimateScatters(float deltaTime)
@@ -417,6 +526,13 @@ namespace LOP
             fillClip = MakeFillClip();
             fill.clip = fillClip;
             blipClip = MakeSlotPop();
+            step = root.AddComponent<AudioSource>();
+            step.playOnAwake = false;
+            step.spatialBlend = 0f;
+            rushClip = MakeRushClip();
+            stepClip = MakeStepClip();
+            ringSprite = MakeRing();
+            ring = MakeSprite("DiveRing", ringSprite, 2, Color.clear);
         }
 
         //  번지는 빛 한 점(가운데 밝고 가장자리로 사라짐).
@@ -435,6 +551,23 @@ namespace LOP
                 }
             }
             return SpriteFrom(pixels, size, size, "FlappyDiveGlow");
+        }
+
+        //  둥근 고리(안팎 끝이 부드럽다).
+        private static Sprite MakeRing()
+        {
+            const int size = 128;
+            var pixels = new Color32[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Mathf.Sqrt((x - half) * (x - half) + (y - half) * (y - half)) / half;
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01((0.13f - Mathf.Abs(d - 0.85f)) / 0.05f)));
+                }
+            }
+            return SpriteFrom(pixels, size, size, "FlappyDiveRing");
         }
 
         //  가는 빛줄기 한 줄: 가운데가 밝고 위아래 끝이 사라진다.
@@ -475,6 +608,47 @@ namespace LOP
                 data[i] = 0.6f * Mathf.Sin(2f * Mathf.PI * 440f * t) + 0.09f * Mathf.Sin(2f * Mathf.PI * 880f * t);
             }
             var clip = AudioClip.Create("FlappyDiveFill", length, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        //  바람 소리 1초: 1000Hz 둘레만 남긴 잡음. 끝을 처음과 겹쳐 섞어 돌 때 이음매가 안 들린다. pitch로 높이를 바꿔 쓴다.
+        private static AudioClip MakeRushClip()
+        {
+            const int rate = 44100, fade = 4410;
+            var random = new System.Random(7);
+            var raw = new float[rate + fade];
+            float low = 0f, lower = 0f;
+            for (int i = 0; i < raw.Length; i++)
+            {
+                low += ((float)random.NextDouble() * 2f - 1f - low) * 0.2f;
+                lower += (low - lower) * 0.08f;
+                raw[i] = Mathf.Clamp((low - lower) * 2f, -1f, 1f);
+            }
+            var data = new float[rate];
+            for (int i = 0; i < rate; i++)
+            {
+                float k = i < fade ? i / (float)fade : 1f;
+                data[i] = k < 1f ? raw[i] * k + raw[rate + i] * (1f - k) : raw[i];
+            }
+            var clip = AudioClip.Create("FlappyDiveRush", rate, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        //  깊이가 한 단계 오를 때의 짧은 음(520 → 570Hz, 0.12초).
+        private static AudioClip MakeStepClip()
+        {
+            const int rate = 44100;
+            var data = new float[(int)(rate * 0.12f)];
+            float phase = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float u = i / (float)data.Length;
+                phase += Mathf.Lerp(520f, 570f, u) / rate;
+                data[i] = 2f / Mathf.PI * Mathf.Asin(Mathf.Sin(2f * Mathf.PI * phase)) * Mathf.Exp(-4f * u) * Mathf.Min(1f, i / 80f);
+            }
+            var clip = AudioClip.Create("FlappyDiveStep", data.Length, 1, rate, false);
             clip.SetData(data, 0);
             return clip;
         }
@@ -553,6 +727,10 @@ namespace LOP
             lastCharge = -1f;
             wasStunned = false;
             announcedStacks = -1;
+            diving = false;
+            heatStep = 0;
+            feed.SetDiveHeat(0f);
+            if (ring != null) { ring.color = Color.clear; }
             if (fill != null)
             {
                 fill.volume = 0f;
@@ -575,7 +753,7 @@ namespace LOP
             ClearAll();
             DestroyObject(root);
             root = null;
-            foreach (var sprite in new[] { glow, streak })
+            foreach (var sprite in new[] { glow, streak, ringSprite })
             {
                 if (sprite != null)
                 {
@@ -584,7 +762,10 @@ namespace LOP
                     DestroyObject(tex);
                 }
             }
-            glow = streak = null;
+            glow = streak = ringSprite = null;
+            DestroyObject(rushClip);
+            DestroyObject(stepClip);
+            rushClip = stepClip = null;
             DestroyObject(fillClip);
             fillClip = null;
             DestroyObject(blipClip);

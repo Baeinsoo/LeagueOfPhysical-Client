@@ -71,11 +71,23 @@ namespace LOP.Tests
         [TestCase("Rocket", ArcherySfx.Rocket)]
         [TestCase("GoldenBell", ArcherySfx.Bell)]
         [TestCase("Pinata", ArcherySfx.Pinata)]
+        [TestCase("AppleManApple", ArcherySfx.Crunch)]
         [TestCase(null, ArcherySfx.Thunk)]
         public void 과녁마다_제_소리(string code, ArcherySfx expected)
         {
             Assert.AreEqual(expected, ArcherySoundRules.HitOf(code, isTrap: false));
             Assert.AreEqual(ArcherySfx.Wrong, ArcherySoundRules.HitOf(code, isTrap: true));
+        }
+
+        [Test]
+        public void 이어_맞힐수록_음이_올라가고_다섯_번째에서_멈춘다()
+        {
+            Assert.IsNull(ArcherySoundRules.ComboOf(0));
+            Assert.IsNull(ArcherySoundRules.ComboOf(1));
+            Assert.AreEqual(ArcherySfx.Combo1, ArcherySoundRules.ComboOf(2));
+            Assert.AreEqual(ArcherySfx.Combo4, ArcherySoundRules.ComboOf(5));
+            Assert.AreEqual(ArcherySfx.Combo4, ArcherySoundRules.ComboOf(12));
+            Assert.AreEqual(ArcherySfx.Suction, ArcherySoundRules.HitOf("AppleManBody", isTrap: true));
         }
 
         [Test]

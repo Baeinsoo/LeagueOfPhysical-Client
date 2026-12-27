@@ -111,7 +111,8 @@ namespace LOP
             if (cuedVolley != v && tick < launch)
             {
                 cuedVolley = v;
-                sound.Play(ArcherySfx.Cue);
+                bool goldenStarts = ArcheryCatapultSchedule.IsGolden(s, v) && ArcheryCatapultSchedule.IsGolden(s, v - 1) == false;
+                sound.Play(goldenStarts ? ArcherySfx.Golden : ArcherySfx.Cue);
             }
             if (poppedVolley != v && ArcheryCatapultSpawnPop.IsRevealing(renderTick, launch, interval))
             {
@@ -145,6 +146,11 @@ namespace LOP
                 if (crowd.HasValue)
                 {
                     sound.Play(crowd.Value, mine ? 0.8f : 0.4f);
+                }
+                if (mine)
+                {
+                    var combo = hit.bonusPoints > 0 ? ArcherySfx.Nice : ArcherySoundRules.ComboOf(hit.streak);
+                    if (combo.HasValue) { sound.Play(combo.Value, 0.9f); }
                 }
             }
         }

@@ -11,8 +11,9 @@ namespace LOP
     //  앞에 적힌 것일수록 같은 크기일 때 먼저 난다(내 손맛 → 맞은 소리 → 분위기).
     public enum ArcherySfx
     {
-        Release, Balloon, Melon, Plate, Rocket, Bell, Pinata, Thunk, Wrong,
-        Draw, Cue, Pop, Cheer, Boo, RoundStart, RoundEnd,
+        Release, Balloon, Melon, Plate, Rocket, Bell, Pinata, Thunk, Crunch, Suction, Wrong,
+        Nice, Combo1, Combo2, Combo3, Combo4, Golden,
+        Draw, Cue, Pop, Whoops, TaDa, Cheer, Boo, RoundStart, RoundEnd,
     }
 
     public interface IArcherySound
@@ -31,6 +32,7 @@ namespace LOP
         /// <summary>과녁이 맞는 소리. 모르는 과녁은 "퍽"으로 떨어진다.</summary>
         public static ArcherySfx HitOf(string code, bool isTrap)
         {
+            if (code == ArcheryAppleMan.BodyCode) { return ArcherySfx.Suction; }
             if (isTrap) { return ArcherySfx.Wrong; }
             switch (code)
             {
@@ -40,9 +42,14 @@ namespace LOP
                 case "Rocket": return ArcherySfx.Rocket;
                 case "GoldenBell": return ArcherySfx.Bell;
                 case "Pinata": return ArcherySfx.Pinata;
+                case ArcheryAppleMan.AppleCode: return ArcherySfx.Crunch;
                 default: return ArcherySfx.Thunk;
             }
         }
+
+        /// <summary>이어 맞힌 소리 — 두 번째부터 한 음씩 올라가고 다섯 번째에서 멈춘다. 처음은 없다.</summary>
+        public static ArcherySfx? ComboOf(int streak)
+            => streak < 2 ? (ArcherySfx?)null : ArcherySfx.Combo1 + Mathf.Min(streak - 2, 3);
 
         /// <summary>맞은 뒤 관중 소리. 대박은 누구든 환호, 쏘면 안 되는 것은 야유. 나머지는 조용하다.</summary>
         public static ArcherySfx? CrowdOf(bool isTrap, bool isJackpot)
@@ -137,6 +144,17 @@ namespace LOP
                 case ArcherySfx.Bell: return new[] { T(1175, 1175, 1.3f, Wave.Sine, 0.32f), T(2350, 2350, 0.8f, Wave.Sine, 0.14f), T(3130, 3130, 0.5f, Wave.Sine, 0.09f), N(0.03f, 0.2f, Filter.BandPass, 4000, 4000, 2f) };
                 case ArcherySfx.Pinata: return new[] { N(0.12f, 0.4f, Filter.LowPass, 1800, 400), T(523, 523, 0.12f, Wave.Triangle, 0.24f, 0.05f), T(659, 659, 0.12f, Wave.Triangle, 0.24f, 0.12f), T(784, 784, 0.12f, Wave.Triangle, 0.24f, 0.19f), T(1046, 1046, 0.3f, Wave.Triangle, 0.26f, 0.26f) };
                 case ArcherySfx.Thunk: return new[] { T(210, 95, 0.12f, Wave.Triangle, 0.5f), N(0.05f, 0.25f, Filter.BandPass, 1300, 700, 1.5f) };
+                case ArcherySfx.Crunch: return new[] { N(0.06f, 0.45f, Filter.BandPass, 3200, 1400, 1.5f), N(0.09f, 0.3f, Filter.BandPass, 1800, 800, 1.5f, 0.05f), T(300, 120, 0.12f, Wave.Triangle, 0.3f), T(784, 784, 0.12f, Wave.Triangle, 0.2f, 0.14f), T(1175, 1175, 0.28f, Wave.Triangle, 0.22f, 0.24f) };
+                //  흡착판이 "뽁".
+                case ArcherySfx.Suction: return new[] { T(180, 620, 0.07f, Wave.Sine, 0.6f), T(620, 240, 0.05f, Wave.Sine, 0.35f, 0.07f), T(196, 130, 0.35f, Wave.Saw, 0.12f, 0.18f) };
+                case ArcherySfx.Nice: return new[] { T(1046, 1046, 0.09f, Wave.Triangle, 0.26f), T(1318, 1318, 0.09f, Wave.Triangle, 0.26f, 0.08f), T(1568, 1568, 0.3f, Wave.Triangle, 0.3f, 0.16f) };
+                case ArcherySfx.Combo1: return Combo(659);
+                case ArcherySfx.Combo2: return Combo(784);
+                case ArcherySfx.Combo3: return Combo(880);
+                case ArcherySfx.Combo4: return Combo(1046);
+                case ArcherySfx.Golden: return new[] { T(523, 523, 0.12f, Wave.Square, 0.12f), T(659, 659, 0.12f, Wave.Square, 0.12f, 0.11f), T(784, 784, 0.12f, Wave.Square, 0.12f, 0.22f), T(1046, 1046, 0.5f, Wave.Square, 0.14f, 0.33f), T(1318, 1318, 0.5f, Wave.Triangle, 0.2f, 0.33f), N(0.5f, 0.08f, Filter.HighPass, 6000, 8000, 1f, 0.33f) };
+                case ArcherySfx.Whoops: return new[] { T(500, 900, 0.12f, Wave.Sine, 0.22f), T(900, 420, 0.16f, Wave.Sine, 0.18f, 0.12f) };
+                case ArcherySfx.TaDa: return new[] { T(587, 587, 0.1f, Wave.Square, 0.08f), T(784, 784, 0.35f, Wave.Square, 0.09f, 0.12f), T(988, 988, 0.35f, Wave.Triangle, 0.16f, 0.12f) };
                 //  "뿌우~" — 틀렸다는 걸 웃기게.
                 case ArcherySfx.Wrong: return new[] { T(233, 220, 0.2f, Wave.Saw, 0.16f), T(196, 130, 0.42f, Wave.Saw, 0.18f, 0.2f) };
                 case ArcherySfx.Cue: return new[] { T(700, 700, 0.06f, Wave.Triangle, 0.14f), T(700, 700, 0.06f, Wave.Triangle, 0.14f, 0.16f) };
@@ -148,6 +166,8 @@ namespace LOP
             }
             throw new ArgumentOutOfRangeException(nameof(sfx), sfx, null);
         }
+
+        private static Part[] Combo(float f) => new[] { T(f, f, 0.08f, Wave.Triangle, 0.24f), T(f * 2f, f * 2f, 0.14f, Wave.Sine, 0.14f, 0.04f) };
 
         private void EnsureSource()
         {

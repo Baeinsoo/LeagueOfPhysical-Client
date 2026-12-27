@@ -14,6 +14,9 @@ namespace LOP
             "WaterBalloon", "Watermelon", "Plate", "Rocket", "GoldenBell", "Pinata", "BirdNest", "CheerFlag", "KidBalloon",
         };
 
+        /// <summary>사과맨의 사과·몸인가. 사람 모양 하나로 <see cref="ArcheryAppleManView"/>가 그린다 — 표적 그림은 안 만든다.</summary>
+        public static bool IsAppleMan(string code) => code == ArcheryAppleMan.AppleCode || code == ArcheryAppleMan.BodyCode;
+
         public static bool IsFestival(string code) => System.Array.IndexOf(Codes, code) >= 0;
 
         /// <summary>쏘면 안 되는 것(빨간 금지 표시를 단다).</summary>

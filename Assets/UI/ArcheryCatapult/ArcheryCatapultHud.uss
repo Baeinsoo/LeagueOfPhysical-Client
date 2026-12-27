@@ -95,6 +95,7 @@
 .catapult-popup { position: absolute; font-size: 28px; -unity-font-style: bold; -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.7); translate: -50% -100%; }
 .catapult-popup--big { font-size: 52px; -unity-text-outline-width: 3px; }
 .catapult-popup--ding { font-size: 40px; }
+.catapult-popup--shout { font-size: 34px; }
 .catapult-ring { position: absolute; width: 20px; height: 20px; border-width: 3px; border-radius: 50%; translate: -50% -50%; }
 
 /* 맞았다 표시 — 화면 한가운데 X자 네 줄. 평소엔 투명, 맞은 순간 커졌다가 줄며 사라진다. */
@@ -115,3 +116,14 @@
 .catapult-hit-line--b { left: 24px; top: -24px; rotate: -45deg; }
 .catapult-hit-line--c { left: -24px; top: 24px; rotate: -45deg; }
 .catapult-hit-line--d { left: 24px; top: 24px; rotate: 45deg; }
+
+/* 등수 — 남은 시간 막대 바로 아래 한 줄. 오르면 잠깐 커졌다 돌아온다. */
+.catapult-rank { position: absolute; top: 142px; width: 100%; -unity-text-align: middle-center; font-size: 24px; color: rgb(255, 255, 255); -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); transition-property: scale, color; transition-duration: 0.3s; display: none; }
+.catapult-rank--up { scale: 1.5 1.5; color: rgb(255, 214, 64); transition-duration: 0s; }
+
+.catapult-call { position: absolute; bottom: 14%; width: 100%; -unity-text-align: middle-center; font-size: 32px; color: rgb(255, 226, 122); -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.7); display: none; }
+
+/* 황금 타임 — 시작할 때 크게 튀어나왔다가 사라진다. 막대는 끝날 때까지 금색이다. */
+.catapult-golden { position: absolute; top: 24%; width: 100%; -unity-text-align: middle-center; font-size: 68px; -unity-font-style: bold; color: rgb(255, 214, 64); -unity-text-outline-width: 4px; -unity-text-outline-color: rgb(122, 62, 0); opacity: 0; scale: 0.5 0.5; transition-property: opacity, scale; transition-duration: 0.25s; transition-timing-function: ease-out-back; }
+.catapult-golden--on { opacity: 1; scale: 1 1; }
+.catapult-time-fill--golden { background-color: rgb(255, 200, 30); }

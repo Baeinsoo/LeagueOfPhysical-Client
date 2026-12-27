@@ -82,6 +82,7 @@ namespace LOP
             {
                 var t = volley[i];
                 string code = md.Tables.TbArcheryTarget.GetOrDefault(t.KindId)?.Code;
+                if (ArcheryCatapultLooks.IsAppleMan(code)) { continue; }
                 string key = code ?? string.Empty;
                 var go = Take(key, code, t.Radius);
                 //  발사 틱의 각으로 커진다 — 진짜 표적으로 바뀌는 순간 접시·종이 안 튄다.

@@ -7,6 +7,16 @@ using System.Threading;
 
 namespace LOP.UI
 {
+    /// <summary>로비가 지금 무엇을 하고 있나.</summary>
+    public enum LobbyFlow
+    {
+        /// <summary>하던 경기·매칭이 있는지 서버에 묻는 중.</summary>
+        Checking,
+        Idle,
+        /// <summary>매칭 중이거나 경기로 들어가는 중.</summary>
+        Busy,
+    }
+
     /// <summary>
     /// 매칭 기능의 프레젠테이션 어댑터. Model인 MatchStateMachine(FSM)을 주시해 매칭 진행 상태를
     /// R3 신호(IsMatching)로 노출하고, Play/Cancel 커맨드를 FSM 이벤트로 전달한다.
@@ -26,6 +36,7 @@ namespace LOP.UI
         private readonly LatestOnly _recentRequests = new();
 
         private readonly ReactiveProperty<bool> _isMatching = new(false);
+        private readonly ReactiveProperty<LobbyFlow> _flow = new(LobbyFlow.Checking);
         private readonly Subject<CancellationReason> _matchmakingFailed = new();
         private readonly ReactiveProperty<int> _selectedGameIndex = new(0);
         private readonly ReactiveProperty<int> _selectedMapIndex = new(0);
@@ -49,6 +60,8 @@ namespace LOP.UI
 
         /// <summary>매칭 진행 중 여부. 코디네이터가 구독해 대기 오버레이를 열고/닫는다.</summary>
         public ReadOnlyReactiveProperty<bool> IsMatching => _isMatching;
+
+        public ReadOnlyReactiveProperty<LobbyFlow> Flow => _flow;
 
         /// <summary>매칭이 실패로 끝났다. 코디네이터가 구독해 안내를 띄운다(목적지는 VM이 모른다).</summary>
         public Observable<CancellationReason> MatchmakingFailed => _matchmakingFailed;
@@ -319,6 +332,7 @@ namespace LOP.UI
         private void OnStateChange(IState<MatchEvent> previous, IState<MatchEvent> current)
         {
             _isMatching.Value = current is InMatchmaking;
+            _flow.Value = FlowOf(current);
 
             //  대기를 벗어나는 순간에만 본다. FSM이 벗어나는 계기가 위치 변화 구독이므로,
             //  여기 도달했을 때 위치 값은 이미 새것(None + 사유)이다.
@@ -335,6 +349,14 @@ namespace LOP.UI
             }
         }
 
+        public static LobbyFlow FlowOf(IState<MatchEvent> state) => state switch
+        {
+            null => LobbyFlow.Checking,
+            CheckMatch => LobbyFlow.Checking,
+            Idle => LobbyFlow.Idle,
+            _ => LobbyFlow.Busy,
+        };
+
         public void Dispose()
         {
             _matchStateMachine.onStateChange -= OnStateChange;
@@ -346,6 +368,7 @@ namespace LOP.UI
             _rankCard.Dispose();
             _recentPlacements.Dispose();
             _isMatching.Dispose();
+            _flow.Dispose();
             _matchmakingFailed.Dispose();
             _selectedGameIndex.Dispose();
             _selectedMapIndex.Dispose();

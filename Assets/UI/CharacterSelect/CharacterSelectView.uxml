@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:lop="LOP.UI">
+    <!-- 첫 선수 고르기. 선수는 뒤의 3D 무대에 서 있고, 누르는 칸은 코드가 character-zones에 넣는다. -->
+    <ui:VisualElement name="character-root" class="kit character-root">
+        <ui:VisualElement name="character-zones" class="character-zones" picking-mode="Ignore" />
+        <ui:VisualElement class="safe-area" picking-mode="Ignore">
+            <ui:Label text="내 선수를 골라 주세요" class="kit-title character-title" picking-mode="Ignore" />
+            <ui:VisualElement class="character-note" picking-mode="Ignore">
+                <ui:Label name="character-hint" text="라커룸에서 언제든 바꿀 수 있어요" class="kit-text character-note__text" picking-mode="Ignore" />
+                <ui:Label name="character-message" class="kit-text character-note__text character-note__text--failed" picking-mode="Ignore" />
+                <ui:Button name="character-later" class="kit-press kit-action kit-action--small kit-action--navy kit-btn character-later">
+                    <lop:KitPlate class="kit-slant kit-action__face" />
+                    <ui:Label text="나중에" class="kit-title kit-btn__label" />
+                </ui:Button>
+            </ui:VisualElement>
+            <ui:Button name="character-start" class="kit-press kit-action character-start">
+                <lop:KitPlate class="kit-slant kit-action__face" />
+                <ui:Label text="시작" class="kit-action__label" />
+            </ui:Button>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

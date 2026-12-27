@@ -6,6 +6,10 @@ namespace LOP
     [DefaultExecutionOrder(100)]
     public sealed class LobbyBackdrop : MonoBehaviour
     {
+        /// <summary>발밑 그림자를 그릴 수 있는 선수 수 — 셰이더의 _Stands 칸 수와 같다.</summary>
+        public const int MaxStands = 6;
+
+        private readonly Vector4[] _stands = new Vector4[MaxStands];
         private Camera _camera;
         private GameObject _panel;
         private Material _material;
@@ -26,6 +30,7 @@ namespace LOP
             _panel.transform.SetParent(cam.transform, false);
             _panel.transform.localPosition = Vector3.forward * 7f;
             _material = new Material(shader);
+            ResetStands();
             var renderer = _panel.GetComponent<Renderer>();
             renderer.sharedMaterial = _material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -36,6 +41,20 @@ namespace LOP
         {
             _ranked = ranked;
             _material.mainTexture = ranked ? _night : _day;
+        }
+
+        /// <summary>발밑 그림자 자리 — x는 화면 가로(0~1), scale은 선수 크기(0이면 그리지 않는다).</summary>
+        public void SetStand(int index, float x, float scale)
+        {
+            if (index >= MaxStands) return;
+            _stands[index] = new Vector4(x, scale, 0f, 0f);
+            _material.SetVectorArray("_Stands", _stands);
+        }
+
+        /// <summary>가운데 한 명(평소 로비).</summary>
+        public void ResetStands()
+        {
+            for (int i = 0; i < MaxStands; i++) SetStand(i, .5f, i == 0 ? 1f : 0f);
         }
 
         private void LateUpdate()

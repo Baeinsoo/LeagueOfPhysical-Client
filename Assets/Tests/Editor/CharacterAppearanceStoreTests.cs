@@ -82,5 +82,20 @@ namespace LOP.Tests
 
             Assert.AreEqual(new CharacterAppearance(105, 204), store.Current.CurrentValue);
         }
+
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(null, false, Description = "이 칸이 없는 옛 서버 — 고르기 화면을 띄우지 않는다")]
+        public void 고른_적_없다고_서버가_알려_줄_때만_골라야_한다(bool? chosen, bool needs)
+        {
+            var response = Ok(101, 201);
+            response.bodyStyleChosen = chosen;
+            var store = NewStore((_, __) => UniTask.FromResult(response));
+            Assert.IsFalse(store.NeedsBodyStyleChoice.CurrentValue, "받기 전엔 모른다");
+
+            store.RefreshAsync(CancellationToken.None).Forget();
+
+            Assert.AreEqual(needs, store.NeedsBodyStyleChoice.CurrentValue);
+        }
     }
 }

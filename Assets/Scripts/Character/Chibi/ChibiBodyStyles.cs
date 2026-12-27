@@ -15,6 +15,9 @@ namespace LOP
     /// </summary>
     public static class ChibiBodyStyles
     {
+        /// <summary>고를 수 있는 캐릭터 전부, 보이는 순서대로. 첫 고르기 화면과 라커룸이 이 목록을 쓴다.</summary>
+        public static readonly System.Collections.Generic.IReadOnlyList<ChibiBodyStyle> All = new[] { ChibiBodyStyle.Boy, ChibiBodyStyle.Girl };
+
         /// <summary>0(모름)·없는 번호는 소년 — 프리팹이 켜 둔 기본과 같다.</summary>
         public static ChibiBodyStyle Resolve(int id) => id == (int)ChibiBodyStyle.Girl ? ChibiBodyStyle.Girl : ChibiBodyStyle.Boy;
 

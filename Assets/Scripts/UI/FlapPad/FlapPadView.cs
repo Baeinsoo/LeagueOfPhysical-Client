@@ -167,7 +167,8 @@ namespace LOP.UI
             bool hint = popup.Kind == FlappyMotePopupKind.Hint;
             bool plenty = popup.Kind == FlappyMotePopupKind.Plenty;
             bool dive = popup.Kind == FlappyMotePopupKind.Dive;
-            int ms = hint ? 1800 : 900;
+            int ms = hint ? 1800 : (dive ? 600 : 900);
+            int hold = hint ? 900 : (dive ? 500 : 60);   // 또렷하게 머무는 시간
             float width = hint ? 360f : (dive ? 110f + 70f * popup.Strength : 220f);
             var label = new Label(popup.Text) { pickingMode = PickingMode.Ignore };
             label.style.position = Position.Absolute;
@@ -199,8 +200,8 @@ namespace LOP.UI
             {
                 label.style.top = at.y - 20f - (hint ? 18f : 46f);
                 label.style.opacity = 0f;
-            }).StartingIn(hint ? 900 : 60);
-            label.schedule.Execute(() => label.RemoveFromHierarchy()).StartingIn(ms + (hint ? 900 : 60) + 50);
+            }).StartingIn(hold);
+            label.schedule.Execute(() => label.RemoveFromHierarchy()).StartingIn(ms + hold + 50);
         }
 
         private bool _disposed;

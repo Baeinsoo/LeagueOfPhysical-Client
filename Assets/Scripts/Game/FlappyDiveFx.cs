@@ -26,6 +26,8 @@ namespace LOP
         private static readonly Color HeatSky = new Color(0.56f, 0.9f, 1f, 1f);
         private static readonly Color HeatYellow = new Color(1f, 0.89f, 0.36f, 1f);
         private static readonly Color HeatOrange = new Color(1f, 0.54f, 0.24f, 1f);
+        //  남의 새는 그림의 움직임으로 보므로 그림이 한 장 멈칫하면 낙하가 끊긴 것처럼 보인다 — 이만큼(초)은 이어진 것으로 친다.
+        private const float RemoteDiveGrace = 0.1f;
         private const float RushVolume = 0.12f;
         private const float GainShown = 0.08f;       // 이보다 적게 모은 낙하는 숫자를 안 띄운다(칸)
         private const float GainFull = 0.6f;         // 이만큼 모으면 숫자가 가장 크다(칸)
@@ -99,6 +101,7 @@ namespace LOP
             public float RenderVy;
             public float Strength;   // 0 = 충전 안 함, 0.4~1 = 충전 세기
             public float DiveTime;   // 이어 떨어진 시간(초)
+            public float NotDiving;  // 낙하가 끊긴 지 얼마나 됐나(초)
             public float Heat;       // 0~1, 깊은 낙하 맵에서만
             public bool Seen;        // 이번 프레임에 그림을 찾았나
             public Color Tint = Cyan; // 지금 색(단계 색으로 부드럽게 옮겨 간다)
@@ -181,7 +184,15 @@ namespace LOP
                     target = 0.4f + 0.6f * k;
                 }
                 bird.Strength = target;
-                bird.DiveTime = target > 0f ? bird.DiveTime + deltaTime : 0f;
+                bird.NotDiving = target > 0f ? 0f : bird.NotDiving + deltaTime;
+                if (target > 0f)
+                {
+                    bird.DiveTime += deltaTime;
+                }
+                else if (mine || bird.NotDiving > RemoteDiveGrace)
+                {
+                    bird.DiveTime = 0f;
+                }
                 bird.Heat = Deep ? Mathf.Clamp01(bird.DiveTime / rules.DiveRampSeconds) : 0f;
                 AnimateBird(bird, center, deltaTime);
 
@@ -201,6 +212,8 @@ namespace LOP
                     continue;
                 }
                 pair.Value.Strength = 0f;
+                pair.Value.DiveTime = 0f;
+                pair.Value.Heat = 0f;
                 FadeOut(pair.Value, deltaTime);
                 if (entityRegistry.Get(pair.Key) == null)
                 {
@@ -218,6 +231,7 @@ namespace LOP
             {
                 FadeFill(deltaTime);
                 diving = false;
+                lastCharge = -1f;   // 다시 나타나면 처음 보는 게이지부터 센다
                 ShowRing(default, 0f);
                 feed.SetDiveHeat(0f);
             }
@@ -424,11 +438,13 @@ namespace LOP
                 return;
             }
             diving = false;
-            //  날갯짓한 틱도 게이지가 먼저 차고 나서 뜬다 — 그 마지막 몫까지. 대시로 끝났으면 한 칸 줄어 있어 앞 장 값이 남는다.
-            float gain = Mathf.Max(diveGain, charge - diveFrom);
+            //  끝난 틱도 게이지가 먼저 차고 나서 날갯짓·대시가 나간다 — 그 마지막 몫까지 센다. 대시로 끝났으면 쓴 한 칸을 되돌려 놓고 센다.
+            bool dashed = charge < diveFrom + diveGain - 0.5f;
+            float gain = Mathf.Max(diveGain, charge + (dashed ? 1f : 0f) - diveFrom);
             if (stunned == false && gain > GainShown)
             {
-                feed.Publish(new FlappyMotePopup(center + Vector3.up * 1.5f, "+" + Mathf.RoundToInt(gain * 100f),
+                //  새의 뒤쪽 아래 — 낙하가 끝난 새는 앞으로 떠오르므로 위에 두면 새를 가린다.
+                feed.Publish(new FlappyMotePopup(center + new Vector3(-1.6f, -0.4f, 0f), "+" + Mathf.RoundToInt(gain * 100f),
                                                  FlappyMotePopupKind.Dive, Mathf.Clamp01(gain / GainFull)));
             }
         }

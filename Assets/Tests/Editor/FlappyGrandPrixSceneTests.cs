@@ -52,7 +52,8 @@ public class FlappyGrandPrixSceneTests
         {
             FlappyMapRules rules = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<FlappyMapRules>()).Single();
             Assert.IsTrue(rules.ManualDash && rules.DiveCharge);
-            Assert.AreEqual(FlappyGrandPrixCourseBuilder.DeepDive, (rules.DiveStartRate, rules.DiveRate, rules.DiveRampSeconds));
+            Assert.AreEqual(FlappyGrandPrixCourseBuilder.DeepDive, (rules.DiveStartRate, rules.DiveFullRate, rules.DiveRampSeconds));
+            Assert.AreEqual(FlappyMapRulesField.DefaultDiveRate, rules.DiveRate, "새 칸을 모르는 옛 앱·옛 서버는 예전 빠르기로 돌아야 한다");
             Assert.IsTrue(rules.ComboOverride && rules.ComboStep == 0, "연속 날갯짓 보상은 이 맵에서 끈다");
         }
         finally

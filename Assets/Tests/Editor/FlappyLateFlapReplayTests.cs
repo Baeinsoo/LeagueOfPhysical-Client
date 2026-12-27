@@ -39,7 +39,7 @@ namespace LOP.Tests
             public readonly GameFramework.World.Entity Bird;
             public InputBuffer Buffer => Bird.Get<InputBuffer>();
 
-            public Side(int window)
+            public Side(int window, FlappyMapRulesField rules = null)
             {
                 Bird = new GameFramework.World.Entity(Id);
                 Bird.Add(new GameFramework.World.Transform { Position = new System.Numerics.Vector3(0f, 50f, 0f) });
@@ -47,13 +47,14 @@ namespace LOP.Tests
                 Bird.Add(new GameFramework.World.CapsuleShape(FlappyCorrectionFixture.Config().BodyRadius, FlappyCorrectionFixture.Config().BodyHeight));
                 Bird.Add(new EntityKind(EntityType.Character));
                 Bird.Add(new FlappyStun());
+                if (rules != null) { Bird.Add(new FlappyDash()); }
                 Bird.Add(new InputBuffer { LateOneShotWindow = window });
                 Bird.Add(new OneShotReadiness());
                 Bird.Add(new GameFramework.World.Simulated());
                 Registry.Add(Bird);
                 var config = FlappyCorrectionFixture.Config();
                 World = new FlappyWorld(Registry, Events,
-                    new FlappyMoveSystem(config), new FlappyStunSystem(config), new FlappyDashSystem(config),
+                    new FlappyMoveSystem(config), new FlappyStunSystem(config), new FlappyDashSystem(config, rules),
                     new FinishSystem(new FinishLineBounds(FinishAxis.X), FinishAxis.X, increasing: true),
                     new FlappyWindmillField(), new FlappyBoostPadField(),
                     FlappyCorrectionFixture.NeverHit, new NoopMotionBridge(), layerMask: ~0);
@@ -72,6 +73,26 @@ namespace LOP.Tests
                 Assert.IsTrue(World.TryGetSavedMotion(t, Id, out var motion), $"{t}틱 저장본 없음");
                 return motion.Position;
             }
+        }
+
+        [Test]
+        public void 깊은_낙하_도중으로_되감아_재생해도_게이지가_같다()
+        {
+            var rules = new FlappyMapRulesField();
+            rules.Set(chaser: false, manualDash: true, diveCharge: true, diveStartRate: 0.05f, diveRampSeconds: 0.8f, diveFullRate: 2.2f);
+            var side = new Side(FlappyLateFlap.WindowTicks, rules);
+            for (long t = 1; t <= 60; t++) { side.Tick(t, new InputCommand()); }
+            var dash = side.Bird.Get<FlappyDash>();
+            float charge = dash.Charge;
+            int ticks = dash.DiveTicks;
+            Assert.Greater(charge, 0.3f, "전제: 깊이 떨어져 찼다");
+
+            side.World.LoadState(35);
+            Assert.That(dash.DiveTicks, Is.InRange(1, ticks - 1), "전제: 낙하 도중이다");
+            for (long t = 36; t <= 60; t++) { side.Tick(t, new InputCommand()); }
+
+            Assert.AreEqual(charge, dash.Charge, 1e-6f);
+            Assert.AreEqual(ticks, dash.DiveTicks);
         }
 
         /// <summary>내 예측을 굴리는 클라: 입력 기록 + 되감기.</summary>

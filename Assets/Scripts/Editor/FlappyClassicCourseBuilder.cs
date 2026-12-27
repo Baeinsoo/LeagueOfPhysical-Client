@@ -362,7 +362,8 @@ namespace LOP.EditorTools
             rules.MoteReach = moteReach ?? LOP.FlappyMapRulesField.DefaultMoteReach;
             rules.DiveCharge = diveCharge;
             rules.DiveMinFallRatio = LOP.FlappyMapRulesField.DefaultDiveMinFallRatio;
-            rules.DiveRate = deepDive?.full ?? LOP.FlappyMapRulesField.DefaultDiveRate;
+            rules.DiveRate = LOP.FlappyMapRulesField.DefaultDiveRate;
+            rules.DiveFullRate = deepDive?.full ?? 0f;
             rules.DiveStartRate = deepDive?.start ?? 0f;
             rules.DiveRampSeconds = deepDive?.ramp ?? 0f;
             //  보상을 끄는 맵만 덮어쓴다 — 나머지는 코드 기본표를 따른다.

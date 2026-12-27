@@ -43,7 +43,7 @@ public class FlappyDiveFxTests
         }
         var rules = new FlappyMapRulesField();
         rules.Set(chaser: false, manualDash: true, diveCharge: dive,
-                  diveRate: deep ? 2.2f : FlappyMapRulesField.DefaultDiveRate, diveStartRate: deep ? 0.05f : 0f, diveRampSeconds: deep ? 0.8f : 0f);
+                  diveFullRate: deep ? 2.2f : 0f, diveStartRate: deep ? 0.05f : 0f, diveRampSeconds: deep ? 0.8f : 0f);
         feed = new FlappyMoteFeed();
         fx = new LOP.FlappyDiveFx(new PlayerContext { entityId = "me" }, registry, rules, Config(), feed);
         var views = new Dictionary<string, UnityEngine.Transform>();
@@ -162,6 +162,54 @@ public class FlappyDiveFxTests
         Make(deep: true);
         var shown = GainPopups(() => { Fall(0f); registry.Get("me").Get<FlappyDash>().Charge = 0.4f; }, from: 0.9f, to: 1.4f);
         Assert.AreEqual("+50", shown[0].Text);
+    }
+
+    [Test]
+    public void 대시를_누른_틱에_더_찬_몫도_숫자에_든다()
+    {
+        Make(deep: true);
+        var shown = GainPopups(() => { Fall(0f); registry.Get("me").Get<FlappyDash>().Charge = 0.44f; }, from: 0.9f, to: 1.4f);
+        Assert.AreEqual("+54", shown[0].Text);
+    }
+
+    [Test]
+    public void 남의_새는_그림이_한_장_멈칫해도_깊이가_이어진다()
+    {
+        var views = Make(deep: true);
+        float y = 0f;
+        void Drop(float speed) { y -= speed * 0.016f; views["other"].position = new Vector3(0f, y, 0f); fx.Tick(0.016f); }
+        for (int i = 0; i < 70; i++) { Drop(11.25f); }
+        Assert.AreEqual(1f, fx.HeatOf("other"));
+        Drop(0f);
+        for (int i = 0; i < 5; i++) { Drop(11.25f); }
+        Assert.AreEqual(1f, fx.HeatOf("other"));
+
+        for (int i = 0; i < 10; i++) { Drop(-10f); }   // 진짜 날갯짓
+        for (int i = 0; i < 12; i++) { Drop(11.25f); }
+        Assert.Less(fx.HeatOf("other"), 0.5f, "날갯짓 뒤엔 처음부터");
+    }
+
+    [Test]
+    public void 그림이_사라졌다_돌아오면_낡은_깊이와_게이지를_잇지_않는다()
+    {
+        var views = Make(deep: true);
+        var popups = new List<FlappyMotePopup>();
+        using var _ = feed.Popups.Subscribe(popups.Add);
+        var dash = registry.Get("me").Get<FlappyDash>();
+        dash.Charge = 0.2f;
+        Fall(11.25f);
+        for (int i = 0; i < 60; i++) { fx.Tick(0.016f); }
+
+        var view = views["me"];
+        views.Remove("me");
+        fx.Tick(0.016f);
+        dash.Charge = 0.9f;
+        views["me"] = view;
+        fx.Tick(0.016f);
+        Assert.Less(fx.HeatOf("me"), 0.1f);
+        Fall(-10f);
+        fx.Tick(0.016f);
+        Assert.IsEmpty(popups.FindAll(p => p.Kind == FlappyMotePopupKind.Dive));
     }
 
     [Test]

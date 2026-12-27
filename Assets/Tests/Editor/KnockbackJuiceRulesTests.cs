@@ -129,14 +129,13 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void ShotFired_Mine8_Others4_FlashShooter()
+        public void ShotFired_Mine8_Others4_NoSizeFlash()
         {
             var mine = Cues(new KnockbackFx(KnockbackFxKind.ShotFired, Vector3.zero, "me", mine: true, direction: Vector2.right));
             var other = Cues(new KnockbackFx(KnockbackFxKind.ShotFired, Vector3.zero, "you", direction: Vector2.right), d: 30f);
             Assert.AreEqual(8, mine.Bursts[0].Count);
             Assert.AreEqual(4, other.Bursts[0].Count);
-            Assert.AreEqual("me", mine.FlashId);
-            Assert.AreEqual(0.06f, mine.FlashSeconds, 1e-5f);
+            Assert.IsNull(mine.FlashId, "쏠 때 몸이 커지지 않는다 — 펀치 동작(KnockbackThrowFxView)이 대신한다");
             Assert.Less(other.Sounds[0].volume, mine.Sounds[0].volume);
         }
     

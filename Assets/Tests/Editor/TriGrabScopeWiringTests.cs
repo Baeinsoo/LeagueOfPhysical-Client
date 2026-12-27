@@ -103,7 +103,7 @@ namespace LOP.Tests
             Assert.AreSame(camera, container.Resolve(typeof(CameraController)));
 
             //  그림·카메라가 스코프에 걸려 있다 — 빠지면 카드·손·두더지·로봇·주문이 안 그려진다(에러 없이).
-            Assert.IsFalse(container.TryResolve(typeof(BrickWallRecordReporter), out _), "맵 23(링)은 벽 허물기 기록을 안 적는다");
+            Assert.IsFalse(container.TryResolve(typeof(BrickWallRecordReporter), out _), "맵 23(링)은 장독 와장창 기록을 안 적는다");
             Assert.IsNotNull(container.Resolve(typeof(TriGrabCameraFit)));
             Assert.IsNotNull(container.Resolve(typeof(TriGrabCardsView)));
             Assert.IsNotNull(container.Resolve(typeof(TriGrabMoleView)));
@@ -120,7 +120,7 @@ namespace LOP.Tests
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.TriGrabHudView)));
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.RaceStartView)), "카운트다운 화면 — 빠지면 코디네이터가 열 때 터진다");
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.LeaveMatchConfirmView)), "나가기 확인 화면");
-            Assert.Throws<VContainerException>(() => container.Resolve(typeof(BrickWallArenaDecor)), "맵 23엔 벽 허물기 경기장 장식이 없다");
+            Assert.Throws<VContainerException>(() => container.Resolve(typeof(BrickWallArenaDecor)), "맵 23엔 장독 와장창 경기장 장식이 없다");
             //  상태 수신기·HUD 여는 쪽은 엔트리포인트라 Build가 이미 만들어 봤다(의존이 빠졌으면 Build에서 터진다).
         }
 
@@ -165,6 +165,8 @@ namespace LOP.Tests
             var alive = container.Resolve(typeof(BrickWallAliveFx));
             Assert.IsNotNull(alive, "생기 연출(막판·잔해·끝)");
             Assert.AreSame(alive, container.Resolve(typeof(BrickWallAliveFx)));
+            Assert.AreSame(container.Resolve(typeof(BrickJarView)), container.Resolve(typeof(BrickJarView)), "탑 그림은 하나");
+            Assert.IsNotNull(container.Resolve(typeof(BrickJarLesson)), "입장 예시");
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.BrickWallHudViewModel)), "HUD가 생기 연출을 받는다");
             Assert.Throws<VContainerException>(() => container.Resolve(typeof(TriGrabCardsView)), "맵 24는 원판 그림이 없다");
             Assert.Throws<VContainerException>(() => container.Resolve(typeof(TriGrabClientState)));
@@ -208,7 +210,7 @@ namespace LOP.Tests
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.PalmHudView)));
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.RaceStartView)));
             Assert.IsNotNull(container.Resolve(typeof(LOP.UI.LeaveMatchConfirmView)));
-            Assert.Throws<VContainerException>(() => container.Resolve(typeof(BrickWallTowersView)));
+            Assert.Throws<VContainerException>(() => container.Resolve(typeof(BrickJarView)));
             Assert.Throws<VContainerException>(() => container.Resolve(typeof(TriGrabCardsView)));
         }
 

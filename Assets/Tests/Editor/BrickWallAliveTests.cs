@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace LOP.Tests
 {
-    /// <summary>벽 허물기 생기 연출(시안 v6) — 막판 긴장·추월·잔해·쳐다보기·깡충·끝 연출. 그림·소리만 바뀐다.</summary>
+    /// <summary>장독 와장창 생기 연출 — 막판 긴장·추월·쳐다보기·끝 연출. 그림·소리만 바뀐다.</summary>
     public class BrickWallAliveTests
     {
         private sealed class Store : IGameDataStore
@@ -20,14 +20,11 @@ namespace LOP.Tests
         private sealed class Sound : IBrickWallSound
         {
             public int Crowd, Heart, Up, Down;
-            public void PlayComboTier(int combo) { }
-            public void PlayBolt() { }
             public void PlayCountBeat() { }
             public void PlayGo() { }
             public void PlayRank(bool up) { if (up) Up++; else Down++; }
             public void PlayHeart() => Heart++;
             public void PlayCrowd() => Crowd++;
-            public void PlayTick(int combo) { }
         }
 
         private static BrickWallClientState StateWith(int n, int mySeat, bool start = true, System.Func<long> gameplayStart = null)
@@ -40,19 +37,9 @@ namespace LOP.Tests
             return state;
         }
 
-        private static Camera MyCamera(GameObject go, int seat, int n, float aspect, float tension)
-        {
-            var cam = go.AddComponent<Camera>();
-            cam.fieldOfView = BrickWallCameraPose.FieldOfView;
-            cam.aspect = aspect;
-            BrickWallCameraPose.Place(seat, n, 0f, 0f, tension, out var pos, out var rot);
-            cam.transform.SetPositionAndRotation(pos, rot);
-            return cam;
-        }
-
         private static void Finish(BrickPlayer p, long tick)
         {
-            p.Idx = p.Queue.Count;
+            p.Idx = 40;
             p.DoneTick = tick;
         }
 
@@ -61,19 +48,24 @@ namespace LOP.Tests
         [Test]
         public void 막판은_판_중_미완주_남은_3개_이하일_때만()
         {
-            var p = new BrickPlayer();
-            for (int i = 0; i < 5; i++) p.Queue.Add(new BrickCell());
-            p.Idx = 1;
-            Assert.IsFalse(BrickWallAlive.IsTense(p, BrickPhase.Live), "남은 4 — 아직");
+            var m = new BrickMatch(1, 5);
+            var p = m.AddPlayer("me");
             p.Idx = 2;
-            Assert.IsTrue(BrickWallAlive.IsTense(p, BrickPhase.Live), "양성: 남은 3");
+            Assert.IsFalse(BrickWallAlive.IsTense(m, p), "판 전");
+            m.Start(0);
+            p.Idx = 1;
+            Assert.IsFalse(BrickWallAlive.IsTense(m, p), "남은 4 — 아직");
+            p.Idx = 2;
+            Assert.IsTrue(BrickWallAlive.IsTense(m, p), "양성: 남은 3");
             p.Idx = 4;
-            Assert.IsTrue(BrickWallAlive.IsTense(p, BrickPhase.Live), "남은 1");
-            Assert.IsFalse(BrickWallAlive.IsTense(p, BrickPhase.Waiting), "판 전");
-            Assert.IsFalse(BrickWallAlive.IsTense(p, BrickPhase.Over), "판 끝");
-            Finish(p, 10);
-            Assert.IsFalse(BrickWallAlive.IsTense(p, BrickPhase.Live), "다 허물었다");
-            Assert.IsFalse(BrickWallAlive.IsTense(null, BrickPhase.Live));
+            Assert.IsTrue(BrickWallAlive.IsTense(m, p), "남은 1");
+            Assert.IsFalse(BrickWallAlive.IsTense(m, null));
+            m.Restore(BrickPhase.Over, 0, 100, 2);
+            Assert.IsFalse(BrickWallAlive.IsTense(m, p), "판 끝");
+            m.Restore(BrickPhase.Live, 0, -1, 3);
+            p.Idx = 5;
+            p.DoneTick = 10;
+            Assert.IsFalse(BrickWallAlive.IsTense(m, p), "다 깼다");
         }
 
         [Test]
@@ -126,40 +118,6 @@ namespace LOP.Tests
             Assert.AreEqual(0f, BrickWallAlive.VignetteWeight(new Vector2(0.5f, 0.5f)), "가운데는 0");
         }
 
-        [TestCase(4, 0, 2532f / 1170f)]
-        [TestCase(4, 2, 16f / 9f)]
-        [TestCase(8, 3, 2532f / 1170f)]
-        [TestCase(8, 7, 16f / 9f)]
-        public void 막판에_다가간_카메라도_얼굴판과_판_넷이_겹치지_않고_가장자리_어둠_밖이다(int n, int seat, float aspect)
-        {
-            var go = new GameObject("TestCam");
-            try
-            {
-                var cam = MyCamera(go, seat, n, aspect, 1f);
-                BrickWallCameraPose.Place(seat, n, 0f, 0f, 0f, out var calmPos, out _);
-                Assert.Greater(Vector3.Distance(calmPos, cam.transform.position), 0.3f, "양성: 실제로 다가갔다");
-                var face = BrickWallPopLayout.FaceRect(cam, seat, n);
-                Vector2 brick = cam.WorldToViewportPoint(BrickWallLayout.BottomBrickFront(seat, n));
-                var panels = new List<Rect>();
-                BrickWallPopLayout.PanelRects(brick, aspect, panels);
-                var all = new List<Rect>(panels) { face };
-                foreach (var p in panels) Assert.IsFalse(p.Overlaps(face), $"판 {p}이 얼굴판 {face}과 겹친다");
-                foreach (var r in all)
-                {
-                    float band = BrickWallAlive.VignetteBand;
-                    Assert.GreaterOrEqual(r.xMin, band, $"{r}가 가장자리 어둠 띠에 걸친다");
-                    Assert.LessOrEqual(r.xMax, 1f - band, $"{r}");
-                    Assert.GreaterOrEqual(r.yMin, band, $"{r}");
-                    Assert.LessOrEqual(r.yMax, 1f - band, $"{r}");
-                    Assert.AreEqual(0f, BrickWallAlive.VignetteWeight(r.min) + BrickWallAlive.VignetteWeight(r.max), $"{r} 모서리에 어둠이 칠해진다");
-                }
-            }
-            finally
-            {
-                Object.DestroyImmediate(go);
-            }
-        }
-
         // ---------------------------------------------------------------- 추월
 
         [Test]
@@ -173,7 +131,7 @@ namespace LOP.Tests
             Assert.AreEqual(1, t.Update(1, true, 2.2, false), "오름 — 추월!");
             Assert.AreEqual(0, t.Update(1, true, 2.3, false));
             Assert.AreEqual(0, t.Update(3, false, 9.0, false), "판 밖");
-            Assert.AreEqual(0, t.Update(1, true, 9.1, true), "내가 이미 다 허물었다");
+            Assert.AreEqual(0, t.Update(1, true, 9.1, true), "내가 이미 다 깼다");
             Assert.AreEqual("추월!", BrickWallAlive.OvertakeUpText);
             Assert.AreEqual("추월당함", BrickWallAlive.OvertakeDownText);
         }
@@ -296,100 +254,6 @@ namespace LOP.Tests
             Assert.AreEqual(0f, later, "다 닿으면 제자리");
         }
 
-        // ---------------------------------------------------------------- 잔해
-
-        [Test]
-        public void 잔해는_자리당_48개_넘으면_가장_오래된_것을_다시_쓴다()
-        {
-            var state = StateWith(2, 0);
-            var fx = new BrickWallAliveFx(state);
-            try
-            {
-                fx.Start();
-                float now = 0f;
-                var root = GameObject.Find("BrickWallAlive");
-                Assert.IsNotNull(root);
-                for (int i = 0; i < 40; i++)
-                {
-                    fx.OnFx(new BrickWallFxEvent { Kind = BrickWallFxKind.Break, EntityId = "me", Mine = true, Dir = i % 4 });
-                    for (int f = 0; f < 18; f++, now += 1f / 60f) fx.Refresh(now, 1f / 60f, double.NaN);   //  0.3초 간격
-                    Assert.AreEqual(Mathf.Min(2 * (i + 1), BrickWallAlive.RubbleMax), fx.RubbleCount("me"), $"{i}번째 깨짐");
-                    Assert.LessOrEqual(root.GetComponentsInChildren<MeshRenderer>(true).Length, BrickWallAlive.RubbleMax, "물체 수가 늘지 않는다");
-                }
-                fx.OnFx(new BrickWallFxEvent { Kind = BrickWallFxKind.Break, EntityId = "p1", Dir = 0 });
-                Assert.AreEqual(2, fx.RubbleCount("p1"), "자리마다 따로");
-            }
-            finally
-            {
-                fx.Dispose();
-            }
-        }
-
-        [TestCase(4, 0, 2532f / 1170f, 0f)]
-        [TestCase(4, 0, 2532f / 1170f, 1f)]
-        [TestCase(8, 3, 16f / 9f, 1f)]
-        public void 잔해는_떨어지는_동안에도_얼굴판과_판_넷을_가리지_않는다(int n, int seat, float aspect, float tension)
-        {
-            var state = StateWith(n, seat);
-            var fx = new BrickWallAliveFx(state);
-            var go = new GameObject("TestCam");
-            try
-            {
-                fx.Start();
-                var cam = MyCamera(go, seat, n, aspect, tension);
-                float now = 0f;
-                int seen = 0;
-                for (int i = 0; i < 30; i++)
-                {
-                    fx.OnFx(new BrickWallFxEvent { Kind = BrickWallFxKind.Break, EntityId = "me", Mine = true, Dir = i % 4 });
-                    for (int f = 0; f < 36; f++, now += 1f / 60f)
-                    {
-                        fx.Refresh(now, 1f / 60f, double.NaN);
-                        foreach (var t in fx.RubbleOf("me"))
-                        {
-                            seen++;
-                            var r = Bounds(cam, t.position, Mathf.Max(t.lossyScale.x, Mathf.Max(t.lossyScale.y, t.lossyScale.z)));
-                            Assert.IsFalse(BrickWallPopLayout.Blocked(r, cam, seat, n), $"{i} {f}: 잔해 {r}가 얼굴판·판을 가린다");
-                        }
-                    }
-                }
-                Assert.Greater(seen, 1000, "양성: 잔해가 실제로 보였다");
-            }
-            finally
-            {
-                fx.Dispose();
-                Object.DestroyImmediate(go);
-            }
-        }
-
-        /// <summary>잔해(정이십면체 — 꼭짓점이 반지름 = 가장 큰 배율 위) 하나가 화면에서 차지하는 네모. 원근 몫으로 10% 넉넉히.</summary>
-        private static Rect Bounds(Camera cam, Vector3 center, float radius)
-        {
-            var min = new Vector2(float.MaxValue, float.MaxValue);
-            var max = new Vector2(float.MinValue, float.MinValue);
-            var right = cam.transform.right * radius * 1.1f;
-            var up = cam.transform.up * radius * 1.1f;
-            foreach (var p in new[] { center + right, center - right, center + up, center - up })
-            {
-                Vector2 v = cam.WorldToViewportPoint(p);
-                min = Vector2.Min(min, v);
-                max = Vector2.Max(max, v);
-            }
-            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
-        }
-
-        // ---------------------------------------------------------------- 캐릭터 반응
-
-        [Test]
-        public void 콤보_5부터_깡충_10부터_더_높이()
-        {
-            Assert.AreEqual(0f, BrickWallAlive.ComboHop(4, true, 0.15f), "4 — 아직");
-            Assert.AreEqual(0.065f, BrickWallAlive.ComboHop(5, true, 0.15f), 1e-5f);
-            Assert.AreEqual(0.11f, BrickWallAlive.ComboHop(10, true, 0.15f), 1e-5f);
-            Assert.AreEqual(0f, BrickWallAlive.ComboHop(10, false, 0.15f), "틀림");
-            Assert.AreEqual(0f, BrickWallAlive.ComboHop(10, true, 0.3f), "0.3초에 끝");
-        }
-
         [Test]
         public void 쳐다보는_각도는_어느_자리에서든_1_3_라디안_안이고_그쪽을_향한다()
         {
@@ -418,25 +282,26 @@ namespace LOP.Tests
         {
             //  셋이면 맞은편 자리가 없다 — 정면(각도 0)으로 보는 경우가 없어 "돌았다"를 잴 수 있다.
             var state = StateWith(3, 0);
-            var view = new BrickWallHammerView(state, null, null, new ActorRegistry());
+            var view = new BrickJarView(state);
             try
             {
                 view.Start();
-                view.Refresh(1f, 10d, 10d);
+                view.Refresh(1f, 0.02f, 10d, 10d);
                 Finish(state.Match.Get("p1"), 20);
-                view.Refresh(1.02f, 20d, 20d);
-                view.Refresh(1.6f, 30d, 30d);
-                float me = view.LookYawOf("me"), p2 = view.LookYawOf("p2");
+                view.Refresh(1.02f, 0.02f, 20d, 20d);
+                view.Refresh(1.6f, 0.02f, 30d, 30d);
+                float me = view.LookOf("me"), p2 = view.LookOf("p2");
                 Assert.AreNotEqual(0f, me, "내 몸도 완주한 쪽을 본다");
                 Assert.AreNotEqual(0f, p2);
-                foreach (float y in new[] { me, p2 }) Assert.LessOrEqual(Mathf.Abs(y), BrickWallAlive.LookMax + 1e-5f);
-                Assert.AreEqual(0f, view.LookYawOf("p1"), "완주한 본인은 안 돌아본다");
+                Assert.AreEqual(0f, view.LookOf("p1"), "완주한 본인은 안 돌아본다");
 
-                Assert.AreEqual(BrickSwipeResult.Hit, BrickMatch.ApplySwipe(state.Me, state.Me.Current.Answer, 31));
-                view.Refresh(1.62f, 32d, 32d);
-                Assert.AreEqual(0f, view.LookYawOf("me"), "치면 제 탑으로 돌아온다");
-                view.Refresh(3.5f, 80d, 80d);
-                Assert.AreEqual(0f, view.LookYawOf("p2"), "1.2초 뒤 되돌아온다");
+                state.PredictSwipe(state.Match.Sequence.At(0, 0).Answer, 31);
+                Assert.AreEqual(1, state.Me.Idx, "준비: 맞혔다");
+                view.Refresh(1.62f, 0.02f, 32d, 32d);
+                view.Refresh(1.64f, 0.02f, 33d, 33d);
+                Assert.AreEqual(0f, view.LookOf("me"), "치면 제 탑으로 돌아온다");
+                view.Refresh(3.5f, 0.02f, 80d, 80d);
+                Assert.AreEqual(0f, view.LookOf("p2"), "1.2초 뒤 되돌아온다");
             }
             finally
             {
@@ -553,7 +418,7 @@ namespace LOP.Tests
         public void 끝_카메라는_0_9초에_1등_탑_앞에_닿아_머문다(int n, int mySeat, int firstSeat)
         {
             BrickWallCameraPose.PlaceFinale(mySeat, firstSeat, n, 0f, out var p0, out _);
-            BrickWallCameraPose.Place(mySeat, n, 0f, out var calm, out _);
+            BrickWallCameraPose.Place(mySeat, n, Vector2.zero, 0f, 0f, out var calm, out _);
             Assert.Less(Vector3.Distance(p0, calm), 1e-4f, "처음은 평소 자리");
             BrickWallCameraPose.PlaceFinale(mySeat, firstSeat, n, BrickWallAlive.FinaleCameraSeconds, out var p1, out var r1);
             BrickWallCameraPose.PlaceFinale(mySeat, firstSeat, n, 2.9f, out var p2, out _);
@@ -565,7 +430,7 @@ namespace LOP.Tests
                 cam.fieldOfView = BrickWallCameraPose.FieldOfView;
                 cam.aspect = 2532f / 1170f;
                 cam.transform.SetPositionAndRotation(p1, r1);
-                var v = cam.WorldToViewportPoint(BrickWallSeats.TowerPos(firstSeat, n) + Vector3.up * BrickWallLayout.PedestalH);
+                var v = cam.WorldToViewportPoint(BrickWallSeats.TowerPos(firstSeat, n) + Vector3.up * BrickJarShape.Pedestal);
                 Assert.Greater(v.z, 0f);
                 Assert.That(v.x, Is.InRange(0.3f, 0.7f), "1등 탑이 화면 가운데");
                 Assert.That(v.y, Is.InRange(0.3f, 0.7f));
@@ -668,7 +533,7 @@ namespace LOP.Tests
                 for (int i = 0; i < 30; i++) fx.Refresh(i * 0.02f, 0.02f, 10d);
                 Assert.AreEqual(0, sound.Heart, "남은 40 — 아직");
                 Assert.AreEqual(0f, fx.Tension);
-                state.Me.Idx = state.Me.Queue.Count - 2;
+                state.Me.Idx = 38;
                 for (int i = 0; i < 60; i++) fx.Refresh(1f + i * 0.02f, 0.02f, 10d);
                 Assert.AreEqual(3, sound.Heart, "남은 2 — 0.5초마다(1.2초에 세 번)");
                 Assert.Greater(fx.Tension, 0.9f);
@@ -676,36 +541,6 @@ namespace LOP.Tests
             finally
             {
                 fx.Dispose();
-            }
-        }
-
-        // ---------------------------------------------------------------- 불씨
-
-        [Test]
-        public void 콤보_10부터_깨질_때_망치_자리에_불씨가_오른다()
-        {
-            var state = StateWith(2, 0);
-            var view = new BrickWallTowersView(state);
-            try
-            {
-                view.Start();
-                view.Refresh(0f, 0f);
-                var me = state.Me;
-                Assert.AreEqual(BrickSwipeResult.Hit, BrickMatch.ApplySwipe(me, me.Current.Answer, 5));
-                view.Refresh(0.1f, 0f);
-                int plain = view.Pieces.LiveOf(BrickWallFx.Kind.Puff);
-                me.Streak = 9;
-                Assert.AreEqual(BrickSwipeResult.Hit, BrickMatch.ApplySwipe(me, me.Current.Answer, 6));
-                view.Refresh(0.2f, 0f);
-                Assert.AreEqual(plain * 2 + 3, view.Pieces.LiveOf(BrickWallFx.Kind.Puff), "먼지 + 내 불씨 셋");
-                var face = BrickWallLayout.BrickW * 0.5f;
-                var toFrame = Matrix4x4.TRS(BrickWallSeats.TowerPos(0, 2), BrickWallLayout.FrameRotation(0, 2), Vector3.one).inverse;
-                foreach (var p in view.Pieces.Pieces(BrickWallFx.Kind.Puff))
-                    Assert.Greater(Mathf.Abs(toFrame.MultiplyPoint3x4(p.T.position).x) - BrickWallFx.Radius(p), face - 0.05f, "옆면 바깥에서 오른다");
-            }
-            finally
-            {
-                view.Dispose();
             }
         }
 

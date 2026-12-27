@@ -1,0 +1,338 @@
+using System.Collections.Generic;
+using LOP.TriGrab;
+using LOP.TriGrab.Brick;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace LOP.Tests
+{
+    /// <summary>장독 와장창 그림 — 탑·깨짐·되살아남·글자·정답 보기·예시·카메라.</summary>
+    public class BrickJarViewTests
+    {
+        private const float Dt = 0.02f;
+
+        private sealed class Store : IGameDataStore
+        {
+            public GameInfo gameInfo { get; set; }
+            public string userEntityId { get; set; } = "me";
+            public string formerEntityId { get; set; }
+            public void Clear() { }
+        }
+
+        private static BrickWallClientState StateWith(int n, int mySeat)
+        {
+            var state = new BrickWallClientState(new Store());
+            var m = new BrickMatch(42);
+            for (int i = 0; i < n; i++) m.AddPlayer(i == mySeat ? "me" : "p" + i);
+            m.Start(0);
+            state.Apply(BrickWallWire.ToWire(m, 1));
+            return state;
+        }
+
+        /// <summary>그림과 그리는 시각을 함께 굴린다.</summary>
+        private sealed class Stage : System.IDisposable
+        {
+            public readonly BrickWallClientState State;
+            public readonly BrickJarView View;
+            public readonly List<BrickJarEvent> Events = new List<BrickJarEvent>();
+            public double Tick = 10;
+            private float now = 1f;
+
+            public Stage(int n = 2, int mySeat = 0)
+            {
+                State = StateWith(n, mySeat);
+                View = new BrickJarView(State);
+                View.Happened += Events.Add;
+                View.Start();
+                Run(0.1f);
+            }
+
+            public void Run(float seconds)
+            {
+                for (float t = 0f; t < seconds - 1e-4f; t += Dt)
+                {
+                    Tick += 1;
+                    now += Dt;
+                    View.Refresh(now, Dt, Tick, Tick);
+                }
+            }
+
+            /// <summary>규칙으로 한 번 친다. 맞는 쪽이면 right.</summary>
+            public BrickStrikeResult Strike(BrickPlayer p, bool right)
+            {
+                int answer = State.Match.Sequence.At(p.Idx, p.MissHere).Answer;
+                long at = (long)Tick;
+                return BrickMatch.ApplyStrike(State.Match.Sequence, p, right ? answer : 1 - answer, at, at);
+            }
+
+            public int Count(BrickJarHappening kind) => Events.FindAll(e => e.Kind == kind).Count;
+            public void Dispose() => View.Dispose();
+        }
+
+        [Test]
+        public void 메시는_비지_않고_재질은_분홍이_아니다()
+        {
+            using var s = new Stage(3);
+            s.Strike(s.State.Me, true);
+            s.Run(0.3f);
+            int meshes = 0;
+            foreach (var root in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            {
+                if (root.parent != null || !root.name.StartsWith("BrickJar")) continue;
+                foreach (var f in root.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (!f.gameObject.activeInHierarchy) continue;
+                    var r = f.GetComponent<MeshRenderer>();
+                    if (r == null || !r.enabled) continue;
+                    Assert.IsNotNull(f.sharedMesh, f.name);
+                    Assert.Greater(f.sharedMesh.vertexCount, 0, f.name);
+                    foreach (var m in r.sharedMaterials)
+                    {
+                        Assert.IsNotNull(m, f.name);
+                        Assert.IsTrue(m.shader.isSupported, m.name);
+                        StringAssert.DoesNotContain("Error", m.shader.name, m.name);
+                    }
+                    meshes++;
+                }
+            }
+            Assert.Greater(meshes, 60, "양성 대조: 실제로 훑었다");
+        }
+
+        [Test]
+        public void 큰_장독_속빛은_제_색_그대로다()
+        {
+            using var look = new BrickJarLook();
+            Assert.AreEqual(look.Core.vertexCount, look.Core.colors.Length);
+            foreach (var c in look.Core.colors) Assert.AreEqual(Color.white, c);
+        }
+
+        [Test]
+        public void 글자와_글자판은_내_탑_앞_장독에만_있다()
+        {
+            using var s = new Stage(3);
+            Assert.AreEqual(3, s.View.Mine.Tower.WordCount, "큰 글자 하나 + 좌우 보기 둘");
+            Assert.AreEqual(3, s.View.Mine.Tower.PlateCount);
+            foreach (var id in new[] { "p1", "p2" })
+            {
+                Assert.AreEqual(0, s.View.SeatOf(id).Tower.WordCount, id);
+                Assert.AreEqual(0, s.View.SeatOf(id).Tower.PlateCount, id);
+            }
+        }
+
+        [Test]
+        public void 맞히면_한_층_깨지고_탑이_한_층_내려앉는다()
+        {
+            using var s = new Stage();
+            Assert.AreEqual(BrickStrikeResult.Hit, s.Strike(s.State.Me, true));
+            s.Run(0.02f);
+            Assert.AreEqual(0, s.Count(BrickJarHappening.Break), "망치가 닿기 전");
+            s.Run(0.1f);
+            Assert.AreEqual(1, s.Count(BrickJarHappening.Break));
+            Assert.AreEqual(1, s.View.Mine.Tower.Floor);
+            Assert.Greater(s.View.Pieces.ShardsAlive, 0, "조각이 튄다");
+            s.Run(1f);
+            Assert.AreEqual(0f, s.View.Mine.Tower.Drop, 0.01f, "내려앉았다");
+        }
+
+        [Test]
+        public void 모아_치면_네_층이_한꺼번에_깨진다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            me.Charge = BrickConfig.FullCharge;
+            me.FuseUntilTick = 10000;
+            s.Run(0.4f);
+            Assert.AreEqual(0, me.Idx);
+            s.Strike(me, true);
+            Assert.AreEqual(BrickConfig.SmashFloors, me.Idx, "준비: 규칙이 네 층을 깼다");
+            s.Run(0.6f);
+            var breaks = s.Events.FindAll(e => e.Kind == BrickJarHappening.Break);
+            Assert.AreEqual(1, breaks.Count);
+            Assert.AreEqual(BrickConfig.SmashFloors, breaks[0].Floors);
+            Assert.AreEqual(BrickConfig.SmashFloors, s.View.Mine.Tower.Floor);
+            Assert.Greater(s.View.Pieces.ShardsAlive, 60);
+        }
+
+        [Test]
+        public void 예측이_틀려_되감기면_깨졌던_층이_되살아난다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            s.Strike(me, true);
+            s.Run(0.5f);
+            Assert.AreEqual(1, s.View.Mine.Tower.Floor, "준비: 한 층 깨졌다");
+            me.Idx = 0;
+            s.Run(0.3f);
+            Assert.AreEqual(0, s.View.Mine.Tower.Floor, "서버가 아니라고 하면 다시 세운다");
+            Assert.AreEqual(1, s.Count(BrickJarHappening.Break), "또 깨진 것으로 치지 않는다");
+        }
+
+        [Test]
+        public void 틀리면_기절하고_방금_틀린_문제의_정답을_보여_준다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            var missed = s.State.Match.Sequence.At(0, 0);
+            Assert.AreEqual(BrickStrikeResult.Miss, s.Strike(me, false));
+            var after = s.State.Match.Sequence.At(0, me.MissHere);
+            s.Run(0.5f);
+            var seat = s.View.Mine;
+            Assert.IsTrue(seat.Stunned);
+            Assert.IsTrue(s.View.Stun.IsShown("me"));
+            Assert.Greater(seat.Reveal, 0.5f, "정답 보기");
+            Assert.AreEqual(missed.Ink, seat.Tower.Cell.Ink);
+            Assert.AreEqual(missed.Word, seat.Tower.Cell.Word);
+            Assert.AreEqual(missed.Answer, seat.Tower.Cell.Answer);
+            Assert.AreEqual(0, s.Count(BrickJarHappening.Break), "틀리면 안 깨진다");
+            s.Run(1f);
+            Assert.IsFalse(seat.Stunned, "풀렸다");
+            Assert.IsFalse(s.View.Stun.IsShown("me"));
+            Assert.AreEqual(after.Ink, seat.Tower.Cell.Ink, "풀리면 새 문제");
+            Assert.AreEqual(after.Word, seat.Tower.Cell.Word);
+        }
+
+        [Test]
+        public void 큰_장독은_열여섯_번에_깨지고_앞에_있는_동안_글자가_없다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            me.Idx = 20;
+            me.BigHp = BrickConfig.BigHits;
+            s.Run(0.5f);
+            Assert.IsTrue(s.View.Mine.Tower.IsBigFront);
+            Assert.IsFalse(s.View.Mine.Tower.WordsShown);
+            for (int i = 0; i < BrickConfig.BigHits; i++)
+            {
+                s.Strike(me, i % 2 == 0);
+                s.Run(0.12f);
+            }
+            Assert.AreEqual(21, me.Idx, "준비: 규칙이 깼다");
+            s.Run(0.5f);
+            Assert.AreEqual(1, s.Count(BrickJarHappening.BigBreak));
+            Assert.AreEqual(BrickConfig.BigHits - 1, s.Count(BrickJarHappening.BigHit));
+            Assert.IsFalse(s.View.Mine.Tower.IsBigFront);
+            Assert.IsTrue(s.View.Mine.Tower.WordsShown, "다음 문제");
+        }
+
+        [Test]
+        public void 가득_모이면_별_넷이_켜지고_식으면_꺼진다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            me.Charge = BrickConfig.FullCharge;
+            me.Combo = 4;
+            me.FuseUntilTick = (long)s.Tick + 40;
+            s.Run(0.5f);
+            Assert.AreEqual(BrickConfig.FullCharge, s.View.Mine.Maul.StarsLit);
+            s.Run(0.6f);
+            Assert.AreEqual(BrickConfig.FullCharge, me.Charge, "준비: 상태의 충전은 그대로");
+            Assert.AreEqual(0, s.View.Mine.Maul.StarsLit, "식었다");
+            Assert.AreEqual(1, s.Count(BrickJarHappening.BurnOut));
+        }
+
+        [Test]
+        public void 조각은_여덟_명이_한꺼번에_깨도_상한을_넘지_않는다()
+        {
+            using var s = new Stage(8);
+            for (int round = 0; round < 6; round++)
+            {
+                foreach (var p in s.State.Match.Players)
+                {
+                    var who = p.EntityId == "me" ? s.State.Me : p;
+                    who.Charge = BrickConfig.FullCharge;
+                    who.FuseUntilTick = 100000;
+                    who.LockUntilTick = 0;
+                    s.Strike(who, true);
+                }
+                s.Run(0.4f);
+                Assert.LessOrEqual(s.View.Pieces.ShardsAlive, BrickJarFx.ShardLimit);
+            }
+            Assert.Greater(s.View.Pieces.ShardsAlive, 100, "양성 대조: 조각이 있다");
+        }
+
+        [Test]
+        public void 나간_선수의_탑과_별은_사라지고_Dispose하면_남지_않는다()
+        {
+            int before = Count("BrickJars");
+            var s = new Stage(2);
+            Assert.IsNotNull(s.View.SeatOf("p1"));
+            var root = s.View.SeatOf("p1").Root.gameObject;
+            var one = new BrickMatch(42);
+            one.AddPlayer("me");
+            one.Start(0);
+            s.State.Apply(BrickWallWire.ToWire(one, 2));
+            s.Run(0.1f);
+            Assert.IsNull(s.View.SeatOf("p1"));
+            Assert.IsTrue(root == null, "그림도 지운다");
+            Assert.AreEqual(before + 1, Count("BrickJars"));
+            s.Dispose();
+            Assert.AreEqual(before, Count("BrickJars"));
+        }
+
+        private static int Count(string name)
+        {
+            int n = 0;
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (t.name == name) n++;
+            return n;
+        }
+
+        [Test]
+        public void 입장_예시는_켜져_있을_때만_그리고_실제_상태를_건드리지_않는다()
+        {
+            using var s = new Stage();
+            var lesson = new BrickJarLesson(s.State, s.View);
+            try
+            {
+                lesson.Refresh(1f, Dt, false);
+                Assert.IsNull(lesson.Image, "꺼져 있으면 만들지도 않는다");
+                bool broke = false;
+                for (int i = 0; i < 200; i++)
+                {
+                    lesson.Refresh(1f + i * Dt, Dt, true);
+                    if (lesson.Seat != null && lesson.Seat.Tower.Floor > 0) broke = true;
+                }
+                Assert.IsNotNull(lesson.Image);
+                Assert.AreEqual(3, lesson.Seat.Tower.WordCount);
+                Assert.IsTrue(broke, "치는 모습이 나온다");
+                Assert.AreEqual(0, s.State.Me.Idx);
+                Assert.AreEqual(0, s.Events.Count, "예시의 깨짐은 판의 일이 아니다");
+            }
+            finally
+            {
+                lesson.Dispose();
+            }
+        }
+
+        [TestCase(2, 0, 20f / 9f)] [TestCase(4, 1, 16f / 9f)] [TestCase(8, 5, 20f / 9f)]
+        [TestCase(8, 2, 9f / 16f)] [TestCase(4, 3, 9f / 20f)]
+        public void 좌우_작은_장독과_앞_장독이_가로와_세로_화면에_다_들어온다(int n, int seat, float aspect)
+        {
+            using var s = new Stage(n, seat);
+            var go = new GameObject("TestCam");
+            try
+            {
+                var cam = go.AddComponent<Camera>();
+                cam.aspect = aspect;
+                cam.fieldOfView = BrickWallCameraPose.FieldOfViewFor(aspect, 0f, 0f);
+                BrickWallCameraPose.Place(seat, n, Vector2.zero, 0f, 0f, out var pos, out var rot);
+                cam.transform.SetPositionAndRotation(pos, rot);
+                var right = cam.transform.right * BrickJarShape.SmallRadius;
+                var left = cam.WorldToViewportPoint(s.View.Mine.Tower.SmallJarAt(0) - right);
+                var far = cam.WorldToViewportPoint(s.View.Mine.Tower.SmallJarAt(1) + right);
+                foreach (var v in new[] { left, far })
+                {
+                    Assert.Greater(v.z, 0f);
+                    Assert.That(v.x, Is.InRange(0.01f, 0.99f));
+                    Assert.That(v.y, Is.InRange(0.05f, 0.95f));
+                }
+                Assert.Less(left.x, 0.5f, "0번이 왼쪽");
+                Assert.Greater(far.x, 0.5f, "1번이 오른쪽");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+    }
+}

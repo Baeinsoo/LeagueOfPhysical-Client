@@ -4,14 +4,14 @@ using UnityEngine.UIElements;
 namespace LOP
 {
     /// <summary>
-    /// 벽돌 앞면의 글자(월드 공간 UI 패널 — 카드 이름표와 같은 방식이라 한글이 그대로 나온다).
-    /// 맨 아래 벽돌은 색 이름을 글씨 색으로, 방해 벽돌은 그림과 "두 번!/한 번 더".
+    /// 장독에 적는 글자(월드 공간 UI 패널 — 카드 이름표와 같은 방식이라 한글이 그대로 나온다).
+    /// 손바닥 수련도 같이 쓴다. 그림을 주면 글자 왼쪽에 붙는다.
     /// </summary>
     public sealed class BrickWallFace
     {
         private const string PanelSettingsResource = "UI/WorldSpaceNameplatePanelSettings";
         private const string UxmlResource = "UI/BrickWallFace";
-        /// <summary>패널 크기(px). 1 m = 100 px라 벽돌 앞면 1.2 x 0.45 m.</summary>
+        /// <summary>패널 크기(px). 1 m = 100 px라 1.2 x 0.45 m.</summary>
         public static readonly Vector2 PanelPixels = new Vector2(120f, 45f);
 
         private static PanelSettings panelSettings;
@@ -60,7 +60,7 @@ namespace LOP
             return new BrickWallFace(go, root);
         }
 
-        /// <summary><paramref name="picture"/>가 null이면 글자만(방해 벽돌이 아니다).</summary>
+        /// <summary><paramref name="picture"/>가 null이면 글자만.</summary>
         public void Show(string text, Color textColor, Color background, Color border, Texture2D picture, bool junk)
         {
             SetShown(true);

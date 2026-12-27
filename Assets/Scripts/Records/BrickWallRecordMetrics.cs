@@ -1,18 +1,18 @@
 namespace LOP
 {
-    /// <summary>벽 허물기(맵 24)의 개인 기록 지표. id는 저장 키에 들어가니 바꾸지 않는다.</summary>
+    /// <summary>장독 와장창(맵 24)의 개인 기록 지표. id는 저장 키에 들어가니 바꾸지 않는다. v1·v2는 벽 허물기 규칙의 기록이라 잇지 않는다.</summary>
     public static class BrickWallRecordMetrics
     {
         /// <summary>출발 틱 → 내 완주 틱. 완주했을 때만 적는다.</summary>
         public static readonly RecordMetric FinishTime =
-            new RecordMetric("brickwall.v1.finishTime", "완주 시간", RecordDirection.LowerIsBetter, RecordFormat.Time, 1);
+            new RecordMetric("brickwall.v3.finishTime", "완주 시간", RecordDirection.LowerIsBetter, RecordFormat.Time, 1);
 
-        /// <summary>서버가 확인한 맞힘이 틀림 없이 이어진 최댓값.</summary>
-        public static readonly RecordMetric BestStreak =
-            new RecordMetric("brickwall.v1.bestStreak", "최고 연속", RecordDirection.HigherIsBetter, RecordFormat.Count, 0);
+        /// <summary>서버가 센 최고 콤보. 식거나 틀리면 콤보는 0부터 다시 센다.</summary>
+        public static readonly RecordMetric BestCombo =
+            new RecordMetric("brickwall.v3.bestCombo", "최고 콤보", RecordDirection.HigherIsBetter, RecordFormat.Count, 0);
 
-        /// <summary>v1은 중도 나가기에서 100%로 굳은 값이 있을 수 있어 버렸다. 맞힘 ÷ (맞힘 + 틀림) × 100.</summary>
+        /// <summary>맞힘 ÷ (맞힘 + 틀림) × 100. 큰 장독 연타는 세지 않는다.</summary>
         public static readonly RecordMetric Accuracy =
-            new RecordMetric("brickwall.v2.accuracy", "정확도", RecordDirection.HigherIsBetter, RecordFormat.Percent, 2);
+            new RecordMetric("brickwall.v3.accuracy", "정확도", RecordDirection.HigherIsBetter, RecordFormat.Percent, 2);
     }
 }

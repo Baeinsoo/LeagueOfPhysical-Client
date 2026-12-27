@@ -5,22 +5,19 @@ using UnityEngine;
 
 namespace LOP.Tests
 {
-    /// <summary>벽 허물기 소리 — 클립이 지어지고, 음소거를 따르고, 콤보 화음이 오르고, 겹침 상한이 있고, 치우면 정리된다.</summary>
+    /// <summary>장독 와장창 소리 — 클립이 지어지고, 음소거를 따르고, 겹침 상한이 있고, 치우면 정리된다.</summary>
     public class BrickWallAudioTests
     {
         private static BrickWallAudio Make(out List<(AudioClip clip, float vol)> played, ref int frame)
         {
             var list = new List<(AudioClip, float)>();
             var audio = new BrickWallAudio(null);
-            audio.playOneShot = (c, v) => list.Add((c, v));
+            audio.play = (c, v, pitch, clack) => list.Add((c, v));
             int f = frame;
             audio.frame = () => f;
             played = list;
             return audio;
         }
-
-        private static BrickWallFxEvent Ev(BrickWallFxKind kind, bool mine, bool junk = false)
-            => new BrickWallFxEvent { Kind = kind, Mine = mine, Junk = junk, EntityId = "x" };
 
         [Test]
         public void 모든_소리_클립이_길이가_있고_무음이_아니다()
@@ -47,41 +44,11 @@ namespace LOP.Tests
             var audio = Make(out var played, ref frame);
             bool muted = true;
             audio.isMuted = () => muted;
-            audio.OnFx(Ev(BrickWallFxKind.Hit, true));
+            audio.Play(BrickWallSfx.Pyong);
             Assert.AreEqual(0, played.Count);
             muted = false;
-            audio.OnFx(Ev(BrickWallFxKind.Hit, true));
+            audio.Play(BrickWallSfx.Pyong);
             Assert.AreEqual(1, played.Count, "양성 대조");
-            audio.Dispose();
-        }
-
-        [Test]
-        public void 콤보_화음_높이가_단계마다_오른다()
-        {
-            float prev = 0f;
-            for (int tier = 0; tier <= 6; tier++)
-            {
-                var parts = BrickWallAudio.Recipe(BrickWallSfx.Combo0 + tier);
-                float root = parts[0].Freq;
-                Assert.Greater(root, prev, "단계 " + tier);
-                prev = root;
-            }
-            Assert.AreEqual(0, BrickWallAudio.TierIndex(3));
-            Assert.AreEqual(5, BrickWallAudio.TierIndex(30));
-            Assert.AreEqual(6, BrickWallAudio.TierIndex(40));
-            Assert.AreEqual(-1, BrickWallAudio.TierIndex(4));
-        }
-
-        [Test]
-        public void 콤보_단계가_아닌_숫자에선_소리가_없다()
-        {
-            int frame = 1;
-            var audio = Make(out var played, ref frame);
-            audio.PlayComboTier(4);
-            Assert.AreEqual(0, played.Count);
-            audio.PlayComboTier(5);
-            Assert.AreEqual(1, played.Count);
-            Assert.AreSame(audio.ClipOf(BrickWallSfx.Combo1), played[0].clip);
             audio.Dispose();
         }
 
@@ -90,12 +57,10 @@ namespace LOP.Tests
         {
             int frame = 1;
             var audio = Make(out var played, ref frame);
-            audio.Play(BrickWallSfx.Hit);
-            audio.Play(BrickWallSfx.Hit);
+            audio.Play(BrickWallSfx.Pyong);
+            audio.Play(BrickWallSfx.Pyong);
             Assert.AreEqual(1, played.Count, "같은 소리");
-            audio.Play(BrickWallSfx.Crack);
-            audio.Play(BrickWallSfx.Junk);
-            audio.Play(BrickWallSfx.Clang);
+            for (var sfx = BrickWallSfx.Mega; sfx <= BrickWallSfx.Heart; sfx++) audio.Play(sfx);
             Assert.AreEqual(BrickWallAudio.MaxPerFrame, played.Count, "상한");
             audio.Dispose();
         }
@@ -105,46 +70,31 @@ namespace LOP.Tests
         {
             var list = new List<(AudioClip, float)>();
             var audio = new BrickWallAudio(null);
-            audio.playOneShot = (c, v) => list.Add((c, v));
+            audio.play = (c, v, pitch, clack) => list.Add((c, v));
             int f = 1;
             audio.frame = () => f;
-            audio.Play(BrickWallSfx.Hit);
+            audio.Play(BrickWallSfx.Pyong);
             f = 2;
-            audio.Play(BrickWallSfx.Hit);
+            audio.Play(BrickWallSfx.Pyong);
             Assert.AreEqual(2, list.Count);
             audio.Dispose();
         }
 
         [Test]
-        public void 남의_일은_일부만_작게_낸다()
+        public void 조각_부딪는_소리는_약하면_없고_촘촘하게_겹치지_않는다()
         {
             int frame = 1;
             var audio = Make(out var played, ref frame);
-            audio.OnFx(Ev(BrickWallFxKind.Hit, false));
-            audio.OnFx(Ev(BrickWallFxKind.Break, false));
-            audio.OnFx(Ev(BrickWallFxKind.Finish, false));
-            Assert.AreEqual(0, played.Count, "남의 맞힘·깨짐·완주는 조용히");
-            audio.OnFx(Ev(BrickWallFxKind.Miss, false));
-            Assert.AreEqual(1, played.Count);
-            Assert.AreEqual(BrickWallAudio.FarVolume, played[0].vol, 1e-4f);
-            Assert.AreSame(audio.ClipOf(BrickWallSfx.ClangFar), played[0].clip);
-            audio.OnFx(Ev(BrickWallFxKind.TowerLand, false));
-            Assert.AreEqual(2, played.Count);
-            Assert.AreSame(audio.ClipOf(BrickWallSfx.ThudFar), played[1].clip, "남의 탑 쿵은 작은 소리");
-            audio.Dispose();
-        }
-
-        [Test]
-        public void 내_일은_종류마다_알맞은_소리()
-        {
-            int frame = 1;
-            var audio = Make(out var played, ref frame);
-            audio.OnFx(Ev(BrickWallFxKind.Hit, true, junk: true));
-            Assert.AreSame(audio.ClipOf(BrickWallSfx.Junk), played[0].clip);
-            audio.OnFx(Ev(BrickWallFxKind.Stun, true));
-            Assert.AreSame(audio.ClipOf(BrickWallSfx.Boing), played[1].clip);
-            audio.OnFx(Ev(BrickWallFxKind.TowerLand, true));
-            Assert.AreSame(audio.ClipOf(BrickWallSfx.Thud), played[2].clip, "입장 때 내 탑 쿵");
+            float now = 10f;
+            audio.clock = () => now;
+            audio.Clack(true, 0f);
+            Assert.AreEqual(0, played.Count, "살짝 구른 것");
+            audio.Clack(true, 1f);
+            audio.Clack(true, 1f);
+            Assert.AreEqual(1, played.Count, "같은 순간 둘째는 안 낸다");
+            now += 1f;
+            audio.Clack(true, 1f);
+            Assert.AreEqual(2, played.Count, "시간이 지나면 다시");
             audio.Dispose();
         }
 
@@ -152,16 +102,16 @@ namespace LOP.Tests
         public void 치우면_소스와_클립이_정리되고_더_이상_재생하지_않는다()
         {
             var audio = new BrickWallAudio(null);
-            var clip = audio.ClipOf(BrickWallSfx.Hit);
+            var clip = audio.ClipOf(BrickWallSfx.Pyong);
             Assert.IsNotNull(clip);
             audio.Dispose();
             Assert.IsTrue(clip == null, "클립 파괴");
             Assert.IsFalse(audio.HasSource);
             int count = 0;
-            audio.playOneShot = (c, v) => count++;
-            audio.Play(BrickWallSfx.Hit);
+            audio.play = (c, v, pitch, clack) => count++;
+            audio.Play(BrickWallSfx.Pyong);
             Assert.AreEqual(0, count);
-            Assert.IsNull(audio.ClipOf(BrickWallSfx.Hit));
+            Assert.IsNull(audio.ClipOf(BrickWallSfx.Pyong));
         }
     }
 }

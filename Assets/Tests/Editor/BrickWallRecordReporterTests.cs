@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace LOP.Tests
 {
-    /// <summary>벽 허물기 개인 기록 — 서버가 확인한 상태만 보고 적는다.</summary>
+    /// <summary>장독 와장창 개인 기록 — 서버가 확인한 상태만 보고 적는다.</summary>
     public class BrickWallRecordReporterTests
     {
         private sealed class FakeStore : IGameDataStore
@@ -13,6 +13,12 @@ namespace LOP.Tests
             public string userEntityId { get; set; } = "me";
             public string formerEntityId { get; set; }
             public void Clear() { }
+        }
+
+        private static void Strike(BrickMatch m, BrickPlayer p, long tick)
+        {
+            var c = m.Current(p);
+            m.TryStrike(p.EntityId, c.Answer, tick, tick);
         }
 
         private static BrickPlayer P(int hits, int miss, long doneTick = -1)
@@ -25,7 +31,7 @@ namespace LOP.Tests
             t.Observe(P(0, 0), 0);
             t.Observe(P(3, 0), 0);
             Assert.AreEqual(3, t.BestStreak);
-            t.Observe(P(5, 0), 0);       //  서버 Streak가 방해 벽돌로 0이 돼도 우리 연속은 이어진다
+            t.Observe(P(5, 0), 0);
             Assert.AreEqual(5, t.BestStreak);
             t.Observe(P(5, 1), 0);       //  틀림 — 연속 끊김, 최고는 그대로
             t.Observe(P(6, 1), 0);
@@ -100,18 +106,38 @@ namespace LOP.Tests
             state.Apply(BrickWallWire.ToWire(m, 1));
             reporter.Tick();
             long tick = 10;
-            for (int i = 0; i < 3; i++) m.TrySwipe("me", me.Current.Answer, tick += 20);
+            for (int i = 0; i < 3; i++) Strike(m, me, tick += 20);
             //  서버에 닿지 않은 내 예측 쓸기는 기록에 안 들어간다.
             state.Apply(BrickWallWire.ToWire(m, tick));
-            state.PredictSwipe(state.Me.Current.Answer, tick + 1);
+            state.PredictSwipe(state.Match.Current(state.Me).Answer, tick + 1);
             reporter.Tick();
 
             var outcomes = sheet.Commit();
             var byMetric = new System.Collections.Generic.Dictionary<string, double>();
             foreach (var o in outcomes) byMetric[o.Metric.Id] = o.Value;
-            Assert.AreEqual(3d, byMetric[BrickWallRecordMetrics.BestStreak.Id]);
-            Assert.IsFalse(byMetric.ContainsKey(BrickWallRecordMetrics.Accuracy.Id), "한 번 쓸고 나가도 정확도 100%로 굳지 않는다");
+            Assert.AreEqual(3d, byMetric[BrickWallRecordMetrics.BestCombo.Id]);
+            Assert.IsFalse(byMetric.ContainsKey(BrickWallRecordMetrics.Accuracy.Id), "한 번 치고 나가도 정확도 100%로 굳지 않는다");
             Assert.IsFalse(byMetric.ContainsKey(BrickWallRecordMetrics.FinishTime.Id), "완주 전");
+        }
+
+        [Test]
+        public void 최고_콤보는_서버가_센_값이다_틀리면_다시_세도_최고는_남는다()
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = new BrickMatch(42, 40);
+            var me = m.AddPlayer("me");
+            m.Start(0);
+            var sheet = new MatchRecordSheet(() => (13, 24), new FakePersonalRecordStore());
+            var reporter = new BrickWallRecordReporter(state, sheet);
+            for (int i = 0; i < 4; i++) Strike(m, me, 10 + i * 10);
+            m.TryStrike("me", 1 - m.Current(me).Answer, 60, 60);
+            Strike(m, me, 60 + BrickConfig.StunTicks);
+            //  처음 받은 장이 이미 여기까지 와 있어도(재접속) 서버 값이라 그대로 적는다.
+            state.Apply(BrickWallWire.ToWire(m, 200));
+            reporter.Tick();
+            var byMetric = new System.Collections.Generic.Dictionary<string, double>();
+            foreach (var o in sheet.Commit()) byMetric[o.Metric.Id] = o.Value;
+            Assert.AreEqual(4d, byMetric["brickwall.v3.bestCombo"]);
         }
 
         [Test]
@@ -127,7 +153,7 @@ namespace LOP.Tests
             state.Apply(BrickWallWire.ToWire(m, 1));
             reporter.Tick();
             long tick = 10;
-            while (!me.Done) m.TrySwipe("me", me.Current.Answer, tick += 20);
+            while (!me.Done) Strike(m, me, tick += 20);
             state.Apply(BrickWallWire.ToWire(m, tick));
             reporter.Tick();
             var byMetric = new System.Collections.Generic.Dictionary<string, double>();

@@ -112,7 +112,7 @@ namespace LOP.Tests
             ("DodgePad/DodgePad", new[] { "lives-box", "stage-box" }, new[] { "joystick-area", "hit-flash" }),
             ("ArcheryPad/ArcheryPad", new[] { "impact-plot" }, new[] { "surface", "move-area", "bow-button", "cancel-button" }),
             ("RaceHud/RaceHud", new[] { "race-clock-plate", "race-progress", "race-rank-plate" }, new string[0]),
-            ("BrickWallHud/BrickWallHud", new[] { "stats", "combo-box", "rank-box", "overtake-text", "zap-toast", "leave-button" }, new[] { "panel-0", "vignette", "hit-fx" }),
+            ("BrickWallHud/BrickWallHud", new[] { "stats", "rank-box", "overtake-text", "leave-button" }, new[] { "vignette", "combo-box", "tags" }),
             ("TriGrabHud/TriGrabHud", new[] { "scoreboard" }, new string[0]),
             ("MountedCombatHud/MountedCombatHud", new[] { "zone-panel", "hp-bar", "kill-feed" }, new[] { "zone-warning", "hit-marker" }),
             ("CharacterHud/CharacterHud", new[] { "hud-panel" }, new string[0]),

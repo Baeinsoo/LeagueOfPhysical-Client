@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace LOP
 {
-    /// <summary>서버 BrickWallSeats와 같은 식(클라 사본 — 한쪽만 고치면 몸·탑 자리가 갈린다). 벽 허물기 자리 — 탑을 둥글게 세우고 몸은 탑 바깥에서 탑을 본다. 자리 0이 +z, 번호가 오를수록 +x 쪽으로 돈다.</summary>
+    /// <summary>서버 BrickWallSeats와 같은 식(클라 사본 — 한쪽만 고치면 몸·탑 자리가 갈린다). 장독 와장창 자리 — 탑을 둥글게 세우고 몸은 탑 바깥에서 탑을 본다. 자리 0이 +z, 번호가 오를수록 +x 쪽으로 돈다.</summary>
     public static class BrickWallSeats
     {
         public const int BrickWallMapId = 24;

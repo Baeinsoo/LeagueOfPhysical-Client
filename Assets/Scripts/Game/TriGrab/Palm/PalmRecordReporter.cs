@@ -5,7 +5,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 손바닥 수련의 개인 기록 → 기록지. 세는 법은 벽 허물기와 같아(<see cref="BrickWallRecordTracker"/>) 맞힘·틀림·완주 틱만 옮겨 넣는다.
+    /// 손바닥 수련의 개인 기록 → 기록지. 세는 법은 장독 와장창과 같아(<see cref="BrickWallRecordTracker"/>) 맞힘·틀림·완주 틱만 옮겨 넣는다.
     /// 서버가 확인한 값만 읽는다 — 내 예측은 서버가 버린 쓸기를 품을 수 있다.
     /// </summary>
     public sealed class PalmRecordReporter : ITickable

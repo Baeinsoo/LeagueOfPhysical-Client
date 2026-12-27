@@ -20,11 +20,14 @@ namespace LOP.UI
 
     /// <summary>
     /// 첫 선수 고르기. 고른 적 없는 계정이 로비에서 쉬고 있을 때만 연다 — 하던 경기가 먼저다.
-    /// 저장에 성공하면 스토어의 "고른 적 있음"이 바뀌어 저절로 닫힌다.
+    /// 띄울지는 로비에 들어올 때 한 번만 정한다 — 이번에 못 띄웠으면 다음 로비에서 다시 본다.
     /// </summary>
     public sealed class CharacterSelectViewModel : IDisposable
     {
         public const string SaveFailedText = "저장하지 못했어요. 다시 눌러 주세요.";
+
+        //  위치 조회가 한 번에 안 되면 재시도 사이에만 2초를 쉰다 — 그보다 짧게 잡아, 위치를 모르는 채로 열지 않는다.
+        private const float MaxWaitSeconds = 1.5f;
 
         private readonly CharacterAppearanceStore _appearance;
         private readonly IUserDataStore _users;
@@ -48,6 +51,7 @@ namespace LOP.UI
         public CharacterSelectViewModel(CharacterAppearanceStore appearance, IUserDataStore users, MatchmakingViewModel matchmaking)
             : this(appearance, users, matchmaking.Flow, null)
         {
+            GiveUpLaterAsync().Forget();
         }
 
         /// <param name="setAppearance">(userId, 요청, ct) → 외형 저장. 시험이 가짜를 꽂는다. 기본은 WebAPI.SetCharacterAppearance.</param>
@@ -57,13 +61,33 @@ namespace LOP.UI
             _appearance = appearance;
             _users = users;
             _setAppearance = setAppearance ?? WebAPI.SetCharacterAppearance;
-            appearance.NeedsBodyStyleChoice.CombineLatest(flow, StateOf).Subscribe(s => _state.Value = s).AddTo(_subscriptions);
+            if (!appearance.NeedsBodyStyleChoice.CurrentValue) return;
+            _state.Value = CharacterSelectState.Waiting;
+            flow.Subscribe(OnFlow).AddTo(_subscriptions);
         }
 
-        private static CharacterSelectState StateOf(bool needsChoice, LobbyFlow flow)
+        private void OnFlow(LobbyFlow flow)
         {
-            if (!needsChoice || flow == LobbyFlow.Busy) return CharacterSelectState.Off;
-            return flow == LobbyFlow.Idle ? CharacterSelectState.Open : CharacterSelectState.Waiting;
+            if (flow == LobbyFlow.Busy) _state.Value = CharacterSelectState.Off;
+            else if (flow == LobbyFlow.Idle && _state.Value == CharacterSelectState.Waiting) _state.Value = CharacterSelectState.Open;
+        }
+
+        private async UniTaskVoid GiveUpLaterAsync()
+        {
+            await UniTask.Delay(TimeSpan.FromSeconds(MaxWaitSeconds));
+            if (!_disposed) GiveUpWaiting();
+        }
+
+        /// <summary>하던 경기가 있는지 확인이 늦으면 빈 무대를 두지 않고 평소 로비를 보인다.</summary>
+        public void GiveUpWaiting()
+        {
+            if (_state.Value == CharacterSelectState.Waiting) _state.Value = CharacterSelectState.Off;
+        }
+
+        /// <summary>저장에 실패했을 때만 — 이번엔 넘어가고 다음 로비에서 다시 고른다.</summary>
+        public void Skip()
+        {
+            if (!_busy.Value && !string.IsNullOrEmpty(_message.Value)) _state.Value = CharacterSelectState.Off;
         }
 
         public void Choose(ChibiBodyStyle style)
@@ -101,7 +125,8 @@ namespace LOP.UI
             _appearance.Apply(response);
             if (_disposed) return;
             _busy.Value = false;
-            if (response == null || response.code != ResponseCode.SUCCESS) _message.Value = SaveFailedText;
+            if (response != null && response.code == ResponseCode.SUCCESS) _state.Value = CharacterSelectState.Off;
+            else _message.Value = SaveFailedText;
         }
 
         public void Dispose()

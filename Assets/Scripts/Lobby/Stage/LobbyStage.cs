@@ -38,7 +38,10 @@ namespace LOP
             _tunnel = LobbyTunnel.Build(transform, layout, out var arena);
             var sun = FindFirstObjectByType<Light>();
             var lights = _lights = CreateLights(transform, arena, sun != null && sun.type == LightType.Directional ? sun : null);
-            bool ranked = _matchmaking.SelectedQueue.CurrentValue == QueueKind.Ranked;
+            //  고르는 동안엔 늘 낮 배경 — 밤 배경의 단상은 한 명 자리라 나란히 서면 발이 밖으로 나간다.
+            var night = _matchmaking.SelectedQueue.CombineLatest(_characterSelect.State,
+                (queue, select) => queue == QueueKind.Ranked && select == CharacterSelectState.Off).DistinctUntilChanged();
+            bool ranked = _matchmaking.SelectedQueue.CurrentValue == QueueKind.Ranked && _characterSelect.State.CurrentValue == CharacterSelectState.Off;
             var lighting = gameObject.AddComponent<LobbyLighting>();
             lighting.Init(lights, ranked);
 
@@ -53,9 +56,8 @@ namespace LOP
                 ShowBackdrop(true);
             }
             else Destroy(backdrop);
-            _matchmaking.SelectedQueue.Subscribe(q =>
+            night.Subscribe(r =>
             {
-                bool r = q == QueueKind.Ranked;
                 lighting.SetRanked(r);
                 if (_backdrop) _backdrop.SetRanked(r);
                 effects.SetRanked(r);

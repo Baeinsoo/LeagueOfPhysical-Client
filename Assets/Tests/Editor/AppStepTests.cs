@@ -166,8 +166,13 @@ namespace LOP.Tests
             CollectionAssert.AreEqual(new[] { "character-1" }, _kit.Driver.Clicks);
 
             start.Enabled = true;
-            for (int i = 0; i < 3; i++) Assert.AreEqual(StepStatus.Running, step.Tick(_kit.Ctx("boot_to_lobby")).Status);
+            Assert.AreEqual(StepStatus.Running, step.Tick(_kit.Ctx("boot_to_lobby")).Status);
             CollectionAssert.AreEqual(new[] { "character-1", "character-start" }, _kit.Driver.Clicks);
+
+            //  저장이 실패해 다시 켜지면 다시 누르되, 끝없이 누르지는 않는다.
+            for (int i = 1; i < BootToLobbyStep.MaxStartClicks; i++) step.Tick(_kit.Ctx("boot_to_lobby"));
+            Assert.AreEqual(StepStatus.Failed, step.Tick(_kit.Ctx("boot_to_lobby")).Status);
+            Assert.AreEqual(1 + BootToLobbyStep.MaxStartClicks, _kit.Driver.Clicks.Count);
         }
 
         [Test]

@@ -90,6 +90,7 @@ namespace LOP.Tests
         [Test]
         public void 화면에_붙여_열어도_감도가_저절로_바뀌지_않는다()
         {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("그림 장치가 없어 창을 열 수 없다");
             var window = ScriptableObject.CreateInstance<EditorWindow>();
             try
             {

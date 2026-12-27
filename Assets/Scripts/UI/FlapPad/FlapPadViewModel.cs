@@ -56,8 +56,8 @@ namespace LOP.UI
         /// <summary>빛 알갱이 연출이 띄워 달라는 글자("+12알", 안내 한 줄). 월드 자리를 화면 자리로 바꾸는 것은 View가 한다.</summary>
         public Observable<FlappyMotePopup> MotePopups => _moteFeed.Popups;
 
-        /// <summary>내 새가 얼마나 깊이 떨어지는 중인가(0~1). 차오르는 게이지의 색.</summary>
-        public ReadOnlyReactiveProperty<float> DiveHeat => _moteFeed.DiveHeat;
+        /// <summary>떨어지는 동안 차오르는 게이지의 색. 투명이면 평소 색.</summary>
+        public ReadOnlyReactiveProperty<UnityEngine.Color> DiveColor => _moteFeed.DiveColor;
 
         public FlapPadViewModel(PlayerInputManager playerInputManager,
                                 IPlayerContext playerContext,

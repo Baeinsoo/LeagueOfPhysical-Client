@@ -23,17 +23,23 @@ Shader "LOP/LobbyBackdrop"
             }
             float4 _Foot;
             float _Podium;
+            // 선수마다 발밑 그림자 하나 — x는 화면 가로 자리(0~1), y는 선수 크기(0이면 없음).
+            float4 _Stands[6];
             half4 frag(Output i) : SV_Target
             {
                 float2 uv = i.uv;
                 uv.y -= _Podium * saturate(min(uv.y / .17, (1 - uv.y) / .44));
                 uv.x = .5 + (uv.x - .5) * min(1., _Foot.z / 1.77778);
                 half4 stage = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
-                float2 d = (i.uv - _Foot.xy) * float2(_Foot.z, 1) / _Foot.w;
-                float2 cast = (d + float2(.018, .009)) / float2(.17, .035);
-                float2 contact = float2(abs(d.x) - .066, d.y + .021) / float2(.053, .012);
-                float shade = .53 * exp2(-dot(cast, cast)) + .42 * exp2(-dot(contact, contact));
-                stage.rgb *= 1 - shade * float3(.98, .98, .76);
+                for (int s = 0; s < 6; s++)
+                {
+                    if (_Stands[s].y <= 0) continue;
+                    float2 d = (i.uv - float2(_Stands[s].x, _Foot.y)) * float2(_Foot.z, 1) / (_Foot.w * _Stands[s].y);
+                    float2 cast = (d + float2(.018, .009)) / float2(.17, .035);
+                    float2 contact = float2(abs(d.x) - .066, d.y + .021) / float2(.053, .012);
+                    float shade = .53 * exp2(-dot(cast, cast)) + .42 * exp2(-dot(contact, contact));
+                    stage.rgb *= 1 - shade * float3(.98, .98, .76);
+                }
                 return stage;
             }
             ENDHLSL

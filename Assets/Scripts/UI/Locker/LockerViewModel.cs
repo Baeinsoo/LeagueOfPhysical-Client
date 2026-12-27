@@ -355,7 +355,7 @@ namespace LOP.UI
             if (slotId == BodyRowId)
             {
                 var styles = new List<LockerItem>();
-                foreach (var style in new[] { ChibiBodyStyle.Boy, ChibiBodyStyle.Girl })
+                foreach (var style in ChibiBodyStyles.All)
                 {
                     styles.Add(new LockerItem((int)style, ChibiBodyStyles.NameOf(style), AppearanceKnown && style == CurrentStyle, isDefault: false,
                         ChibiBodyStyles.DefaultColors(style).Hair));

@@ -14,11 +14,15 @@ namespace LOP
         private readonly IUserDataStore _users;
         private readonly Func<string, CancellationToken, UniTask<CharacterAppearanceResponse>> _fetch;
         private readonly ReactiveProperty<CharacterAppearance> _current = new(default);
+        private readonly ReactiveProperty<bool> _needsBodyStyleChoice = new(false);
 
         //  변경 응답을 반영할 때마다 올린다 — 그 전에 떠난 조회가 늦게 도착하면 낡은 값이라 버린다.
         private int _changes;
 
         public ReadOnlyReactiveProperty<CharacterAppearance> Current => _current;
+
+        /// <summary>캐릭터를 직접 고른 적이 없다고 서버가 알려 줬나. 모르면(못 받음·옛 백엔드) false — 고르기 화면을 띄우지 않는다.</summary>
+        public ReadOnlyReactiveProperty<bool> NeedsBodyStyleChoice => _needsBodyStyleChoice;
 
         [VContainer.Inject]
         public CharacterAppearanceStore(IUserDataStore users) : this(users, WebAPI.GetCharacterAppearance)
@@ -70,9 +74,14 @@ namespace LOP
             if (response == null || response.code != ResponseCode.SUCCESS || response.characterAppearance == null) return false;
             _current.Value = new CharacterAppearance(response.characterAppearance.skinColorId, response.characterAppearance.hairColorId,
                 response.characterAppearance.bodyStyleId);
+            _needsBodyStyleChoice.Value = response.bodyStyleChosen == false;
             return true;
         }
 
-        public void Dispose() => _current.Dispose();
+        public void Dispose()
+        {
+            _current.Dispose();
+            _needsBodyStyleChoice.Dispose();
+        }
     }
 }

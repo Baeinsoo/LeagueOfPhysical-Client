@@ -92,6 +92,27 @@
     {
       "op": "screenshot",
       "as": "match"
+    },
+    {
+      "op": "drag",
+      "x": 0.8,
+      "y": 0.62,
+      "to_x": 0.8,
+      "to_y": 0.57,
+      "duration_ms": 4000,
+      "device": "touch"
+    },
+    {
+      "op": "screenshot",
+      "as": "released"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "screenshot",
+      "as": "after"
     }
   ],
   "teardown": [

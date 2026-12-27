@@ -68,6 +68,9 @@ namespace LOP
             }
         }
 
+        /// <summary>지금 1인칭에 얼마나 들어가 있나(0~1). 화면 속 활이 이만큼 올라온다.</summary>
+        public float Blend => blend;
+
         public void Apply()
         {
             if (course.UsesSharedLane == false || cameraController == null)

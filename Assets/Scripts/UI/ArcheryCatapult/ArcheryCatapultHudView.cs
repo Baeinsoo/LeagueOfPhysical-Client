@@ -9,7 +9,8 @@ namespace LOP.UI
     {
         private readonly ArcheryCatapultHudViewModel _viewModel;
         private Label _round, _introTitle, _introDetail;
-        private VisualElement _timeFill, _cue, _stun, _stunFill, _popups, _result, _resultList, _intro;
+        private VisualElement _timeFill, _cue, _stun, _stunFill, _popups, _result, _resultList, _intro, _hitMark;
+        private int _drawnHits;
         private int? _drawnRows;
         private IVisualElementScheduledItem _tick;
 
@@ -27,6 +28,8 @@ namespace LOP.UI
             _stun = Root.Q<VisualElement>("stun");
             _stunFill = Root.Q<VisualElement>("stun-fill");
             _popups = Root.Q<VisualElement>("popups");
+            _hitMark = Root.Q<VisualElement>("hit-mark");
+            _drawnHits = _viewModel.MyHitCount;
             _result = Root.Q<VisualElement>("result");
             _resultList = Root.Q<VisualElement>("result-list");
             _intro = Root.Q<VisualElement>("intro");
@@ -49,10 +52,24 @@ namespace LOP.UI
             Show(_result, _viewModel.ResultVisible);
             if (_viewModel.ResultVisible) { DrawRows(); } else { _drawnRows = null; }
 
+            if (_drawnHits != _viewModel.MyHitCount)
+            {
+                _drawnHits = _viewModel.MyHitCount;
+                BounceHitMark(_viewModel.MyLastHitWasTrap);
+            }
+
             while (_viewModel.TryTakePopup(out var world, out var color, out var text, out var style))
             {
                 SpawnPopup(world, color, text, style);
             }
+        }
+
+        //  클래스를 붙인 프레임에 커진 채 나타나고, 다음 프레임에 떼면 전환이 걸려 줄어들며 사라진다.
+        private void BounceHitMark(bool trap)
+        {
+            _hitMark.EnableInClassList("catapult-hit-mark--trap", trap);
+            _hitMark.AddToClassList("catapult-hit-mark--on");
+            _hitMark.schedule.Execute(() => _hitMark.RemoveFromClassList("catapult-hit-mark--on")).StartingIn(70);
         }
 
         //  줄마다 (이름, 누계, 이번 라운드)를 모두 섞은 값 — 늦게 온 스냅샷이 아래 줄 하나만 바꿔도 다시 그린다.

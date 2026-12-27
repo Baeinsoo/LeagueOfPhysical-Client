@@ -86,6 +86,9 @@ namespace LOP
             builder.RegisterEntryPoint<ArcheryShootOffReactionView>().AsSelf();
             //  한 발 승부 카메라 — 평소 3인칭, 당기는 동안만 1인칭.
             builder.RegisterEntryPoint<ArcheryShootOffCameraRig>().AsSelf();
+            builder.RegisterEntryPoint<ArcheryBowView>().AsSelf();   // 내 화면에만 보이는 활과 손
+            builder.RegisterEntryPoint<ArcheryAudio>().As<IArcherySound>();
+            builder.RegisterEntryPoint<ArcherySoundDirector>().AsSelf();
             //  한 발 승부·투석기 관중석(다른 모드에선 아무것도 안 만든다).
             builder.RegisterEntryPoint<ArcheryCrowdView>().AsSelf();
             //  새 룩(슬라이스 2): 한 발 승부 치비 표정·애니, 활쏘기 원경·하늘.

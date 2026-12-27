@@ -96,3 +96,22 @@
 .catapult-popup--big { font-size: 52px; -unity-text-outline-width: 3px; }
 .catapult-popup--ding { font-size: 40px; }
 .catapult-ring { position: absolute; width: 20px; height: 20px; border-width: 3px; border-radius: 50%; translate: -50% -50%; }
+
+/* 맞았다 표시 — 화면 한가운데 X자 네 줄. 평소엔 투명, 맞은 순간 커졌다가 줄며 사라진다. */
+.catapult-hit-mark {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 0; height: 0;
+    opacity: 0;
+    scale: 0.8 0.8;
+    transition-property: opacity, scale;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-in;
+}
+.catapult-hit-mark--on { opacity: 1; scale: 1.35 1.35; transition-duration: 0s; }
+.catapult-hit-line { position: absolute; width: 20px; height: 6px; margin-left: -10px; margin-top: -3px; border-radius: 3px; background-color: rgb(255, 255, 255); }
+.catapult-hit-mark--trap .catapult-hit-line { background-color: rgb(255, 70, 70); }
+.catapult-hit-line--a { left: -24px; top: -24px; rotate: 45deg; }
+.catapult-hit-line--b { left: 24px; top: -24px; rotate: -45deg; }
+.catapult-hit-line--c { left: -24px; top: 24px; rotate: -45deg; }
+.catapult-hit-line--d { left: 24px; top: 24px; rotate: 45deg; }

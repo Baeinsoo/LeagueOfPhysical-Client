@@ -34,13 +34,15 @@ namespace LOP
             }
 
             var kinds = new List<ArcheryTargetKind>();
+            //  사과맨의 사과와 몸은 뽑기에 안 들어간다 — 정해진 무리에 짝으로만 나온다.
+            ArcheryTargetKind? apple = null, body = null;
             //  뽑기가 이 목록 순서에 기대므로 id로 정렬해 클·서가 같은 순서를 보게 못박는다
             //  (DataList는 테이블에 적힌 순서라 지금도 맞지만, 누가 엑셀 줄을 옮기면 조용히 갈린다).
             //  타입 이름을 쓰지 않고 정렬한다 — 생성된 LOP.MasterData.ArcheryTargetKind가 Shared의
             //  같은 이름과 겹쳐서, 이름을 적는 순간 늘 풀네임으로 구분해야 한다.
             foreach (var row in System.Linq.Enumerable.OrderBy(md.Tables.TbArcheryTarget.DataList, x => x.Id))
             {
-                kinds.Add(new ArcheryTargetKind(row.Radius, row.Points, row.Weight, row.IsTrap,
+                var kind = new ArcheryTargetKind(row.Radius, row.Points, row.Weight, row.IsTrap,
                     (ArcheryTargetShape)row.Shape, BandsOf(md, row.Id),
                     id: row.Id, distanceMinM: row.DistanceMinM, distanceMaxM: row.DistanceMaxM,
                     driftMinMps: row.DriftMinMps, driftMaxMps: row.DriftMaxMps, stunTicks: row.StunTicks,
@@ -54,7 +56,10 @@ namespace LOP
                         spinHz: row.SpinHz, lateralHalfM: row.LateralHalfM,
                         spawnSideMinM: row.SpawnSideMinM, spawnSideMaxM: row.SpawnSideMaxM,
                         lifeTicks: row.LifeTicks,
-                        swingAmplitudeM: row.SwingAmpM, swingDipM: row.SwingDipM)));
+                        swingAmplitudeM: row.SwingAmpM, swingDipM: row.SwingDipM));
+                if (row.Code == ArcheryAppleMan.AppleCode) { apple = kind; }
+                else if (row.Code == ArcheryAppleMan.BodyCode) { body = kind; }
+                else { kinds.Add(kind); }
             }
             if (kinds.Count == 0)
             {
@@ -138,7 +143,9 @@ namespace LOP
                 //  (C# 제약 — 위 주석 참고) — 여기서도 그 자리에 맞춰 마지막에 넘긴다.
                 r.ShakeBaseRatio,
                 //  0이면 예전 화살 속도(ArcheryAimSystem.MinSpeed/MaxSpeed)다 — 한 발 승부만 느리게 적는다.
-                r.ArrowMinSpeedMps, r.ArrowMaxSpeedMps, catapult);
+                r.ArrowMinSpeedMps, r.ArrowMaxSpeedMps, catapult,
+                courseKind == ArcheryCourseKind.Catapult && apple.HasValue && body.HasValue
+                    ? new ArcheryAppleMan(apple.Value, body.Value) : null);
         }
 
         //  그 과녁 종류의 띠를 중심에서 바깥 순서로 모은다. 순서가 뒤집히면 바깥 띠가 먼저

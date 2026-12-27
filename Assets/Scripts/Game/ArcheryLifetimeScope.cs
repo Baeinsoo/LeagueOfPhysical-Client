@@ -16,6 +16,9 @@ namespace LOP
         //  투석기 축제 소품. 비어 있으면 표적이 회색 도형으로 그려진다(슬라이스 1 모양).
         [SerializeField] private ArcheryFestivalKit festivalKit;
 
+        //  1인칭이라 내 이름표가 과녁 앞을 가린다.
+        protected override bool ShowOwnNameplate => false;
+
         protected override void ConfigureGame(IContainerBuilder builder)
         {
             builder.RegisterInstance(festivalKit != null ? festivalKit : ScriptableObject.CreateInstance<ArcheryFestivalKit>());
@@ -83,6 +86,9 @@ namespace LOP
             builder.RegisterEntryPoint<ArcheryShootOffReactionView>().AsSelf();
             //  한 발 승부 카메라 — 평소 3인칭, 당기는 동안만 1인칭.
             builder.RegisterEntryPoint<ArcheryShootOffCameraRig>().AsSelf();
+            builder.RegisterEntryPoint<ArcheryBowView>().AsSelf();   // 내 화면에만 보이는 활과 손
+            builder.RegisterEntryPoint<ArcheryAudio>().As<IArcherySound>();
+            builder.RegisterEntryPoint<ArcherySoundDirector>().AsSelf();
             //  한 발 승부·투석기 관중석(다른 모드에선 아무것도 안 만든다).
             builder.RegisterEntryPoint<ArcheryCrowdView>().AsSelf();
             //  새 룩(슬라이스 2): 한 발 승부 치비 표정·애니, 활쏘기 원경·하늘.
@@ -98,6 +104,8 @@ namespace LOP
             builder.RegisterEntryPoint<ArcheryArrowView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryTargetView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryCatapultHitFxView>().AsSelf();   // 투석기 표적이 맞으면 표적마다 다르게 터진다
+            builder.Register<ArcheryShouts>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<ArcheryAppleManView>().AsSelf();   // 머리에 사과를 인 스턴트 선수
             builder.RegisterEntryPoint<ArcheryCatapultSpawnPopView>().AsSelf();   // 표적이 나오는 자리의 "뿅"(투석기 없이 — 3차)
             builder.RegisterEntryPoint<ArcheryRemoteShotHandler>();
             builder.RegisterEntryPoint<ArcheryHitHandler>();

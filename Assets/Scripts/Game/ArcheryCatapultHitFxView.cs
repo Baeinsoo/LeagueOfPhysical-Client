@@ -161,7 +161,9 @@ namespace LOP
                 Recipe = recipe, At = at, Rotation = rotation, Radius = target.Radius, StartedAt = Time.time,
                 Scale = ArcheryHitFxRecipe.ViewerScale(mine), Alpha = ArcheryHitFxRecipe.ViewerAlpha(mine),
             };
-            ghost.Visual = kit.TryBuild(code, out var modeled) ? modeled : ArcheryCatapultLooks.BuildPlaceholder(code, target.Radius);
+            //  사과맨은 제 그림이 계속 서 있다 — 번쩍일 그림 없이 조각과 고리만 뿜는다.
+            ghost.Visual = ArcheryCatapultLooks.IsAppleMan(code) ? new GameObject("apple-man-hit")
+                : kit.TryBuild(code, out var modeled) ? modeled : ArcheryCatapultLooks.BuildPlaceholder(code, target.Radius);
             ghost.Visual.transform.SetParent(root.transform, true);
             var renderers = ghost.Visual.GetComponentsInChildren<Renderer>(true);
             ghost.Renderers = new (Renderer, Material[])[renderers.Length];

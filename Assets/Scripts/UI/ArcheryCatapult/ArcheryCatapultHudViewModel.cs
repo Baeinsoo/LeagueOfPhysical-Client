@@ -31,6 +31,13 @@ namespace LOP.UI
         private readonly CameraController cameraController;
         private readonly LOP.MasterData.LOPMasterData md;
         private readonly IDisposable subscription;
+        private readonly ArcheryShouts shouts;
+        private readonly List<int> scores = new List<int>();
+        private ArcheryStanding shownStanding;
+        private int shownPlayers = -1;
+        private readonly ArcheryConsumed consumed;
+        private float callUntil = -1f, goldenBannerUntil = -1f, now;
+        private bool goldenSeen;
 
         private readonly List<string> roster = new List<string>();
         private readonly List<Row> rows = new List<Row>();
@@ -54,6 +61,18 @@ namespace LOP.UI
         public IReadOnlyList<Row> ResultRows => rows;
         public bool StunVisible { get; private set; }
         public float StunLeft01 { get; private set; }
+        /// <summary>내 화살이 맞은 횟수 — 화면이 이 수가 바뀔 때 조준점에 "맞았다" 표시를 한 번 튕긴다.</summary>
+        public int MyHitCount { get; private set; }
+        public bool MyLastHitWasTrap { get; private set; }
+        /// <summary>내 등수 한 줄. 혼자인 판이면 빈 글.</summary>
+        public string RankLabel { get; private set; } = string.Empty;
+        public int Rank { get; private set; }
+        /// <summary>황금 타임 동안 참 — 위 막대를 금색으로 바꾼다.</summary>
+        public bool Golden { get; private set; }
+        /// <summary>황금 타임이 시작하고 잠깐 — 큰 글을 띄운다.</summary>
+        public bool GoldenBannerVisible { get; private set; }
+        /// <summary>연속 명중 해설 한 줄. 없으면 빈 글.</summary>
+        public string StreakCall { get; private set; } = string.Empty;
         public Camera Camera => cameraController != null ? cameraController.MainCamera : null;
 
         public ArcheryCatapultHudViewModel(GameFramework.Runner.IRunner runner, ArcheryWorld world, ArcheryCourse course,
@@ -61,7 +80,8 @@ namespace LOP.UI
                                            GameFramework.World.EntityRegistry entityRegistry,
                                            CameraController cameraController,
                                            LOP.MasterData.LOPMasterData md,
-                                           ISubscriber<WorldEventBatchToC> batchSubscriber)
+                                           ISubscriber<WorldEventBatchToC> batchSubscriber,
+                                           ArcheryShouts shouts, ArcheryConsumed consumed)
         {
             this.runner = runner;
             this.world = world;
@@ -71,11 +91,18 @@ namespace LOP.UI
             this.entityRegistry = entityRegistry;
             this.cameraController = cameraController;
             this.md = md;
+            this.shouts = shouts;
+            this.consumed = consumed;
             subscription = batchSubscriber.Subscribe(OnWorldEventBatch);
+            shouts.Said += OnSaid;
         }
+
+        private void OnSaid(Vector3 at, string text)
+            => popups.Enqueue((at, Color.white, text, ArcheryCatapultPopupStyle.Shout));
 
         public void Tick(float now)
         {
+            this.now = now;
             if (runner?.tickUpdater == null || runner.tickUpdater.interval <= 0d)
             {
                 IntroVisible = ResultVisible = CueVisible = StunVisible = false;
@@ -114,7 +141,17 @@ namespace LOP.UI
                 TimeLeft01 = phase == ArcheryCatapultPhase.Intro ? 1f : 0f;
             }
 
+            UpdateRank();
+            if (now >= callUntil) { StreakCall = string.Empty; }
+
             int volley = ArcheryCatapultSchedule.VolleyIndexAt(s, tick, start);
+            Golden = phase == ArcheryCatapultPhase.Hunt && ArcheryCatapultSchedule.IsGoldenAt(s, tick, start);
+            if (Golden && goldenSeen == false)
+            {
+                goldenSeen = true;
+                goldenBannerUntil = now + GoldenBannerSeconds;
+            }
+            GoldenBannerVisible = Golden && now < goldenBannerUntil;
             CueVisible = phase == ArcheryCatapultPhase.Hunt && volley >= 0 && volley < s.VolleyCount
                       && tick < ArcheryCatapultSchedule.LaunchTick(s, volley, start);
 
@@ -150,6 +187,11 @@ namespace LOP.UI
                     continue;
                 }
                 var hit = (ArcheryTargetHitEvent)WorldEventWire.FromWire(rec);
+                if (hit.shooterId == gameDataStore.userEntityId)
+                {
+                    MyHitCount++;
+                    MyLastHitWasTrap = hit.points < 0 || hit.stunUntilTick > 0;
+                }
                 if (hit.shooterId == gameDataStore.userEntityId && hit.stunUntilTick > 0 && hit.stunUntilTick > hit.hitTick)
                 {
                     myStunUntilTick = hit.stunUntilTick;
@@ -168,11 +210,74 @@ namespace LOP.UI
                 }
                 var style = target.IsJackpot ? ArcheryCatapultPopupStyle.Jackpot : ArcheryCatapultPopupStyle.Normal;
                 popups.Enqueue((at, ColorOf(hit.shooterId), ArcheryCatapultHudText.PopupText(NameOf(hit.shooterId), hit.points), style));
+                NoteStreakAndRobbery(hit, target, at);
                 //  종은 "땡~"을 금색으로 위에 하나 더 — 소리를 끄고 하는 사람이 많다(spec 2차 §4, 시각 우선).
                 string code = md.Tables.TbArcheryTarget.GetOrDefault(target.KindId)?.Code;
                 if (ArcheryHitFxRecipe.For(code).Ding)
                 {
                     popups.Enqueue((at + Vector3.up * 1.2f, new Color(1f, 0.84f, 0.3f), ArcheryCatapultHudText.DingText, ArcheryCatapultPopupStyle.Ding));
+                }
+            }
+        }
+
+        private const float GoldenBannerSeconds = 1.8f;
+        private const float CallSeconds = 1.8f;
+
+        private void UpdateRank()
+        {
+            scores.Clear();
+            int mine = 0;
+            foreach (var id in roster)
+            {
+                int score = entityRegistry.Get(id)?.Get<ArcheryScore>()?.Value ?? 0;
+                scores.Add(score);
+                if (id == gameDataStore.userEntityId) { mine = score; }
+            }
+            var standing = ArcheryStanding.Of(scores, mine);
+            Rank = standing.Rank;
+            //  매 프레임 새 글을 만들지 않는다.
+            if (standing.Equals(shownStanding) == false || roster.Count != shownPlayers)
+            {
+                shownStanding = standing;
+                shownPlayers = roster.Count;
+                RankLabel = ArcheryCatapultHudText.RankText(standing, roster.Count);
+            }
+        }
+
+        //  내 연속 명중과, 내가 노리던 과녁을 남이 가져간 일.
+        private void NoteStreakAndRobbery(ArcheryTargetHitEvent hit, in ArcheryTarget target, Vector3 at)
+        {
+            if (hit.shooterId == gameDataStore.userEntityId)
+            {
+                if (hit.bonusPoints > 0)
+                {
+                    //  사과맨은 제 머리 위에서 한마디 한다 — 그 글 위로 비켜 띄운다.
+                    float up = target.LinkedSlot >= 0 ? 3.4f : 1.6f;
+                    popups.Enqueue((at + Vector3.up * up, new Color(1f, 0.84f, 0.3f),
+                                    ArcheryCatapultHudText.BonusText(hit.bonusPoints), ArcheryCatapultPopupStyle.Ding));
+                }
+                string call = ArcheryCatapultHudText.StreakCall(hit.streak);
+                if (call.Length > 0)
+                {
+                    StreakCall = call;
+                    callUntil = now + CallSeconds;
+                }
+                return;
+            }
+            if (target.StaysOnHit)
+            {
+                return;   // 몸을 맞힌 것은 가로챈 게 아니다
+            }
+            float interval = (float)runner.tickUpdater.interval;
+            foreach (var shot in world.Shots)
+            {
+                //  이미 딴 과녁을 맞힌 화살은 날아가던 길을 이어 그려도 빼앗긴 것이 아니다.
+                if (shot.ShooterId == gameDataStore.userEntityId && consumed.IsArrowGone(shot.ShooterId, shot.FireTick) == false
+                    && ArcheryRobbery.WasAimedAt(shot, target, hit.hitTick, interval))
+                {
+                    popups.Enqueue((at + Vector3.up * 1.6f, new Color(1f, 0.55f, 0.35f),
+                                    ArcheryCatapultHudText.RobbedText(NameOf(hit.shooterId)), ArcheryCatapultPopupStyle.Shout));
+                    return;
                 }
             }
         }
@@ -223,6 +328,10 @@ namespace LOP.UI
 
         private Color ColorOf(string entityId) => ArcheryShootOffResultLayout.ColorOf(roster, entityId);
 
-        public void Dispose() => subscription?.Dispose();
+        public void Dispose()
+        {
+            subscription?.Dispose();
+            shouts.Said -= OnSaid;
+        }
     }
 }

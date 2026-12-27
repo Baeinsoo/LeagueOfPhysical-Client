@@ -40,6 +40,58 @@ namespace LOP.Tests
             Assert.AreEqual(MountedCameraZoom.WideFov, mounted.ReferenceFov);
         }
 
+        //  말 활쏘기는 과녁 팡팡의 새 감도·가속·설정과 상관없이 예전 손맛 그대로다.
+        [Test]
+        public void 말_활쏘기_조준은_설정_감도와_상관없이_예전_그대로다()
+        {
+            string key = LOP.UI.ArcheryAimPrefs.SensitivityKey;
+            bool had = PlayerPrefs.HasKey(key);
+            int saved = PlayerPrefs.GetInt(key, 0);
+            try
+            {
+                PlayerPrefs.SetInt(key, 200);
+                var cam = new FakeCamera();
+                var mounted = new LOP.UI.ArcheryBowControls(new FakeInput(), cam, () => 0f, null, MountedCameraZoom.WideFov,
+                                                            bodyRelativeMove: true, classicAim: true);
+                mounted.PointerDown(1, Hit.Bow, 1.78f);
+                mounted.PointerMove(1, new Vector2(0f, 0.01f), false);
+                float expected = 0.01f * MountedCameraZoom.WideFov * LOP.UI.ArcheryBowControls.DragPitchExtra * 1.6f;
+                Assert.AreEqual(expected, Mathf.Abs(cam.Pitch), 1e-3f);
+            }
+            finally
+            {
+                if (had) { PlayerPrefs.SetInt(key, saved); } else { PlayerPrefs.DeleteKey(key); }
+            }
+        }
+
+        [Test]
+        public void 설정한_감도만큼_더_돈다()
+        {
+            string key = LOP.UI.ArcheryAimPrefs.SensitivityKey;
+            bool had = PlayerPrefs.HasKey(key);
+            int saved = PlayerPrefs.GetInt(key, 0);
+            try
+            {
+                float Turn(int percent)
+                {
+                    PlayerPrefs.SetInt(key, percent);
+                    var cam = new FakeCamera();
+                    var controls = Make(new FakeInput(), cam, new[] { 0f }, null);
+                    controls.PointerDown(1, Hit.Bow, 1.78f);
+                    controls.PointerMove(1, new Vector2(0.01f, 0f), false);
+                    return cam.Yaw;
+                }
+                float normal = Turn(100);
+                Assert.Greater(normal, 0f);
+                Assert.AreEqual(normal * 2f, Turn(200), 1e-3f);
+                Assert.AreEqual(normal * 0.5f, Turn(50), 1e-3f);
+            }
+            finally
+            {
+                if (had) { PlayerPrefs.SetInt(key, saved); } else { PlayerPrefs.DeleteKey(key); }
+            }
+        }
+
         [Test]
         public void 활_손가락을_시위가_걸린_뒤_떼면_쏜다()
         {

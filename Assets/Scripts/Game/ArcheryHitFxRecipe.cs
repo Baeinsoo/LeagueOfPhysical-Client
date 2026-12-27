@@ -236,6 +236,20 @@ namespace LOP
                     },
                 }),
             };
+            //  사과: 과육 조각과 즙. 몸: 먼지 고리 하나뿐 — 다친 것처럼 보이면 안 된다.
+            d[ArcheryAppleMan.AppleCode] = new ArcheryHitFxRecipe
+            {
+                Bursts = new[]
+                {
+                    new ArcheryFxBurst(ArcheryFxChannel.Shard, 12, 3f, 6f, 3f, 0.8f, 1.2f, 0.14f, 0.26f, P("#E8332E", "#FFF1C9", "#FFF1C9")),
+                    new ArcheryFxBurst(ArcheryFxChannel.Droplet, 24, 3f, 7f, 2f, 0.4f, 0.8f, 0.06f, 0.14f, P("#FFE9A8", "#FFFFFF")),
+                },
+                Rings = new[] { new ArcheryFxRing(0f, 0.4f, 0.8f, 5f, new Color32(255, 220, 120, 255)) },
+            };
+            d[ArcheryAppleMan.BodyCode] = new ArcheryHitFxRecipe
+            {
+                Rings = new[] { new ArcheryFxRing(0f, 0.3f, 0.6f, 2f, new Color32(255, 160, 190, 255)) },
+            };
             d["BirdNest"] = Forbidden("#C9A46A");
             d["CheerFlag"] = Forbidden("#5E7BFF");
             d["KidBalloon"] = Forbidden("#FFD23F");

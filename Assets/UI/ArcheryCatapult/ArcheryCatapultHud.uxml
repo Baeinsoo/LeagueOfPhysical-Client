@@ -8,12 +8,23 @@
                 <ui:VisualElement name="time-fill" class="catapult-time-fill" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <!-- 내 등수와 점수 차. 혼자인 판에서는 안 보인다. -->
+        <ui:Label name="rank" class="catapult-rank" picking-mode="Ignore" />
+        <ui:Label name="call" class="catapult-call" picking-mode="Ignore" />
+        <ui:Label name="golden" class="catapult-golden" picking-mode="Ignore" />
         <ui:Label name="cue" text="준비!" class="catapult-cue" picking-mode="Ignore" />
         <ui:VisualElement name="stun" class="catapult-stun" picking-mode="Ignore">
             <ui:Label text="활을 못 든다!" class="catapult-stun-text" picking-mode="Ignore" />
             <ui:VisualElement class="catapult-stun-bar" picking-mode="Ignore">
                 <ui:VisualElement name="stun-fill" class="catapult-stun-fill" picking-mode="Ignore" />
             </ui:VisualElement>
+        </ui:VisualElement>
+        <!-- 내 화살이 맞으면 조준점 둘레에 네 줄이 튕긴다. 쏘면 안 되는 것이면 빨강. -->
+        <ui:VisualElement name="hit-mark" class="catapult-hit-mark" picking-mode="Ignore">
+            <ui:VisualElement class="catapult-hit-line catapult-hit-line--a" picking-mode="Ignore" />
+            <ui:VisualElement class="catapult-hit-line catapult-hit-line--b" picking-mode="Ignore" />
+            <ui:VisualElement class="catapult-hit-line catapult-hit-line--c" picking-mode="Ignore" />
+            <ui:VisualElement class="catapult-hit-line catapult-hit-line--d" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:VisualElement name="popups" class="catapult-popups" picking-mode="Ignore" />
         <ui:VisualElement name="result" class="catapult-result" picking-mode="Ignore">

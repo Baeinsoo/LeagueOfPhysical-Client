@@ -11,25 +11,55 @@ namespace LOP.UI
     /// </summary>
     public static class ArcheryAimAccel
     {
-        /// <summary>이보다 느리면(화면 세로/초) 가속이 없다. 과녁 위에서 다듬는 손놀림이 이 아래다.</summary>
-        public const float SlowSpeed = 0.3f;
+        /// <summary>이보다 느리면(화면 세로/초) 가속이 없다. 과녁 위에서 다듬는 손놀림이 이 아래다. 아이폰 17 Pro에서 약 1cm/초.</summary>
+        public const float SlowSpeed = 0.15f;
 
-        /// <summary>이보다 빠르면 배율이 상한에 닿는다. 화면 절반을 0.25초에 긋는 빠르기다.</summary>
-        public const float FastSpeed = 2f;
+        /// <summary>이보다 빠르면 배율이 상한에 닿는다. 아이폰 17 Pro에서 약 13cm/초.</summary>
+        public const float FastSpeed = 1.94f;
 
-        /// <summary>
-        /// 손가락 빠르기(<paramref name="speedInHeightsPerSecond"/>, 화면 세로/초)에 곱할 배율.
-        /// 느림과 빠름 사이는 S자 곡선으로 이어 계단이 없다 — 계단이 있으면 조금 빨라졌을 뿐인데 조준이 툭 튄다.
-        /// </summary>
+        /// <summary>아래 점들이 전제로 삼은 상한. 다른 상한을 받으면 1배를 넘는 몫만 비율로 줄이거나 늘린다.</summary>
+        private const float CurveMaxGain = 3f;
+
+        //  (빠르기, 배율). 보통 빠르기(약 4cm/초 = 0.6)에서 이미 1.6배가 붙게 앞쪽을 세웠다 —
+        //  예전 곡선은 거기서 1.16배뿐이라 "느리다"는 판을 받았다.
+        private static readonly Vector2[] Curve =
+        {
+            new Vector2(SlowSpeed, 1f),
+            new Vector2(0.30f, 1.15f),
+            new Vector2(0.60f, 1.6f),
+            new Vector2(1.19f, 2.5f),
+            new Vector2(FastSpeed, CurveMaxGain),
+        };
+
+        /// <summary>손가락 빠르기(<paramref name="speedInHeightsPerSecond"/>, 화면 세로/초)에 곱할 배율. 점 사이는 곧게 이어 계단이 없다.</summary>
         public static float Gain(float speedInHeightsPerSecond, float maxGain)
+        {
+            if (maxGain <= 1f || speedInHeightsPerSecond <= SlowSpeed)
+            {
+                return 1f;
+            }
+            float gain = CurveMaxGain;
+            for (int i = 1; i < Curve.Length; i++)
+            {
+                if (speedInHeightsPerSecond < Curve[i].x)
+                {
+                    float t = (speedInHeightsPerSecond - Curve[i - 1].x) / (Curve[i].x - Curve[i - 1].x);
+                    gain = Mathf.Lerp(Curve[i - 1].y, Curve[i].y, t);
+                    break;
+                }
+            }
+            return 1f + (gain - 1f) * (maxGain - 1f) / (CurveMaxGain - 1f);
+        }
+
+        /// <summary>과녁 팡팡 이전의 곡선(초당 0.3 화면까지 1배, 2 화면에서 상한, S자). 말 활쏘기가 그대로 쓴다.</summary>
+        public static float ClassicGain(float speedInHeightsPerSecond, float maxGain)
         {
             if (maxGain <= 1f)
             {
                 return 1f;
             }
-            float t = Mathf.Clamp01((speedInHeightsPerSecond - SlowSpeed) / (FastSpeed - SlowSpeed));
-            float smooth = t * t * (3f - 2f * t);
-            return 1f + (maxGain - 1f) * smooth;
+            float t = Mathf.Clamp01((speedInHeightsPerSecond - 0.3f) / (2f - 0.3f));
+            return 1f + (maxGain - 1f) * t * t * (3f - 2f * t);
         }
 
         /// <summary>개발용 세기. 출시 빌드는 늘 <see cref="DefaultStrength"/>다.</summary>

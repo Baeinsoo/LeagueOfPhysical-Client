@@ -1,0 +1,123 @@
+{
+  "name": "archery-pangpang",
+  "description": "과녁 팡팡 — 설정의 활쏘기 감도, 로비 이름, 판 화면(내 이름표가 가운데를 안 가리나)을 남긴다. dev에서 혼자 잡는다.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "dev"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 180
+    }
+  ],
+  "loop": [
+    {
+      "op": "ui_click",
+      "name": "nav-settings",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait",
+      "seconds": 1.5
+    },
+    {
+      "op": "screenshot",
+      "as": "settings"
+    },
+    {
+      "op": "drag",
+      "x": 0.693,
+      "y": 0.34,
+      "to_x": 0.76,
+      "to_y": 0.34,
+      "duration_ms": 400
+    },
+    {
+      "op": "screenshot",
+      "as": "settings-dragged"
+    },
+    {
+      "op": "drag",
+      "x": 0.76,
+      "y": 0.34,
+      "to_x": 0.693,
+      "to_y": 0.34,
+      "duration_ms": 400
+    },
+    {
+      "op": "ui_click",
+      "name": "back-button",
+      "timeout_s": 10
+    },
+    {
+      "op": "wait",
+      "seconds": 1.5
+    },
+    {
+      "op": "select_game",
+      "game_mode_id": 5,
+      "map_id": 13,
+      "queue": "casual"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "screenshot",
+      "as": "lobby"
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 90
+    },
+    {
+      "op": "wait",
+      "seconds": 15
+    },
+    {
+      "op": "screenshot",
+      "as": "match"
+    },
+    {
+      "op": "drag",
+      "x": 0.8,
+      "y": 0.62,
+      "to_x": 0.8,
+      "to_y": 0.57,
+      "duration_ms": 4000,
+      "device": "touch"
+    },
+    {
+      "op": "screenshot",
+      "as": "released"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "screenshot",
+      "as": "after"
+    }
+  ],
+  "teardown": [
+    {
+      "op": "play_exit"
+    }
+  ]
+}

@@ -1,4 +1,3 @@
-using GameFramework.Netcode;
 using LOP.UI;
 using NUnit.Framework;
 using UnityEngine.UIElements;
@@ -7,12 +6,12 @@ namespace LOP.Tests
 {
     public class NetworkIndicatorViewModelTests
     {
-        private NetworkQualityLevel level;
+        private bool alert;
         private double rttMs = 59.4;
         private bool showPing;
         private bool inPlay = true;
 
-        private NetworkIndicatorViewModel Make() => new NetworkIndicatorViewModel(() => level, () => rttMs, showPing, () => inPlay);
+        private NetworkIndicatorViewModel Make() => new NetworkIndicatorViewModel(() => alert, () => rttMs, showPing, () => inPlay);
 
         //  생성자가 둘이라 [Inject]가 없으면 VContainer가 인자 많은 쪽(Func들)을 골라 풀지 못한다 — 12-19 매크로에서 판 접속이 끊겼다.
         [Test]
@@ -27,24 +26,14 @@ namespace LOP.Tests
         [Test]
         public void None_HidesAlert()
         {
-            level = NetworkQualityLevel.None;
+            alert = false;
             Assert.IsFalse(Make().AlertVisible);
-        }
-
-        //  브롤스타즈처럼 빨간 경고 하나 — 경고·심각을 나누지 않는다(사용자 12-20).
-        [Test]
-        public void Warning_And_Critical_ShowTheSameAlert()
-        {
-            level = NetworkQualityLevel.Warning;
-            Assert.IsTrue(Make().AlertVisible);
-            level = NetworkQualityLevel.Critical;
-            Assert.IsTrue(Make().AlertVisible);
         }
 
         [Test]
         public void Alert_DoesNotDependOnPingPref()
         {
-            level = NetworkQualityLevel.Warning;
+            alert = true;
             showPing = false;
             var vm = Make();
             Assert.IsFalse(vm.PingVisible);
@@ -144,7 +133,7 @@ namespace LOP.Tests
             rttMs = 46;
             var vm = Make();
             Assert.AreEqual(PingTone.Good, vm.Signal.Tone);
-            level = NetworkQualityLevel.Warning;
+            alert = true;
             Assert.AreEqual(PingTone.Good, vm.Signal.Tone, "경고 중이어도 색은 핑 숫자를 따른다");
             rttMs = 200;
             Assert.AreEqual(PingTone.Bad, vm.Signal.Tone);

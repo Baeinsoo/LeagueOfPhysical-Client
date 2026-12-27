@@ -6,7 +6,7 @@ namespace LOP
 {
     /// <summary>
     /// 개발 빌드 폰에서 진단 로그를 파일로 남긴다 — 화면 콘솔에 잠깐 뜨고 사라지는 <c>[ReconSpike]</c>(내 새가 서버와 크게 어긋난 순간의
-    /// 입력 도착·스냅 지연) 같은 경고를 나중에 꺼내 원인을 가르려고. 경고·오류 전부와 <c>[ReconSpike]</c> 줄을 적고,
+    /// 입력 도착·스냅 지연) 같은 경고를 나중에 꺼내 원인을 가르려고. 경고·오류 전부, <c>[ReconSpike]</c>, 판 시작·시계 맞추기, 판 중 1초마다 연결 요약(<c>[NetStat]</c>)을 적고,
     /// 실행마다 파일 하나(<c>persistentDataPath/netdiag/netdiag-날짜.log</c>), 최근 10개만 둔다.
     /// 꺼내기: iOS는 파일 앱 › 나의 iPhone › 앱 › netdiag(개발 빌드만 문서 폴더를 연다 — <c>IOSBuildPostProcess</c>),
     /// Android는 <c>adb pull /sdcard/Android/data/패키지/files/netdiag</c>.
@@ -21,7 +21,10 @@ namespace LOP
         //  몫을 둘로 나눈다 — 다른 경고가 쏟아져도 이 파일의 목적인 [ReconSpike] 줄이 밀려나지 않게. 둘 다 바이트로 잰다.
         private const long DefaultSpikeBudget = 2 * 1024 * 1024;
         private const long DefaultOtherBudget = 2 * 1024 * 1024;
+        //  1초 요약은 몫을 따로 둔다 — 오래 켜 두어도 경고 줄 자리를 먹지 않게. 약 4시간치.
+        private const long StatBudget = 2 * 1024 * 1024;
         private const string SpikeTag = "[ReconSpike]";
+        private static readonly string[] KeepTags = { SpikeTag, "[ClockSettle]", "[Match]" };
 
         private static NetDiagFileLog current;
         private static System.Threading.Timer flushTimer;
@@ -30,8 +33,8 @@ namespace LOP
         private readonly StringBuilder pending = new StringBuilder();
         private readonly long spikeBudget, otherBudget;
         private StreamWriter writer;
-        private long spikeUsed, otherUsed;
-        private bool spikeFullNoted, otherFullNoted;
+        private long spikeUsed, otherUsed, statUsed;
+        private bool spikeFullNoted, otherFullNoted, statFullNoted;
         private string lastMessage;
         private int lastRepeats;
 
@@ -71,7 +74,34 @@ namespace LOP
             {
                 return true;
             }
-            return message != null && message.StartsWith(SpikeTag);
+            return message != null && System.Array.Exists(KeepTags, message.StartsWith);
+        }
+
+        /// <summary>1초 요약 한 줄(<see cref="NetStatSecond"/>). 콘솔에는 내지 않고 파일에만 남긴다. 파일이 없으면(에디터·배포 빌드) 아무 일도 안 한다.</summary>
+        public static void Stat(string line) => current?.WriteStat(line);
+
+        public void WriteStat(string line)
+        {
+            lock (gate)
+            {
+                if (writer == null)
+                {
+                    return;
+                }
+                NoteRepeats();
+                lastMessage = null;
+                line = $"{System.DateTime.UtcNow:HH:mm:ss.fff} {line}";
+                statUsed += Encoding.UTF8.GetByteCount(line) + 1;
+                if (statUsed <= StatBudget)
+                {
+                    pending.AppendLine(line);
+                }
+                else if (statFullNoted == false)
+                {
+                    statFullNoted = true;
+                    pending.AppendLine("# 1초 요약 기록 상한에 닿아 더 적지 않는다");
+                }
+            }
         }
 
         //  이름은 UTC 시각으로 짓는다(Boot) — 시간대·서머타임이 바뀌어도 이름순이 곧 시간순이다(오래된 것부터 지울 때 기댄다).

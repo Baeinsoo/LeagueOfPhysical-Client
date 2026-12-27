@@ -38,9 +38,10 @@ namespace LOP
         private NetworkQualityCause loggedCauses;
         private int lastMaxD;
         private int lastPrune;
+        private readonly NetStatSecond stat;
 
         [Inject]
-        public NetworkQualityMonitor(SnapshotArrivalStats snapshots, GameFramework.Runner.IRunner runner)
+        public NetworkQualityMonitor(SnapshotArrivalStats snapshots, GameFramework.Runner.IRunner runner, LeadState lead)
             : this(new NetworkQualityJudge(NetworkQualityThresholds.Default), snapshots,
                 () => Mirror.NetworkTime.rtt,
                 cb => Mirror.NetworkTime.OnRttSample += cb,
@@ -51,14 +52,15 @@ namespace LOP
                 () => Time.unscaledDeltaTime,
                 () => runner.gameState == GameFramework.Runner.RunnerState.Playing,
                 () => runner.tickUpdater?.interval ?? 0,
-                devDiagnostics: UnityEngine.Application.isEditor || Debug.isDebugBuild)
+                devDiagnostics: UnityEngine.Application.isEditor || Debug.isDebugBuild,
+                stat: Debug.isDebugBuild ? new NetStatSecond(NetDiagFileLog.Stat, () => lead.AheadMargin, () => NetworkKind(UnityEngine.Application.internetReachability)) : null)
         {
         }
 
         public NetworkQualityMonitor(NetworkQualityJudge judge, SnapshotArrivalStats snapshots, Func<double> rtt,
             Action<Action<double>> subscribeRtt, Action<Action<double>> unsubscribeRtt,
             Func<double> now, Func<double> snapshotNow, Func<double> frameDelta, Func<bool> playing, Func<double> tickSeconds,
-            bool devDiagnostics)
+            bool devDiagnostics, NetStatSecond stat = null)
         {
             this.judge = judge;
             this.snapshots = snapshots;
@@ -70,6 +72,7 @@ namespace LOP
             this.playing = playing;
             this.tickSeconds = tickSeconds;
             this.devDiagnostics = devDiagnostics;
+            this.stat = stat;
             onRttSample = OnRttSample;
             subscribeRtt(onRttSample);
         }
@@ -77,6 +80,9 @@ namespace LOP
         public NetworkQualityLevel Level => judge.Level;
 
         public NetworkQualityCause Causes => judge.Causes;
+
+        /// <summary>플레이어 화면에 연결 경고를 보일까(짧은 끊김 한 번은 아니다).</summary>
+        public bool AlertVisible => judge.AlertVisible;
 
         public double RttMs => rtt() * 1000;
 
@@ -90,6 +96,7 @@ namespace LOP
         {
             lastMaxD = maxD;
             lastPrune = pruneCount;
+            stat?.AddTimingWindow(maxD, pruneCount, seqGapCount);
             //  폰이 멈추면 입력도 못 보낸다 — 멈춘 만큼은 네트워크 탓이 아니다.
             judge.OnTimingWindow(now(), maxD, pruneCount, seqGapCount, HitchTicks(now()));
         }
@@ -106,6 +113,7 @@ namespace LOP
 
             double st = snapshotNow();
             double incoming = Math.Max(snapshots.RecentMaxInterval(st), snapshots.SinceLastArrival(st));
+            double rawIncoming = incoming;
             incoming = Math.Max(0, incoming - RecentLongestFrame(t));
             double jitter = judgedSamples.StdDev(t);
             double judgedPing = rtt();
@@ -123,6 +131,11 @@ namespace LOP
                 judge.Update(t, 0, 0, 0, 0);
             }
 
+            if (begun && playing())
+            {
+                stat?.Tick(t, frameDelta(), rtt(), rawIncoming, judge.Level, judge.AlertVisible);
+            }
+
             if (devDiagnostics && (judge.Level != loggedLevel || judge.Causes != loggedCauses))
             {
                 loggedLevel = judge.Level;
@@ -132,6 +145,13 @@ namespace LOP
         }
 
         public void Dispose() => unsubscribeRtt(onRttSample);
+
+        private static string NetworkKind(NetworkReachability r) => r switch
+        {
+            NetworkReachability.ReachableViaCarrierDataNetwork => "cell",
+            NetworkReachability.ReachableViaLocalAreaNetwork => "wifi",
+            _ => "none",
+        };
 
         public static string FormatLog(NetworkQualityLevel level, NetworkQualityCause causes, double rttMs, double jitterMs, double snapMaxMs,
             int maxD, int prune, int hitches)
@@ -149,6 +169,7 @@ namespace LOP
         {
             double t = now();
             Samples.Add(t, sample);
+            stat?.AddPing(sample);
             if (frameDelta() <= FrameHitchSeconds && HitchedSince(t - sample) == false)
             {
                 judgedSamples.Add(t, sample);

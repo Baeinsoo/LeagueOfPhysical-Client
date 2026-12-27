@@ -28,6 +28,14 @@ namespace LOP.EditorTools
         private const float Depth = 2.5f;
         internal const float PipeReach = 26f, PadDepth = 16f, JawPostLength = 14f, TubLength = 14f;
 
+        //  깊은 낙하(사용자 결정 12-27): 날갯짓을 오래 참을수록 게이지가 빨리 찬다. 막 떨어지면 초당 0.05칸, 0.8초 이어 떨어지면 2.2칸 —
+        //  10 m쯤 한 번에 떨어지면 거의 한 칸이다. 안전하게 날기만 해도 차던 연속 날갯짓 보상은 이 맵에서 뺀다.
+        internal static readonly (float start, float full, float ramp) DeepDive = (0.05f, 2.2f, 0.8f);
+
+        internal static void ApplyRules(GameObject composed)
+            => FlappyClassicCourseBuilder.ApplyMapRules(composed, chaser: false, manualDash: true, moteCharge: false, diveCharge: true,
+                                                        deepDive: DeepDive, comboReward: false);
+
         [MenuItem("LOP/Debug/Flappy 광산 그랑프리 굽기")]
         public static void BuildFromMenu() => Debug.Log(Build(save: true));
 
@@ -48,7 +56,7 @@ namespace LOP.EditorTools
 
             BuildCourse(composed.transform);
 
-            FlappyClassicCourseBuilder.ApplyMapRules(composed, chaser: false, manualDash: true, moteCharge: false, diveCharge: true);
+            ApplyRules(composed);
             FlappyClassicCourseBuilder.PlaceSpawns((float)GP.Floor(0), (float)GP.Ceil(0), SpawnWindow, GP.Pipes()[0].Low + SpawnWindow * 0.5f);
             FlappyClassicCourseBuilder.PlaceFinish(GP.Length, x => (float)GP.Mid(x));
             BuildCorridorLine(composed);

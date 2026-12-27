@@ -1,6 +1,6 @@
 {
   "name": "tri-grab-brickwall-smoke",
-  "description": "벽 허물기(삼색 그랩 맵 24) 한 판 스모크(로컬 서버 에디터 + 봇 3). 로비까지 띄운 뒤 InMatch를 기다린다 — 진입은 시나리오 밖 eval(서버 픽스처 모드 14·맵 24, 클라 강제 키 LOP.Debug.ForceGameModeId 14·ForceMapId 24). 판은 선수 입장 2.6초(카메라가 돌고 탑이 하늘에서 떨어지고 제목·이름표가 뜬다 — 판 넷·위 띠는 숨음) → 3·2·1 3초 → '쾅!'(count-text — 대기 중엔 같은 칸에 '0 / 1 대기 중'이 떠서 숫자로 기다리면 안 된다) 순서다. 입장 처음·가운데·카운트다운을 찍고, 쾅 뒤 화면 가운데에서 네 대각선으로 쓸기 12번(맞음·틀림 섞임 — 정답을 모르고 돌아가며 쓴다) — 처음 넷·7·12번째는 쓸자마자 찍어 맞힌/틀린 순간(망치·궤적·판정 글자·조각·기절 별)이 맨 아래 얼굴판과 판 넷을 가리는지 본다. 판 중간은 4초마다 찍어 남의 연출·추월 알림을 보고, 첫 완주자의 '끝까지' 알림, 판 끝 카메라(1등 자리·스포트라이트), 결과 '내 기록'(최고 연속·완주 시간·정확도) 판까지 찍는다 → 확인 → 로비. 번개 판정·막판 긴장·내 완주는 정답을 알아야 해서 시나리오 밖에서(정답 탐침 eval로 쓸기) 본다. 맞음·틀림 판정은 숫자로(BrickWallClientState.Me/Match, 서버 BrickMatch).",
+  "description": "장독 와장창(삼색 그랩 맵 24) 한 판 스모크(로컬 서버 에디터 + 봇 3). 로비까지 띄운 뒤 InMatch를 기다린다 — 진입은 시나리오 밖 eval(서버 픽스처 모드 14·맵 24, 클라 강제 키 LOP.Debug.ForceGameModeId 14·ForceMapId 24). 입장(예시 '글씨 색을 치세요!') → 카운트다운 → 가운데 큰 장독 탭·빈 바닥 탭·위아래 밀기(셋 다 무시, 남은 장독 60 그대로) → 작은 장독 탭과 좌우 밀기를 번갈아 8번(정답을 모르고 치니 맞음·틀림이 섞인다. 연달아 틀리면 1.8초 기절이라 2초씩 둔다) → 판 중간 → 첫 완주 '끝까지' → 끝 카메라 → 결과 '내 기록' → 로비. 네 층 와장창·큰 장독 연타·내 완주는 정답을 알아야 해서 시나리오 밖에서 본다. 판정은 숫자로(BrickWallClientState.Me/Match).",
   "repeat": 1,
   "setup": [
     {
@@ -32,41 +32,21 @@
     },
     {
       "op": "log",
-      "message": "판 씬 진입 — 선수 입장(2.6초)을 기다린다(봇 셋이 채워져 4인 판). 대기 중(출발 틱 모름)에도 입장 시작 자세(넓은 카메라, 탑은 하늘, 제목 '벽 허물기')로 그린다. 입장 중엔 판 넷·위 띠가 숨고 이름표가 자리 순서로 튀어나온다"
-    },
-    {
-      "op": "ui_wait",
-      "name": "intro-title",
-      "timeout_s": 120,
-      "optional": true
+      "message": "판 씬 진입 — 대기 중에도 가운데에 예시(파랗게 칠한 '빨강' → 망치가 '파랑' 장독)가 되풀이된다"
     },
     {
       "op": "wait",
-      "seconds": 0.2
+      "seconds": 1.5
     },
     {
       "op": "screenshot",
-      "as": "intro-early"
-    },
-    {
-      "op": "log",
-      "message": "입장 가운데 — 내 이름표 '나'가 튀어나올 때(입장 0.85초+자리마다 0.16초) 탑이 하늘에서 떨어지는 중이다"
-    },
-    {
-      "op": "ui_wait",
-      "text": "나",
-      "timeout_s": 60,
-      "optional": true
-    },
-    {
-      "op": "screenshot",
-      "as": "intro-mid"
+      "as": "intro-lesson"
     },
     {
       "op": "ui_wait",
       "name": "count-text",
-      "text_contains": "2",
-      "timeout_s": 10,
+      "text": "2",
+      "timeout_s": 120,
       "optional": true
     },
     {
@@ -82,7 +62,7 @@
     },
     {
       "op": "wait",
-      "seconds": 0.3
+      "seconds": 1.2
     },
     {
       "op": "screenshot",
@@ -90,247 +70,208 @@
     },
     {
       "op": "log",
-      "message": "에디터에서는 자동화 단계(스크린샷 등)가 메인 스레드를 잠깐(약 0.1~0.3초) 멈춘다. 로컬은 입력이 서버보다 1~6틱만 앞서 가서, 그 직후 쓸기는 서버에 늦게 닿아 버려지고 화면에서 되돌아갈 수 있다(12-04 측정: 첫 쓸기가 자주 그랬다). 0.8초 쉬고 쓴다 — 판정은 숫자로 한다"
+      "message": "무시해야 하는 입력 셋 — 가운데 큰 장독 탭, 빈 바닥 탭, 위아래 밀기"
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.55
     },
     {
       "op": "wait",
-      "seconds": 0.8
+      "seconds": 0.6
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.08,
+      "y": 0.7
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.7,
+      "to_x": 0.5,
+      "to_y": 0.4,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.6
+    },
+    {
+      "op": "screenshot",
+      "as": "ignored-still-60"
     },
     {
       "op": "log",
-      "message": "쓸기 — 네 방향을 돌아가며 0.7초 간격으로 12번(맞음·틀림이 섞인다: 틀리면 '기절!' 0.6초, 그동안 쓸기는 버려진다). 숫자 판정은 시나리오 밖 eval(BrickWallClientState·서버 BrickMatch)"
+      "message": "작은 장독 탭과 좌우 밀기를 번갈아 2초 간격으로 8번"
     },
     {
-      "op": "drag",
+      "op": "touch",
       "device": "touch",
-      "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.35,
-      "to_y": 0.35,
-      "duration_ms": 100
+      "x": 0.372,
+      "y": 0.55
     },
     {
       "op": "wait",
-      "seconds": 0.05
+      "seconds": 0.2
     },
     {
       "op": "screenshot",
-      "as": "hit-or-miss-01"
+      "as": "strike-01"
     },
     {
       "op": "wait",
-      "seconds": 0.6
+      "seconds": 1.8
     },
     {
       "op": "drag",
       "device": "touch",
       "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.35,
-      "to_y": 0.65,
+      "y": 0.75,
+      "to_x": 0.65,
+      "to_y": 0.75,
       "duration_ms": 100
     },
     {
       "op": "wait",
-      "seconds": 0.05
+      "seconds": 0.2
     },
     {
       "op": "screenshot",
-      "as": "hit-or-miss-02"
+      "as": "strike-02"
     },
     {
       "op": "wait",
-      "seconds": 0.6
+      "seconds": 1.8
     },
     {
-      "op": "drag",
+      "op": "touch",
       "device": "touch",
-      "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.65,
-      "to_y": 0.35,
-      "duration_ms": 100
+      "x": 0.628,
+      "y": 0.55
     },
     {
       "op": "wait",
-      "seconds": 0.05
+      "seconds": 0.2
     },
     {
       "op": "screenshot",
-      "as": "hit-or-miss-03"
+      "as": "strike-03"
     },
     {
       "op": "wait",
-      "seconds": 0.6
+      "seconds": 1.8
     },
     {
       "op": "drag",
       "device": "touch",
       "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.65,
-      "to_y": 0.65,
+      "y": 0.75,
+      "to_x": 0.35,
+      "to_y": 0.75,
       "duration_ms": 100
     },
     {
       "op": "wait",
-      "seconds": 0.05
+      "seconds": 0.2
     },
     {
       "op": "screenshot",
-      "as": "hit-or-miss-04"
+      "as": "strike-04"
     },
     {
       "op": "wait",
-      "seconds": 0.6
+      "seconds": 1.8
     },
     {
-      "op": "drag",
+      "op": "touch",
       "device": "touch",
-      "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.35,
-      "to_y": 0.35,
-      "duration_ms": 100
+      "x": 0.372,
+      "y": 0.55
     },
     {
       "op": "wait",
-      "seconds": 0.05
-    },
-    {
-      "op": "wait",
-      "seconds": 0.6
-    },
-    {
-      "op": "drag",
-      "device": "touch",
-      "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.35,
-      "to_y": 0.65,
-      "duration_ms": 100
-    },
-    {
-      "op": "wait",
-      "seconds": 0.05
-    },
-    {
-      "op": "wait",
-      "seconds": 0.6
-    },
-    {
-      "op": "drag",
-      "device": "touch",
-      "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.65,
-      "to_y": 0.35,
-      "duration_ms": 100
-    },
-    {
-      "op": "wait",
-      "seconds": 0.05
+      "seconds": 0.2
     },
     {
       "op": "screenshot",
-      "as": "hit-or-miss-07"
+      "as": "strike-05"
     },
     {
       "op": "wait",
-      "seconds": 0.6
+      "seconds": 1.8
     },
     {
       "op": "drag",
       "device": "touch",
       "x": 0.5,
-      "y": 0.5,
+      "y": 0.75,
       "to_x": 0.65,
-      "to_y": 0.65,
+      "to_y": 0.75,
       "duration_ms": 100
     },
     {
       "op": "wait",
-      "seconds": 0.05
-    },
-    {
-      "op": "wait",
-      "seconds": 0.6
-    },
-    {
-      "op": "drag",
-      "device": "touch",
-      "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.35,
-      "to_y": 0.35,
-      "duration_ms": 100
-    },
-    {
-      "op": "wait",
-      "seconds": 0.05
-    },
-    {
-      "op": "wait",
-      "seconds": 0.6
-    },
-    {
-      "op": "drag",
-      "device": "touch",
-      "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.35,
-      "to_y": 0.65,
-      "duration_ms": 100
-    },
-    {
-      "op": "wait",
-      "seconds": 0.05
-    },
-    {
-      "op": "wait",
-      "seconds": 0.6
-    },
-    {
-      "op": "drag",
-      "device": "touch",
-      "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.65,
-      "to_y": 0.35,
-      "duration_ms": 100
-    },
-    {
-      "op": "wait",
-      "seconds": 0.05
-    },
-    {
-      "op": "wait",
-      "seconds": 0.6
-    },
-    {
-      "op": "drag",
-      "device": "touch",
-      "x": 0.5,
-      "y": 0.5,
-      "to_x": 0.65,
-      "to_y": 0.65,
-      "duration_ms": 100
-    },
-    {
-      "op": "wait",
-      "seconds": 0.05
+      "seconds": 0.2
     },
     {
       "op": "screenshot",
-      "as": "hit-or-miss-12"
+      "as": "strike-06"
     },
     {
       "op": "wait",
-      "seconds": 0.6
+      "seconds": 1.8
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.628,
+      "y": 0.55
+    },
+    {
+      "op": "wait",
+      "seconds": 0.2
+    },
+    {
+      "op": "screenshot",
+      "as": "strike-07"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.8
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.5,
+      "y": 0.75,
+      "to_x": 0.35,
+      "to_y": 0.75,
+      "duration_ms": 100
+    },
+    {
+      "op": "wait",
+      "seconds": 0.2
+    },
+    {
+      "op": "screenshot",
+      "as": "strike-08"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.8
     },
     {
       "op": "log",
-      "message": "판 중간 — 4초마다 찍어 남의 맞힘 연출·번개 줄기·추월 알림이 내 판 넷·얼굴판을 가리지 않는지, 방해 상자·경고·게이지가 한 번도 안 나오는지 본다"
+      "message": "판 중간"
     },
     {
       "op": "wait",
@@ -355,18 +296,6 @@
     {
       "op": "screenshot",
       "as": "mid-3"
-    },
-    {
-      "op": "wait",
-      "seconds": 4
-    },
-    {
-      "op": "screenshot",
-      "as": "mid-4"
-    },
-    {
-      "op": "log",
-      "message": "봇이 40개를 다 깨면 '끝까지 n' 알림이 뜨고 10초 뒤(또는 3분 상한) 판이 끝난다"
     },
     {
       "op": "ui_wait",

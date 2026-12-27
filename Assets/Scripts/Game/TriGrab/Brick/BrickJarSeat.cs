@@ -569,7 +569,8 @@ namespace LOP
             Maul.Destroy();
             Tower.Landed -= OnTowerLanded;
             Tower.Destroy();
-            BrickWallLook.Kill(Root.gameObject);
+            //  판을 나갈 때는 장면이 먼저 사라져 Root가 이미 없다.
+            if (Root != null) BrickWallLook.Kill(Root.gameObject);
         }
     }
 }

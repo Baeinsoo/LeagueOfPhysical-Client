@@ -253,9 +253,9 @@ namespace LOP
             return best != null && best.Seat >= 0 ? best.Seat : -1;
         }
 
-        /// <summary>끝 카메라가 가는 자리 — 1등 탑 틀에서(시안 (3.4, 6.8, +11)의 반, 화면 오른쪽 위 앞). 1등 받침대 위를 본다.</summary>
-        public static readonly Vector3 FinaleCameraOffset = new Vector3(BrickWallLayout.LateralX(1.7f), 3.4f, 5.5f);
-        public static readonly Vector3 FinaleLookOffset = new Vector3(0f, BrickJarShape.Pedestal + 0.3f, -0.2f);
+        /// <summary>끝 카메라가 가는 자리와 보는 곳 — 1등 탑 틀에서 화면 오른쪽 위 앞. 받침대 앞에 선 1등의 온몸이 들어온다.</summary>
+        public static readonly Vector3 FinaleCameraOffset = new Vector3(BrickWallLayout.LateralX(2.3f), 3.0f, 7.4f);
+        public static readonly Vector3 FinaleLookOffset = new Vector3(0f, 1.35f, 1.2f);
 
         /// <summary>끝 카메라 진행(0~1, 빠르게 출발해 천천히 닿는다).</summary>
         public static float FinaleEase(float since)

@@ -269,6 +269,18 @@ namespace LOP.Tests
             Assert.AreEqual(before, Count("BrickJars"));
         }
 
+        [Test]
+        public void 장면이_먼저_사라져도_Dispose가_끝까지_정리한다()
+        {
+            //  판을 나갈 때 유니티가 그림을 먼저 지우고 컨테이너가 나중에 정리한다. 여기서 예외가 나면 뒤에 정리할 것들이 통째로 남는다.
+            var before = new HashSet<GameObject>(UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects());
+            var s = new Stage(4);
+            foreach (var go in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                if (!before.Contains(go)) Object.DestroyImmediate(go);
+            Assert.IsTrue(s.View.SeatOf("me").Root == null, "양성 대조: 그림이 먼저 사라졌다");
+            Assert.DoesNotThrow(() => s.Dispose());
+        }
+
         private static int Count(string name)
         {
             int n = 0;

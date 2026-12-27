@@ -412,6 +412,32 @@ namespace LOP.Tests
             Assert.AreEqual(1f, minUp, "바닥을 곧장 내려다보지 않는다");
         }
 
+        [TestCase(4, 2)]
+        [TestCase(8, 6)]
+        public void 끝_카메라에_1등의_발부터_머리_위까지_다_들어온다(int n, int firstSeat)
+        {
+            var go = new GameObject("TestCam");
+            try
+            {
+                var cam = go.AddComponent<Camera>();
+                cam.aspect = 16f / 9f;
+                cam.fieldOfView = BrickWallCameraPose.FieldOfViewFor(cam.aspect);
+                BrickWallCameraPose.PlaceFinale(0, firstSeat, n, 2f, out var p, out var r);
+                go.transform.SetPositionAndRotation(p, r);
+                var stage = BrickJarLayout.StageRotation(firstSeat, n);
+                var tower = BrickWallSeats.TowerPos(firstSeat, n);
+                foreach (float height in new[] { 0f, BrickJarPath.Tall, BrickJarPath.Tall + 1.1f })
+                {
+                    var v = cam.WorldToViewportPoint(tower + stage * new Vector3(0f, height, BrickJarPath.StandZ));
+                    Assert.IsTrue(v.z > 0f && v.x > 0.1f && v.x < 0.9f && v.y > 0.05f && v.y < 0.95f, $"높이 {height}: {v}");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [TestCase(4, 0, 2)]
         [TestCase(4, 1, 1)]
         [TestCase(8, 3, 6)]

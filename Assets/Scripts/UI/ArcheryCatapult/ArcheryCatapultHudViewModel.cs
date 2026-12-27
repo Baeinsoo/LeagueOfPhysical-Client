@@ -251,7 +251,9 @@ namespace LOP.UI
             {
                 if (hit.bonusPoints > 0)
                 {
-                    popups.Enqueue((at + Vector3.up * 1.6f, new Color(1f, 0.84f, 0.3f),
+                    //  사과맨은 제 머리 위에서 한마디 한다 — 그 글 위로 비켜 띄운다.
+                    float up = target.LinkedSlot >= 0 ? 3.4f : 1.6f;
+                    popups.Enqueue((at + Vector3.up * up, new Color(1f, 0.84f, 0.3f),
                                     ArcheryCatapultHudText.BonusText(hit.bonusPoints), ArcheryCatapultPopupStyle.Ding));
                 }
                 string call = ArcheryCatapultHudText.StreakCall(hit.streak);

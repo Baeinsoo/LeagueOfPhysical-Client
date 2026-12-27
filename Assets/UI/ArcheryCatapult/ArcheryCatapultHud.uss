@@ -88,7 +88,7 @@
 
 .catapult-cue { position: absolute; top: 18%; width: 100%; -unity-text-align: middle-center; font-size: 44px; color: rgb(255, 255, 255); -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); display: none; }
 .catapult-stun { position: absolute; bottom: 22%; width: 100%; align-items: center; display: none; }
-.catapult-stun-text { font-size: 30px; color: rgb(255, 90, 90); -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.7); }
+.catapult-stun-text { font-size: 32px; color: rgb(255, 255, 255); padding: 4px 22px; margin-bottom: 6px; border-radius: 22px; background-color: rgba(196, 40, 48, 0.85); }
 .catapult-stun-bar { width: 220px; height: 10px; background-color: var(--arena-track); border-radius: 5px; }
 .catapult-stun-fill { height: 100%; background-color: var(--arena-red); border-radius: 5px; }
 .catapult-popups { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
@@ -117,13 +117,16 @@
 .catapult-hit-line--c { left: -24px; top: 24px; rotate: -45deg; }
 .catapult-hit-line--d { left: 24px; top: 24px; rotate: 45deg; }
 
-/* 등수 — 남은 시간 막대 바로 아래 한 줄. 오르면 잠깐 커졌다 돌아온다. */
-.catapult-rank { position: absolute; top: 142px; width: 100%; -unity-text-align: middle-center; font-size: 24px; color: rgb(255, 255, 255); -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); transition-property: scale, color; transition-duration: 0.3s; display: none; }
+/* 등수 — 남은 시간 막대 바로 아래 한 줄. 오르면 잠깐 커졌다 돌아온다.
+   작은 글자에 외곽선을 두르면 획이 묻혀서, 하늘 위에서는 어두운 판을 깐다. */
+.catapult-rank { position: absolute; top: 140px; align-self: center; padding: 2px 16px; border-radius: 16px; background-color: rgba(20, 32, 58, 0.6); -unity-text-align: middle-center; font-size: 26px; color: rgb(255, 255, 255); transition-property: scale, color; transition-duration: 0.3s; display: none; }
 .catapult-rank--up { scale: 1.5 1.5; color: rgb(255, 214, 64); transition-duration: 0s; }
 
-.catapult-call { position: absolute; bottom: 14%; width: 100%; -unity-text-align: middle-center; font-size: 32px; color: rgb(255, 226, 122); -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(0, 0, 0, 0.7); display: none; }
+.catapult-call { position: absolute; bottom: 14%; align-self: center; padding: 4px 22px; border-radius: 22px; background-color: rgba(20, 32, 58, 0.6); -unity-text-align: middle-center; font-size: 34px; color: rgb(255, 226, 122); display: none; }
 
 /* 황금 타임 — 시작할 때 크게 튀어나왔다가 사라진다. 막대는 끝날 때까지 금색이다. */
 .catapult-golden { position: absolute; top: 24%; width: 100%; -unity-text-align: middle-center; font-size: 68px; -unity-font-style: bold; color: rgb(255, 214, 64); -unity-text-outline-width: 4px; -unity-text-outline-color: rgb(122, 62, 0); opacity: 0; scale: 0.5 0.5; transition-property: opacity, scale; transition-duration: 0.25s; transition-timing-function: ease-out-back; }
 .catapult-golden--on { opacity: 1; scale: 1 1; }
-.catapult-time-fill--golden { background-color: rgb(255, 200, 30); }
+/* 평소 막대도 노랗다 — 황금 타임은 두껍게 키우고 밝은 테를 둘러 가른다. */
+.catapult-time--golden { width: 280px; height: 20px; border-width: 3px; border-color: rgb(255, 246, 200); border-radius: 10px; }
+.catapult-time--golden .catapult-time-fill { background-color: rgb(255, 165, 0); }

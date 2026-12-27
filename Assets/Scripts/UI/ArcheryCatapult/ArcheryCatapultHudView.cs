@@ -49,7 +49,7 @@ namespace LOP.UI
             _round.text = _viewModel.RoundLabel;
             _timeFill.style.width = new StyleLength(new Length(_viewModel.TimeLeft01 * 100f, LengthUnit.Percent));
             Show(_cue, _viewModel.CueVisible);
-            _timeFill.EnableInClassList("catapult-time-fill--golden", _viewModel.Golden);
+            _timeFill.parent.EnableInClassList("catapult-time--golden", _viewModel.Golden);
             _golden.EnableInClassList("catapult-golden--on", _viewModel.GoldenBannerVisible);
             _call.text = _viewModel.StreakCall;
             Show(_call, _viewModel.StreakCall.Length > 0);

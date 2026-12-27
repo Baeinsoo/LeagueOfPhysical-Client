@@ -22,7 +22,7 @@ namespace LOP
 
         public void LateTick()
         {
-            if (!bits.Active) return;
+            if (!bits.Active || runner?.tickUpdater == null) return;
             double interval = runner.tickUpdater.interval;
             if (interval <= 0d) return;
 

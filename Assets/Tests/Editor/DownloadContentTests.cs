@@ -4,6 +4,7 @@ using System.IO;
 using Cysharp.Threading.Tasks;
 using LOP.UI;
 using NUnit.Framework;
+using UnityEngine.Networking;
 
 namespace LOP.Tests
 {
@@ -128,15 +129,17 @@ namespace LOP.Tests
             Assert.AreEqual(0.95f, TitleViewModel.RatioOf(step), 0.001f);
         }
 
-        [TestCase(403, true)]
-        [TestCase(404, true)]
-        [TestCase(0, false)]
-        [TestCase(200, false)]
-        [TestCase(429, false)]
-        [TestCase(503, false)]
-        public void 서버에_없는_파일만_건너뛴다(long status, bool missing)
+        [TestCase(UnityWebRequest.Result.ProtocolError, 403, "HTTP/1.1 403 Forbidden", true)]
+        [TestCase(UnityWebRequest.Result.ProtocolError, 404, "HTTP/1.1 404 Not Found", true)]
+        [TestCase(UnityWebRequest.Result.DataProcessingError, 200, "CRC", true)]
+        [TestCase(UnityWebRequest.Result.ConnectionError, 200, "Unable to write data", true)]
+        [TestCase(UnityWebRequest.Result.ConnectionError, 200, "Request timeout", false)]
+        [TestCase(UnityWebRequest.Result.ConnectionError, 0, "Cannot connect to destination host", false)]
+        [TestCase(UnityWebRequest.Result.ProtocolError, 429, "", false)]
+        [TestCase(UnityWebRequest.Result.ProtocolError, 503, "", false)]
+        public void 다시_받아도_안_되는_실패만_건너뛴다(UnityWebRequest.Result result, long status, string error, bool permanent)
         {
-            Assert.AreEqual(missing, AddressablesContentDownloader.IsMissingStatus(status));
+            Assert.AreEqual(permanent, AddressablesContentDownloader.IsPermanentFailure(result, status, error));
         }
     }
 }

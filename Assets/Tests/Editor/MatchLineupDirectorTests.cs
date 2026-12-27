@@ -145,6 +145,30 @@ namespace LOP.Tests
             _director.Step(_now);
         }
 
+        /// <summary>실제로 한 장 그리게 해서, 그리는 순간의 카메라를 본다.</summary>
+        private (float fov, Vector3 position) DrawnView()
+        {
+            var seen = (0f, Vector3.zero);
+            void Look(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
+            {
+                if (camera == _cam) seen = (camera.fieldOfView, camera.transform.position);
+            }
+            var texture = RenderTexture.GetTemporary(64, 32, 16);
+            _cam.targetTexture = texture;
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += Look;
+            try
+            {
+                _cam.Render();
+            }
+            finally
+            {
+                UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= Look;
+                _cam.targetTexture = null;
+                RenderTexture.ReleaseTemporary(texture);
+            }
+            return seen;
+        }
+
         private void AssertRestored()
         {
             Assert.IsFalse(_state.Active);
@@ -165,15 +189,30 @@ namespace LOP.Tests
             Assert.IsTrue(_state.Active);
             Assert.AreEqual(8, _state.Players.Count);
             Assert.AreEqual(1, _windows.Opened);
-            Assert.AreEqual(36f, _cam.fieldOfView, 1e-3);
+            Assert.AreEqual(36f, DrawnView().fov, 1e-3);
             At(22.0);
             Assert.AreEqual(2, _state.Index);
-            Assert.AreEqual(17.5f, _cam.transform.position.z, 1e-3, "선수 앞 2.5m");
+            Assert.AreEqual(17.5f, DrawnView().position.z, 1e-3, "선수 앞 2.5m");
             At(26.4);
             AssertRestored();
             Assert.Greater(_state.Flash, 0f, "하얀 덮개는 잠깐 더 남는다");
             At(26.6);
             Assert.AreEqual(0f, _state.Flash);
+        }
+
+        [Test]
+        public void 소개_중에_내_몸이_붙어도_경기_카메라는_제_각도를_기억한다()
+        {
+            _camera.transform.SetPositionAndRotation(new Vector3(0f, 14f, -8f), Quaternion.Euler(60f, 0f, 0f));
+            var controller = _camera.AddComponent<CameraController>();
+            typeof(CameraController).GetField("mainCamera", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(controller, _cam);
+            _start.Update(1469, 1, 1);
+            At(20.5);
+            DrawnView();
+            controller.SetTarget(_body.transform);
+            Assert.AreEqual(60f, controller.Pitch, 0.01f);
+            Assert.AreEqual(0f, controller.Yaw, 0.01f);
         }
 
         [Test]

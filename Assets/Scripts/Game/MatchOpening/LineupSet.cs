@@ -19,8 +19,7 @@ namespace LOP
         private readonly IMatchLineupStage stage;
         private readonly IReadOnlyList<LineupPlayer> players;
         private readonly LineupGreetings greetings;
-        private readonly Camera camera;
-        private readonly float originalFov;
+        private readonly BorrowedCamera camera;
         private readonly GameObject root;
         private readonly LobbyPlayer[] figures;
         private readonly LineupGreetingPlayer[] greeters;
@@ -34,8 +33,7 @@ namespace LOP
             this.stage = stage;
             this.players = players;
             this.greetings = greetings;
-            camera = stage.Camera;
-            originalFov = camera != null ? camera.fieldOfView : 0f;
+            camera = new BorrowedCamera(stage.Camera);
             root = new GameObject("MatchLineup");
             figures = new LobbyPlayer[players.Count];
             greeters = new LineupGreetingPlayer[players.Count];
@@ -93,11 +91,9 @@ namespace LOP
                 }
                 greeters[i]?.Sample(LineupTimeline.SecondsInTurn(secondsIn, i));
             }
-            if (camera == null) return;
             var yaw = CameraYaw;
-            camera.fieldOfView = FieldOfView;
-            camera.transform.position = stage.Center + yaw * new Vector3(frame.CameraX + CameraSide, CameraHeight, -CameraDistance);
-            camera.transform.LookAt(stage.Center + yaw * new Vector3(frame.CameraX, LookHeight, 0f));
+            camera.Aim(stage.Center + yaw * new Vector3(frame.CameraX + CameraSide, CameraHeight, -CameraDistance),
+                       stage.Center + yaw * new Vector3(frame.CameraX, LookHeight, 0f), FieldOfView);
         }
 
         public void Dispose()
@@ -107,7 +103,7 @@ namespace LOP
             hidden.Clear();
             foreach (var (sun, rotation) in suns) if (sun != null) sun.rotation = rotation;
             suns.Clear();
-            if (camera != null) camera.fieldOfView = originalFov;
+            camera.Dispose();
             if (root == null) return;
             if (UnityEngine.Application.isPlaying) UnityEngine.Object.Destroy(root);
             else UnityEngine.Object.DestroyImmediate(root);

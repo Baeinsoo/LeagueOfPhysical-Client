@@ -43,6 +43,8 @@ namespace LOP.UI
             _viewModel.Chosen.CombineLatest(_viewModel.Busy, (chosen, busy) => chosen != null && !busy)
                 .Subscribe(start.SetEnabled).AddTo(Disposables);
 
+            var later = Root.Q<Button>("character-later");
+            later.clicked += _viewModel.Skip;
             var hint = Root.Q("character-hint");
             var message = Root.Q<Label>("character-message");
             _viewModel.Message.Subscribe(text =>
@@ -50,6 +52,7 @@ namespace LOP.UI
                 bool failed = !string.IsNullOrEmpty(text);
                 message.text = text;
                 message.style.display = failed ? DisplayStyle.Flex : DisplayStyle.None;
+                later.style.display = message.style.display;
                 hint.style.display = failed ? DisplayStyle.None : DisplayStyle.Flex;
             }).AddTo(Disposables);
         }

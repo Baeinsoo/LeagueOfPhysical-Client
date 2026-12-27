@@ -3,7 +3,8 @@
 .character-zones { position:absolute; left:0; right:0; top:0; bottom:0; }
 .character-zone { position:absolute; top:14%; bottom:22%; }
 .character-title { position:absolute; left:0; right:0; top:44px; -unity-text-align:middle-center; font-size:84px; color:white; -unity-text-outline-color:#24113F; -unity-text-outline-width:4px; text-shadow:0 6px 0 #210C40; }
-.character-note { position:absolute; left:48px; bottom:72px; padding:20px 32px; border-radius:20px; background-color:rgba(20, 12, 48, 0.8); }
+.character-note { position:absolute; left:48px; bottom:72px; flex-direction:row; align-items:center; padding:20px 32px; border-radius:20px; background-color:rgba(20, 12, 48, 0.8); }
 .character-note__text { font-size:34px; color:white; }
 .character-note__text--failed { color:#FFD23F; }
+.character-later { margin-left:28px; }
 .character-start { position:absolute; right:48px; bottom:48px; width:460px; height:160px; }

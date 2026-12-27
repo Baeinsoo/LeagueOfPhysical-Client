@@ -71,6 +71,60 @@ namespace LOP.Tests
             Assert.AreEqual(expected, vm.State.CurrentValue);
         }
 
+        [Test]
+        public void 확인이_늦으면_이번_로비에서는_띄우지_않는다()
+        {
+            using var vm = NewViewModel(false);
+            vm.GiveUpWaiting();
+            Assert.AreEqual(CharacterSelectState.Off, vm.State.CurrentValue);
+            _flow.Value = LobbyFlow.Idle;
+            Assert.AreEqual(CharacterSelectState.Off, vm.State.CurrentValue);
+        }
+
+        [Test]
+        public void 이미_열렸으면_늦음_처리가_닫지_않는다()
+        {
+            using var vm = NewViewModel(false);
+            _flow.Value = LobbyFlow.Idle;
+            vm.GiveUpWaiting();
+            Assert.AreEqual(CharacterSelectState.Open, vm.State.CurrentValue);
+        }
+
+        [Test]
+        public void 경기로_돌아가던_로비에서는_다시_확인해도_띄우지_않는다()
+        {
+            using var vm = NewViewModel(false);
+            _flow.Value = LobbyFlow.Busy;
+            _flow.Value = LobbyFlow.Checking;
+            Assert.AreEqual(CharacterSelectState.Off, vm.State.CurrentValue);
+            _flow.Value = LobbyFlow.Idle;
+            Assert.AreEqual(CharacterSelectState.Off, vm.State.CurrentValue);
+        }
+
+        [Test]
+        public void 로비에_들어온_뒤_알게_되면_띄우지_않는다()
+        {
+            using var vm = NewViewModel(null);
+            _flow.Value = LobbyFlow.Idle;
+            _store.Apply(Saved(103, 202, 1, false));
+            Assert.AreEqual(CharacterSelectState.Off, vm.State.CurrentValue, "라커룸 위에 겹쳐 뜨지 않게");
+        }
+
+        [Test]
+        public void 저장에_실패한_뒤에만_나중에_고를_수_있다()
+        {
+            using var vm = NewViewModel(false, _ => UniTask.FromException<CharacterAppearanceResponse>(new Exception("끊김")));
+            _flow.Value = LobbyFlow.Idle;
+            vm.Skip();
+            Assert.AreEqual(CharacterSelectState.Open, vm.State.CurrentValue);
+
+            vm.Choose(ChibiBodyStyle.Girl);
+            vm.ConfirmAsync().Forget();
+            vm.Skip();
+            Assert.AreEqual(CharacterSelectState.Off, vm.State.CurrentValue);
+            Assert.IsTrue(_store.NeedsBodyStyleChoice.CurrentValue, "다음 로비에서 다시 묻는다");
+        }
+
         [TestCase(true)]
         [TestCase(null)]
         public void 고른_적_있거나_모르면_열지_않는다(bool? chosen)

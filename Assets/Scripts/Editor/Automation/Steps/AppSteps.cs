@@ -90,6 +90,9 @@ namespace LOP.EditorTools.Automation
         //  진짜 서버 장애일 땐 120 s 시간 제한보다 먼저 "대화상자를 계속 누르고 있었다"로 실패시킨다(L3).
         public const int MaxRetries = 20;
 
+        //  첫 선수 고르기의 [시작]은 저장이 실패하면 다시 켜진다 — 이만큼만 다시 누른다.
+        public const int MaxStartClicks = 5;
+
         public string Op => "boot_to_lobby";
         public double DefaultTimeoutSeconds(ScenarioStep step) => 120;
         public void Validate(ScenarioStep step, List<string> errors) { }
@@ -134,10 +137,12 @@ namespace LOP.EditorTools.Automation
             if (start != null && start.Visible)
             {
                 string target = start.Clickable ? start.Name : pick;
-                if (ctx.Scratch[target] == null && ctx.Driver.FindElement(new UiSelector { Name = target })?.Clickable == true)
+                int clicks = (int?)ctx.Scratch[target] ?? 0;
+                if (start.Clickable && clicks >= MaxStartClicks) return StepResult.Fail($"첫 선수 고르기 — [시작]을 {clicks}번 눌러도 저장되지 않는다");
+                if ((start.Clickable || clicks == 0) && ctx.Driver.FindElement(new UiSelector { Name = target })?.Clickable == true)
                 {
                     if (!ctx.Driver.Click(new UiSelector { Name = target }, out var pickWhy)) return StepResult.Fail(pickWhy);
-                    ctx.Scratch[target] = true;
+                    ctx.Scratch[target] = clicks + 1;
                 }
             }
 

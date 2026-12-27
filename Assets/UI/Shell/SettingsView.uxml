@@ -31,6 +31,17 @@
                         <ui:Button name="settings-stick-locked" text="고정" class="kit-press kit-switch__option kit-switch__second" />
                     </ui:VisualElement>
                 </ui:VisualElement>
+                <ui:VisualElement name="settings-bow-row" class="settings-row">
+                    <ui:VisualElement class="settings-row__text">
+                        <ui:Label text="활쏘기 감도" class="kit-title settings-row__label" />
+                        <ui:Label text="손가락을 끈 만큼 얼마나 많이 돌지 정해요 · 다음 판부터" class="settings-row__hint" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="settings-slider">
+                        <!-- 범위와 값은 여기서 함께 정한다 — 코드에서 범위만 바꾸면 값이 최솟값으로 밀리며 "바뀜"이 울려 감도가 50%로 저장된다. -->
+                        <ui:SliderInt name="settings-bow-slider" low-value="50" high-value="200" value="100" class="settings-slider__bar" />
+                        <ui:Label name="settings-bow-value" class="kit-title settings-slider__value" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
                 <ui:VisualElement name="settings-shake-row" class="settings-row">
                     <ui:VisualElement class="settings-row__text">
                         <ui:Label text="화면 흔들림" class="kit-title settings-row__label" />

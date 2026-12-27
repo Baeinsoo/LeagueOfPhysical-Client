@@ -24,6 +24,15 @@ namespace LOP.Tests
             Assert.AreEqual(1f, Accel.Gain(Accel.SlowSpeed, 4f));
         }
 
+        [TestCase(0.30f, 1.15f)]
+        [TestCase(0.60f, 1.6f)]
+        [TestCase(1.19f, 2.5f)]
+        [TestCase(1.94f, 3f)]
+        public void 정한_점을_지난다(float speed, float gain)
+        {
+            Assert.AreEqual(gain, Accel.Gain(speed, Max), 1e-4f);
+        }
+
         [Test]
         public void 빨라질수록_커지기만_하고_줄지_않는다()
         {
@@ -188,7 +197,7 @@ namespace LOP.Tests
             float fast = Swipe(60f, 4f, 0.2f, Max, out float fastDistance);
             Assert.Greater(fast, fastDistance * 2f, "빠른 긋기에 가속이 거의 안 붙는다");
 
-            float slow = Swipe(60f, 0.25f, 1f, Max, out float slowDistance);
+            float slow = Swipe(60f, 0.12f, 1f, Max, out float slowDistance);
             Assert.AreEqual(slowDistance, slow, 1e-6f, "천천히 미는데 조준이 달라졌다");
         }
     }

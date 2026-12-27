@@ -7,7 +7,7 @@ namespace LOP.EditorTools
     {
         private const string Key = "LOP.Debug.ForceMapId";
 
-        [MenuItem("LOP/Debug/다음 매치 맵 강제/투석기 사냥(13)")]
+        [MenuItem("LOP/Debug/다음 매치 맵 강제/과녁 팡팡(13)")]
         public static void Catapult() => EditorPrefs.SetInt(Key, 13);
 
         [MenuItem("LOP/Debug/다음 매치 맵 강제/벽 허물기(24)")]

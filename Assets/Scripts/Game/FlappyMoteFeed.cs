@@ -15,7 +15,7 @@ namespace LOP
         /// <summary>처음 두 무더기 앞의 안내 한 줄.</summary>
         Hint,
 
-        /// <summary>"+83" — 한 번 떨어져 모은 게이지(한 칸 = 100). 많이 모을수록 크고 뜨거운 색.</summary>
+        /// <summary>"+83" — 한 번 떨어져 모은 게이지(한 칸 = 100). 많이 모을수록 크고, 색은 꼬리와 같다.</summary>
         Dive,
     }
 
@@ -28,12 +28,20 @@ namespace LOP
         /// <summary>얼마나 크게 띄울지(0~1). <see cref="FlappyMotePopupKind.Dive"/>만 쓴다.</summary>
         public readonly float Strength;
 
-        public FlappyMotePopup(Vector3 world, string text, FlappyMotePopupKind kind, float strength = 0f)
+        /// <summary>그 낙하가 가장 깊었을 때의 깊이(0~1). 꼬리와 같은 색을 고르는 데 쓴다. <see cref="FlappyMotePopupKind.Dive"/>만 쓴다.</summary>
+        public readonly float Heat;
+
+        /// <summary>그 낙하에서 무지개 꼬리가 나왔나. <see cref="FlappyMotePopupKind.Dive"/>만 쓴다.</summary>
+        public readonly bool Rainbow;
+
+        public FlappyMotePopup(Vector3 world, string text, FlappyMotePopupKind kind, float strength = 0f, float heat = 0f, bool rainbow = false)
         {
             World = world;
             Text = text;
             Kind = kind;
             Strength = strength;
+            Heat = heat;
+            Rainbow = rainbow;
         }
     }
 

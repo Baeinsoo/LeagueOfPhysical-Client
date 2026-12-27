@@ -125,7 +125,7 @@ public class GrandPrixCourseTests
     }
 
     [Test]
-    public void 굴착기는_시안과_같은_때에_같은_높이다()
+    public void 굴착기는_시안과_같은_때에_움직이고_틈만_넓다()
     {
         var d = GrandPrixCourse.Diggers();
         Vector2[] keys = Keys(GrandPrixCourse.BiteKeys);
@@ -133,10 +133,11 @@ public class GrandPrixCourseTests
         foreach (var (t, a, b, c, e) in new[] { (0f, -22f, -37f, -36.7f, -19.8f), (1.3f, -23.2021f, -38.2021f, -37.9021f, -21.0021f), (2.4f, -26f, -41f, -40.7f, -23.8f), (3.6f, -23.2021f, -38.2021f, -37.9021f, -21.0021f) })
         {
             float off = FlappyCycleCurve.OffsetAt(keys, GrandPrixCourse.BitePeriod, 0f, Mathf.RoundToInt(t / Dt), Dt);
-            Assert.AreEqual(a, d[0].Main.Y + off, Tol, $"t={t}");
-            Assert.AreEqual(b, d[1].Main.Y + off, Tol, $"t={t}");
-            Assert.AreEqual(c, d[0].Jaws[0].Y + off, Tol, $"t={t}");
-            Assert.AreEqual(e, d[1].Jaws[1].Y + off, Tol, $"t={t}");
+            float wide = GrandPrixCourse.DiggerEase;
+            Assert.AreEqual(a + wide, d[0].Main.Y + off, Tol, $"t={t}");
+            Assert.AreEqual(b - wide, d[1].Main.Y + off, Tol, $"t={t}");
+            Assert.AreEqual(c - wide, d[0].Jaws[0].Y + off, Tol, $"t={t}");
+            Assert.AreEqual(e + wide, d[1].Jaws[1].Y + off, Tol, $"t={t}");
         }
     }
 

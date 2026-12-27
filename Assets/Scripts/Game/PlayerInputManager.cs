@@ -164,6 +164,18 @@ namespace LOP
             inputCommandToS.JumpHistory = OneShotHistory.Bits(inputHistory, tick, c => c.Jump);
             inputCommandToS.DashHistory = OneShotHistory.Bits(inputHistory, tick, c => c.Dash);
 
+            if (buffer.LateFireWindow > 0)
+            {
+                inputCommandToS.LateFire = true;
+                for (long t = tick - LateOneShotSystem.HistoryTicks + 1; t <= tick; t++)
+                {
+                    if (inputHistory.TryGet(t, out var past) && past != null && past.Fire)
+                    {
+                        inputCommandToS.RecentFires.Add(new FirePress { Tick = t, AimYaw = past.AimYaw });
+                    }
+                }
+            }
+
             // unreliable — 시간민감 입력. 유실은 redundancy로 복구, head-of-line blocking 회피.
             playerContext.session.Send(inputCommandToS, reliable: false);
         }

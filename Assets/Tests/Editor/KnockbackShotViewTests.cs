@@ -77,6 +77,15 @@ namespace LOP.Tests
         static readonly Vector2 Dir = new Vector2(1f, 0f);
 
         [Test]
+        public void 옮겨진_탄은_있던_자리에서_0점12초에_새_자리로_온다()
+        {
+            var offset = new Vector2(0f, 2f);
+            Assert.AreEqual(offset, KnockbackShotView.SlideAt(offset, 0f));
+            Assert.AreEqual(1f, KnockbackShotView.SlideAt(offset, KnockbackShotView.SlideSeconds / 2f).y, 1e-4f);
+            Assert.AreEqual(Vector2.zero, KnockbackShotView.SlideAt(offset, 1f));
+        }
+
+        [Test]
         public void 제때_본_탄의_꼬리는_0점18초_뒤()
         {
             var (head, tail) = KnockbackShotView.TrailEnds(Muzzle, Dir, Speed, Range, 0.5f, 0f, Trail);

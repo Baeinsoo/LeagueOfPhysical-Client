@@ -168,16 +168,17 @@ public class FlappyDiveFxTests
     }
 
     [Test]
-    public void 게이지가_꽉_차_더_안_차면_무지개는_안_나오고_주황에_머문다()
+    public void 게이지가_꽉_차도_떨어지는_동안은_무지개가_이어진다()
     {
         Make(deep: true);
-        registry.Get("me").Get<FlappyDash>().Charge = FlappyDash.MaxCharge;
         Fall(11.25f);
-        for (int i = 0; i < 80; i++) { fx.Tick(0.016f); }
-        Assert.AreEqual(1f, fx.HeatOf("me"), "전제: 깊이는 끝까지 갔다");
-        Assert.IsFalse(fx.RainbowRing);
-        Assert.AreEqual(FlappyDiveFx.HeatColor(1f), feed.DiveColor.CurrentValue);
-        Assert.AreEqual(Hue(FlappyDiveFx.HeatColor(1f)), Hue(fx.AuraColorOf("me")), 0.02f);
+        for (int i = 0; i < 60; i++) { fx.Tick(0.016f); }
+        Assert.IsTrue(fx.RainbowRing, "전제: 무지개가 나왔다");
+        registry.Get("me").Get<FlappyDash>().Charge = FlappyDash.MaxCharge;
+        float hue = Hue(feed.DiveColor.CurrentValue);
+        for (int i = 0; i < 15; i++) { fx.Tick(0.016f); }
+        Assert.IsTrue(fx.RainbowRing);
+        Assert.Greater(Mathf.Abs(Hue(feed.DiveColor.CurrentValue) - hue), 0.05f, "버튼 색도 계속 돈다");
     }
 
     [Test]
@@ -258,7 +259,6 @@ public class FlappyDiveFxTests
         Assert.IsTrue(fx.RainbowRing, "전제: 무지개가 나왔다");
         dash.Charge = FlappyDash.MaxCharge;
         fx.Tick(0.016f);
-        Assert.IsFalse(fx.RainbowRing, "전제: 꽉 차서 멈췄다");
         Fall(-10f);
         fx.Tick(0.016f);
         Assert.IsTrue(popups.Find(p => p.Kind == FlappyMotePopupKind.Dive).Rainbow);

@@ -109,7 +109,7 @@ namespace LOP
             public float DiveTime;   // 이어 떨어진 시간(초)
             public float NotDiving;  // 낙하가 끊긴 지 얼마나 됐나(초)
             public float Heat;       // 0~1, 깊은 낙하 맵에서만
-            public bool Rainbow;     // 가장 빨리 차는 중 — 꽉 차서 더 안 차면 아니다(남의 새 게이지는 모르니 깊이만 본다)
+            public bool Rainbow;     // 가장 깊이 떨어지는 중 — 게이지가 꽉 차도 낙하가 끝날 때까지 이어진다
             public bool Seen;        // 이번 프레임에 그림을 찾았나
             public Color Tint = Cyan; // 지금 색(단계 색으로 부드럽게 옮겨 간다)
             public int ActiveStreaks;
@@ -201,7 +201,7 @@ namespace LOP
                     bird.DiveTime = 0f;
                 }
                 bird.Heat = Deep ? Mathf.Clamp01(bird.DiveTime / rules.DiveRampSeconds) : 0f;
-                bird.Rainbow = target > 0f && bird.Heat >= 1f && (mine == false || (entity.Get<FlappyDash>()?.Charge ?? 0f) < FlappyDash.MaxCharge);
+                bird.Rainbow = target > 0f && bird.Heat >= 1f;
                 AnimateBird(bird, center, deltaTime);
 
                 if (mine)

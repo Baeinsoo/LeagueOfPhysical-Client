@@ -109,7 +109,8 @@ namespace LOP
             staged = v;
             foreach (var apple in volley)
             {
-                if (apple.LinkedSlot < 0 || ArcheryTargetMotion.IsAlive(apple, System.Math.Max(renderTick, launch), interval) == false) { continue; }
+                //  도중에 들어왔는데 사과가 이미 먹혔으면 올리지 않는다.
+                if (apple.LinkedSlot < 0 || consumed.IsTargetGone(apple.WaveIndex, apple.SlotIndex) || ArcheryTargetMotion.IsAlive(apple, System.Math.Max(renderTick, launch), interval) == false) { continue; }
                 var body = volley.Find(t => t.SlotIndex == apple.LinkedSlot);
                 acts.Add(new Act
                 {
@@ -147,20 +148,18 @@ namespace LOP
         {
             long launch = act.Body.SpawnTick;
             double walkEnd = launch + act.Body.LifetimeSeconds / interval;
-            if (act.EndedTick < 0d)
+            //  내 화면은 서버보다 앞서 간다 — 걷기 끝에 맞은 소식은 손을 흔들기 시작한 뒤에 온다. 그때라도 춤으로 바꾼다.
+            if (act.Eaten == false && consumed.IsTargetGone(act.Apple.WaveIndex, act.Apple.SlotIndex))
             {
-                if (consumed.IsTargetGone(act.Apple.WaveIndex, act.Apple.SlotIndex))
-                {
-                    act.EndedTick = System.Math.Min(renderTick, walkEnd);
-                    act.Eaten = true;
-                    act.Figure.TakeApple();
-                    shouts.Say(act.Figure.Root.transform.position + Vector3.up * 2f, "무사 퇴근!");
-                }
-                else if (renderTick >= walkEnd)
-                {
-                    act.EndedTick = walkEnd;
-                    sound.Play(ArcherySfx.TaDa, 0.5f);
-                }
+                act.EndedTick = renderTick;
+                act.Eaten = true;
+                act.Figure.TakeApple();
+                shouts.Say(act.Figure.Root.transform.position + Vector3.up * 2f, "무사 퇴근!");
+            }
+            else if (act.EndedTick < 0d && renderTick >= walkEnd)
+            {
+                act.EndedTick = walkEnd;
+                sound.Play(ArcherySfx.TaDa, 0.5f);
             }
 
             float since = act.EndedTick < 0d ? 0f : (float)((renderTick - act.EndedTick) * interval);
@@ -170,7 +169,7 @@ namespace LOP
                 return false;
             }
 
-            double at = act.EndedTick < 0d ? renderTick : act.EndedTick;
+            double at = System.Math.Min(act.EndedTick < 0d ? renderTick : act.EndedTick, walkEnd);
             Vector3 feetless = ArcheryTargetMotion.PositionAt(act.Body, at, interval);
             float shown = act.EndedTick < 0d ? ArcheryCatapultSpawnPop.GrowAt(renderTick, launch, interval)
                                              : 1f - Mathf.Clamp01((since - stay) / DropSeconds);

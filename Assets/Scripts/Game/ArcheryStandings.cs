@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace LOP
 {
     /// <summary>지금 내 등수와 바로 위(1등이면 바로 아래) 사람과의 점수 차. 동점은 같은 등수다.</summary>
-    public readonly struct ArcheryStanding
+    public readonly struct ArcheryStanding : System.IEquatable<ArcheryStanding>
     {
         public readonly int Rank;
         public readonly bool Tied;
@@ -16,8 +16,10 @@ namespace LOP
             Rank = rank; Tied = tied; OtherRank = otherRank; Gap = gap;
         }
 
+        public bool Equals(ArcheryStanding o) => Rank == o.Rank && Tied == o.Tied && OtherRank == o.OtherRank && Gap == o.Gap;
+
         /// <summary><paramref name="scores"/>는 나를 포함한 모두의 점수.</summary>
-        public static ArcheryStanding Of(IReadOnlyList<int> scores, int mine)
+        public static ArcheryStanding Of(List<int> scores, int mine)
         {
             int above = 0, same = 0, nextUp = int.MaxValue, nextDown = int.MinValue;
             foreach (int s in scores)

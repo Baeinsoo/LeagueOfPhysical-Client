@@ -33,6 +33,9 @@ namespace LOP.UI
         private readonly IDisposable subscription;
         private readonly ArcheryShouts shouts;
         private readonly List<int> scores = new List<int>();
+        private ArcheryStanding shownStanding;
+        private int shownPlayers = -1;
+        private readonly ArcheryConsumed consumed;
         private float callUntil = -1f, goldenBannerUntil = -1f, now;
         private bool goldenSeen;
 
@@ -78,7 +81,7 @@ namespace LOP.UI
                                            CameraController cameraController,
                                            LOP.MasterData.LOPMasterData md,
                                            ISubscriber<WorldEventBatchToC> batchSubscriber,
-                                           ArcheryShouts shouts)
+                                           ArcheryShouts shouts, ArcheryConsumed consumed)
         {
             this.runner = runner;
             this.world = world;
@@ -89,6 +92,7 @@ namespace LOP.UI
             this.cameraController = cameraController;
             this.md = md;
             this.shouts = shouts;
+            this.consumed = consumed;
             subscription = batchSubscriber.Subscribe(OnWorldEventBatch);
             shouts.Said += OnSaid;
         }
@@ -141,15 +145,14 @@ namespace LOP.UI
             if (now >= callUntil) { StreakCall = string.Empty; }
 
             int volley = ArcheryCatapultSchedule.VolleyIndexAt(s, tick, start);
-            Golden = phase == ArcheryCatapultPhase.Hunt && ArcheryCatapultSchedule.IsGolden(s, volley);
+            Golden = phase == ArcheryCatapultPhase.Hunt && ArcheryCatapultSchedule.IsGoldenAt(s, tick, start);
             if (Golden && goldenSeen == false)
             {
                 goldenSeen = true;
                 goldenBannerUntil = now + GoldenBannerSeconds;
             }
             GoldenBannerVisible = Golden && now < goldenBannerUntil;
-            //  큰 글과 겹치지 않게 황금 타임 첫 무리의 "준비!"는 양보한다.
-            CueVisible = GoldenBannerVisible == false && phase == ArcheryCatapultPhase.Hunt && volley >= 0 && volley < s.VolleyCount
+            CueVisible = phase == ArcheryCatapultPhase.Hunt && volley >= 0 && volley < s.VolleyCount
                       && tick < ArcheryCatapultSchedule.LaunchTick(s, volley, start);
 
             ResultVisible = phase == ArcheryCatapultPhase.Result || phase == ArcheryCatapultPhase.Over;
@@ -232,7 +235,13 @@ namespace LOP.UI
             }
             var standing = ArcheryStanding.Of(scores, mine);
             Rank = standing.Rank;
-            RankLabel = ArcheryCatapultHudText.RankText(standing, roster.Count);
+            //  매 프레임 새 글을 만들지 않는다.
+            if (standing.Equals(shownStanding) == false || roster.Count != shownPlayers)
+            {
+                shownStanding = standing;
+                shownPlayers = roster.Count;
+                RankLabel = ArcheryCatapultHudText.RankText(standing, roster.Count);
+            }
         }
 
         //  내 연속 명중과, 내가 노리던 과녁을 남이 가져간 일.
@@ -260,7 +269,8 @@ namespace LOP.UI
             float interval = (float)runner.tickUpdater.interval;
             foreach (var shot in world.Shots)
             {
-                if (shot.ShooterId == gameDataStore.userEntityId
+                //  이미 딴 과녁을 맞힌 화살은 날아가던 길을 이어 그려도 빼앗긴 것이 아니다.
+                if (shot.ShooterId == gameDataStore.userEntityId && consumed.IsArrowGone(shot.ShooterId, shot.FireTick) == false
                     && ArcheryRobbery.WasAimedAt(shot, target, hit.hitTick, interval))
                 {
                     popups.Enqueue((at + Vector3.up * 1.6f, new Color(1f, 0.55f, 0.35f),

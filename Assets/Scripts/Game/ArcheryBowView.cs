@@ -58,6 +58,7 @@ namespace LOP
             }
             if (root == null)
             {
+                Release();   // 카메라가 갈렸으면 앞서 만든 것부터 치운다
                 Build(camera.transform);
             }
 
@@ -71,7 +72,9 @@ namespace LOP
             draw = drawing ? aim.DrawRatio : 0f;
 
             //  활을 못 드는 벌을 받는 동안은 활이 화면 아래로 내려간다.
-            bool stunned = runner?.tickUpdater != null && runner.tickUpdater.tick <= aim.StunnedUntilTick;
+            var clock = runner?.tickUpdater;
+            bool stunned = clock != null && clock.interval > 0d
+                && (long)System.Math.Floor((clock.elapsedTime - clock.interval) / clock.interval) <= aim.StunnedUntilTick;
             float goal = stunned ? 0f : course.UsesSharedLane ? shootOffRig.Blend : 1f;
             raised = Mathf.MoveTowards(raised, goal, RaisePerSecond * Time.deltaTime);
             bool visible = raised > 0.01f;
@@ -115,7 +118,7 @@ namespace LOP
             drawArm.localPosition = new Vector3(0f, 0f, nockZ - 0.02f);
         }
 
-        private void Build(Transform camera)
+        internal void Build(Transform camera)
         {
             root = new GameObject("ArcheryBow(내 화면)");
             root.transform.SetParent(camera, false);
@@ -197,13 +200,15 @@ namespace LOP
             return renderer;
         }
 
-        public void Dispose()
+        public void Dispose() => Release();
+
+        //  활은 카메라에 매달려 있어 카메라가 먼저 사라지면 그림만 없어진다 — 메시와 재질은 따로 지운다.
+        private void Release()
         {
-            if (root == null) { return; }
             DestroyObject(root);
             root = null;
-            DestroyObject(limb.Mesh);
-            DestroyObject(bowString.Mesh);
+            DestroyObject(limb?.Mesh);
+            DestroyObject(bowString?.Mesh);
             DestroyObject(arrowMesh);
             foreach (var material in materials) { DestroyObject(material); }
             materials.Clear();

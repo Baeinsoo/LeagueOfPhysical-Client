@@ -51,6 +51,9 @@ namespace LOP
         public static ArcherySfx? ComboOf(int streak)
             => streak < 2 ? (ArcherySfx?)null : ArcherySfx.Combo1 + Mathf.Min(streak - 2, 3);
 
+        /// <summary>관중이 환호할 과녁인가 — 대박이거나 사과맨의 사과. 황금 타임에 점수만 커진 과녁은 아니다.</summary>
+        public static bool IsBigHit(in ArcheryTarget target) => target.IsJackpot || target.LinkedSlot >= 0;
+
         /// <summary>맞은 뒤 관중 소리. 대박은 누구든 환호, 쏘면 안 되는 것은 야유. 나머지는 조용하다.</summary>
         public static ArcherySfx? CrowdOf(bool isTrap, bool isJackpot)
             => isTrap ? ArcherySfx.Boo : isJackpot ? ArcherySfx.Cheer : (ArcherySfx?)null;

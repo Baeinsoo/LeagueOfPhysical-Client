@@ -101,7 +101,7 @@ namespace LOP
         public void LateTick()
         {
             float dt = Time.deltaTime;
-            if (dt <= 0f) return;
+            if (dt <= 0f || runner?.tickUpdater == null) return;
             foreach (var actor in actors.All)
             {
                 var model = actor.visualGameObject;

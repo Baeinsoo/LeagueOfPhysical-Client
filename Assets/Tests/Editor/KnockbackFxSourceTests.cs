@@ -57,6 +57,26 @@ namespace LOP.Tests
 
         private int Count(KnockbackFxKind kind) => fx.FindAll(f => f.Kind == kind).Count;
 
+        //  맵을 받는 사이 판이 끝나면 러너가 먼저 정리되고, 이 객체는 몇 프레임 더 돈다(2026-12-27).
+        [Test]
+        public void 시계가_없는_동안엔_쉬고_생기면_다시_낸다()
+        {
+            source.Dispose();
+            bool ready = false;
+            source = new KnockbackFxSource(state, registry, () => "me", () => ready ? now : throw new System.NullReferenceException(), () => shots,
+                clockReady: () => ready);
+            fx.Clear();
+            source.Fx += f => fx.Add(f);
+            shots.Add(new KnockbackShot("me", 90, Vector2.zero, Vector2.right));
+
+            Assert.DoesNotThrow(() => source.Tick());
+            Assert.AreEqual(0, Count(KnockbackFxKind.ShotFired));
+
+            ready = true;
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.ShotFired));
+        }
+
         [Test]
         public void OwnShot_ReplayedSameKey_FiresOnce()
         {

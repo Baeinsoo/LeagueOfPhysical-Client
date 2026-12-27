@@ -11,9 +11,14 @@ namespace LOP
         public readonly int Count;
         public readonly string Label;
         public readonly bool Done;
+        /// <summary>이 단계에서 받을 전체 바이트. 0이면 받는 단계가 아니다.</summary>
+        public readonly long TotalBytes;
+        public readonly long DownloadedBytes;
 
-        public EntranceStep(int index, int count, string label, bool done)
+        public EntranceStep(int index, int count, string label, bool done, long downloadedBytes = 0, long totalBytes = 0)
         {
+            DownloadedBytes = downloadedBytes;
+            TotalBytes = totalBytes;
             Index = index;
             Count = count;
             Label = label;
@@ -36,6 +41,12 @@ namespace LOP
         public ReadOnlyReactiveProperty<bool> AwaitingInput => _awaitingInput;
 
         public void Begin(int index, int count, string label) => _step.Value = new EntranceStep(index, count, label ?? string.Empty, false);
+
+        public void ReportDownload(long downloadedBytes, long totalBytes)
+        {
+            var s = _step.Value;
+            _step.Value = new EntranceStep(s.Index, s.Count, s.Label, s.Done, downloadedBytes, totalBytes);
+        }
 
         public void Complete()
         {

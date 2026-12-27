@@ -56,6 +56,9 @@ namespace LOP
 
                 await StartGameAsync();
 
+                var rounds = roomDataStore.match?.rounds;
+                Debug.Log("[Match] 시작 " + (rounds == null ? "" : string.Join(", ", System.Array.ConvertAll(rounds, r => $"모드={r.gameModeId} 맵={r.mapId}"))));
+
                 // 여기서 보내는 이유: 맵이 떴고, 내 새가 있고, 시계가 안정됐고, 러너가 돌고 있다.
                 // 더 일찍 보내면 시계가 어긋난 채 출발선을 긋게 된다(WaitForClockSettleAsync 주석 참고).
                 NetworkClient.Send(new CustomMirrorMessage { payload = new MatchReadyToS() });

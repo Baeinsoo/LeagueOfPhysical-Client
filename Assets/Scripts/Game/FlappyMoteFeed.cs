@@ -17,6 +17,9 @@ namespace LOP
 
         /// <summary>"+83" — 한 번 떨어져 모은 게이지(한 칸 = 100). 많이 모을수록 크고, 색은 꼬리와 같다.</summary>
         Dive,
+
+        /// <summary>"-30" — 박아서 실제로 잃은 게이지. 잃은 게 없으면 안 띄운다.</summary>
+        Loss,
     }
 
     public readonly struct FlappyMotePopup
@@ -34,8 +37,17 @@ namespace LOP
         /// <summary>그 낙하에서 무지개 꼬리가 나왔나. <see cref="FlappyMotePopupKind.Dive"/>만 쓴다.</summary>
         public readonly bool Rainbow;
 
-        public FlappyMotePopup(Vector3 world, string text, FlappyMotePopupKind kind, float strength = 0f, float heat = 0f, bool rainbow = false)
+        /// <summary>잃은 게이지(칸). <see cref="FlappyMotePopupKind.Loss"/>만 쓴다.</summary>
+        public readonly float Amount;
+
+        /// <summary>박아서 잃은 게이지 글자.</summary>
+        public static FlappyMotePopup Loss(Vector3 world, float lost)
+            => new FlappyMotePopup(world, "-" + Mathf.Max(1, Mathf.RoundToInt(lost * 100f)), FlappyMotePopupKind.Loss, 0.3f, amount: lost);
+
+        public FlappyMotePopup(Vector3 world, string text, FlappyMotePopupKind kind, float strength = 0f, float heat = 0f, bool rainbow = false,
+                               float amount = 0f)
         {
+            Amount = amount;
             World = world;
             Text = text;
             Kind = kind;

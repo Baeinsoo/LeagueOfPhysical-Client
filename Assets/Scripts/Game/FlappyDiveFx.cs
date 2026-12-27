@@ -350,6 +350,7 @@ namespace LOP
                 if (lost > 0.01f)
                 {
                     SpawnScatter(center, lost);
+                    feed.Publish(FlappyMotePopup.Loss(center + PopupOffset, lost));
                 }
             }
             UpdateGain(center, charge, strength > 0f, stunned, bird);
@@ -417,6 +418,9 @@ namespace LOP
             return Mathf.Clamp(frac, 0f, stunLoss);
         }
 
+        //  숫자 자리는 새의 뒤쪽 아래 — 낙하가 끝난 새는 앞으로 떠오르므로 위에 두면 새를 가린다.
+        private static readonly Vector3 PopupOffset = new Vector3(-1.6f, -0.4f, 0f);
+
         private void SpawnScatter(Vector3 center, float lost)
         {
             //  0.3칸이면 약 9알 — 잃은 양이 눈에 들어오게.
@@ -469,8 +473,7 @@ namespace LOP
             float gain = Mathf.Max(diveGain, charge + (dashed ? 1f : 0f) - diveFrom);
             if (stunned == false && gain > GainShown)
             {
-                //  새의 뒤쪽 아래 — 낙하가 끝난 새는 앞으로 떠오르므로 위에 두면 새를 가린다.
-                feed.Publish(new FlappyMotePopup(center + new Vector3(-1.6f, -0.4f, 0f), "+" + Mathf.RoundToInt(gain * 100f),
+                feed.Publish(new FlappyMotePopup(center + PopupOffset, "+" + Mathf.RoundToInt(gain * 100f),
                                                  FlappyMotePopupKind.Dive, Mathf.Clamp01(gain / GainFull), diveHeat, diveRainbow));
             }
         }

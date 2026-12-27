@@ -390,6 +390,26 @@ public class FlappyDiveFxTests
         Assert.LessOrEqual(fx.ScatterCount, burst);
     }
 
+    [TestCase(1.6f, 1.3f, "-30")]
+    [TestCase(1.1f, 1f, "-10")]
+    [TestCase(0.1f, 0f, "-10")]
+    [TestCase(0f, 0f, null)]
+    [TestCase(1f, 1f, null)]
+    [TestCase(2f, 2f, null)]
+    public void 박으면_실제로_잃은_만큼만_글자로_뜬다(float before, float after, string expected)
+    {
+        Make(deep: true);
+        var losses = new List<string>();
+        using var sub = feed.Popups.Subscribe(p => { if (p.Kind == FlappyMotePopupKind.Loss) { losses.Add(p.Text); } });
+        var me = registry.Get("me");
+        me.Get<FlappyDash>().Charge = before;
+        fx.Tick(0.016f);
+        me.Get<FlappyDash>().Charge = after;
+        me.Get<FlappyStun>().StunRemaining = 1.2f;
+        for (int i = 0; i < 5; i++) { fx.Tick(0.016f); }
+        CollectionAssert.AreEqual(expected == null ? new string[0] : new[] { expected }, losses);
+    }
+
     [Test]
     public void 게이지가_꽉_차도_빠르게_떨어지면_기운은_그대로_켜진다()
     {

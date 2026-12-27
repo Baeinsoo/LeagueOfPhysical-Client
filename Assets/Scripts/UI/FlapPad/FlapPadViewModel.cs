@@ -19,6 +19,8 @@ namespace LOP.UI
         private readonly FlappyFlapSound _flapSound;
 
         private readonly ReactiveProperty<float> _dashCharge = new ReactiveProperty<float>(0f);
+        private readonly ReactiveProperty<float> _dashLeft = new ReactiveProperty<float>(0f);
+        private float _dashSeconds;   // 지금 대시가 시작할 때의 길이 — 패드 대시는 길이가 다르다
         private readonly ReactiveProperty<int> _dashStacks = new ReactiveProperty<int>(0);
         private readonly ReactiveProperty<bool> _canDash = new ReactiveProperty<bool>(false);
         private readonly ReactiveProperty<float> _chaserGap = new ReactiveProperty<float>(0f);
@@ -27,13 +29,14 @@ namespace LOP.UI
         private readonly FlapHintCounter _hint = new FlapHintCounter();
         private readonly ReactiveProperty<bool> _showFlapHint = new ReactiveProperty<bool>(true);
 
-        /// <summary>지금 채우고 있는 칸이 얼마나 찼나(0~1). 버튼이 이만큼 차오른다.
-        /// <para>쌓아 둔 칸은 <see cref="DashStacks"/>가 버튼 위 칸 아이콘으로 따로 보여 준다 — 카트라이더 부스터 칸과 같은 모양이다.
-        /// 게이지 하나로 0~2를 그리면 "지금 쓸 수 있나"가 눈금 중간에 묻힌다.</para></summary>
+        /// <summary>모은 게이지(0~<see cref="FlappyDash.MaxCharge"/>). 버튼 둘레 링이 칸마다 한 토막씩 나눠 그린다.</summary>
         public ReadOnlyReactiveProperty<float> DashCharge => _dashCharge;
 
         /// <summary>지금 쓸 수 있는 칸 수(0~<see cref="FlappyDash.MaxCharge"/>).</summary>
         public ReadOnlyReactiveProperty<int> DashStacks => _dashStacks;
+
+        /// <summary>대시가 얼마나 남았나(1 → 0). 0이면 대시 중이 아니다.</summary>
+        public ReadOnlyReactiveProperty<float> DashLeft => _dashLeft;
 
         /// <summary>지금 대시를 쓸 수 있나. 버튼의 밝기와 반응이 이 값을 따른다.</summary>
         public ReadOnlyReactiveProperty<bool> CanDash => _canDash;
@@ -109,9 +112,12 @@ namespace LOP.UI
             float charge = entity?.Get<FlappyDash>()?.Charge ?? 0f;
             int stacks = (int)charge;
             _dashStacks.Value = stacks;
-            //  꽉 찼을 때 나머지를 그리면 게이지가 0으로 돌아가 "다 찼는데 비어 보이는" 그림이 된다.
-            _dashCharge.Value = charge >= FlappyDash.MaxCharge ? 1f : charge - stacks;
+            _dashCharge.Value = charge;
             _canDash.Value = stacks >= 1;
+
+            float remaining = entity?.Get<FlappyDash>()?.DashRemaining ?? 0f;
+            _dashSeconds = remaining > 0f ? UnityEngine.Mathf.Max(_dashSeconds, remaining) : 0f;
+            _dashLeft.Value = remaining > 0f ? remaining / _dashSeconds : 0f;
 
             _chaserGap.Value = entity == null
                 ? 0f

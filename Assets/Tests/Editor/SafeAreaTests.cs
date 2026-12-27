@@ -106,7 +106,7 @@ namespace LOP.Tests
             ("NetworkIndicator/NetworkIndicator", new[] { "net-row" }, new[] { "net-alert" }),
             ("DebugHud/DebugHud", new[] { "debug-toggle", "debug-panel" }, new string[0]),
             ("GamePad/GamePad", new[] { "action-buttons" }, new[] { "camera-drag", "joystick-area" }),
-            ("FlapPad/FlapPad", new[] { "chaser-gap", "dash-slots", "dash-button", "flap-hint" }, new[] { "flap-surface" }),
+            ("FlapPad/FlapPad", new[] { "chaser-gap", "dash-button", "flap-hint" }, new[] { "flap-surface" }),
             ("CardRushPad/CardRushPad", new[] { "card-rush-hint", "card-rush-streak" }, new string[0]),
             ("TriGrabPad/TriGrabPad", new[] { "fire-button", "leave-button" }, new[] { "joystick-area", "fire-area" }),
             ("DodgePad/DodgePad", new[] { "lives-box", "stage-box" }, new[] { "joystick-area", "hit-flash" }),

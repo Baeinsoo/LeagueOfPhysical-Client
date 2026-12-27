@@ -29,8 +29,10 @@ namespace LOP
         //  몸 프리팹 뿌리의 원래 크기 — 새 치비는 1, 옛 원격 프리팹은 3. 자리 크기는 이 위에 곱한다.
         private Vector3 _bodyScale = Vector3.one;
         private ResultReaction _pendingReaction = ResultReaction.None;
-        private bool _absent;
-        private bool _greyed;   // 지금 회색이 칠해져 있나 — 칠한 적 없으면 블록을 건드리지 않는다
+        private static readonly Color AbsentShade = new Color(0.45f, 0.45f, 0.5f, 1f);
+        private bool _pendingRepeat;
+        private Color? _shade;   // 바탕색에 곱해 어둡게 하는 색. 없으면 제 색
+        private bool _shaded;    // 지금 어둡게 칠해져 있나 — 칠한 적 없으면 블록을 건드리지 않는다
 
         public GameObject Visual { get; private set; }
         public PlayerLook AppliedLook { get; private set; }
@@ -105,7 +107,7 @@ namespace LOP
             Dress();
             if (_pendingReaction != ResultReaction.None)
             {
-                ApplyReaction(_pendingReaction);
+                ApplyReaction(_pendingReaction, _pendingRepeat);
                 _pendingReaction = ResultReaction.None;
             }
         }
@@ -120,21 +122,28 @@ namespace LOP
         }
 
         /// <summary>한 번만 — 동작이 끝나면 컨트롤러가 서 있기로 돌려보낸다. 몸이 없으면 붙을 때 건다.</summary>
-        public void React(ResultReaction reaction)
+        public void React(ResultReaction reaction) => React(reaction, repeat: true);
+
+        /// <param name="repeat">기쁨 동작을 간격마다 되풀이할지. 표정은 어느 쪽이든 다음 반응까지 남는다.</param>
+        public void React(ResultReaction reaction, bool repeat)
         {
             LastReaction = reaction;
             if (Visual == null)
             {
                 _pendingReaction = reaction;
+                _pendingRepeat = repeat;
                 return;
             }
-            ApplyReaction(reaction);
+            ApplyReaction(reaction, repeat);
         }
 
-        public void SetAbsent(bool absent)
+        public void SetAbsent(bool absent) => SetShade(absent ? AbsentShade : (Color?)null);
+
+        /// <summary>몸 전체를 어둡게 한다. null이면 제 색으로 돌아온다.</summary>
+        public void SetShade(Color? shade)
         {
-            _absent = absent;
-            ApplyAbsent();
+            _shade = shade;
+            ApplyShade();
         }
 
         private void PlaceVisual()
@@ -157,11 +166,11 @@ namespace LOP
             Visual.transform.rotation = Quaternion.Euler(0f, yaw + _turnYaw, 0f);
         }
 
-        private void ApplyReaction(ResultReaction reaction)
+        private void ApplyReaction(ResultReaction reaction, bool repeat)
         {
             ApplyFace();
+            _celebrating = repeat && reaction == ResultReaction.Happy;
             if (reaction == ResultReaction.None) return;
-            _celebrating = reaction == ResultReaction.Happy;
             _celebrateTimer = 0f;
             FireTrigger(reaction == ResultReaction.Happy ? "Happy" : "Sad");
         }
@@ -188,7 +197,7 @@ namespace LOP
             if (face == null) return;
             if (LastReaction == ResultReaction.None)
             {
-                if (SmilesAtRest && face.restExpression == ChibiExpression.Normal) face.SetExpression(ChibiExpression.Grin);
+                face.SetExpression(SmilesAtRest && face.restExpression == ChibiExpression.Normal ? ChibiExpression.Grin : face.restExpression);
                 return;
             }
             face.SetReaction(LastReaction == ResultReaction.Happy ? ChibiExpression.Cheer : ChibiExpression.Despair);
@@ -206,11 +215,11 @@ namespace LOP
 
         private void Update() => TickCelebration(Time.deltaTime);
 
-        //  나간 선수는 어둡게 — 툰 셰이더의 바탕색에 곱한다. 그 속성이 없는 재질은 그대로 둔다.
+        //  어둡게 — 툰 셰이더의 바탕색에 곱한다. 그 속성이 없는 재질은 그대로 둔다.
         //  블록은 옷 색(ChibiOutfit)도 함께 쓰므로 지우지 않고 _BaseColor 한 칸만 바꾼다.
-        private void ApplyAbsent()
+        private void ApplyShade()
         {
-            if (Visual == null || !_absent && !_greyed) return;
+            if (Visual == null || _shade == null && !_shaded) return;
             var block = new MaterialPropertyBlock();
             foreach (var r in Visual.GetComponentsInChildren<Renderer>(true))
             {
@@ -218,10 +227,10 @@ namespace LOP
                 if (m == null || !m.HasProperty("_BaseColor")) continue;
                 r.GetPropertyBlock(block);
                 var baseColor = m.GetColor("_BaseColor");
-                block.SetColor("_BaseColor", _absent ? baseColor * new Color(0.45f, 0.45f, 0.5f, 1f) : baseColor);
+                block.SetColor("_BaseColor", _shade is Color shade ? baseColor * shade : baseColor);
                 r.SetPropertyBlock(block);
             }
-            _greyed = _absent;
+            _shaded = _shade != null;
         }
 
         /// <summary>출전 중 자세 — 출구 쪽으로 돌아서 달린다. 몸이 아직 없으면 아무것도 하지 않는다.</summary>
@@ -264,7 +273,7 @@ namespace LOP
             if (Visual == null) return;
             if (ChibiDresser.IsChibi(Visual)) ChibiDresser.Dress(Visual, _face, _look, _catalog, _palette);
             AppliedLook = _look;
-            ApplyAbsent();   // 입히기가 재질을 바꿔도 회색이 남게
+            ApplyShade();   // 입히기가 재질을 바꿔도 회색이 남게
             ApplyFace();
         }
 

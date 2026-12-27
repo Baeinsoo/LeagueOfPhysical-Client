@@ -19,6 +19,7 @@ namespace LOP
         private IDisposable _kitToastViewRegistration;
         private IDisposable _gameSelectViewRegistration;
         private IDisposable _questViewRegistration;
+        private IDisposable _characterSelectViewRegistration;
 
         protected override void Configure(IContainerBuilder builder)
         {
@@ -51,6 +52,11 @@ namespace LOP
             builder.Register<MatchmakingViewModel>(Lifetime.Scoped);
             builder.Register<LobbyHomeView>(Lifetime.Transient);
             builder.RegisterEntryPoint<MatchmakingCoordinator>();
+
+            //  첫 선수 고르기. VM은 Scoped — 고르기 화면·로비 홈·3D 무대가 같은 상태를 본다.
+            builder.Register<CharacterSelectViewModel>(Lifetime.Scoped);
+            builder.Register<CharacterSelectView>(Lifetime.Transient);
+            builder.RegisterEntryPoint<CharacterSelectCoordinator>();
 
             // 프론트엔드 네비(상점/설정/프로필). VM은 Scoped — LobbyHomeView와 FrontEndCoordinator가 공유한다.
             builder.Register<LobbyHomeViewModel>(Lifetime.Scoped);
@@ -106,6 +112,7 @@ namespace LOP
                 _kitToastViewRegistration = windowManager.RegisterViewFactory<KitToastView>(() => container.Resolve<KitToastView>());
                 _gameSelectViewRegistration = windowManager.RegisterViewFactory<GameSelectView>(() => container.Resolve<GameSelectView>());
                 _questViewRegistration = windowManager.RegisterViewFactory<QuestView>(() => container.Resolve<QuestView>());
+                _characterSelectViewRegistration = windowManager.RegisterViewFactory<CharacterSelectView>(() => container.Resolve<CharacterSelectView>());
 
                 //  로비 가운데 3D 무대. 씬 파일을 고치지 않으려고 여기서 만든다 — 씬과 함께 사라진다.
                 var stage = new UnityEngine.GameObject("LobbyStage").AddComponent<LobbyStage>();
@@ -136,6 +143,7 @@ namespace LOP
             _kitToastViewRegistration?.Dispose();
             _gameSelectViewRegistration?.Dispose();
             _questViewRegistration?.Dispose();
+            _characterSelectViewRegistration?.Dispose();
             base.OnDestroy();
         }
 

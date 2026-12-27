@@ -151,6 +151,26 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void boot_to_lobby는_첫_선수_고르기가_뜨면_첫_선수를_고르고_시작을_누른다()
+        {
+            _kit.Driver.IsPlaying = true;
+            _kit.Driver.AppState = "FrontEnd";
+            _kit.Driver.LoadedScenes.Add("Lobby");
+            var start = FakeAutomationDriver.Element(LOP.UI.CharacterSelectView.StartButton);
+            start.Enabled = false;
+            _kit.Driver.Elements.Add(start);
+            _kit.Driver.Elements.Add(FakeAutomationDriver.Element("character-1"));
+            var step = new BootToLobbyStep();
+
+            for (int i = 0; i < 3; i++) Assert.AreEqual(StepStatus.Running, step.Tick(_kit.Ctx("boot_to_lobby")).Status);
+            CollectionAssert.AreEqual(new[] { "character-1" }, _kit.Driver.Clicks);
+
+            start.Enabled = true;
+            for (int i = 0; i < 3; i++) Assert.AreEqual(StepStatus.Running, step.Tick(_kit.Ctx("boot_to_lobby")).Status);
+            CollectionAssert.AreEqual(new[] { "character-1", "character-start" }, _kit.Driver.Clicks);
+        }
+
+        [Test]
         public void boot_to_lobby는_재생_중이_아니면_바로_실패한다()
         {
             Assert.AreEqual(StepStatus.Failed, new BootToLobbyStep().Tick(_kit.Ctx("boot_to_lobby")).Status);

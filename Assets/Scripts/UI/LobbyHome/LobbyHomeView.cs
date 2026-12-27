@@ -26,6 +26,7 @@ namespace LOP.UI
         private readonly IRunOutDirector _runOut;
         private readonly QuestStore _quests;
         private readonly LobbyPlayerTurn _turn;
+        private readonly CharacterSelectViewModel _characterSelect;
         private readonly CompositeDisposable _subscriptions = new CompositeDisposable();
 
         private Breather _breather;
@@ -36,7 +37,7 @@ namespace LOP.UI
         private string _shownName;
         private int _tickerIndex;
 
-        public LobbyHomeView(MatchmakingViewModel matchmaking, LobbyHomeViewModel viewModel, EconomyStore economy, IUserDataStore userData, IRunOutDirector runOut, QuestStore quests, LobbyPlayerTurn turn)
+        public LobbyHomeView(MatchmakingViewModel matchmaking, LobbyHomeViewModel viewModel, EconomyStore economy, IUserDataStore userData, IRunOutDirector runOut, QuestStore quests, LobbyPlayerTurn turn, CharacterSelectViewModel characterSelect)
         {
             _matchmaking = matchmaking;
             _viewModel = viewModel;
@@ -45,6 +46,7 @@ namespace LOP.UI
             _runOut = runOut;
             _quests = quests;
             _turn = turn;
+            _characterSelect = characterSelect;
         }
 
         public override UILayer Layer => UILayer.Window;
@@ -103,12 +105,12 @@ namespace LOP.UI
                 questBadge.EnableInClassList("kit-badge--on", on);
             }).AddTo(_subscriptions);
 
-            //  출전 중엔 로비 UI가 사라지고 입력도 받지 않는다(연출 중 PLAY를 다시 누르지 못하게).
-            _runOut.Running.Subscribe(running =>
+            //  출전 중과 첫 선수를 고르는 동안엔 로비 UI가 사라지고 입력도 받지 않는다(연출 중 PLAY를 다시 누르지 못하게).
+            _runOut.Running.CombineLatest(_characterSelect.State, (running, select) => running || select != CharacterSelectState.Off).Subscribe(hidden =>
             {
                 var root = Root.Q("lobbyhome-root");
-                root.EnableInClassList("runout", running);
-                root.SetEnabled(!running);
+                root.EnableInClassList("runout", hidden);
+                root.SetEnabled(!hidden);
             }).AddTo(_subscriptions);
         }
 

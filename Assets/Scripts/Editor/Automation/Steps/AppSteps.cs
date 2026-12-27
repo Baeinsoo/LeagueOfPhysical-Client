@@ -78,6 +78,7 @@ namespace LOP.EditorTools.Automation
     /// 입구에서 로비까지. 저장된 자격증명이 있으면 조용히 지나가고, 로그인 창이 뜨면 "입장"(게스트)을 한 번 누른다.
     /// 재생 진입 직후 첫 서버 접속 확인이 실패하면(콜드스타트) "경기장에 닿지 않아요" 대화상자가 뜨는데, 뜰 때마다
     /// 다시 시도를 눌러 넘긴다(Task 6 S8에서 재현 — 매번 뜨고 한 번 누르면 넘어간다).
+    /// 고른 적 없는 계정이면 첫 선수 고르기에서 첫 선수를 고른다.
     /// 앱이 FrontEnd이고 Lobby 씬이 섰고 PLAY를 누를 수 있으면 끝.
     /// </summary>
     public sealed class BootToLobbyStep : IStepHandler
@@ -125,6 +126,19 @@ namespace LOP.EditorTools.Automation
             {
                 if (!ctx.Driver.Click(new UiSelector { Name = GuestButton }, out var why)) return StepResult.Fail(why);
                 ctx.Scratch["guest"] = true;
+            }
+
+            //  고른 적 없는 계정이면 첫 선수 고르기가 먼저 뜬다 — 첫 선수를 골라 지나간다.
+            string pick = LOP.UI.CharacterSelectView.ZoneName(ChibiBodyStyles.All[0]);
+            var start = ctx.Driver.FindElement(new UiSelector { Name = LOP.UI.CharacterSelectView.StartButton });
+            if (start != null && start.Visible)
+            {
+                string target = start.Clickable ? start.Name : pick;
+                if (ctx.Scratch[target] == null && ctx.Driver.FindElement(new UiSelector { Name = target })?.Clickable == true)
+                {
+                    if (!ctx.Driver.Click(new UiSelector { Name = target }, out var pickWhy)) return StepResult.Fail(pickWhy);
+                    ctx.Scratch[target] = true;
+                }
             }
 
             string retryNote = retries > 0 ? $" 접속 실패 대화상자 다시 시도={retries}번" : string.Empty;

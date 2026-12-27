@@ -11,6 +11,9 @@ namespace LOP
     /// </summary>
     public sealed class MatchLineupDirector : IStartable, IDisposable
     {
+        //  다른 선수를 이보다 오래 기다리면 로딩판을 걷고 "대기 중"을 보여 준다.
+        private const double MaxWaitUnderLoading = 1.5;
+
         private readonly MatchStartState start;
         private readonly GameFramework.Runner.IRunner runner;
         private readonly GameFramework.World.EntityRegistry registry;
@@ -22,17 +25,20 @@ namespace LOP
         private readonly IMatchLineupStage stage;
         private readonly MatchLineupState state;
         private readonly IWindowManager windows;
+        private readonly MatchLoadingViewModel loading;
 
         private LineupLateUpdateDriver driver;
         private LineupSet set;
         private MatchLineupView view;
         private int gameModeId;
-        private bool playing, finished;
+        private bool playing, finished, covered;
+        private double? playingSince;
 
         public MatchLineupDirector(MatchStartState start, GameFramework.Runner.IRunner runner, GameFramework.World.EntityRegistry registry,
             ActorRegistry actors, IGameDataStore gameDataStore, IRoomDataStore room, CosmeticCatalog catalog, AppearanceColorPalette palette,
-            IMatchLineupStage stage, MatchLineupState state, IWindowManager windows)
+            IMatchLineupStage stage, MatchLineupState state, IWindowManager windows, MatchLoadingViewModel loading)
         {
+            this.loading = loading;
             this.start = start;
             this.runner = runner;
             this.registry = registry;
@@ -46,14 +52,32 @@ namespace LOP
             this.windows = windows;
         }
 
-        public void Start() => driver = LineupLateUpdateDriver.Create(OnLateUpdate);
+        public void Start()
+        {
+            driver = LineupLateUpdateDriver.Create(OnLateUpdate);
+            Cover();
+        }
+
+        /// <summary>소개 첫 장면이 준비될 때까지 로딩판을 둔다.</summary>
+        public void Cover()
+        {
+            covered = true;
+            loading.HoldForLineup();
+        }
+
+        private void Uncover()
+        {
+            if (!covered) return;
+            covered = false;
+            loading.ReleaseLineup();
+        }
 
         private void OnLateUpdate()
         {
             if (finished) return;
             try
             {
-                Step();
+                Step(Time.unscaledTimeAsDouble);
             }
             catch (Exception e)
             {
@@ -64,13 +88,15 @@ namespace LOP
         }
 
         /// <summary>한 프레임. 시험은 직접 부른다.</summary>
-        public void Step()
+        public void Step(double now)
         {
             var ticker = runner.tickUpdater;
             if (finished || ticker == null || runner.gameState != GameFramework.Runner.RunnerState.Playing) return;
 
+            playingSince ??= now;
             if (!playing)
             {
+                if (now - playingSince.Value > MaxWaitUnderLoading) Uncover();
                 var rounds = room.match?.rounds;
                 if (rounds == null || rounds.Length == 0) return;
                 gameModeId = rounds[MatchSceneResolver.CurrentRoundIndex(rounds.Length)].gameModeId;
@@ -98,6 +124,8 @@ namespace LOP
             set.BuildNext(catalog, palette);
             foreach (var actor in actors.All) set.Hide(actor.visualGameObject);
             set.Pose(secondsIn);
+            //  몸이 늦게 붙어도 첫 선수가 들어오는 시간까지만 기다린다.
+            if (set.FirstReady || secondsIn > LineupTimeline.EnterSeconds) Uncover();
         }
 
         private void Begin()
@@ -119,6 +147,7 @@ namespace LOP
         private void Finish()
         {
             finished = true;
+            Uncover();
             TearDownSet();
             state.Flash = 0f;
             if (view != null) windows.Close(view);

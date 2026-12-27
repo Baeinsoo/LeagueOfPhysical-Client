@@ -17,6 +17,7 @@ namespace LOP.UI
         private readonly IDisposable _subscription;
 
         private bool _inGameRoom;   // 위치 관찰 결과
+        private bool _holdForLineup;   // 선수 소개의 첫 장면이 준비될 때까지 덮어 둔다
         private bool _gameLive;     // 게임 씬이 보고한 사실 — 시작했거나 이미 끝나 더 기다릴 것이 없다
 
         /// <summary>로딩 창을 여닫는 근거. 코디네이터가 구독한다.</summary>
@@ -31,7 +32,7 @@ namespace LOP.UI
         {
             _inGameRoom = userLocation.location == Location.GameRoom;
             // 룸을 벗어나면(연결 실패로 로비 복귀 등) 다음 매치를 위해 gameLive를 리셋한다.
-            if (!_inGameRoom) _gameLive = false;
+            if (!_inGameRoom) { _gameLive = false; _holdForLineup = false; }
             Recompute();
         }
 
@@ -42,6 +43,7 @@ namespace LOP.UI
             //  GameRoom 그대로라, 끝을 "더 기다릴 것 없음"으로 치지 않으면 로딩판이 결과 화면을 덮은 채 남는다.
             if (state != GameFramework.Runner.RunnerState.Playing && state != GameFramework.Runner.RunnerState.GameOver) return;
             _gameLive = true;
+            if (state == GameFramework.Runner.RunnerState.GameOver) _holdForLineup = false;
             Recompute();
         }
 
@@ -57,7 +59,12 @@ namespace LOP.UI
 
         public void ReleaseRunOut() { _holdForRunOut = false; Recompute(); }
 
-        private void Recompute() => _isLoading.Value = _inGameRoom && !_gameLive && !_holdForRunOut;
+        /// <summary>경기가 떠도 선수 소개가 나올 때까지 로딩판을 둔다 — 그 사이에 경기 화면이 번쩍 보이지 않게.</summary>
+        public void HoldForLineup() { _holdForLineup = true; Recompute(); }
+
+        public void ReleaseLineup() { _holdForLineup = false; Recompute(); }
+
+        private void Recompute() => _isLoading.Value = _inGameRoom && !_holdForRunOut && (!_gameLive || _holdForLineup);
 
         public void Dispose()
         {

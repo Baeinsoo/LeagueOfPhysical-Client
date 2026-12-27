@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using LOP.UI;
 using NUnit.Framework;
+using R3;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -77,6 +78,16 @@ namespace LOP.Tests
             public void Clear() { }
         }
 
+        private sealed class FakeLocation : IUserLocationService
+        {
+            public readonly ReactiveProperty<UserLocation> Location = new(new UserLocation { location = LOP.Location.None });
+            public ReadOnlyReactiveProperty<UserLocation> UserLocation => Location;
+            public string TicketId => null;
+            public Observable<Unit> Faulted => Observable.Empty<Unit>();
+            public UniTask<bool> RefreshAsync(System.Threading.CancellationToken ct = default) => UniTask.FromResult(true);
+            public void OnMatchmakingRequested(string ticketId) { }
+        }
+
         private GameObject _camera, _sun, _body;
         private Camera _cam;
         private FakeTicker _ticker;
@@ -85,6 +96,8 @@ namespace LOP.Tests
         private FakeWindows _windows;
         private GameFramework.World.EntityRegistry _registry;
         private MatchLineupDirector _director;
+        private MatchLoadingViewModel _loading;
+        private double _now;
 
         [SetUp]
         public void SetUp()
@@ -108,8 +121,15 @@ namespace LOP.Tests
                 e.Add(new PlayerLook(null, "선수" + i, 1));
                 _registry.Add(e);
             }
+            var location = new FakeLocation();
+            _loading = new MatchLoadingViewModel(location);
+            _loading.ReleaseRunOut();
+            location.Location.Value = new UserLocation { location = LOP.Location.GameRoom };
+            _loading.OnGameStateChanged(GameFramework.Runner.RunnerState.Playing);
+            _now = 0;
             _director = new MatchLineupDirector(_start, new FakeRunner { tickUpdater = _ticker }, _registry, new ActorRegistry(),
-                new FakeGameData(), new FakeRoom(), null, null, new FakeStage { Camera = _cam }, _state, _windows);
+                new FakeGameData(), new FakeRoom(), null, null, new FakeStage { Camera = _cam }, _state, _windows, _loading);
+            _director.Cover();
         }
 
         [TearDown]
@@ -122,7 +142,7 @@ namespace LOP.Tests
         private void At(double seconds)
         {
             _ticker.elapsedTime = seconds;
-            _director.Step();
+            _director.Step(_now);
         }
 
         private void AssertRestored()
@@ -164,6 +184,38 @@ namespace LOP.Tests
             Assert.IsTrue(_state.Active);
             _director.Dispose();
             AssertRestored();
+        }
+
+        [Test]
+        public void 소개_첫_장면까지_로딩판이_덮고_있다()
+        {
+            At(19.0);
+            Assert.IsTrue(_loading.IsLoading.CurrentValue, "출발이 정해지기를 기다리는 동안");
+            _start.Update(1469, 1, 1);
+            At(20.1);
+            Assert.IsTrue(_loading.IsLoading.CurrentValue, "첫 선수의 몸이 아직 안 붙었다");
+            At(20.5);
+            Assert.IsFalse(_loading.IsLoading.CurrentValue, "늦어도 첫 선수 차례에는 걷는다");
+        }
+
+        [Test]
+        public void 남을_오래_기다리면_로딩판을_걷고_나중에_소개한다()
+        {
+            At(19.0);
+            _now = 1.6;
+            At(19.0);
+            Assert.IsFalse(_loading.IsLoading.CurrentValue);
+            _start.Update(1469, 1, 1);
+            At(20.1);
+            Assert.IsTrue(_state.Active);
+        }
+
+        [Test]
+        public void 소개를_건너뛰면_로딩판도_바로_걷는다()
+        {
+            _start.Update(1469, 1, 1);
+            At(23.0);
+            Assert.IsFalse(_loading.IsLoading.CurrentValue);
         }
 
         [Test]
@@ -260,6 +312,17 @@ namespace LOP.Tests
                 player.Dispose();
                 UnityEngine.Object.DestroyImmediate(body);
             }
+        }
+
+        //  경기장 반지름, 기둥 고리 반지름 + 기둥 굵기 (마스터데이터 KnockbackConfig)
+        [TestCase(32f, 13.9f)]
+        [TestCase(23f, 10.4f)]
+        public void 넉백_소개_줄은_바닥_안이고_기둥이_카메라를_막지_않는다(float arenaRadius, float pillarReach)
+        {
+            var center = KnockbackLineupStage.CenterFor(arenaRadius);
+            float halfLine = LineupTimeline.PlayerX(7, 8);
+            Assert.Less(new Vector2(halfLine, center.z).magnitude, arenaRadius - 2f, "맨 끝 선수의 발밑에 바닥이 있다");
+            Assert.Greater(center.z - 2.5f, pillarReach + 0.5f, "카메라가 기둥보다 바깥에 있다");
         }
 
         [Test]

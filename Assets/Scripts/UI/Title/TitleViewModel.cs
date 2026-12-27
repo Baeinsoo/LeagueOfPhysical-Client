@@ -25,10 +25,11 @@ namespace LOP.UI
             TickerText = progress.AwaitingInput.Select(w => w ? TickerAwaiting : TickerBooting).ToReadOnlyReactiveProperty().AddTo(_disposables);
         }
 
-        /// <summary>시작한 단계 수 / 전체. 끝났을 때만 1.</summary>
+        /// <summary>시작한 단계 수 / 전체. 파일을 받는 단계는 받은 비율. 끝났을 때만 1.</summary>
         public static float RatioOf(EntranceStep step)
         {
             if (step.Done) return 1f;
+            if (step.TotalBytes > 0) return Math.Min(0.95f, step.DownloadedBytes / (float)step.TotalBytes);
             if (step.Count <= 0 || step.Index < 0) return 0f;
             float r = (step.Index + 1) / (float)step.Count;
             //  마지막 단계가 진행 중일 때 100%로 보이면 끝난 것처럼 보인다 — 끝나기 전엔 조금 덜 채운다.
@@ -38,7 +39,16 @@ namespace LOP.UI
         public static string TextOf(EntranceStep step)
         {
             if (step.Count <= 0 || step.Index < 0) return NotStarted;
+            if (step.TotalBytes > 0) return $"{step.Label} · {MegabytesText(step.DownloadedBytes, step.TotalBytes)}";
             return $"{step.Label} · {step.Index + 1} / {step.Count}";
+        }
+
+        private static string MegabytesText(long downloaded, long total)
+        {
+            const long mb = 1024 * 1024;
+            long totalMb = (total + mb - 1) / mb;
+            long downloadedMb = downloaded >= total ? totalMb : downloaded / mb;
+            return $"{downloadedMb} / {totalMb}MB";
         }
 
         public void Dispose() => _disposables.Dispose();

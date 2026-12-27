@@ -13,12 +13,13 @@ namespace LOP.UI
     public class FlapPadView : UIView
     {
         private const string ReadyClass = "dash-button--ready";
-        private const string SlotFilledClass = "dash-slot--filled";
 
         private readonly FlapPadViewModel _viewModel;
         private readonly CompositeDisposable _subscriptions = new CompositeDisposable();
 
         private IVisualElementScheduledItem _tick;
+        private DashRingElement _dashRing;
+        private Label _gainLabel;
 
         public FlapPadView(FlapPadViewModel viewModel)
         {
@@ -34,10 +35,8 @@ namespace LOP.UI
             var surface = Root.Q<VisualElement>("flap-surface");
             surface.RegisterCallback<PointerDownEvent>(_ => _viewModel.Flap());
 
-            var dashButton = Root.Q<VisualElement>("dash-button");
-            var dashFill = Root.Q<VisualElement>("dash-fill");
-            var dashSlots = new[] { Root.Q<VisualElement>("dash-slot-0"), Root.Q<VisualElement>("dash-slot-1") };
-            var dashSlotsContainer = Root.Q<VisualElement>("dash-slots");
+            var dashButton = _dashRing = Root.Q<DashRingElement>("dash-button");
+            var dashCount = Root.Q<Label>("dash-count");
 
             dashButton.RegisterCallback<PointerDownEvent>(evt =>
             {
@@ -47,22 +46,19 @@ namespace LOP.UI
             });
 
             _viewModel.DashCharge
-                .Subscribe(charge => dashFill.style.height = Length.Percent(charge * 100f))
+                .Subscribe(charge => dashButton.Charge = charge)
                 .AddTo(_subscriptions);
 
-            //  깊이 떨어질수록 차오르는 색이 하늘 → 노랑 → 주황 → 무지개. 안 떨어지면 USS 색으로 돌아간다.
+            //  깊이 떨어질수록 차오르는 색이 하늘 → 노랑 → 주황 → 무지개. 안 떨어지면 평소 색으로 돌아간다.
             _viewModel.DiveColor
-                .Subscribe(c =>
+                .Subscribe(c => dashButton.DiveColor = c)
+                .AddTo(_subscriptions);
+
+            _viewModel.DashLeft
+                .Subscribe(left =>
                 {
-                    if (c.a > 0f)
-                    {
-                        c.a = 0.8f;
-                        dashFill.style.backgroundColor = c;
-                    }
-                    else
-                    {
-                        dashFill.style.backgroundColor = StyleKeyword.Null;
-                    }
+                    dashButton.DashLeft = left;
+                    dashCount.style.display = left > 0f ? DisplayStyle.None : DisplayStyle.Flex;
                 })
                 .AddTo(_subscriptions);
 
@@ -70,10 +66,7 @@ namespace LOP.UI
             _viewModel.DashStacks
                 .Subscribe(stacks =>
                 {
-                    for (int i = 0; i < dashSlots.Length; i++)
-                    {
-                        dashSlots[i].EnableInClassList(SlotFilledClass, i < stacks);
-                    }
+                    dashCount.text = stacks.ToString();
                     //  칸이 막 찬 순간 버튼을 한 번 크게 튕긴다 — "이제 쓸 수 있다"가 눈에 들어오게.
                     if (stacks > lastStacks)
                     {
@@ -97,14 +90,9 @@ namespace LOP.UI
                 .AddTo(_subscriptions);
 
             //  맵이 수동 대시를 꺼 두면(FlappyMapRules.ManualDash == false) 다이브로 못 채우는
-            //  게이지라 버튼·칸·게이지를 통째로 숨긴다 — 눌러도 거의 안 나가는 버튼을 보여 주지 않는다.
+            //  게이지라 버튼을 통째로 숨긴다 — 눌러도 거의 안 나가는 버튼을 보여 주지 않는다.
             _viewModel.ShowDash
-                .Subscribe(show =>
-                {
-                    var display = show ? DisplayStyle.Flex : DisplayStyle.None;
-                    dashButton.style.display = display;
-                    dashSlotsContainer.style.display = display;
-                })
+                .Subscribe(show => dashButton.style.display = show ? DisplayStyle.Flex : DisplayStyle.None)
                 .AddTo(_subscriptions);
 
             //  맵이 추격자를 꺼 두면(FlappyMapRules.Chaser == false) 벽이 화면 밖에 있으므로
@@ -120,8 +108,9 @@ namespace LOP.UI
                 .AddTo(_subscriptions);
 
             // UIView는 MonoBehaviour가 아니라 Update가 없다 — 패널 스케줄러로 매 프레임 돈다.
-            _tick = Root.schedule.Execute(_ =>
+            _tick = Root.schedule.Execute(timer =>
             {
+                dashButton.Advance(timer.deltaTime * 0.001f);
                 _viewModel.Refresh();
                 _viewModel.PollKeyboard();
             }).Every(0);
@@ -136,7 +125,16 @@ namespace LOP.UI
         }
 
         //  월드 자리에 글자를 띄워 위로 떠오르며 사라지게 한다(활쏘기 투석기 HUD의 팝업과 같은 방식).
-        private void SpawnMotePopup(FlappyMotePopup popup) => SpawnMotePopup(popup, 0);
+        private void SpawnMotePopup(FlappyMotePopup popup)
+        {
+            if (popup.Kind == FlappyMotePopupKind.Loss)
+            {
+                _viewModel.Refresh();   // 링이 잃은 뒤의 게이지를 알아야 빨간 몫이 제자리에 붙는다
+                _dashRing.ShowLoss(popup.Amount);
+                _gainLabel?.RemoveFromHierarchy();   // 막 뜬 "+43" 위에 "-30"이 겹치지 않게
+            }
+            SpawnMotePopup(popup, 0);
+        }
 
         private void SpawnMotePopup(FlappyMotePopup popup, int retries)
         {
@@ -165,7 +163,8 @@ namespace LOP.UI
 
             bool hint = popup.Kind == FlappyMotePopupKind.Hint;
             bool plenty = popup.Kind == FlappyMotePopupKind.Plenty;
-            bool dive = popup.Kind == FlappyMotePopupKind.Dive;
+            bool loss = popup.Kind == FlappyMotePopupKind.Loss;
+            bool dive = popup.Kind == FlappyMotePopupKind.Dive || loss;   // 둘은 같은 판에 담는다
             int ms = hint ? 1800 : (dive ? 600 : 900);
             int hold = hint ? 900 : (dive ? 500 : 60);   // 또렷하게 머무는 시간
             float width = hint ? 360f : (dive ? 110f + 70f * popup.Strength : 220f);
@@ -184,7 +183,7 @@ namespace LOP.UI
             {
                 //  배경이 밝은 곳에서도 읽히게 남색 판에 담는다.
                 label.style.fontSize = 44f + 28f * popup.Strength;
-                label.style.color = FlappyDiveFx.HeatColor(popup.Heat);   // 크기는 모은 양, 색은 꼬리와 같게
+                label.style.color = loss ? LossColor : FlappyDiveFx.HeatColor(popup.Heat);   // 크기는 모은 양, 색은 꼬리와 같게
                 if (popup.Rainbow)
                 {
                     label.text = FlappyDiveFx.RainbowText(popup.Text);
@@ -199,6 +198,10 @@ namespace LOP.UI
                 new TimeValue(ms, TimeUnit.Millisecond), new TimeValue(ms, TimeUnit.Millisecond),
             });
             Root.Add(label);
+            if (popup.Kind == FlappyMotePopupKind.Dive)
+            {
+                _gainLabel = label;
+            }
             label.schedule.Execute(() =>
             {
                 label.style.top = at.y - 20f - (hint ? 18f : 46f);
@@ -206,6 +209,8 @@ namespace LOP.UI
             }).StartingIn(hold);
             label.schedule.Execute(() => label.RemoveFromHierarchy()).StartingIn(ms + hold + 50);
         }
+
+        private static readonly Color LossColor = new Color(1f, 0.42f, 0.35f);
 
         private bool _disposed;
 

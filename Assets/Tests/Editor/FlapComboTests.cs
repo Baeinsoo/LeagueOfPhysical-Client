@@ -95,7 +95,7 @@ namespace LOP.Tests
         [Test]
         public void 대시_보상이면_한마디_뒤에_작은_대시플러스()
         {
-            //  대시 칸 색(FlapPad.uss dash-slot--filled #ffaa28), 한마디의 60% — 새 판·번쩍임 없이 글자 하나(절제).
+            //  대시 버튼의 주황, 한마디의 60% — 새 판·번쩍임 없이 글자 하나(절제).
             Assert.AreEqual("좋아! <size=60%><color=#FFAA28>대시+</color></size>", FlapComboLook.WordWithCue("좋아!", true));
             Assert.AreEqual("좋아!", FlapComboLook.WordWithCue("좋아!", false));
             Assert.IsNull(FlapComboLook.WordWithCue(null, true));

@@ -168,16 +168,17 @@ public class FlappyDiveFxTests
     }
 
     [Test]
-    public void 게이지가_꽉_차_더_안_차면_무지개는_안_나오고_주황에_머문다()
+    public void 게이지가_꽉_차도_떨어지는_동안은_무지개가_이어진다()
     {
         Make(deep: true);
-        registry.Get("me").Get<FlappyDash>().Charge = FlappyDash.MaxCharge;
         Fall(11.25f);
-        for (int i = 0; i < 80; i++) { fx.Tick(0.016f); }
-        Assert.AreEqual(1f, fx.HeatOf("me"), "전제: 깊이는 끝까지 갔다");
-        Assert.IsFalse(fx.RainbowRing);
-        Assert.AreEqual(FlappyDiveFx.HeatColor(1f), feed.DiveColor.CurrentValue);
-        Assert.AreEqual(Hue(FlappyDiveFx.HeatColor(1f)), Hue(fx.AuraColorOf("me")), 0.02f);
+        for (int i = 0; i < 60; i++) { fx.Tick(0.016f); }
+        Assert.IsTrue(fx.RainbowRing, "전제: 무지개가 나왔다");
+        registry.Get("me").Get<FlappyDash>().Charge = FlappyDash.MaxCharge;
+        float hue = Hue(feed.DiveColor.CurrentValue);
+        for (int i = 0; i < 15; i++) { fx.Tick(0.016f); }
+        Assert.IsTrue(fx.RainbowRing);
+        Assert.Greater(Mathf.Abs(Hue(feed.DiveColor.CurrentValue) - hue), 0.05f, "버튼 색도 계속 돈다");
     }
 
     [Test]
@@ -258,7 +259,6 @@ public class FlappyDiveFxTests
         Assert.IsTrue(fx.RainbowRing, "전제: 무지개가 나왔다");
         dash.Charge = FlappyDash.MaxCharge;
         fx.Tick(0.016f);
-        Assert.IsFalse(fx.RainbowRing, "전제: 꽉 차서 멈췄다");
         Fall(-10f);
         fx.Tick(0.016f);
         Assert.IsTrue(popups.Find(p => p.Kind == FlappyMotePopupKind.Dive).Rainbow);
@@ -388,6 +388,27 @@ public class FlappyDiveFxTests
 
         Assert.Greater(burst, 0);
         Assert.LessOrEqual(fx.ScatterCount, burst);
+    }
+
+    [TestCase(1.6f, 1.3f, "-30")]
+    [TestCase(1.1f, 1f, "-10")]
+    [TestCase(0.1f, 0f, "-10")]
+    [TestCase(0f, 0f, null)]
+    [TestCase(1f, 1f, null)]
+    [TestCase(2f, 2f, null)]
+    [TestCase(1.98f, 1f, null)]   // 두 칸이 차자마자 대시하고 박았다 — 줄어든 것은 쓴 한 칸이다
+    public void 박으면_실제로_잃은_만큼만_글자로_뜬다(float before, float after, string expected)
+    {
+        Make(deep: true);
+        var losses = new List<string>();
+        using var sub = feed.Popups.Subscribe(p => { if (p.Kind == FlappyMotePopupKind.Loss) { losses.Add(p.Text); } });
+        var me = registry.Get("me");
+        me.Get<FlappyDash>().Charge = before;
+        fx.Tick(0.016f);
+        me.Get<FlappyDash>().Charge = after;
+        me.Get<FlappyStun>().StunRemaining = 1.2f;
+        for (int i = 0; i < 5; i++) { fx.Tick(0.016f); }
+        CollectionAssert.AreEqual(expected == null ? new string[0] : new[] { expected }, losses);
     }
 
     [Test]

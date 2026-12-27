@@ -16,6 +16,9 @@ namespace LOP
         //  투석기 축제 소품. 비어 있으면 표적이 회색 도형으로 그려진다(슬라이스 1 모양).
         [SerializeField] private ArcheryFestivalKit festivalKit;
 
+        //  1인칭이라 내 이름표가 과녁 앞을 가린다.
+        protected override bool ShowOwnNameplate => false;
+
         protected override void ConfigureGame(IContainerBuilder builder)
         {
             builder.RegisterInstance(festivalKit != null ? festivalKit : ScriptableObject.CreateInstance<ArcheryFestivalKit>());

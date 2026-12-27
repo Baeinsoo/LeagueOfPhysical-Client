@@ -41,6 +41,34 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 설정한_감도만큼_더_돈다()
+        {
+            string key = LOP.UI.ArcheryAimPrefs.SensitivityKey;
+            bool had = PlayerPrefs.HasKey(key);
+            int saved = PlayerPrefs.GetInt(key, 0);
+            try
+            {
+                float Turn(int percent)
+                {
+                    PlayerPrefs.SetInt(key, percent);
+                    var cam = new FakeCamera();
+                    var controls = Make(new FakeInput(), cam, new[] { 0f }, null);
+                    controls.PointerDown(1, Hit.Bow, 1.78f);
+                    controls.PointerMove(1, new Vector2(0.01f, 0f), false);
+                    return cam.Yaw;
+                }
+                float normal = Turn(100);
+                Assert.Greater(normal, 0f);
+                Assert.AreEqual(normal * 2f, Turn(200), 1e-3f);
+                Assert.AreEqual(normal * 0.5f, Turn(50), 1e-3f);
+            }
+            finally
+            {
+                if (had) { PlayerPrefs.SetInt(key, saved); } else { PlayerPrefs.DeleteKey(key); }
+            }
+        }
+
+        [Test]
         public void 활_손가락을_시위가_걸린_뒤_떼면_쏜다()
         {
             var input = new FakeInput();

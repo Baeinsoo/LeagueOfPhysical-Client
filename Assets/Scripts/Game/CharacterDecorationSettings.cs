@@ -9,10 +9,16 @@ namespace LOP
         public bool ShowHealthBar { get; }
         public bool ShowNameplate { get; }
 
-        public CharacterDecorationSettings(bool showHealthBar, bool showNameplate = true)
+        /// <summary>내 머리 위에도 띄우나. 1인칭 모드는 내 이름표가 화면 한가운데를 가려 끈다.</summary>
+        public bool ShowOwnNameplate { get; }
+
+        public CharacterDecorationSettings(bool showHealthBar, bool showNameplate = true, bool showOwnNameplate = true)
         {
             ShowHealthBar = showHealthBar;
             ShowNameplate = showNameplate;
+            ShowOwnNameplate = showOwnNameplate;
         }
+
+        public bool ShowsNameplateFor(bool isUserEntity) => ShowNameplate && (ShowOwnNameplate || isUserEntity == false);
     }
 }

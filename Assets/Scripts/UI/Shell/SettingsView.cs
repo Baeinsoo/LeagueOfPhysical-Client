@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace LOP.UI
 {
     /// <summary>
-    /// 설정 셸. 항목: "이동 조이스틱"(따라오기/고정 — 다음에 누를 때부터) · "연출 효과"(벽 허물기 조명) · "화면 흔들림"(spec §3 "흔들림 끄기" — 충돌·대시 흔들림 모두) · "상대 이름 보기"(spec §2).
+    /// 설정 셸. 항목: "이동 조이스틱"(따라오기/고정 — 다음에 누를 때부터) · "활쏘기 감도"(50~200%) · "연출 효과"(벽 허물기 조명) · "화면 흔들림"(spec §3 "흔들림 끄기" — 충돌·대시 흔들림 모두) · "상대 이름 보기"(spec §2).
     /// 값은 기기(PlayerPrefs)에 남고 다음 판부터 적용된다 — 경기 스코프가 지어질 때 읽는다(설정은 로비에서만 열린다).
     /// <para>셸 틀만 있는 UXML(ShellView.uxml)로 열려도 깨지지 않게 항목이 없으면 건너뛴다 — 셸 틀 시험이 그렇게 연다.</para>
     /// </summary>
@@ -21,6 +21,8 @@ namespace LOP.UI
         private Button _fxOff;
         private Button _stickFollow;
         private Button _stickLocked;
+        private SliderInt _bow;
+        private Label _bowValue;
 
         protected override string Title => "설정";
 
@@ -48,11 +50,26 @@ namespace LOP.UI
             if (_namesShow != null) _namesShow.clicked += OnNamesShow;
             if (_pingHide != null) _pingHide.clicked += OnPingHide;
             if (_pingShow != null) _pingShow.clicked += OnPingShow;
+            _bow = Root.Q<SliderInt>("settings-bow-slider");
+            _bowValue = Root.Q<Label>("settings-bow-value");
+            Refresh();   //  막대에 저장된 값을 먼저 넣고 나서 듣는다.
+            if (_bow != null)
+            {
+                _bow.RegisterValueChangedCallback(OnBowSlider);
+                //  끄는 동안에는 값만 바꾸고 손을 뗄 때 디스크에 쓴다.
+                _bow.RegisterCallback<PointerCaptureOutEvent>(OnBowReleased);
+            }
             Refresh();
         }
 
         public override void OnClose()
         {
+            if (_bow != null)
+            {
+                _bow.UnregisterValueChangedCallback(OnBowSlider);
+                _bow.UnregisterCallback<PointerCaptureOutEvent>(OnBowReleased);
+                PlayerPrefs.Save();
+            }
             if (_stickFollow != null) _stickFollow.clicked -= OnStickFollow;
             if (_stickLocked != null) _stickLocked.clicked -= OnStickLocked;
             if (_fxOn != null) _fxOn.clicked -= OnFxOn;
@@ -64,6 +81,15 @@ namespace LOP.UI
             if (_pingHide != null) _pingHide.clicked -= OnPingHide;
             if (_pingShow != null) _pingShow.clicked -= OnPingShow;
             base.OnClose();
+        }
+
+        private void OnBowSlider(ChangeEvent<int> evt) => SetBowSensitivity(evt.newValue);
+        private void OnBowReleased(PointerCaptureOutEvent evt) => PlayerPrefs.Save();
+
+        internal void SetBowSensitivity(int percent)
+        {
+            ArcheryAimPrefs.SetSensitivityPercent(percent);
+            Refresh();
         }
 
         private void OnStickFollow() => SetMoveStickLocked(false);
@@ -125,6 +151,10 @@ namespace LOP.UI
             _shakeOn?.parent.EnableInClassList("kit-switch--second", shakeOff);
             _namesHide?.parent.EnableInClassList("kit-switch--second", showNames);
             _pingHide?.parent.EnableInClassList("kit-switch--second", showPing);
+
+            int bow = ArcheryAimPrefs.SensitivityPercent;
+            _bow?.SetValueWithoutNotify(bow);
+            if (_bowValue != null) _bowValue.text = bow + "%";
         }
     }
 }

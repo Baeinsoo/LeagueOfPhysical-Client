@@ -4,3 +4,10 @@
 .settings-row__text { flex-shrink: 1; margin-right: 32px; }
 .settings-row__label { font-size: 44px; color: var(--lop-face); }
 .settings-row__hint { font-size: 25px; white-space: normal; color: #D9D6FF; margin-top: 6px; }
+.settings-slider { flex-direction: row; align-items: center; flex-shrink: 0; }
+.settings-slider__bar { width: 380px; height: 72px; margin: 0; }
+.settings-slider__bar .unity-base-slider__drag-container { height: 72px; }
+.settings-slider__bar .unity-base-slider__tracker { height: 16px; top: 28px; margin-top: 0; border-width: 0; border-radius: 8px; background-color: rgba(108,230,255,0.35); }
+.settings-slider__bar .unity-base-slider__dragger { width: 52px; height: 52px; top: 10px; margin-top: 0; border-width: 4px; border-color: #FFFFFF; border-radius: 26px; background-color: #FF8A00; }
+.settings-slider__bar .unity-base-slider__dragger-border { display: none; }
+.settings-slider__value { width: 130px; font-size: 40px; color: #FFD23F; -unity-text-align: middle-right; }

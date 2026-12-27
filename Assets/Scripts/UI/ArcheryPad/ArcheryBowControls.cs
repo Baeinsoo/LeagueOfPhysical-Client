@@ -82,10 +82,14 @@ namespace LOP.UI
             this.drawRatio = drawRatio;
             this.onRelease = onRelease;
             AimAccel = ArcheryAimAccel.LoadStrength();
+            sensitivity = ArcheryAimPrefs.Sensitivity;
         }
 
         /// <summary>조준 가속 세기. 개발 빌드에서만 화면 버튼으로 바꾼다.</summary>
         public ArcheryAimAccel.Strength AimAccel { get; private set; }
+
+        //  설정에서 고른 감도. 설정은 로비에서만 열리므로 판이 시작될 때 한 번 읽는다.
+        private readonly float sensitivity;
 
         public string AimAccelLabel => ArcheryAimAccel.LabelOf(AimAccel);
 
@@ -453,13 +457,13 @@ namespace LOP.UI
         //  빨리 그은 만큼 가속 배율이 위에 곱해진다(천천히 움직이면 1배).
         /// <summary>끈 거리 → 각도의 기본 배율. 1이면 손가락 밑 물체가 손가락을 그대로 따라온다(1:1).
         /// 10-18 사람 판 "더 빠릿하게" — 투석기 표적이 넓게 흩어져 1:1로는 엄지가 못 따라간다.</summary>
-        public const float DragBaseGain = 1.6f;
+        public const float DragBaseGain = 1.8f;
         /// <summary>위아래만 더 곱한다 — 엄지가 위아래로 움직일 수 있는 거리가 좌우보다 짧다.</summary>
         public const float DragPitchExtra = 1.25f;
 
         private void AimByDrag(Vector2 deltaFraction, float accelGain)
         {
-            AimBy(new Vector2(deltaFraction.x * HorizontalFov, deltaFraction.y * CurrentFov * DragPitchExtra) * (DragBaseGain * accelGain));
+            AimBy(new Vector2(deltaFraction.x * HorizontalFov, deltaFraction.y * CurrentFov * DragPitchExtra) * (DragBaseGain * sensitivity * accelGain));
         }
 
         private void BeginAimReturn()

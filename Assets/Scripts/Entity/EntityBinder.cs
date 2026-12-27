@@ -171,7 +171,7 @@ namespace LOP
 
                 // 이름표(이름·칭호·배너·레벨 + HP바) — 몸이 있는 모든 모드에서 켠다. HP바만 끄고 싶은
                 // 모드(Dodge)는 decorations.ShowHealthBar로 그 블록만 숨긴다(네임플레이트 내부에서 처리).
-                if (decorations.ShowNameplate)
+                if (decorations.ShowsNameplateFor(isUserEntity))
                 {
                     CharacterNameplate nameplate = root.AddComponent<CharacterNameplate>();
                     objectResolver.Inject(nameplate);

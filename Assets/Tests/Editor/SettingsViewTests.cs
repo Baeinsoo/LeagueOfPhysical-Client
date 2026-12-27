@@ -20,9 +20,9 @@ namespace LOP.Tests
             return option.ClassListContains(second ? "kit-switch__second" : "kit-switch__first");
         }
 
-        private static readonly string[] Keys = { FlappyDisplayPrefs.ShakeOffKey, FlappyDisplayPrefs.ShowOpponentNamesKey, BrickWallStageLighting.HighFxKey, MoveStickPrefs.LockedKey };
-        private readonly bool[] had = new bool[4];
-        private readonly int[] saved = new int[4];
+        private static readonly string[] Keys = { FlappyDisplayPrefs.ShakeOffKey, FlappyDisplayPrefs.ShowOpponentNamesKey, BrickWallStageLighting.HighFxKey, MoveStickPrefs.LockedKey, ArcheryAimPrefs.SensitivityKey };
+        private readonly bool[] had = new bool[5];
+        private readonly int[] saved = new int[5];
         private SettingsView view;
 
         [SetUp]
@@ -68,6 +68,55 @@ namespace LOP.Tests
             Assert.IsTrue(MoveStickPrefs.Locked);
             Assert.IsTrue(IsSelected(root.Q("settings-stick-locked")));
             Assert.IsFalse(IsSelected(root.Q("settings-stick-follow")));
+        }
+
+        [Test]
+        public void 활쏘기_감도는_기본_100이고_5퍼센트_눈금으로_저장된다()
+        {
+            var root = Open();
+            var slider = root.Q<SliderInt>("settings-bow-slider");
+            Assert.AreEqual(100, slider.value);
+            Assert.AreEqual(50, slider.lowValue);
+            Assert.AreEqual(200, slider.highValue);
+
+            view.SetBowSensitivity(133);
+
+            Assert.AreEqual(135, ArcheryAimPrefs.SensitivityPercent);
+            Assert.AreEqual(135, slider.value, "막대도 눈금에 붙는다");
+            Assert.AreEqual("135%", root.Q<Label>("settings-bow-value").text);
+        }
+
+        //  실제로 화면에 붙은 채 열어야 막대의 "바뀜" 사건이 돈다 — 화면 없이 연 시험은 이 문제를 못 잡았다.
+        [Test]
+        public void 화면에_붙여_열어도_감도가_저절로_바뀌지_않는다()
+        {
+            var window = ScriptableObject.CreateInstance<EditorWindow>();
+            try
+            {
+                window.ShowUtility();
+                view = new SettingsView();
+                var root = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Uxml).Instantiate();
+                window.rootVisualElement.Add(root);
+                view.Initialize(root);
+                view.OnOpen();
+                //  화면에 붙은 동안의 사건은 바로 배달된다.
+                Assert.IsFalse(PlayerPrefs.HasKey(ArcheryAimPrefs.SensitivityKey), "열기만 했는데 저장됐다");
+
+                root.Q<SliderInt>("settings-bow-slider").value = 151;
+                Assert.AreEqual(150, ArcheryAimPrefs.SensitivityPercent);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
+        [TestCase(0, 50)]
+        [TestCase(999, 200)]
+        public void 활쏘기_감도는_범위를_안_벗어난다(int saved, int expected)
+        {
+            PlayerPrefs.SetInt(ArcheryAimPrefs.SensitivityKey, saved);
+            Assert.AreEqual(expected, ArcheryAimPrefs.SensitivityPercent);
         }
 
         [Test]

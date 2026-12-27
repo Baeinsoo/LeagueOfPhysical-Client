@@ -283,6 +283,56 @@ namespace LOP.Tests
             Assert.AreEqual(2, m.Client.Gun.Ammo);
         }
 
+        //  복구된 틱에 서버는 두 번째 누름을 늦게 쏘고, 그 틱에 나는 세 번째 누름을 예측으로 쐈다 — 두 탄의 열쇠가 같다.
+        [TestCase(-1, TestName = "늦은_발사가_나간_틱에_내가_또_쐈어도_진짜_장갑이_보인다_사건_먼저")]
+        [TestCase(0, TestName = "늦은_발사가_나간_틱에_내가_또_쐈어도_진짜_장갑이_보인다_같이")]
+        [TestCase(4, TestName = "늦은_발사가_나간_틱에_내가_또_쐈어도_진짜_장갑이_보인다_스냅_먼저")]
+        public void 열쇠_충돌(long eventExtraDelay)
+        {
+            var m = new Match { Outage = (98, 113), EventExtraDelay = eventExtraDelay };
+            m.Input = t => new InputCommand { Fire = t == 100 || t == 108 || t == 114, AimYaw = t == 108 ? 90f : 180f };
+            m.Run(130);
+
+            var server = m.Server.Shots.Single();
+            Assert.AreEqual(114, server.FireTick, "전제: 두 번째 누름이 세 번째 누름의 틱에 나갔다");
+            Assert.AreEqual(1f, server.Direction.x, 1e-3f, "전제: 두 번째 누름의 방향");
+            var mine = m.Client.Shots.Single();
+            Assert.AreEqual(server.Key, mine.Key);
+            Assert.AreEqual(server.Direction, mine.Direction);
+        }
+
+        [TestCase(-1)]
+        [TestCase(6)]
+        public void 산탄도_세_갈래가_함께_옮겨진다(long eventExtraDelay)
+        {
+            var m = new Match { Outage = (98, 104), EventExtraDelay = eventExtraDelay };
+            m.Server.Gun.Skill = m.Client.Gun.Skill = KnockbackSkill.Spread;
+            m.Run(118);
+            Assert.AreEqual(3, m.Server.Shots.Count(), "전제");
+            CollectionAssert.AreEquivalent(m.Server.Shots.Select(s => s.Key), m.Client.Shots.Select(s => s.Key));
+            for (long t = Press; t <= 118; t++) Assert.AreEqual(3, m.Seen[t].Count, $"틱 {t}");
+        }
+
+        [Test]
+        public void 캡슐에_막힌_채_거절된_장갑은_캡슐이_깨져도_되살아나지_않는다()
+        {
+            var side = new Side(client: true);
+            side.World.Capsules.Add(1, new Vector2(0f, 3f), 0);
+            for (long t = 1; t <= 112; t++)
+            {
+                side.Buffer.Current = new InputCommand { Fire = t == Press, AimYaw = 0f };
+                side.World.Tick(t, Dt);
+                side.World.SaveState(t);
+            }
+            Assert.AreEqual(0, side.Shots.Count(), "전제: 캡슐에 막혔다");
+
+            side.World.DropRefusedFires(side.Me, new KnockbackFireAcks(112, 1u << 12, 0));
+            side.World.Capsules.SetBroken(1, 101);
+            side.Buffer.Current = new InputCommand();
+            side.World.Tick(113, Dt);
+            Assert.AreEqual(0, side.Shots.Count());
+        }
+
         [Test]
         public void 끊긴_사이_여러_번_눌러도_하나만_나간다()
         {

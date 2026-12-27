@@ -210,16 +210,26 @@ namespace LOP
                 }
 
                 var p = PositionAt(shot, renderTick);
-                TakeOverMoved(key, p);
+                bool jumpedIn = TakeOverMoved(key, p);
                 var volley = (shot.ShooterId, shot.FireTick);
                 volleyTouched.TryGetValue(volley, out var passThrough);
-                string touched = TouchedDrawnBody(p, shot.ShooterId, drawnBodies, BodyHitRadius, state.TeamOf, passThrough);
+                string touched = null;
+                bool blocked = false;
+                float step = config.ShotRadius;
+                float back = jumpedIn ? Vector2.Distance(shot.Origin, p) : 0f;
+                for (; touched == null && !blocked && back > 0f; back -= step)
+                {
+                    var passed = p - shot.Direction * back;
+                    touched = TouchedDrawnBody(passed, shot.ShooterId, drawnBodies, BodyHitRadius, state.TeamOf, passThrough);
+                    blocked = InsideStandingPillar(passed, standingPillars, pillarReach);
+                }
+                touched ??= TouchedDrawnBody(p, shot.ShooterId, drawnBodies, BodyHitRadius, state.TeamOf, passThrough);
                 if (touched != null)
                 {
                     if (passThrough == null) volleyTouched[volley] = passThrough = new HashSet<string>();
                     passThrough.Add(touched);
                 }
-                if (touched != null || InsideStandingPillar(p, standingPillars, pillarReach))
+                if (touched != null || blocked || InsideStandingPillar(p, standingPillars, pillarReach))
                 {
                     hidden.Add(key);
                     Release(key);
@@ -237,10 +247,11 @@ namespace LOP
                     StyleSphere(go, shot.IsBomb);
                     SetBombMark(bombSpheres, key, shot.IsBomb);
                 }
-                var drawn = p + SlideOffset(key);
+                var slide = SlideOffset(key);
+                var drawn = p + slide;
                 go.transform.position = new Vector3(drawn.x, 1f, drawn.y);
                 UpdateGlove(go, shot.IsBomb, shot.Direction);
-                UpdateTrail(key, shot, renderTick);
+                UpdateTrail(key, shot, renderTick, slide);
             }
 
             // 내 몸에 맞았다고 예측한 폭탄은 서버 터짐(그림은 KnockbackBlastView)이 올 때까지 맞은 자리에 남긴다 —
@@ -298,8 +309,13 @@ namespace LOP
             for (int i = 0; i < scratch.Count; i++)
             {
                 firstSeenSeconds.Remove(scratch[i]);
-                slides.Remove(scratch[i]);
             }
+            scratch.Clear();
+            foreach (var key in slides.Keys)
+            {
+                if (!alive.Contains(key)) scratch.Add(key);
+            }
+            for (int i = 0; i < scratch.Count; i++) slides.Remove(scratch[i]);
         }
 
         //  서버가 늦게 받아 준 내 탄은 뒤로 옮겨진다(spec 2026-12-27 §3). 순간이동처럼 안 보이게 있던 자리에서 짧게 미끄러뜨린다.
@@ -307,16 +323,23 @@ namespace LOP
         private readonly Dictionary<(string, long, int), (Vector2 offset, float startedAt)> slides =
             new Dictionary<(string, long, int), (Vector2, float)>();
 
-        private void TakeOverMoved((string shooterId, long fireTick, int lane) key, Vector2 position)
+        //  이어받을 장갑이 이미 화면에 없으면(가까운 적에게 닿아 사라졌다) true — 옮겨진 탄은 비행 중간에 처음 나타나므로,
+        //  총구부터 지나온 길에서 닿았는지를 따로 봐야 적 등 뒤에서 다시 튀어나오지 않는다.
+        private bool TakeOverMoved((string shooterId, long fireTick, int lane) key, Vector2 position)
         {
-            if (spheres.ContainsKey(key) || world.TryGetMovedFrom(key, out var predicted) == false
-                || spheres.TryGetValue(predicted, out var old) == false)
+            if (spheres.ContainsKey(key) || world.TryGetMovedFrom(key, out var predicted) == false)
             {
-                return;
+                return false;
+            }
+            if (spheres.TryGetValue(predicted, out var old) == false)
+            {
+                return true;
             }
             var from = old.transform.position;
             slides[key] = (new Vector2(from.x, from.z) - position, Time.time);
+            if (firstSeenSeconds.TryGetValue(predicted, out float firstSeen)) firstSeenSeconds[key] = firstSeen;
             Release(predicted);
+            return false;
         }
 
         private Vector2 SlideOffset((string, long, int) key)
@@ -326,7 +349,7 @@ namespace LOP
             => offset * Mathf.Clamp01(1f - seconds / SlideSeconds);
 
         // 남의 탄은 비행 중간에 처음 보인다. 그때 이미 흘러 있던 시간을 적어 두고 꼬리를 총구부터 그어 순간이동처럼 안 보이게 한다.
-        private void UpdateTrail((string, long, int) key, in KnockbackShot shot, double renderTick)
+        private void UpdateTrail((string, long, int) key, in KnockbackShot shot, double renderTick, Vector2 slide)
         {
             float seconds = Mathf.Max(0f, (float)(renderTick - shot.FireTick)) * KnockbackConfig.TickInterval;
             if (!firstSeenSeconds.TryGetValue(key, out float firstSeen))
@@ -335,7 +358,7 @@ namespace LOP
                 firstSeenSeconds[key] = seconds;
             }
 
-            var (head, tail) = TrailEnds(shot.Origin, shot.Direction, config.ShotSpeed, shot.RangeOr(config),
+            var (head, tail) = TrailEnds(shot.Origin + slide, shot.Direction, config.ShotSpeed, shot.RangeOr(config),
                                          seconds, firstSeen, TrailSeconds);
             if ((head - tail).sqrMagnitude < 1e-6f)
             {

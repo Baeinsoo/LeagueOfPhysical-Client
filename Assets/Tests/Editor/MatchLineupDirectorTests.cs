@@ -231,6 +231,37 @@ namespace LOP.Tests
             Assert.AreEqual(0f, g.WeightAt(1.3), 1e-4);
         }
 
+        [TestCase(1)]
+        [TestCase(2)]
+        public void 서_있기와_인사가_섞이는_동안에도_발이_바닥에_있다(int index)
+        {
+            var greeting = Resources.Load<LineupGreetings>(LineupGreetings.ResourcePath).greetings[index];
+            var body = UnityEngine.Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(LobbyPlayer.ChibiKey));
+            var player = LineupGreetingPlayer.TryCreate(body, greeting);
+            try
+            {
+                var animator = body.GetComponentInChildren<Animator>();
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;   // 안 보이는 몸도 뼈를 움직이게
+                //  에디트 모드에서는 동작 그래프가 저절로 안 돈다 — 꺼내서 직접 계산시킨다.
+                var graph = (UnityEngine.Playables.PlayableGraph)typeof(LineupGreetingPlayer)
+                    .GetField("graph", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(player);
+                foreach (float weight in new[] { 0f, 0.3f, 0.7f, 1f })
+                {
+                    double t = weight * 0.15 - greeting.lead;
+                    Assert.AreEqual(weight, greeting.WeightAt(t), 0.01f);
+                    player.Sample(t);
+                    graph.Evaluate(0.02f);
+                    foreach (var bone in new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot })
+                        Assert.Less(animator.GetBoneTransform(bone).position.y, 0.16f, $"섞는 정도 {weight}, {bone}");
+                }
+            }
+            finally
+            {
+                player.Dispose();
+                UnityEngine.Object.DestroyImmediate(body);
+            }
+        }
+
         [Test]
         public void 인사_목록이_채워져_있고_옆_사람과_겹치지_않는다()
         {

@@ -25,6 +25,8 @@ namespace LOP
             graph.Connect(AnimatorControllerPlayable.Create(graph, animator.runtimeAnimatorController), 0, mixer, 0);
             clip = AnimationClipPlayable.Create(graph, greeting.clip);
             clip.SetSpeed(0d);   // 시간은 Sample이 직접 넣는다
+            //  서 있는 동작은 발을 바닥에 맞추는 기능이 꺼져 있다. 한쪽만 켜면 섞이는 동안 발이 골반까지 끌려 올라간다.
+            clip.SetApplyFootIK(false);
             graph.Connect(clip, 0, mixer, 1);
             AnimationPlayableOutput.Create(graph, "LineupGreeting", animator).SetSourcePlayable(mixer);
             Sample(double.NegativeInfinity);

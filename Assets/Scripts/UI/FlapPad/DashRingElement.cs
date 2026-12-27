@@ -70,7 +70,7 @@ namespace LOP.UI
             MarkDirtyRepaint();
         }
 
-        /// <summary>빨간 몫을 흐리게 한다. 버튼은 흔들지 않는다. 화면이 매 프레임 부른다.</summary>
+        /// <summary>빨간 몫을 흐리게 한다. 화면이 매 프레임 부른다.</summary>
         public void Advance(float seconds)
         {
             if (_lossLeft <= 0f) return;

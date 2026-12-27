@@ -373,6 +373,7 @@ namespace LOP
             var r = new GameObject("GapArrow").AddComponent<SpriteRenderer>();
             r.transform.SetParent(Root(), false);
             r.sprite = arrowSprite;
+            r.enabled = false;   // 자리를 잡기 전엔 안 보인다
             return r;
         }
 

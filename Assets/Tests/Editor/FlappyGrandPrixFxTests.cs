@@ -157,6 +157,17 @@ public class FlappyGrandPrixFxTests
     }
 
     [Test]
+    public void 카메라가_아직_없으면_화살표는_안_보인다()
+    {
+        fx.Dispose();
+        fx = new FlappyGrandPrixFx(() => tick, () => Dt, () => null, traumas.Add, dusts.Add, audio);
+        FacingDigger();
+        fx.Tick(Dt);
+        Assert.AreEqual(3, fx.Arrows.Count);
+        foreach (SpriteRenderer a in fx.Arrows) { Assert.IsFalse(a.enabled); }
+    }
+
+    [Test]
     public void 화면_밖_굴착기의_화살표는_숨는다()
     {
         FacingDigger();

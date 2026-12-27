@@ -9,9 +9,16 @@ namespace LOP
         public readonly bool Running;
         public readonly bool Done;
 
-        public RunOutPose(float playerZ, float playerYaw, bool running, bool done)
+        /// <summary>배경 그림을 키운 배율(1 → 3.6) — 카메라가 문으로 다가가는 만큼.</summary>
+        public readonly float Zoom;
+
+        /// <summary>선수가 문 쪽으로 멀어진 만큼 작아지는 배율(1 → 0.22). 화면에서는 배경 배율과 곱해진다.</summary>
+        public readonly float Shrink;
+
+        public RunOutPose(float playerZ, float playerYaw, bool running, bool done, float zoom = 1f, float shrink = 1f)
         {
             PlayerZ = playerZ; PlayerYaw = playerYaw; Running = running; Done = done;
+            Zoom = zoom; Shrink = shrink;
         }
     }
 
@@ -36,7 +43,9 @@ namespace LOP
             float dist = run <= accelTime
                 ? 0.5f * Accel * run * run
                 : 0.5f * Accel * accelTime * accelTime + MaxSpeed * (run - accelTime);
-            return new RunOutPose(startZ + dist, yaw, t >= TurnEnd && t < Duration, t >= Duration);
+            float zoom = 1f + 2.6f * Mathf.Pow(Mathf.InverseLerp(TurnEnd, Duration, t), 2.2f);
+            float shrink = 1f - 0.78f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, Duration, t));
+            return new RunOutPose(startZ + dist, yaw, t >= TurnEnd && t < Duration, t >= Duration, zoom, shrink);
         }
     }
 }

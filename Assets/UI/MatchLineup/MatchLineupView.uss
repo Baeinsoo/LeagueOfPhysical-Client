@@ -1,0 +1,20 @@
+.lineup-root { position:absolute; left:0; right:0; top:0; bottom:0; overflow:hidden; }
+.lineup-flash { position:absolute; left:0; right:0; top:0; bottom:0; background-color:#FFF6D8; opacity:0; }
+
+.lineup-title { position:absolute; left:40px; top:44px; height:92px; padding:0 56px 0 52px; justify-content:center; translate:-900px 0; }
+.lineup-title__text { font-size:52px; color:white; white-space:nowrap; }
+
+.lineup-plate { position:absolute; left:52px; bottom:52px; height:108px; flex-direction:row; border-radius:14px; overflow:hidden; background-color:rgba(22, 13, 48, 0.92); translate:-900px 0; }
+.lineup-number { width:108px; height:108px; font-size:64px; background-color:#52DBFF; color:#201445; -unity-text-align:middle-center; }
+.lineup-window { width:460px; height:108px; overflow:hidden; }
+.lineup-name { height:108px; max-width:460px; padding:0 28px; font-size:60px; color:white; -unity-text-align:middle-left; white-space:nowrap; translate:0 108px; }
+.lineup-name--in { translate:0 0; transition-property:translate; transition-duration:0.16s; transition-timing-function:ease-out; }
+
+/* 나는 노란색, 팀전은 우리 팀 파랑·상대 빨강(경기 중 발밑 원판과 같은 색) */
+.lineup-plate--ours .lineup-number { background-color:#408CFF; color:white; }
+.lineup-plate--theirs .lineup-number { background-color:#FF4D40; color:white; }
+.lineup-plate--me .lineup-number { background-color:#FFDC70; color:#201445; }
+.lineup-plate--me .lineup-name { color:#FFDC70; }
+
+/* 들어올 때만 움직인다. 끝날 때는 하얀 덮개 뒤에서 바로 사라진다 */
+.lineup--in .lineup-title, .lineup--in .lineup-plate { translate:0 0; transition-property:translate; transition-duration:0.3s; transition-timing-function:ease-out; }

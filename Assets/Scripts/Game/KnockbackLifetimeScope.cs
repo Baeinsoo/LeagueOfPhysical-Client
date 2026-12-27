@@ -60,6 +60,11 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackMatchEnd>().AsSelf();
             builder.RegisterEntryPoint<KnockbackKoJuice>();
             builder.RegisterEntryPoint<KnockbackIntroCamera>();
+            builder.Register<MatchLineupState>(Lifetime.Singleton);
+            builder.Register<IMatchLineupStage, KnockbackLineupStage>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<MatchLineupDirector>();
+            builder.Register<MatchLineupViewModel>(Lifetime.Transient);
+            builder.Register<MatchLineupView>(Lifetime.Transient);
             builder.RegisterEntryPoint<KnockbackRecordReporter>();
             builder.Register<KnockbackAudio>(Lifetime.Singleton).AsImplementedInterfaces().AsSelf();
 
@@ -162,6 +167,7 @@ namespace LOP
             sink.Add(windowManager.RegisterViewFactory<KnockbackPadView>(() => container.Resolve<KnockbackPadView>()));
             sink.Add(windowManager.RegisterViewFactory<KnockbackHudView>(() => container.Resolve<KnockbackHudView>()));
             sink.Add(windowManager.RegisterViewFactory<RaceStartView>(() => container.Resolve<RaceStartView>()));
+            sink.Add(windowManager.RegisterViewFactory<MatchLineupView>(() => container.Resolve<MatchLineupView>()));
             sink.Add(windowManager.RegisterViewFactory<RaceEliminatedView>(() => container.Resolve<RaceEliminatedView>()));
             sink.Add(windowManager.RegisterViewFactory<RaceSpectateView>(() => container.Resolve<RaceSpectateView>()));
             sink.Add(windowManager.RegisterViewFactory<LeaveMatchConfirmView>(() => container.Resolve<LeaveMatchConfirmView>()));

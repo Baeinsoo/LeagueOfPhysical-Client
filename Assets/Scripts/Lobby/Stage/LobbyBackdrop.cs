@@ -9,6 +9,19 @@ namespace LOP
         /// <summary>발밑 그림자를 그릴 수 있는 선수 수 — 셰이더의 _Stands 칸 수와 같다.</summary>
         public const int MaxStands = 6;
 
+        /// <summary>카메라에서 배경 그림까지의 거리(m). 선수는 늘 이보다 앞에 선다.</summary>
+        public const float PanelDistance = 7f;
+
+        /// <summary>
+        /// 달려 나갈 때 그림을 키우는 중심 높이와, 작아진 만큼 발이 다가가는 높이(화면 비율).
+        /// 낮은 문 한가운데로 간다. 밤 그림엔 문이 없고 단상 바로 뒤가 관중석이라, 단상 위에서 빛 속으로 간다.
+        /// </summary>
+        private static (float center, float horizon) RunOutHeights(bool ranked, float baseline)
+            => ranked ? (baseline + .02f, baseline + .04f) : (.48f, .52f);
+
+        private static readonly Vector4 NoZoom = new Vector4(.5f, .5f, 1f, 0f);
+        private float _zoom = 1f, _shrink = 1f;
+
         private readonly Vector4[] _stands = new Vector4[MaxStands];
         private Camera _camera;
         private GameObject _panel;
@@ -28,8 +41,9 @@ namespace LOP
             _panel = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(_panel.GetComponent<Collider>());
             _panel.transform.SetParent(cam.transform, false);
-            _panel.transform.localPosition = Vector3.forward * 7f;
+            _panel.transform.localPosition = Vector3.forward * PanelDistance;
             _material = new Material(shader);
+            _material.SetVector("_Zoom", NoZoom);
             ResetStands();
             var renderer = _panel.GetComponent<Renderer>();
             renderer.sharedMaterial = _material;
@@ -57,6 +71,33 @@ namespace LOP
             for (int i = 0; i < MaxStands; i++) SetStand(i, .5f, i == 0 ? 1f : 0f);
         }
 
+        /// <summary>발이 놓일 화면 자리(x·y, 0~1)와 카메라에서의 깊이(z). 멀어지면 작아 보이므로 크기는 깊이로만 준다.</summary>
+        public static Vector3 RunOutViewport(float baseline, float depth, float zoom, float shrink, bool ranked = false)
+        {
+            var (center, horizon) = RunOutHeights(ranked, baseline);
+            float onFloor = horizon - (horizon - baseline) * shrink;
+            return new Vector3(.5f, center + (onFloor - center) * zoom, depth / (zoom * shrink));
+        }
+
+        /// <summary>달려 나가는 중 — 그림을 문 쪽으로 키우고, 그림 속 바닥에 맞는 선수의 발 자리를 돌려준다.</summary>
+        public Vector3 SetRunOut(float zoom, float shrink)
+        {
+            _zoom = zoom;
+            _shrink = shrink;
+            var stand = _camera.WorldToViewportPoint(LobbyPlayer.StandPosition);
+            _material.SetVector("_Zoom", new Vector4(.5f, RunOutHeights(_ranked, stand.y).center, zoom, 0f));
+            var feet = RunOutViewport(stand.y, stand.z, zoom, shrink, _ranked);
+            SetStand(0, feet.x, zoom * shrink);
+            return _camera.ViewportToWorldPoint(feet);
+        }
+
+        public void ResetRunOut()
+        {
+            _zoom = _shrink = 1f;
+            _material.SetVector("_Zoom", NoZoom);
+            ResetStands();
+        }
+
         private void LateUpdate()
         {
             if (!_panel || !_camera) return;
@@ -76,7 +117,7 @@ namespace LOP
             var feet = LobbyPlayer.StandPosition;
             float depth = cam.WorldToViewportPoint(feet).z;
             var anchor = new Vector3(.5f, baseline, depth);
-            _material.SetVector("_Foot", new Vector4(anchor.x, anchor.y, cam.aspect, scale));
+            _material.SetVector("_Foot", new Vector4(anchor.x, RunOutViewport(baseline, depth, _zoom, _shrink, _ranked).y, cam.aspect, scale));
             cam.transform.position += feet - cam.ViewportToWorldPoint(anchor);
         }
 

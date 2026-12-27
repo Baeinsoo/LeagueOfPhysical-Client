@@ -144,13 +144,20 @@ namespace LOP
         public void BeginRunOut()
         {
             _turn?.FaceFront();
-            ShowBackdrop(false);
+            if (_backdrop) return;
             if (_cam != null) _runStart = new StageCameraPose(_cam.transform.position, _cam.transform.position + _cam.transform.forward * 10f);
             if (_effects != null) _effects.CameraOverride = true;
         }
 
         public void PoseRunOut(RunOutPose pose, float t)
         {
+            if (_backdrop)
+            {
+                var feet = _backdrop.SetRunOut(pose.Zoom, pose.Shrink);
+                if (_player != null) _player.PoseRunOut(feet, pose.PlayerYaw, pose.Running);
+                return;
+            }
+            //  배경 그림을 못 받았을 때 — 터널 속을 달린다.
             if (_player != null) _player.PoseRunOut(pose.PlayerZ, pose.PlayerYaw, pose.Running);
             if (_cam == null) return;
             var c = RunOutCamera.At(_runStart, pose.PlayerZ, t);
@@ -161,7 +168,7 @@ namespace LOP
         public void ResetRunOut()
         {
             _turn?.Release();
-            ShowBackdrop(true);
+            if (_backdrop) _backdrop.ResetRunOut();
             if (_player != null) _player.ResetRunOut();
             if (_effects != null) _effects.CameraOverride = false;
         }

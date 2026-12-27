@@ -16,6 +16,22 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 이기는_법_그림은_만들어_둔_종목에만_나온다()
+        {
+            Assert.IsTrue(LOP.UI.WinDemo.Has(11));
+            Assert.IsTrue(LOP.UI.WinDemo.Has(12));
+            Assert.IsFalse(LOP.UI.WinDemo.Has(6));
+            Assert.IsFalse(LOP.UI.WinDemo.Has(0), "종목을 아직 모를 때");
+
+            var demo = new LOP.UI.WinDemo();
+            demo.Show(6);
+            Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.None, demo.style.display.value);
+            demo.Show(11);
+            Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.Flex, demo.style.display.value);
+            StringAssert.Contains("loading-demo", File.ReadAllText("Assets/UI/Overlay/GameLoadingView.uxml"));
+        }
+
+        [Test]
         public void 마스터데이터가_아직_없어도_던지지_않고_입장_중()
         {
             //  재접속이면 입구 씬에서 마스터데이터를 읽기 전에 로딩판이 열린다. 여기서 던지면 닫을 수 없는 판이 남는다(리뷰 지적).

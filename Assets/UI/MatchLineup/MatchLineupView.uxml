@@ -1,0 +1,18 @@
+<ui:UXML xmlns:lop="LOP.UI" xmlns:ui="UnityEngine.UIElements">
+    <!-- 경기장 안 선수 소개 — 3D 화면 위에 자막만 얹는다. 하얀 덮개는 소개가 끝나는 순간 경기 화면으로 넘어가는 자리를 가린다 -->
+    <ui:VisualElement name="lineup-root" class="kit lineup-root" picking-mode="Ignore">
+        <ui:VisualElement class="safe-area" picking-mode="Ignore">
+            <ui:VisualElement class="lineup-title" picking-mode="Ignore">
+                <lop:KitPlate class="kit-slant kit-ticker__tag-face" />
+                <ui:Label text="오늘의 선수들" class="kit-title lineup-title__text" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="lineup-plate" class="lineup-plate" picking-mode="Ignore">
+                <ui:Label name="lineup-number" class="kit-title lineup-number" picking-mode="Ignore" />
+                <ui:VisualElement class="lineup-window" picking-mode="Ignore">
+                    <ui:Label name="lineup-name" class="kit-title lineup-name" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="lineup-flash" class="lineup-flash" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

@@ -57,6 +57,7 @@ namespace LOP
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly KnockbackClientState state;
         private readonly IGameDataStore gameDataStore;
+        private readonly MatchLineupState lineup;
 
         private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
         private readonly List<string> gone = new List<string>();
@@ -68,8 +69,9 @@ namespace LOP
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
 
         public KnockbackDamageLabel(ActorRegistry actors, GameFramework.World.EntityRegistry entityRegistry, KnockbackClientState state,
-                                    IGameDataStore gameDataStore)
+                                    IGameDataStore gameDataStore, MatchLineupState lineup)
         {
+            this.lineup = lineup;
             this.gameDataStore = gameDataStore;
             this.actors = actors;
             this.entityRegistry = entityRegistry;
@@ -132,7 +134,7 @@ namespace LOP
                     entries[id] = entry;
                 }
 
-                bool visible = model != null && !eliminated;
+                bool visible = model != null && !eliminated && !lineup.Active;
                 if (entry.go.activeSelf != visible) entry.go.SetActive(visible);
                 if (!visible) continue;
 

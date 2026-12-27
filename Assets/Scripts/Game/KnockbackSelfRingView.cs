@@ -23,6 +23,7 @@ namespace LOP
         private readonly ActorRegistry actors;
         private readonly KnockbackClientState state;
         private readonly IGameDataStore gameDataStore;
+        private readonly MatchLineupState lineup;
 
         private GameObject ring;
         private Mesh mesh;
@@ -31,8 +32,9 @@ namespace LOP
         private Material edgeMaterial;
         private KnockbackLateUpdateDriver driver;
 
-        public KnockbackSelfRingView(ActorRegistry actors, KnockbackClientState state, IGameDataStore gameDataStore)
+        public KnockbackSelfRingView(ActorRegistry actors, KnockbackClientState state, IGameDataStore gameDataStore, MatchLineupState lineup)
         {
+            this.lineup = lineup;
             this.actors = actors;
             this.state = state;
             this.gameDataStore = gameDataStore;
@@ -98,7 +100,7 @@ namespace LOP
             string me = gameDataStore?.userEntityId;
             var actor = string.IsNullOrEmpty(me) ? null : actors.Get(me);
             var model = actor?.visualGameObject;
-            bool visible = model != null && !state.IsEliminated(me) && KnockbackTeamRingView.ShowsRing(model.transform.position.y);
+            bool visible = model != null && !lineup.Active && !state.IsEliminated(me) && KnockbackTeamRingView.ShowsRing(model.transform.position.y);
             if (ring.activeSelf != visible) ring.SetActive(visible);
             if (!visible) return;
             var p = model.transform.position;

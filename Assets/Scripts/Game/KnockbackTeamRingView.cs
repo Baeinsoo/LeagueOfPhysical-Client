@@ -19,6 +19,7 @@ namespace LOP
         private readonly ActorRegistry actors;
         private readonly KnockbackClientState state;
         private readonly IGameDataStore gameDataStore;
+        private readonly MatchLineupState lineup;
 
         private readonly Dictionary<string, GameObject> rings = new Dictionary<string, GameObject>();
         private readonly List<string> gone = new List<string>();
@@ -27,8 +28,9 @@ namespace LOP
         private GameObject root;
         private KnockbackLateUpdateDriver driver;
 
-        public KnockbackTeamRingView(ActorRegistry actors, KnockbackClientState state, IGameDataStore gameDataStore)
+        public KnockbackTeamRingView(ActorRegistry actors, KnockbackClientState state, IGameDataStore gameDataStore, MatchLineupState lineup)
         {
+            this.lineup = lineup;
             this.actors = actors;
             this.state = state;
             this.gameDataStore = gameDataStore;
@@ -60,7 +62,7 @@ namespace LOP
             {
                 string id = actor.entityId;
                 var model = actor.visualGameObject;
-                var color = model == null || state.IsEliminated(id) || !ShowsRing(model.transform.position.y)
+                var color = model == null || lineup.Active || state.IsEliminated(id) || !ShowsRing(model.transform.position.y)
                     ? null : RingColor(myTeam, state.TeamOf(id));
                 rings.TryGetValue(id, out var ring);
                 if (color == null)

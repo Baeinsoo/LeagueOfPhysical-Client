@@ -87,6 +87,12 @@ namespace LOP.UI
         /// <summary><paramref name="slot"/>번째 토막에서 빨간 몫의 끝(0~1). <see cref="Filled"/>보다 크지 않으면 빨간 몫이 없다.</summary>
         public float LostTo(int slot) => _lossLeft > 0f ? Mathf.Clamp01(_lossTop - slot) : 0f;
 
+        /// <summary>네모 귀퉁이를 누르면 아래 입력면이 받아 날갯짓이 되게 둥근 그림만 눌린다.</summary>
+        public override bool ContainsPoint(Vector2 localPoint) => InCircle(localPoint, layout.size);
+
+        internal static bool InCircle(Vector2 point, Vector2 size)
+            => (point - size * 0.5f).magnitude <= Mathf.Min(size.x, size.y) * 0.5f;
+
         private void Change(ref float field, float value)
         {
             if (Mathf.Approximately(field, value)) return;

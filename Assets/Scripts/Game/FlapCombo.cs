@@ -91,7 +91,7 @@ namespace LOP
         /// <summary>고비가 대시 게이지를 줬을 때 한마디 뒤에 붙는 작은 글자.</summary>
         public const string DashCue = "대시+";
 
-        /// <summary>한마디의 60% 크기, 대시 칸 색(<c>FlapPad.uss</c> <c>dash-slot--filled</c> #ffaa28) — 게이지와 같은 색이라 "저게 찼다"로 읽힌다.</summary>
+        /// <summary>한마디의 60% 크기, 대시 버튼이 켜졌을 때의 주황 — 버튼과 비슷한 색이라 "저게 찼다"로 읽힌다.</summary>
         public const string DashCueRichText = " <size=60%><color=#FFAA28>" + DashCue + "</color></size>";
 
         public static string WordWithCue(string word, bool dashCue) => dashCue && word != null ? word + DashCueRichText : word;

@@ -392,6 +392,7 @@ namespace LOP
             {
                 return;
             }
+            feed.Publish(FlappyMotePopup.Loss(me.position + Vector3.up * config.BodyRadius + FlappyDiveFx.PopupOffset, drop));
             int n = Mathf.Clamp(Mathf.RoundToInt(drop / Mathf.Max(0.001f, rules.MoteValue)), 1, 30);
             for (int i = 0; i < n; i++)
             {

@@ -30,6 +30,13 @@ public class DashRingElementTests
     }
 
     [Test]
+    public void 둥근_그림_안에서만_눌린다()
+    {
+        Assert.IsTrue(DashRingElement.InCircle(new UnityEngine.Vector2(142f, 5f), new UnityEngine.Vector2(284f, 284f)));
+        Assert.IsFalse(DashRingElement.InCircle(new UnityEngine.Vector2(10f, 10f), new UnityEngine.Vector2(284f, 284f)), "귀퉁이는 날갯짓에 남긴다");
+    }
+
+    [Test]
     public void 잃은_게_없으면_빨간_몫도_없다()
     {
         var ring = new DashRingElement { Charge = 1f };

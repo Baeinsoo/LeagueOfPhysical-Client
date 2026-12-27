@@ -406,7 +406,8 @@ namespace LOP
 
         /// <summary>
         /// 스턴이 막 걸린 순간 줄어든 양에서 박아서 잃은 몫만 뽑는다. 같은 틱에 쓴 대시 한 칸(정수 부분)은 빼고 —
-        /// 박아서 잃는 양은 늘 한 칸보다 작다 — 서버 교정으로 크게 바뀐 몫은 상한(StunLoss)에서 자른다(태스크 리뷰 10-24).
+        /// 박아서 잃는 양은 늘 한 칸보다 작다 — 상한(StunLoss)보다 많이 줄었으면 박아서가 아니다
+        /// (서버 교정, 또는 두 칸이 차자마자 쓴 대시). 숫자로 단정하지 않는다.
         /// </summary>
         internal static float LostOnStun(float drop, float stunLoss)
         {
@@ -415,11 +416,11 @@ namespace LOP
                 return 0f;
             }
             float frac = drop - Mathf.Floor(drop + 1e-4f);
-            return Mathf.Clamp(frac, 0f, stunLoss);
+            return frac > stunLoss + 1e-3f ? 0f : Mathf.Max(0f, frac);
         }
 
         //  숫자 자리는 새의 뒤쪽 아래 — 낙하가 끝난 새는 앞으로 떠오르므로 위에 두면 새를 가린다.
-        private static readonly Vector3 PopupOffset = new Vector3(-1.6f, -0.4f, 0f);
+        internal static readonly Vector3 PopupOffset = new Vector3(-1.6f, -0.4f, 0f);
 
         private void SpawnScatter(Vector3 center, float lost)
         {

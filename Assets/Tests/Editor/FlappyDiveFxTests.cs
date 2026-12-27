@@ -396,6 +396,7 @@ public class FlappyDiveFxTests
     [TestCase(0f, 0f, null)]
     [TestCase(1f, 1f, null)]
     [TestCase(2f, 2f, null)]
+    [TestCase(1.98f, 1f, null)]   // 두 칸이 차자마자 대시하고 박았다 — 줄어든 것은 쓴 한 칸이다
     public void 박으면_실제로_잃은_만큼만_글자로_뜬다(float before, float after, string expected)
     {
         Make(deep: true);

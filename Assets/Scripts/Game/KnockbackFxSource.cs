@@ -28,6 +28,7 @@ namespace LOP
         private readonly GameFramework.World.EntityRegistry registry;
         private readonly Func<string> myId;
         private readonly Func<long> tick;
+        private readonly Func<bool> clockReady;
         private readonly Func<IReadOnlyList<KnockbackShot>> shots;
         private readonly Action<List<(string blockerId, KnockbackShot shot, Vector2 direction)>> collectPredictedBlocks;
         private readonly List<(string blockerId, KnockbackShot shot, Vector2 direction)> predictedBlocks = new List<(string, KnockbackShot, Vector2)>();
@@ -47,7 +48,7 @@ namespace LOP
                                  IPlayerContext player, GameFramework.Runner.IRunner runner, ISubscriber<WorldEventBatchToC> batches,
                                  KnockbackConfig config)
             : this(state, registry, () => player.entityId, () => runner.tickUpdater.tick, () => world.Shots.Shots,
-                   world.CollectPredictedShieldBlocks, config.DamagePerHit)
+                   world.CollectPredictedShieldBlocks, config.DamagePerHit, () => runner.tickUpdater != null)
         {
             subscription = batches.Subscribe(OnBatch);
         }
@@ -55,9 +56,10 @@ namespace LOP
         internal KnockbackFxSource(KnockbackClientState state, GameFramework.World.EntityRegistry registry, Func<string> myId,
                                    Func<long> tick, Func<IReadOnlyList<KnockbackShot>> shots,
                                    Action<List<(string blockerId, KnockbackShot shot, Vector2 direction)>> collectPredictedBlocks = null,
-                                   int damagePerHit = 0)
+                                   int damagePerHit = 0, Func<bool> clockReady = null)
         {
             this.collectPredictedBlocks = collectPredictedBlocks;
+            this.clockReady = clockReady ?? (() => true);
             this.damagePerHit = damagePerHit;
             this.state = state;
             this.registry = registry;
@@ -175,6 +177,9 @@ namespace LOP
 
         public void Tick()
         {
+            //  방을 나갈 때 러너가 먼저 정리되고, 그 뒤에도 몇 프레임 더 불린다.
+            if (!clockReady()) return;
+
             long now = tick();
             string me = myId();
 
@@ -242,6 +247,8 @@ namespace LOP
 
         private void OnStateChanged()
         {
+            if (!clockReady()) return;
+
             long now = tick();
             if (!seeded)
             {

@@ -35,5 +35,19 @@ namespace LOP.Tests
             Assert.IsFalse(KnockbackFloorView.ShouldShowCrack(true, 0));
             Assert.IsFalse(KnockbackFloorView.ShouldShowCrack(false, 2));
         }
+
+        [Test]
+        public void 칸은_그림자를_드리우지_않고_받기만_한다()
+        {
+            var go = UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);
+            try
+            {
+                var r = go.GetComponent<UnityEngine.MeshRenderer>();
+                KnockbackFloorView.SetFlatPiece(r);
+                Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, r.shadowCastingMode);
+                Assert.IsTrue(r.receiveShadows, "캐릭터 그림자는 계속 바닥에 보인다");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
     }
 }

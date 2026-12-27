@@ -168,8 +168,6 @@ namespace LOP
                     c.Sounds.Add((KnockbackSfx.Shot, near));
                     c.Bursts.Add(new BurstSpec(Up(p, 0.75f), fx.Mine ? 8 : 4, look.Shot, 1.8f, 1.2f, lava ? 0.11f : 0.1f, 0f, lava ? 0.22f : 0.2f,
                                                fx.Direction, lava ? look.Smoke : (Color?)null));
-                    c.FlashId = fx.ActorId;
-                    c.FlashSeconds = 0.06f;
                     break;
 
                 case KnockbackFxKind.Hit:

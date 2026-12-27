@@ -111,6 +111,7 @@ namespace LOP
                 tile.transform.position = new Vector3(c.x, c.y - Thickness * 0.5f, c.z);
                 tile.transform.localScale = new Vector3(s * Gap, Thickness, s * Gap);
                 var renderer = tile.GetComponent<MeshRenderer>();
+                SetFlatPiece(renderer);
                 var baseMaterial = ((x + z) & 1) == 0 ? light : dark;
                 renderer.sharedMaterial = baseMaterial;
                 list.Add(new Tile { go = tile, renderer = renderer, x = x, z = z, baseMaterial = baseMaterial,
@@ -261,6 +262,12 @@ namespace LOP
             return tex;
         }
 
+        /// <summary>
+        /// 바닥 조각은 그림자를 받기만 한다. 평평하게 붙어 있어 드리워도 칸 틈에만 보이는데, 1,400개를 그림자용으로 한 번 더 그리게 된다.
+        /// </summary>
+        internal static void SetFlatPiece(MeshRenderer renderer)
+            => renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
         /// <summary>금 무늬를 보일까: 칸이 서 있고 금이 하나라도 있을 때. 무너진 칸은 칸째 사라진다.</summary>
         public static bool ShouldShowCrack(bool solid, int crackCount) => solid && crackCount > 0;
 
@@ -292,7 +299,9 @@ namespace LOP
                 line.transform.localRotation = Quaternion.Euler(0f, l.angle, 0f);
                 // 부모 스케일(s, Thickness, s)을 나눠 월드 크기를 맞춘다.
                 line.transform.localScale = new Vector3(CrackWidth / s, 0.01f / Thickness, l.len);
-                line.GetComponent<MeshRenderer>().sharedMaterial = crackMaterial;
+                var lineRenderer = line.GetComponent<MeshRenderer>();
+                lineRenderer.sharedMaterial = crackMaterial;
+                SetFlatPiece(lineRenderer);
                 line.SetActive(false);
                 t.crackLines[k] = line;
             }

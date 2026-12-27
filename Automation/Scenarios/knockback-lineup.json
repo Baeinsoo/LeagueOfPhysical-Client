@@ -1,0 +1,30 @@
+{
+  "name": "knockback-lineup",
+  "description": "경기 시작 연출 확인 — 문으로 달려 나가기 → 종목 소개판 → 선수 소개 → 3·2·1. 로컬 서버 에디터(픽스처 gameModeId 11·mapId 15/21/25 또는 12·16/22/26, 플레이어 1, 봇 채우기 LOP.Debug.KnockbackTestBots=8)에 붙는다. 혼자 잡히는 피하기(9)로 매칭하고, '강제 키 창'에서 클라 EditorPrefs LOP.Debug.ForceGameModeId·ForceMapId를 켠다(판 뒤 지운다). 판정: 소개 중 조작판·HUD·머리 위 글자가 안 보이고, 선수가 바닥 위에 서 있고, 끝나면 3부터 정상 화면. 금 가는 바닥(21·22)은 경기장이 작아 자리를 꼭 본다.",
+  "repeat": 1,
+  "setup": [
+    { "op": "play_exit" },
+    { "op": "set_environment", "env": "local" },
+    { "op": "play_enter" },
+    { "op": "boot_to_lobby", "timeout_s": 180 }
+  ],
+  "loop": [
+    { "op": "select_game", "game_mode_id": 9, "queue": "casual" },
+    { "op": "log", "message": "강제 키 창 — 지금 클라 eval로 LOP.Debug.ForceGameModeId·ForceMapId를 켠다" },
+    { "op": "wait", "seconds": 8 },
+    { "op": "ui_click", "name": "play-button", "timeout_s": 20 },
+    { "op": "ui_wait", "name": "loading-title", "timeout_s": 120 },
+    { "op": "wait", "seconds": 1 },
+    { "op": "screenshot", "as": "loading" },
+    { "op": "ui_wait", "name": "lineup-plate", "timeout_s": 120 },
+    { "op": "wait", "seconds": 1 },
+    { "op": "screenshot", "as": "lineup-first" },
+    { "op": "wait", "seconds": 2 },
+    { "op": "screenshot", "as": "lineup-middle" },
+    { "op": "wait", "seconds": 4 },
+    { "op": "screenshot", "as": "countdown" }
+  ],
+  "teardown": [
+    { "op": "play_exit" }
+  ]
+}

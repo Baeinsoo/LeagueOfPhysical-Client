@@ -79,6 +79,9 @@ namespace LOP
             }
         }
 
+        /// <summary>첫 선수의 몸이 붙어 첫 장면을 보여 줘도 되는가.</summary>
+        public bool FirstReady => built > 0 && figures[0].HasBody;
+
         public void Pose(double secondsIn)
         {
             var frame = LineupTimeline.At(secondsIn, figures.Length);

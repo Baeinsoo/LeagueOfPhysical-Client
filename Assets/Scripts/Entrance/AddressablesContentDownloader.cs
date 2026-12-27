@@ -18,8 +18,6 @@ namespace LOP
         private const float CatalogTimeoutSeconds = 20f;
         //  한 바이트도 안 오는 채로 이만큼 지나면 끊는다. 느려도 오고 있으면 끊지 않는다.
         private const int StallTimeoutSeconds = 15;
-        private const int AutoRetryCount = 1;
-        private const int MaxConcurrentDownloads = 3;
 
         private readonly List<(IResourceLocation location, long size)> missing = new List<(IResourceLocation, long)>();
 
@@ -42,10 +40,10 @@ namespace LOP
 
         public async UniTask DownloadAsync(Action<long> onProgress)
         {
-            var waiting = new Queue<(IResourceLocation location, long size)>(missing);
-            var running = new List<(AsyncOperationHandle handle, long size)>();
-            long finishedBytes = 0;
-            Exception failure = null;
+            var files = new List<(Func<IFileDownload>, long)>();
+            foreach (var (location, size) in missing) files.Add((() => new BundleDownload(location), size));
+            var queue = new DownloadQueue(files, SkipIfPermanent);
+
             int sleepTimeout = Screen.sleepTimeout;
             //  받는 동안 화면을 안 만지면 폰이 잠들어 다운로드가 끊긴다.
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
@@ -53,41 +51,9 @@ namespace LOP
             {
                 while (true)
                 {
-                    //  하나라도 실패하면 새로 시작하지 않는다 — 통신이 죽었을 때 파일마다 제한 시간을 기다리면 몇 분이 걸린다.
-                    while (failure == null && waiting.Count > 0 && running.Count < MaxConcurrentDownloads)
-                    {
-                        var (location, size) = waiting.Dequeue();
-                        running.Add((StartDownload(location), size));
-                    }
-
-                    long runningBytes = 0;
-                    for (int i = running.Count - 1; i >= 0; i--)
-                    {
-                        var (handle, size) = running[i];
-                        if (!handle.IsDone)
-                        {
-                            runningBytes += handle.GetDownloadStatus().DownloadedBytes;
-                            continue;
-                        }
-
-                        if (handle.Status == AsyncOperationStatus.Succeeded)
-                        {
-                            finishedBytes += size;
-                        }
-                        else if (IsPermanentFailure(handle.OperationException))
-                        {
-                            Debug.LogError($"[Content] 다시 받아도 안 되는 파일이라 건너뛴다: {handle.OperationException}");
-                        }
-                        else
-                        {
-                            failure ??= handle.OperationException;
-                        }
-                        running.RemoveAt(i);
-                        Addressables.Release(handle);
-                    }
-                    onProgress(finishedBytes + runningBytes);
-
-                    if (running.Count == 0 && (failure != null || waiting.Count == 0)) break;
+                    bool done = queue.Tick(Time.unscaledDeltaTime);
+                    onProgress(queue.ReceivedBytes);
+                    if (done) return;
                     await UniTask.Yield();
                 }
             }
@@ -95,19 +61,37 @@ namespace LOP
             {
                 Screen.sleepTimeout = sleepTimeout;
             }
-
-            if (failure != null) throw new IOException("경기 파일을 받다가 끊겼다", failure);
         }
 
-        private static AsyncOperationHandle StartDownload(IResourceLocation location)
+        private static bool SkipIfPermanent(Exception exception)
         {
-            //  카탈로그에는 제한 시간이 0(끝없이 기다림)으로 들어 있다.
-            if (location.Data is AssetBundleRequestOptions options)
+            if (!IsPermanentFailure(exception)) return false;
+            Debug.LogError($"[Content] 다시 받아도 안 되는 파일이라 건너뛴다: {exception}");
+            return true;
+        }
+
+        private sealed class BundleDownload : IFileDownload
+        {
+            private readonly AsyncOperationHandle handle;
+
+            public BundleDownload(IResourceLocation location)
             {
-                options.Timeout = StallTimeoutSeconds;
-                options.RetryCount = AutoRetryCount;
+                if (location.Data is AssetBundleRequestOptions options)
+                {
+                    //  카탈로그에는 제한 시간이 0(끝없이 기다림)으로 들어 있다.
+                    options.Timeout = StallTimeoutSeconds;
+                    //  다시 받기는 DownloadQueue가 한다.
+                    options.RetryCount = 0;
+                }
+                handle = Addressables.DownloadDependenciesAsync(new List<IResourceLocation> { location });
             }
-            return Addressables.DownloadDependenciesAsync(new List<IResourceLocation> { location });
+
+            public bool IsDone => handle.IsDone;
+            public long ReceivedBytes => handle.GetDownloadStatus().DownloadedBytes;
+            public Exception Error => handle.Status == AsyncOperationStatus.Succeeded
+                ? null
+                : handle.OperationException ?? new IOException("이유를 알 수 없는 실패");
+            public void Release() => Addressables.Release(handle);
         }
 
         /// <summary>

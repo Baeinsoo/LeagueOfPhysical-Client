@@ -38,7 +38,11 @@ namespace LOP.UI
             var flash = Root.Q("loading-flash");
             //  판은 하양을 덮은 채 투명하게 시작한다. 한 프레임 뒤 투명을 풀면(같은 프레임엔 전환이 안 생긴다) 0.35초에
             //  걸쳐 3D 위로 하얀 빛이 차오르고, 0.5초 뒤 하양이 걷히며 판이 드러난다.
-            Root.schedule.Execute(() => root.RemoveFromClassList("loading-root--enter")).StartingIn(FlashInDelayMs);
+            Root.schedule.Execute(() =>
+            {
+                root.RemoveFromClassList("loading-root--enter");
+                Root.Q("loading-art").RemoveFromClassList("loading-art--far");
+            }).StartingIn(FlashInDelayMs);
             Root.schedule.Execute(() => flash.RemoveFromClassList("loading-flash--on")).StartingIn(FlashOutDelayMs);
             _shownArt = null;
             Refresh();
@@ -77,6 +81,7 @@ namespace LOP.UI
             if (_shownArt != (mode, map))
             {
                 LobbyArtwork.Apply(Root.Q("loading-art"), mode, map);
+                Root.Q<WinDemo>("loading-demo").Show(mode);
                 _shownArt = (mode, map);
             }
 

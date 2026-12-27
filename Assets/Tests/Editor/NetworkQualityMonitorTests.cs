@@ -120,7 +120,6 @@ namespace LOP.Tests
             Assert.AreEqual(NetworkQualityCause.IncomingLate, m.Causes);
         }
 
-        //  판이 끝나면 서버가 스냅샷을 멈춘다 — 결과 화면 전에 빨간 아이콘이 뜨면 안 된다.
         [Test]
         public void AlertVisible_ComesFromJudge()
         {
@@ -135,6 +134,7 @@ namespace LOP.Tests
             Assert.IsTrue(m.AlertVisible);
         }
 
+        //  판이 끝나면 서버가 스냅샷을 멈춘다 — 결과 화면 전에 빨간 아이콘이 뜨면 안 된다.
         [Test]
         public void MatchOver_SilenceIsNotNetwork()
         {

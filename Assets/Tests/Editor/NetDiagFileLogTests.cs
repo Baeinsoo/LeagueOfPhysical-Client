@@ -65,6 +65,21 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 일초_요약이_끼어도_되풀이_경고는_한_줄이다()
+        {
+            var at = new System.DateTime(2026, 12, 27, 1, 1, 0);
+            var log = NetDiagFileLog.Open(dir, at, "h");
+            for (int i = 0; i < 3; i++)
+            {
+                log.Write("매 프레임 나는 경고", LogType.Warning);
+                log.WriteStat("[NetStat] " + i);
+            }
+            log.Close();
+            string text = File.ReadAllText(Path.Combine(dir, NetDiagFileLog.FileName(at)));
+            Assert.AreEqual(2, text.Split("매 프레임 나는 경고").Length, text);
+        }
+
+        [Test]
         public void 적은_줄이_파일에_남는다()
         {
             var log = NetDiagFileLog.Open(dir, new System.DateTime(2026, 12, 19, 1, 2, 3), "header");

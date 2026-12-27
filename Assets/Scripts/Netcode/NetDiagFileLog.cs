@@ -88,8 +88,6 @@ namespace LOP
                 {
                     return;
                 }
-                NoteRepeats();
-                lastMessage = null;
                 line = $"{System.DateTime.UtcNow:HH:mm:ss.fff} {line}";
                 statUsed += Encoding.UTF8.GetByteCount(line) + 1;
                 if (statUsed <= StatBudget)

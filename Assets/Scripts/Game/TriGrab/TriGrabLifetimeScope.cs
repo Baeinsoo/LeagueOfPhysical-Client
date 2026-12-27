@@ -125,7 +125,8 @@ namespace LOP
             {
                 var input = c.Resolve<PlayerInputManager>();
                 var state = c.Resolve<BrickWallClientState>();
-                return new BrickWallSwipeInput(() => input.NextInputTick, yaw => input.SetFire(yaw), state.CanSwipe);
+                return new BrickWallSwipeInput(() => input.NextInputTick, yaw => input.SetFire(yaw), state.CanSwipe,
+                    () => state.Me != null ? LOP.TriGrab.Brick.BrickAim.QuestionOf(state.Me) : 0);
             }, Lifetime.Singleton);
             builder.Register<BrickWallPredictSystem>(Lifetime.Singleton);
             builder.RegisterEntryPoint<BrickWallStateHandler>();

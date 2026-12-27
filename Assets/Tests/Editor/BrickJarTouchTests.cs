@@ -125,5 +125,15 @@ namespace LOP.Tests
             touch.Cancel(1);
             Assert.AreEqual(-1, Up(1, 300f));
         }
+
+        [Test]
+        public void 글자가_안_보일_때_댄_손가락은_보인_뒤에_떼도_답하지_않는다()
+        {
+            Assert.AreEqual(-1, Down(1, 300f, 0, q: BrickJarTouch.None));
+            Assert.AreEqual(-1, touch.Hold(1f, Screen, BrickJarTouch.None));
+            Assert.AreEqual(-1, touch.Hold(1.1f, Screen, Q));
+            Assert.AreEqual(-1, Up(1, 300f, 1.2f));
+            Assert.AreEqual(0, Down(2, 100f, -1, big: true, q: BrickJarTouch.None), "큰 장독은 글자가 없어도 친다");
+        }
     }
 }

@@ -26,12 +26,14 @@ namespace LOP
 
         /// <summary>
         /// 손가락이 닿았다. <paramref name="big"/>이면 큰 장독이라 어디든 닿는 순간 한 번 친다.
-        /// <paramref name="jar"/>는 그 자리의 작은 장독(없으면 <see cref="None"/>), <paramref name="question"/>은 지금 문제 번호.
+        /// <paramref name="jar"/>는 그 자리의 작은 장독(없으면 <see cref="None"/>), <paramref name="question"/>은 지금 보이는
+        /// 문제 번호 — 아직 안 보이면 <see cref="None"/>이고, 그때 댄 손가락은 잊는다.
         /// </summary>
         public int Down(int id, Vector2 at, float time, Vector2 screen, int question, bool big, int jar)
         {
             Cancel(id);
             if (big) return at.x < screen.x * 0.5f ? 0 : 1;
+            if (question == None) return None;
             held.Add(new Finger { Id = id, Jar = jar, Question = question, From = at, At = at, Since = time });
             return None;
         }

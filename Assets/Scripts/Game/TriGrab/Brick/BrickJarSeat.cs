@@ -114,6 +114,9 @@ namespace LOP
         /// <summary>이번 프레임에 새로 쳤나 — 고개 돌리기를 멈춘다.</summary>
         public bool JustSwung { get; private set; }
 
+        /// <summary>이 선수가 지금 풀 문제의 글자가 화면에 떠 있나. 아직 안 떴으면 답을 받지 않는다.</summary>
+        public bool Asks(BrickPlayer p) => !Stunned && Tower.WordsShown && Tower.Floor == p.Idx && Tower.MissHere == p.MissHere;
+
         public void Step(in Frame f)
         {
             var p = f.Player;
@@ -313,7 +316,7 @@ namespace LOP
                     feel.AddShake(0.3f);
                     break;
                 case CueKind.Pop:
-                    Tower.Pop(c.Index, sequence.At(c.From + c.Index, 0)?.Answer ?? c.Dir, c.Dir);
+                    Tower.Pop(c.Index, Tower.Broken(sequence, c.From, c.Index)?.Answer ?? c.Dir, c.Dir);
                     feel.AddShake(0.3f + c.Index * 0.1f);
                     break;
                 case CueKind.Burst:
@@ -428,7 +431,7 @@ namespace LOP
         private void ShowFloor(int floor, BrickSequence sequence, int height, BrickPlayer p, float now)
         {
             var cell = floor == p.Idx ? BrickJarRead.Shown(sequence, p, Stunned) : sequence.At(floor, 0);
-            Tower.Show(floor, height, cell);
+            Tower.Show(floor, height, cell, floor != p.Idx ? 0 : Stunned ? Mathf.Max(0, p.MissHere - 1) : p.MissHere);
             bool big = cell != null && cell.Big;
             if (big && !bigFront)
             {
@@ -502,7 +505,7 @@ namespace LOP
                 GlowFrom = full ? fullAt + BrickJarTiming.FullDelay : Never * 1000f,
                 SwellFrom = swellAt, SwellFloors = swellFloors,
                 ShowWords = mine && !p.Done,
-                Fuse = BrickJarRead.Combo(p, f.Tick) > 0 && p.FuseUntilTick >= 0 ? BrickJarRead.FuseLeft(sequence, p, f.Tick) : 0f,
+                Fuse = BrickJarRead.Combo(p, f.Tick) > 0 && p.FuseUntilTick >= 0 ? BrickJarRead.FuseLeft(p, f.Tick) : 0f,
                 Bleed = bleed, Hop = hop, Reveal = reveal,
                 IronSide = missed && e >= BrickJarTiming.Hit ? swing.Dir : -1, IronSince = e - BrickJarTiming.Hit,
             });
@@ -517,7 +520,7 @@ namespace LOP
             {
                 Time = f.Now, Dt = f.Dt, Since = swung ? e : Never, Side = restSide, Ok = swing.Ok || !swung, Mega = swing.Mega, Big = swungBig,
                 LongStun = LongStun, Stunned = missed, Done = p.Done && wasDone, BigFront = big, Charge = charge, Full = full,
-                FuseLeft = BrickJarRead.FuseLeft(sequence, p, f.Tick), DemoNear = near, DemoTap = tap, BodyAt = Body.At, BodyTurn = Body.Turn,
+                FuseLeft = BrickJarRead.FuseLeft(p, f.Tick), DemoNear = near, DemoTap = tap, BodyAt = Body.At, BodyTurn = Body.Turn,
             }, f.Eye, f.EyeForward);
             Body.HoldHammer(Maul, Root);
         }

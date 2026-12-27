@@ -167,8 +167,9 @@ namespace LOP.UI
         public static readonly Color OvertakeUpColor = new Color(0.239f, 0.863f, 0.518f);
         public static readonly Color OvertakeDownColor = new Color(1f, 0.541f, 0.541f);
 
-        /// <summary>지금 문제 번호 — 다음 문제로 넘어가면 달라진다. 손가락이 앞 문제에 대고 있던 것인지 가른다.</summary>
-        public int Question => state.Me != null ? state.Me.Idx * 256 + state.Me.MissHere : -1;
+        /// <summary>지금 보이는 문제 번호 — 다음 문제로 넘어가면 달라진다. 글자가 아직 안 떴으면 -1이라 못 본 문제에 답하지 못한다.</summary>
+        public int Question => state.Me != null && (towers == null || towers.Mine != null && towers.Mine.Asks(state.Me))
+            ? BrickAim.QuestionOf(state.Me) : BrickJarTouch.None;
 
         /// <summary>내 앞이 큰 장독인가 — 그러면 화면 어디를 눌러도 친다.</summary>
         public bool BigFront
@@ -194,7 +195,10 @@ namespace LOP.UI
         /// <summary>내 탑이 가리는 곳(탑 꼭대기, 월드)과 탑의 반 너비. 그 뒤의 남 이름표를 숨기는 데 쓴다.</summary>
         public bool TryMyTower(out Vector3 top) => TryTowerTop(state.MyEntityId, out top);
 
-        public void Strike(int dir) => swipeInput.Swipe(dir);
+        public void Strike(int dir)
+        {
+            if (BigFront || Question != BrickJarTouch.None) swipeInput.Swipe(dir);
+        }
 
         /// <summary>시험이 그리는 틱을 직접 넣는 자리.</summary>
         internal System.Func<double> TickOverride { get; set; }
@@ -278,7 +282,7 @@ namespace LOP.UI
             bool full = me != null && BrickJarRead.Charge(me, local) >= BrickConfig.FullCharge;
             ComboHot = full || slam < SlamSeconds;
             ComboScale = (1f + pop) * (ComboHot ? 1.12f : 1f);
-            ComboFuse = combo > 0 ? BrickJarRead.FuseLeft(match.Sequence, me, local) : 0f;
+            ComboFuse = combo > 0 ? BrickJarRead.FuseLeft(me, local) : 0f;
         }
 
         private void RefreshHelp(BrickMatch match, BrickPlayer me, bool live, double local)
@@ -334,7 +338,7 @@ namespace LOP.UI
             if (state.Me == null || state.Match == null
                 || !BrickWallAlive.ShouldSayLastThree(saidLastThree, state.Match.Remaining(state.Me), state.Match.Phase == BrickPhase.Live)) return;
             saidLastThree = true;
-            Say(BrickWallAlive.LastThreeText, BrickWallAlive.LastThreeColor, Time.time);
+            Say(BrickWallAlive.LastText(state.Match.Remaining(state.Me)), BrickWallAlive.LastThreeColor, Time.time);
         }
 
         /// <summary>연출 효과를 끄면 막판 가장자리 어둠도 안 그린다(설정 설명과 같게).</summary>

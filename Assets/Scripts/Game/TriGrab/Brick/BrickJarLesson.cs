@@ -111,15 +111,17 @@ namespace LOP
 
         private void Clear()
         {
-            if (root == null) return;
+            //  판을 나갈 때는 장면이 먼저 사라져 root·camera가 이미 없다. 그래도 그림판과 조각은 치운다.
+            if (stage == null) return;
             seat.Destroy();
             stage.Fx.Dispose();
-            camera.targetTexture = null;
+            if (camera != null) camera.targetTexture = null;
             BrickWallLook.Kill(root);
             Image.Release();
             BrickWallLook.Kill(Image);
             root = null;
             seat = null;
+            stage = null;
             Image = null;
         }
 

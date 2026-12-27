@@ -19,10 +19,10 @@ namespace LOP.Tests
             public void Clear() { }
         }
 
-        private static BrickWallClientState StateWith(int n, int mySeat)
+        private static BrickWallClientState StateWith(int n, int mySeat, uint seed = 42)
         {
             var state = new BrickWallClientState(new Store());
-            var m = new BrickMatch(42);
+            var m = new BrickMatch(seed);
             for (int i = 0; i < n; i++) m.AddPlayer(i == mySeat ? "me" : "p" + i);
             m.Start(0);
             state.Apply(BrickWallWire.ToWire(m, 1));
@@ -38,9 +38,9 @@ namespace LOP.Tests
             public double Tick = 10;
             private float now = 1f;
 
-            public Stage(int n = 2, int mySeat = 0)
+            public Stage(int n = 2, int mySeat = 0, uint seed = 42)
             {
-                State = StateWith(n, mySeat);
+                State = StateWith(n, mySeat, seed);
                 View = new BrickJarView(State);
                 View.Happened += Events.Add;
                 View.Start();
@@ -345,6 +345,117 @@ namespace LOP.Tests
             {
                 Object.DestroyImmediate(go);
             }
+        }
+
+        /// <summary>틀린 뒤 다시 낸 문제의 정답 쪽이 처음과 뒤바뀌는 판을 고른다.</summary>
+        private static bool AnswerFlips(BrickMatch match) =>
+            match.Sequence.At(0, 0).Answer != match.Sequence.At(0, 1).Answer && match.Sequence.At(0, 0).Ink != match.Sequence.At(0, 1).Ink;
+
+        // 한 번 틀리면 문제가 바뀐다. 그 뒤 맞힌 작은 장독은 깨지고, 반대쪽이 무쇠로 튕겨야 한다.
+        [Test]
+        public void 틀린_뒤_맞히면_내가_친_쪽이_깨지고_반대쪽이_무쇠다()
+        {
+            int tried = 0;
+            for (uint seed = 1; seed < 40 && tried < 3; seed++)
+            {
+                var probe = new BrickMatch(seed);
+                if (!AnswerFlips(probe)) continue;
+                tried++;
+                using var s = new Stage(2, 0, seed);
+                s.Strike(s.State.Me, false);
+                s.Run(BrickJarTiming.Stun + 0.6f);
+                Assert.AreEqual(BrickStrikeResult.Hit, s.Strike(s.State.Me, true), "준비");
+                s.Run(BrickJarTiming.Hit + 0.04f);
+                int right = probe.Sequence.At(0, 1).Answer, iron = 0;
+                foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                {
+                    if (r.name != "Shard" || r.sharedMaterial != s.View.Look.Iron) continue;
+                    iron++;
+                    float x = s.View.Mine.Root.InverseTransformPoint(r.transform.position).x;
+                    Assert.AreEqual(BrickJarShape.Side(1 - right), (int)Mathf.Sign(x), $"씨앗 {seed}");
+                }
+                Assert.AreEqual(1, iron, $"씨앗 {seed}");
+            }
+            Assert.AreEqual(3, tried, "양성 대조");
+        }
+
+        // 새 문제가 눈에 보이기 전에 댄 손가락은 그 문제에 답하지 못한다.
+        [Test]
+        public void 새_문제가_보일_때만_답을_받는다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            Assert.IsTrue(s.View.Mine.Asks(me));
+            s.Strike(me, true);
+            Assert.IsFalse(s.View.Mine.Asks(me), "앞 장독이 아직 서 있다");
+            s.Run(0.12f);
+            Assert.IsTrue(s.View.Mine.Asks(me));
+            s.Strike(me, false);
+            s.Run(0.3f);
+            Assert.IsFalse(s.View.Mine.Asks(me), "기절해서 앞 문제의 정답을 보고 있다");
+            s.Run(BrickJarTiming.Stun);
+            Assert.IsTrue(s.View.Mine.Asks(me), "풀리면 새 문제");
+        }
+
+        [Test]
+        public void 네_층을_깨는_동안에는_새_글자가_보일_때까지_답을_안_받는다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            for (int i = 0; i < BrickConfig.FullCharge; i++) { s.Strike(me, true); s.Run(0.2f); }
+            Assert.AreEqual(BrickStrikeResult.Mega, s.Strike(me, true), "준비");
+            s.Run(0.2f);
+            Assert.IsFalse(s.View.Mine.Asks(me));
+            s.Run(0.1f);
+            Assert.IsTrue(s.View.Mine.Asks(me));
+        }
+
+        // 여덟 명 판: 남의 큰 장독을 조각 60개로 그리면 폰이 버티지 못한다.
+        [Test]
+        public void 멀쩡한_큰_장독과_남의_큰_장독은_통째로_그린다()
+        {
+            using var s = new Stage(3);
+            var other = s.State.Match.Get("p1");
+            foreach (var p in new[] { s.State.Me, other }) { p.Idx = 20; p.BigHp = BrickConfig.BigHits; }
+            s.Run(0.5f);
+            Assert.LessOrEqual(BigRenderers(s, "me"), 2, "아직 안 친 내 것");
+            s.Strike(s.State.Me, true);
+            s.Strike(other, true);
+            s.Run(0.2f);
+            Assert.Greater(BigRenderers(s, "me"), 30, "치면 틈이 벌어진다");
+            Assert.LessOrEqual(BigRenderers(s, "p1"), 2);
+        }
+
+        private static int BigRenderers(Stage s, string id)
+        {
+            int n = 0;
+            foreach (var r in s.View.SeatOf(id).Root.Find("Stack/Big").GetComponentsInChildren<MeshRenderer>()) if (r.enabled) n++;
+            return n;
+        }
+
+        [Test]
+        public void 식는_막대는_네_층을_깬_뒤에도_바로_줄기_시작한다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            for (int i = 0; i <= BrickConfig.FullCharge; i++) { s.Strike(me, true); if (i < BrickConfig.FullCharge) s.Run(0.2f); }
+            Assert.AreEqual(1, me.Megas, "준비");
+            Assert.AreEqual(1f, BrickJarRead.FuseLeft(me, me.LastTick), 1e-4f);
+            Assert.AreEqual(0.5f, BrickJarRead.FuseLeft(me, (me.LastTick + me.FuseUntilTick) * 0.5), 1e-4f);
+            Assert.AreEqual(0f, BrickJarRead.FuseLeft(me, me.FuseUntilTick), 1e-4f);
+        }
+
+        [Test]
+        public void 장면이_먼저_사라져도_예시가_그림판을_남기지_않는다()
+        {
+            using var s = new Stage();
+            var lesson = new BrickJarLesson(s.State, s.View);
+            lesson.Refresh(1f, Dt, true);
+            var image = lesson.Image;
+            Object.DestroyImmediate(GameObject.Find("BrickJarLesson"));
+            lesson.Dispose();
+            Assert.IsTrue(image == null);
+            Assert.IsNull(lesson.Image);
         }
     }
 }

@@ -21,6 +21,22 @@ namespace LOP
             public Vector3 At;
         }
 
+        /// <summary>조각들을 제자리에 맞춰 메시 하나로 합친다.</summary>
+        public static Mesh Whole(string name, Piece[] pieces)
+        {
+            var parts = new CombineInstance[pieces.Length];
+            int vertices = 0;
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                parts[i] = new CombineInstance { mesh = pieces[i].Mesh, transform = Matrix4x4.Translate(pieces[i].At) };
+                vertices += pieces[i].Mesh.vertexCount;
+            }
+            var mesh = new Mesh { name = name };
+            if (vertices > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.CombineMeshes(parts, true, true);
+            return mesh;
+        }
+
         /// <summary>꼭짓점을 모아 메시 하나로 만든다.</summary>
         private sealed class Sheet
         {

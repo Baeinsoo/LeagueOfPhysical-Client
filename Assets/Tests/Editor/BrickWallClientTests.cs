@@ -470,5 +470,46 @@ namespace LOP.Tests
             state.Apply(BrickWallWire.ToWire(m, 12));
             Assert.AreEqual(0, state.Me.Idx, "서버가 보고도 안 받은 입력은 되돌린다");
         }
+
+        // 쏘아 보내는 각도에 "무슨 문제를 보고 눌렀나"가 실린다. 줄을 서서 나중에 나가도 눌렀을 때의 문제다.
+        [Test]
+        public void Swipe_CarriesTheQuestionSeenWhenPressed()
+        {
+            long tick = 10;
+            int question = 24;
+            var fired = new List<float>();
+            var input = new BrickWallSwipeInput(() => tick, y => fired.Add(y), _ => true, () => question);
+            input.Swipe(1);
+            input.Swipe(0);
+            question = 32;
+            tick = 11;
+            input.Release();
+            Assert.AreEqual(new[] { (1, 24), (0, 24) }, fired.ConvertAll(y => (BrickAim.DirOf(y), BrickAim.QuestionOf(y))).ToArray());
+        }
+
+        [Test]
+        public void PredictSystem_AnswerToAnotherQuestion_DoesNothing()
+        {
+            var tick = new long[] { 10 };
+            var (sys, state, reg, _, _, _) = MakeSystem(tick);
+            AddBody(reg, true, BrickAim.Yaw(1 - Answer(state), BrickAim.QuestionOf(new BrickPlayer { Idx = 1 })));
+            sys.Tick(10, 0.02f);
+            Assert.AreEqual(0, state.Me.Hits + state.Me.Miss);
+        }
+
+        // 서버가 첫 한 방을 못 받은 채 상태를 보내면, 그 뒤 정답들은 되얹지 않는다 — 내 화면이 기절해 보이면 안 된다.
+        [Test]
+        public void LostHit_LaterHitsAreNotReplayedAsMisses([Values(42u, 43u, 44u, 45u, 46u)] uint seed)
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = new BrickMatch(seed);
+            var s = m.AddPlayer("me");
+            m.Start(0);
+            state.Apply(BrickWallWire.ToWire(m, 5));
+            for (long t = 10; t < 50; t += 10) state.PredictSwipe(Answer(state), t);
+            s.InputTick = 12;
+            state.Apply(BrickWallWire.ToWire(m, 14));
+            Assert.AreEqual((0, 0, 0L), (state.Me.Idx, state.Me.Miss, state.Me.StunUntilTick));
+        }
     }
 }

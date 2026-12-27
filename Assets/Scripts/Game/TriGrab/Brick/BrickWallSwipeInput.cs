@@ -12,19 +12,22 @@ namespace LOP
         private readonly Func<long> nextInputTick;
         private readonly Action<float> setFire;
         private readonly Func<long, bool> canSwipe;
-        private readonly Queue<int> queue = new Queue<int>();
+        private readonly Func<int> question;
+        private readonly Queue<(int dir, int question)> queue = new Queue<(int, int)>();
         private long lastSentTick = long.MinValue;
 
-        public BrickWallSwipeInput(Func<long> nextInputTick, Action<float> setFire, Func<long, bool> canSwipe)
+        /// <summary><paramref name="question"/>: 지금 보고 있는 문제 번호 — 각도에 함께 싣는다. 없으면 방향만 싣는다.</summary>
+        public BrickWallSwipeInput(Func<long> nextInputTick, Action<float> setFire, Func<long, bool> canSwipe, Func<int> question = null)
         {
             this.nextInputTick = nextInputTick;
             this.setFire = setFire;
             this.canSwipe = canSwipe;
+            this.question = question;
         }
 
         public void Swipe(int dir)
         {
-            queue.Enqueue(dir);
+            queue.Enqueue((dir, question != null ? question() : 0));
             Release();
         }
 
@@ -33,14 +36,14 @@ namespace LOP
         {
             long tick = nextInputTick();
             if (tick <= lastSentTick || queue.Count == 0) return;
-            int dir = queue.Dequeue();
+            var next = queue.Dequeue();
             if (!canSwipe(tick))
             {
                 queue.Clear();
                 return;
             }
             lastSentTick = tick;
-            setFire(dir * 90f);
+            setFire(LOP.TriGrab.Brick.BrickAim.Yaw(next.dir, next.question));
         }
     }
 }

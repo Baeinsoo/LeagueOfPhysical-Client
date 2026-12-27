@@ -50,11 +50,13 @@ namespace LOP
 
         private readonly BrickJarLook look;
         private readonly BrickJarFx fx;
-        private readonly Transform stage, stack, big, core;
+        private readonly Transform stage, stack, big, core, bigWhole, bigSplit;
         private readonly bool mine;
         private readonly Color seatColor;
         private readonly Row[] rows = new Row[BrickJarShape.VisibleJars];
+        /// <summary>내 큰 장독만 조각으로 벌어진다. 남의 것은 늘 통째라 null.</summary>
         private readonly Transform[] bigPieces;
+        private readonly bool[] bigGone;
         private readonly MeshRenderer plate;
         private readonly MeshRenderer[] smallPlates = new MeshRenderer[2];
         private readonly BrickWallFace word;
@@ -85,19 +87,23 @@ namespace LOP
                 row.JarRenderer = row.Jar.GetComponent<MeshRenderer>();
                 for (int side = 0; side < 2; side++)
                 {
-                    row.Small[side] = Part("SmallJar", stack, look.SmallJar, look.SmallGlaze, shadows);
+                    row.Small[side] = Part("SmallJar", stack, look.SmallJar, look.SmallGlaze, shadows && mine);
                     row.SmallRenderer[side] = row.Small[side].GetComponent<MeshRenderer>();
                 }
                 rows[i] = row;
             }
 
-            //  큰 장독은 처음부터 조각으로 맞춰 두고, 두드릴 때마다 조각을 떨어뜨린다.
+            //  큰 장독은 평소엔 한 덩어리로 그리고, 내 것만 두드리는 순간 조각으로 바꿔 틈을 벌린다.
             big = Node("Big", stack);
-            bigPieces = new Transform[look.BigPieces.Length];
-            for (int i = 0; i < bigPieces.Length; i++)
+            bigGone = new bool[look.BigPieces.Length];
+            bigWhole = Part("Whole", big, look.BigWhole, look.BigGlaze, shadows);
+            if (mine)
             {
-                bigPieces[i] = Part("Piece", big, look.BigPieces[i].Mesh, look.BigGlaze, shadows);
-                bigPieces[i].localPosition = look.BigPieces[i].At;
+                bigSplit = Node("Split", big);
+                bigPieces = new Transform[look.BigPieces.Length];
+                for (int i = 0; i < bigPieces.Length; i++)
+                    bigPieces[i] = Part("Piece", bigSplit, look.BigPieces[i].Mesh, look.BigGlaze, shadows);
+                Split(false);
             }
             core = Part("Core", big, look.Core, look.CoreGlow, false);
             big.gameObject.SetActive(false);
@@ -121,6 +127,8 @@ namespace LOP
         public bool IsBigFront => cell != null && cell.Big;
         public BrickCell Cell => cell;
         public int Floor => floor;
+        /// <summary>보이는 문제가 이 층에서 몇 번 틀린 뒤의 것인가.</summary>
+        public int MissHere { get; private set; }
         /// <summary>문제 글자가 지금 보이나.</summary>
         public bool WordsShown => wordsShown;
 
@@ -183,8 +191,9 @@ namespace LOP
         // ── 무엇을 보일까 ─────────────────────────────────
 
         /// <summary>이 층부터 위로 쌓아 보인다. <paramref name="shown"/>은 맨 아래 문제(꼭대기면 null).</summary>
-        public void Show(int floor, int height, BrickCell shown)
+        public void Show(int floor, int height, BrickCell shown, int missHere = 0)
         {
+            MissHere = missHere;
             bool samePlace = this.floor == floor && this.height == height;
             if (samePlace && cell == shown && !plateGone) return;
             cell = shown;
@@ -237,11 +246,16 @@ namespace LOP
 
         private void MendBig()
         {
-            for (int i = 0; i < bigPieces.Length; i++)
-            {
-                bigPieces[i].gameObject.SetActive(true);
-                bigPieces[i].localPosition = look.BigPieces[i].At;
-            }
+            System.Array.Clear(bigGone, 0, bigGone.Length);
+            if (bigPieces == null) return;
+            foreach (var piece in bigPieces) piece.gameObject.SetActive(true);
+            Split(false);
+        }
+
+        private void Split(bool on)
+        {
+            bigSplit.gameObject.SetActive(on);
+            bigWhole.gameObject.SetActive(!on);
         }
 
         private void WriteWords()
@@ -445,7 +459,8 @@ namespace LOP
             float swell = (0.62f + 0.3f * hurt) * (1f + 0.03f * Mathf.Sin(time * 20f)) * 1.05f;
             core.localPosition = Vector3.up * BigMiddle;
             core.localScale = new Vector3(BrickJarShape.BigRadius, BigH * 0.55f, BrickJarShape.BigRadius) * swell;
-            for (int i = 0; i < bigPieces.Length; i++)
+            if (bigPieces != null && !bigSplit.gameObject.activeSelf && (hurt > 0f || bigShake > 0f)) Split(true);
+            for (int i = 0; bigPieces != null && bigSplit.gameObject.activeSelf && i < bigPieces.Length; i++)
             {
                 var at = look.BigPieces[i].At;
                 var outward = at - Vector3.up * BigMiddle;
@@ -476,14 +491,15 @@ namespace LOP
         {
             bigShake = 1f;
             int side = BrickJarShape.Side(dir), gone = 0;
-            foreach (var piece in bigPieces) if (!piece.gameObject.activeSelf) gone++;
-            int want = Mathf.RoundToInt(bigPieces.Length * 0.5f * hurt);
+            foreach (bool lost in bigGone) if (lost) gone++;
+            int want = Mathf.RoundToInt(bigGone.Length * 0.5f * hurt);
             while (gone < want)
             {
-                int k = Random.Range(0, bigPieces.Length);
-                for (int guard = 0; guard < bigPieces.Length && (!bigPieces[k].gameObject.activeSelf || OnFace(k)); guard++) k = (k + 7) % bigPieces.Length;
-                if (!bigPieces[k].gameObject.activeSelf || OnFace(k)) break;
-                bigPieces[k].gameObject.SetActive(false);
+                int k = Random.Range(0, bigGone.Length);
+                for (int guard = 0; guard < bigGone.Length && (bigGone[k] || OnFace(k)); guard++) k = (k + 7) % bigGone.Length;
+                if (bigGone[k] || OnFace(k)) break;
+                bigGone[k] = true;
+                if (bigPieces != null) bigPieces[k].gameObject.SetActive(false);
                 gone++;
                 var at = look.BigPieces[k].At;
                 fx.Throw(stage, mine, look.BigPieces[k].Mesh, big.TransformPoint(at), look.BigGlaze,
@@ -503,9 +519,9 @@ namespace LOP
         /// <summary>큰 장독이 터진다. 위 탑이 크게 내려앉는다.</summary>
         public void BreakBig()
         {
-            for (int i = 0; i < bigPieces.Length; i++)
+            for (int i = 0; i < bigGone.Length; i++)
             {
-                if (!bigPieces[i].gameObject.activeSelf) continue;
+                if (bigGone[i]) continue;
                 var at = look.BigPieces[i].At;
                 float up = at.y - BigH * 0.4f;
                 fx.Throw(stage, mine, look.BigPieces[i].Mesh, big.TransformPoint(at), look.BigGlaze, stage.TransformDirection(new Vector3(
@@ -526,6 +542,9 @@ namespace LOP
 
         /// <summary>하늘에서 떨어진 탑이 닿았다(입장).</summary>
         public void LandFromSky() => squash = 1.4f;
+
+        /// <summary>깨지는 층의 문제. 맨 아래는 화면에 떠 있던 것이다 — 한 번 틀린 층은 처음 낸 문제와 다르다.</summary>
+        public BrickCell Broken(BrickSequence sequence, int from, int k) => k == 0 && floor == from && cell != null ? cell : sequence?.At(from + k, 0);
 
         /// <summary>한 층(맨 아래에서 <paramref name="k"/>번째)만 먼저 터뜨린다. 위층은 그대로 서 있는다.</summary>
         public void Pop(int k, int answer, int dir)
@@ -554,7 +573,7 @@ namespace LOP
             bool popped = mega && mine;
             for (int k = 0; k < floors && !popped; k++)
             {
-                var broken = sequence?.At(from + k, 0);
+                var broken = Broken(sequence, from, k);
                 int answer = broken != null ? broken.Answer : dir;
                 for (int side = 0; side < 2; side++)
                     FlySmall(side, stage.TransformPoint(SmallJarLocal(k, side)), side != answer, mega ? 1.5f : 1f);

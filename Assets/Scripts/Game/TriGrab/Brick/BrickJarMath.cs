@@ -40,14 +40,10 @@ namespace LOP
             !double.IsNaN(tick) && BrickMatch.IsCooled(p, (long)System.Math.Floor(tick));
 
         /// <summary>식기까지 남은 비율(1 방금, 0 식음). 안 식는 때(큰 장독 앞·맨 처음)는 1.</summary>
-        public static float FuseLeft(BrickSequence sequence, BrickPlayer p, double tick)
+        public static float FuseLeft(BrickPlayer p, double tick)
         {
             if (p.FuseUntilTick < 0 || double.IsNaN(tick)) return 1f;
-            int length = BrickConfig.FuseTicks(p.Idx);
-            var next = sequence?.At(p.Idx, 0);
-            var broken = p.Idx > 0 ? sequence?.At(p.Idx - 1, 0) : null;
-            if (next != null && broken != null && next.Level > broken.Level) length += BrickConfig.LevelUpTicks;
-            return Mathf.Clamp01((float)((p.FuseUntilTick - tick) / length));
+            return Mathf.Clamp01((float)((p.FuseUntilTick - tick) / System.Math.Max(1L, p.FuseUntilTick - p.LastTick)));
         }
 
         /// <summary>곧 또 틀려 길게 기절한 것인가.</summary>

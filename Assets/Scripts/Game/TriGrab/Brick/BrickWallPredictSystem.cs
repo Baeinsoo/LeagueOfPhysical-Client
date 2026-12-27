@@ -33,7 +33,7 @@ namespace LOP
             var command = entity?.Get<InputBuffer>()?.Current;
             if (command != null && command.Fire)
             {
-                state.PredictSwipe(BrickWallSeats.DirFromYaw(command.AimYaw), tick);
+                state.PredictSwipe(LOP.TriGrab.Brick.BrickAim.DirOf(command.AimYaw), tick, LOP.TriGrab.Brick.BrickAim.QuestionOf(command.AimYaw));
             }
             swipeInput.Release();
         }

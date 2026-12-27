@@ -125,7 +125,7 @@ namespace LOP
         public static readonly Color VignetteColor = new Color(90f / 255f, 0f, 20f / 255f);
         /// <summary>가장자리 어둠이 덮는 띠 — 화면 가장자리에서 안쪽으로 이 몫(0~1)까지만. 그 안쪽(글자)은 늘 0.</summary>
         public const float VignetteBand = 0.1f;
-        public const string LastThreeText = "마지막 3개!";
+        public static string LastText(int remaining) => $"마지막 {remaining}개!";
         public static readonly Color LastThreeColor = new Color(1f, 0.624f, 0.11f);
 
         /// <summary>막판인가: 판 중(Live)·내가 아직 못 끝냄·남은 장독 3개 이하.</summary>
@@ -143,9 +143,9 @@ namespace LOP
             }
         }
 
-        /// <summary>"마지막 3개!"는 판당 한 번 — 판 중에 내가 깨서 남은 장독이 딱 3이 됐을 때.</summary>
+        /// <summary>"마지막 3개!"는 판당 한 번 — 판 중에 내가 깨서 남은 장독이 처음 3개 이하가 됐을 때(네 층을 깨면 3을 건너뛴다).</summary>
         public static bool ShouldSayLastThree(bool said, int remainingAfter, bool live)
-            => !said && live && remainingAfter == TenseRemaining;
+            => !said && live && remainingAfter > 0 && remainingAfter <= TenseRemaining;
 
         /// <summary>판이 되감겨 남은 수가 다시 4개 이상이 되면 "마지막 3개!"를 다시 말할 수 있게 푼다.</summary>
         public static bool ResetLastThree(bool said, int remaining) => said && remaining <= TenseRemaining;

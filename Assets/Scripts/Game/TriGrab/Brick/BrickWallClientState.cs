@@ -12,7 +12,7 @@ namespace LOP
     public class BrickWallClientState
     {
         private readonly IGameDataStore gameDataStore;
-        private readonly List<(long tick, int dir)> localStrikes = new List<(long, int)>();
+        private readonly List<(long tick, int dir, int question)> localStrikes = new List<(long, int, int)>();
 
         private readonly Func<long> gameplayStartTick;
         private bool warnedNoState;
@@ -80,11 +80,12 @@ namespace LOP
             return IsOpen(tick) && !Me.Done && tick >= Me.StunUntilTick && tick >= Me.LockUntilTick;
         }
 
-        public void PredictSwipe(int dir, long tick)
+        public void PredictSwipe(int dir, long tick, int question = BrickAim.AnyQuestion)
         {
             if (!IsOpen(tick)) return;
-            if (BrickMatch.ApplyStrike(Match.Sequence, Me, dir, tick, tick) == BrickStrikeResult.Ignored) return;
-            localStrikes.Add((tick, dir));
+            int asked = BrickAim.QuestionOf(Me);
+            if (BrickMatch.ApplyStrike(Match.Sequence, Me, dir, tick, tick, question) == BrickStrikeResult.Ignored) return;
+            localStrikes.Add((tick, dir, asked));
             Changed?.Invoke();
         }
 

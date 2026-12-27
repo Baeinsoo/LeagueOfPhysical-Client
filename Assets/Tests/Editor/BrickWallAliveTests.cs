@@ -96,12 +96,15 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 마지막_3개는_판_중_딱_3이_됐을_때_한_번()
+        public void 마지막_몇_개는_판_중_3개_이하가_됐을_때_한_번()
         {
             Assert.IsTrue(BrickWallAlive.ShouldSayLastThree(false, 3, true));
             Assert.IsFalse(BrickWallAlive.ShouldSayLastThree(true, 3, true), "판당 한 번");
             Assert.IsFalse(BrickWallAlive.ShouldSayLastThree(false, 4, true));
-            Assert.IsFalse(BrickWallAlive.ShouldSayLastThree(false, 2, true));
+            Assert.IsTrue(BrickWallAlive.ShouldSayLastThree(false, 1, true), "네 층을 한꺼번에 깨 3을 건너뛰었다");
+            Assert.IsFalse(BrickWallAlive.ShouldSayLastThree(false, 0, true), "다 깼다");
+            Assert.AreEqual("마지막 3개!", BrickWallAlive.LastText(3));
+            Assert.AreEqual("마지막 1개!", BrickWallAlive.LastText(1));
             Assert.IsFalse(BrickWallAlive.ShouldSayLastThree(false, 3, false), "판 밖");
         }
 

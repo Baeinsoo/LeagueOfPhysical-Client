@@ -42,6 +42,8 @@ namespace LOP
         public Mesh Jar, SmallJar, Plate, SmallPlate, Core, Quad, Rays;
         public Mesh PedestalBase, PedestalColumn, PedestalBand, PedestalTop, PedestalRim, Cube;
         public Mesh HammerBody, HammerBellows, HammerCap, Stick, Grip, Knob, Star;
+        /// <summary>큰 장독 조각을 다 맞춰 한 덩어리로 만든 것.</summary>
+        public Mesh BigWhole;
         public BrickJarMeshes.Piece[] JarPieces, JarPiecesFine, BigPieces, SmallPieces;
 
         /// <summary>장독 유약 셋(0 줄무늬 짝 / 1 옆 장독 / 2 가운데 장독)과 큰 장독.</summary>
@@ -94,6 +96,7 @@ namespace LOP
             JarPiecesFine = Own(BrickJarMeshes.Shatter(profile, 9, 3, 0.05f, 9));
             BigPieces = Own(BrickJarMeshes.Shatter(
                 BrickJarMeshes.JarProfile(BrickJarShape.BigRadius, BrickJarShape.BigHeight), 12, 5, 0.10f, 21));
+            BigWhole = Own(BrickJarMeshes.Whole("BigWhole", BigPieces));
             var small = BrickJarMeshes.JarProfile(BrickJarShape.SmallRadius, H);
             SmallJar = Own(BrickJarMeshes.Lower(BrickJarMeshes.Lathe("SmallJar", small, 32, true, H * 0.62f, H * 0.73f), H * 0.5f));
             SmallPieces = Own(BrickJarMeshes.Shatter(small, 6, 2, 0.045f, 5));

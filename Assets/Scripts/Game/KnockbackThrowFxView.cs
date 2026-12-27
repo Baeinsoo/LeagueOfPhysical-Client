@@ -13,26 +13,26 @@ namespace LOP
         private const float PunchOutSeconds = 0.04f;
         private const float PunchHoldSeconds = 0.1f;
         private const float PunchBackSeconds = 0.12f;
-        private const float TurnOutSeconds = 0.05f;
+        private const float TurnOutDegreesPerSecond = 3600f;
         //  연사 간격(0.26초)보다 길어야 연사하는 동안 몸이 왔다 갔다 하지 않는다.
         private const float TurnHoldSeconds = 0.45f;
-        private const float TurnBackSeconds = 0.2f;
+        private const float TurnBackDegreesPerSecond = 900f;
 
         /// <summary>팔을 뻗은 정도를 한 프레임 나아가게 한다. <paramref name="age"/>는 쏜 뒤 지난 시간.</summary>
         public static float NextPunch(float weight, float age, float dt)
-            => Next(weight, age, dt, PunchOutSeconds, PunchHoldSeconds, PunchBackSeconds);
+            => age < PunchHoldSeconds
+                ? Mathf.MoveTowards(weight, 1f, dt / PunchOutSeconds)
+                : Mathf.MoveTowards(weight, 0f, dt / PunchBackSeconds);
 
-        /// <summary>몸을 돌린 정도를 한 프레임 나아가게 한다.</summary>
-        public static float NextTurn(float weight, float age, float dt)
-            => Next(weight, age, dt, TurnOutSeconds, TurnHoldSeconds, TurnBackSeconds);
-
-        private static float Next(float weight, float age, float dt, float outSeconds, float holdSeconds, float backSeconds)
-            => age < holdSeconds
-                ? Mathf.MoveTowards(weight, 1f, dt / outSeconds)
-                : Mathf.MoveTowards(weight, 0f, dt / backSeconds);
-
-        /// <summary>지난 각도에서 가까운 쪽으로 이어지는 각도 — 정반대 근처에서 부호가 바뀌어도 몸이 휙 돌지 않는다.</summary>
-        public static float Unwrap(float last, float next) => last + Mathf.DeltaAngle(last, next);
+        /// <summary>
+        /// 몸을 돌린 각도를 한 프레임 나아가게 한다. 쏘는 동안은 <paramref name="toAim"/>으로, 그 뒤엔 0으로 — 늘 가까운 쪽으로 돈다.
+        /// </summary>
+        public static float NextYaw(float yaw, float toAim, float age, float dt)
+        {
+            bool aiming = age < TurnHoldSeconds;
+            float step = (aiming ? TurnOutDegreesPerSecond : TurnBackDegreesPerSecond) * dt;
+            return Mathf.DeltaAngle(0f, Mathf.MoveTowardsAngle(yaw, aiming ? toAim : 0f, step));
+        }
 
         private class Entry
         {
@@ -40,7 +40,6 @@ namespace LOP
             public KnockbackThrowPose pose;
             public Vector3 aim;
             public float age;
-            public float turn;
             public float punch;
             public float yaw;
         }
@@ -89,14 +88,13 @@ namespace LOP
                     entry.pose = new KnockbackThrowPose(ChibiRig.AnimatorOf(entry.visual));
                 }
 
-                entry.turn = NextTurn(entry.turn, entry.age, dt);
                 entry.punch = NextPunch(entry.punch, entry.age, dt);
-                entry.age += dt;
                 var body = entry.visual.transform;
-                float yaw = Vector3.SignedAngle(Vector3.ProjectOnPlane(body.forward, Vector3.up), entry.aim, Vector3.up);
-                entry.yaw = Unwrap(entry.yaw, yaw);
-                entry.pose.Apply(entry.yaw, entry.aim, entry.turn, entry.punch);
-                if (entry.turn <= 0f && entry.punch <= 0f && entry.age > TurnHoldSeconds) done.Add(pair.Key);
+                float toAim = Vector3.SignedAngle(Vector3.ProjectOnPlane(body.forward, Vector3.up), entry.aim, Vector3.up);
+                entry.yaw = NextYaw(entry.yaw, toAim, entry.age, dt);
+                entry.age += dt;
+                entry.pose.Apply(entry.yaw, entry.aim, entry.punch);
+                if (entry.yaw == 0f && entry.punch <= 0f && entry.age > TurnHoldSeconds) done.Add(pair.Key);
             }
             foreach (var id in done) entries.Remove(id);
         }

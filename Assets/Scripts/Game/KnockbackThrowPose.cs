@@ -42,6 +42,7 @@ namespace LOP
         private readonly Bone lowerArm;
         private readonly Bone[] bones;
         private readonly Transform hand;
+        private readonly Transform model;
 
         public KnockbackThrowPose(Animator animator)
         {
@@ -50,27 +51,29 @@ namespace LOP
             chest = new Bone(Find(HumanBodyBones.Chest));
             upperArm = new Bone(Find(HumanBodyBones.RightUpperArm));
             lowerArm = new Bone(Find(HumanBodyBones.RightLowerArm));
+            model = animator != null ? animator.transform : null;
             hand = Find(HumanBodyBones.RightHand);
             bones = new[] { hips, chest, upperArm, lowerArm };
         }
 
-        /// <param name="bodyYaw">몸이 보는 쪽에서 쏘는 쪽까지의 각도.</param>
-        /// <param name="turn">몸을 돌린 정도 0~1.</param>
-        /// <param name="punch">팔을 뻗은 정도 0~1. 둘 다 0이면 애니메이터 자세로 되돌린다.</param>
-        public void Apply(float bodyYaw, Vector3 aim, float turn, float punch)
+        /// <param name="bodyYaw">몸을 옆으로 돌릴 각도(몸이 보는 쪽 기준).</param>
+        /// <param name="punch">팔을 뻗은 정도 0~1. 각도와 둘 다 0이면 애니메이터 자세로 되돌린다.</param>
+        public void Apply(float bodyYaw, Vector3 aim, float punch)
         {
             foreach (var b in bones) b.Begin();
-            Yaw(hips.Transform, bodyYaw * turn);
-            Yaw(chest.Transform, -ChestTwistDegrees * punch);
+            //  맞아서 젖혀진 Model은 위쪽도 기울어 있다. 세상의 위쪽으로 돌리면 젖혀진 방향까지 함께 돌아 거꾸로 눕는다.
+            var up = model != null ? model.up : Vector3.up;
+            Yaw(hips.Transform, bodyYaw, up);
+            Yaw(chest.Transform, -ChestTwistDegrees * punch, up);
             Point(upperArm.Transform, lowerArm.Transform, aim, punch);
             Point(lowerArm.Transform, hand, aim, punch);
-            bool active = turn > 0f || punch > 0f;
+            bool active = bodyYaw != 0f || punch > 0f;
             foreach (var b in bones) b.End(active);
         }
 
-        private static void Yaw(Transform bone, float degrees)
+        private static void Yaw(Transform bone, float degrees, Vector3 up)
         {
-            if (bone != null) bone.rotation = Quaternion.AngleAxis(degrees, Vector3.up) * bone.rotation;
+            if (bone != null) bone.rotation = Quaternion.AngleAxis(degrees, up) * bone.rotation;
         }
 
         private static void Point(Transform bone, Transform tip, Vector3 aim, float weight)

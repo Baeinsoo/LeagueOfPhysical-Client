@@ -54,6 +54,9 @@ namespace LOP.UI
         public IReadOnlyList<Row> ResultRows => rows;
         public bool StunVisible { get; private set; }
         public float StunLeft01 { get; private set; }
+        /// <summary>내 화살이 맞은 횟수 — 화면이 이 수가 바뀔 때 조준점에 "맞았다" 표시를 한 번 튕긴다.</summary>
+        public int MyHitCount { get; private set; }
+        public bool MyLastHitWasTrap { get; private set; }
         public Camera Camera => cameraController != null ? cameraController.MainCamera : null;
 
         public ArcheryCatapultHudViewModel(GameFramework.Runner.IRunner runner, ArcheryWorld world, ArcheryCourse course,
@@ -150,6 +153,11 @@ namespace LOP.UI
                     continue;
                 }
                 var hit = (ArcheryTargetHitEvent)WorldEventWire.FromWire(rec);
+                if (hit.shooterId == gameDataStore.userEntityId)
+                {
+                    MyHitCount++;
+                    MyLastHitWasTrap = hit.points < 0 || hit.stunUntilTick > 0;
+                }
                 if (hit.shooterId == gameDataStore.userEntityId && hit.stunUntilTick > 0 && hit.stunUntilTick > hit.hitTick)
                 {
                     myStunUntilTick = hit.stunUntilTick;

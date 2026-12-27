@@ -146,6 +146,11 @@ namespace LOP
                 return;   // 앞이 온통 막혔다 — 날갯짓해도 소용없으니 그냥 둔다
             }
 
+            //  제 날갯짓으로 제 대시를 끊지 않게 — 지른 길은 이미 앞이 뚫린 것을 보고 골랐다.
+            if ((entity.Get<FlappyDash>()?.DashRemaining ?? 0f) > 0f)
+            {
+                return;
+            }
             TryDash(entity, position, deltaTime);
 
             //  몸 반지름만큼은 가장자리에서 떨어져 지나간다.
@@ -187,7 +192,7 @@ namespace LOP
             }
 
             //  대시로 나아가는 거리. 이만큼 앞이 뚫려 있을 때만 지른다 —
-            //  대시 중엔 날갯짓이 안 먹어 궤도를 못 고치므로, 막힌 데로 지르면 그대로 박는다.
+            //  대시 중엔 이 봇이 날갯짓을 안 해 궤도를 못 고치므로, 막힌 데로 지르면 그대로 박는다.
             float reach = FlappyDashCurve.Distance(config.ForwardSpeed, config.DashDuration, config.DashDuration,
                                                    config.DashMult, deltaTime);
             for (float ahead = DashProbeStep; ahead <= reach; ahead += DashProbeStep)

@@ -51,6 +51,19 @@ namespace LOP.Tests
             Assert.AreEqual(4f, rest.z, 1e-4);
         }
 
+        [TestCase(0.26f)]
+        [TestCase(0.33f)]
+        public void 밤에는_관중석으로_떠오르지_않고_단상_위를_달린다(float baseline)
+        {
+            for (float t = 0f; t <= RunOutTimeline.Duration; t += 0.05f)
+            {
+                var pose = RunOutTimeline.Evaluate(t, 4f);
+                var feet = LobbyBackdrop.RunOutViewport(baseline, 4f, pose.Zoom, pose.Shrink, true);
+                Assert.That(feet.y, Is.InRange(baseline - 0.01f, baseline + 0.08f), $"발 {t:0.00}초");
+            }
+            Assert.AreEqual(baseline, LobbyBackdrop.RunOutViewport(baseline, 4f, 1f, 1f, true).y, 1e-4);
+        }
+
         [Test]
         public void 카메라는_지금_자세에서_선수_뒤로_간다()
         {

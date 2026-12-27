@@ -50,13 +50,12 @@ namespace LOP.UI
                 .Subscribe(charge => dashFill.style.height = Length.Percent(charge * 100f))
                 .AddTo(_subscriptions);
 
-            //  깊이 떨어질수록 차오르는 색이 하늘 → 노랑 → 주황. 안 떨어지면 USS 색으로 돌아간다.
-            _viewModel.DiveHeat
-                .Subscribe(heat =>
+            //  깊이 떨어질수록 차오르는 색이 하늘 → 노랑 → 주황 → 무지개. 안 떨어지면 USS 색으로 돌아간다.
+            _viewModel.DiveColor
+                .Subscribe(c =>
                 {
-                    if (heat > 0.1f)
+                    if (c.a > 0f)
                     {
-                        Color c = FlappyDiveFx.HeatColor(heat);
                         c.a = 0.8f;
                         dashFill.style.backgroundColor = c;
                     }
@@ -186,6 +185,10 @@ namespace LOP.UI
                 //  배경이 밝은 곳에서도 읽히게 남색 판에 담는다.
                 label.style.fontSize = 44f + 28f * popup.Strength;
                 label.style.color = FlappyDiveFx.HeatColor(popup.Strength);
+                if (popup.Strength >= 1f)
+                {
+                    label.text = FlappyDiveFx.RainbowText(popup.Text);
+                }
                 label.style.backgroundColor = new Color(0.14f, 0.12f, 0.35f, 0.85f);
                 label.style.borderTopLeftRadius = label.style.borderTopRightRadius = 18f;
                 label.style.borderBottomLeftRadius = label.style.borderBottomRightRadius = 18f;

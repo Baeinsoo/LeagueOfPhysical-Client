@@ -28,6 +28,7 @@ namespace LOP
         private static readonly Color HeatOrange = new Color(1f, 0.54f, 0.24f, 1f);
         //  남의 새는 그림의 움직임으로 보므로 그림이 한 장 멈칫하면 낙하가 끊긴 것처럼 보인다 — 이만큼(초)은 이어진 것으로 친다.
         private const float RemoteDiveGrace = 0.1f;
+        private const float RainbowTurns = 0.9f;     // 무지개가 1초에 도는 바퀴
         private const float RushVolume = 0.12f;
         private const float GainShown = 0.08f;       // 이보다 적게 모은 낙하는 숫자를 안 띄운다(칸)
         private const float GainFull = 0.6f;         // 이만큼 모으면 숫자가 가장 크다(칸)
@@ -58,6 +59,7 @@ namespace LOP
         private AudioClip rushClip;
         private AudioClip stepClip;
         private Sprite ringSprite;
+        private Sprite rainbowRingSprite;
         private SpriteRenderer ring;
         private int heatStep;
         private float diveFrom;
@@ -91,6 +93,8 @@ namespace LOP
         internal int ScatterCount => scatters.Count;
         internal float FillVolume => fill != null ? fill.volume : 0f;   // 테스트 seam — 게이지 차는 소리 크기
         internal float HeatOf(string entityId) => birds.TryGetValue(entityId, out var b) ? b.Heat : 0f;
+        internal bool RainbowRing => ring.sprite == rainbowRingSprite;
+        internal Color StreakColorOf(string entityId, int index) => birds[entityId].Streaks[index].color;
         internal float FillPitch => fill != null ? fill.pitch : 0f;     // 테스트 seam — 게이지 차는 소리 높이
 
         private class Bird
@@ -103,6 +107,7 @@ namespace LOP
             public float DiveTime;   // 이어 떨어진 시간(초)
             public float NotDiving;  // 낙하가 끊긴 지 얼마나 됐나(초)
             public float Heat;       // 0~1, 깊은 낙하 맵에서만
+            public bool Rainbow;     // 가장 빨리 차는 중 — 꽉 차서 더 안 차면 아니다(남의 새 게이지는 모르니 깊이만 본다)
             public bool Seen;        // 이번 프레임에 그림을 찾았나
             public Color Tint = Cyan; // 지금 색(단계 색으로 부드럽게 옮겨 간다)
             public int ActiveStreaks;
@@ -194,6 +199,7 @@ namespace LOP
                     bird.DiveTime = 0f;
                 }
                 bird.Heat = Deep ? Mathf.Clamp01(bird.DiveTime / rules.DiveRampSeconds) : 0f;
+                bird.Rainbow = target > 0f && bird.Heat >= 1f && (mine == false || (entity.Get<FlappyDash>()?.Charge ?? 0f) < FlappyDash.MaxCharge);
                 AnimateBird(bird, center, deltaTime);
 
                 if (mine)
@@ -232,8 +238,8 @@ namespace LOP
                 FadeFill(deltaTime);
                 diving = false;
                 lastCharge = -1f;   // 다시 나타나면 처음 보는 게이지부터 센다
-                ShowRing(default, 0f);
-                feed.SetDiveHeat(0f);
+                ShowRing(default, 0f, false);
+                feed.SetDiveColor(Color.clear);
             }
         }
 
@@ -241,6 +247,20 @@ namespace LOP
 
         /// <summary>깊이 색: 하늘 → 노랑(0.4부터) → 주황(0.8부터). 섞지 않고 단계로 바뀌어 "지금부터 빨리 찬다"가 읽힌다.</summary>
         internal static Color HeatColor(float heat) => heat < 0.4f ? HeatSky : heat < 0.8f ? HeatYellow : HeatOrange;
+
+        /// <summary>가장 빨리 차는 깊이(1)의 색 — 돌고 도는 무지개. 툰 배경에 어울리게 살짝 옅다.</summary>
+        internal static Color Rainbow(float turn) => Color.HSVToRGB(Mathf.Repeat(turn, 1f), 0.6f, 1f);
+
+        /// <summary>글자마다 다른 무지개 색(UI Toolkit 서식 글자).</summary>
+        internal static string RainbowText(string text)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < text.Length; i++)
+            {
+                sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(Rainbow(i / (float)text.Length))).Append('>').Append(text[i]).Append("</color>");
+            }
+            return sb.ToString();
+        }
 
         //  게이지 차는 소리를 목표 0으로 서서히 줄이고, 다 줄면 멈춘다(내 새가 안 보일 때 전용).
         private void FadeFill(float deltaTime)
@@ -286,7 +306,7 @@ namespace LOP
             float level = Deep ? bird.Heat : Level(bird.Strength);
             //  색은 단계 색으로 부드럽게 옮겨 간다. 꺼지면 다음 충전이 옅은 하늘부터 시작하게 그쪽으로 되돌린다.
             Color target = on ? (Deep ? HeatColor(level) : TierColor(level)) : LightCyan;
-            bird.Tint = Color.Lerp(bird.Tint, target, Mathf.Min(1f, deltaTime * 12f));
+            bird.Tint = bird.Rainbow ? Rainbow(time * RainbowTurns) : Color.Lerp(bird.Tint, target, Mathf.Min(1f, deltaTime * 12f));
 
             var ac = bird.Tint;
             float alpha = on ? 0.3f + 0.35f * level : 0f;
@@ -307,7 +327,7 @@ namespace LOP
                 var st = bird.Streaks[i];
                 st.transform.position = new Vector3(center.x + Mathf.Cos(ang) * 0.45f - 0.15f,
                                                     center.y + 0.4f + bird.Phase[i] * (1.4f + 0.8f * level), center.z + 0.2f);
-                var sc = bird.Tint;
+                var sc = bird.Rainbow ? Rainbow(time * RainbowTurns + i / (float)bird.Streaks.Length) : bird.Tint;
                 sc.a = i < bird.ActiveStreaks ? Mathf.Sin(bird.Phase[i] * Mathf.PI) * (0.35f + 0.55f * level) : 0f;
                 st.color = sc;
             }
@@ -333,8 +353,8 @@ namespace LOP
             UpdateGain(center, charge, strength > 0f, stunned);
             wasStunned = stunned;
             lastCharge = charge;
-            feed.SetDiveHeat(bird.Heat);
-            ShowRing(center, bird.Heat);
+            feed.SetDiveColor(bird.Rainbow ? Rainbow(time * RainbowTurns) : bird.Heat > 0.1f ? HeatColor(bird.Heat) : Color.clear);
+            ShowRing(center, bird.Heat, bird.Rainbow);
 
             //  게이지 차는 소리(10-26 사용자: 반짝 차오름이 별로 — 작게, 일반 게이지 차는 소리로): 차는 동안
             //  (fraction < 1f, 꽉 찼을 때 끈다 — 기운은 그대로, 소리만) 조용한 사인파를 조금씩 키운다. 세기가 셀수록
@@ -468,10 +488,13 @@ namespace LOP
         }
 
         //  내 새 둘레의 고리 — 깊을수록 크고 진하다.
-        private void ShowRing(Vector3 center, float heat)
+        private void ShowRing(Vector3 center, float heat, bool rainbow)
         {
-            Color c = HeatColor(heat);
-            c.a = heat > 0.1f ? 0.25f + 0.35f * heat : 0f;
+            //  무지개일 때는 색을 그림에 담은 고리를 돌린다.
+            ring.sprite = rainbow ? rainbowRingSprite : ringSprite;
+            ring.transform.rotation = rainbow ? Quaternion.Euler(0f, 0f, time * RainbowTurns * 360f) : Quaternion.identity;
+            Color c = rainbow ? Color.white : HeatColor(heat);
+            c.a = rainbow ? 0.9f : heat > 0.1f ? 0.25f + 0.35f * heat : 0f;
             ring.color = c;
             ring.transform.position = new Vector3(center.x, center.y, center.z + 0.05f);
             ring.transform.localScale = Vector3.one * (1.5f + 0.4f * heat);
@@ -547,7 +570,8 @@ namespace LOP
             step.spatialBlend = 0f;
             rushClip = MakeRushClip();
             stepClip = MakeStepClip();
-            ringSprite = MakeRing();
+            ringSprite = MakeRing(rainbow: false);
+            rainbowRingSprite = MakeRing(rainbow: true);
             ring = MakeSprite("DiveRing", ringSprite, 2, Color.clear);
         }
 
@@ -570,7 +594,7 @@ namespace LOP
         }
 
         //  둥근 고리(안팎 끝이 부드럽다).
-        private static Sprite MakeRing()
+        private static Sprite MakeRing(bool rainbow)
         {
             const int size = 128;
             var pixels = new Color32[size * size];
@@ -580,7 +604,9 @@ namespace LOP
                 for (int x = 0; x < size; x++)
                 {
                     float d = Mathf.Sqrt((x - half) * (x - half) + (y - half) * (y - half)) / half;
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01((0.13f - Mathf.Abs(d - 0.85f)) / 0.05f)));
+                    Color32 c = rainbow ? (Color32)Rainbow(Mathf.Atan2(y - half, x - half) / (2f * Mathf.PI)) : new Color32(255, 255, 255, 255);
+                    c.a = (byte)(255 * Mathf.Clamp01((0.13f - Mathf.Abs(d - 0.85f)) / 0.05f));
+                    pixels[y * size + x] = c;
                 }
             }
             return SpriteFrom(pixels, size, size, "FlappyDiveRing");
@@ -745,7 +771,7 @@ namespace LOP
             announcedStacks = -1;
             diving = false;
             heatStep = 0;
-            feed.SetDiveHeat(0f);
+            feed.SetDiveColor(Color.clear);
             if (ring != null) { ring.color = Color.clear; }
             if (fill != null)
             {
@@ -769,7 +795,7 @@ namespace LOP
             ClearAll();
             DestroyObject(root);
             root = null;
-            foreach (var sprite in new[] { glow, streak, ringSprite })
+            foreach (var sprite in new[] { glow, streak, ringSprite, rainbowRingSprite })
             {
                 if (sprite != null)
                 {
@@ -778,7 +804,7 @@ namespace LOP
                     DestroyObject(tex);
                 }
             }
-            glow = streak = ringSprite = null;
+            glow = streak = ringSprite = rainbowRingSprite = null;
             DestroyObject(rushClip);
             DestroyObject(stepClip);
             rushClip = stepClip = null;

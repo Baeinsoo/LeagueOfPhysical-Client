@@ -15,10 +15,10 @@ ART, ONLY = ARGS[0], set(ARGS[1:])
 OUT = os.path.join(ART, 'Models', 'MineGrandPrix')
 TAU = math.tau
 
-# 확정 웹 시안(docs/mockups/flappy-mine/draw.js)의 색.
+# 웹 시안(docs/mockups/flappy-mine/draw.js)의 색에서, 흙빛 굴에 맞춰 열차·구리·나무·돌을 다시 정했다.
 PALETTE = dict(
-    Ink='241f58', Cream='fff0cf', Hazard='ffd257', Yellow='ffbd42', Amber='e08f24', Orange='ff7a2f', Red='c94a2b', Gold='ffd257',
-    Copper='c4603a', CopperDark='a94d31', Bolt='ffd9b0', Wood='a3683f', WoodDark='74482e', Shade='4a3150', RockBrown='8a4f2c', RockLight='b9733f',
+    Ink='241f58', Cream='fff0cf', Hazard='ffd257', Yellow='ffbd42', Amber='e08f24', Orange='e5482f', Red='a9302a', Gold='ffd257',
+    Copper='d9704a', CopperDark='b5533a', Bolt='ffd9b0', Wood='c58a52', WoodDark='946038', Shade='4a3150', RockBrown='c4977a', RockLight='e6c3a0',
     Glow='fff3b8', Aqua='5fd3ff', Pink='ff8fd0', Steel='596184', SteelLight='9aa3c8', Navy='2c3160', Tooth='eef1fb', Blue='3d8fc4',
     Skin='ffdcc0', Mouth='a8483c', Violet='4a42ab', Mauve='a8506a', MauveLight='c46a7c', ShirtRed='e8896a', ShirtBlue='7fb0d8', ShirtGreen='8fbf8a',
     WoodFar='c08a5e')
@@ -530,22 +530,9 @@ def chute_rim():
     return p
 
 
-def mountain_wheel():
-    """먼 배경의 큰 톱니바퀴 그림자. 반지름 1."""
-    p = Part('FarWheel')
-    n = 24
-    pts = []
-    for q in range(n):
-        a = q * TAU / n
-        e = 1 if q % 4 < 2 else .86
-        pts.append((e * math.cos(a), e * math.sin(a)))
-    p.poly(pts, 0, .05, 'Far', 0)
-    return p
-
-
 PARTS = [pipe_lip, pipe_body, pipe_rib, pad, boulder, loco, ore_car, big_wheel, bucket, jaw_wheel, jaw_post, lift_down, lift_up, lift_rope,
          sheave, tub, tub_hanging, tie, trestle, lambda: fan('FanRed', 'ShirtRed'), lambda: fan('FanBlue', 'ShirtBlue'),
-         lambda: fan('FanGreen', 'ShirtGreen'), stand, headframe, arch, booth, flag, beacon, chute_rim, mountain_wheel]
+         lambda: fan('FanGreen', 'ShirtGreen'), stand, headframe, arch, booth, flag, beacon, chute_rim]
 
 def bake_palette():
     n = CELLS * 4

@@ -47,19 +47,19 @@ namespace LOP
 
         public Observable<FlappyMotePopup> Popups => _popups;
 
-        private readonly ReactiveProperty<float> _diveHeat = new ReactiveProperty<float>(0f);
+        private readonly ReactiveProperty<Color> _diveColor = new ReactiveProperty<Color>(Color.clear);
 
-        /// <summary>내 새가 얼마나 깊이 떨어지는 중인가(0~1). 대시 버튼의 차오르는 색이 따라간다.</summary>
-        public ReadOnlyReactiveProperty<float> DiveHeat => _diveHeat;
+        /// <summary>내 새의 지금 낙하 색. 대시 버튼의 차오르는 색이 따라간다. 떨어지는 중이 아니면 투명(<see cref="Color.clear"/>).</summary>
+        public ReadOnlyReactiveProperty<Color> DiveColor => _diveColor;
 
-        public void SetDiveHeat(float heat) => _diveHeat.Value = heat;
+        public void SetDiveColor(Color color) => _diveColor.Value = color;
 
         public void Publish(FlappyMotePopup popup) => _popups.OnNext(popup);
 
         public void Dispose()
         {
             _popups.Dispose();
-            _diveHeat.Dispose();
+            _diveColor.Dispose();
         }
     }
 }

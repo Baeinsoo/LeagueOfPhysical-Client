@@ -530,22 +530,9 @@ def chute_rim():
     return p
 
 
-def mountain_wheel():
-    """먼 배경의 큰 톱니바퀴 그림자. 반지름 1."""
-    p = Part('FarWheel')
-    n = 24
-    pts = []
-    for q in range(n):
-        a = q * TAU / n
-        e = 1 if q % 4 < 2 else .86
-        pts.append((e * math.cos(a), e * math.sin(a)))
-    p.poly(pts, 0, .05, 'Far', 0)
-    return p
-
-
 PARTS = [pipe_lip, pipe_body, pipe_rib, pad, boulder, loco, ore_car, big_wheel, bucket, jaw_wheel, jaw_post, lift_down, lift_up, lift_rope,
          sheave, tub, tub_hanging, tie, trestle, lambda: fan('FanRed', 'ShirtRed'), lambda: fan('FanBlue', 'ShirtBlue'),
-         lambda: fan('FanGreen', 'ShirtGreen'), stand, headframe, arch, booth, flag, beacon, chute_rim, mountain_wheel]
+         lambda: fan('FanGreen', 'ShirtGreen'), stand, headframe, arch, booth, flag, beacon, chute_rim]
 
 def bake_palette():
     n = CELLS * 4

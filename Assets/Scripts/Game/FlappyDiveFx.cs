@@ -93,6 +93,8 @@ namespace LOP
         internal int ScatterCount => scatters.Count;
         internal float FillVolume => fill != null ? fill.volume : 0f;   // 테스트 seam — 게이지 차는 소리 크기
         internal float HeatOf(string entityId) => birds.TryGetValue(entityId, out var b) ? b.Heat : 0f;
+        internal bool RainbowRing => ring.sprite == rainbowRingSprite;
+        internal Color StreakColorOf(string entityId, int index) => birds[entityId].Streaks[index].color;
         internal float FillPitch => fill != null ? fill.pitch : 0f;     // 테스트 seam — 게이지 차는 소리 높이
 
         private class Bird
@@ -105,6 +107,7 @@ namespace LOP
             public float DiveTime;   // 이어 떨어진 시간(초)
             public float NotDiving;  // 낙하가 끊긴 지 얼마나 됐나(초)
             public float Heat;       // 0~1, 깊은 낙하 맵에서만
+            public bool Rainbow;     // 가장 빨리 차는 중 — 꽉 차서 더 안 차면 아니다(남의 새 게이지는 모르니 깊이만 본다)
             public bool Seen;        // 이번 프레임에 그림을 찾았나
             public Color Tint = Cyan; // 지금 색(단계 색으로 부드럽게 옮겨 간다)
             public int ActiveStreaks;
@@ -196,6 +199,7 @@ namespace LOP
                     bird.DiveTime = 0f;
                 }
                 bird.Heat = Deep ? Mathf.Clamp01(bird.DiveTime / rules.DiveRampSeconds) : 0f;
+                bird.Rainbow = target > 0f && bird.Heat >= 1f && (mine == false || (entity.Get<FlappyDash>()?.Charge ?? 0f) < FlappyDash.MaxCharge);
                 AnimateBird(bird, center, deltaTime);
 
                 if (mine)
@@ -234,7 +238,7 @@ namespace LOP
                 FadeFill(deltaTime);
                 diving = false;
                 lastCharge = -1f;   // 다시 나타나면 처음 보는 게이지부터 센다
-                ShowRing(default, 0f);
+                ShowRing(default, 0f, false);
                 feed.SetDiveColor(Color.clear);
             }
         }
@@ -299,11 +303,10 @@ namespace LOP
         private void AnimateBird(Bird bird, Vector3 center, float deltaTime)
         {
             bool on = bird.Strength > 0f;
-            bool rainbow = on && bird.Heat >= 1f;
             float level = Deep ? bird.Heat : Level(bird.Strength);
             //  색은 단계 색으로 부드럽게 옮겨 간다. 꺼지면 다음 충전이 옅은 하늘부터 시작하게 그쪽으로 되돌린다.
             Color target = on ? (Deep ? HeatColor(level) : TierColor(level)) : LightCyan;
-            bird.Tint = rainbow ? Rainbow(time * RainbowTurns) : Color.Lerp(bird.Tint, target, Mathf.Min(1f, deltaTime * 12f));
+            bird.Tint = bird.Rainbow ? Rainbow(time * RainbowTurns) : Color.Lerp(bird.Tint, target, Mathf.Min(1f, deltaTime * 12f));
 
             var ac = bird.Tint;
             float alpha = on ? 0.3f + 0.35f * level : 0f;
@@ -324,7 +327,7 @@ namespace LOP
                 var st = bird.Streaks[i];
                 st.transform.position = new Vector3(center.x + Mathf.Cos(ang) * 0.45f - 0.15f,
                                                     center.y + 0.4f + bird.Phase[i] * (1.4f + 0.8f * level), center.z + 0.2f);
-                var sc = rainbow ? Rainbow(time * RainbowTurns + i / (float)bird.Streaks.Length) : bird.Tint;
+                var sc = bird.Rainbow ? Rainbow(time * RainbowTurns + i / (float)bird.Streaks.Length) : bird.Tint;
                 sc.a = i < bird.ActiveStreaks ? Mathf.Sin(bird.Phase[i] * Mathf.PI) * (0.35f + 0.55f * level) : 0f;
                 st.color = sc;
             }
@@ -350,8 +353,8 @@ namespace LOP
             UpdateGain(center, charge, strength > 0f, stunned);
             wasStunned = stunned;
             lastCharge = charge;
-            feed.SetDiveColor(bird.Heat >= 1f ? Rainbow(time * RainbowTurns) : bird.Heat > 0.1f ? HeatColor(bird.Heat) : Color.clear);
-            ShowRing(center, bird.Heat);
+            feed.SetDiveColor(bird.Rainbow ? Rainbow(time * RainbowTurns) : bird.Heat > 0.1f ? HeatColor(bird.Heat) : Color.clear);
+            ShowRing(center, bird.Heat, bird.Rainbow);
 
             //  게이지 차는 소리(10-26 사용자: 반짝 차오름이 별로 — 작게, 일반 게이지 차는 소리로): 차는 동안
             //  (fraction < 1f, 꽉 찼을 때 끈다 — 기운은 그대로, 소리만) 조용한 사인파를 조금씩 키운다. 세기가 셀수록
@@ -485,10 +488,9 @@ namespace LOP
         }
 
         //  내 새 둘레의 고리 — 깊을수록 크고 진하다.
-        private void ShowRing(Vector3 center, float heat)
+        private void ShowRing(Vector3 center, float heat, bool rainbow)
         {
-            //  가장 깊을 때는 색을 그림에 담은 무지개 고리를 돌린다.
-            bool rainbow = heat >= 1f;
+            //  무지개일 때는 색을 그림에 담은 고리를 돌린다.
             ring.sprite = rainbow ? rainbowRingSprite : ringSprite;
             ring.transform.rotation = rainbow ? Quaternion.Euler(0f, 0f, time * RainbowTurns * 360f) : Quaternion.identity;
             Color c = rainbow ? Color.white : HeatColor(heat);

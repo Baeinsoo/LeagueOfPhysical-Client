@@ -24,6 +24,7 @@ namespace LOP.EditorTools
 
         //  바위 앞면(카메라 쪽 z)과 뒷면. 새는 z 0에서 나니 뒷모서리가 z 0이면 그려진 선이 곧 판정선이다.
         private const float RockFront = -1.25f, RockDepth = 46f, ChunkLength = 40f, RimWidth = 0.1f;
+        private const float HoleFront = RockFront - 0.14f;   // 바위에 박힌 돌·광맥보다 앞 — 구멍 위에 광맥이 떠 보이지 않게
         private const float BackdropZ = 14f, FarZ = 9f, StandZ = 3.2f;
 
         //  막마다 공기 색(x, 위, 아래) — 출발과 결승만 지상의 햇빛, 그 사이는 등불 켠 흙빛 굴이다.
@@ -210,7 +211,7 @@ namespace LOP.EditorTools
             //  먼 바위 — 위아래에서 뾰족하게 나온 동굴 벽.
             Transform far = Course.Child(parent, "Far", Vector3.zero);
             var teeth = new Quads();
-            for (float x = CaveFrom - 6f; x < CaveTo + 6f; x += 5.2f)
+            for (float x = 46f; x < 478f; x += 5.2f)     // 햇빛이 드는 출발·결승 하늘에는 안 세운다
             {
                 float h = Hash(x), h2 = Hash(x + 40f), y = (float)GP.CameraY(x);
                 Tooth(teeth, new Vector3(x, y - 24f, FarZ + 3f), 5f, 14f + h * 7f);
@@ -241,11 +242,14 @@ namespace LOP.EditorTools
                 Vector2 along = (new Vector2(x1, top1) - new Vector2(x0, top0)).normalized * 1.3f;
                 Plank(new Vector2(x0, top0) - along, new Vector2(x1, top1) + along, 0.7f);
 
-                var hang = new Vector3(x, (top0 + top1) * 0.5f, z - 0.3f);
-                edge.Add(hang + new Vector3(-0.05f, -1.5f), hang + new Vector3(0.05f, -1.5f), hang + new Vector3(0.05f, 0f), hang + new Vector3(-0.05f, 0f), Vector3.back);
-                Vector3 bulb = hang + new Vector3(0f, -2.1f, 0f);
-                RoundedBox(lamp, bulb, 0.42f, 0.55f, 0.3f);
-                Box(edge, bulb + new Vector3(0f, 0.62f, -0.02f), 0.5f, 0.13f);
+                //  등불은 파이프·승강기와 겹쳐 보이지 않는 자리에만, 들보 바로 밑에 단다 — 틈에 걸치면 피할 물건으로 읽힌다.
+                float lampX = new[] { 0f, 1.6f, -1.6f, 3f, -3f }.Select(d => x + d).FirstOrDefault(LampClear);
+                if (lampX == 0f) { continue; }
+                var hang = new Vector3(lampX, Mathf.Lerp(top0, top1, (lampX - x0) / (x1 - x0)), z - 0.3f);
+                edge.Add(hang + new Vector3(-0.05f, -1f), hang + new Vector3(0.05f, -1f), hang + new Vector3(0.05f, 0f), hang + new Vector3(-0.05f, 0f), Vector3.back);
+                Vector3 bulb = hang + new Vector3(0f, -1.55f, 0f);
+                RoundedBox(lamp, bulb, 0.32f, 0.44f, 0.24f);
+                Box(edge, bulb + new Vector3(0f, 0.5f, -0.02f), 0.4f, 0.11f);
                 Vector3 g = bulb + Vector3.back * 0.05f;
                 const float r = 5.2f;
                 glow.Add(g + new Vector3(-r, -r), g + new Vector3(r, -r), g + new Vector3(r, r), g + new Vector3(-r, r), Vector3.back, Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
@@ -254,6 +258,8 @@ namespace LOP.EditorTools
             Mesh(parent, "TimberEdge", edge, "TimberLight", Vector3.zero);
             Mesh(parent, "Lamp", lamp, "Lamp", Vector3.zero);
             Mesh(parent, "LampGlow", glow, "LampGlow", Vector3.zero);
+
+            bool LampClear(float at) => GP.Pipes().All(p => Mathf.Abs(p.X - at) > 4.5f) && GP.Shafts.All(q => Mathf.Abs(q.X - at) > 5.5f);
 
             void Plank(Vector2 a, Vector2 b, float half)
             {
@@ -386,7 +392,7 @@ namespace LOP.EditorTools
             //  천장 구멍 — 바위 앞면에 어두운 굴뚝을 그려, 돌이 어디서 나오는지 보인다.
             var hole = new Quads();
             float y0 = (float)GP.Ceil(x - half), y1 = (float)GP.Ceil(x + half);
-            hole.Add(new Vector3(x - half, y0, RockFront - 0.05f), new Vector3(x + half, y1, RockFront - 0.05f), new Vector3(x + half, y1 + 5f, RockFront - 0.05f), new Vector3(x - half, y0 + 5f, RockFront - 0.05f), Vector3.back);
+            hole.Add(new Vector3(x - half, y0, HoleFront), new Vector3(x + half, y1, HoleFront), new Vector3(x + half, y1 + 5f, HoleFront), new Vector3(x - half, y0 + 5f, HoleFront), Vector3.back);
             Mesh(still, $"Chute_{x:F0}", hole, "Hole", Vector3.zero);
             Beacon(r.transform, r.name, new Vector3(half + 1.1f, 0.55f, RockFront - 0.2f));
         }
@@ -394,7 +400,7 @@ namespace LOP.EditorTools
         //  열차가 빠져나가는 바닥 갱도 — 없으면 열차가 맨바닥을 뚫고 들어가는 것처럼 보인다. 몸이 닿는 바닥은 그대로다.
         private static void TrainExit(Transform still)
         {
-            const float from = 291.2f, to = 295f, front = RockFront - 0.05f;
+            const float from = 291.2f, to = 295f, front = HoleFront;
             float y0 = (float)GP.Floor(from), y1 = (float)GP.Floor(to);
             var hole = new Quads();
             hole.Add(new Vector3(from, y0 - 5f, front), new Vector3(to, y1 - 5f, front), new Vector3(to, y1, front), new Vector3(from, y0, front), Vector3.back);
@@ -516,7 +522,7 @@ namespace LOP.EditorTools
             Unlit("Far", Hex("3b2a2f", 0.4f));
             Unlit("Timber", Hex("684838"));
             Unlit("TimberLight", Hex("845d46"));
-            Unlit("Lamp", Hex("ffe2a0"));
+            Unlit("Lamp", Hex("d59a55"));
             Unlit("LampGlow", Hex("ffb45c", 0.5f), glow);
             Unlit("WellUp", Hex("e8936a", 0.3f));
             Unlit("WellDown", Hex("5f7cc8", 0.32f));

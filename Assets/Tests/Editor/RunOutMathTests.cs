@@ -24,6 +24,34 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 배경은_커지고_선수는_멀어진다()
+        {
+            var start = RunOutTimeline.Evaluate(0f, 4f);
+            Assert.AreEqual(1f, start.Zoom, 1e-4);
+            Assert.AreEqual(1f, start.Shrink, 1e-4);
+            var end = RunOutTimeline.Evaluate(RunOutTimeline.Duration, 4f);
+            Assert.AreEqual(3.6f, end.Zoom, 1e-3);
+            Assert.AreEqual(0.22f, end.Shrink, 1e-3);
+        }
+
+        [Test]
+        public void 달리는_내내_온몸이_화면_안에_보인다()
+        {
+            const float baseline = 0.3f;
+            for (float t = 0f; t <= RunOutTimeline.Duration; t += 0.05f)
+            {
+                var pose = RunOutTimeline.Evaluate(t, 4f);
+                var feet = LobbyBackdrop.RunOutViewport(baseline, 4f, pose.Zoom, pose.Shrink);
+                Assert.Greater(feet.y, 0f, $"발 {t:0.00}초");
+                Assert.Less(feet.y, 0.6f, $"발 {t:0.00}초");
+                Assert.Less(feet.z, LobbyBackdrop.PanelDistance - 0.5f, $"배경 그림보다 앞에 있어야 보인다 {t:0.00}초");
+            }
+            var rest = LobbyBackdrop.RunOutViewport(baseline, 4f, 1f, 1f);
+            Assert.AreEqual(baseline, rest.y, 1e-4);
+            Assert.AreEqual(4f, rest.z, 1e-4);
+        }
+
+        [Test]
         public void 카메라는_지금_자세에서_선수_뒤로_간다()
         {
             var start = StageCameraPose.For(false);

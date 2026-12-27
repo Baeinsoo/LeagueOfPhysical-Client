@@ -234,10 +234,13 @@ namespace LOP
         }
 
         /// <summary>출전 중 자세 — 출구 쪽으로 돌아서 달린다. 몸이 아직 없으면 아무것도 하지 않는다.</summary>
-        public void PoseRunOut(float z, float yaw, bool running)
+        public void PoseRunOut(float z, float yaw, bool running) =>
+            PoseRunOut(new Vector3(StandPosition.x, StandPosition.y, z), yaw, running);
+
+        public void PoseRunOut(Vector3 feet, float yaw, bool running)
         {
             if (Visual == null) return;
-            Visual.transform.position = new Vector3(StandPosition.x, StandPosition.y, z);
+            Visual.transform.position = feet;
             Face(yaw);
             SetRun(running);
         }

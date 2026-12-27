@@ -23,11 +23,13 @@ Shader "LOP/LobbyBackdrop"
             }
             float4 _Foot;
             float _Podium;
+            // 문 가운데(x, y)를 두고 z배로 키운다 — 달려 나갈 때 문으로 다가가는 느낌.
+            float4 _Zoom;
             // 선수마다 발밑 그림자 하나 — x는 화면 가로 자리(0~1), y는 선수 크기(0이면 없음).
             float4 _Stands[6];
             half4 frag(Output i) : SV_Target
             {
-                float2 uv = i.uv;
+                float2 uv = _Zoom.xy + (i.uv - _Zoom.xy) / max(1, _Zoom.z);
                 uv.y -= _Podium * saturate(min(uv.y / .17, (1 - uv.y) / .44));
                 uv.x = .5 + (uv.x - .5) * min(1., _Foot.z / 1.77778);
                 half4 stage = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);

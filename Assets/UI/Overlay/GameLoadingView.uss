@@ -1,15 +1,16 @@
 .loading-root { flex-grow:1; background-color:#211642; overflow:hidden; }
-.loading-safe { flex-grow:1; justify-content:center; align-items:center; padding-bottom:72px; }
-.loading-board { width:84%; max-width:1620px; height:570px; flex-direction:row; align-items:center; padding:44px 68px 54px 68px; }
-.loading-base { --plate-top:#493584; --plate-bottom:#201445; --plate-rim:#9B89EE; --plate-edge:#120932; --plate-depth:10; --plate-tilt:0.05; }
-.loading-art { width:40%; height:100%; border-radius:28px; background-image:url("../../Resources/LobbyArt/Arena.jpg"); background-size:cover; }
-.loading-copy { flex-grow:1; flex-basis:0; padding-left:50px; align-items:flex-start; }
-.loading-tag { background-color:#52DBFF; color:#201445; border-radius:14px; font-size:30px; padding:6px 22px; white-space:nowrap; }
+/* 경기장 그림 — 가까이서 시작해 로딩 동안 천천히 물러난다 */
+.loading-art { position:absolute; left:0; right:0; top:0; bottom:0; background-image:url("../../Resources/LobbyArt/Arena.jpg"); background-size:cover; scale:1.05; transition-property:scale; transition-duration:7s; transition-timing-function:linear; }
+.loading-art--far { scale:1.25; }
+.loading-shade { position:absolute; left:0; right:0; top:0; bottom:0; }
+.loading-copy { position:absolute; left:96px; top:0; bottom:72px; width:1000px; justify-content:center; align-items:flex-start; }
+.loading-tag { background-color:#52DBFF; color:#201445; border-radius:14px; font-size:38px; padding:8px 28px; white-space:nowrap; }
 .loading-tag--ranked { background-color:#EF2458; color:white; }
-.loading-title { margin-top:18px; font-size:76px; color:white; max-width:710px; overflow:hidden; white-space:nowrap; }
-.loading-map { margin-top:4px; font-size:39px; color:#FFDC70; white-space:normal; }
-.loading-desc { margin-top:22px; font-size:30px; color:#EEE7FF; white-space:normal; }
-.loading-dots { margin-top:24px; font-size:28px; color:#76E3FF; white-space:nowrap; }
+.loading-title { margin-top:24px; font-size:150px; color:white; max-width:1000px; overflow:hidden; white-space:nowrap; text-shadow:6px 8px 0 #120932; }
+.loading-map { margin-top:4px; font-size:54px; color:#FFDC70; white-space:normal; }
+.loading-desc { margin-top:36px; font-size:46px; color:white; max-width:900px; white-space:normal; }
+.loading-dots { margin-top:28px; font-size:28px; color:#76E3FF; white-space:nowrap; }
+.loading-demo { position:absolute; right:84px; top:50%; width:700px; height:514px; margin-top:-290px; }
 .loading-ticker { position:absolute; left:0; right:0; bottom:0; }
 /* 하얀 빛 — 판 전체가 하양을 덮은 채 투명에서 차오르고(0.35초, 3D 위로 하얀 빛), 그다음 하양이 걷힌다(0.35초) */
 .loading-root { transition-property: opacity; transition-duration: 0.35s; }

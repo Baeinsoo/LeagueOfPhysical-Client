@@ -50,8 +50,8 @@ namespace LOP
                       Quaternion.Euler(0f, 0f, side * 68f));   // 콧수염
             }
             Solid(PrimitiveType.Sphere, body, new Vector3(0f, r - 0.49f, 0.5f), Vector3.one * 0.12f, skin);   // 코
-            Solid(PrimitiveType.Cylinder, body, new Vector3(0f, r + ArcheryAppleMan.GapM * 0.5f, 0f),
-                  new Vector3(0.36f, ArcheryAppleMan.GapM * 0.5f, 0.36f), stripe);                             // 받침
+            Solid(PrimitiveType.Cylinder, body, new Vector3(0f, r + ArcheryAppleMan.GapM * 0.5f + 0.02f, 0f),
+                  new Vector3(0.4f, ArcheryAppleMan.GapM * 0.5f + 0.02f, 0.4f), stripe);                             // 받침
 
             sweat = Group("Sweat", body, new Vector3(0f, r - 0.25f, 0.3f));
             Solid(PrimitiveType.Sphere, sweat, new Vector3(-0.5f, 0.1f, 0f), new Vector3(0.1f, 0.15f, 0.1f), water);
@@ -63,17 +63,19 @@ namespace LOP
                 arms[i] = Group("Arm", body, new Vector3(side * 0.52f, 0.02f, 0.05f));
                 Solid(PrimitiveType.Capsule, arms[i], new Vector3(0f, -0.26f, 0f), new Vector3(0.24f, 0.27f, 0.24f), suit);
                 Solid(PrimitiveType.Sphere, arms[i], new Vector3(0f, -0.56f, 0f), Vector3.one * 0.26f, white);
-                legs[i] = Group("Leg", Root.transform, new Vector3(side * 0.24f, -0.6f, 0f));
+                legs[i] = Group("Leg", Root.transform, new Vector3(side * (round >= 2 ? 0.44f : 0.24f), round >= 2 ? -0.42f : -0.6f, 0f));
+                //  외발자전거는 다리를 벌리고 짧게 — 바퀴가 가려지면 왜 비틀대는지 안 읽힌다.
+                if (round >= 2) { legs[i].localScale = new Vector3(0.8f, 0.75f, 0.8f); }
                 Solid(PrimitiveType.Capsule, legs[i], new Vector3(0f, -0.18f, 0f), new Vector3(0.26f, 0.22f, 0.26f), suit);
                 Solid(PrimitiveType.Sphere, legs[i], new Vector3(0f, -0.41f, 0.08f), new Vector3(0.26f, 0.18f, 0.4f), dark);
             }
 
             if (round >= 2)
             {
-                wheel = Group("Wheel", Root.transform, new Vector3(0f, -FootDrop + 0.3f, 0f));
-                Solid(PrimitiveType.Cylinder, wheel, Vector3.zero, new Vector3(0.6f, 0.05f, 0.6f), dark, Quaternion.Euler(90f, 0f, 0f));
-                Solid(PrimitiveType.Cube, wheel, Vector3.zero, new Vector3(0.5f, 0.07f, 0.13f), stripe);
-                Solid(PrimitiveType.Cube, wheel, Vector3.zero, new Vector3(0.07f, 0.5f, 0.13f), stripe);
+                wheel = Group("Wheel", Root.transform, new Vector3(0f, -FootDrop + 0.34f, 0.1f));
+                Solid(PrimitiveType.Cylinder, wheel, Vector3.zero, new Vector3(0.68f, 0.05f, 0.68f), dark, Quaternion.Euler(90f, 0f, 0f));
+                Solid(PrimitiveType.Cube, wheel, Vector3.zero, new Vector3(0.56f, 0.07f, 0.13f), stripe);
+                Solid(PrimitiveType.Cube, wheel, Vector3.zero, new Vector3(0.07f, 0.56f, 0.13f), stripe);
             }
 
             apple = Group("Apple", Root.transform, Vector3.up * appleRise);

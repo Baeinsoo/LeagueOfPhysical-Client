@@ -11,13 +11,14 @@ using UnityEngine.ResourceManagement.ResourceProviders;
 
 namespace LOP
 {
-    /// <summary>원격 어드레서블 번들을 기기에 받아만 둔다(메모리에 올리지 않는다). 번들마다 따로 받아 하나가 실패해도 나머지는 남는다.</summary>
+    /// <summary>원격 어드레서블 번들을 기기에 받아만 둔다(메모리에 올리지 않는다). 번들마다 따로 받아 끊겨도 다 받은 것은 남는다.</summary>
     public sealed class AddressablesContentDownloader : IContentDownloader
     {
         private const float InitializeTimeoutSeconds = 30f;
         //  한 바이트도 안 오는 채로 이만큼 지나면 끊는다. 느려도 오고 있으면 끊지 않는다.
-        private const int StallTimeoutSeconds = 20;
+        private const int StallTimeoutSeconds = 15;
         private const int AutoRetryCount = 1;
+        private const int MaxConcurrentDownloads = 3;
 
         private readonly List<(IResourceLocation location, long size)> missing = new List<(IResourceLocation, long)>();
 
@@ -40,49 +41,72 @@ namespace LOP
 
         public async UniTask DownloadAsync(Action<long> onProgress)
         {
-            var downloads = new List<(AsyncOperationHandle handle, long size)>();
+            var waiting = new Queue<(IResourceLocation location, long size)>(missing);
+            var running = new List<(AsyncOperationHandle handle, long size)>();
+            long finishedBytes = 0;
+            Exception failure = null;
             int sleepTimeout = Screen.sleepTimeout;
             //  받는 동안 화면을 안 만지면 폰이 잠들어 다운로드가 끊긴다.
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             try
             {
-                foreach (var (location, size) in missing)
-                {
-                    //  카탈로그에는 제한 시간이 0(끝없이 기다림)으로 들어 있다.
-                    if (location.Data is AssetBundleRequestOptions options)
-                    {
-                        options.Timeout = StallTimeoutSeconds;
-                        options.RetryCount = AutoRetryCount;
-                    }
-                    downloads.Add((Addressables.DownloadDependenciesAsync(new List<IResourceLocation> { location }), size));
-                }
-
                 while (true)
                 {
-                    long received = 0;
-                    bool allDone = true;
-                    foreach (var (handle, size) in downloads)
+                    //  하나라도 실패하면 새로 시작하지 않는다 — 통신이 죽었을 때 파일마다 제한 시간을 기다리면 몇 분이 걸린다.
+                    while (failure == null && waiting.Count > 0 && running.Count < MaxConcurrentDownloads)
                     {
-                        if (handle.IsDone)
+                        var (location, size) = waiting.Dequeue();
+                        running.Add((StartDownload(location), size));
+                    }
+
+                    long runningBytes = 0;
+                    for (int i = running.Count - 1; i >= 0; i--)
+                    {
+                        var (handle, size) = running[i];
+                        if (!handle.IsDone)
                         {
-                            if (handle.Status == AsyncOperationStatus.Succeeded) received += size;
+                            runningBytes += handle.GetDownloadStatus().DownloadedBytes;
                             continue;
                         }
-                        allDone = false;
-                        received += handle.GetDownloadStatus().DownloadedBytes;
+
+                        if (handle.Status == AsyncOperationStatus.Succeeded)
+                        {
+                            finishedBytes += size;
+                        }
+                        else if (IsMissingOnServer(handle.OperationException))
+                        {
+                            Debug.LogError($"[Content] 서버에 없는 파일이라 건너뛴다: {handle.OperationException}");
+                        }
+                        else
+                        {
+                            failure ??= handle.OperationException;
+                        }
+                        running.RemoveAt(i);
+                        Addressables.Release(handle);
                     }
-                    onProgress(received);
-                    if (allDone) break;
+                    onProgress(finishedBytes + runningBytes);
+
+                    if (running.Count == 0 && (failure != null || waiting.Count == 0)) break;
                     await UniTask.Yield();
                 }
-
-                ThrowIfRetryNeeded(downloads);
             }
             finally
             {
                 Screen.sleepTimeout = sleepTimeout;
-                foreach (var (handle, _) in downloads) Addressables.Release(handle);
             }
+
+            if (failure != null) throw new IOException("경기 파일을 받다가 끊겼다", failure);
+        }
+
+        private static AsyncOperationHandle StartDownload(IResourceLocation location)
+        {
+            //  카탈로그에는 제한 시간이 0(끝없이 기다림)으로 들어 있다.
+            if (location.Data is AssetBundleRequestOptions options)
+            {
+                options.Timeout = StallTimeoutSeconds;
+                options.RetryCount = AutoRetryCount;
+            }
+            return Addressables.DownloadDependenciesAsync(new List<IResourceLocation> { location });
         }
 
         private static async UniTask WaitForInitializationAsync()
@@ -115,24 +139,6 @@ namespace LOP
             {
                 if (location.ResourceType == typeof(IAssetBundleResource)) bundles[location.InternalId] = location;
             }
-        }
-
-        private static void ThrowIfRetryNeeded(List<(AsyncOperationHandle handle, long size)> downloads)
-        {
-            int failed = 0;
-            Exception first = null;
-            foreach (var (handle, _) in downloads)
-            {
-                if (handle.Status == AsyncOperationStatus.Succeeded) continue;
-                if (IsMissingOnServer(handle.OperationException))
-                {
-                    Debug.LogError($"[Content] 서버에 없는 파일이라 건너뛴다: {handle.OperationException}");
-                    continue;
-                }
-                failed++;
-                first ??= handle.OperationException;
-            }
-            if (failed > 0) throw new IOException($"경기 파일 {downloads.Count}개 중 {failed}개를 받지 못했다", first);
         }
 
         /// <summary>서버가 "그 파일은 줄 수 없다"(4xx)고 답했나. 다시 시도해도 같으므로 이것 때문에 입장을 막지 않는다. S3는 없는 파일에 403을 준다.</summary>

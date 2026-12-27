@@ -9,8 +9,9 @@ namespace LOP.UI
     {
         private readonly ArcheryCatapultHudViewModel _viewModel;
         private Label _round, _introTitle, _introDetail;
-        private VisualElement _timeFill, _cue, _stun, _stunFill, _popups, _result, _resultList, _intro, _hitMark;
-        private int _drawnHits;
+        private VisualElement _timeFill, _cue, _stun, _stunFill, _popups, _result, _resultList, _intro, _hitMark, _golden;
+        private Label _rank, _call;
+        private int _drawnHits, _drawnRank;
         private int? _drawnRows;
         private IVisualElementScheduledItem _tick;
 
@@ -28,6 +29,10 @@ namespace LOP.UI
             _stun = Root.Q<VisualElement>("stun");
             _stunFill = Root.Q<VisualElement>("stun-fill");
             _popups = Root.Q<VisualElement>("popups");
+            _golden = Root.Q<VisualElement>("golden");
+            Root.Q<Label>("golden").text = ArcheryCatapultHudText.GoldenText;
+            _rank = Root.Q<Label>("rank");
+            _call = Root.Q<Label>("call");
             _hitMark = Root.Q<VisualElement>("hit-mark");
             _drawnHits = _viewModel.MyHitCount;
             _result = Root.Q<VisualElement>("result");
@@ -44,6 +49,11 @@ namespace LOP.UI
             _round.text = _viewModel.RoundLabel;
             _timeFill.style.width = new StyleLength(new Length(_viewModel.TimeLeft01 * 100f, LengthUnit.Percent));
             Show(_cue, _viewModel.CueVisible);
+            _timeFill.EnableInClassList("catapult-time-fill--golden", _viewModel.Golden);
+            _golden.EnableInClassList("catapult-golden--on", _viewModel.GoldenBannerVisible);
+            _call.text = _viewModel.StreakCall;
+            Show(_call, _viewModel.StreakCall.Length > 0);
+            DrawRank();
             Show(_stun, _viewModel.StunVisible);
             _stunFill.style.width = new StyleLength(new Length(_viewModel.StunLeft01 * 100f, LengthUnit.Percent));
             Show(_intro, _viewModel.IntroVisible);
@@ -62,6 +72,19 @@ namespace LOP.UI
             {
                 SpawnPopup(world, color, text, style);
             }
+        }
+
+        //  등수가 오르면 한 번 튄다. 내려가면 글만 바뀐다 — 진 것을 요란하게 알릴 이유가 없다.
+        private void DrawRank()
+        {
+            Show(_rank, _viewModel.RankLabel.Length > 0);
+            _rank.text = _viewModel.RankLabel;
+            if (_drawnRank > 0 && _viewModel.Rank < _drawnRank)
+            {
+                _rank.AddToClassList("catapult-rank--up");
+                _rank.schedule.Execute(() => _rank.RemoveFromClassList("catapult-rank--up")).StartingIn(160);
+            }
+            _drawnRank = _viewModel.Rank;
         }
 
         //  클래스를 붙인 프레임에 커진 채 나타나고, 다음 프레임에 떼면 전환이 걸려 줄어들며 사라진다.
@@ -113,7 +136,7 @@ namespace LOP.UI
         {
             int ms = ArcheryCatapultHudText.DurationMs(style);
             bool jackpot = style == ArcheryCatapultPopupStyle.Jackpot;
-            bool withRing = style != ArcheryCatapultPopupStyle.Ding;
+            bool withRing = style == ArcheryCatapultPopupStyle.Normal || jackpot;
             var camera = _viewModel.Camera;
             if (camera == null || Screen.width <= 0 || Screen.height <= 0) { return; }
             Vector3 screen = camera.WorldToScreenPoint(world);

@@ -90,7 +90,7 @@ namespace LOP.Tests
         {
             var md = RealMasterData();
             var all = md.Tables.TbArcheryTarget.DataList;
-            var banded = all.Where(x => x.DistanceMaxM > 0f).Select(x => x.Id).OrderBy(x => x).ToArray();
+            var banded = all.Where(x => x.DistanceMaxM > 0f && x.Code.StartsWith("AppleMan") == false).Select(x => x.Id).OrderBy(x => x).ToArray();
             //  거리대 없는 종류(한 발 승부 판)가 표에 있어야 거르기를 시험하는 셈이다.
             Assert.IsTrue(all.Any(x => x.DistanceMaxM <= 0f), "거리대 없는 종류가 표에 없어 거르기를 못 본다");
             Assert.IsNotEmpty(banded);
@@ -98,6 +98,18 @@ namespace LOP.Tests
             var config = CatapultConfig(md);
             CollectionAssert.AreEqual(banded, config.Kinds.Select(k => k.Id).ToArray());
             Assert.IsTrue(config.Kinds.All(k => k.DistanceMaxM > 0f));
+        }
+
+        [Test]
+        public void 사과맨은_뽑기에서_빠지고_따로_실린다()
+        {
+            var man = CatapultConfig(RealMasterData()).AppleMan;
+            Assert.IsNotNull(man);
+            Assert.AreEqual((0.4f, 5, false, 0), (man.Apple.Radius, man.Apple.Points, man.Apple.IsTrap, man.Apple.StunTicks));
+            Assert.AreEqual((0.65f, -4, true, 100), (man.Body.Radius, man.Body.Points, man.Body.IsTrap, man.Body.StunTicks));
+            Assert.AreEqual((30f, 36f), (man.Body.DistanceMinM, man.Body.DistanceMaxM));
+            Assert.AreEqual((2f, 1f, 4f, 150), (man.Body.Motion.HeightMinM, man.Body.Motion.SpawnSideMinM,
+                                              man.Body.Motion.SpawnSideMaxM, man.Body.Motion.LifeTicks));
         }
 
         [Test]

@@ -29,6 +29,8 @@ namespace LOP
 
         private Material _targetMaterial;
         private Material _trapMaterial;
+        private Mesh _rimMesh;
+        private Material _rimMaterial;
 
         //  색깔당 한 장. 흐린 판(남의 것)은 같은 색을 어둡게 만든 별도 한 장이다 —
         //  불투명 재질에 알파만 낮추면 아무 변화가 없어서(투명 모드가 아니다) 명도로 가른다.
@@ -91,6 +93,10 @@ namespace LOP
                 {
                     continue;   // 아직 안 솟았거나 이미 떨어졌다
                 }
+                if (ArcheryCatapultLooks.IsAppleMan(CodeOf(targets[i])))
+                {
+                    continue;
+                }
                 alive.Add(key);
 
                 //  공만 있던 시절엔 이 변수가 늘 구(sphere)였다 — 이제 판도 그리므로 모양을
@@ -117,6 +123,10 @@ namespace LOP
                     {
                         visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                         Object.Destroy(visual.GetComponent<Collider>());   // 그림일 뿐이다 — 판정은 서버가 한다
+                    }
+                    if (targets[i].PointsMultiplier > 1)
+                    {
+                        AddGoldenRim(visual, targets[i].Radius);
                     }
                     drawn[key] = visual;
                 }
@@ -171,7 +181,7 @@ namespace LOP
             }
             for (int i = 0; i < stale.Count; i++)
             {
-                ArcheryCatapultLooks.DestroyVisual(drawn[stale[i]]);
+                DestroyDrawn(drawn[stale[i]]);
                 drawn.Remove(stale[i]);
             }
         }
@@ -179,6 +189,45 @@ namespace LOP
         //  표적 종류 id → 데이터 code. 투석기가 아니면 null(웨이브·사거리·한 발 승부 과녁은 생김새가 없다).
         private string CodeOf(in ArcheryTarget target)
             => course.IsCatapult ? md.Tables.TbArcheryTarget.GetOrDefault(target.KindId)?.Code : null;
+
+        //  황금 타임 과녁의 금빛 테두리. 사수를 보는 고리 하나다.
+        private void AddGoldenRim(GameObject visual, float radius)
+        {
+            if (_rimMesh == null)
+            {
+                const int points = 33;
+                var ring = new Vector3[points];
+                var thick = new float[points];
+                for (int i = 0; i < points; i++)
+                {
+                    float angle = i * 2f * Mathf.PI / (points - 1);
+                    ring[i] = new Vector3(0f, Mathf.Sin(angle), Mathf.Cos(angle));
+                    thick[i] = 0.07f;
+                }
+                var tube = new ArcheryTubeMesh("ArcheryGoldenRim", points);
+                tube.Set(ring, thick);
+                _rimMesh = tube.Mesh;
+                _rimMaterial = LOPToonMaterials.Create(new Color(1f, 0.78f, 0.1f));
+            }
+            var rim = new GameObject("golden-rim");
+            rim.transform.SetParent(visual.transform, false);
+            rim.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            rim.transform.localScale = Vector3.one * (radius * 1.15f);
+            rim.AddComponent<MeshFilter>().sharedMesh = _rimMesh;
+            rim.AddComponent<MeshRenderer>().sharedMaterial = _rimMaterial;
+        }
+
+        //  재질을 스스로 만든 그림을 지울 때 여럿이 같이 쓰는 테두리 재질까지 지우지 않게 먼저 뗀다.
+        private static void DestroyDrawn(GameObject visual)
+        {
+            var rim = visual != null ? visual.transform.Find("golden-rim") : null;
+            if (rim != null)
+            {
+                rim.SetParent(null, false);
+                Object.Destroy(rim.gameObject);
+            }
+            ArcheryCatapultLooks.DestroyVisual(visual);
+        }
 
         //  판은 띠마다 원판을 하나씩 겹쳐 그린다. 가장 바깥이 뒤, 가운데가 앞이다.
         //  유니티 실린더는 y축으로 2만큼 길고 반지름이 0.5라, 지름 배율은 (반경 x 2)이고
@@ -272,7 +321,7 @@ namespace LOP
         {
             foreach (var pair in drawn)
             {
-                ArcheryCatapultLooks.DestroyVisual(pair.Value);
+                DestroyDrawn(pair.Value);
             }
             drawn.Clear();
 
@@ -286,6 +335,14 @@ namespace LOP
             {
                 Object.Destroy(_trapMaterial);
                 _trapMaterial = null;
+            }
+
+            if (_rimMesh != null)
+            {
+                Object.Destroy(_rimMesh);
+                Object.Destroy(_rimMaterial);
+                _rimMesh = null;
+                _rimMaterial = null;
             }
 
             foreach (var pair in _bandMaterials)

@@ -93,13 +93,24 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 한동안_아무것도_안_오면_포기한다()
+        public void 바로바로_실패하는_끊김도_20초까지는_기다렸다가_포기한다()
         {
             var queue = Queue(1);
-            Assert.Throws<IOException>(() => Run(queue, 40f, () =>
+            void BreakAtOnce()
             {
                 if (started.Count > 0 && !started[^1].download.IsDone) started[^1].download.Break();
-            }));
+            }
+            Assert.IsFalse(Run(queue, 18f, BreakAtOnce));
+            Assert.Throws<IOException>(() => Run(queue, 5f, BreakAtOnce));
+        }
+
+        [Test]
+        public void 바로바로_실패하다가_통신이_돌아오면_이어서_끝난다()
+        {
+            var queue = Queue(3);
+            Run(queue, 10f, () => { foreach (var s in started.ToArray()) if (!s.download.IsDone) s.download.Break(); });
+            Assert.IsTrue(Run(queue, 5f, () => { foreach (var s in started.ToArray()) if (!s.download.IsDone) s.download.Finish(); }));
+            Assert.AreEqual(300, queue.ReceivedBytes);
         }
 
         [Test]
@@ -151,7 +162,7 @@ namespace LOP.Tests
                 foreach (var (file, download) in started.ToArray())
                 {
                     if (download.IsDone) continue;
-                    if (file == 0) download.Break();
+                    if (file == 0 && download.ReceivedBytes > 0) download.Break();
                     else if (download.ReceivedBytes < 100) download.Receive(1);
                     else download.Finish();
                 }

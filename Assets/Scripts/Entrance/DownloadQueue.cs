@@ -21,7 +21,7 @@ namespace LOP
     public sealed class DownloadQueue
     {
         private const int MaxConcurrent = 3;
-        private const int MaxAttemptsPerFile = 5;
+        private const int MaxBreaksPerFile = 5;
         private const float GiveUpSeconds = 20f;
         private const float RetryDelaySeconds = 1f;
         //  앱을 내려 둔 시간은 돌아온 첫 프레임에 한꺼번에 들어온다. 기다린 시간으로 치지 않는다.
@@ -31,7 +31,7 @@ namespace LOP
         {
             public Func<IFileDownload> Start;
             public long Size;
-            public int Attempts;
+            public int Breaks;
             public IFileDownload Download;
             public long SeenBytes;
         }
@@ -82,7 +82,6 @@ namespace LOP
             while (!givingUp && retryDelay <= 0f && waiting.Count > 0 && running.Count < MaxConcurrent)
             {
                 var entry = waiting.Dequeue();
-                entry.Attempts++;
                 entry.SeenBytes = 0;
                 entry.Download = entry.Start();
                 running.Add(entry);
@@ -111,8 +110,10 @@ namespace LOP
 
             lastError = error;
             retryDelay = RetryDelaySeconds;
+            //  한 바이트도 못 받은 실패는 통신이 죽은 것이라 세지 않는다 — 그건 GiveUpSeconds가 맡는다.
+            if (entry.SeenBytes > 0) entry.Breaks++;
             //  나머지 파일은 마저 받아 두어야 다음 [다시 시도]가 짧다.
-            if (entry.Attempts >= MaxAttemptsPerFile) someAbandoned = true;
+            if (entry.Breaks >= MaxBreaksPerFile) someAbandoned = true;
             else waiting.Enqueue(entry);
         }
     }

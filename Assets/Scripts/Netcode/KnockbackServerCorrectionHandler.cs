@@ -8,6 +8,7 @@ namespace LOP
     /// 아이템 스탯(속도·사거리·탄 보너스·되살아남)과 게이지도 비교한다 — 예측한 걷기 속도·탄 칸·되살아남이 서버와 갈리면 되감아야 한다.
     /// 총(남은 탄·충전·연사 대기)도 비교한다 — 발사 입력이 서버에 못 닿으면 나만 쏜 것이 되어 탄 수가 갈리고,
     /// 그대로 두면 탄이 가득 찰 때까지 "나는 못 쏘는데 서버는 쏘는" 어긋남이 이어진다.
+    /// 다만 서버가 아직 모를 뿐인 발사(곧 늦게라도 받아 준다)는 어긋남이 아니므로 그 몫을 뺀 값과 비교한다(spec 2026-12-27 §3).
     /// </summary>
     public class KnockbackServerCorrectionHandler : IServerCorrectionHandler
     {
@@ -26,16 +27,41 @@ namespace LOP
             {
                 return true;
             }
+            var entity = world.EntityRegistry.Get(snap.entityId);
+            if (snap.lateFireAcks && world.HasRefusedFire(entity, AcksOf(snap)))
+            {
+                return false;
+            }
+            var gun = ExpectedGun(entity, snap);
             return (predicted.KnockbackEndTick > tick) == (snap.knockbackEndTick > tick)
                 && predicted.DamagePercent == snap.damagePercent
-                && predicted.Ammo == snap.knockbackAmmo
-                && predicted.NextReloadTick == snap.knockbackNextReloadTick
-                && predicted.CooldownEndTick == snap.knockbackCooldownEndTick
-                && (int)predicted.Skill == snap.knockbackSkill
+                && predicted.Ammo == gun.Ammo
+                && predicted.NextReloadTick == gun.NextReloadTick
+                && predicted.CooldownEndTick == gun.CooldownEndTick
+                && predicted.Skill == gun.Skill
                 && predicted.SpeedLevel == snap.knockbackSpeedLevel
                 && predicted.RangeLevel == snap.knockbackRangeLevel
                 && predicted.AmmoBonus == snap.knockbackAmmoBonus
                 && predicted.SuperGauge == snap.knockbackSuperGauge;
+        }
+
+        private static KnockbackFireAcks AcksOf(EntitySnap snap)
+            => new KnockbackFireAcks(snap.tick, snap.fireSettledBits, snap.fireShotBits);
+
+        //  서버 총 값에서 "서버가 아직 모르는 내 발사" 몫을 뺀 것.
+        private KnockbackGun ExpectedGun(GameFramework.World.Entity entity, EntitySnap snap)
+        {
+            var gun = new KnockbackGun(snap.knockbackAmmo)
+            {
+                NextReloadTick = snap.knockbackNextReloadTick,
+                CooldownEndTick = snap.knockbackCooldownEndTick,
+                Skill = (KnockbackSkill)snap.knockbackSkill,
+            };
+            if (snap.lateFireAcks)
+            {
+                world.ChargePendingFires(entity, gun, new KnockbackLoadout { AmmoBonus = snap.knockbackAmmoBonus }, AcksOf(snap));
+            }
+            return gun;
         }
 
         public void ApplyAuthoritative(GameFramework.World.Entity entity, EntitySnap snap, float deltaTime)
@@ -49,10 +75,15 @@ namespace LOP
             var gun = entity.Get<KnockbackGun>();
             if (gun != null)
             {
-                gun.Ammo = snap.knockbackAmmo;
-                gun.NextReloadTick = snap.knockbackNextReloadTick;
-                gun.CooldownEndTick = snap.knockbackCooldownEndTick;
-                gun.Skill = (KnockbackSkill)snap.knockbackSkill;
+                if (snap.lateFireAcks)
+                {
+                    world.DropRefusedFires(entity, AcksOf(snap));
+                }
+                var expected = ExpectedGun(entity, snap);
+                gun.Ammo = expected.Ammo;
+                gun.NextReloadTick = expected.NextReloadTick;
+                gun.CooldownEndTick = expected.CooldownEndTick;
+                gun.Skill = expected.Skill;
             }
             ApplyLoadout(entity, snap);
         }

@@ -169,6 +169,22 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 늦게_받아_준_내_쏨은_소리를_또_내지_않는다()
+        {
+            state.Apply(Msg());
+            shots.Add(new KnockbackShot("me", 40, Vector2.zero, Vector2.right));
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.ShotFired), "양성 대조 — 누른 순간에 났다");
+
+            source.OnRemoteShot("me", 45, Vector2.zero, Vector2.right, false, pressedTick: 40);
+            shots.Clear();
+            shots.Add(new KnockbackShot("me", 45, Vector2.zero, Vector2.right));
+            source.Tick();
+            Assert.AreEqual(1, Count(KnockbackFxKind.ShotFired));
+            Assert.AreEqual(1, Count(KnockbackFxKind.ShotConfirmed));
+        }
+
+        [Test]
         public void Super_SecondRealSuperAfterSlam_FiresAgain()
         {
             state.Apply(Msg());

@@ -210,6 +210,7 @@ namespace LOP
                 }
 
                 var p = PositionAt(shot, renderTick);
+                TakeOverMoved(key, p);
                 var volley = (shot.ShooterId, shot.FireTick);
                 volleyTouched.TryGetValue(volley, out var passThrough);
                 string touched = TouchedDrawnBody(p, shot.ShooterId, drawnBodies, BodyHitRadius, state.TeamOf, passThrough);
@@ -236,7 +237,8 @@ namespace LOP
                     StyleSphere(go, shot.IsBomb);
                     SetBombMark(bombSpheres, key, shot.IsBomb);
                 }
-                go.transform.position = new Vector3(p.x, 1f, p.y);
+                var drawn = p + SlideOffset(key);
+                go.transform.position = new Vector3(drawn.x, 1f, drawn.y);
                 UpdateGlove(go, shot.IsBomb, shot.Direction);
                 UpdateTrail(key, shot, renderTick);
             }
@@ -293,8 +295,35 @@ namespace LOP
             {
                 if (!alive.Contains(key)) scratch.Add(key);
             }
-            for (int i = 0; i < scratch.Count; i++) firstSeenSeconds.Remove(scratch[i]);
+            for (int i = 0; i < scratch.Count; i++)
+            {
+                firstSeenSeconds.Remove(scratch[i]);
+                slides.Remove(scratch[i]);
+            }
         }
+
+        //  서버가 늦게 받아 준 내 탄은 뒤로 옮겨진다(spec 2026-12-27 §3). 순간이동처럼 안 보이게 있던 자리에서 짧게 미끄러뜨린다.
+        internal const float SlideSeconds = 0.12f;
+        private readonly Dictionary<(string, long, int), (Vector2 offset, float startedAt)> slides =
+            new Dictionary<(string, long, int), (Vector2, float)>();
+
+        private void TakeOverMoved((string shooterId, long fireTick, int lane) key, Vector2 position)
+        {
+            if (spheres.ContainsKey(key) || world.TryGetMovedFrom(key, out var predicted) == false
+                || spheres.TryGetValue(predicted, out var old) == false)
+            {
+                return;
+            }
+            var from = old.transform.position;
+            slides[key] = (new Vector2(from.x, from.z) - position, Time.time);
+            Release(predicted);
+        }
+
+        private Vector2 SlideOffset((string, long, int) key)
+            => slides.TryGetValue(key, out var slide) ? SlideAt(slide.offset, Time.time - slide.startedAt) : Vector2.zero;
+
+        internal static Vector2 SlideAt(Vector2 offset, float seconds)
+            => offset * Mathf.Clamp01(1f - seconds / SlideSeconds);
 
         // 남의 탄은 비행 중간에 처음 보인다. 그때 이미 흘러 있던 시간을 적어 두고 꼬리를 총구부터 그어 순간이동처럼 안 보이게 한다.
         private void UpdateTrail((string, long, int) key, in KnockbackShot shot, double renderTick)

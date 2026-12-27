@@ -145,6 +145,9 @@ namespace LOP.Tests
             _director.Step(_now);
         }
 
+        //  CI는 그림 장치 없이 돈다 — 그려 봐야 아는 확인만 건너뛴다.
+        private static bool CanDraw => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+
         /// <summary>실제로 한 장 그리게 해서, 그리는 순간의 카메라를 본다.</summary>
         private (float fov, Vector3 position) DrawnView()
         {
@@ -189,10 +192,10 @@ namespace LOP.Tests
             Assert.IsTrue(_state.Active);
             Assert.AreEqual(8, _state.Players.Count);
             Assert.AreEqual(1, _windows.Opened);
-            Assert.AreEqual(36f, DrawnView().fov, 1e-3);
+            if (CanDraw) Assert.AreEqual(36f, DrawnView().fov, 1e-3);
             At(22.0);
             Assert.AreEqual(2, _state.Index);
-            Assert.AreEqual(17.5f, DrawnView().position.z, 1e-3, "선수 앞 2.5m");
+            if (CanDraw) Assert.AreEqual(17.5f, DrawnView().position.z, 1e-3, "선수 앞 2.5m");
             At(26.4);
             AssertRestored();
             Assert.Greater(_state.Flash, 0f, "하얀 덮개는 잠깐 더 남는다");
@@ -209,7 +212,7 @@ namespace LOP.Tests
                 .SetValue(controller, _cam);
             _start.Update(1469, 1, 1);
             At(20.5);
-            DrawnView();
+            if (CanDraw) DrawnView();
             controller.SetTarget(_body.transform);
             Assert.AreEqual(60f, controller.Pitch, 0.01f);
             Assert.AreEqual(0f, controller.Yaw, 0.01f);

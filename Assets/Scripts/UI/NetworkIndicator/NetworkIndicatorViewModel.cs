@@ -6,7 +6,7 @@ namespace LOP.UI
 {
     /// <summary>
     /// 연결 표시의 ViewModel. 판정값은 매 프레임 바뀌는 샘플이라 R3 대신 getter로 내고 View가 pull한다(DebugHud와 같은 방식).
-    /// 경고는 브롤스타즈처럼 화면 가운데 위의 빨간 와이파이 하나 — 경고·심각을 나누지 않고 글도 없다(사용자 12-20).
+    /// 경고는 브롤스타즈처럼 화면 가운데 위의 빨간 와이파이 하나 — 글은 없다(사용자 12-20). 언제 켜나는 <see cref="NetworkAlertGate"/>.
     /// 핑은 설정을 켰을 때, 게임 화면이 떠 있고 관전 중이 아닐 때만 오른쪽 위 칸에 신호 막대·숫자로(사용자 12-20).
     /// </summary>
     public class NetworkIndicatorViewModel
@@ -18,7 +18,7 @@ namespace LOP.UI
         private const double BreathSeconds = 1.2;
         private const float BreathAmount = 0.08f;
 
-        private readonly Func<NetworkQualityLevel> level;
+        private readonly Func<bool> alert;
         private readonly Func<double> rttMs;
         private readonly Func<bool> inPlay;
         private readonly bool showPing;
@@ -29,20 +29,20 @@ namespace LOP.UI
         [VContainer.Inject]
         public NetworkIndicatorViewModel(LOP.NetworkQualityMonitor monitor, GameFramework.Runner.IRunner runner,
             MatchLoadingViewModel loading, LOP.SpectateState spectate)
-            : this(() => monitor.Level, () => monitor.RttMs, LOP.NetworkDisplayPrefs.ShowPing,
+            : this(() => monitor.AlertVisible, () => monitor.RttMs, LOP.NetworkDisplayPrefs.ShowPing,
                 () => InPlay(runner.gameState, loading.IsLoading.CurrentValue, spectate.Spectating))
         {
         }
 
-        public NetworkIndicatorViewModel(Func<NetworkQualityLevel> level, Func<double> rttMs, bool showPing, Func<bool> inPlay)
+        public NetworkIndicatorViewModel(Func<bool> alert, Func<double> rttMs, bool showPing, Func<bool> inPlay)
         {
-            this.level = level;
+            this.alert = alert;
             this.rttMs = rttMs;
             this.showPing = showPing;
             this.inPlay = inPlay;
         }
 
-        public bool AlertVisible => level() != NetworkQualityLevel.None;
+        public bool AlertVisible => alert();
 
         public bool PingVisible => showPing && inPlay();
 

@@ -26,6 +26,8 @@ namespace LOP.Tests
         [TestCase("something broke", LogType.Error, true)]
         [TestCase("some other warning", LogType.Warning, true)]
         [TestCase("[ReconSpike] tick=10", LogType.Log, true)]   // 꼬리표가 있으면 일반 로그도
+        [TestCase("[ClockSettle] settled elapsed=0.5s", LogType.Log, true)]
+        [TestCase("[Match] 시작 모드=1 맵=2", LogType.Log, true)]
         [TestCase("평범한 로그", LogType.Log, false)]
         public void 남길_로그(string message, LogType type, bool keep)
         {
@@ -49,6 +51,17 @@ namespace LOP.Tests
             Assert.IsFalse(File.Exists(Path.Combine(dir, NetDiagFileLog.FileName(new System.DateTime(2026, 12, 19, 0, 0, 0)))), "가장 오래된 것부터 지운다");
             Assert.IsTrue(File.Exists(Path.Combine(dir, NetDiagFileLog.FileName(new System.DateTime(2026, 12, 19, 0, 12, 0)))));
             Assert.IsTrue(File.Exists(Path.Combine(dir, "다른파일.txt")), "남의 파일은 건드리지 않는다");
+        }
+
+        [Test]
+        public void 일초_요약은_경고_몫이_차도_남는다()
+        {
+            var at = new System.DateTime(2026, 12, 27, 1, 0, 0);
+            var log = NetDiagFileLog.Open(dir, at, "h", otherBudgetBytes: 10);
+            log.Write("몫을 넘기는 긴 경고 줄", LogType.Warning);
+            log.WriteStat("[NetStat] ping=1/2/3");
+            log.Close();
+            StringAssert.Contains("[NetStat] ping=1/2/3", File.ReadAllText(Path.Combine(dir, NetDiagFileLog.FileName(at))));
         }
 
         [Test]

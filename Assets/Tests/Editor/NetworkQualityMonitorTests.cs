@@ -122,6 +122,20 @@ namespace LOP.Tests
 
         //  판이 끝나면 서버가 스냅샷을 멈춘다 — 결과 화면 전에 빨간 아이콘이 뜨면 안 된다.
         [Test]
+        public void AlertVisible_ComesFromJudge()
+        {
+            var m = Make();
+            RunSteady(m);
+            m.OnTimingWindow(7, 7, 0);
+            m.Tick();
+            Assert.AreEqual(NetworkQualityLevel.Critical, m.Level);
+            Assert.IsFalse(m.AlertVisible, "짧은 끊김 한 번");
+            m.OnTimingWindow(25, 25, 0);
+            m.Tick();
+            Assert.IsTrue(m.AlertVisible);
+        }
+
+        [Test]
         public void MatchOver_SilenceIsNotNetwork()
         {
             var m = Make();
@@ -341,7 +355,7 @@ namespace LOP.Tests
         [Test]
         public void SnapshotConstructor_IsTheInjectionPoint()
         {
-            var ctor = typeof(NetworkQualityMonitor).GetConstructor(new[] { typeof(SnapshotArrivalStats), typeof(GameFramework.Runner.IRunner) });
+            var ctor = typeof(NetworkQualityMonitor).GetConstructor(new[] { typeof(SnapshotArrivalStats), typeof(GameFramework.Runner.IRunner), typeof(LeadState) });
             Assert.IsNotNull(ctor);
             Assert.IsTrue(ctor.IsDefined(typeof(VContainer.InjectAttribute), false), "생성자가 둘 — [Inject]가 없으면 VContainer가 Func 쪽을 고른다");
         }

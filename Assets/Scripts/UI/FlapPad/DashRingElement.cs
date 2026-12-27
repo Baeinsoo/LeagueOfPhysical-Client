@@ -21,7 +21,6 @@ namespace LOP.UI
         private const float DesignRadius = 142f;
         private const float RingRadius = 121f, RingWidth = 28f, FaceRadius = 96f, TimerRadius = 84f, TimerWidth = 10f;
         private const float SlotGapDegrees = 6f;
-        private const float ShakePixels = 14f;
 
         private static readonly Color Navy = new Color32(0x20, 0x23, 0x44, 0xff);
         private static readonly Color Track = new Color32(0x4a, 0x4f, 0x80, 0xff);
@@ -71,13 +70,11 @@ namespace LOP.UI
             MarkDirtyRepaint();
         }
 
-        /// <summary>빨간 몫을 흐리게 하고 흔든다. 화면이 매 프레임 부른다.</summary>
+        /// <summary>빨간 몫을 흐리게 한다. 버튼은 흔들지 않는다. 화면이 매 프레임 부른다.</summary>
         public void Advance(float seconds)
         {
             if (_lossLeft <= 0f) return;
             _lossLeft = Mathf.Max(0f, _lossLeft - seconds);
-            float left = _lossLeft / LossSeconds;
-            style.translate = new Translate(Mathf.Sin(left * 60f) * ShakePixels * left, 0f);
             MarkDirtyRepaint();
         }
 

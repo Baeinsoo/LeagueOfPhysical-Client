@@ -55,6 +55,8 @@ namespace LOP
 
             if (gameDataStore.userEntityId == creationData.entityId)
             {
+                //  내 발사 기록을 입력에 실어 보낸다 — 서버가 늦은 발사를 살린다(spec 2026-12-27).
+                worldEntity.Get<InputBuffer>().LateFireWindow = KnockbackLateFire.WindowTicks;
                 playerContext.entityId = creationData.entityId;
             }
 

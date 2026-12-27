@@ -37,6 +37,9 @@ namespace LOP
         public int knockbackAmmoBonus { get; set; }         // Knockback: 탄 +1 아이템
         public int knockbackSuperGauge { get; set; }        // Knockback: 필살기 게이지 0~100
         public int knockbackSkill { get; set; }             // Knockback: 들고 있는 스킬(KnockbackSkill)
+        public uint fireSettledBits { get; set; }           // Knockback 늦은 발사: 비트 i = (tick - i) 틱에 누른 발사를 서버가 결론 냈다(spec 2026-12-27)
+        public uint fireShotBits { get; set; }              // 그 발사로 탄이 나갔다
+        public bool lateFireAcks { get; set; }              // 위 두 비트를 실었나. false면 옛 서버
         public long cardStunEndTick { get; set; }       // CardRush: 기절이 끝나는 틱. 0 = 없음
         public long cardSpinStartTick { get; set; }     // CardRush: 카드가 (다시) 도는 틱. 0 = 아직 안 씀
         public int cardPosMm { get; set; }              // CardRush: 출발선에서 간 거리(mm)

@@ -1,0 +1,920 @@
+{
+  "name": "knockback-late-fire-measure",
+  "description": "지연·흔들림·유실 흉내를 건 채 넉백에서 발사 버튼을 계속 눌러, 늦게 온 발사 살리기(spec 2026-12-27)를 잰다. 로컬 서버 에디터가 넉백 픽스처(gameModeId 11·mapId 25)로 떠 있어야 하고, '서버 재시작 창' 로그가 찍히면 서버 재생을 켜고(미리 켜 두면 봇끼리 판을 끝낸다) 클라 강제 키(LOP.Debug.ForceGameModeId=11·ForceMapId=25)를 켠다(판 뒤 끈다). 볼 것: 판 끝의 서버 로그 [LateFire], 클라 화면에서 장갑이 사라지지 않는지. 끈 판과 견주려면 서버 eval로 InputBuffer.LateFireWindow를 0으로 둔다.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit",
+      "optional": true
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "set_latency",
+      "ms": 100,
+      "jitter": 0.3,
+      "jitter_speed": 2,
+      "loss": 2,
+      "scramble": 2
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 90,
+      "optional": true
+    }
+  ],
+  "loop": [
+    {
+      "op": "wait",
+      "seconds": 3
+    },
+    {
+      "op": "select_game",
+      "game_mode_id": 9,
+      "queue": "casual"
+    },
+    {
+      "op": "log",
+      "message": "서버 재시작 창 — 지금 로컬 서버 재생을 (다시) 켜고, 클라 eval로 LOP.Debug.ForceGameModeId=11·ForceMapId=25를 켠다(판 뒤 끈다)"
+    },
+    {
+      "op": "wait",
+      "seconds": 25
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 30
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 120
+    },
+    {
+      "op": "ui_wait",
+      "name": "super-button",
+      "timeout_s": 60
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.45,
+      "optional": true
+    },
+    {
+      "op": "touch",
+      "device": "touch",
+      "x": 0.813,
+      "y": 0.641,
+      "optional": true
+    },
+    {
+      "op": "wait",
+      "seconds": 0.75,
+      "optional": true
+    },
+    {
+      "op": "screenshot",
+      "as": "after-fire"
+    },
+    {
+      "op": "wait_state",
+      "state": "PostMatch",
+      "scene": "Result",
+      "timeout_s": 150,
+      "optional": true
+    }
+  ]
+}

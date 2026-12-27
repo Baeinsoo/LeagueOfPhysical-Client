@@ -5,7 +5,7 @@ namespace LOP
 {
     /// <summary>
     /// 서버 WorldEventBatchToC에서 넉백 탄 사건을 월드에 반영한다.
-    /// 남의 발사는 목록에 넣고(내 발은 이미 예측으로 있어 거른다), 맞음은 내 탄이든 남의 탄이든 지운다 —
+    /// 남의 발사는 목록에 넣고(내 발은 이미 예측으로 있어 거르되, 서버가 늦게 받아 쏜 것은 그 자리로 옮긴다), 맞음은 내 탄이든 남의 탄이든 지운다 —
     /// 서버가 맞았다고 확정했으니 내 화면에서도 탄이 사라져야 한다.
     /// 남의 탄이 이미 지나간 틱에 내 몸을 맞혔어야 했으면 그 틱으로 되감아 다시 계산하게 한다(§3.3.2).
     /// </summary>
@@ -48,11 +48,16 @@ namespace LOP
                     case WorldEventToC.EventOneofCase.KnockbackShot:
                     {
                         var fired = (KnockbackShotFiredEvent)WorldEventWire.FromWire(rec);
+                        var shot = new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, fired.range, fired.lane);
                         if (fired.shooterId == playerContext.entityId)
                         {
+                            if (fired.pressedTick != 0)
+                            {
+                                world.ReplaceOwnShot(shot, fired.pressedTick);
+                            }
                             break;
                         }
-                        world.IngestRemoteShot(new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, fired.range, fired.lane),
+                        world.IngestRemoteShot(shot,
                                                reconciler.ConfirmedTick, out long? replayFrom);
                         if (replayFrom is long from)
                         {

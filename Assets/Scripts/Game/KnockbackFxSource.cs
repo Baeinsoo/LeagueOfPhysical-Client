@@ -93,7 +93,7 @@ namespace LOP
                     case WorldEventToC.EventOneofCase.KnockbackShot:
                     {
                         var e = (KnockbackShotFiredEvent)WorldEventWire.FromWire(rec);
-                        OnRemoteShot(e.shooterId, e.fireTick, e.origin, e.direction, e.isBomb);
+                        OnRemoteShot(e.shooterId, e.fireTick, e.origin, e.direction, e.isBomb, e.pressedTick);
                         break;
                     }
                     case WorldEventToC.EventOneofCase.KnockbackShieldBlock:
@@ -147,10 +147,15 @@ namespace LOP
                                  aboutMe: blockerId == me, direction: direction, fireTick: fireTick));
         }
 
-        internal void OnRemoteShot(string shooterId, long fireTick, Vector2 origin, Vector2 direction, bool bomb)
+        internal void OnRemoteShot(string shooterId, long fireTick, Vector2 origin, Vector2 direction, bool bomb, long pressedTick = 0)
         {
             if (shooterId == myId())
             {
+                //  늦게 받아 준 내 쏨: 누른 순간에 이미 소리·동작을 냈으면 옮겨진 탄으로 또 내지 않는다.
+                if (pressedTick != 0 && fired.Contains((KnockbackFxKind.ShotFired, shooterId, pressedTick, null)))
+                {
+                    fired.Add((KnockbackFxKind.ShotFired, shooterId, fireTick, null));
+                }
                 //  내 쏨의 소리·불꽃은 예측 때 났다. 서버가 받아 줬다는 사실만 기록용으로 낸다.
                 if (First(KnockbackFxKind.ShotConfirmed, shooterId, fireTick))
                 {

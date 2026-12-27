@@ -112,6 +112,78 @@ public class FlappyGrandPrixFxTests
         Assert.AreEqual(1, audio.Played.FindAll(s => s == FlappySfx.Rumble).Count, "덮치기 직전 우르르도 한 번");
     }
 
+    //  큰 바퀴는 위(아래 끝 y=+3), 맞은편 작은 바퀴는 아래(위 끝 y=−2). 틈 한가운데는 y=0.5다.
+    private (FlappyCycleMover m, Transform drawn, Transform judged) FacingDigger()
+    {
+        FlappyCycleMover m = Digger();
+        Transform main = m.Wheels[0], jaw = Make<Transform>("Jaw", m.transform, new Vector3(Far, -5f, 0f)), side = Make<Transform>("SideJaw", m.transform, new Vector3(Far + 5f, -1f, 0f));
+        main.localPosition = new Vector3(Far, 11f, 0f);
+        Make<SphereCollider>("Hub", main, Vector3.zero).radius = 5f;
+        var tooth = Make<SphereCollider>("Tooth", main, new Vector3(6.5f, 0f, 0f));
+        tooth.radius = 1.5f;
+        Make<SphereCollider>("Hub", jaw, Vector3.zero).radius = 3f;
+        Make<SphereCollider>("Hub", side, Vector3.zero).radius = 3f;
+        m.Wheels = new[] { main, side, jaw };
+        return (m, Make<MeshRenderer>("BigWheel", main, Vector3.zero).transform, tooth.transform);
+    }
+
+    [TestCase(5, 0, -1)]
+    [TestCase(20, 1, -1)]
+    [TestCase(35, 2, -1)]
+    [TestCase(60, 3, -1)]
+    [TestCase(105, 0, 1)]
+    [TestCase(135, 2, 1)]
+    [TestCase(170, 3, 1)]
+    public void 화살표는_다음에_갈_쪽을_가리키고_멈춘_동안_한_칸씩_켜진다(int at, int lit, int direction)
+    {
+        FacingDigger();
+        tick = at;
+        fx.Tick(Dt);
+        Assert.AreEqual(3, fx.Arrows.Count);
+        Assert.AreEqual(lit, fx.LitArrows);
+        foreach (SpriteRenderer a in fx.Arrows) { Assert.AreEqual(direction, Mathf.RoundToInt(a.transform.up.y)); }
+    }
+
+    [Test]
+    public void 화살표는_큰_바퀴와_마주_보는_바퀴_사이_틈_한가운데에_선다()
+    {
+        var (m, _, _) = FacingDigger();
+        fx.Tick(Dt);
+        Assert.AreEqual(0.5f, fx.Arrows[1].transform.position.y, 1e-3f);
+        Assert.AreEqual(Far, fx.Arrows[1].transform.position.x, 1e-3f);
+        m.transform.position += Vector3.up * 2f;
+        fx.Tick(Dt);
+        Assert.AreEqual(2.5f, fx.Arrows[1].transform.position.y, 1e-3f, "틈이 움직이면 같이 움직인다");
+    }
+
+    [Test]
+    public void 화면_밖_굴착기의_화살표는_숨는다()
+    {
+        FacingDigger();
+        fx.Tick(Dt);
+        view = Far - 60f;
+        fx.Tick(Dt);
+        foreach (SpriteRenderer a in fx.Arrows) { Assert.IsFalse(a.enabled); }
+    }
+
+    [Test]
+    public void 움직이기_직전에만_바퀴_그림이_떨고_판정은_그대로다()
+    {
+        var (_, drawn, judged) = FacingDigger();
+        Vector3 toothHome = judged.position;
+        float calm = 0f, shaken = 0f, moving = 0f;
+        for (; tick < 100; tick++)
+        {
+            fx.Tick(Dt);
+            float off = drawn.localPosition.magnitude;
+            if (tick < 22) { calm = Mathf.Max(calm, off); } else if (tick < 45) { shaken = Mathf.Max(shaken, off); } else { moving = Mathf.Max(moving, off); }
+            Assert.AreEqual(toothHome, judged.position);
+        }
+        Assert.AreEqual(0f, calm, 1e-5f);
+        Assert.That(shaken, Is.InRange(0.04f, FlappyGrandPrixFx.ShakeAmplitude + 1e-4f));
+        Assert.AreEqual(0f, moving, 1e-5f, "움직이기 시작하면 제자리로 돌아온다");
+    }
+
     [Test]
     public void 맵이_늦게_떠도_연출이_나온다()
     {

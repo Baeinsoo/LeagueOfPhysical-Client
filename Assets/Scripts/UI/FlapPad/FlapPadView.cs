@@ -184,8 +184,8 @@ namespace LOP.UI
             {
                 //  배경이 밝은 곳에서도 읽히게 남색 판에 담는다.
                 label.style.fontSize = 44f + 28f * popup.Strength;
-                label.style.color = FlappyDiveFx.HeatColor(popup.Strength);
-                if (popup.Strength >= 1f)
+                label.style.color = FlappyDiveFx.HeatColor(popup.Heat);   // 크기는 모은 양, 색은 꼬리와 같게
+                if (popup.Rainbow)
                 {
                     label.text = FlappyDiveFx.RainbowText(popup.Text);
                 }

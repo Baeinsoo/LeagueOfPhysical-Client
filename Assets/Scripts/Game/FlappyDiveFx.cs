@@ -64,6 +64,8 @@ namespace LOP
         private int heatStep;
         private float diveFrom;
         private float diveGain;
+        private float diveHeat;      // 이번 낙하의 가장 깊었던 깊이
+        private bool diveRainbow;    // 이번 낙하에 무지개 꼬리가 나왔나
         private bool diving;
         private readonly Dictionary<string, Bird> birds = new Dictionary<string, Bird>();
         private readonly Dictionary<string, LOPEntityView> views = new Dictionary<string, LOPEntityView>();
@@ -350,7 +352,7 @@ namespace LOP
                     SpawnScatter(center, lost);
                 }
             }
-            UpdateGain(center, charge, strength > 0f, stunned);
+            UpdateGain(center, charge, strength > 0f, stunned, bird);
             wasStunned = stunned;
             lastCharge = charge;
             feed.SetDiveColor(bird.Rainbow ? Rainbow(time * RainbowTurns) : bird.Heat > 0.1f ? HeatColor(bird.Heat) : Color.clear);
@@ -437,7 +439,7 @@ namespace LOP
 
         //  한 번 떨어져 모은 게이지를 낙하가 끝나는 순간(날갯짓·대시) "+83"으로 띄운다. 박아서 끝나면 안 띄운다.
         //  실제로 늘어난 게이지만 센다 — 가득 차서 안 들어간 몫을 보여 주면 거짓말이 된다.
-        private void UpdateGain(Vector3 center, float charge, bool falling, bool stunned)
+        private void UpdateGain(Vector3 center, float charge, bool falling, bool stunned, Bird bird)
         {
             if (Deep == false)
             {
@@ -448,9 +450,13 @@ namespace LOP
                 if (diving == false)
                 {
                     diving = true;
+                    diveHeat = 0f;
+                    diveRainbow = false;
                     diveFrom = lastCharge >= 0f ? Mathf.Min(lastCharge, charge) : charge;
                 }
                 diveGain = charge - diveFrom;
+                diveHeat = Mathf.Max(diveHeat, bird.Heat);
+                diveRainbow |= bird.Rainbow;
                 return;
             }
             if (diving == false)
@@ -465,7 +471,7 @@ namespace LOP
             {
                 //  새의 뒤쪽 아래 — 낙하가 끝난 새는 앞으로 떠오르므로 위에 두면 새를 가린다.
                 feed.Publish(new FlappyMotePopup(center + new Vector3(-1.6f, -0.4f, 0f), "+" + Mathf.RoundToInt(gain * 100f),
-                                                 FlappyMotePopupKind.Dive, Mathf.Clamp01(gain / GainFull)));
+                                                 FlappyMotePopupKind.Dive, Mathf.Clamp01(gain / GainFull), diveHeat, diveRainbow));
             }
         }
 

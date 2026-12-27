@@ -218,6 +218,52 @@ public class FlappyDiveFxTests
         Assert.AreEqual(1f, shown[0].Strength);
     }
 
+    [TestCase(20, false)]   // 0.32초 — 노란 꼬리
+    [TestCase(43, false)]   // 0.69초 — 주황 꼬리
+    [TestCase(60, true)]    // 0.96초 — 무지개 꼬리
+    public void 숫자는_많이_모았어도_그_낙하의_꼬리와_같은_색이다(int ticks, bool rainbow)
+    {
+        Make(deep: true);
+        var popups = new List<FlappyMotePopup>();
+        using var _ = feed.Popups.Subscribe(popups.Add);
+        var dash = registry.Get("me").Get<FlappyDash>();
+        fx.Tick(0.016f);
+        Fall(11.25f);
+        for (int i = 0; i < ticks; i++) { fx.Tick(0.016f); }
+        dash.Charge = 0.9f;
+        fx.Tick(0.016f);
+        Assert.AreEqual(rainbow, fx.RainbowRing, "전제: 꼬리");
+        Color tail = FlappyDiveFx.HeatColor(fx.HeatOf("me"));
+        Fall(-10f);
+        fx.Tick(0.016f);
+
+        var shown = popups.FindAll(p => p.Kind == FlappyMotePopupKind.Dive);
+        Assert.AreEqual(1, shown.Count);
+        Assert.AreEqual(1f, shown[0].Strength, "전제: 크게 띄울 만큼 모았다");
+        Assert.AreEqual(rainbow, shown[0].Rainbow);
+        Assert.AreEqual(tail, FlappyDiveFx.HeatColor(shown[0].Heat));
+    }
+
+    [Test]
+    public void 꽉_찬_채로_끝나도_무지개_꼬리가_나왔던_낙하면_숫자도_무지개다()
+    {
+        Make(deep: true);
+        var popups = new List<FlappyMotePopup>();
+        using var _ = feed.Popups.Subscribe(popups.Add);
+        var dash = registry.Get("me").Get<FlappyDash>();
+        dash.Charge = 1f;
+        fx.Tick(0.016f);
+        Fall(11.25f);
+        for (int i = 0; i < 60; i++) { fx.Tick(0.016f); }
+        Assert.IsTrue(fx.RainbowRing, "전제: 무지개가 나왔다");
+        dash.Charge = FlappyDash.MaxCharge;
+        fx.Tick(0.016f);
+        Assert.IsFalse(fx.RainbowRing, "전제: 꽉 차서 멈췄다");
+        Fall(-10f);
+        fx.Tick(0.016f);
+        Assert.IsTrue(popups.Find(p => p.Kind == FlappyMotePopupKind.Dive).Rainbow);
+    }
+
     [Test]
     public void 대시로_끝나도_쓴_한_칸은_빼지_않는다()
     {

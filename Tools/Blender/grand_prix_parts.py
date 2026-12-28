@@ -274,7 +274,7 @@ def ore_car(name='OreCar', body='Orange'):
 BIG_DRILL = dict(tip=1.0, length=6.9, half=5.6, body=6.3, k=1.0, turns=5.0, cols=56)
 SMALL_DRILL = dict(tip=.6, length=4.0, half=2.1, body=2.35, k=.42, turns=4.5, cols=36)
 # 나선 한 바퀴의 (자리, 홈 깊이): 절반은 밝은 날, 나머지는 어두운 홈. 사용자가 웹 시제품에서 고른 모양이다(12-28).
-THREAD = [(0, 0), (.17, 0), (.34, 0), (.5, 0), (.58, 1), (.92, 1)]
+THREAD = [(0, 0), (.17, 0), (.34, 0), (.5, 0), (.58, 1), (.92, 1), (1, 0)]
 
 
 def soft(u):

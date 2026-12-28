@@ -118,7 +118,11 @@ namespace LOP.UI
         {
             viewModel.Tick(Time.time);
             int key = viewModel.PollKeyboard();
-            if (key >= 0) viewModel.Strike(key);
+            if (key >= 0)
+            {
+                viewModel.Press(Time.unscaledTime);
+                viewModel.Strike(key);
+            }
             Strike(touch.Hold(Time.unscaledTime, ScreenSize, viewModel.Question));
 
             bool on = viewModel.Received;
@@ -538,6 +542,7 @@ namespace LOP.UI
             if (!fingers.Contains(evt.pointerId)) fingers.Add(evt.pointerId);
             root.CapturePointer(evt.pointerId);
             var at = ToScreen(evt.position);
+            viewModel.Press(Time.unscaledTime);
             Strike(touch.Down(evt.pointerId, at, Time.unscaledTime, ScreenSize, viewModel.Question, viewModel.BigFront, viewModel.JarAt(at)));
         }
 

@@ -78,8 +78,22 @@ namespace LOP.Tests
         [Test]
         public void 과녁_팡팡만_오른쪽_아무_데나_당긴다()
         {
-            Assert.IsTrue(LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(ArcheryCourseKind.Catapult));
-            Assert.IsFalse(LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(ArcheryCourseKind.ShootOff));
+            foreach (ArcheryCourseKind kind in System.Enum.GetValues(typeof(ArcheryCourseKind)))
+            {
+                Assert.AreEqual(kind == ArcheryCourseKind.Catapult, LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(kind), kind.ToString());
+            }
+        }
+
+        //  버튼은 왼쪽, 손잡이는 가운데 선 너머인 자리 — 여기서 손잡이를 잃으면 버튼을 되돌릴 수 없다.
+        [Test]
+        public void 가운데_바로_왼쪽에_둔_활_버튼도_손잡이로_옮길_수_있다()
+        {
+            var layout = new Layout(Wide, Full(Wide));
+            layout.MoveTo(Which.Bow, new Vector2(930f, 500f));
+
+            Assert.IsTrue(layout.OnRightSide(layout.HandleCenter(Which.Bow)));
+            Assert.IsFalse(layout.BowHandleUseless);
+            Assert.AreEqual(Hit.BowHandle, layout.HitTestRightSideDraws(layout.HandleCenter(Which.Bow), drawing: false));
         }
 
         static void AssertApart(Layout layout, string what)

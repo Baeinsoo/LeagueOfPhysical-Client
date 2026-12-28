@@ -95,7 +95,7 @@ namespace LOP.UI
         //  설정에서 고른 감도까지 곱한 값. 설정은 로비에서만 열리므로 판이 시작될 때 한 번 읽는다.
         private readonly float baseGain;
 
-        public string AimAccelLabel => ArcheryAimAccel.LabelOf(AimAccel);
+        public string AimAccelLabel => ArcheryAimAccel.LabelOf(AimAccel, classicAim);
 
         /// <summary>다음 세기로 넘기고 저장한다(개발 빌드만 저장된다).</summary>
         public void CycleAimAccel()
@@ -200,6 +200,10 @@ namespace LOP.UI
         /// <summary>임계치를 넘겨 시위가 걸렸나. 못 넘으면 떼도 안 쏜다.</summary>
         public bool DrawArmed => DrawRatio >= ArcheryAimSystem.DrawThreshold;
 
+        //  활 손가락이 시위 풀기 버튼 자리를 한 번 벗어났나. 버튼이 안 보일 때 그 자리를 눌러 당겼으면,
+        //  버튼은 손가락 밑에 뒤늦게 나타난다 — 벗어나기 전까지는 취소로 치지 않아야 화살이 나간다.
+        private bool bowLeftCancelButton = true;
+
         //  활을 들기 직전에 보던 곳. 내려놓으면 여기로 돌아온다 — 아래 ReturnAimAfterCancel 참고.
         private float aimAtPressYaw;
         private float aimAtPressPitch;
@@ -239,7 +243,7 @@ namespace LOP.UI
         /// <see cref="ArcheryPointerRouter.Role.Handle"/>을 돌려준다 — 버튼 옮기기는 화면이 한다.
         /// <paramref name="screenWidthInHeights"/>는 세로를 1로 봤을 때의 가로 길이다(16:9 가로면 1.78).
         /// </summary>
-        public ArcheryPointerRouter.Role PointerDown(int pointerId, ArcheryButtonLayout.Hit hit, float screenWidthInHeights)
+        public ArcheryPointerRouter.Role PointerDown(int pointerId, ArcheryButtonLayout.Hit hit, float screenWidthInHeights, bool onCancelButton = false)
         {
             this.screenWidthInHeights = screenWidthInHeights;
             var role = router.Down(pointerId, hit);
@@ -256,6 +260,7 @@ namespace LOP.UI
             }
 
             OverCancelButton = false;
+            bowLeftCancelButton = onCancelButton == false;
             aimAtPressYaw = aimCamera.Yaw;
             aimAtPressPitch = aimCamera.Pitch;
 
@@ -294,7 +299,8 @@ namespace LOP.UI
             {
                 //  시위 풀기 버튼 위인지는 **화면에 알려 주기 위해서만** 본다. 활을 내리지도, 조준을
                 //  멈추지도 않는다 — 그래야 버튼 위를 지나 더 겨눌 수 있다.
-                OverCancelButton = overCancelButton;
+                bowLeftCancelButton |= overCancelButton == false;
+                OverCancelButton = overCancelButton && bowLeftCancelButton;
             }
 
             //  내려놓은 뒤 조준이 되돌아가는 중에 다른 손가락이 겨누면, 그 손가락이 이긴다.
@@ -342,7 +348,7 @@ namespace LOP.UI
         }
 
         //  데스크톱 편의: 스페이스를 누르고 있는 동안 활 버튼을 누른 것과 같다. 마우스로는 화면을
-        //  끌어 겨눈다 — 마우스 하나로 버튼을 누르면 겨누는 손이 없어지기 때문이다.
+        //  끌어 겨눈다(과녁 팡팡의 오른쪽 절반은 마우스도 활을 든다 — 스페이스를 먼저 누르면 겨누기만 한다) — 마우스 하나로 버튼을 누르면 겨누는 손이 없어지기 때문이다.
         //  Escape는 시위 풀기 버튼이다 — 당기는 중이면 안 쏘고 내려놓고, 그 뒤 스페이스를 떼도 안 쏜다.
         private void PollSpace(UnityEngine.InputSystem.Keyboard keyboard)
         {

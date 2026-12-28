@@ -359,15 +359,15 @@ namespace LOP.UI
                 element.CapturePointer(evt.pointerId);
                 Vector2 at = evt.position;
                 var hit = HitAt(at);
-                var role = _viewModel.PointerDown(evt.pointerId, hit, panel.y > 0f ? panel.x / panel.y : 16f / 9f);
+                var role = _viewModel.PointerDown(evt.pointerId, hit, panel.y > 0f ? panel.x / panel.y : 16f / 9f, OnCancelButton(at));
                 if (role == ArcheryPointerRouter.Role.Handle)
                 {
                     BeginHandleDrag(evt.pointerId, hit, at);
                 }
-                else if (role == ArcheryPointerRouter.Role.Bow && _layout != null
-                         && _layout.OnBody(ArcheryButtonLayout.Which.Bow, at) == false)
+                else if (role == ArcheryPointerRouter.Role.Bow && _layout != null)
                 {
-                    FloatBowTo(at);
+                    if (_layout.OnBody(ArcheryButtonLayout.Which.Bow, at)) { UnfloatBow(); }
+                    else { FloatBowTo(at); }
                 }
                 //  아래 조작면이 같은 누름을 또 받지 않게 막는다.
                 evt.StopPropagation();
@@ -430,10 +430,12 @@ namespace LOP.UI
 
         //  버튼 밖을 눌러 활을 들었으면 버튼 그림이 손가락 밑으로 온다. 놓으면 제자리로 돌아간다.
         private bool _bowFloating;
+        private Vector2 _bowFloatAt;
 
         private void FloatBowTo(Vector2 at)
         {
             _bowFloating = true;
+            _bowFloatAt = at;
             _bowFace.AddToClassList("is-floating");
             var bow = ArcheryButtonLayout.Which.Bow;
             PlaceCircle(Root.Q<VisualElement>("bow-button"), _bowFace, at, _layout.HitRadius(bow), _layout.FaceRadius(bow));
@@ -441,12 +443,21 @@ namespace LOP.UI
 
         private void SettleBow()
         {
-            if (_bowFloating && _viewModel.Holding == false)
+            if (_viewModel.Holding == false)
             {
-                _bowFloating = false;
-                _bowFace.RemoveFromClassList("is-floating");
-                PlaceButtons(Root, _layout);
+                UnfloatBow();
             }
+        }
+
+        private void UnfloatBow()
+        {
+            if (_bowFloating == false)
+            {
+                return;
+            }
+            _bowFloating = false;
+            _bowFace.RemoveFromClassList("is-floating");
+            PlaceButtons(Root, _layout);
         }
 
         //  누를 때도, 활 손가락을 끌어와 뗄 때도 같은 원으로 잰다 — 붉게 켜지는 자리와 판정하는 자리가 하나다.
@@ -463,15 +474,13 @@ namespace LOP.UI
             HandleFace(which).AddToClassList("is-dragging");
         }
 
-        //  오른쪽 어디나 활 버튼이면 거기 있는 손잡이는 쓸모가 없다. 왼쪽에 옮겨 둔 버튼은 되돌릴 수 있게 남긴다.
         private void SyncBowHandle()
         {
             if (_layout == null)
             {
                 return;
             }
-            bool hidden = _viewModel.RightSideDraws
-                && _layout.OnRightSide(_layout.HandleCenter(ArcheryButtonLayout.Which.Bow));
+            bool hidden = _viewModel.RightSideDraws && _layout.BowHandleUseless;
             _bowHandleFace.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
@@ -562,6 +571,11 @@ namespace LOP.UI
                 _layout.SetGeometry(size, safe);
             }
             PlaceButtons(Root, _layout);
+            //  쥔 채 폰을 뒤집어도 버튼은 손가락 밑에 남는다.
+            if (_bowFloating)
+            {
+                FloatBowTo(_bowFloatAt);
+            }
         }
 
         //  안전 영역은 화면 픽셀이고 원점이 왼쪽 아래다 — 패널 단위·왼쪽 위 원점으로 옮긴다.

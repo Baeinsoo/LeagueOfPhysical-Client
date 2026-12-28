@@ -67,8 +67,8 @@ namespace LOP.UI
         public bool OverCancelButton => controls.OverCancelButton;
         public float DrawRatio => controls.DrawRatio;
         public bool DrawArmed => controls.DrawArmed;
-        public ArcheryPointerRouter.Role PointerDown(int pointerId, ArcheryButtonLayout.Hit hit, float screenWidthInHeights)
-            => controls.PointerDown(pointerId, hit, screenWidthInHeights);
+        public ArcheryPointerRouter.Role PointerDown(int pointerId, ArcheryButtonLayout.Hit hit, float screenWidthInHeights, bool onCancelButton = false)
+            => controls.PointerDown(pointerId, hit, screenWidthInHeights, onCancelButton);
         public bool MovesButton(int pointerId) => controls.MovesButton(pointerId);
         public void PointerMove(int pointerId, Vector2 deltaFraction, bool overCancelButton)
             => controls.PointerMove(pointerId, deltaFraction, overCancelButton);

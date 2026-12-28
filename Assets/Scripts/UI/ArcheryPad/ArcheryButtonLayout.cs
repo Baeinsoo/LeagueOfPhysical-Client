@@ -127,7 +127,11 @@ namespace LOP.UI
         public Hit HitTestRightSideDraws(Vector2 p, bool drawing)
         {
             Hit hit = HitTest(p);
-            if (OnRightSide(p) == false)
+            if (hit == Hit.BowHandle && BowHandleUseless)
+            {
+                hit = Hit.Bow;
+            }
+            if (OnRightSide(p) == false || hit == Hit.BowHandle)
             {
                 return hit;
             }
@@ -138,6 +142,9 @@ namespace LOP.UI
             }
             return Hit.Bow;
         }
+
+        /// <summary>오른쪽 어디나 활 버튼인 조작에서 버튼이 오른쪽에 있으면 옮길 일이 없다. 왼쪽에 옮겨 둔 버튼은 되돌릴 수 있어야 한다.</summary>
+        public bool BowHandleUseless => OnRightSide(Center(Which.Bow));
 
         public bool OnRightSide(Vector2 p) => p.x >= panel.x * 0.5f;
 

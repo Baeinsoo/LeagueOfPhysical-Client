@@ -93,14 +93,15 @@ namespace LOP.UI
         public static Strength Next(Strength strength)
             => strength == Strength.Strong ? Strength.Off : strength + 1;
 
-        public static string LabelOf(Strength strength)
+        public static string LabelOf(Strength strength, bool classic)
         {
+            float max = classic ? ClassicMaxGainOf(strength) : MaxGainOf(strength);
             switch (strength)
             {
                 case Strength.Off: return "가속 끔";
-                case Strength.Weak: return "가속 약 2×";
-                case Strength.Strong: return "가속 강 5×";
-                default: return "가속 중 4×";
+                case Strength.Weak: return $"가속 약 {max:0}×";
+                case Strength.Strong: return $"가속 강 {max:0}×";
+                default: return $"가속 중 {max:0}×";
             }
         }
 

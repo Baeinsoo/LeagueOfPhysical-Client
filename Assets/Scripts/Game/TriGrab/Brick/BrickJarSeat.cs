@@ -156,12 +156,13 @@ namespace LOP
         {
             float at = Mathf.Max(now + BrickJarTiming.Hit, lastBurstAt + 0.02f);
             lastBurstAt = at;
+            float filled = charge / (float)BrickConfig.FullCharge;
             Add(new Cue { At = at, Kind = CueKind.Hit, Dir = s.Dir, Index = charge });
             Add(new Cue { At = at, Kind = CueKind.Burst, Dir = s.Dir, From = s.From, Count = s.Broken });
             if (!mine) return;
-            Say(at, BrickWallSfx.Pyong, 0.7f, 0.92f + 0.07f * charge);
-            Say(at, CrackOf(Random.Range(0, 3)), 0.75f, 1f + charge * 0.055f);
-            if (charge > 0) Say(at, BrickWallSfx.Tick, 0.55f, Mathf.Pow(1.122f, charge * 2));
+            Say(at, BrickWallSfx.Pyong, 0.7f, 0.92f + 0.28f * filled);
+            Say(at, CrackOf(Random.Range(0, 3)), 0.75f, 1f + 0.22f * filled);
+            if (charge > 0) Say(at, BrickWallSfx.Tick, 0.55f, Mathf.Pow(1.122f, 8f * filled));
         }
 
         private void PlanMega(float now, in BrickSwingTracker.Swing s)
@@ -303,12 +304,12 @@ namespace LOP
                     break;
                 case CueKind.Hit:
                     if (!mine) break;
-                    Flash(c.Dir, false, 0.8f + 0.1f * c.Index, now);
+                    Flash(c.Dir, false, 0.8f + 0.4f * c.Index / BrickConfig.FullCharge, now);
                     feel.Pause(0.03f);
                     feel.AddPunch(0.22f);
                     feel.AddShake(0.12f);
                     shared.Fx.Pull(Root.TransformPoint(new Vector3(side * 0.5f, BrickJarShape.Pedestal + 0.35f, -0.5f)),
-                        Root.TransformPoint(new Vector3(side * 1.05f, 0.65f, -1.64f)), 6 + c.Index * 4, BrickWallLook.Hex("#ffb52e"));
+                        Root.TransformPoint(new Vector3(side * 1.05f, 0.65f, -1.64f)), 6 + c.Index * 16 / BrickConfig.FullCharge, BrickWallLook.Hex("#ffb52e"));
                     break;
                 case CueKind.Press:
                     Tower.Press();

@@ -88,6 +88,7 @@ namespace LOP.UI
 
         public Camera Camera => cameraController.MainCamera;
         public bool ShowMoveStick => true;
+        public bool RightSideDraws => false;
         public float ShakeLevel => 0f;
         public int Score => 0;
         public int ArrowsLeft => -1;

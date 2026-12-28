@@ -47,6 +47,41 @@ namespace LOP.Tests
             Assert.LessOrEqual(h.y + hr, safe.yMax + eps, what + " 손잡이 아래");
         }
 
+        //  ── 오른쪽 아무 데나 당기기(과녁 팡팡) ──────────────────────
+
+        [Test]
+        public void 오른쪽_절반은_아무_데나_활이고_왼쪽은_둘러보기다()
+        {
+            var layout = new Layout(Wide, Full(Wide));
+
+            Assert.AreEqual(Hit.Bow, layout.HitTestRightSideDraws(new Vector2(1000f, 200f), drawing: false));
+            Assert.AreEqual(Hit.Bow, layout.HitTestRightSideDraws(new Vector2(1880f, 1040f), drawing: false));
+            Assert.AreEqual(Hit.Bow, layout.HitTestRightSideDraws(layout.HandleCenter(Which.Bow), drawing: false), "옮기기 손잡이가 누름을 먹었다");
+            Assert.AreEqual(Hit.None, layout.HitTestRightSideDraws(new Vector2(900f, 200f), drawing: false));
+            Assert.AreEqual(Hit.CancelHandle, layout.HitTestRightSideDraws(layout.HandleCenter(Which.Cancel), drawing: false));
+            Assert.AreEqual(Hit.Cancel, layout.HitTestRightSideDraws(layout.Center(Which.Cancel), drawing: true));
+            Assert.AreEqual(Hit.None, layout.HitTest(new Vector2(1000f, 200f)), "다른 코스까지 바뀌었다");
+        }
+
+        [Test]
+        public void 오른쪽으로_옮겨_둔_시위_풀기는_당기는_중에만_버튼이다()
+        {
+            var layout = new Layout(Wide, Full(Wide));
+            layout.MoveTo(Which.Cancel, new Vector2(1100f, 300f));
+            Vector2 at = layout.Center(Which.Cancel);
+
+            Assert.IsTrue(layout.OnRightSide(at));
+            Assert.AreEqual(Hit.Cancel, layout.HitTestRightSideDraws(at, drawing: true));
+            Assert.AreEqual(Hit.Bow, layout.HitTestRightSideDraws(at, drawing: false));
+        }
+
+        [Test]
+        public void 과녁_팡팡만_오른쪽_아무_데나_당긴다()
+        {
+            Assert.IsTrue(LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(ArcheryCourseKind.Catapult));
+            Assert.IsFalse(LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(ArcheryCourseKind.ShootOff));
+        }
+
         static void AssertApart(Layout layout, string what)
         {
             float d = (layout.Center(Which.Bow) - layout.Center(Which.Cancel)).magnitude;

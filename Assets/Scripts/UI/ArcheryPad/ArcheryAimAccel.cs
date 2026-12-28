@@ -18,16 +18,16 @@ namespace LOP.UI
         public const float FastSpeed = 1.94f;
 
         /// <summary>아래 점들이 전제로 삼은 상한. 다른 상한을 받으면 1배를 넘는 몫만 비율로 줄이거나 늘린다.</summary>
-        private const float CurveMaxGain = 3f;
+        private const float CurveMaxGain = 4f;
 
-        //  (빠르기, 배율). 보통 빠르기(약 4cm/초 = 0.6)에서 이미 1.6배가 붙게 앞쪽을 세웠다 —
-        //  예전 곡선은 거기서 1.16배뿐이라 "느리다"는 판을 받았다.
+        //  (빠르기, 배율). 보통 빠르기(약 4cm/초 = 0.6)에서 이미 1.8배가 붙게 앞쪽을 세웠다.
+        //  상한 4배면 2cm를 휙 그어 당긴 화면 하나만큼 돈다 — 3배로는 좌우로 휙 넘기기에 모자랐다(12-28 폰 판).
         private static readonly Vector2[] Curve =
         {
             new Vector2(SlowSpeed, 1f),
-            new Vector2(0.30f, 1.15f),
-            new Vector2(0.60f, 1.6f),
-            new Vector2(1.19f, 2.5f),
+            new Vector2(0.30f, 1.2f),
+            new Vector2(0.60f, 1.8f),
+            new Vector2(1.19f, 3.2f),
             new Vector2(FastSpeed, CurveMaxGain),
         };
 
@@ -73,6 +73,18 @@ namespace LOP.UI
             {
                 case Strength.Off: return 1f;
                 case Strength.Weak: return 2f;
+                case Strength.Strong: return 5f;
+                default: return CurveMaxGain;
+            }
+        }
+
+        /// <summary><see cref="ClassicGain"/>에 넣는 상한. 새 상한을 올려도 말 활쏘기 손맛은 그대로 두려고 따로 둔다.</summary>
+        public static float ClassicMaxGainOf(Strength strength)
+        {
+            switch (strength)
+            {
+                case Strength.Off: return 1f;
+                case Strength.Weak: return 2f;
                 case Strength.Strong: return 4f;
                 default: return 3f;
             }
@@ -87,8 +99,8 @@ namespace LOP.UI
             {
                 case Strength.Off: return "가속 끔";
                 case Strength.Weak: return "가속 약 2×";
-                case Strength.Strong: return "가속 강 4×";
-                default: return "가속 중 3×";
+                case Strength.Strong: return "가속 강 5×";
+                default: return "가속 중 4×";
             }
         }
 

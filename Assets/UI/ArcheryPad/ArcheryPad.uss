@@ -67,6 +67,10 @@
 .bow-button.is-armed {
     background-color: rgba(255, 225, 77, 0.55);
 }
+/* 손가락 밑으로 온 버튼 — 화면 한가운데 가까이도 오므로 뒤의 과녁이 비쳐 보이게 옅다. */
+.bow-button.is-floating {
+    opacity: 0.45;
+}
 /* 활 아이콘(화살을 건 활) — 원의 65%. 그림은 Tools/Icons/archery_pad_icons.py가 뽑는다. */
 .bow-icon {
     width: 65%;

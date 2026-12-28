@@ -30,6 +30,8 @@ namespace LOP.UI
 
         Camera Camera { get; }
         bool ShowMoveStick { get; }
+        /// <summary>화면 오른쪽 절반 아무 데나 누르면 활을 드나. 아니면 활 버튼만이다.</summary>
+        bool RightSideDraws { get; }
         float ShakeLevel { get; }
         int Score { get; }
         int ArrowsLeft { get; }

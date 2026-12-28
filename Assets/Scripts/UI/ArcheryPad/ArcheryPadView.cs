@@ -4,7 +4,8 @@ using UnityEngine.UIElements;
 namespace LOP.UI
 {
     /// <summary>
-    /// Archery 조작 화면. 화면을 끌면 <b>겨누기만</b> 한다. 오른쪽 <b>활 버튼</b>을 누르면 활이
+    /// Archery 조작 화면. 화면을 끌면 <b>겨누기만</b> 한다(과녁 팡팡은 왼쪽 절반만 — 오른쪽 절반은
+    /// 아무 데나 활 버튼이다). 오른쪽 <b>활 버튼</b>을 누르면 활이
     /// 올라오고, 쥔 채 끌면 그 손가락도 겨누고, 떼면 쏜다. 왼쪽 아래 <b>시위 풀기 버튼</b>은 활을 든
     /// 동안만 보이고, 당기는 중에 다른 손가락으로 누르거나 활 손가락을 끌어와 그 위에서 떼면
     /// 안 쏘고 내려놓는다. 안 당길 땐 안 보이므로 그 자리에서 시작한 손가락은 평범한 화면
@@ -117,6 +118,7 @@ namespace LOP.UI
             _tick = Root.schedule.Execute(_ =>
             {
                 LayoutButtons();
+                SyncBowHandle();
                 _viewModel.PollKeyboard();
                 //  스틱을 놓은 뒤의 0도 밀어야 캐릭이 선다 — 잡고 있을 때만 밀면 안 된다.
                 _viewModel.FeedMove();
@@ -155,6 +157,7 @@ namespace LOP.UI
                 SyncImpactPlot();
                 SpawnHitPopups();
 
+                SettleBow();
                 _bowFace.EnableInClassList("is-drawing", _viewModel.Holding);
                 _bowFace.EnableInClassList("is-armed", _viewModel.Holding && armed);
 
@@ -355,11 +358,16 @@ namespace LOP.UI
                 Vector2 panel = PanelSize();
                 element.CapturePointer(evt.pointerId);
                 Vector2 at = evt.position;
-                var hit = _layout?.HitTest(at) ?? ArcheryButtonLayout.Hit.None;
+                var hit = HitAt(at);
                 var role = _viewModel.PointerDown(evt.pointerId, hit, panel.y > 0f ? panel.x / panel.y : 16f / 9f);
                 if (role == ArcheryPointerRouter.Role.Handle)
                 {
                     BeginHandleDrag(evt.pointerId, hit, at);
+                }
+                else if (role == ArcheryPointerRouter.Role.Bow && _layout != null
+                         && _layout.OnBody(ArcheryButtonLayout.Which.Bow, at) == false)
+                {
+                    FloatBowTo(at);
                 }
                 //  아래 조작면이 같은 누름을 또 받지 않게 막는다.
                 evt.StopPropagation();
@@ -409,6 +417,38 @@ namespace LOP.UI
             });
         }
 
+        private ArcheryButtonLayout.Hit HitAt(Vector2 at)
+        {
+            if (_layout == null)
+            {
+                return ArcheryButtonLayout.Hit.None;
+            }
+            return _viewModel.RightSideDraws
+                ? _layout.HitTestRightSideDraws(at, _viewModel.Holding)
+                : _layout.HitTest(at);
+        }
+
+        //  버튼 밖을 눌러 활을 들었으면 버튼 그림이 손가락 밑으로 온다. 놓으면 제자리로 돌아간다.
+        private bool _bowFloating;
+
+        private void FloatBowTo(Vector2 at)
+        {
+            _bowFloating = true;
+            _bowFace.AddToClassList("is-floating");
+            var bow = ArcheryButtonLayout.Which.Bow;
+            PlaceCircle(Root.Q<VisualElement>("bow-button"), _bowFace, at, _layout.HitRadius(bow), _layout.FaceRadius(bow));
+        }
+
+        private void SettleBow()
+        {
+            if (_bowFloating && _viewModel.Holding == false)
+            {
+                _bowFloating = false;
+                _bowFace.RemoveFromClassList("is-floating");
+                PlaceButtons(Root, _layout);
+            }
+        }
+
         //  누를 때도, 활 손가락을 끌어와 뗄 때도 같은 원으로 잰다 — 붉게 켜지는 자리와 판정하는 자리가 하나다.
         private bool OnCancelButton(Vector2 panelPosition) =>
             _layout != null && _layout.OnBody(ArcheryButtonLayout.Which.Cancel, panelPosition);
@@ -421,6 +461,18 @@ namespace LOP.UI
             _drag = new ArcheryHandleDrag(which, at, _layout.Center(which), PanelSize().y);
             _dragPointerId = pointerId;
             HandleFace(which).AddToClassList("is-dragging");
+        }
+
+        //  오른쪽 어디나 활 버튼이면 거기 있는 손잡이는 쓸모가 없다. 왼쪽에 옮겨 둔 버튼은 되돌릴 수 있게 남긴다.
+        private void SyncBowHandle()
+        {
+            if (_layout == null)
+            {
+                return;
+            }
+            bool hidden = _viewModel.RightSideDraws
+                && _layout.OnRightSide(_layout.HandleCenter(ArcheryButtonLayout.Which.Bow));
+            _bowHandleFace.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         private void MoveHandleDrag(Vector2 at)

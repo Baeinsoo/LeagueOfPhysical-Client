@@ -78,6 +78,11 @@ namespace LOP.UI
         /// 그 구석을 스틱이 가져가면 거기서 누른 손가락이 활을 못 든다.</summary>
         public bool ShowMoveStick => course.MoveSpeed > 0f;
 
+        /// <summary>과녁 팡팡만 오른쪽 아무 데나 눌러 당긴다. 화살 수가 정해진 코스는 잘못 닿은 한 발이 아까워 버튼으로만 당긴다.</summary>
+        public static bool RightSideDrawsFor(ArcheryCourseKind kind) => kind == ArcheryCourseKind.Catapult;
+
+        public bool RightSideDraws => RightSideDrawsFor(config.CourseKind);
+
         /// <summary>
         /// 지금 화면을 그리는 카메라. 화면이 "+10"을 맞은 자리에 띄우려면 월드→화면 투영이 필요하다.
         /// <b><c>Camera.main</c>을 쓰지 말 것</b> — 조준 카메라가 그 태그를 달고 있다는 보장이 없고,

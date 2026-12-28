@@ -13,7 +13,7 @@ namespace LOP.Tests
     //  10점을 노리는 손맛이 사라진다. 그리고 같은 손짓은 기기의 프레임레이트와 상관없이 같은 만큼 돌아야 한다.</para>
     public class ArcheryAimAccelTests
     {
-        const float Max = 3f;
+        const float Max = 4f;
 
         [Test]
         public void 천천히_움직이면_정확히_1배다()
@@ -21,13 +21,13 @@ namespace LOP.Tests
             Assert.AreEqual(1f, Accel.Gain(0f, Max));
             Assert.AreEqual(1f, Accel.Gain(0.1f, Max));
             Assert.AreEqual(1f, Accel.Gain(Accel.SlowSpeed, Max), "느림의 경계에서도 1배여야 한다");
-            Assert.AreEqual(1f, Accel.Gain(Accel.SlowSpeed, 4f));
+            Assert.AreEqual(1f, Accel.Gain(Accel.SlowSpeed, 5f));
         }
 
-        [TestCase(0.30f, 1.15f)]
-        [TestCase(0.60f, 1.6f)]
-        [TestCase(1.19f, 2.5f)]
-        [TestCase(1.94f, 3f)]
+        [TestCase(0.30f, 1.2f)]
+        [TestCase(0.60f, 1.8f)]
+        [TestCase(1.19f, 3.2f)]
+        [TestCase(1.94f, 4f)]
         public void 정한_점을_지난다(float speed, float gain)
         {
             Assert.AreEqual(gain, Accel.Gain(speed, Max), 1e-4f);
@@ -92,6 +92,15 @@ namespace LOP.Tests
             Assert.Less(Accel.MaxGainOf(Strength.Off), Accel.MaxGainOf(Strength.Weak));
             Assert.Less(Accel.MaxGainOf(Strength.Weak), Accel.MaxGainOf(Strength.Medium));
             Assert.Less(Accel.MaxGainOf(Strength.Medium), Accel.MaxGainOf(Strength.Strong));
+        }
+
+        [Test]
+        public void 말_활쏘기의_상한은_예전_그대로다()
+        {
+            Assert.AreEqual(1f, Accel.ClassicMaxGainOf(Strength.Off));
+            Assert.AreEqual(2f, Accel.ClassicMaxGainOf(Strength.Weak));
+            Assert.AreEqual(3f, Accel.ClassicMaxGainOf(Strength.Medium));
+            Assert.AreEqual(4f, Accel.ClassicMaxGainOf(Strength.Strong));
         }
 
         //  ── 손가락 빠르기 ──────────────────────────────────────────────────

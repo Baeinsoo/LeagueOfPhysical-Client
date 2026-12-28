@@ -286,8 +286,9 @@ namespace LOP.UI
             Vector2 moveInHeights = new Vector2(deltaFraction.x * screenWidthInHeights, deltaFraction.y);
             float speed = finger.Speed.Add(moveInHeights.magnitude, finger.SecondsSinceMove);
             finger.SecondsSinceMove = 0f;
-            float maxGain = ArcheryAimAccel.MaxGainOf(AimAccel);
-            float gain = classicAim ? ArcheryAimAccel.ClassicGain(speed, maxGain) : ArcheryAimAccel.Gain(speed, maxGain);
+            float gain = classicAim
+                ? ArcheryAimAccel.ClassicGain(speed, ArcheryAimAccel.ClassicMaxGainOf(AimAccel))
+                : ArcheryAimAccel.Gain(speed, ArcheryAimAccel.MaxGainOf(AimAccel));
 
             if (router.RoleOf(pointerId) == ArcheryPointerRouter.Role.Bow)
             {

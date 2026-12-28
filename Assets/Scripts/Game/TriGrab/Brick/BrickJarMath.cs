@@ -30,7 +30,7 @@ namespace LOP
     /// <summary>선수 상태를 그림이 읽기 좋은 말로 바꾼다.</summary>
     public static class BrickJarRead
     {
-        /// <summary>식지 않은 충전(0~4). 식었으면 0.</summary>
+        /// <summary>식지 않은 충전(0~<see cref="BrickConfig.FullCharge"/>). 식었으면 0.</summary>
         public static int Charge(BrickPlayer p, double tick) => Cooled(p, tick) ? 0 : p.Charge;
 
         /// <summary>식지 않은 콤보. 식었으면 0.</summary>

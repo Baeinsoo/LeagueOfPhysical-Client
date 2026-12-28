@@ -1,9 +1,10 @@
+using LOP.TriGrab.Brick;
 using UnityEngine;
 
 namespace LOP
 {
     /// <summary>
-    /// 별 뿅망치 하나. 바닥에 짚고 있다가 바깥으로 돌려 작은 장독을 후려친다. 등의 별 넷이 충전, 내 망치만 빛·잔상을 단다.
+    /// 별 뿅망치 하나. 바닥에 짚고 있다가 바깥으로 돌려 작은 장독을 후려친다. 등의 별이 충전, 내 망치만 빛·잔상을 단다.
     /// 자리는 탑 뿌리 좌표. 손잡이는 몸이 다 움직인 뒤 <see cref="PlaceHandle"/>로 두 손에 맞춘다.
     /// </summary>
     public sealed class BrickJarMaul
@@ -13,7 +14,7 @@ namespace LOP
         private static readonly int GlowId = Shader.PropertyToID("_Glow"), TintId = Shader.PropertyToID("_FxTint"), BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly Color StarHot = new Color(1f, 0.74f, 0.20f);
         private static readonly Color StarCold = BrickWallLook.Hex("#ff6a14"), StarWarm = BrickWallLook.Hex("#ffc531");
-        private static readonly Vector3 StarSize = new Vector3(0.088f, 0.088f, 0.10f);
+        private static readonly Vector3 StarSize = new Vector3(0.066f, 0.066f, 0.085f);
 
         /// <summary>한 프레임에 망치를 어떻게 놓을지.</summary>
         public struct Pose
@@ -38,9 +39,9 @@ namespace LOP
 
         private readonly Transform head, stick, knob, halo, rays, trail, flash;
         private readonly Transform[] ends = new Transform[2];
-        private readonly Transform[] stars = new Transform[4];
-        private readonly Renderer[] starRenderers = new Renderer[4];
-        private readonly float[] starLit = new float[4], starPop = new float[4];
+        private readonly Transform[] stars = new Transform[BrickConfig.FullCharge];
+        private readonly Renderer[] starRenderers = new Renderer[BrickConfig.FullCharge];
+        private readonly float[] starLit = new float[BrickConfig.FullCharge], starPop = new float[BrickConfig.FullCharge];
         private readonly Renderer[] body;
         private readonly Renderer trailRenderer, flashRenderer;
         private readonly bool mine;
@@ -80,12 +81,12 @@ namespace LOP
                 face.localScale = new Vector3(0.30f, 0.30f, 0.12f);
             }
             //  카메라가 위에서 내려다보므로 별은 등에서 조금 앞으로 기울여 붙인다.
-            const float StarReach = 0.455f;
+            const float StarReach = 0.455f, StarGap = 0.118f;
             var tilt = Quaternion.LookRotation(new Vector3(0f, -0.80f, 0.60f), Vector3.forward);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < stars.Length; i++)
             {
                 stars[i] = Part("ChargeStar", head, look.Star, milk);
-                stars[i].localPosition = new Vector3((i - 1.5f) * 0.17f, StarReach * 0.80f, -StarReach * 0.60f);
+                stars[i].localPosition = new Vector3((i - (stars.Length - 1) * 0.5f) * StarGap, StarReach * 0.80f, -StarReach * 0.60f);
                 stars[i].localRotation = tilt;
                 stars[i].localScale = StarSize;
                 starRenderers[i] = stars[i].GetComponent<Renderer>();
@@ -182,10 +183,12 @@ namespace LOP
             StepFlash(p.Time, eye);
         }
 
+        private static float Filled(in Pose p) => p.Charge / (float)BrickConfig.FullCharge;
+
         //  충전할수록 조금씩 커지고, 다 차면 부르르 떤다. 용수철처럼 넘쳤다가 자리 잡는다.
         private void StepScale(in Pose p)
         {
-            float want = p.Mega && p.Since < 0.3f ? 1.62f : p.Full ? 1.36f + 0.05f * Mathf.Sin(p.Time * 15f) : 1f + 0.07f * p.Charge;
+            float want = p.Mega && p.Since < 0.3f ? 1.62f : p.Full ? 1.36f + 0.05f * Mathf.Sin(p.Time * 15f) : 1f + 0.28f * Filled(p);
             scaleSpeed = (scaleSpeed + (want - scale) * p.Dt * 620f) * Mathf.Exp(-p.Dt * 21f);
             scale = Mathf.Clamp(scale + scaleSpeed * p.Dt, 0.7f, 2.8f);
         }
@@ -239,7 +242,7 @@ namespace LOP
         //  찰수록 양 끝이 벌어진다.
         private void PoseEnds(in Pose p, float stretch)
         {
-            float want = p.Mega && p.Since < 0.3f ? 0.11f : p.Charge * 0.017f + (p.Full ? 0.035f + 0.012f * Mathf.Sin(p.Time * 21f) : 0f);
+            float want = p.Mega && p.Since < 0.3f ? 0.11f : Filled(p) * 0.068f + (p.Full ? 0.035f + 0.012f * Mathf.Sin(p.Time * 21f) : 0f);
             headOut = Mathf.Lerp(headOut, want, Mathf.Min(1f, p.Dt * 18f));
             float wide = 1f + headOut * 0.7f;
             for (int k = 0; k < 2; k++)
@@ -254,7 +257,7 @@ namespace LOP
             Color glow;
             if (p.Mega && p.Since < 0.3f) glow = new Color(1.25f, 0.62f, 0.10f) * 0.2f;
             else if (p.Full) glow = new Color(1.0f, 0.42f, 0.05f) * (0.10f + 0.05f * Mathf.Sin(p.Time * 15f));
-            else glow = new Color(1.1f, 0.16f, 0.02f) * (p.Charge * 0.03f);
+            else glow = new Color(1.1f, 0.16f, 0.02f) * (Filled(p) * 0.12f);
             if (glow.r <= 0f && bodyGlow <= 0f) return;
             bodyGlow = glow.r;
             block.Clear();
@@ -324,7 +327,7 @@ namespace LOP
             trailMesh.SetColors(trailColors);
             block.Clear();
             block.SetColor(BaseColorId, p.Mega ? new Color(2.0f, 1.0f, 0.5f, 0.7f)
-                : Color.Lerp(new Color(1.2f, 0.85f, 0.8f, 0.4f), new Color(1.7f, 0.75f, 0.5f, 0.55f), p.Charge / 4f));
+                : Color.Lerp(new Color(1.2f, 0.85f, 0.8f, 0.4f), new Color(1.7f, 0.75f, 0.5f, 0.55f), Filled(p)));
             trailRenderer.SetPropertyBlock(block);
         }
 

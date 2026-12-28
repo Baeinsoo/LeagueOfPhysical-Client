@@ -74,6 +74,7 @@ namespace LOP.UI
         private readonly List<IntroChip> introChips = new List<IntroChip>();
         private readonly List<RankRow> rankRows = new List<RankRow>();
         private readonly List<BrickPlayer> rankPlayers = new List<BrickPlayer>();
+        private readonly BrickMashGuard mash = new BrickMashGuard();
         private readonly BrickOvertakeTracker overtake = new BrickOvertakeTracker();
         private readonly BrickRankSlide rankSlide = new BrickRankSlide();
 
@@ -184,7 +185,20 @@ namespace LOP.UI
         private BrickCell MyCell => state.Me != null && state.Match != null ? state.Match.Sequence?.At(state.Me.Idx, state.Me.MissHere) : null;
 
         /// <summary>화면 자리(픽셀, 왼쪽 아래 원점)에 있는 내 작은 장독. 0 왼쪽, 1 오른쪽, 없으면 -1.</summary>
-        public int JarAt(Vector2 screen) => rig != null ? rig.JarAt(screen) : BrickJarTouch.None;
+        private int JarAt(Vector2 screen) => JarAtOverride != null ? JarAtOverride(screen) : rig != null ? rig.JarAt(screen) : BrickJarTouch.None;
+
+        /// <summary>시험이 장독 자리를 직접 넣는 자리.</summary>
+        internal System.Func<Vector2, int> JarAtOverride { get; set; }
+
+        /// <summary>
+        /// 손가락이 방금 누른 내 작은 장독. 큰 장독 연타가 남은 것이면 장독을 안 누른 것으로 친다 — 그 손가락으로도 옆으로 밀어 답할 수는 있다.
+        /// </summary>
+        public int PressJar(Vector2 screen, float time) => mash.Press(time, BigFront) ? BrickJarTouch.None : JarAt(screen);
+
+        public void PressKey(int dir, float time)
+        {
+            if (!mash.Press(time, BigFront)) Strike(dir);
+        }
 
         public bool TryTowerTop(string entityId, out Vector3 world)
         {

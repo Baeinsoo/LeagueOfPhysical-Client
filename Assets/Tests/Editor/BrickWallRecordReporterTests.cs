@@ -137,7 +137,7 @@ namespace LOP.Tests
             reporter.Tick();
             var byMetric = new System.Collections.Generic.Dictionary<string, double>();
             foreach (var o in sheet.Commit()) byMetric[o.Metric.Id] = o.Value;
-            Assert.AreEqual(4d, byMetric["brickwall.v3.bestCombo"]);
+            Assert.AreEqual(4d, byMetric["brickwall.v4.bestCombo"]);
         }
 
         [Test]

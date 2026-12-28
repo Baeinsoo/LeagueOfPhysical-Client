@@ -38,6 +38,8 @@ namespace LOP
         private readonly Dictionary<int, Piece> pieces = new Dictionary<int, Piece>();
         private readonly List<Burst> bursts = new List<Burst>();
         private readonly List<int> scratch = new List<int>();
+        //  시간이 다 됐다고 보고 터짐 없이 지운 캡슐. 깨졌다는 소식이 늦게 오면 그때 터뜨린다.
+        private readonly HashSet<int> quietlyGone = new HashSet<int>();
         private readonly HashSet<int> alive = new HashSet<int>();
         private GameObject root;
         private KnockbackLateUpdateDriver driver;
@@ -91,6 +93,8 @@ namespace LOP
                 bool falling = IsFalling(c, renderTick, config.CapsuleDropWarnTicks);
                 if (!falling && !c.IsAliveAt(tick))
                 {
+                    if (BrokenBeforeExpiry(c) && quietlyGone.Remove(c.Id))
+                        SpawnBurst(new Vector3(c.Position.x, 0f, c.Position.y), palette[c.Id % palette.Length]);
                     continue;
                 }
                 alive.Add(c.Id);
@@ -112,7 +116,8 @@ namespace LOP
             for (int i = 0; i < scratch.Count; i++)
             {
                 var piece = pieces[scratch[i]];
-                if (!TimedOut(all, scratch[i], tick)) SpawnBurst(piece.model.Root.transform.position, palette[scratch[i] % palette.Length]);
+                if (TimedOut(all, scratch[i], tick)) quietlyGone.Add(scratch[i]);
+                else SpawnBurst(piece.model.Root.transform.position, palette[scratch[i] % palette.Length]);
                 Object.Destroy(piece.model.Root);
                 if (piece.mark != null) Object.Destroy(piece.mark);
                 pieces.Remove(scratch[i]);
@@ -120,6 +125,9 @@ namespace LOP
 
             UpdateBursts();
         }
+
+        /// <summary>시간이 다 되기 전에 깨졌나. 막판에 깨면 이 소식이 화면에서 지운 뒤에 온다.</summary>
+        public static bool BrokenBeforeExpiry(in KnockbackCapsules.Capsule c) => c.BrokenTick < c.ExpireTick;
 
         /// <summary>깨진 게 아니라 시간이 다 돼 사라졌나 — 그때는 터지는 그림을 내지 않는다.</summary>
         public static bool TimedOut(IReadOnlyList<KnockbackCapsules.Capsule> all, int id, long tick)

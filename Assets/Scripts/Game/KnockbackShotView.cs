@@ -43,10 +43,11 @@ namespace LOP
         public static Color ColorOf(bool isBomb) => isBomb ? BombColor : Color.white;
 
         /// <summary>
-        /// 이미 그려 둔 그림의 종류와 지금 탄의 종류가 다르면 다시 입혀야 한다. 되감기로 같은 (쏜 사람, 쏜 틱)의 탄이
-        /// 보통 탄에서 폭탄으로(또는 반대로) 바뀌어 다시 들어올 수 있다.
+        /// 이미 그려 둔 그림의 종류·크기와 지금 탄이 다르면 다시 입혀야 한다. 되감기로 같은 (쏜 사람, 쏜 틱)의 탄이
+        /// 보통 탄에서 폭탄으로(또는 반대로), 다른 왕주먹 단계로 바뀌어 다시 들어올 수 있다.
         /// </summary>
-        public static bool NeedsRestyle(bool drawnAsBomb, bool shotIsBomb) => drawnAsBomb != shotIsBomb;
+        public static bool NeedsRestyle(bool drawnAsBomb, bool shotIsBomb, float drawnDiameter, float shotDiameter)
+            => drawnAsBomb != shotIsBomb || !Mathf.Approximately(drawnDiameter, shotDiameter);
 
         /// <summary>사라지는 동안 꼬리 끝 — 멈춘 머리 쪽으로 남은 비율만큼 줄어든다.</summary>
         public static Vector2 FadingTail(Vector2 head, Vector2 tail, float remaining) => head + (tail - head) * Mathf.Clamp01(remaining);
@@ -246,7 +247,7 @@ namespace LOP
                     spheres[key] = go;
                     SetBombMark(bombSpheres, key, shot.IsBomb);
                 }
-                else if (NeedsRestyle(bombSpheres.Contains(key), shot.IsBomb))
+                else if (NeedsRestyle(bombSpheres.Contains(key), shot.IsBomb, go.transform.localScale.x, DiameterOf(shot.IsBomb, shotRadius)))
                 {
                     StyleSphere(go, shot.IsBomb, shotRadius);
                     SetBombMark(bombSpheres, key, shot.IsBomb);

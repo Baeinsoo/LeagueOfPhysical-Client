@@ -215,7 +215,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 가득_모이면_별_넷이_켜지고_식으면_꺼진다()
+        public void 가득_모이면_별이_다_켜지고_식으면_꺼진다()
         {
             using var s = new Stage();
             var me = s.State.Me;

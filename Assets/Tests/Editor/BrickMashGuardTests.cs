@@ -34,6 +34,22 @@ namespace LOP.Tests
             for (float t = gap; t < BrickMashGuard.MaxSeconds - 0.01f; t += gap) Assert.IsTrue(Blocked(end + t), $"{t:0.00}초 뒤");
         }
 
+        [TestCase(0.25f)]
+        [TestCase(0.3f)]
+        public void 천천히_연타하던_사람도_그_박자가_이어지면_막는다(float gap)
+        {
+            for (int i = 0; i < 16; i++) Blocked(5f + i * gap, true);
+            float end = 5f + 15 * gap;
+            for (float t = gap; t < BrickMashGuard.MaxSeconds - 0.01f; t += gap) Assert.IsTrue(Blocked(end + t), $"{t:0.00}초 뒤");
+        }
+
+        [Test]
+        public void 천천히_연타했어도_손을_멈췄다_누른_답은_받는다()
+        {
+            for (int i = 0; i < 16; i++) Blocked(5f + i * 0.3f, true);
+            Assert.IsFalse(Blocked(5f + 15 * 0.3f + 0.5f));
+        }
+
         [Test]
         public void 깨진_직후에_느려진_마지막_한두_번도_막는다()
         {

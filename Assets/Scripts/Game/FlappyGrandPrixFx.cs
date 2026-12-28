@@ -16,7 +16,7 @@ namespace LOP
     public class FlappyGrandPrixFx : ITickable, IDisposable
     {
         /// <summary>"Crowd_…" 관중 한 명 · "Beacon_…" 경고등 · "Spin_이름_±도/초_번호" 제자리에서 도는 장식.</summary>
-        public const string CrowdPrefix = "Crowd_", BeaconPrefix = "Beacon_", SpinPrefix = "Spin_";
+        public const string CrowdPrefix = "Crowd_", BeaconPrefix = "Beacon_", SpinPrefix = "Spin_", DrillPrefix = "DrillSpin_";
         /// <summary>움직이기 몇 초 전부터 등이 깜박이나. 굴착기가 멈칫하는 시간(0.9초)의 뒤쪽 절반이다.</summary>
         internal const float AlarmSeconds = 0.45f;
         private const float ViewHalf = 26f;          // 화면 밖(카메라에서 이보다 먼 것)은 건너뛴다
@@ -41,7 +41,7 @@ namespace LOP
         private sealed class Beacon { public MeshRenderer Renderer; public int Slot; public FlappyCycleMover Mover; public FlappyRockfall Rockfall; public bool? Lit; }
         private readonly List<Beacon> beacons = new List<Beacon>();
         private readonly List<(Transform t, Vector3 home, float beat)> crowd = new List<(Transform, Vector3, float)>();
-        private readonly List<(Transform t, float speed)> spins = new List<(Transform, float)>();
+        private readonly List<(Transform t, float speed)> spins = new List<(Transform, float)>(), drillSpins = new List<(Transform, float)>();
         private readonly List<FlappyCycleMover> diggers = new List<FlappyCycleMover>();
         private readonly Dictionary<FlappyCycleMover, List<(Transform t, Vector3 home)>> wheelLooks = new Dictionary<FlappyCycleMover, List<(Transform, Vector3)>>();
         private readonly List<FlappyPathMover> windy = new List<FlappyPathMover>();
@@ -121,6 +121,10 @@ namespace LOP
             {
                 if (Mathf.Abs(t.position.x - view.Value) <= ViewHalf + 8f) { t.localRotation = Quaternion.Euler(0f, 0f, Mathf.Repeat(clock * speed, 360f)); }
             }
+            foreach (var (t, speed) in drillSpins)
+            {
+                if (Mathf.Abs(t.position.x - view.Value) <= ViewHalf + 8f) { t.localRotation = Quaternion.Euler(0f, Mathf.Repeat(clock * speed, 360f), 0f); }
+            }
         }
 
         private bool Search()
@@ -152,12 +156,12 @@ namespace LOP
                 crowd.Add((t, t.localPosition, crowd.Count * 0.37f % 1f));
                 probe = t;
             }
-            else if (t.name.StartsWith(SpinPrefix, StringComparison.Ordinal))
+            else if (t.name.StartsWith(SpinPrefix, StringComparison.Ordinal) || t.name.StartsWith(DrillPrefix, StringComparison.Ordinal))
             {
                 string[] parts = t.name.Split('_');
                 if (parts.Length > 2 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float speed))
                 {
-                    spins.Add((t, speed));
+                    (t.name.StartsWith(DrillPrefix, StringComparison.Ordinal) ? drillSpins : spins).Add((t, speed));
                     probe = t;
                 }
             }
@@ -290,7 +294,7 @@ namespace LOP
 
         private void Forget()
         {
-            beacons.Clear(); crowd.Clear(); spins.Clear(); diggers.Clear(); wheelLooks.Clear(); windy.Clear(); wasMoving.Clear(); wasAlarmed.Clear();
+            beacons.Clear(); crowd.Clear(); spins.Clear(); drillSpins.Clear(); diggers.Clear(); wheelLooks.Clear(); windy.Clear(); wasMoving.Clear(); wasAlarmed.Clear();
             probe = null;
             searches = 0;
             nextSearchAt = 0f;

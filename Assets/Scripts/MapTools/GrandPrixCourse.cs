@@ -182,29 +182,34 @@ namespace LOP.MapTools
             return car == 0 ? head - LocoLength / 2.0 : head - LocoLength - CarLink - (car - 1) * (CarLength + CarLink) - CarLength / 2.0;
         }
 
-        // ── 초대형 굴착기 ──
-        public const float BitePeriod = 4f, BiteReach = 2f, DiggerHub = 6.5f, DiggerArm = 8f, DiggerTooth = 1.4f, JawHub = 1.5f, JawArm = 1.9f, JawTooth = 0.7f;
-        public const float JawPostHalf = 1.2f;
-        public const int DiggerTeeth = 7, JawTeeth = 6;
-        /// <summary>이빨 한 칸이 지나가는 데 1초(큰 바퀴)·0.8초(맞은편 바퀴).</summary>
-        public const float DiggerDegPerSecond = 360f / DiggerTeeth, JawDegPerSecond = 360f / JawTeeth / 0.8f;
+        // ── 초대형 굴착기(원뿔 드릴) ──
+        public const float BitePeriod = 4f, BiteReach = 2f;
         /// <summary>멈칫 0.9초 → 1.1초 만에 확 → 멈칫 → 확.</summary>
         public static readonly (float t, float y)[] BiteKeys = { (0, BiteReach), (0.9f, BiteReach), (2, -BiteReach), (2.9f, -BiteReach), (4, BiteReach) };
-        /// <summary>시안(틈 5.2 m)보다 위아래로 더 벌린 거리 — 폰에서 여러 번 해도 못 지나가 넓혔다(12-28).</summary>
-        public const float DiggerEase = 0.5f;
-        private const double DiggerGapHalf = 2.6 + DiggerEase;
+        /// <summary>덮치기 0일 때 통로 가운데에서 드릴 끝까지. 웹에서 해 보고 고른 "보통 드릴"이다 — 0.3 m만 바꿔도 통과율이 20~30%p 움직인다.</summary>
+        public const float DrillGapHalf = 2f;
 
-        public readonly struct Wheel
+        /// <summary>드릴의 옆모습: 둥근 끝(반지름) → 비스듬히 넓어짐(끝에서 Length, 반폭 Half) → 몸통(반폭 Body).</summary>
+        public readonly struct DrillSize
         {
+            public readonly float Tip, Length, Half, Body;
+            public DrillSize(float tip, float length, float half, float body) { Tip = tip; Length = length; Half = half; Body = body; }
+        }
+
+        public static readonly DrillSize BigDrill = new DrillSize(1f, 6.9f, 5.6f, 6.3f), SmallDrill = new DrillSize(0.6f, 4f, 2.1f, 2.35f);
+
+        public readonly struct Drill
+        {
+            /// <summary>덮치기 0일 때 드릴 끝의 자리.</summary>
             public readonly float X, Y; public readonly bool FromAbove;
-            public Wheel(double x, double y, bool fromAbove) { X = (float)x; Y = (float)y; FromAbove = fromAbove; }
+            public Drill(double x, double y, bool fromAbove) { X = (float)x; Y = (float)y; FromAbove = fromAbove; }
         }
 
         public readonly struct Digger
         {
-            /// <summary>덮치기 0일 때의 큰 바퀴와 맞은편 작은 바퀴 셋. 통째로 같이 오르내린다.</summary>
-            public readonly Wheel Main; public readonly Wheel[] Jaws;
-            public Digger(Wheel main, Wheel[] jaws) { Main = main; Jaws = jaws; }
+            /// <summary>큰 드릴과 맞은편 작은 드릴 셋. 통째로 같이 오르내린다.</summary>
+            public readonly Drill Main; public readonly Drill[] Jaws;
+            public Digger(Drill main, Drill[] jaws) { Main = main; Jaws = jaws; }
         }
 
         public static List<Digger> Diggers()
@@ -212,14 +217,13 @@ namespace LOP.MapTools
             var list = new List<Digger>();
             foreach (var (x, side) in new[] { (314.0, 1), (335.5, -1) })
             {
-                double At(int s, double arm, double tooth, double lift) => Mid(x) + s * (DiggerGapHalf + arm + tooth - lift);
-                var jaws = new Wheel[3];
+                var jaws = new Drill[3];
                 for (int k = 0; k < 3; k++)
                 {
                     double dx = (k - 1) * 5;
-                    jaws[k] = new Wheel(x + dx, At(-side, JawArm, JawTooth, Math.Abs(dx) * 0.5), side < 0);
+                    jaws[k] = new Drill(x + dx, Mid(x) - side * (DrillGapHalf - Math.Abs(dx) * 0.5), side < 0);
                 }
-                list.Add(new Digger(new Wheel(x, At(side, DiggerArm, DiggerTooth, 0), side > 0), jaws));
+                list.Add(new Digger(new Drill(x, Mid(x) + side * DrillGapHalf, side > 0), jaws));
             }
             return list;
         }

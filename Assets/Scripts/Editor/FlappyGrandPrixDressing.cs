@@ -325,30 +325,21 @@ namespace LOP.EditorTools
 
         private static float Slope(System.Func<double, double> y, float x) => Mathf.Atan2((float)(y(x + 0.5) - y(x - 0.5)), 1f) * Mathf.Rad2Deg;
 
-        // ── 굴착기 ──
+        // ── 굴착기(원뿔 드릴) ──
+        //  앞뒤로 납작하게 눌러 그린다 — 둥근 채로 두면 앞으로 나온 배가 바위를 덮고, 원근 때문에 판정보다 커 보인다.
+        private const float DrillFlat = 0.18f, BigDrillDegrees = -150f, SmallDrillDegrees = -260f;
+
         private static void Digger(LOP.FlappyCycleMover m)
         {
-            Transform wheel = m.Body.Find("Wheel"), spin = wheel.Find("Spin");
-            Put("BigWheel", spin, Vector3.zero);
-            for (int n = 0; n < GP.DiggerTeeth; n++)
+            foreach (Transform drill in m.Wheels)
             {
-                float a = n * 360f / GP.DiggerTeeth;
-                //  삽날은 도는 쪽을 본다 — 시계로 도는 바퀴는 위아래를 뒤집는다.
-                Put("Bucket", spin, new Vector3(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad), 0f) * GP.DiggerArm, new Vector3(1f, Mathf.Sign(m.WheelSpeeds[0]), 1f), a);
-            }
-            GameObject heat = Quad(wheel, "Heat", "Heat", new Vector3(0f, 0f, 3f), new Vector2(26f, 26f), new Rect(0, 0, 1, 1));
-            heat.transform.SetParent(wheel, false);
-            bool above = wheel.position.y > (float)GP.Mid(wheel.position.x);
-            for (int n = 0; n < 4; n++)
-            {
-                float a = ((above ? -90f : 90f) + (n - 1.5f) * 24f) * Mathf.Deg2Rad;
-                Beacon(wheel, $"{m.name}_{n}", new Vector3(Mathf.Cos(a) * 5.6f, Mathf.Sin(a) * 5.6f, -0.85f));
-            }
-            for (int k = 0; k < 3; k++)
-            {
-                Transform jaw = m.Body.Find($"Jaw_{k}");
-                Put("JawWheel", jaw.Find("Spin"), Vector3.zero, new Vector3(1f, Mathf.Sign(m.WheelSpeeds[k + 1]), 1f));
-                Put("JawPost", m.Body.Find($"JawPost_{k}"), Vector3.zero, new Vector3(1f, above ? 1f : -1f, 1f));
+                bool big = drill.name == "Drill";
+                Transform look = Course.Child(drill.Find("Shape"), "Look", Vector3.zero);
+                look.localScale = new Vector3(1f, 1f, DrillFlat);
+                Put(big ? "DrillBit" : "DrillBitSmall", look, Vector3.zero).name = LOP.FlappyGrandPrixFx.DrillPrefix + (big ? $"Big_{BigDrillDegrees:F0}" : $"Small_{SmallDrillDegrees:F0}");
+                Put(big ? "DrillBase" : "DrillBaseSmall", look, Vector3.zero);
+                if (big == false) { continue; }
+                foreach (float x in new[] { -3.1f, 3.1f }) { Beacon(drill.Find("Shape"), $"{m.name}_{x:F0}", new Vector3(x, GP.BigDrill.Length + 3.8f, -1.15f)); }
             }
         }
 
@@ -527,7 +518,6 @@ namespace LOP.EditorTools
             Unlit("WellUp", Hex("e8936a", 0.3f));
             Unlit("WellDown", Hex("5f7cc8", 0.32f));
             Unlit("FinishStripe", new Color(1f, 1f, 1f, 0.65f));
-            Unlit("Heat", Hex("ff8a3d", 0.62f), glow);
         }
 
         private static Color AirAt(float u, float v)

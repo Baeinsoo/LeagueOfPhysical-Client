@@ -89,6 +89,42 @@ public class FlappyGrandPrixSceneTests
         }
     }
 
+    [Test]
+    public void 드릴의_판정은_정한_옆모습과_같다()
+    {
+        var root = new GameObject("DrillShapeTest");
+        try
+        {
+            FlappyGrandPrixCourseBuilder.BuildCourse(root.transform);
+            Physics.SyncTransforms();
+            int seen = 0;
+            foreach (FlappyCycleMover m in root.GetComponentsInChildren<FlappyCycleMover>().Where(q => q.name.StartsWith("Digger_")))
+            {
+                foreach (Transform drill in m.Wheels)
+                {
+                    LOP.MapTools.GrandPrixCourse.DrillSize s = drill.name == "Drill" ? LOP.MapTools.GrandPrixCourse.BigDrill : LOP.MapTools.GrandPrixCourse.SmallDrill;
+                    Transform shape = drill.Find("Shape");
+                    Collider[] parts = shape.GetComponentsInChildren<Collider>();
+                    bool Hit(float x, float y) { Vector3 p = shape.TransformPoint(new Vector3(x, y, 0f)); return parts.Any(c => (c.ClosestPoint(p) - p).sqrMagnitude < 1e-8f); }
+                    for (float d = 0.05f; d < s.Length + 3f; d += 0.2f)   // 날과 몸통이 만나는 선(6.9·4.0)을 비켜 잰다
+                    {
+                        float half = d < s.Tip ? Mathf.Sqrt(s.Tip * s.Tip - (s.Tip - d) * (s.Tip - d)) : d < s.Length ? s.Tip + (s.Half - s.Tip) * (d - s.Tip) / (s.Length - s.Tip) : s.Body;
+                        foreach (int k in new[] { -1, 1 })
+                        {
+                            Assert.IsTrue(Hit(k * (half - 0.05f), d), $"{m.name}/{drill.name} 끝에서 {d:F1} m, 옆선 안쪽인데 비었다");
+                            //  둥근 끝이 옆면으로 이어지는 자리에서는 공이 옆선보다 조금 부푼다.
+                            Assert.IsFalse(Hit(k * (half + 0.2f), d), $"{m.name}/{drill.name} 끝에서 {d:F1} m, 옆선 바깥인데 막힌다");
+                        }
+                    }
+                    Assert.IsFalse(Hit(0f, -0.05f), "끝보다 앞은 비어 있다");
+                    seen++;
+                }
+            }
+            Assert.AreEqual(8, seen);
+        }
+        finally { Object.DestroyImmediate(root); }
+    }
+
     //  이름·자리·값을 글로 적어 비교한다. 이름이 같은 장애물끼리는 값으로 갈린다.
     private static List<string> Describe(params GameObject[] roots)
     {

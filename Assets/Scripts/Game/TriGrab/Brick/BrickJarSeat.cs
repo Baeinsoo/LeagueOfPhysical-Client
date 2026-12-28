@@ -244,7 +244,7 @@ namespace LOP
                 fullAt = f.Now;
                 Add(new Cue { At = f.Now + BrickJarTiming.FullDelay, Kind = CueKind.FullPop });
                 if (mine && !first)
-                    for (int k = 0; k < 4; k++) Say(f.Now + BrickJarTiming.FullDelay + k * BrickJarTiming.FullStep, BrickWallSfx.Tick, 0.7f, 1.6f * Mathf.Pow(1.19f, k));
+                    for (int k = 0; k < BrickConfig.FullCharge; k++) Say(f.Now + BrickJarTiming.FullDelay + k * BrickJarTiming.FullStep, BrickWallSfx.Tick, 0.7f, 1.6f * Mathf.Pow(1.11f, k));
             }
             if (!full) fullAt = Never * 1000f;
             bool cooled = wasWarm && !warm && p.Combo > 0;

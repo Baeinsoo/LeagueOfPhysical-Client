@@ -4,7 +4,7 @@ using UnityEngine;
 namespace LOP
 {
     /// <summary>
-    /// 별 뿅망치 하나. 바닥에 짚고 있다가 바깥으로 돌려 작은 장독을 후려친다. 등의 별 넷이 충전, 내 망치만 빛·잔상을 단다.
+    /// 별 뿅망치 하나. 바닥에 짚고 있다가 바깥으로 돌려 작은 장독을 후려친다. 등의 별이 충전, 내 망치만 빛·잔상을 단다.
     /// 자리는 탑 뿌리 좌표. 손잡이는 몸이 다 움직인 뒤 <see cref="PlaceHandle"/>로 두 손에 맞춘다.
     /// </summary>
     public sealed class BrickJarMaul

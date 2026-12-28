@@ -5,17 +5,20 @@ using UnityEngine;
 namespace LOP
 {
     /// <summary>
-    /// 기절한 선수 머리 위를 도는 별 셋(시안 v5)과, 내 선수에겐 노란 새 둘. 기절이 시작되면 커지며 나타나고 기절 끝 틱에 사라진다.
-    /// 별·새는 머리 위 납작한 타원(옆으로 넓고 앞뒤로 좁게)을 돌아 맨 아래 벽돌 얼굴판까지 올라가지 않는다.
+    /// 기절한 선수 머리 위를 도는 별 셋(곧 또 틀린 긴 기절이면 일곱)과, 내 선수에겐 노란 새 둘. 기절이 시작되면 커지며 나타나고 기절 끝 틱에 사라진다.
+    /// 별·새는 머리 둘레를 돌아 장독 글자까지 올라가지 않는다. 머리에 눕힌 고리가 줄어들며 언제 풀리는지 알려 준다.
     /// 남의 선수는 별만 작게 — 내 화면을 덮지 않게.
     /// </summary>
     public sealed class BrickWallStunFx : IDisposable
     {
-        public const int StarCount = 3, BirdCount = 2;
+        public const int StarCount = 3, LongStarCount = 7, BirdCount = 2;
         /// <summary>별이 도는 높이(몸 발밑에서, m).</summary>
-        public const float StarHeight = 1.5f;
+        public const float StarHeight = 1.48f;
         /// <summary>타원 반지름 — 옆(탑 틀 x), 앞뒤(탑 틀 z). 새는 조금 더 바깥·위.</summary>
-        public const float StarSide = 0.32f, StarDepth = 0.12f, BirdSide = 0.42f, BirdDepth = 0.15f, BirdLift = 0.08f;
+        public const float StarSide = 0.52f, StarDepth = 0.42f, BirdSide = 0.62f, BirdDepth = 0.50f, BirdLift = 0.08f;
+        /// <summary>기절이 풀리기까지 남은 만큼만 남는 머리 위 고리.</summary>
+        private const int RingSteps = 40;
+        private const float RingRadius = 0.46f, RingWidth = 0.07f, RingLift = 0.12f;
         /// <summary>남의 선수 별 크기 배율.</summary>
         public const float OtherScale = 0.75f;
 
@@ -30,6 +33,9 @@ namespace LOP
             public Transform[] Stars;
             public Transform[] Birds;
             public Transform[] Wings;
+            public GameObject Ring;
+            public Mesh RingMesh;
+            public int RingLeft = -1;
             public bool On;
             public float Start;
         }
@@ -77,9 +83,9 @@ namespace LOP
         }
 
         /// <summary>
-        /// 한 선수의 한 프레임. <paramref name="body"/>는 몸 발밑(월드), <paramref name="frame"/>은 그 선수 탑 틀(+z가 바깥).
+        /// 한 선수의 한 프레임. <paramref name="longStun"/>이면 별이 더 많고, <paramref name="left"/>(1 → 0)만큼 고리가 남는다. <paramref name="body"/>는 몸 발밑(월드), <paramref name="frame"/>은 그 선수 탑 틀(+z가 바깥).
         /// </summary>
-        public void Set(string id, bool mine, bool stunned, Vector3 body, Quaternion frame, float now)
+        public void Set(string id, bool mine, bool stunned, bool longStun, float left, Vector3 body, Quaternion frame, float now)
         {
             if (!halos.TryGetValue(id, out var h))
             {
@@ -87,14 +93,13 @@ namespace LOP
                 halos[id] = h;
             }
             if (stunned && !h.On) h.Start = now;
-            if (h.On != stunned)
-            {
-                h.On = stunned;
-                h.Root.SetActive(stunned);
-            }
-            if (!stunned) return;
+            h.On = stunned;
+            //  망치에 머리를 맞은 다음에 핑 돈다.
+            float k = now - h.Start - BrickJarTiming.Bonk;
+            bool dizzy = stunned && k >= 0f;
+            if (h.Root.activeSelf != dizzy) h.Root.SetActive(dizzy);
+            if (!dizzy) return;
 
-            float k = now - h.Start;
             float grow = k < 0.1f ? 0.4f + k / 0.1f * 0.6f : 1f;
             float size = (mine ? 1f : OtherScale) * grow;
             var center = Center(body);
@@ -102,13 +107,18 @@ namespace LOP
             var depth = frame * Vector3.forward;
             h.Root.transform.position = center;
 
+            int stars = longStun ? LongStarCount : StarCount;
             for (int i = 0; i < h.Stars.Length; i++)
             {
-                float a = now * 6f + i * 2.09f;
+                if (h.Stars[i].gameObject.activeSelf != i < stars) h.Stars[i].gameObject.SetActive(i < stars);
+                float a = now * (longStun ? 8f : 6f) + i * 2f * Mathf.PI / stars;
                 var at = center + side * (Mathf.Cos(a) * StarSide * size) + depth * (Mathf.Sin(a) * StarDepth * size) + Vector3.up * (Mathf.Sin(a) * 0.03f);
                 h.Stars[i].SetPositionAndRotation(at, frame * Quaternion.Euler(0f, 0f, (now * 4f + i) * Mathf.Rad2Deg));
                 h.Stars[i].localScale = Vector3.one * size;
             }
+            h.Ring.transform.SetPositionAndRotation(center + Vector3.up * RingLift, frame * Quaternion.Euler(-90f, 0f, 0f));
+            h.Ring.transform.localScale = Vector3.one * (mine ? 1f : OtherScale);
+            FillRing(h, left);
             if (h.Birds == null) return;
             for (int i = 0; i < h.Birds.Length; i++)
             {
@@ -137,17 +147,20 @@ namespace LOP
         {
             if (!halos.TryGetValue(id, out var h)) return;
             BrickWallLook.Kill(h.Root);
+            BrickWallLook.Kill(h.RingMesh);
             halos.Remove(id);
         }
 
         private Halo Build(string id, bool mine)
         {
             var go = CardRushDraw.Node("Stun_" + id, root.transform);
-            var h = new Halo { Root = go, Stars = new Transform[StarCount] };
-            for (int i = 0; i < StarCount; i++)
+            var h = new Halo { Root = go, Stars = new Transform[LongStarCount] };
+            for (int i = 0; i < LongStarCount; i++)
             {
                 h.Stars[i] = BrickWallLook.MeshObject("Star", go.transform, starMesh, starMat, Vector3.zero, Quaternion.identity, Vector3.one).transform;
             }
+            h.RingMesh = RingMesh();
+            h.Ring = BrickWallLook.MeshObject("StunRing", go.transform, h.RingMesh, starMat, Vector3.zero, Quaternion.identity, Vector3.one);
             if (mine)
             {
                 h.Birds = new Transform[BirdCount];
@@ -157,6 +170,41 @@ namespace LOP
             go.SetActive(false);
             return h;
         }
+
+        //  시계 방향으로 줄어드는 고리. 삼각형 수만 바꾼다.
+        private static Mesh RingMesh()
+        {
+            var points = new Vector3[(RingSteps + 1) * 2];
+            for (int i = 0; i <= RingSteps; i++)
+            {
+                float a = i * 2f * Mathf.PI / RingSteps;
+                var d = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f);
+                points[i * 2] = d * RingRadius;
+                points[i * 2 + 1] = d * (RingRadius - RingWidth);
+            }
+            var triangles = new int[RingSteps * 12];
+            for (int i = 0, t = 0; i < RingSteps; i++)
+            {
+                int p = i * 2;
+                foreach (int k in new[] { 0, 1, 2, 2, 1, 3, 0, 2, 1, 2, 3, 1 }) triangles[t++] = p + k;
+            }
+            var normals = new Vector3[points.Length];
+            for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.forward;
+            var mesh = new Mesh { name = "BrickWall_StunRing", hideFlags = HideFlags.DontSave, vertices = points, normals = normals, triangles = triangles };
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static void FillRing(Halo h, float left)
+        {
+            int steps = Mathf.CeilToInt(Mathf.Clamp01(left) * RingSteps);
+            if (steps == h.RingLeft) return;
+            h.RingLeft = steps;
+            h.RingMesh.SetSubMesh(0, new UnityEngine.Rendering.SubMeshDescriptor(0, steps * 12), UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
+        }
+
+        /// <summary>고리가 남은 비율(시험용).</summary>
+        public float RingLeft(string id) => halos.TryGetValue(id, out var h) && h.On ? h.RingLeft / (float)RingSteps : 0f;
 
         //  앞(+z)을 보는 작은 노란 새: 몸·머리·부리·눈·날개.
         private Transform BuildBird(Transform parent, out Transform wing)
@@ -223,6 +271,7 @@ namespace LOP
         public void Dispose()
         {
             if (root != null) BrickWallLook.Kill(root);
+            foreach (var h in halos.Values) BrickWallLook.Kill(h.RingMesh);
             halos.Clear();
             foreach (UnityEngine.Object o in new UnityEngine.Object[] { starMat, birdMat, wingMat, beakMat, eyeMat, starMesh })
             {

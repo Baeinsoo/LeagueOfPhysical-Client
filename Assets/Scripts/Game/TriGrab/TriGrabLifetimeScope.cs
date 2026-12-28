@@ -24,7 +24,7 @@ namespace LOP
         // 이 모드는 점수다 — 체력 바는 헷갈린다.
         protected override bool ShowHealthBars => false;
 
-        //  벽 허물기·손바닥 수련은 HUD가 남의 이름·남은 수를 직접 보이고, 내 이름표는 문제를 가린다.
+        //  장독 와장창·손바닥 수련은 HUD가 남의 이름·남은 수를 직접 보이고, 내 이름표는 문제를 가린다.
         protected override bool ShowNameplates => !IsBrickWallMap && !IsPalmMap;
 
         protected override void ConfigureGame(IContainerBuilder builder)
@@ -125,7 +125,8 @@ namespace LOP
             {
                 var input = c.Resolve<PlayerInputManager>();
                 var state = c.Resolve<BrickWallClientState>();
-                return new BrickWallSwipeInput(() => input.NextInputTick, yaw => input.SetFire(yaw), state.CanSwipe);
+                return new BrickWallSwipeInput(() => input.NextInputTick, yaw => input.SetFire(yaw), state.CanSwipe,
+                    () => state.Me != null ? LOP.TriGrab.Brick.BrickAim.QuestionOf(state.Me) : 0);
             }, Lifetime.Singleton);
             builder.Register<BrickWallPredictSystem>(Lifetime.Singleton);
             builder.RegisterEntryPoint<BrickWallStateHandler>();
@@ -135,8 +136,8 @@ namespace LOP
                 container.Resolve<GameFramework.Runner.IRunner>()
                     .RegisterSystem<LOP.Event.LOPRunner.Update.End>(container.Resolve<BrickWallPredictSystem>()));
 
-            builder.RegisterEntryPoint<BrickWallTowersView>().AsSelf();
-            builder.RegisterEntryPoint<BrickWallHammerView>().AsSelf();
+            builder.RegisterEntryPoint<BrickJarView>().AsSelf();
+            builder.RegisterEntryPoint<BrickJarLesson>().AsSelf();
             builder.RegisterEntryPoint<BrickWallCameraRig>().AsSelf();
             builder.RegisterEntryPoint<BrickWallArenaDecor>().AsSelf();
             builder.RegisterEntryPoint<BrickWallAudio>().As<IBrickWallSound>().AsSelf();
@@ -161,7 +162,7 @@ namespace LOP
             builder.Register<PalmPredictSystem>(Lifetime.Singleton);
             builder.RegisterEntryPoint<PalmStateHandler>();
 
-            //  벽 허물기와 같은 까닭으로 틱 끝에 문다.
+            //  장독 와장창과 같은 까닭으로 틱 끝에 문다.
             builder.RegisterBuildCallback(container =>
                 container.Resolve<GameFramework.Runner.IRunner>()
                     .RegisterSystem<LOP.Event.LOPRunner.Update.End>(container.Resolve<PalmPredictSystem>()));

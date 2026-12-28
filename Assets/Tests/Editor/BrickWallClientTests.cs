@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace LOP.Tests
 {
-    /// <summary>벽 허물기 클라 — 상태 받기, 쓸기 큐, 예측 보정, 자리 식.</summary>
+    /// <summary>장독 와장창 클라 — 상태 받기, 입력 큐, 예측 보정, 자리 식.</summary>
     public class BrickWallClientTests
     {
         private sealed class FakeStore : IGameDataStore
@@ -17,6 +17,8 @@ namespace LOP.Tests
             public void Clear() { }
         }
 
+        private static int Answer(BrickWallClientState state) => state.Match.Current(state.Me).Answer;
+
         private static BrickMatch ServerMatch(out BrickPlayer serverMe)
         {
             var m = new BrickMatch(42, 40);
@@ -24,15 +26,6 @@ namespace LOP.Tests
             m.AddPlayer("other");
             m.Start(0);
             return m;
-        }
-
-        [TestCase(-5f, 5f, 0)]
-        [TestCase(-5f, -5f, 1)]
-        [TestCase(5f, 5f, 2)]
-        [TestCase(5f, -5f, 3)]
-        public void DirOf_FourDiagonals(float x, float y, int expected)
-        {
-            Assert.AreEqual(expected, BrickWallSwipeInput.DirOf(new Vector2(x, y)));
         }
 
         [Test]
@@ -61,7 +54,7 @@ namespace LOP.Tests
         {
             var state = new BrickWallClientState(new FakeStore());
             var m = ServerMatch(out var s);
-            m.TrySwipe("me", s.Current.Answer, 10);
+            m.TryStrike("me", m.Current(s).Answer, 10, 10);
             Assert.IsTrue(state.Apply(BrickWallWire.ToWire(m, 10)));
             Assert.AreEqual(2, state.Match.Players.Count);
             Assert.AreEqual(BrickPhase.Live, state.Match.Phase);
@@ -90,20 +83,20 @@ namespace LOP.Tests
             state.Apply(BrickWallWire.ToWire(m, 5));
 
             //  내 화면이 서버보다 앞서 두 번 쓴다(10틱, 22틱)
-            int a0 = state.Me.Current.Answer;
+            int a0 = Answer(state);
             state.PredictSwipe(a0, 10);
-            int a1 = state.Me.Current.Answer;
+            int a1 = Answer(state);
             state.PredictSwipe(a1, 22);
             Assert.AreEqual(2, state.Me.Idx, "예측은 바로 보인다");
 
             //  서버는 첫 쓸기만 처리한 상태(틱 15) — 둘째는 다시 쓰여야 한다
-            m.TrySwipe("me", a0, 10);
+            m.TryStrike("me", a0, 10, 10);
             state.Apply(BrickWallWire.ToWire(m, 15));
             Assert.AreEqual(2, state.Me.Idx, "서버 1 + 아직 못 본 쓸기 1");
             Assert.AreEqual(1, state.Match.Get("me").Idx, "서버 사본은 서버 그대로");
 
             //  서버가 둘째까지 처리한 뒤엔 중복 없이 2
-            m.TrySwipe("me", a1, 22);
+            m.TryStrike("me", a1, 22, 22);
             state.Apply(BrickWallWire.ToWire(m, 25));
             Assert.AreEqual(2, state.Me.Idx);
         }
@@ -119,7 +112,7 @@ namespace LOP.Tests
             s.InputTick = 99;
             state.Apply(BrickWallWire.ToWire(m, 100));
 
-            int a0 = state.Me.Current.Answer;
+            int a0 = Answer(state);
             state.PredictSwipe(a0, 104);
             Assert.AreEqual(1, state.Me.Idx);
 
@@ -127,27 +120,11 @@ namespace LOP.Tests
             state.Apply(BrickWallWire.ToWire(m, 110));
             Assert.AreEqual(1, state.Me.Idx, "서버가 아직 못 본 쓸기는 다시 얹는다");
 
-            m.TrySwipe("me", a0, 104);
+            m.TryStrike("me", a0, 104, 104);
             s.InputTick = 112;
             state.Apply(BrickWallWire.ToWire(m, 112));
             Assert.AreEqual(1, state.Me.Idx, "서버가 받아 처리한 뒤엔 중복 없이 1");
             Assert.AreEqual(104, state.Me.LastTick, "쓴 틱 그대로 - 망치를 두 번 휘두르지 않는다");
-        }
-
-        [Test]
-        public void Predict_ServerJunkInserted_FixedAtNextState()
-        {
-            var state = new BrickWallClientState(new FakeStore());
-            var m = ServerMatch(out var s);
-            state.Apply(BrickWallWire.ToWire(m, 5));
-            int answer = state.Me.Current.Answer;
-            state.PredictSwipe(answer, 10);
-            //  서버는 그 쓸기를 처리한 뒤 방해 벽돌을 끼웠다 — 클라는 모르던 일
-            m.TrySwipe("me", answer, 10);
-            BrickMatch.InsertJunk(s, 0);
-            state.Apply(BrickWallWire.ToWire(m, 12));
-            Assert.IsTrue(state.Me.Queue[state.Me.Idx + 1].Junk, "방해 벽돌(지금 칸 바로 다음)이 서버 상태로 바로 들어온다");
-            Assert.AreEqual(1, state.Me.Idx);
         }
 
         [Test]
@@ -228,13 +205,13 @@ namespace LOP.Tests
             var state = new BrickWallClientState(new FakeStore());
             var m = ServerMatch(out _);
             state.Apply(BrickWallWire.ToWire(m, 5));
-            int wrong = (state.Me.Current.Answer + 1) % 4;
+            int wrong = 1 - Answer(state);
             state.PredictSwipe(wrong, 10);                       // 틀림 → 기절(40틱까지)
             int idx = state.Me.Idx;
-            state.PredictSwipe(state.Me.Current.Answer, 12);     // 기절 중 → 무시
+            state.PredictSwipe(Answer(state), 12);     // 기절 중 → 무시
             Assert.AreEqual(idx, state.Me.Idx);
             //  서버가 기절 쓸기만 본 상태: 무시된 12틱 쓸기가 되살아나 진행하면 안 된다
-            m.TrySwipe("me", wrong, 10);
+            m.TryStrike("me", wrong, 10, 10);
             state.Apply(BrickWallWire.ToWire(m, 11));
             Assert.AreEqual(idx, state.Me.Idx);
         }
@@ -268,14 +245,14 @@ namespace LOP.Tests
             var m = WaitingMatch(out _);
             state.Apply(BrickWallWire.ToWire(m, 3));
             var input = new BrickWallSwipeInput(() => tick, y => fired.Add(y), state.CanSwipe);
-            int answer = state.Me.Current.Answer;
+            int answer = Answer(state);
             input.Swipe(answer);
             Assert.AreEqual(1, fired.Count, "출발 직후 첫 쓸기가 버려지지 않고 나간다");
             state.PredictSwipe(answer, 10);
             Assert.AreEqual(1, state.Me.Idx);
             //  서버가 같은 틱에 Start하고 그 쓸기를 처리하면 같아진다
             m.Start(10);
-            m.TrySwipe("me", answer, 10);
+            m.TryStrike("me", answer, 10, 10);
             state.Apply(BrickWallWire.ToWire(m, 12));
             Assert.AreEqual(1, state.Me.Idx);
             Assert.AreEqual(1, state.Me.Hits);
@@ -298,7 +275,7 @@ namespace LOP.Tests
             state.Apply(BrickWallWire.ToWire(WaitingMatch(out _), 3));
             Assert.IsFalse(state.CanSwipe(0));
             Assert.IsFalse(state.CanSwipe(long.MaxValue - 1));
-            state.PredictSwipe(state.Me.Current.Answer, long.MaxValue - 1);
+            state.PredictSwipe(Answer(state), long.MaxValue - 1);
             Assert.AreEqual(0, state.Me.Idx);
             var none = new BrickWallClientState(new FakeStore(), () => long.MaxValue);
             Assert.IsFalse(none.ShouldWarnNoState(100000), "출발 틱을 모르면 경고 없음");
@@ -309,7 +286,7 @@ namespace LOP.Tests
         {
             var state = new BrickWallClientState(new FakeStore(), () => 10 - BrickConfig.IntroTicks);
             state.Apply(BrickWallWire.ToWire(WaitingMatch(out _), 3));
-            state.PredictSwipe(state.Me.Current.Answer, 9);
+            state.PredictSwipe(Answer(state), 9);
             Assert.AreEqual(0, state.Me.Idx);
         }
 
@@ -322,7 +299,7 @@ namespace LOP.Tests
             Assert.IsTrue(state.CanSwipe(BrickConfig.MatchCapTicks - 1), "양성 대조 - 상한 직전");
             Assert.IsFalse(state.CanSwipe(BrickConfig.MatchCapTicks), "상한 틱부터 못 쓴다");
             int idx = state.Me.Idx;
-            state.PredictSwipe(state.Me.Current.Answer, BrickConfig.MatchCapTicks);
+            state.PredictSwipe(Answer(state), BrickConfig.MatchCapTicks);
             Assert.AreEqual(idx, state.Me.Idx);
 
             m.Tick(BrickConfig.MatchCapTicks);
@@ -337,34 +314,11 @@ namespace LOP.Tests
             var state = new BrickWallClientState(new FakeStore(), () => 0 - BrickConfig.IntroTicks);
             var m = ServerMatch(out _);
             state.Apply(BrickWallWire.ToWire(m, 5));
-            state.PredictSwipe(state.Me.Current.Answer, 8990);
+            state.PredictSwipe(Answer(state), 8990);
             Assert.AreEqual(1, state.Me.Idx);
             m.Tick(BrickConfig.MatchCapTicks);
             state.Apply(BrickWallWire.ToWire(m, BrickConfig.MatchCapTicks));
             Assert.AreEqual(0, state.Me.Idx, "서버가 끝난 뒤엔 예측 쓸기가 남지 않는다");
-        }
-
-        [Test]
-        public void PredictSwipe_IncomingJunkToMe_LandsInServerOrder()
-        {
-            var state = new BrickWallClientState(new FakeStore(), () => 0 - BrickConfig.IntroTicks);
-            var m = ServerMatch(out var s);
-            m.Incoming.Add(new BrickIncoming { From = "other", To = "me", Emoji = 0, LandTick = 100 });
-            state.Apply(BrickWallWire.ToWire(m, 50));
-            int a0 = state.Me.Queue[0].Answer, a1 = state.Me.Queue[1].Answer;
-            state.PredictSwipe(a0, 98);
-            state.PredictSwipe(a1, 101);
-
-            m.TrySwipe("me", a0, 98);
-            m.Tick(100);
-            m.TrySwipe("me", a1, 101);
-            Assert.AreEqual(s.Idx, state.Me.Idx);
-            Assert.AreEqual(s.Queue.Count, state.Me.Queue.Count, "방해 벽돌이 하나 끼었다");
-            for (int i = 0; i < s.Queue.Count; i++) Assert.AreEqual(s.Queue[i].Junk, state.Me.Queue[i].Junk, "자리 " + i);
-
-            //  서버 상태가 와서 다시 맞춰도 같은 자리
-            state.Apply(BrickWallWire.ToWire(m, 90));
-            Assert.AreEqual(s.Queue.Count, state.Me.Queue.Count);
         }
 
         [Test]
@@ -400,18 +354,19 @@ namespace LOP.Tests
             reg.Add(e);
         }
 
-        [Test]
-        public void PredictSystem_FireWithYaw270_PredictsDir3AtTick()
+        [TestCase(0f, 0)]
+        [TestCase(90f, 1)]
+        public void PredictSystem_FireYaw_PredictsThatSideAtTick(float yaw, int dir)
         {
             var tick = new long[] { 10 };
             var (sys, state, reg, _, _, _) = MakeSystem(tick);
-            AddBody(reg, true, 270f);
-            int expected = state.Me.Current.Answer;
+            AddBody(reg, true, yaw);
+            int expected = Answer(state);
             sys.Tick(10, 0.02f);
             Assert.AreEqual(1, state.Me.Hits + state.Me.Miss, "쓸기가 반영됐다");
-            Assert.AreEqual(3, state.Me.LastDir);
+            Assert.AreEqual(dir, state.Me.LastDir);
             Assert.AreEqual(10, state.Me.LastTick);
-            Assert.AreEqual(expected == 3, state.Me.LastOk);
+            Assert.AreEqual(expected == dir, state.Me.LastOk);
         }
 
         [Test]
@@ -440,6 +395,121 @@ namespace LOP.Tests
             tick[0] = 11;                    // 다음 입력 틱
             sys.Tick(10, 0.02f);             // 틱 끝에서 큐를 비운다
             Assert.AreEqual(new[] { 90f, 180f }, fired.ToArray());
+        }
+
+        [Test]
+        public void PredictSystem_FireWithOtherYaw_IsIgnored()
+        {
+            var tick = new long[] { 10 };
+            var (sys, state, reg, _, _, _) = MakeSystem(tick);
+            AddBody(reg, true, 270f);
+            sys.Tick(10, 0.02f);
+            Assert.AreEqual(0, state.Me.Hits + state.Me.Miss, "왼쪽·오른쪽이 아닌 방향은 아무 일도 없다");
+        }
+
+        [Test]
+        public void CanSwipe_FalseWhileLocked_AndWhileStunned()
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            state.Apply(BrickWallWire.ToWire(ServerMatch(out _), 5));
+            state.PredictSwipe(Answer(state), 10);
+            Assert.IsFalse(state.CanSwipe(10 + BrickConfig.HitLockTicks - 1), "맞힌 직후 잠금");
+            Assert.IsTrue(state.CanSwipe(10 + BrickConfig.HitLockTicks), "잠금이 풀리는 틱부터");
+            state.PredictSwipe(1 - Answer(state), 20);
+            Assert.IsFalse(state.CanSwipe(20 + BrickConfig.StunTicks - 1));
+            Assert.IsTrue(state.CanSwipe(20 + BrickConfig.StunTicks));
+        }
+
+        [Test]
+        public void Apply_SameSeed_KeepsSequence_NewSeed_Rebuilds()
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = ServerMatch(out _);
+            state.Apply(BrickWallWire.ToWire(m, 5));
+            var first = state.Match.Sequence;
+            state.Apply(BrickWallWire.ToWire(m, 6));
+            Assert.AreSame(first, state.Match.Sequence, "같은 판이면 문제를 다시 짓지 않는다");
+            var other = new BrickMatch(43, 40);
+            other.AddPlayer("me");
+            state.Apply(BrickWallWire.ToWire(other, 7));
+            Assert.AreNotSame(first, state.Match.Sequence);
+        }
+
+        // 네 번 맞혀 충전을 채운 뒤 네 층을 한꺼번에 깼는데, 그사이 늦은 서버 상태(두 번째까지만 처리)가 온다.
+        [Test]
+        public void LateServerState_ReplaysHitsIncludingMega()
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = ServerMatch(out var s);
+            state.Apply(BrickWallWire.ToWire(m, 5));
+            long tick = 10;
+            var sent = new List<(int dir, long tick)>();
+            for (int i = 0; i < 5; i++, tick += 10)
+            {
+                int a = Answer(state);
+                sent.Add((a, tick));
+                state.PredictSwipe(a, tick);
+            }
+            Assert.AreEqual(8, state.Me.Idx, "넷 + 네 층 한꺼번에");
+            for (int i = 0; i < 2; i++) { m.TryStrike("me", sent[i].dir, sent[i].tick, sent[i].tick); s.InputTick = sent[i].tick; }
+            state.Apply(BrickWallWire.ToWire(m, 60));
+            Assert.AreEqual(2, state.Match.Get("me").Idx);
+            Assert.AreEqual(8, state.Me.Idx, "서버가 못 본 셋을 다시 얹는다");
+            Assert.AreEqual(1, state.Me.Megas);
+        }
+
+        [Test]
+        public void ServerRejectsMyHit_FloorComesBack()
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = ServerMatch(out var s);
+            state.Apply(BrickWallWire.ToWire(m, 5));
+            state.PredictSwipe(Answer(state), 10);
+            Assert.AreEqual(1, state.Me.Idx);
+            s.InputTick = 12;
+            state.Apply(BrickWallWire.ToWire(m, 12));
+            Assert.AreEqual(0, state.Me.Idx, "서버가 보고도 안 받은 입력은 되돌린다");
+        }
+
+        // 쏘아 보내는 각도에 "무슨 문제를 보고 눌렀나"가 실린다. 줄을 서서 나중에 나가도 눌렀을 때의 문제다.
+        [Test]
+        public void Swipe_CarriesTheQuestionSeenWhenPressed()
+        {
+            long tick = 10;
+            int question = 24;
+            var fired = new List<float>();
+            var input = new BrickWallSwipeInput(() => tick, y => fired.Add(y), _ => true, () => question);
+            input.Swipe(1);
+            input.Swipe(0);
+            question = 32;
+            tick = 11;
+            input.Release();
+            Assert.AreEqual(new[] { (1, 24), (0, 24) }, fired.ConvertAll(y => (BrickAim.DirOf(y), BrickAim.QuestionOf(y))).ToArray());
+        }
+
+        [Test]
+        public void PredictSystem_AnswerToAnotherQuestion_DoesNothing()
+        {
+            var tick = new long[] { 10 };
+            var (sys, state, reg, _, _, _) = MakeSystem(tick);
+            AddBody(reg, true, BrickAim.Yaw(1 - Answer(state), BrickAim.QuestionOf(new BrickPlayer { Idx = 1 })));
+            sys.Tick(10, 0.02f);
+            Assert.AreEqual(0, state.Me.Hits + state.Me.Miss);
+        }
+
+        // 서버가 첫 한 방을 못 받은 채 상태를 보내면, 그 뒤 정답들은 되얹지 않는다 — 내 화면이 기절해 보이면 안 된다.
+        [Test]
+        public void LostHit_LaterHitsAreNotReplayedAsMisses([Values(42u, 43u, 44u, 45u, 46u)] uint seed)
+        {
+            var state = new BrickWallClientState(new FakeStore());
+            var m = new BrickMatch(seed);
+            var s = m.AddPlayer("me");
+            m.Start(0);
+            state.Apply(BrickWallWire.ToWire(m, 5));
+            for (long t = 10; t < 50; t += 10) state.PredictSwipe(Answer(state), t);
+            s.InputTick = 12;
+            state.Apply(BrickWallWire.ToWire(m, 14));
+            Assert.AreEqual((0, 0, 0L), (state.Me.Idx, state.Me.Miss, state.Me.StunUntilTick));
         }
     }
 }

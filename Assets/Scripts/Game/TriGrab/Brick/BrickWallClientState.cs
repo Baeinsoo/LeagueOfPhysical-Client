@@ -6,16 +6,15 @@ using LOP.TriGrab.Brick;
 namespace LOP
 {
     /// <summary>
-    /// 벽 허물기 판 상태(클라). 서버가 보낸 상태로 판을 다시 짓고(Match), 내 선수(Me)만 서버가 아직 못 본
-    /// 내 쓸기를 다시 얹어 앞서 보여 준다. 남의 선수는 서버 값 그대로다.
+    /// 장독 와장창 판 상태(클라). 서버가 보낸 상태로 판을 다시 짓고(Match), 내 선수(Me)만 서버가 아직 못 본
+    /// 내 입력을 다시 얹어 앞서 보여 준다. 남의 선수는 서버 값 그대로다.
     /// </summary>
     public class BrickWallClientState
     {
         private readonly IGameDataStore gameDataStore;
-        private readonly List<(long tick, int dir)> localSwipes = new List<(long, int)>();
+        private readonly List<(long tick, int dir, int question)> localStrikes = new List<(long, int, int)>();
 
         private readonly Func<long> gameplayStartTick;
-        private List<BrickIncoming> pendingJunk = new List<BrickIncoming>();
         private bool warnedNoState;
 
         /// <summary>월드의 출발 틱을 모르는 곳(시험)용 — 서버 상태의 시작 틱을 쓴다.</summary>
@@ -37,14 +36,14 @@ namespace LOP
         /// <summary>서버 상태 그대로(남의 선수 포함).</summary>
         public BrickMatch Match { get; private set; }
 
-        /// <summary>내 선수 — 서버 사본 위에 미확정 쓸기를 얹은 예측. 상태를 받기 전엔 null.</summary>
+        /// <summary>내 선수 — 서버 사본 위에 미확정 입력을 얹은 예측. 상태를 받기 전엔 null.</summary>
         public BrickPlayer Me { get; private set; }
 
         public long ServerTick { get; private set; } = -1;
         public bool Received => Match != null;
         public string MyEntityId => gameDataStore.userEntityId;
 
-        /// <summary>상태를 받았거나 내가 쓸었을 때마다. 그림·HUD가 다시 읽는다.</summary>
+        /// <summary>상태를 받았거나 내가 쳤을 때마다. 그림·HUD가 다시 읽는다.</summary>
         public event Action Changed;
 
         public bool Apply(BrickWallStateToC message)
@@ -53,19 +52,19 @@ namespace LOP
             {
                 return false;
             }
-            Match = BrickWallWire.FromWire(message);
+            Match = BrickWallWire.FromWire(message, Match);
             ServerTick = message.Tick;
 
             var serverMe = Match.Get(MyEntityId);
             if (serverMe == null)
             {
                 Me = null;
-                localSwipes.Clear();
+                localStrikes.Clear();
             }
             else
             {
                 if (Me == null) Me = new BrickPlayer();
-                pendingJunk = BrickPrediction.Reconcile(Me, serverMe, ServerTick, localSwipes, Match.Incoming,
+                BrickPrediction.Reconcile(Match.Sequence, Me, serverMe, ServerTick, localStrikes,
                     Match.Phase == BrickPhase.Over, Match.EndTick);
             }
             Changed?.Invoke();
@@ -73,32 +72,29 @@ namespace LOP
         }
 
         /// <summary>
-        /// 이 틱에 쓸어도 서버가 받아 줄까 — 서버·예측과 같은 판단. 서버는 출발 틱 + 입장 연출(MatchStartTick)에 판을 열고
+        /// 이 틱에 쳐도 서버가 받아 줄까 — 서버·예측과 같은 판단. 서버는 출발 틱 + 입장 연출(MatchStartTick)에 판을 열고
         /// 상한·끝 틱에 닫는다. 서버 Live 상태는 왕복 시간 뒤에야 오므로 단계가 아니라 틱으로 가른다.
         /// </summary>
         public bool CanSwipe(long tick)
         {
+            return IsOpen(tick) && !Me.Done && tick >= Me.StunUntilTick && tick >= Me.LockUntilTick;
+        }
+
+        public void PredictSwipe(int dir, long tick, int question = BrickAim.AnyQuestion)
+        {
+            if (!IsOpen(tick)) return;
+            int asked = BrickAim.QuestionOf(Me);
+            if (BrickMatch.ApplyStrike(Match.Sequence, Me, dir, tick, tick, question) == BrickStrikeResult.Ignored) return;
+            localStrikes.Add((tick, dir, asked));
+            Changed?.Invoke();
+        }
+
+        private bool IsOpen(long tick)
+        {
             if (Match == null || Me == null || Match.Phase == BrickPhase.Over) return false;
             long start = StartTick;
             if (tick < start || tick - start >= BrickConfig.MatchCapTicks) return false;
-            if (Match.EndTick >= 0 && tick >= Match.EndTick) return false;
-            return !Me.Done && tick >= Me.StunUntilTick;
-        }
-
-        public void PredictSwipe(int dir, long tick)
-        {
-            if (Match == null || Me == null || Match.Phase == BrickPhase.Over) return;
-            long start = StartTick;
-            if (tick < start || tick - start >= BrickConfig.MatchCapTicks) return;
-            if (Match.EndTick >= 0 && tick >= Match.EndTick) return;
-            BrickPrediction.LandBefore(Me, pendingJunk, tick);
-            if (BrickMatch.ApplySwipe(Me, dir, tick) == BrickSwipeResult.Ignored)
-            {
-                Changed?.Invoke();
-                return;
-            }
-            localSwipes.Add((tick, dir));
-            Changed?.Invoke();
+            return Match.EndTick < 0 || tick < Match.EndTick;
         }
 
         /// <summary>출발 5초가 지나도록 상태를 한 번도 못 받았나(한 번만 true). 서버와 클라의 맵이 다를 때 생긴다.</summary>

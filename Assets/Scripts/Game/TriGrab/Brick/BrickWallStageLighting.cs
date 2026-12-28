@@ -7,7 +7,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 벽 허물기 판에서만 켜는 조명·후처리: 해(주 조명) 그림자, 이 판 전용 전역 볼륨(약한 블룸·약한 비네팅), 카메라 후처리.
+    /// 장독 와장창 판에서만 켜는 조명·후처리: 해(주 조명) 그림자, 이 판 전용 전역 볼륨(약한 블룸·약한 비네팅), 카메라 후처리.
     /// 맵 24 스코프에만 등록되고, 스코프가 사라지면(<see cref="Dispose"/>) 바꾼 값을 모두 처음대로 돌린다 — 맵 23·다른 모드·공용 프로파일은 건드리지 않는다.
     /// 블룸은 문턱을 1보다 높게 두어(HDR일 때) 보통 그림(얼굴판 글자 포함)은 번지지 않고, 1을 넘게 밝은 번개(더하기 섞기)·달아오른 망치·무대 조명 렌즈만 은은히 번진다.
     /// 카메라 후처리가 꺼져 있었으면 볼륨 마스크를 이 판 볼륨 층만으로 바꿔 다른 볼륨은 끼어들지 않는다.
@@ -58,6 +58,8 @@ namespace LOP
         private Light sun;
         private LightShadows sunShadows;
         private float sunStrength;
+        private Quaternion sunRotation;
+        private float? facing;
         private UniversalAdditionalCameraData camData;
         private bool camDataAdded;
         private bool camPost, camShadows;
@@ -137,10 +139,32 @@ namespace LOP
             sun = light;
             sunShadows = light.shadows;
             sunStrength = light.shadowStrength;
+            sunRotation = light.transform.rotation;
+            TurnSun();
             //  연출을 꺼도 맵 원래의 그림자는 그대로 둔다 — 이 판이 더하는 것(그림자 켜기·진하기)만 끈다.
             if (!Enabled) return;
             if (light.shadows == LightShadows.None) light.shadows = LightShadows.Soft;
             light.shadowStrength = ShadowStrength;
+        }
+
+        /// <summary>내 자리에서 보는 해의 방향: 내 등 뒤 왼쪽에서 비스듬히.</summary>
+        public const float SunSideYaw = 32f;
+
+        /// <summary>
+        /// 해를 내 자리 기준으로 돌린다(<paramref name="stageYaw"/> = 내 탑의 방향, 도). 자리마다 내 탑 앞면이 그늘지거나 밝아 색이 달라 보이지 않게 —
+        /// 내 화면의 그림만 바뀐다.
+        /// </summary>
+        public void FaceSeat(float stageYaw)
+        {
+            if (disposed || (facing.HasValue && Mathf.Approximately(facing.Value, stageYaw))) return;
+            facing = stageYaw;
+            TurnSun();
+        }
+
+        private void TurnSun()
+        {
+            if (sun == null || !facing.HasValue) return;
+            sun.transform.rotation = Quaternion.Euler(sunRotation.eulerAngles.x, facing.Value + SunSideYaw, 0f);
         }
 
         private void ApplyCamera(Camera camera)
@@ -207,6 +231,7 @@ namespace LOP
             {
                 sun.shadows = sunShadows;
                 sun.shadowStrength = sunStrength;
+                sun.transform.rotation = sunRotation;
             }
             sun = null;
             if (camData != null)

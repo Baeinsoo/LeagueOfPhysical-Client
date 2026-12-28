@@ -29,154 +29,6 @@ namespace LOP.Tests
             return state;
         }
 
-        // ---------------------------------------------------------------- 망치
-
-        [Test]
-        public void 망치_열기는_쇠머리_렌더러_하나에만_칠하고_재질은_공유_자산이다()
-        {
-            var parent = new GameObject("HammerTest");
-            try
-            {
-                var parts = BrickWallLook.BuildHammer(parent.transform, Color.red, new MaterialPropertyBlock());
-                var heated = new Color(0.9f, 0.4f, 0.1f);
-                var block = new MaterialPropertyBlock();
-                CardRushDraw.Tint(parts.Iron, block, heated, 1f);
-                foreach (var r in parts.Root.GetComponentsInChildren<Renderer>())
-                {
-                    var mpb = new MaterialPropertyBlock();
-                    r.GetPropertyBlock(mpb);
-                    bool has = !mpb.isEmpty && mpb.GetColor("_BaseColor").r > 0.85f && mpb.GetColor("_BaseColor").g > 0.35f && mpb.GetColor("_BaseColor").g < 0.45f;
-                    Assert.AreEqual(r == parts.Iron, has, r.name + " 열기 칠");
-                    Assert.IsTrue(r.sharedMaterial == BrickWallModels.Prop || r.sharedMaterial == BrickWallModels.PropTint || r.sharedMaterial == BrickWallModels.PropIron, r.name);
-                }
-                Assert.AreEqual(ShadowCastingMode.On, parts.Iron.shadowCastingMode);
-                Assert.AreEqual("Head", parts.Iron.name);
-            }
-            finally
-            {
-                Object.DestroyImmediate(parent);
-            }
-        }
-
-        // ---------------------------------------------------------------- 돌·파편
-
-        [Test]
-        public void 덩이_크기는_세_단계이고_FBX_덩이는_반지름_1_안이다()
-        {
-            for (int k = 0; k < BrickWallModels.ChunkVariants; k++)
-            {
-                foreach (var p in BrickWallModels.Chunk(k).vertices) Assert.LessOrEqual(p.magnitude, 1.0001f, "반지름 1 안 — 단계 반지름을 그대로 곱한다");
-            }
-            Assert.Less(BrickWallFx.ChunkTiers[0], BrickWallFx.ChunkTiers[1]);
-            Assert.Less(BrickWallFx.ChunkTiers[1], BrickWallFx.ChunkTiers[2]);
-            var tiers = new HashSet<int>();
-            for (int i = 0; i < 7; i++) tiers.Add(BrickWallFx.ChunkTier(i, 7));
-            Assert.AreEqual(3, tiers.Count, "내 탑(7개)은 세 단계가 다 나온다");
-            Assert.AreEqual(2, BrickWallFx.ChunkTier(0, 4), "큰 덩어리 하나");
-        }
-
-        [Test]
-        public void 깨지면_돌_덩어리와_얼굴판_조각은_다른_모양_다른_재질()
-        {
-            var parent = new GameObject("FxTest");
-            var fx = new BrickWallFx(parent.transform);
-            try
-            {
-                fx.Break(Vector3.zero, Quaternion.identity, 0, false, Color.red, true);
-                var chunkMeshes = new HashSet<string>();
-                var sizes = new List<float>();
-                var fbxChunks = new HashSet<Mesh>();
-                for (int k = 0; k < BrickWallModels.ChunkVariants; k++) fbxChunks.Add(BrickWallModels.Chunk(k));
-                var fbxShards = new HashSet<Mesh>();
-                for (int k = 0; k < BrickWallModels.ShardVariants; k++) fbxShards.Add(BrickWallModels.Shard(k));
-                Assert.AreEqual(7, fx.LiveOf(BrickWallFx.Kind.Chunk), "내 탑은 덩이 7");
-                Assert.AreEqual(3, fx.LiveOf(BrickWallFx.Kind.Plate), "내 탑은 판 조각 3");
-                Material stone = null;
-                foreach (var p in fx.Pieces(BrickWallFx.Kind.Chunk))
-                {
-                    Assert.IsTrue(fbxChunks.Contains(p.F.sharedMesh), "덩이 메시는 FBX 덩이 중 하나");
-                    chunkMeshes.Add(p.F.sharedMesh.name);
-                    sizes.Add(p.BaseScale.x);
-                    stone = p.R.sharedMaterial;
-                    Assert.AreSame(BrickWallModels.Prop, stone, "돌 덩이는 팔레트 재질");
-                    Assert.AreEqual(ShadowCastingMode.On, p.R.shadowCastingMode, "덩어리는 그림자를 드리운다");
-                }
-                Assert.Greater(chunkMeshes.Count, 1, "덩어리 모양이 섞인다");
-                sizes.Sort();
-                Assert.Greater(sizes[sizes.Count - 1], sizes[0] * 1.8f, "큰 것과 작은 것");
-                Assert.Greater(fx.LiveOf(BrickWallFx.Kind.Plate), 0);
-                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate))
-                {
-                    Assert.IsTrue(fbxShards.Contains(p.F.sharedMesh), "판 조각 메시는 FBX 조각 중 하나");
-                    Assert.AreEqual(p.F.sharedMesh.subMeshCount, p.R.sharedMaterials.Length, "서브메시마다 재질");
-                    foreach (var m in p.R.sharedMaterials) Assert.AreSame(BrickWallModels.Prop, m, "앞 판색·옆 돌색은 팔레트가 낸다");
-                }
-                foreach (var p in fx.Pieces(BrickWallFx.Kind.Chunk))
-                    Assert.AreEqual(p.F.sharedMesh.subMeshCount, p.R.sharedMaterials.Length, "덩이도 서브메시마다 재질");
-            }
-            finally
-            {
-                fx.Dispose();
-                Object.DestroyImmediate(parent);
-            }
-        }
-
-        [Test]
-        public void 상자_덩이와_판_조각은_상자_색_재질이다()
-        {
-            var parent = new GameObject("FxTest");
-            var fx = new BrickWallFx(parent.transform);
-            try
-            {
-                fx.Break(Vector3.zero, Quaternion.identity, 0, true, Color.red, true);
-                foreach (var p in fx.Pieces(BrickWallFx.Kind.Chunk))
-                    foreach (var m in p.R.sharedMaterials) Assert.AreNotSame(BrickWallModels.Prop, m, "상자 덩이는 상자 색");
-                foreach (var p in fx.Pieces(BrickWallFx.Kind.Plate))
-                    foreach (var m in p.R.sharedMaterials) Assert.AreNotSame(BrickWallModels.Prop, m, "상자 판 조각도 상자 색");
-            }
-            finally
-            {
-                fx.Dispose();
-                Object.DestroyImmediate(parent);
-            }
-        }
-
-        [Test]
-        public void Fx와_AliveFx를_만들고_지워도_공유_메시와_재질은_살아_있고_얼룩_굽기는_없다()
-        {
-            int speckles = CountTextures("BrickWall_Speckle") + CountTextures("BrickWall_StoneBumped") + CountTextures("BrickWall_StoneNormal");
-            var chunk = BrickWallModels.Chunk(0);
-            var shard = BrickWallModels.Shard(0);
-            var prop = BrickWallModels.Prop;
-            var parent = new GameObject("FxTest");
-            var fx = new BrickWallFx(parent.transform);
-            var alive = new BrickWallAliveFx(StateWith(2, 0));
-            alive.Start();
-            try
-            {
-                fx.Break(Vector3.zero, Quaternion.identity, 0, false, Color.red, true);
-                Assert.AreEqual(speckles, CountTextures("BrickWall_Speckle") + CountTextures("BrickWall_StoneBumped") + CountTextures("BrickWall_StoneNormal"),
-                    "돌 얼룩·노멀맵을 굽지 않는다");
-            }
-            finally
-            {
-                alive.Dispose();
-                fx.Dispose();
-                Object.DestroyImmediate(parent);
-            }
-            Assert.IsTrue(chunk != null && shard != null && prop != null, "Dispose가 공유 자산을 지우지 않았다");
-            Assert.AreSame(chunk, BrickWallModels.Chunk(0));
-            Assert.IsNotNull(chunk.vertices);
-            Assert.AreSame(prop, BrickWallModels.Prop);
-        }
-
-        private static int CountTextures(string name)
-        {
-            int n = 0;
-            foreach (var t in Resources.FindObjectsOfTypeAll<Texture2D>()) if (t.name == name) n++;
-            return n;
-        }
-
         // ---------------------------------------------------------------- 관중·무대 조명
 
         [Test]
@@ -269,6 +121,32 @@ namespace LOP.Tests
             foreach (var p in Resources.FindObjectsOfTypeAll<VolumeProfile>())
                 if (p != null && p.name == "BrickWallStage") n++;
             return n;
+        }
+
+        [Test]
+        public void 해는_어느_자리에서나_내_탑을_같은_쪽에서_비추고_해제하면_처음대로()
+        {
+            var (go, cam, sun) = Rig(LightShadows.None, 0.6f, false);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                sun.transform.rotation = Quaternion.Euler(50f, 330f, 0f);
+                lighting.Apply(cam, sun, true);
+                foreach (float seat in new[] { 0f, 90f, 225f })
+                {
+                    lighting.FaceSeat(seat);
+                    var fromSeat = Quaternion.Inverse(Quaternion.Euler(0f, seat, 0f)) * sun.transform.forward;
+                    Assert.Less(Vector3.Distance(Quaternion.Euler(50f, BrickWallStageLighting.SunSideYaw, 0f) * Vector3.forward, fromSeat), 1e-3f, $"자리 {seat}도");
+                }
+                lighting.Dispose();
+                Assert.Less(Quaternion.Angle(Quaternion.Euler(50f, 330f, 0f), sun.transform.rotation), 0.01f, "되돌림");
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+                if (sun != null) Object.DestroyImmediate(sun.gameObject);
+            }
         }
 
         [Test]

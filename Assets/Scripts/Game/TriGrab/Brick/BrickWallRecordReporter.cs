@@ -5,10 +5,9 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 벽 허물기의 개인 기록 → 기록지. 서버가 보낸 상태(<see cref="BrickWallClientState.Match"/>)만 읽는다 —
-    /// 내 예측(<see cref="BrickWallClientState.Me"/>)은 서버가 버린 쓸기를 품을 수 있어 거꾸로 갈 수 있다.
+    /// 서버가 확인한 맞힘·틀림·완주로 개인 기록을 센다(장독 와장창·손바닥 수련이 함께 쓴다).
     /// <list type="bullet">
-    /// <item>최고 연속 — 서버 Streak는 방해 벽돌을 보낼 때마다 0으로 돌아가니, 서버 맞힘·틀림 수의 변화로 직접 센다.
+    /// <item>최고 연속 — 서버 맞힘·틀림 수의 변화로 센다(장독 와장창은 이 값 대신 서버의 최고 콤보를 적는다).
     /// 한 장에 틀림이 끼어 있으면 그 앞 맞힘이 틀림 앞인지 뒤인지 모르므로 이어 세지 않는다(적게 셀지언정 부풀리지 않는다).</item>
     /// <item>완주 시간 — 서버가 확인한 내 완주 틱 − 출발 틱. 완주를 처음 본 장이 이 스코프의 첫 장이면(재접속) 안 적는다. 판당 한 번.</item>
     /// <item>정확도 — 맞힘/(맞힘+틀림). 내가 완주했거나 판이 끝까지 간 경우에만 적는다(쓸기 0번이어도 안 적음).
@@ -80,6 +79,10 @@ namespace LOP
         }
     }
 
+    /// <summary>
+    /// 장독 와장창의 개인 기록 → 기록지. 서버가 보낸 상태(<see cref="BrickWallClientState.Match"/>)만 읽는다 —
+    /// 내 예측(<see cref="BrickWallClientState.Me"/>)은 서버가 버린 입력을 품을 수 있어 거꾸로 갈 수 있다.
+    /// </summary>
     public sealed class BrickWallRecordReporter : ITickable
     {
         private readonly BrickWallClientState _state;
@@ -106,9 +109,9 @@ namespace LOP
             {
                 return;
             }
-            if (_tracker.BestStreak > 0)
+            if (mine.BestCombo > 0)
             {
-                _sheet.Set(BrickWallRecordMetrics.BestStreak, _tracker.BestStreak);
+                _sheet.Set(BrickWallRecordMetrics.BestCombo, mine.BestCombo);
             }
             if (_tracker.Accuracy.HasValue)
             {

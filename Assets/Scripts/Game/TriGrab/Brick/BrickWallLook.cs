@@ -4,36 +4,13 @@ using UnityEngine;
 namespace LOP
 {
     /// <summary>
-    /// 벽 허물기의 모양 — 코드로 만드는 메시·텍스처·재질(웹 시안 v5를 유니티 크기로 옮긴 것). 에셋 파일을 늘리지 않으려고 전부 실행 중에 만든다.
-    /// 시안은 유니티보다 두 배 크다(벽돌 2.4 m). 그래서 시안 수치는 대부분 반으로 옮겼다.
+    /// 장독 와장창 경기장의 모양 — 코드로 만드는 메시·텍스처·재질(웹 시안 v5를 유니티 크기로 옮긴 것). 에셋 파일을 늘리지 않으려고 전부 실행 중에 만든다.
+    /// 시안은 유니티보다 두 배 크다. 그래서 시안 수치는 대부분 반으로 옮겼다.
     /// 만든 것은 부른 쪽이 갖고 지운다(<see cref="Kill"/>).
     /// </summary>
     public static class BrickWallLook
     {
-        public static readonly Color Stone = Hex("#e2cba8");
-        public static readonly Color Crate = Hex("#b07a45");
-        public static readonly Color PedestalBase = Hex("#2e2647");
-        public static readonly Color PedestalColumn = Hex("#4a3f6e");
-        public static readonly Color PedestalTop = Hex("#5a4d85");
-        public static readonly Color HammerIron = Hex("#A9B7CC");
-
-        public enum Plate { Crate, CrateCracked }
-
         // ---------------------------------------------------------------- 메시
-
-        /// <summary>+z 쪽에서 보이는 판(가운데 원점). 바깥에서 볼 때 텍스처가 뒤집히지 않게 UV를 맞췄다(유니티 좌표에선 화면 오른쪽이 -x).</summary>
-        public static Mesh PlateMesh(float width, float height)
-        {
-            float x = width * 0.5f, y = height * 0.5f;
-            var b = new Builder();
-            //  바깥에서 보면 +x가 화면 왼쪽이라 u=0을 +x에 둔다.
-            int a = b.Vertex(new Vector3(x, -y, 0f), Vector3.forward, new Vector2(0f, 0f));
-            b.Vertex(new Vector3(-x, -y, 0f), Vector3.forward, new Vector2(1f, 0f));
-            b.Vertex(new Vector3(-x, y, 0f), Vector3.forward, new Vector2(1f, 1f));
-            b.Vertex(new Vector3(x, y, 0f), Vector3.forward, new Vector2(0f, 1f));
-            b.Quad(a, a + 1, a + 2, a + 3, Vector3.forward);
-            return b.Build("BrickWall_Plate");
-        }
 
         /// <summary>y축 원기둥(위아래 반지름이 다를 수 있다). 가운데가 원점, 높이 <paramref name="height"/>.</summary>
         public static Mesh CylinderMesh(float radiusTop, float radiusBottom, float height, int segments = 12)
@@ -309,141 +286,7 @@ namespace LOP
             b.Tri(t, t + 1, t + 2, -face);
         }
 
-        // ---------------------------------------------------------------- 망치
-
-        /// <summary>망치 한 자루의 부분들. 뒤 태스크(휘두름·납작)가 쓰게 나눠 둔다.</summary>
-        public struct HammerParts
-        {
-            /// <summary>손잡이 뿌리(손) — 회전의 중심. 자루는 +y로 뻗는다.</summary>
-            public Transform Root;
-            /// <summary>늘이고 납작하게 할 때 이것의 크기를 바꾼다. FBX 인스턴스가 이 밑에 있다.</summary>
-            public Transform Scale;
-            /// <summary>쇠머리 가운데(자루 끝). 머리의 긴 축은 이것의 x축이다.</summary>
-            public Transform Head;
-            /// <summary>쇠머리 — 열기(빠르게 칠수록 달아오름)를 이 렌더러에만 칠한다.</summary>
-            public Renderer Iron;
-            /// <summary>손잡이 감김 띠 — 내 색.</summary>
-            public Renderer Grip;
-            /// <summary>쇠머리 띠 — 내 색.</summary>
-            public Renderer Band;
-        }
-
-        /// <summary>
-        /// 만화 망치: Blender FBX(<see cref="BrickWallModels.Hammer"/>)를 <c>Hammer/Scale</c> 밑에 세운다.
-        /// 감김 띠·머리 띠는 <paramref name="seat"/> 색. 재질은 공유 자산이라 지우지 않는다(인스턴스만 지운다).
-        /// </summary>
-        public static HammerParts BuildHammer(Transform parent, Color seat, MaterialPropertyBlock block)
-        {
-            var root = CardRushDraw.Node("Hammer", parent).transform;
-            var scale = CardRushDraw.Node("Scale", root).transform;
-            var model = Object.Instantiate(BrickWallModels.Hammer, scale, false);
-            model.name = "Hammer";
-            var head = FindDeep(model.transform, "Head");
-            var parts = new HammerParts
-            {
-                Root = root, Scale = scale, Head = head,
-                Iron = head.GetComponent<Renderer>(),
-                Grip = FindDeep(model.transform, "Grip").GetComponent<Renderer>(),
-                Band = FindDeep(model.transform, "HeadBand").GetComponent<Renderer>(),
-            };
-            CardRushDraw.Tint(parts.Grip, block, seat, 1f);
-            CardRushDraw.Tint(parts.Band, block, seat, 1f);
-            ShadowsOn(root.gameObject, true, false);
-            return parts;
-        }
-
-        private static Transform FindDeep(Transform t, string name)
-        {
-            foreach (var c in t.GetComponentsInChildren<Transform>(true)) if (c.name == name) return c;
-            return null;
-        }
-
-        /// <summary>(반지름, 높이) 단면을 y축으로 돌린 매끈한 메시(법선은 단면 이웃 둘의 평균). 끝이 반지름 0이면 닫힌다.</summary>
-        public static Mesh RevolveMesh(Vector2[] profile, int segments, string name)
-        {
-            var b = new Builder();
-            AddRevolve(b, Matrix4x4.identity, profile, segments);
-            return b.Build(name);
-        }
-
-        private static void AddRevolve(Builder b, Matrix4x4 m, Vector2[] prof, int seg)
-        {
-            int count = prof.Length;
-            var n2 = new Vector2[count];
-            var along = new float[count];
-            for (int k = 0; k < count; k++)
-            {
-                var acc = Vector2.zero;
-                if (k > 0) acc += Outward(prof[k] - prof[k - 1]);
-                if (k < count - 1) acc += Outward(prof[k + 1] - prof[k]);
-                n2[k] = acc.normalized;
-                along[k] = k == 0 ? 0f : along[k - 1] + Vector2.Distance(prof[k], prof[k - 1]);
-            }
-            float total = Mathf.Max(1e-5f, along[count - 1]);
-            int start = b.Count;
-            for (int k = 0; k < count; k++)
-            {
-                for (int i = 0; i <= seg; i++)
-                {
-                    float a = i * Mathf.PI * 2f / seg;
-                    var dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                    var p = dir * prof[k].x + Vector3.up * prof[k].y;
-                    var n = dir * n2[k].x + Vector3.up * n2[k].y;
-                    b.Vertex(m.MultiplyPoint3x4(p), m.MultiplyVector(n).normalized, new Vector2(i / (float)seg, along[k] / total));
-                }
-            }
-            for (int k = 0; k < count - 1; k++)
-            {
-                for (int i = 0; i < seg; i++)
-                {
-                    int a0 = start + k * (seg + 1) + i, a1 = a0 + seg + 1;
-                    var facing = (b.Normal(a0) + b.Normal(a0 + 1) + b.Normal(a1) + b.Normal(a1 + 1));
-                    if (prof[k].x > 1e-5f) b.Tri(a0, a0 + 1, a1 + 1, facing);
-                    if (prof[k + 1].x > 1e-5f) b.Tri(a0, a1 + 1, a1, facing);
-                }
-            }
-        }
-
-        //  단면을 따라 위로 갈 때 바깥(반지름이 느는 쪽)을 보는 법선.
-        private static Vector2 Outward(Vector2 d) => new Vector2(d.y, -d.x).normalized;
-
-        /// <summary>매끈한 공(지름 <paramref name="radius"/>×2).</summary>
-        public static Mesh SphereMesh(float radius, int lon, int lat)
-        {
-            var b = new Builder();
-            AddSphere(b, Matrix4x4.identity, radius, lon, lat);
-            return b.Build("BrickWall_Sphere");
-        }
-
         // ---------------------------------------------------------------- 텍스처
-
-        /// <summary>방해 상자 앞면 판: 판자 줄 + 굵은 테, 첫 방을 맞은 상자는 금이 간다. 돌 벽돌은 FBX 판을 그대로 쓴다.</summary>
-        public static Texture2D PlateTexture(Plate kind)
-        {
-            const int w = 256, h = 96;
-            Color[] px;
-            {
-                px = Canvas(w, h, Hex("#a8743f"));
-                for (int y = 24; y < h; y += 24) Line(px, w, h, 0, y, w, y, 1.2f, Hex("#7a4f26"));
-                StrokeRect(px, w, h, 0, 0, w, h, 7, Hex("#3b2412"));
-                if (kind == Plate.CrateCracked)
-                {
-                    var crack = new[]
-                    {
-                        new Vector2(0.47f, 0f), new Vector2(0.52f, 0.3f), new Vector2(0.45f, 0.5f), new Vector2(0.55f, 0.72f), new Vector2(0.5f, 1f),
-                    };
-                    var dark = Hex("#1a0c02");
-                    var light = new Color(1f, 230 / 255f, 190 / 255f, 0.6f);
-                    foreach (var thick in new[] { (2.2f, dark), (0.8f, light) })
-                    {
-                        for (int i = 0; i < crack.Length - 1; i++) Line(px, w, h, crack[i].x * w, crack[i].y * h, crack[i + 1].x * w, crack[i + 1].y * h, thick.Item1, thick.Item2);
-                        Line(px, w, h, 0.45f * w, 0.5f * h, 0.3f * w, 0.62f * h, thick.Item1, thick.Item2);
-                        Line(px, w, h, 0.52f * w, 0.3f * h, 0.68f * w, 0.18f * h, thick.Item1, thick.Item2);
-                    }
-                }
-            }
-            return Texture(px, w, h, "BrickWall_Plate_" + kind, TextureWrapMode.Clamp);
-        }
 
         /// <summary>나무 코트 바닥: 세로 판자 + 이음 자국, 흰 원 둘, 가운데 주황 원(시안 그대로, 가운데 '벽' 글자는 뺐다).</summary>
         public static Texture2D CourtTexture(int size = 512)
@@ -492,7 +335,7 @@ namespace LOP
             if (m.HasProperty("_RimPower")) m.SetFloat("_RimPower", power);
         }
 
-        /// <summary>뒤쪽 테두리 빛(벽돌·받침대·망치) — 은은한 보랏빛.</summary>
+        /// <summary>뒤쪽 테두리 빛(받침대·관중석) — 은은한 보랏빛.</summary>
         public static readonly Color RimLight = new Color(0.86f, 0.82f, 1f);
 
         /// <summary>
@@ -663,14 +506,6 @@ namespace LOP
                 for (int i = x; i < x + rw; i++) Blend(px, w, h, i, j, c);
         }
 
-        private static void StrokeRect(Color[] px, int w, int h, int x, int y, int rw, int rh, int width, Color c)
-        {
-            FillRect(px, w, h, x, y, rw, width, c);
-            FillRect(px, w, h, x, y + rh - width, rw, width, c);
-            FillRect(px, w, h, x, y + width, width, rh - 2 * width, c);
-            FillRect(px, w, h, x + rw - width, y + width, width, rh - 2 * width, c);
-        }
-
         private static void Disc(Color[] px, int w, int h, float cx, float cy, float r, Color c, bool blend)
         {
             for (int j = Mathf.FloorToInt(cy - r); j <= Mathf.CeilToInt(cy + r); j++)
@@ -693,23 +528,6 @@ namespace LOP
                 {
                     float dx = i + 0.5f - cx, dy = j + 0.5f - cy, d2 = dx * dx + dy * dy;
                     if (d2 >= r0 * r0 && d2 <= r1 * r1) Blend(px, w, h, i, j, c);
-                }
-            }
-        }
-
-        //  굵은 선 = 선분까지 거리가 반지름 안인 점. 한 번만 칠해 겹친 곳이 진해지지 않게 한다.
-        private static void Line(Color[] px, int w, int h, float x0, float y0, float x1, float y1, float r, Color c)
-        {
-            var a = new Vector2(x0, y0);
-            var ab = new Vector2(x1, y1) - a;
-            float len2 = Mathf.Max(ab.sqrMagnitude, 1e-6f);
-            for (int j = Mathf.FloorToInt(Mathf.Min(y0, y1) - r); j <= Mathf.CeilToInt(Mathf.Max(y0, y1) + r); j++)
-            {
-                for (int i = Mathf.FloorToInt(Mathf.Min(x0, x1) - r); i <= Mathf.CeilToInt(Mathf.Max(x0, x1) + r); i++)
-                {
-                    var p = new Vector2(i + 0.5f, j + 0.5f);
-                    float k = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
-                    if ((a + ab * k - p).sqrMagnitude <= r * r) Blend(px, w, h, i, j, c);
                 }
             }
         }

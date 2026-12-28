@@ -100,15 +100,15 @@ namespace LOP.UI
         public ReadOnlyReactiveProperty<IReadOnlyList<KnockbackItemSlot>> ItemSlots => itemSlots;
 
         /// <summary>스탯 점 세 줄과 스킬 이름. 몸이 없으면 모두 빈 칸·빈 글자.</summary>
-        /// <summary>가진 아이템 칸 — 속도·사거리·탄·스킬 순, 없는 것은 뺀다.</summary>
-        public static List<KnockbackItemSlot> SlotsOf(KnockbackLoadout loadout, KnockbackSkill skill)
+        /// <summary>가진 아이템 칸 — 속도·사거리·탄·왕주먹·스킬 순, 없는 것은 뺀다.</summary>
+        public static List<KnockbackItemSlot> SlotsOf(KnockbackLoadout loadout, KnockbackSkill skill, bool rapidOn = false)
         {
             var slots = new List<KnockbackItemSlot>();
-            FillSlots(loadout, skill, slots);
+            FillSlots(loadout, skill, rapidOn, slots);
             return slots;
         }
 
-        private static void FillSlots(KnockbackLoadout loadout, KnockbackSkill skill, List<KnockbackItemSlot> into)
+        private static void FillSlots(KnockbackLoadout loadout, KnockbackSkill skill, bool rapidOn, List<KnockbackItemSlot> into)
         {
             into.Clear();
             if (loadout != null)
@@ -119,10 +119,14 @@ namespace LOP.UI
                     into.Add(new KnockbackItemSlot(KnockbackItemKind.Range, loadout.RangeLevel, KnockbackLoadout.MaxRangeLevel));
                 if (loadout.AmmoBonus > 0)
                     into.Add(new KnockbackItemSlot(KnockbackItemKind.Ammo, loadout.AmmoBonus, KnockbackLoadout.MaxAmmoBonus));
+                if (loadout.GloveLevel > 0)
+                    into.Add(new KnockbackItemSlot(KnockbackItemKind.Glove, loadout.GloveLevel, KnockbackLoadout.MaxGloveLevel));
             }
             if (skill == KnockbackSkill.Bomb) into.Add(new KnockbackItemSlot(KnockbackItemKind.Bomb, 1, 1));
             else if (skill == KnockbackSkill.Spread) into.Add(new KnockbackItemSlot(KnockbackItemKind.Spread, 1, 1));
             else if (skill == KnockbackSkill.Shield) into.Add(new KnockbackItemSlot(KnockbackItemKind.Shield, 1, 1));
+            //  속사는 쓴 뒤에도 빨라져 있는 동안 남겨 둔다 — 언제 끝나는지 보이게.
+            if (skill == KnockbackSkill.Rapid || rapidOn) into.Add(new KnockbackItemSlot(KnockbackItemKind.Rapid, 1, 1));
         }
 
         public KnockbackHudViewModel(GameFramework.Runner.IRunner runner, KnockbackWorld world, KnockbackConfig config,
@@ -386,7 +390,9 @@ namespace LOP.UI
 
             string myId = gameDataStore?.userEntityId;
             var myEntity = string.IsNullOrEmpty(myId) ? null : entityRegistry?.Get(myId);
-            FillSlots(myEntity?.Get<KnockbackLoadout>(), myEntity?.Get<KnockbackGun>()?.Skill ?? KnockbackSkill.None, slotScratch);
+            var myGun = myEntity?.Get<KnockbackGun>();
+            bool rapidOn = myGun != null && tickUpdater != null && tickUpdater.tick < myGun.RapidEndTick;
+            FillSlots(myEntity?.Get<KnockbackLoadout>(), myGun?.Skill ?? KnockbackSkill.None, rapidOn, slotScratch);
             if (!SameSlots(itemSlots.Value, slotScratch))
             {
                 ItemSlotChanges = slotTracker.Changes(slotScratch);

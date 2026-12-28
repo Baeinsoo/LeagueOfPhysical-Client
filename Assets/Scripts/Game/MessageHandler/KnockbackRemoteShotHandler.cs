@@ -48,7 +48,7 @@ namespace LOP
                     case WorldEventToC.EventOneofCase.KnockbackShot:
                     {
                         var fired = (KnockbackShotFiredEvent)WorldEventWire.FromWire(rec);
-                        var shot = new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, fired.range, fired.lane);
+                        var shot = new KnockbackShot(fired.shooterId, fired.fireTick, fired.origin, fired.direction, fired.isBomb, fired.range, fired.lane, fired.glove);
                         if (fired.shooterId == playerContext.entityId)
                         {
                             if (fired.pressedTick != 0)

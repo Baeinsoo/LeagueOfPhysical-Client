@@ -115,12 +115,14 @@ namespace LOP.Tests
         {
             var capsules = new KnockbackCapsules(0.55f);
             var m = new KnockbackStateToC { Version = 1 };
-            m.Capsules.Add(new KnockbackCapsuleWire { Id = 1, X = 2f, Z = 3f, SpawnTick = 10, BrokenTick = -1 });
+            m.Capsules.Add(new KnockbackCapsuleWire { Id = 1, X = 2f, Z = 3f, SpawnTick = 10, BrokenTick = -1, ExpireTick = 760 });
             m.Capsules.Add(new KnockbackCapsuleWire { Id = 2, X = -2f, Z = 1f, SpawnTick = 10, BrokenTick = 200 });
             KnockbackStateHandler.ApplyCapsules(capsules, m.Capsules);
 
             Assert.AreEqual(2, capsules.All.Count);
-            Assert.IsTrue(capsules.IsAlive(1, 100000), "깨진 틱 -1은 안 깨진 것(MaxValue)");
+            Assert.IsTrue(capsules.IsAlive(1, 759), "깨진 틱 -1은 안 깨진 것");
+            Assert.IsFalse(capsules.IsAlive(1, 760), "사라지는 틱부터 없다");
+            Assert.AreEqual(KnockbackCapsules.Unbroken, capsules.All[1].ExpireTick, "0이면(옛 서버) 안 사라진다");
             Assert.IsTrue(capsules.IsAlive(2, 199));
             Assert.IsFalse(capsules.IsAlive(2, 200), "깨진 틱부터 없다");
             Assert.IsFalse(capsules.IsAlive(1, 9), "생긴 틱 전엔 없다");

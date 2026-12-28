@@ -5,7 +5,7 @@ using UnityEngine;
 namespace LOP.EditorTools
 {
     /// <summary>
-    /// 넉백 바닥 아이템 프리팹 여섯 개(+ 발사 버튼용 장갑)를 같은 각도·조명으로 찍어 HUD 아이콘(투명 배경 256 px)으로 굽는다.
+    /// 넉백 바닥 아이템 프리팹들(+ 발사 버튼용 장갑)를 같은 각도·조명으로 찍어 HUD 아이콘(투명 배경 256 px)으로 굽는다.
     /// 찍은 그림은 여백을 잘라 키우고 흰 스티커 테두리와 그림자를 두른다(<see cref="Sticker"/>).
     /// 맵에서 멀리 떨어진 빈 자리(5 km 아래)에 모델 하나를 두고 찍는다 — URP는 미리보기 씬을 그리지 않고, 남는 레이어는 렌더러가 걸러 낸다.
     /// </summary>
@@ -35,6 +35,7 @@ namespace LOP.EditorTools
         {
             KnockbackItemKind.Speed, KnockbackItemKind.Range, KnockbackItemKind.Ammo,
             KnockbackItemKind.Bomb, KnockbackItemKind.Spread, KnockbackItemKind.Shield,
+            KnockbackItemKind.Glove, KnockbackItemKind.Rapid,
         };
 
         [MenuItem("LOP/Knockback/Bake Item Icons")]

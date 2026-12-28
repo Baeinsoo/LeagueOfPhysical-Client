@@ -7,7 +7,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 바닥 아이템 3D 모델(아트 프리팹)을 어드레서블로 불러 들고 있는다. 판 시작 때 여섯 개를 미리 부르고,
+    /// 바닥 아이템 3D 모델(아트 프리팹)을 어드레서블로 불러 들고 있는다. 판 시작 때 모두 미리 부르고,
     /// 판 동안 들고 있다가 끝나면 놓는다. 아직 안 불러졌으면 붙이지 않는다(부르는 쪽이 다음 프레임에 다시 묻는다).
     /// </summary>
     public sealed class KnockbackItemModelLibrary : IStartable, System.IDisposable
@@ -16,6 +16,7 @@ namespace LOP
         {
             KnockbackItemKind.Speed, KnockbackItemKind.Range, KnockbackItemKind.Ammo,
             KnockbackItemKind.Bomb, KnockbackItemKind.Spread, KnockbackItemKind.Shield,
+            KnockbackItemKind.Glove, KnockbackItemKind.Rapid,
         };
 
         private readonly Dictionary<KnockbackItemKind, AsyncOperationHandle<GameObject>> handles =

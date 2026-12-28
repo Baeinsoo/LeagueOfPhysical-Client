@@ -29,6 +29,7 @@ namespace LOP.UI
         private static KnockbackItemKind ItemOf(LOP.KnockbackHeadBadge badge)
             => badge == LOP.KnockbackHeadBadge.Bomb ? KnockbackItemKind.Bomb
              : badge == LOP.KnockbackHeadBadge.Spread ? KnockbackItemKind.Spread
+             : badge == LOP.KnockbackHeadBadge.Rapid ? KnockbackItemKind.Rapid
              : KnockbackItemKind.Shield;
 
         // 다섯 꼭지 흰 별(글꼴에 ★이 없을 수 있어 직접 그린다).

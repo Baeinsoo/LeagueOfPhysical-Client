@@ -274,7 +274,7 @@ def ore_car(name='OreCar', body='Orange'):
 BIG_DRILL = dict(tip=1.0, length=6.9, half=5.6, body=6.3, k=1.0, turns=5.0, cols=56)
 SMALL_DRILL = dict(tip=.6, length=4.0, half=2.1, body=2.35, k=.42, turns=4.5, cols=36)
 # 나선 한 바퀴의 (자리, 홈 깊이): 절반은 밝은 날, 나머지는 어두운 홈. 사용자가 웹 시제품에서 고른 모양이다(12-28).
-THREAD = [(0, 0), (.17, 0), (.34, 0), (.5, 0), (.58, 1), (.92, 1), (1, 0)]
+THREAD = [(0, 0), (.1, 0), (.2, 0), (.3, 0), (.4, 0), (.5, 0), (.58, 1), (.92, 1), (1, 0)]
 
 
 def soft(u):
@@ -298,7 +298,7 @@ def drill_bit(name, q):
 
     def opening(i, k):
         """홈이 벌어진 정도(0~1). 둥근 끝에는 홈이 없고, 그 위 한 점에서 벌어지기 시작한다."""
-        return soft((along(i, .75, k) - tip * 1.15) / (tip * 1.2))
+        return soft((along(i, .75, k) - tip * .6) / (tip * .9))
 
     def point(i, k):
         _, a, c = rows[i]

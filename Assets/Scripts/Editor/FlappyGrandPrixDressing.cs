@@ -498,6 +498,9 @@ namespace LOP.EditorTools
             Toon("PaletteDrill", Color.white, palette);
             materials["PaletteDrill"].SetFloat("_DepthScale", DrillFlat);
             materials["PaletteDrill"].SetColor("_ShadowColor", Hex("b4a8b6"));
+            //  위 드릴은 옆면이 아래를 봐서 그대로면 통째로 그늘이다 — 밝은 단을 넓혀 쇠가 하얗게 보이게 한다.
+            materials["PaletteDrill"].SetFloat("_MidThreshold", 0.24f);
+            materials["PaletteDrill"].SetFloat("_LightThreshold", 0.42f);
             materials["PaletteDrill"].SetFloat("_Softness", 0.2f);   // 쇠의 둥근 면이 부드럽게 어두워지게
             Toon("Rock", Hex("2f2228"));
             Toon("RockPatch", Hex("261b21"));

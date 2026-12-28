@@ -132,6 +132,15 @@ public class FlappyGrandPrixFxTests
     }
 
     [Test]
+    public void 드릴_날은_제_축으로_돈다()
+    {
+        FlappyCycleMover m = Digger();
+        Transform bit = Make<MeshRenderer>(FlappyGrandPrixFx.DrillPrefix + "Big_-150", m.Wheels[0], Vector3.zero).transform;
+        RunTo(50);   // 1초
+        Assert.AreEqual(0f, Quaternion.Angle(Quaternion.Euler(0f, -150f, 0f), bit.localRotation), 0.1f);
+    }
+
+    [Test]
     public void 맵이_늦게_떠도_연출이_나온다()
     {
         bool arrived = false;

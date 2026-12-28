@@ -21,7 +21,8 @@ PALETTE = dict(
     Copper='d9704a', CopperDark='b5533a', Bolt='ffd9b0', Wood='c58a52', WoodDark='946038', Shade='4a3150', RockBrown='c4977a', RockLight='e6c3a0',
     Glow='fff3b8', Aqua='5fd3ff', Pink='ff8fd0', Steel='596184', SteelLight='9aa3c8', Navy='2c3160', Tooth='eef1fb', Blue='3d8fc4',
     Skin='ffdcc0', Mouth='a8483c', Violet='4a42ab', Mauve='a8506a', MauveLight='c46a7c', ShirtRed='e8896a', ShirtBlue='7fb0d8', ShirtGreen='8fbf8a',
-    WoodFar='c08a5e')
+    WoodFar='c08a5e',
+    Blade='e6e9fb')   # 드릴 날: 따뜻한 굴 조명을 받으면 은색이 되도록 푸르게 둔다
 CELLS = 8                       # 팔레트 한 변의 칸 수
 SEPARATE = {'Beacon', 'Far', 'Flag'}   # 연출이 색을 바꾸거나 따로 칠하는 것 — 제 재질을 쓴다
 
@@ -269,67 +270,100 @@ def ore_car(name='OreCar', body='Orange'):
     return p
 
 
-def big_wheel():
-    """굴착기 큰 바퀴 몸통. 반지름 6.5."""
-    p = Part('BigWheel')
-    p.ring(5.95, 6.5, -.7, .7, 'Yellow', segs=56)
-    for i in range(0, 28, 2):
-        p.ring(6.0, 6.53, -.74, -.6, 'Ink', i * TAU / 28, (i + 1) * TAU / 28, 3)
-    p.ring(5.2, 6.0, -.55, .55, 'Steel', segs=56)
-    p.disc(5.25, .3, .5, 'Navy', 48, 0)
-    for i in range(7):
-        a = i * 360 / 7
-        p.poly([(1.4, -.75), (5.4, -.4), (5.4, .4), (1.4, .75)], -.4, .25, 'SteelLight', .1, (0, 0, 0), a)
-        p.disc(.22, -.7, -.5, 'Bolt', 12, .04, (5.6 * math.cos(math.radians(a)), 5.6 * math.sin(math.radians(a)), 0))
-    p.disc(2.0, -.75, .3, 'Orange', 36, .16)
-    p.disc(1.1, -.95, -.6, 'Cream', 28, .12)
-    p.disc(.42, -1.05, -.85, 'Ink', 16, .06)
+# ── 원뿔 드릴 ── 치수는 GrandPrixCourse의 BigDrill·SmallDrill. 끝이 원점, +y로 넓어진다. 둥글게 만들고 앞뒤 납작하기는 맵 굽기가 한다.
+BIG_DRILL = dict(tip=1.0, length=6.9, half=5.6, body=6.3, k=1.0, turns=5.0, cols=56)
+SMALL_DRILL = dict(tip=.6, length=4.0, half=2.1, body=2.35, k=.42, turns=4.5, cols=36)
+# 나선 한 바퀴의 (자리, 홈 깊이): 절반은 밝은 날, 나머지는 어두운 홈. 사용자가 웹 시제품에서 고른 모양이다(12-28).
+THREAD = [(0, 0), (.1, 0), (.2, 0), (.3, 0), (.4, 0), (.5, 0), (.58, 1), (.92, 1), (1, 0)]
+
+
+def soft(u):
+    u = max(0, min(1, u))
+    return u * u * (3 - 2 * u)
+
+
+def drill_bit(name, q):
+    p = Part(name)
+    tip, length, half, turns, cols = q['tip'], q['length'], q['half'], q['turns'], q['cols']
+
+    def width(d):
+        return math.sqrt(max(0, tip * tip - (tip - d) ** 2)) if d < tip else tip + (half - tip) * (d - tip) / (length - tip)
+
+    rows = [(n, a, c) for n in range(-1, math.ceil(turns) + 1) for a, c in THREAD]
+    pieces = {m: bmesh.new() for m in ('Blade', 'SteelLight', 'Steel')}
+    made = {m: {} for m in pieces}
+
+    def along(i, a, k):
+        return length * (max(0, min(turns, rows[i][0] + a + k / cols)) / turns) ** 1.25
+
+    def opening(i, k):
+        """홈이 벌어진 정도(0~1). 둥근 끝에는 홈이 없고, 그 위 한 점에서 벌어지기 시작한다."""
+        return soft((along(i, .75, k) - tip * .6) / (tip * .9))
+
+    def point(i, k):
+        _, a, c = rows[i]
+        wide = opening(i, k)
+        d = along(i, .75 + (a - .75) * wide if a >= .5 else a, k)
+        r = width(d) * (1 - .2 * c * wide)
+        turn = -k / cols * TAU
+        return (round(math.cos(turn) * r, 5), round(d, 5), round(math.sin(turn) * r, 5))
+
+    def vert(m, v):
+        made[m][v] = pieces[m].verts.new(v)
+        return made[m][v]
+
+    for i in range(len(rows) - 1):
+        c0, c1 = rows[i][2], rows[i + 1][2]
+        for k in range(cols):
+            pts = []
+            for v in (point(i, k + 1), point(i + 1, k + 1), point(i + 1, k), point(i, k)):
+                if v not in pts:
+                    pts.append(v)
+            if len(pts) < 3:
+                continue
+            m = 'Blade' if max(c0, c1) * opening(i, k) < .02 else 'Steel' if c0 and c1 else 'SteelLight'
+            try:
+                pieces[m].faces.new([made[m].setdefault(v, None) or vert(m, v) for v in pts])
+            except ValueError:   # 끝점에서 접힌 면이 겹친다
+                pass
+    for m, bm in pieces.items():
+        p._add(bm, m)
     return p
 
 
-def teeth_row(p, xs, y, dy, z, r):
-    for x in xs:
-        p.poly([(x - r, y), (x + r, y), (x + r * .25, y + dy)], z - .3, z + .3, 'Tooth', .03)
+def lathe(p, rows, mat, segs, at=0.0, other=None, stripes=0, slant=0.0):
+    """(반지름, 높이) 줄을 y축으로 돌린 껍질. stripes를 주면 other 색과 번갈아 비스듬한 줄무늬."""
+    split = {mat: bmesh.new()}
+    if other:
+        split[other] = bmesh.new()
+    y0 = rows[0][1]
+
+    def v(bm, r, y, k):
+        a = k / segs * TAU + slant * (y - y0)
+        return bm.verts.new((math.cos(a) * r, y + at, math.sin(a) * r))
+
+    for (r0, ya), (r1, yb) in zip(rows, rows[1:]):
+        for k in range(segs):
+            bm = split[other] if other and (k * stripes * 2 // segs) % 2 else split[mat]
+            bm.faces.new((v(bm, r0, ya, k), v(bm, r1, yb, k), v(bm, r1, yb, k + 1), v(bm, r0, ya, k + 1)))
+    for m, bm in split.items():
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        p._add(bm, m)
 
 
-def bucket():
-    """큰 바퀴의 삽. 판정 원(반지름 1.4)이 원점 — 바퀴 바깥이 +x, 도는 쪽이 +y."""
-    p = Part('Bucket')
-    p.poly([(-1.75, -.92), (.55, -1.2), (1.36, .3), (1.2, .72), (-1.7, .95)], -.8, .8, 'Yellow', .14)
-    p.poly([(-1.1, .2), (.95, .1), (1.1, .66), (-1.1, .8)], -.86, -.7, 'RockBrown', .04)
-    p.box(-1.2, -.75, .5, -.55, -.88, -.74, 'Amber', .03)
-    p.box(-1.2, -.35, .75, -.17, -.88, -.74, 'Amber', .03)
-    teeth_row(p, (-.55, .1, .75), .72, .62, 0, .3)
-    return p
-
-
-def jaw_wheel():
-    """맞은편 작은 바퀴. 판정: 몸통 1.5 · 이빨 6개(팔 1.9, 반지름 0.7)."""
-    p = Part('JawWheel')
-    p.ring(1.12, 1.55, -.5, .5, 'Orange', segs=32)
-    p.disc(1.16, -.05, .4, 'Navy', 28, 0)
-    for i in range(5):
-        p.poly([(.2, -.16), (1.15, -.11), (1.15, .11), (.2, .16)], -.38, 0, 'SteelLight', .04, (0, 0, 0), i * 72)
-    p.disc(.44, -.62, .2, 'Cream', 20, .08)
-    for i in range(6):
-        a = i * 60
-        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        p.poly([(-.62, -.46), (.28, -.58), (.68, .1), (.6, .36), (-.62, .48)], -.45, .45, 'Orange', .07, (1.9 * c, 1.9 * s, 0), a)
-        for x in (-.18, .18, .5):
-            r = math.radians(a)
-            q = [(x - .15, .36), (x + .15, .34), (x + .04, .68)]
-            p.poly(q, -.2, .2, 'Tooth', .02, (1.9 * c, 1.9 * s, 0), a)
-    return p
-
-
-def jaw_post():
-    """작은 바퀴를 받치는 유압 기둥. 바퀴 가운데가 원점, 아래로 14 m(위 바퀴는 뒤집어 쓴다). 폭 ±1.2."""
-    p = Part('JawPost')
-    p.box(-1.2, -14, 1.2, 0, 0, .9, 'Steel', .1)
-    p.box(-.8, -14, -.35, -.3, -.08, .1, 'SteelLight', .03)
-    for i in range(6):
-        y = -2.6 - i * 1.7
-        p.poly([(-.35, y), (.3, y + .62), (.95, y), (.95, y - .5), (.3, y + .12), (-.35, y - .5)], -.1, .1, 'Hazard', .02)
+def drill_base(name, q, band):
+    """날을 문 기계: 줄무늬 테 → 못 박힌 띠 → 노란 테 → 몸통."""
+    p = Part(name)
+    k, b, y, segs = q['k'], q['body'], q['length'], 60 if q['k'] == 1 else 36
+    e = .12 * (1 if k == 1 else .6)
+    lathe(p, [(b - .8 * k, y - .02), (b - e, y), (b, y + e), (b, y + 1.5 * k - e), (b - e, y + 1.5 * k), (b - .5 * k, y + 1.5 * k)], 'Hazard', segs, 0, 'Navy', 10 if k == 1 else 6, .13 / k ** .5)
+    lathe(p, [(b - .15 * k, y + 1.4 * k), (b - .15 * k, y + 3.35 * k)], band, segs)
+    lathe(p, [(b - .5 * k, y + 3.2 * k), (b - e, y + 3.2 * k), (b, y + 3.2 * k + e), (b, y + 4.4 * k - e)], 'Yellow', segs)
+    lathe(p, [(b, y + 4.4 * k - e), (b, 18)], 'Yellow' if k == 1 else 'Navy', segs)
+    n = 12 if k == 1 else 8
+    for i in range(n):
+        a = (i + .5) / n * TAU
+        p.ball(.36 * k + .04, 'Tooth', (math.cos(a) * (b - .15 * k), y + 2.4 * k, math.sin(a) * (b - .15 * k)))
     return p
 
 
@@ -530,7 +564,8 @@ def chute_rim():
     return p
 
 
-PARTS = [pipe_lip, pipe_body, pipe_rib, pad, boulder, loco, ore_car, big_wheel, bucket, jaw_wheel, jaw_post, lift_down, lift_up, lift_rope,
+PARTS = [pipe_lip, pipe_body, pipe_rib, pad, boulder, loco, ore_car, lambda: drill_bit('DrillBit', BIG_DRILL), lambda: drill_bit('DrillBitSmall', SMALL_DRILL),
+         lambda: drill_base('DrillBase', BIG_DRILL, 'Navy'), lambda: drill_base('DrillBaseSmall', SMALL_DRILL, 'Orange'), lift_down, lift_up, lift_rope,
          sheave, tub, tub_hanging, tie, trestle, lambda: fan('FanRed', 'ShirtRed'), lambda: fan('FanBlue', 'ShirtBlue'),
          lambda: fan('FanGreen', 'ShirtGreen'), stand, headframe, arch, booth, flag, beacon, chute_rim]
 

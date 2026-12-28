@@ -23,6 +23,9 @@ Shader "LOP/Toon"
         _TopGrid ("Top Grid Tile (m, 0 = off)", Float) = 0
         _TopGridSpace ("Top Grid In Mesh UV (1 = moves with the object)", Float) = 0
         _SideGrid ("Side Masonry Course (m, 0 = off)", Float) = 0
+        //  둥근 물건을 앞뒤로 눌러 그린다. 크기를 직접 누르면 빛까지 납작해지지만, 이 값은 법선을 안 건드려 둥근 명암이 남는다.
+        //  제 원점 z를 기준으로 누르므로 한 덩어리로 합쳐지는 정적 배칭 물건에는 쓰지 않는다.
+        _DepthScale ("Depth Scale (1 = off)", Range(0.05, 1)) = 1
         //  연출이 렌더러 블록으로 잠깐 씌우는 색(a = 양). 옷 무늬·영역 색과 상관없이 몸 전체를 한 색으로 덮는다.
         _FxTint ("Effect Tint (a = amount)", Color) = (0, 0, 0, 0)
     }
@@ -56,7 +59,19 @@ Shader "LOP/Toon"
             float _TopGridSpace;
             float _SideGrid;
             half4 _FxTint;
+            half _DepthScale;
         CBUFFER_END
+
+        float3 LOPPositionWS(float3 positionOS)
+        {
+            float3 ws = TransformObjectToWorld(positionOS);
+            if (_DepthScale < 0.999h)
+            {
+                float home = GetObjectToWorldMatrix()._m23;
+                ws.z = home + (ws.z - home) * _DepthScale;
+            }
+            return ws;
+        }
 
         //  정점 색 빨강 채널 = 옷 영역(0 피부 · 1 윗옷 · 2 소매 끝 · 3 바지 · 4 신발 · 5 머리카락). LookDevRegions와 같은 규칙.
         half3 LOPRegionColor(half code)
@@ -158,12 +173,11 @@ Shader "LOP/Toon"
             Varyings vert(Attributes i)
             {
                 Varyings o;
-                VertexPositionInputs p = GetVertexPositionInputs(i.positionOS.xyz);
-                o.positionCS = p.positionCS;
-                o.positionWS = p.positionWS;
+                o.positionWS = LOPPositionWS(i.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
-                o.fog = ComputeFogFactor(p.positionCS.z);
+                o.fog = ComputeFogFactor(o.positionCS.z);
                 o.region = i.color.r;
                 return o;
             }
@@ -203,8 +217,8 @@ Shader "LOP/Toon"
             Varyings vert(Attributes i)
             {
                 Varyings o;
-                o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
-                float4 cs = TransformObjectToHClip(i.positionOS.xyz);
+                o.positionWS = LOPPositionWS(i.positionOS.xyz);
+                float4 cs = TransformWorldToHClip(o.positionWS);
                 float3 nWS = TransformObjectToWorldNormal(i.normalOS);
                 float2 nCS = mul((float3x3)GetWorldToHClipMatrix(), nWS).xy;
                 float len = max(length(nCS), 1e-5);
@@ -242,7 +256,7 @@ Shader "LOP/Toon"
 
             float4 vert(Attributes i) : SV_POSITION
             {
-                float3 ws = TransformObjectToWorld(i.positionOS.xyz);
+                float3 ws = LOPPositionWS(i.positionOS.xyz);
                 float3 nws = TransformObjectToWorldNormal(i.normalOS);
             #if _CASTING_PUNCTUAL_LIGHT_SHADOW
                 float3 ld = normalize(_LightPosition - ws);
@@ -278,8 +292,8 @@ Shader "LOP/Toon"
             Varyings vert(Attributes i)
             {
                 Varyings o;
-                o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
-                o.positionCS = TransformObjectToHClip(i.positionOS.xyz);
+                o.positionWS = LOPPositionWS(i.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
                 return o;
             }
             //  깊이도 색과 같은 점을 비워야 한다 — 안 그러면 비운 자리 뒤가 깊이에 막혀 구멍으로 보인다.

@@ -26,7 +26,7 @@ namespace LOP.EditorTools
         private const float SpawnWindow = 3.75f;
         //  판정 상자의 깊이(z). 새는 z 0 평면에서만 난다.
         private const float Depth = 2.5f;
-        internal const float PipeReach = 26f, PadDepth = 16f, JawPostLength = 14f, TubLength = 14f;
+        internal const float PipeReach = 26f, PadDepth = 16f, DrillReach = 18f, TubLength = 14f;
 
         //  깊은 낙하(사용자 결정 12-27): 날갯짓을 오래 참을수록 게이지가 빨리 찬다. 막 떨어지면 초당 0.05칸, 0.8초 이어 떨어지면 2.2칸 —
         //  10 m쯤 한 번에 떨어지면 거의 한 칸이다. 안전하게 날기만 해도 차던 연속 날갯짓 보상은 이 맵에서 뺀다.
@@ -222,44 +222,39 @@ namespace LOP.EditorTools
             }
         }
 
-        // ── 초대형 굴착기 ──
+        // ── 초대형 굴착기(원뿔 드릴) ──
         private static void Diggers(Transform root)
         {
             int i = 0;
             foreach (GP.Digger d in GP.Diggers())
             {
                 LOP.FlappyCycleMover m = Cycle(root, $"Digger_{i++}", Vector3.zero, GP.BitePeriod, 0f, GP.BiteKeys);
-                var wheels = new List<Transform>();
-                var speeds = new List<float>();
-                //  삽은 아래쪽(또는 위쪽)에서 선수 쪽으로 마주 돌아온다.
-                float turn = d.Main.FromAbove ? -1f : 1f;
-                Add(d.Main, "Wheel", GP.DiggerHub, GP.DiggerArm, GP.DiggerTooth, GP.DiggerTeeth, turn * GP.DiggerDegPerSecond);
-                for (int k = 0; k < d.Jaws.Length; k++)
-                {
-                    GP.Wheel w = d.Jaws[k];
-                    Transform post = Child(m.Body, $"JawPost_{k}", new Vector3(w.X, w.Y, 0f));
-                    if (w.FromAbove) { Box(post, "Post", -GP.JawPostHalf, 0f, GP.JawPostHalf, JawPostLength); }
-                    else { Box(post, "Post", -GP.JawPostHalf, -JawPostLength, GP.JawPostHalf, 0f); }
-                    Add(w, $"Jaw_{k}", GP.JawHub, GP.JawArm, GP.JawTooth, GP.JawTeeth, -turn * GP.JawDegPerSecond);
-                }
-                m.Wheels = wheels.ToArray();
-                m.WheelSpeeds = speeds.ToArray();
-                m.WheelRepeatSeconds = GP.BitePeriod;
-
-                void Add(GP.Wheel w, string name, float hub, float arm, float tooth, int teeth, float speed)
-                {
-                    Transform t = Child(m.Body, name, new Vector3(w.X, w.Y, 0f));
-                    Transform spin = Child(t, "Spin", Vector3.zero);
-                    Ball(spin, "Hub", hub, Vector3.zero);
-                    for (int n = 0; n < teeth; n++)
-                    {
-                        float a = (n * 360f / teeth) * Mathf.Deg2Rad;
-                        Ball(spin, $"Tooth_{n}", tooth, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * arm);
-                    }
-                    wheels.Add(spin);
-                    speeds.Add(speed);
-                }
+                var drills = new List<Transform> { Drill(m.Body, "Drill", d.Main, GP.BigDrill) };
+                for (int k = 0; k < d.Jaws.Length; k++) { drills.Add(Drill(m.Body, $"Jaw_{k}", d.Jaws[k], GP.SmallDrill)); }
+                //  제 축으로 도는 원뿔은 옆모습이 안 변한다 — 판정은 돌리지 않고 그림만 돈다(FlappyGrandPrixFx).
+                m.Wheels = drills.ToArray();
+                m.WheelSpeeds = new float[drills.Count];
             }
+        }
+
+        /// <summary>드릴 하나. 돌려주는 것은 몸통 어귀(끝에서 Length 뒤)이고, 그 밑의 "Shape"는 끝이 원점·몸통이 +y인 틀이다.</summary>
+        private static Transform Drill(Transform body, string name, GP.Drill d, GP.DrillSize s)
+        {
+            Transform root = Child(body, name, new Vector3(d.X, d.Y + (d.FromAbove ? s.Length : -s.Length), 0f));
+            Transform shape = Child(root, "Shape", new Vector3(0f, d.FromAbove ? -s.Length : s.Length, 0f));
+            shape.localRotation = Quaternion.Euler(0f, 0f, d.FromAbove ? 0f : 180f);
+            Ball(shape, "Tip", s.Tip, Vector3.up * s.Tip);
+            //  비스듬한 두 옆면. 상자의 바깥 면이 곧 옆선이고, 안쪽으로 두께를 준다(반대쪽 옆선을 넘지 않을 만큼).
+            var side = new Vector2(s.Half - s.Tip, s.Length - s.Tip);
+            float tilt = Mathf.Atan2(side.x, side.y), lean = tilt * Mathf.Rad2Deg, thick = 1.8f * s.Tip * Mathf.Cos(tilt) / Mathf.Cos(2f * tilt);
+            for (int k = -1; k <= 1; k += 2)
+            {
+                Transform t = Child(shape, k < 0 ? "SideL" : "SideR", new Vector3(k * s.Tip, s.Tip, 0f));
+                t.localRotation = Quaternion.Euler(0f, 0f, -k * lean);
+                Box(t, "Face", k < 0 ? 0f : -thick, 0f, k < 0 ? thick : 0f, side.magnitude);
+            }
+            Box(shape, "Body", -s.Body, s.Length, s.Body, DrillReach);
+            return root;
         }
 
         // ── 추락 승강기 ──

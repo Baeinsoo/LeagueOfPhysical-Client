@@ -65,7 +65,7 @@ namespace LOP.EditorTools
             var games = new List<GameChoice>
             {
                 new(1, "한 발 승부", "바람을 읽고 한 발. 먼저 쏠까, 보고 쏠까", new[] { new MapChoice(10, "사거리"), new MapChoice(11, "한 발 승부 사대"), new MapChoice(12, "파르티안 사냥터") }),
-                new(2, "피하기 선수권", "날아오는 것을 끝까지 피해요", new[] { new MapChoice(20, "체육관") }),
+                new(2, "피하기 서바이벌", "날아오는 것을 끝까지 피해요", new[] { new MapChoice(20, "체육관") }),
                 new(3, "플래피 레이스", "두드려 날아 먼저 완주", new[] { new MapChoice(30, "도시") }),
                 new(4, "스카이다이브", "떨어지며 별을 모아요", new[] { new MapChoice(40, "하늘") }),
                 new(5, "판치기", "딱지를 뒤집어라", new[] { new MapChoice(50, "교실") }),

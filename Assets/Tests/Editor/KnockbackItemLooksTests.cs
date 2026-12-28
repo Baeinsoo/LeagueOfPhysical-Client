@@ -106,6 +106,15 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 조용히_지운_캡슐이_깨진_것이었으면_늦게라도_터진다()
+        {
+            var timedOut = new KnockbackCapsules.Capsule(1, UnityEngine.Vector2.zero, 0, 750, 750);
+            var brokenLate = new KnockbackCapsules.Capsule(1, UnityEngine.Vector2.zero, 0, 745, 750);
+            Assert.IsFalse(KnockbackCapsuleView.BrokenBeforeExpiry(timedOut));
+            Assert.IsTrue(KnockbackCapsuleView.BrokenBeforeExpiry(brokenLate));
+        }
+
+        [Test]
         public void 아무것도_없으면_빈_칸이고_폭탄은_스킬_칸에()
         {
             Assert.IsEmpty(KnockbackHudViewModel.SlotsOf(new KnockbackLoadout(), KnockbackSkill.None));

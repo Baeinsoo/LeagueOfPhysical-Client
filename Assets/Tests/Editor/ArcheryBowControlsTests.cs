@@ -142,6 +142,55 @@ namespace LOP.Tests
             Assert.AreEqual(1, input.Count("Drawing:False"));
         }
 
+        //  시위 풀기 버튼을 오른쪽으로 옮겨 둔 사람이 그 자리를 눌러 당긴 경우 — 버튼은 활을 든 뒤에야 나타난다.
+        [Test]
+        public void 시위_풀기_자리에서_당기기_시작했으면_벗어나기_전까지는_쏜다()
+        {
+            var input = new FakeInput();
+            var draw = new[] { 0f };
+            var controls = Make(input, new FakeCamera(), draw, null);
+
+            controls.PointerDown(1, Hit.Bow, 1.78f, onCancelButton: true);
+            draw[0] = 0.5f;
+            controls.PointerMove(1, new Vector2(0.001f, 0f), true);
+            Assert.IsFalse(controls.OverCancelButton);
+            controls.PointerUp(1);
+
+            Assert.AreEqual(1, input.Count("Release"));
+        }
+
+        [Test]
+        public void 시위_풀기_자리를_벗어났다_돌아와_떼면_내려놓는다()
+        {
+            var input = new FakeInput();
+            var draw = new[] { 0f };
+            var controls = Make(input, new FakeCamera(), draw, null);
+
+            controls.PointerDown(1, Hit.Bow, 1.78f, onCancelButton: true);
+            draw[0] = 0.5f;
+            controls.PointerMove(1, new Vector2(0.1f, 0f), false);
+            controls.PointerMove(1, new Vector2(-0.1f, 0f), true);
+            controls.PointerUp(1);
+
+            Assert.AreEqual(0, input.Count("Release"));
+        }
+
+        [Test]
+        public void 말_활쏘기는_빨리_그어도_옛_상한까지만_돈다()
+        {
+            var cam = new FakeCamera();
+            var mounted = new LOP.UI.ArcheryBowControls(new FakeInput(), cam, () => 0f, null, MountedCameraZoom.WideFov,
+                                                        bodyRelativeMove: true, classicAim: true);
+            while (mounted.AimAccel != LOP.UI.ArcheryAimAccel.Strength.Medium) { mounted.CycleAimAccel(); }
+            mounted.PointerDown(1, Hit.Bow, 1.78f);
+            mounted.AdvanceFingerClock(0.016f);
+            mounted.PointerMove(1, new Vector2(0f, 0.1f), false);
+
+            float expected = 0.1f * MountedCameraZoom.WideFov * LOP.UI.ArcheryBowControls.DragPitchExtra * 1.6f * 3f;
+            Assert.AreEqual(expected, Mathf.Abs(cam.Pitch), 1e-2f);
+            Assert.AreEqual("가속 중 3×", mounted.AimAccelLabel);
+        }
+
         [Test]
         public void 다른_손가락은_조준만_한다()
         {

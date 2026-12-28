@@ -120,6 +120,34 @@ namespace LOP.UI
             return Hit.None;
         }
 
+        /// <summary>
+        /// 화면 오른쪽 절반 아무 데나 활 버튼인 조작(과녁 팡팡)의 판정. 왼쪽 절반은 <see cref="HitTest"/> 그대로라
+        /// 거기서 끌면 활을 안 들고 둘러보기만 한다.
+        /// </summary>
+        public Hit HitTestRightSideDraws(Vector2 p, bool drawing)
+        {
+            Hit hit = HitTest(p);
+            if (hit == Hit.BowHandle && BowHandleUseless)
+            {
+                hit = Hit.Bow;
+            }
+            if (OnRightSide(p) == false || hit == Hit.BowHandle)
+            {
+                return hit;
+            }
+            //  시위 풀기 버튼을 오른쪽으로 옮겨 둔 사람: 당기는 중에만 버튼이고, 안 보일 땐 여기서도 당긴다.
+            if (hit == Hit.CancelHandle || (hit == Hit.Cancel && drawing))
+            {
+                return hit;
+            }
+            return Hit.Bow;
+        }
+
+        /// <summary>오른쪽 어디나 활 버튼인 조작에서 버튼이 오른쪽에 있으면 옮길 일이 없다. 왼쪽에 옮겨 둔 버튼은 되돌릴 수 있어야 한다.</summary>
+        public bool BowHandleUseless => OnRightSide(Center(Which.Bow));
+
+        public bool OnRightSide(Vector2 p) => p.x >= panel.x * 0.5f;
+
         //  ── 옮기기 ─────────────────────────────────────────────────
 
         /// <summary>

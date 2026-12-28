@@ -15,7 +15,7 @@ namespace LOP.UI
         bool OverCancelButton { get; }
         float DrawRatio { get; }
         bool DrawArmed { get; }
-        ArcheryPointerRouter.Role PointerDown(int pointerId, ArcheryButtonLayout.Hit hit, float screenWidthInHeights);
+        ArcheryPointerRouter.Role PointerDown(int pointerId, ArcheryButtonLayout.Hit hit, float screenWidthInHeights, bool onCancelButton = false);
         bool MovesButton(int pointerId);
         void PointerMove(int pointerId, Vector2 deltaFraction, bool overCancelButton);
         void PointerUp(int pointerId);
@@ -30,6 +30,8 @@ namespace LOP.UI
 
         Camera Camera { get; }
         bool ShowMoveStick { get; }
+        /// <summary>화면 오른쪽 절반 아무 데나 누르면 활을 드나. 아니면 활 버튼만이다.</summary>
+        bool RightSideDraws { get; }
         float ShakeLevel { get; }
         int Score { get; }
         int ArrowsLeft { get; }

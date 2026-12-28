@@ -59,8 +59,8 @@ namespace LOP.UI
         public bool OverCancelButton => controls.OverCancelButton;
         public float DrawRatio => controls.DrawRatio;
         public bool DrawArmed => controls.DrawArmed;
-        public ArcheryPointerRouter.Role PointerDown(int pointerId, ArcheryButtonLayout.Hit hit, float screenWidthInHeights)
-            => controls.PointerDown(pointerId, hit, screenWidthInHeights);
+        public ArcheryPointerRouter.Role PointerDown(int pointerId, ArcheryButtonLayout.Hit hit, float screenWidthInHeights, bool onCancelButton = false)
+            => controls.PointerDown(pointerId, hit, screenWidthInHeights, onCancelButton);
         public bool MovesButton(int pointerId) => controls.MovesButton(pointerId);
         public void PointerMove(int pointerId, Vector2 deltaFraction, bool overCancelButton)
             => controls.PointerMove(pointerId, deltaFraction, overCancelButton);
@@ -77,6 +77,11 @@ namespace LOP.UI
         /// <summary>걷기 스틱을 보이나. 걷는 속도가 0인 코스(한 발 승부·투석기·원형)는 숨긴다 —
         /// 그 구석을 스틱이 가져가면 거기서 누른 손가락이 활을 못 든다.</summary>
         public bool ShowMoveStick => course.MoveSpeed > 0f;
+
+        /// <summary>과녁 팡팡만 오른쪽 아무 데나 눌러 당긴다. 화살 수가 정해진 코스는 잘못 닿은 한 발이 아까워 버튼으로만 당긴다.</summary>
+        public static bool RightSideDrawsFor(ArcheryCourseKind kind) => kind == ArcheryCourseKind.Catapult;
+
+        public bool RightSideDraws => RightSideDrawsFor(config.CourseKind);
 
         /// <summary>
         /// 지금 화면을 그리는 카메라. 화면이 "+10"을 맞은 자리에 띄우려면 월드→화면 투영이 필요하다.

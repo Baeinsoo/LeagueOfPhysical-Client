@@ -1,6 +1,6 @@
 {
   "name": "archery-pangpang",
-  "description": "과녁 팡팡 — 설정의 활쏘기 감도, 로비 이름, 판 화면(내 이름표가 가운데를 안 가리나)을 남긴다. dev에서 혼자 잡는다.",
+  "description": "과녁 팡팡 — 설정의 활쏘기 감도, 로비 이름, 판 화면. 왼쪽 끌기 = 둘러보기만, 오른쪽 빈 곳 누르고 끌기 = 당겨 쏘기, 휙 긋기, 시위 풀기까지 끌어 취소. dev에서 혼자 잡는다.",
   "repeat": 1,
   "setup": [
     {
@@ -87,7 +87,7 @@
     },
     {
       "op": "wait",
-      "seconds": 15
+      "seconds": 24
     },
     {
       "op": "screenshot",
@@ -95,16 +95,42 @@
     },
     {
       "op": "drag",
-      "x": 0.8,
-      "y": 0.62,
-      "to_x": 0.8,
-      "to_y": 0.57,
-      "duration_ms": 4000,
+      "x": 0.35,
+      "y": 0.4,
+      "to_x": 0.2,
+      "to_y": 0.4,
+      "duration_ms": 1500,
       "device": "touch"
     },
     {
       "op": "screenshot",
-      "as": "released"
+      "as": "left-look"
+    },
+    {
+      "op": "drag",
+      "x": 0.6,
+      "y": 0.3,
+      "to_x": 0.7,
+      "to_y": 0.3,
+      "duration_ms": 3000,
+      "device": "touch"
+    },
+    {
+      "op": "screenshot",
+      "as": "right-released"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.5
+    },
+    {
+      "op": "drag",
+      "x": 0.6,
+      "y": 0.3,
+      "to_x": 0.78,
+      "to_y": 0.3,
+      "duration_ms": 250,
+      "device": "touch"
     },
     {
       "op": "wait",
@@ -112,7 +138,24 @@
     },
     {
       "op": "screenshot",
-      "as": "after"
+      "as": "after-flick"
+    },
+    {
+      "op": "wait",
+      "seconds": 1
+    },
+    {
+      "op": "drag",
+      "x": 0.6,
+      "y": 0.3,
+      "to_x": 0.12,
+      "to_y": 0.74,
+      "duration_ms": 2500,
+      "device": "touch"
+    },
+    {
+      "op": "screenshot",
+      "as": "cancelled"
     }
   ],
   "teardown": [

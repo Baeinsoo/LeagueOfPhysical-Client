@@ -77,6 +77,28 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 왕주먹과_속사도_비교하고_서버_값으로_맞춘다()
+        {
+            var handler = Make(long.MinValue, 0, out var body);
+            var snap = Snap(long.MinValue, 0);
+            snap.knockbackGloveLevel = 1;
+            Assert.IsFalse(handler.Matches(Tick, snap), "서버만 왕주먹을 주웠다");
+            snap.knockbackGloveLevel = 0;
+            snap.knockbackRapidEndTick = 300;
+            Assert.IsFalse(handler.Matches(Tick, snap), "서버만 속사 중이다");
+            snap.knockbackGloveLevel = 2;
+            handler.ApplyAuthoritative(body, snap, 0.02f);
+            Assert.AreEqual(2, body.Get<KnockbackLoadout>().GloveLevel);
+            Assert.AreEqual(300, body.Get<KnockbackGun>().RapidEndTick);
+            world.SaveState(Tick);
+            Assert.IsTrue(handler.Matches(Tick, snap));
+
+            snap.knockbackRapidEndTick = 400;
+            KnockbackServerCorrectionHandler.ApplyRemote(body, snap);
+            Assert.AreEqual(400, body.Get<KnockbackGun>().RapidEndTick, "남의 머리 위 배지가 이 값을 본다");
+        }
+
+        [Test]
         public void 적용하면_스킬_칸도_서버_값이_된다()
         {
             var handler = Make(long.MinValue, 0, out var body);

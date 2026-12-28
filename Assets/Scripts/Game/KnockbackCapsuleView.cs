@@ -7,7 +7,7 @@ namespace LOP
     /// <summary>
     /// 뽑기 캡슐 그림. 월드의 캡슐 목록(서버 사실)과 화면 시각만으로 그린다 — 모양은 <see cref="KnockbackCapsuleModel"/>.
     /// 착지 전 예고 동안은 바닥에 색 고리와 커지는 그림자를 두고 위에서 떨어뜨리고, 닿으면 한 번 눌렸다 튄다.
-    /// 깨진 틱이 되면 사라지며 뚜껑·그릇이 갈라지고 별이 튄다. 되감아 틱이 거꾸로 가면 다시 나타난다(목록이 곧 사실이라서).
+    /// 깨진 틱이 되면 사라지며 뚜껑·그릇이 갈라지고 별이 튄다. 아무도 안 깨면 깜박이다가 조용히 사라진다. 되감아 틱이 거꾸로 가면 다시 나타난다(목록이 곧 사실이라서).
     /// </summary>
     public class KnockbackCapsuleView : IStartable, System.IDisposable
     {
@@ -101,6 +101,7 @@ namespace LOP
                 }
                 UpdateMark(piece, c, falling, renderTick, diameter);
                 PlacePiece(piece, c, falling, renderTick, interval);
+                piece.model.Root.SetActive(KnockbackItemDisplay.BlinkOn(renderTick, c.ExpireTick, (float)interval));
             }
 
             scratch.Clear();
@@ -111,14 +112,23 @@ namespace LOP
             for (int i = 0; i < scratch.Count; i++)
             {
                 var piece = pieces[scratch[i]];
-                // 깨져서 사라진 것만 터지는 고리를 남긴다(되감겨 잠깐 사라진 경우도 짧은 고리는 무해하다).
-                SpawnBurst(piece.model.Root.transform.position, palette[scratch[i] % palette.Length]);
+                if (!TimedOut(all, scratch[i], tick)) SpawnBurst(piece.model.Root.transform.position, palette[scratch[i] % palette.Length]);
                 Object.Destroy(piece.model.Root);
                 if (piece.mark != null) Object.Destroy(piece.mark);
                 pieces.Remove(scratch[i]);
             }
 
             UpdateBursts();
+        }
+
+        /// <summary>깨진 게 아니라 시간이 다 돼 사라졌나 — 그때는 터지는 그림을 내지 않는다.</summary>
+        public static bool TimedOut(IReadOnlyList<KnockbackCapsules.Capsule> all, int id, long tick)
+        {
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].Id == id) return tick >= all[i].ExpireTick && all[i].BrokenTick >= all[i].ExpireTick;
+            }
+            return false;
         }
 
         private void PlacePiece(Piece piece, in KnockbackCapsules.Capsule c, bool falling, double renderTick, double interval)

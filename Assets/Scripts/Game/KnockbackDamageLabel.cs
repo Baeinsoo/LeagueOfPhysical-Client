@@ -58,6 +58,7 @@ namespace LOP
         private readonly KnockbackClientState state;
         private readonly IGameDataStore gameDataStore;
         private readonly MatchLineupState lineup;
+        private readonly GameFramework.Runner.IRunner runner;
 
         private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
         private readonly List<string> gone = new List<string>();
@@ -69,8 +70,9 @@ namespace LOP
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
 
         public KnockbackDamageLabel(ActorRegistry actors, GameFramework.World.EntityRegistry entityRegistry, KnockbackClientState state,
-                                    IGameDataStore gameDataStore, MatchLineupState lineup)
+                                    IGameDataStore gameDataStore, MatchLineupState lineup, GameFramework.Runner.IRunner runner)
         {
+            this.runner = runner;
             this.lineup = lineup;
             this.gameDataStore = gameDataStore;
             this.actors = actors;
@@ -150,7 +152,7 @@ namespace LOP
                 }
                 if (IsHot(percent)) entry.label.style.textShadow = HotShadow(percent, now);
                 ShowName(entry, id, worldEntity, id == myId, myTeam);
-                KnockbackHeadDisplay.FillBadgesOf(worldEntity, badgeScratch);
+                KnockbackHeadDisplay.FillBadgesOf(worldEntity, badgeScratch, runner?.tickUpdater?.tick ?? long.MaxValue);
                 ShowBadges(entry, badgeScratch);
                 ApplyBodyTint(entry, model, percent);
 

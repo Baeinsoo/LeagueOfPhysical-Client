@@ -17,6 +17,9 @@ namespace LOP.UI
         /// <summary>다음 탄이 산탄(세 갈래)인가. 조준선을 셋으로 그린다.</summary>
         public bool HasSpread;
 
+        /// <summary>다음 탄이 보통보다 몇 배 큰가(왕주먹). 조준선 폭에 곱한다.</summary>
+        public float SizeScale = 1f;
+
         /// <summary>조준선 길이(m) = 내 탄 사거리. 0이면 아직 못 받은 것이라 그리지 않는다.</summary>
         public float Range;
 

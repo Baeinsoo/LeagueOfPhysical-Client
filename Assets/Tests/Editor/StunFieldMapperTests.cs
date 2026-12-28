@@ -52,6 +52,18 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 왕주먹과_속사가_와이어와_AutoMapper를_건넌다()
+        {
+            var sent = new global::EntitySnap { KnockbackGloveLevel = 2, KnockbackRapidEndTick = 777 };
+            var proto = global::EntitySnap.Parser.ParseFrom(Google.Protobuf.MessageExtensions.ToByteArray(sent));
+
+            EntitySnap mapped = MapperConfig.mapper.Map<EntitySnap>(proto);
+
+            Assert.AreEqual(2, mapped.knockbackGloveLevel);
+            Assert.AreEqual(777, mapped.knockbackRapidEndTick);
+        }
+
+        [Test]
         public void 스킬_칸이_와이어와_AutoMapper를_건넌다()
         {
             var sent = new global::EntitySnap { KnockbackSkill = (int)KnockbackSkill.Shield };

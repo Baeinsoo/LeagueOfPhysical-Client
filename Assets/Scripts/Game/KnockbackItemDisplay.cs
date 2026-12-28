@@ -30,6 +30,8 @@ namespace LOP
                 case KnockbackItemKind.Bomb: return "폭탄";
                 case KnockbackItemKind.Spread: return "산탄";
                 case KnockbackItemKind.Shield: return "방패";
+                case KnockbackItemKind.Glove: return "왕주먹";
+                case KnockbackItemKind.Rapid: return "속사";
                 default: return "";
             }
         }
@@ -44,6 +46,8 @@ namespace LOP
                 case KnockbackItemKind.Bomb: return new Color(1f, 0.45f, 0.1f);
                 case KnockbackItemKind.Spread: return new Color(0.95f, 0.78f, 0.2f);
                 case KnockbackItemKind.Shield: return new Color(0.35f, 0.75f, 1f);
+                case KnockbackItemKind.Glove: return new Color(1f, 0.32f, 0.3f);
+                case KnockbackItemKind.Rapid: return new Color(1f, 0.93f, 0.3f);
                 default: return Color.white;
             }
         }

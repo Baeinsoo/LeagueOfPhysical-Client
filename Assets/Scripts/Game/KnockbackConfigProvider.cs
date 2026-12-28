@@ -85,7 +85,8 @@ namespace LOP
                                        r.ItemPickupRadius, r.ItemLifeSeconds, r.SpeedPerLevel, r.RangePerLevel, r.SuperGainHit, r.SuperGainBomb, r.SuperGainHurt,
                                        r.SuperRadius, r.SuperWindupSeconds, r.SuperSpeedScale,
                                        r.ItemWeightSpread, r.ItemWeightShield, r.SpreadAngleDegrees, r.ItemOverflowGauge,
-                                       r.CapsuleStartSeconds, r.CapsuleDropWarnSeconds);
+                                       r.CapsuleStartSeconds, r.CapsuleDropWarnSeconds,
+                                       r.CapsuleLifeSeconds, r.ItemWeightGlove, r.ItemWeightRapid, r.GloveRadiusPerLevel, r.GloveForcePerLevel, r.RapidSeconds, r.RapidReloadSeconds);
         }
 
         //  엑셀 줄이 옮겨져도 1단계부터 순서대로 나가도록 id로 정렬한다. 원 밖 피해는 이 모드에 없다(0).

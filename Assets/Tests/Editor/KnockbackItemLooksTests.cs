@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using LOP.UI;
 using NUnit.Framework;
@@ -11,10 +12,11 @@ namespace LOP.Tests
         {
             KnockbackItemKind.Speed, KnockbackItemKind.Range, KnockbackItemKind.Ammo,
             KnockbackItemKind.Bomb, KnockbackItemKind.Spread, KnockbackItemKind.Shield,
+            KnockbackItemKind.Glove, KnockbackItemKind.Rapid,
         };
 
         [Test]
-        public void AddressOf_AllSixExist()
+        public void AddressOf_AllExist()
         {
             var settings = UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings;
             Assert.IsNotNull(settings);
@@ -64,6 +66,43 @@ namespace LOP.Tests
                 slots.Select(s => s.Kind).ToArray());
             Assert.AreEqual(2, slots[0].Level);
             Assert.AreEqual(KnockbackLoadout.MaxSpeedLevel, slots[0].Max);
+        }
+
+        [Test]
+        public void 속사는_쓴_뒤에도_빠른_동안_칸과_배지가_남는다()
+        {
+            var loadout = new KnockbackLoadout { GloveLevel = 1 };
+            CollectionAssert.AreEqual(new[] { KnockbackItemKind.Glove, KnockbackItemKind.Shield, KnockbackItemKind.Rapid },
+                KnockbackHudViewModel.SlotsOf(loadout, KnockbackSkill.Shield, rapidOn: true).Select(s => s.Kind).ToArray());
+            CollectionAssert.AreEqual(new[] { KnockbackItemKind.Glove, KnockbackItemKind.Rapid },
+                KnockbackHudViewModel.SlotsOf(loadout, KnockbackSkill.Rapid).Select(s => s.Kind).ToArray());
+
+            var body = new GameFramework.World.Entity("a");
+            body.Add(new KnockbackGun(3) { RapidEndTick = 100 });
+            CollectionAssert.AreEqual(new[] { KnockbackHeadBadge.Rapid }, KnockbackHeadDisplay.BadgesOf(body, 99));
+            CollectionAssert.IsEmpty(KnockbackHeadDisplay.BadgesOf(body, 100));
+        }
+
+        [Test]
+        public void 충전_표시는_속사_중에_짧은_칸으로_센다()
+        {
+            var config = KnockbackServerCorrectionHandlerTests.Config;
+            var gun = new KnockbackGun(3) { Ammo = 1, NextReloadTick = 135, RapidEndTick = 350 };
+            Assert.AreEqual(35, KnockbackPadViewModel.ReloadTicksOf(gun, config));
+            gun.NextReloadTick = 350 + 48;
+            Assert.AreEqual(48, KnockbackPadViewModel.ReloadTicksOf(gun, config));
+        }
+
+        [Test]
+        public void 시간이_다_된_캡슐은_터지는_그림이_없다()
+        {
+            var all = new List<KnockbackCapsules.Capsule>
+            {
+                new KnockbackCapsules.Capsule(1, UnityEngine.Vector2.zero, 0, KnockbackCapsules.Unbroken, 750),
+                new KnockbackCapsules.Capsule(2, UnityEngine.Vector2.zero, 0, 200, 750),
+            };
+            Assert.IsTrue(KnockbackCapsuleView.TimedOut(all, 1, 750));
+            Assert.IsFalse(KnockbackCapsuleView.TimedOut(all, 2, 200), "깨진 것은 터진다");
         }
 
         [Test]

@@ -137,6 +137,8 @@ namespace LOP
                 case KnockbackItemKind.Ammo: return "탄 +1!";
                 case KnockbackItemKind.Spread: return "산탄 획득!";
                 case KnockbackItemKind.Shield: return "방패 획득!";
+                case KnockbackItemKind.Glove: return "왕주먹!";
+                case KnockbackItemKind.Rapid: return "속사 획득!";
                 case KnockbackItemKind.Bomb: return look.BombPickWord;
                 default: return null;
             }
@@ -150,6 +152,8 @@ namespace LOP
                 case KnockbackItemKind.Range: return KnockbackTheme.Hex(0x5FC8FF);
                 case KnockbackItemKind.Ammo: return KnockbackTheme.Hex(0xFFB84A);
                 case KnockbackItemKind.Bomb: return KnockbackTheme.Hex(0xFF5FA2);
+                case KnockbackItemKind.Glove: return KnockbackTheme.Hex(0xFF6B5E);
+                case KnockbackItemKind.Rapid: return KnockbackTheme.Hex(0xFFEE4D);
                 default: return Color.white;
             }
         }

@@ -20,6 +20,12 @@ namespace LOP.Tests
         // ── 줄 서기 ──
 
         [Test]
+        public void 시작_자막은_종목_이름으로_시작한다()
+        {
+            Assert.AreEqual("피하기 서바이벌, 경기 시작합니다.", DodgeCaptions.Opening);
+        }
+
+        [Test]
         public void 한_줄은_정해진_시간만_보인다()
         {
             var q = new DodgeCaptionQueue();

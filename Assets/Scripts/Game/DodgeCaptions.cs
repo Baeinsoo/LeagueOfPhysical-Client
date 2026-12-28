@@ -8,7 +8,7 @@ namespace LOP
     /// </summary>
     public static class DodgeCaptions
     {
-        public const string Opening = "전국 피하기 선수권, 경기 시작합니다.";
+        public const string Opening = "피하기 서바이벌, 경기 시작합니다.";
         public const string SuddenDeath = "대회 규정에 따라 연장전을 실시합니다.";
         public const string MeEliminated = "아쉽게 탈락했습니다. 관전석으로 모십니다.";
 

@@ -28,6 +28,6 @@ MonoBehaviour:
   - clip: {fileID: 7400000, guid: 2afedcfa15781c240aa904c41a717680, type: 2}
     startAt: 0.1
     speed: 1.3
-    lead: 0.1
+    lead: 0.3
     seconds: 1.6
     cheer: 0

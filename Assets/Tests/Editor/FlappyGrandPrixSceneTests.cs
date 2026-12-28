@@ -155,6 +155,35 @@ public class FlappyGrandPrixSceneTests
         }
     }
 
+    [Test]
+    public void 바위_속을_지나는_광차는_나오기_전부터_굴_안에_보인다()
+    {
+        //  바위에 가리면 코앞에서 갑자기 튀어나온다(12-28 사용자). 나오는 자리는 둘: 급강하 왼쪽(467)과 오른쪽 끝(500).
+        int hidden = 0;
+        for (int i = 0; i < GrandPrixCourse.TubCount; i++)
+        {
+            bool up = GrandPrixCourse.TubHangs(i);
+            float side = up ? 1f : -1f;
+            foreach (var (from, to) in new[] { (467f, 484f), (499f, 504.4f) })
+            {
+                for (float x = from; x <= to; x += 0.25f)
+                {
+                    float y = (float)GrandPrixCourse.TubY(i, x), edge = (float)(up ? GrandPrixCourse.Ceil(x) : GrandPrixCourse.Floor(x));
+                    if (side * (y - edge) < GrandPrixCourse.TubRadius) { continue; }   // 아직 통로에 나와 있다
+                    hidden++;
+                    foreach (float dx in new[] { -1.3f, 0f, 1.3f })
+                    {
+                        Assert.IsTrue(FlappyGrandPrixDressing.TubTunnel(x + dx, up, out var band), $"광차 {i} x={x} 굴이 없다");
+                        Assert.GreaterOrEqual(side * band.far, side * y + 1f, $"광차 {i} x={x} 굴이 얕다");
+                        float wallHere = side * (float)(up ? GrandPrixCourse.Ceil(x + dx) : GrandPrixCourse.Floor(x + dx));
+                        Assert.LessOrEqual(side * band.near, Mathf.Max(side * y - GrandPrixCourse.TubRadius, wallHere) + 1e-3f, $"광차 {i} x={x} 통로 쪽이 가린다");
+                    }
+                }
+            }
+        }
+        Assert.Greater(hidden, 100, "바위 속 자리를 실제로 쟀다");
+    }
+
     //  이름·자리·값을 글로 적어 비교한다. 이름이 같은 장애물끼리는 값으로 갈린다.
     private static List<string> Describe(params GameObject[] roots)
     {

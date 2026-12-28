@@ -9,57 +9,54 @@ namespace LOP.Tests
 
         [SetUp] public void SetUp() => guard = new BrickMashGuard();
 
-        private bool Blocked(float time, bool big = false)
+        private bool Blocked(float time, bool big = false) => guard.Press(time, big);
+
+        //  열여섯 번을 0.13초 간격으로 쳐서 깬다. 마지막으로 친 때를 돌려준다.
+        private float Mash(float from)
         {
-            guard.Press(time, big);
-            return guard.Blocks;
+            for (int i = 0; i < 16; i++) Assert.IsFalse(Blocked(from + i * 0.13f, true), "큰 장독은 안 막는다");
+            return from + 15 * 0.13f;
         }
 
         [Test]
         public void 큰_장독을_안_쳤으면_빠르게_눌러도_안_막는다()
         {
-            Assert.IsFalse(Blocked(0f));
-            Assert.IsFalse(Blocked(0.1f));
-        }
-
-        [Test]
-        public void 큰_장독은_연타해도_안_막는다()
-        {
-            for (int i = 0; i < 16; i++) Assert.IsFalse(Blocked(i * 0.1f, true));
+            Assert.IsFalse(Blocked(5f));
+            Assert.IsFalse(Blocked(5.1f));
         }
 
         [TestCase(0.08f)]
-        [TestCase(0.15f)]
-        [TestCase(0.25f)]
+        [TestCase(0.13f)]
+        [TestCase(0.2f)]
         public void 깨진_뒤_이어진_연타는_한도까지_모두_막는다(float gap)
         {
-            Blocked(5f, true);
-            for (float t = gap; t < BrickMashGuard.MaxSeconds - 0.01f; t += gap) Assert.IsTrue(Blocked(5f + t), $"{t:0.00}초 뒤");
+            float end = Mash(5f);
+            for (float t = gap; t < BrickMashGuard.MaxSeconds - 0.01f; t += gap) Assert.IsTrue(Blocked(end + t), $"{t:0.00}초 뒤");
         }
 
         [Test]
-        public void 연타가_이어지다_손이_멈추면_그다음은_답이다()
+        public void 깨진_직후에_느려진_마지막_한두_번도_막는다()
         {
-            Blocked(5f, true);
-            Assert.IsTrue(Blocked(5.15f));
-            Assert.IsTrue(Blocked(5.3f));
-            Assert.IsFalse(Blocked(5.65f), "0.35초 쉬었다");
-            Assert.IsFalse(Blocked(5.75f), "한 번 풀리면 다음 큰 장독까지 안 막는다");
+            float end = Mash(5f);
+            Assert.IsTrue(Blocked(end + 0.3f), "0.3초 만에는 읽고 누를 수 없다");
         }
 
         [Test]
-        public void 연타하던_손을_바로_멈췄으면_첫_답부터_받는다()
+        public void 연타를_줄이다_읽고_누른_답은_받는다()
         {
-            Blocked(5f, true);
-            Assert.IsFalse(Blocked(5.5f));
+            float end = Mash(5f);
+            Assert.IsTrue(Blocked(end + 0.2f));
+            Assert.IsTrue(Blocked(end + 0.4f));
+            Assert.IsFalse(Blocked(end + 0.65f), "0.25초 쉬었다");
+            Assert.IsFalse(Blocked(end + 0.75f), "한 번 풀리면 다음 큰 장독까지 안 막는다");
         }
 
         [Test]
         public void 한도가_지나도_계속_치면_더는_봐주지_않는다()
         {
-            Blocked(5f, true);
-            for (int i = 1; i < 12; i++) Blocked(5f + i * 0.1f);
-            Assert.IsFalse(Blocked(6.25f));
+            float end = Mash(5f);
+            for (int i = 1; i < 12; i++) Blocked(end + i * 0.1f);
+            Assert.IsFalse(Blocked(end + 1.25f));
         }
     }
 }

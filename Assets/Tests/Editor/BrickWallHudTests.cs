@@ -136,6 +136,21 @@ namespace LOP.Tests
             vm.Dispose();
         }
 
+        [Test]
+        public void 큰_장독_연타가_남아_있으면_다음_문제에_답하지_못한다()
+        {
+            var state = Live(out var me);
+            var vm = Hud(state, () => 10);
+            me.Idx = 20;
+            vm.Press(5f);
+            me.Idx = 21;
+            vm.Press(5.15f);
+            Assert.AreEqual(BrickJarTouch.None, vm.Question, "연타가 이어지는 중");
+            vm.Press(5.6f);
+            Assert.AreEqual(BrickAim.QuestionOf(me), vm.Question, "멈췄다 누른 것은 답");
+            vm.Dispose();
+        }
+
         [TestCase(Key.LeftArrow, 0)] [TestCase(Key.A, 0)] [TestCase(Key.RightArrow, 1)] [TestCase(Key.D, 1)] [TestCase(Key.Q, -1)]
         public void 키는_좌우_둘(Key key, int expected) => Assert.AreEqual(expected, BrickWallHudViewModel.KeyDir(key));
 

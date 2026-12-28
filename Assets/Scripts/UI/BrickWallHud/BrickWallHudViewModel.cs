@@ -74,6 +74,7 @@ namespace LOP.UI
         private readonly List<IntroChip> introChips = new List<IntroChip>();
         private readonly List<RankRow> rankRows = new List<RankRow>();
         private readonly List<BrickPlayer> rankPlayers = new List<BrickPlayer>();
+        private readonly BrickMashGuard mash = new BrickMashGuard();
         private readonly BrickOvertakeTracker overtake = new BrickOvertakeTracker();
         private readonly BrickRankSlide rankSlide = new BrickRankSlide();
 
@@ -167,8 +168,13 @@ namespace LOP.UI
         public static readonly Color OvertakeUpColor = new Color(0.239f, 0.863f, 0.518f);
         public static readonly Color OvertakeDownColor = new Color(1f, 0.541f, 0.541f);
 
-        /// <summary>지금 보이는 문제 번호 — 다음 문제로 넘어가면 달라진다. 글자가 아직 안 떴으면 -1이라 못 본 문제에 답하지 못한다.</summary>
-        public int Question => state.Me != null && (towers == null || towers.Mine != null && towers.Mine.Asks(state.Me))
+        /// <summary>손가락이나 키를 누른 순간, 답을 묻기 전에 부른다 — 큰 장독 연타가 남은 것인지 가린다.</summary>
+        public void Press(float time) => mash.Press(time, BigFront);
+
+        /// <summary>
+        /// 지금 보이는 문제 번호 — 다음 문제로 넘어가면 달라진다. 글자가 아직 안 떴거나 방금 누른 것이 남은 연타면 -1이라 답하지 못한다.
+        /// </summary>
+        public int Question => state.Me != null && !mash.Blocks && (towers == null || towers.Mine != null && towers.Mine.Asks(state.Me))
             ? BrickAim.QuestionOf(state.Me) : BrickJarTouch.None;
 
         /// <summary>내 앞이 큰 장독인가 — 그러면 화면 어디를 눌러도 친다.</summary>

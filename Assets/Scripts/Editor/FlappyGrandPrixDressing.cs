@@ -171,8 +171,8 @@ namespace LOP.EditorTools
 
         // ── 광차 굴 ──
         //  광차는 바위 속에 들어갔다가 다시 나온다. 바위가 가리면 갑자기 튀어나오므로, 지나는 길만큼 앞면을 파내 속을 보인다. 그림만이고 판정은 그대로다.
-        //  처음으로 되돌아가는 자리(왼쪽 끝과 506 m 뒤)는 파지 않는다 — 사라지고 나타나는 순간이 보인다.
-        private const float TunnelFrom = 466f, TunnelTo = 506f, TunnelBack = 1.4f;
+        //  처음으로 되돌아가는 자리(왼쪽 끝과 507.5 m 뒤)는 파지 않는다 — 사라지고 나타나는 순간이 보인다.
+        private const float TunnelFrom = 466f, TunnelTo = 507.5f, TunnelBack = 1.4f;
 
         /// <summary>x에서 파낸 띠의 두 높이(near = 통로 쪽). 바위 속으로 들어간 데가 없으면 false.</summary>
         internal static bool TubTunnel(float x, bool up, out (float near, float far) band)
@@ -218,7 +218,7 @@ namespace LOP.EditorTools
             Strip(face, a.y, b.y, p.near, q.near, RockFront);
             Strip(face, p.far, q.far, a.y + side * RockDepth, b.y + side * RockDepth, RockFront);
             //  뒷면은 통로 쪽을 조금 물린다 — 같은 높이면 카메라가 비스듬할 때 바닥선 위로 비어져 나온다.
-            float tuckA = Mathf.Min(0.45f, Mathf.Abs(p.far - p.near)) * side, tuckB = Mathf.Min(0.45f, Mathf.Abs(q.far - q.near)) * side;
+            float tuckA = Mathf.Min(0.75f, Mathf.Abs(p.far - p.near)) * side, tuckB = Mathf.Min(0.75f, Mathf.Abs(q.far - q.near)) * side;
             Strip(back, p.near + tuckA, q.near + tuckB, p.far, q.far, TunnelBack);
             //  안쪽 벽 — 비스듬히 보면 앞면과 뒷면 사이가 비어 보인다.
             wall.Add(P(a.x, p.far, RockFront), P(b.x, q.far, RockFront), P(b.x, q.far, TunnelBack), P(a.x, p.far, TunnelBack), Vector3.down * side);
@@ -516,7 +516,7 @@ namespace LOP.EditorTools
             Arrow(207f, (float)GP.Rail(207) - 3.4f, upward, 0.3f);
             Arrow(300f, (float)GP.Mid(300) + 3.6f, down);
             Arrow(325f, (float)GP.Mid(325) + 4.6f, upward);
-            Arrow(470f, (float)GP.Ceil(470) + 2.6f, dive, RockFront - 0.1f);
+            Arrow(463f, (float)GP.Ceil(463) + 2.6f, dive, RockFront - 0.1f);
             Quad(t, "Title", "Signs", new Vector3(5.2f, 4.6f, 2.4f), new Vector2(12f, 2.25f), Cell(0, 0, 1024, 192));
 
             void Arrow(float x, float y, Rect cell, float z = 2.2f) => Quad(t, $"Sign_{x:F0}", "Signs", new Vector3(x, y, z), small, cell);

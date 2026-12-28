@@ -156,6 +156,44 @@ public class FlappyGrandPrixSceneTests
     }
 
     [Test]
+    public void 광차와_바구니는_부딪히기_0_9초_전부터_화면에_보인다()
+    {
+        //  선수(4.5 m/s)와 마주 오는 광차가 겹치기 직전까지 이어서 보인 시간. 화면은 세로 시야각 40도, 가로는 폰(19.5:9).
+        const float forward = 4.5f, dt = 0.05f;
+        float worst = float.MaxValue;
+        string where = "";
+        int met = 0;
+        for (int i = 0; i < GrandPrixCourse.TubCount; i++)
+        {
+            float side = GrandPrixCourse.TubHangs(i) ? 1f : -1f;
+            for (float phase = 0f; phase < 18f; phase += 0.75f)
+            {
+                float seen = -1f, before = float.MaxValue;
+                for (float t = 0f; t < 15f; t += dt)
+                {
+                    float px = 440f + forward * t, x = GrandPrixCourse.TubStartX + Mathf.Repeat(i * GrandPrixCourse.TubGap + GrandPrixCourse.TubSpeed * (t + phase), GrandPrixCourse.TubLoop), dx = x - px;
+                    if (dx > before + 5f) { seen = -1f; }
+                    before = dx;
+                    float half = (23f + (float)GrandPrixCourse.CameraExtra(px)) * Mathf.Tan(20f * Mathf.Deg2Rad), wide = half * 19.5f / 9f;
+                    if (dx < 0f || dx > wide + 2f) { continue; }
+                    float tip = side * (float)GrandPrixCourse.TubY(i, x) - GrandPrixCourse.TubRadius, wall = side * (float)(side > 0f ? GrandPrixCourse.Ceil(x) : GrandPrixCourse.Floor(x));
+                    bool open = tip < wall - 0.5f, tunnel = FlappyGrandPrixDressing.TubTunnel(x, side > 0f, out _);
+                    if (dx < wide && tip < side * (float)GrandPrixCourse.CameraY(px) + half - 0.7f && (open || tunnel)) { if (seen < 0f) { seen = t; } }
+                    else if (dx > 1.8f) { seen = -1f; }
+                    if (open && dx <= 1.8f && dx > 1.35f)
+                    {
+                        met++;
+                        float lead = seen < 0f ? 0f : t - seen;
+                        if (lead < worst) { worst = lead; where = $"광차 {i} x={x:F1}"; }
+                    }
+                }
+            }
+        }
+        Assert.Greater(met, 50, "마주친 자리를 실제로 쟀다");
+        Assert.Greater(worst, 0.9f, where);
+    }
+
+    [Test]
     public void 바위_속을_지나는_광차는_나오기_전부터_굴_안에_보인다()
     {
         //  바위에 가리면 코앞에서 갑자기 튀어나온다(12-28 사용자). 나오는 자리는 둘: 급강하 왼쪽(467)과 오른쪽 끝(500).
@@ -182,6 +220,54 @@ public class FlappyGrandPrixSceneTests
             }
         }
         Assert.Greater(hidden, 100, "바위 속 자리를 실제로 쟀다");
+    }
+
+    [Test]
+    public void 저장된_맵의_바위_앞면은_숨은_광차를_가리지_않는다()
+    {
+        Scene scene = SceneManager.GetSceneByPath(ScenePath);
+        bool opened = scene.isLoaded == false;
+        if (opened) { scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive); }
+        try
+        {
+            var faces = new List<Vector3[]>();
+            foreach (MeshFilter f in scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<MeshFilter>()).Where(f => System.Text.RegularExpressions.Regex.IsMatch(f.name, @"^(Floor|Ceiling)Rock_-?\d+$")))
+            {
+                Vector3[] v = f.sharedMesh.vertices.Select(f.transform.TransformPoint).ToArray();
+                int[] t = f.sharedMesh.triangles;
+                for (int k = 0; k < t.Length; k += 3)
+                {
+                    var tri = new[] { v[t[k]], v[t[k + 1]], v[t[k + 2]] };
+                    if (tri.Max(q => q.x) > 460f && tri.Min(q => q.x) < 510f) { faces.Add(tri); }
+                }
+            }
+            Assert.Greater(faces.Count, 100, "바위 앞면을 찾았다");
+            Assert.IsTrue(Covered(faces, new Vector2(490f, (float)GrandPrixCourse.Floor(490) - 4f)), "굴이 없는 데는 막혀 있다(재는 법 확인)");
+            for (int i = 0; i < GrandPrixCourse.TubCount; i++)
+            {
+                foreach (var (from, to) in new[] { (467.5f, 483.5f), (499.5f, 505.5f) })
+                {
+                    for (float x = from; x <= to; x += 0.5f)
+                    {
+                        Assert.IsFalse(Covered(faces, new Vector2(x, (float)GrandPrixCourse.TubY(i, x))), $"광차 {i} x={x}가 바위에 가린다 — 다시 구워라");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            if (opened) { EditorSceneManager.CloseScene(scene, true); }
+        }
+    }
+
+    private static bool Covered(List<Vector3[]> faces, Vector2 p)
+    {
+        float Side(Vector2 a, Vector2 b) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+        return faces.Any(t =>
+        {
+            float a = Side(t[0], t[1]), b = Side(t[1], t[2]), c = Side(t[2], t[0]);
+            return Mathf.Abs(a + b + c) > 1e-4f && ((a >= 0f && b >= 0f && c >= 0f) || (a <= 0f && b <= 0f && c <= 0f));
+        });
     }
 
     //  이름·자리·값을 글로 적어 비교한다. 이름이 같은 장애물끼리는 값으로 갈린다.

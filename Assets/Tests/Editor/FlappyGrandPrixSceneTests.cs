@@ -125,6 +125,36 @@ public class FlappyGrandPrixSceneTests
         finally { Object.DestroyImmediate(root); }
     }
 
+    [Test]
+    public void 드릴은_그린_폭과_판정이_같고_날마다_도는_이름이_있다()
+    {
+        //  부품 크기는 블렌더 스크립트에 따로 적혀 있다 — 어긋나면 "안 닿았는데 맞는" 드릴이 된다.
+        Scene scene = SceneManager.GetSceneByPath(ScenePath);
+        bool opened = scene.isLoaded == false;
+        if (opened) { scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive); }
+        try
+        {
+            Transform[] drills = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<FlappyCycleMover>()).Where(m => m.name.StartsWith("Digger_")).SelectMany(m => m.Wheels).ToArray();
+            Assert.AreEqual(8, drills.Length);
+            foreach (Transform drill in drills)
+            {
+                GrandPrixCourse.DrillSize s = drill.name == "Drill" ? GrandPrixCourse.BigDrill : GrandPrixCourse.SmallDrill;
+                MeshFilter[] parts = drill.GetComponentsInChildren<MeshFilter>();
+                Mesh bit = parts.Single(f => f.name.StartsWith(FlappyGrandPrixFx.DrillPrefix)).sharedMesh;
+                Mesh body = parts.Single(f => f.name.StartsWith("DrillBase")).sharedMesh;
+                Assert.AreEqual(s.Half, bit.bounds.extents.x, 0.03f, $"{drill.name} 날의 폭");
+                Assert.AreEqual(s.Length, bit.bounds.size.y, 0.03f, $"{drill.name} 날의 길이");
+                Assert.AreEqual(s.Body, body.bounds.extents.x, 0.03f, $"{drill.name} 몸통의 폭");
+                float end = body.bounds.max.y;
+                Assert.AreEqual(s.Body, body.vertices.Where(v => v.y > end - 0.01f).Max(v => Mathf.Abs(v.x)), 0.03f, $"{drill.name} 몸통 뒤쪽의 폭");
+            }
+        }
+        finally
+        {
+            if (opened) { EditorSceneManager.CloseScene(scene, true); }
+        }
+    }
+
     //  이름·자리·값을 글로 적어 비교한다. 이름이 같은 장애물끼리는 값으로 갈린다.
     private static List<string> Describe(params GameObject[] roots)
     {

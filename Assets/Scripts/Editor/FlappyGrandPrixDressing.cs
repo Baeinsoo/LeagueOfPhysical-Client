@@ -334,12 +334,12 @@ namespace LOP.EditorTools
             foreach (Transform drill in m.Wheels)
             {
                 bool big = drill.name == "Drill";
-                Transform look = Course.Child(drill.Find("Shape"), "Look", Vector3.zero);
-                look.localScale = new Vector3(1f, 1f, DrillFlat);
-                Put(big ? "DrillBit" : "DrillBitSmall", look, Vector3.zero).name = LOP.FlappyGrandPrixFx.DrillPrefix + (big ? $"Big_{BigDrillDegrees:F0}" : $"Small_{SmallDrillDegrees:F0}");
-                Put(big ? "DrillBase" : "DrillBaseSmall", look, Vector3.zero);
+                Transform shape = drill.Find("Shape");
+                GameObject bit = Put(big ? "DrillBit" : "DrillBitSmall", shape, Vector3.zero), body = Put(big ? "DrillBase" : "DrillBaseSmall", shape, Vector3.zero);
+                bit.name = LOP.FlappyGrandPrixFx.DrillPrefix + (big ? $"Big_{BigDrillDegrees:F0}" : $"Small_{SmallDrillDegrees:F0}");
+                foreach (GameObject part in new[] { bit, body }) { part.GetComponent<MeshRenderer>().sharedMaterial = materials["PaletteDrill"]; }
                 if (big == false) { continue; }
-                foreach (float x in new[] { -3.1f, 3.1f }) { Beacon(drill.Find("Shape"), $"{m.name}_{x:F0}", new Vector3(x, GP.BigDrill.Length + 3.8f, -1.15f)); }
+                foreach (float x in new[] { -3.1f, 3.1f }) { Beacon(shape, $"{m.name}_{x:F0}", new Vector3(x, GP.BigDrill.Length + 3.8f, -1.15f)); }
             }
         }
 
@@ -495,6 +495,10 @@ namespace LOP.EditorTools
             });
 
             Toon("Palette", Color.white, palette);
+            Toon("PaletteDrill", Color.white, palette);
+            materials["PaletteDrill"].SetFloat("_DepthScale", DrillFlat);
+            materials["PaletteDrill"].SetColor("_ShadowColor", Hex("b4a8b6"));
+            materials["PaletteDrill"].SetFloat("_Softness", 0.2f);   // 쇠의 둥근 면이 부드럽게 어두워지게
             Toon("Rock", Hex("2f2228"));
             Toon("RockPatch", Hex("261b21"));
             Toon("RockLight", Hex("4a363a"));

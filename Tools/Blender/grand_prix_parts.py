@@ -22,7 +22,7 @@ PALETTE = dict(
     Glow='fff3b8', Aqua='5fd3ff', Pink='ff8fd0', Steel='596184', SteelLight='9aa3c8', Navy='2c3160', Tooth='eef1fb', Blue='3d8fc4',
     Skin='ffdcc0', Mouth='a8483c', Violet='4a42ab', Mauve='a8506a', MauveLight='c46a7c', ShirtRed='e8896a', ShirtBlue='7fb0d8', ShirtGreen='8fbf8a',
     WoodFar='c08a5e',
-    Blade='d6e3ff')   # 드릴 날: 따뜻한 굴 조명을 받으면 은색이 되도록 푸르게 둔다
+    Blade='e6e9fb')   # 드릴 날: 따뜻한 굴 조명을 받으면 은색이 되도록 푸르게 둔다
 CELLS = 8                       # 팔레트 한 변의 칸 수
 SEPARATE = {'Beacon', 'Far', 'Flag'}   # 연출이 색을 바꾸거나 따로 칠하는 것 — 제 재질을 쓴다
 
@@ -305,7 +305,7 @@ def drill_bit(name, q):
         wide = opening(i, k)
         d = along(i, .75 + (a - .75) * wide if a >= .5 else a, k)
         r = width(d) * (1 - .2 * c * wide)
-        turn = k / cols * TAU
+        turn = -k / cols * TAU
         return (round(math.cos(turn) * r, 5), round(d, 5), round(math.sin(turn) * r, 5))
 
     def vert(m, v):
@@ -316,7 +316,7 @@ def drill_bit(name, q):
         c0, c1 = rows[i][2], rows[i + 1][2]
         for k in range(cols):
             pts = []
-            for v in (point(i, k), point(i + 1, k), point(i + 1, k + 1), point(i, k + 1)):
+            for v in (point(i, k + 1), point(i + 1, k + 1), point(i + 1, k), point(i, k)):
                 if v not in pts:
                     pts.append(v)
             if len(pts) < 3:
@@ -358,8 +358,8 @@ def drill_base(name, q, band):
     e = .12 * (1 if k == 1 else .6)
     lathe(p, [(b - .8 * k, y - .02), (b - e, y), (b, y + e), (b, y + 1.5 * k - e), (b - e, y + 1.5 * k), (b - .5 * k, y + 1.5 * k)], 'Hazard', segs, 0, 'Navy', 10 if k == 1 else 6, .13 / k ** .5)
     lathe(p, [(b - .15 * k, y + 1.4 * k), (b - .15 * k, y + 3.35 * k)], band, segs)
-    lathe(p, [(b - .5 * k, y + 3.2 * k), (b - e, y + 3.2 * k), (b, y + 3.2 * k + e), (b, y + 4.4 * k - e), (b - e, y + 4.4 * k), (b - .5 * k, y + 4.4 * k)], 'Yellow', segs)
-    lathe(p, [(b - .5 * k, y + 4.3 * k), (b - .5 * k, 18)], 'Yellow' if k == 1 else 'Navy', segs)
+    lathe(p, [(b - .5 * k, y + 3.2 * k), (b - e, y + 3.2 * k), (b, y + 3.2 * k + e), (b, y + 4.4 * k - e)], 'Yellow', segs)
+    lathe(p, [(b, y + 4.4 * k - e), (b, 18)], 'Yellow' if k == 1 else 'Navy', segs)
     n = 12 if k == 1 else 8
     for i in range(n):
         a = (i + .5) / n * TAU

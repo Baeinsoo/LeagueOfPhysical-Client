@@ -11,11 +11,11 @@ namespace LOP
     /// 열차 꼬리의 바람 줄, 도는 도르래, 들썩이는 관중.
     ///
     /// <para><b>그림·소리만이다.</b> 박자는 시뮬과 같은 식을 내 예측 틱으로 읽는다 — 판정이 그 틱으로 서 있으므로 등이 꺼지는 순간이 곧 움직이는 순간이다.
-    /// 맵 그림과의 약속은 이름 앞머리 셋뿐이다(굽기 <c>FlappyGrandPrixDressing</c>). 그런 이름이 없는 맵에서는 아무 일도 하지 않는다.</para>
+    /// 맵 그림과의 약속은 이름 앞머리 넷뿐이다(굽기 <c>FlappyGrandPrixDressing</c>). 그런 이름이 없는 맵에서는 아무 일도 하지 않는다.</para>
     /// </summary>
     public class FlappyGrandPrixFx : ITickable, IDisposable
     {
-        /// <summary>"Crowd_…" 관중 한 명 · "Beacon_…" 경고등 · "Spin_이름_±도/초_번호" 제자리에서 도는 장식.</summary>
+        /// <summary>"Crowd_…" 관중 한 명 · "Beacon_…" 경고등 · "Spin_이름_±도/초_번호" 제자리에서 도는 장식 · "DrillSpin_이름_±도/초" 제 축으로 도는 드릴 날.</summary>
         public const string CrowdPrefix = "Crowd_", BeaconPrefix = "Beacon_", SpinPrefix = "Spin_", DrillPrefix = "DrillSpin_";
         /// <summary>움직이기 몇 초 전부터 등이 깜박이나. 굴착기가 멈칫하는 시간(0.9초)의 뒤쪽 절반이다.</summary>
         internal const float AlarmSeconds = 0.45f;

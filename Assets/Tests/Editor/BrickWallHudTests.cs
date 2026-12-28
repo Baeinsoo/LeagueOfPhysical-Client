@@ -137,17 +137,40 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 큰_장독_연타가_남아_있으면_다음_문제에_답하지_못한다()
+        public void 남은_큰_장독_연타는_작은_장독을_누른_것이_아니지만_그_손가락으로_밀면_답한다()
         {
             var state = Live(out var me);
             var vm = Hud(state, () => 10);
+            vm.JarAtOverride = _ => 1;
+            var touch = new BrickJarTouch();
+            var screen = new Vector2(1000f, 500f);
+            var at = new Vector2(700f, 250f);
             me.Idx = 20;
-            vm.Press(5f);
+            vm.PressJar(at, 5f);
             me.Idx = 21;
-            vm.Press(5.15f);
-            Assert.AreEqual(BrickJarTouch.None, vm.Question, "연타가 이어지는 중");
-            vm.Press(5.6f);
-            Assert.AreEqual(BrickAim.QuestionOf(me), vm.Question, "멈췄다 누른 것은 답");
+            Assert.AreEqual(-1, touch.Down(1, at, 5.15f, screen, vm.Question, vm.BigFront, vm.PressJar(at, 5.15f)));
+            Assert.AreEqual(-1, touch.Hold(5.4f, screen, vm.Question), "누르고 있어도 답이 아니다");
+            Assert.AreEqual(0, touch.Move(1, at + Vector2.left * 100f, 5.9f, screen, vm.Question), "밀면 답");
+            Assert.AreEqual(1, vm.PressJar(at, 6f), "쉬었다 누른 것은 답");
+            vm.Dispose();
+        }
+
+        [Test]
+        public void 키보드로도_남은_연타는_답이_아니다()
+        {
+            var state = Live(out var me);
+            int sent = 0;
+            long tick = 100;
+            var input = new BrickWallSwipeInput(() => tick++, _ => sent++, _ => true);
+            var vm = new BrickWallHudViewModel(state, null, null, input, null, null, null, null) { TickOverride = () => 10 };
+            me.Idx = 20;
+            vm.PressKey(0, 5f);
+            Assert.AreEqual(1, sent);
+            me.Idx = 21;
+            vm.PressKey(0, 5.15f);
+            Assert.AreEqual(1, sent, "연타가 이어지는 중");
+            vm.PressKey(0, 5.8f);
+            Assert.AreEqual(2, sent, "쉬었다 누른 것은 답");
             vm.Dispose();
         }
 

@@ -80,7 +80,10 @@ namespace LOP.MapTools
         public static double CameraY(double x)
         {
             double n = NearRail(x);
-            return Mid(x) * (1 - n) + (Rail(x) + 1.1) * n;
+            //  광차 비탈: 오르막이라 앞쪽 천장이 화면 위로 벗어난다 — 조금 앞을 봐서 내려오는 바구니가 미리 보이게 한다.
+            //  선수가 화면 밖으로 밀리지 않게 3 m까지만 옮긴다.
+            double ahead = 3 * Math.Tanh((Mid(x + 7) - Mid(x)) / 3) * NearHill(x);
+            return Mid(x) * (1 - n) + (Rail(x) + 1.1) * n + ahead;
         }
 
         /// <summary>카메라가 더 물러나는 거리(m) — 큰 기계가 한눈에 들어오게.</summary>
@@ -88,8 +91,10 @@ namespace LOP.MapTools
         {
             double digger = Smooth((x - 293) / 9) * (1 - Smooth((x - 342) / 9));
             double lift = Smooth((x - 370) / 8) * (1 - Smooth((x - 420) / 8));
-            return 6.3 * digger + 3.3 * lift;
+            return 6.3 * digger + 3.3 * lift + 6.3 * NearHill(x);
         }
+
+        private static double NearHill(double x) => Smooth((x - 446) / 8) * (1 - Smooth((x - 496) / 10));
 
         /// <summary>열차 레일이 통로 안에 드러나는 정도(0~1).</summary>
         public static double NearRail(double x) => x < 150 || x > 288 ? 0 : x < 156 ? (x - 150) / 6 : x < 280 ? 1 : (288 - x) / 8;
@@ -270,8 +275,12 @@ namespace LOP.MapTools
         /// <summary>i번째 광차의 끝 원(통로 쪽) 가운데 높이.</summary>
         public static double TubY(int i, double x)
         {
-            double sink = 9 * Smooth((x - DropFrom + 4.5) / 4) * (1 - Smooth((x - DropTo - 0.5) / 4)) + 9 * (1 - Smooth((x - 454) / 6)) + 9 * Smooth((x - 500) / 6);
             var (hanging, reach) = TubPattern[i];
+            //  바구니는 천장 속에 얕게 숨는다 — 깊이 숨으면 화면 위 밖에서 1초 만에 떨어져 피할 틈이 없다(12-28 사용자).
+            double hide = hanging ? 6.5 : 9;
+            double sink = hide * Smooth((x - DropFrom + 4.5) / 4) * (1 - Smooth((x - DropTo - 0.5) / 4)) + 9 * (1 - Smooth((x - 454) / 6)) + hide * Smooth((x - 500) / 6);
+            //  되돌아와 나타나는 자리(509)는 천장이 치솟아 있어 그만큼 더 올려 숨긴다.
+            if (hanging) { sink += 10 * Smooth((x - 506) / 2.5); }
             reach = reach * TubReachScale - TubSteepCut * (1 - Smooth((x - 468) / 8));
             return hanging ? Mid(x) - reach + TubRadius + sink : Mid(x) + reach - TubRadius - sink;
         }

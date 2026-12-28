@@ -99,13 +99,18 @@ namespace LOP.EditorTools
                 var face = new Quads();
                 var rim = new Quads();
                 var ledge = new Quads();
+                Quads dark0 = new Quads(), lip = new Quads(), wall = new Quads();
                 for (int i = 0; i + 1 < p.Count; i++)
                 {
                     Vector3 a = (Vector3)p[i] - origin, b = (Vector3)p[i + 1] - origin;
                     Vector3 n = Vector3.Cross(b - a, Vector3.forward).normalized;
                     if (n.y * side < 0f) { n = -n; }     // 바위 속 쪽
                     Vector3 z = Vector3.forward * RockFront, deep = Vector3.up * side * RockDepth;
-                    face.Add(a + z, b + z, b + z + deep, a + z + deep, Vector3.back);
+                    if (TubTunnel((p[i].x + p[i + 1].x) * 0.5f, up, out _))
+                    {
+                        Tunnel(face, dark0, lip, wall, p[i], p[i + 1], up, origin);
+                    }
+                    else { face.Add(a + z, b + z, b + z + deep, a + z + deep, Vector3.back); }
                     //  앞면 가장자리의 밝은 띠와 안쪽 면(윗면). 윗면 뒷모서리(z 0)가 판정선이다.
                     Vector3 lift = Vector3.back * 0.02f;
                     float slant = 1f / Mathf.Max(0.35f, Mathf.Abs(n.y));
@@ -117,6 +122,12 @@ namespace LOP.EditorTools
                     rim.Add(a + line3 + up3, b + line3 + up3, b + up3, a + up3, -n);
                 }
                 Mesh(parent, $"{name}_{from:F0}", face, "Rock", origin);
+                if (dark0.Any)
+                {
+                    Mesh(parent, $"{name}Tunnel_{from:F0}", dark0, "Hole", origin);
+                    Mesh(parent, $"{name}TunnelLip_{from:F0}", lip, "Ledge", origin);
+                    Mesh(parent, $"{name}TunnelWall_{from:F0}", wall, "Timber", origin);
+                }
                 Mesh(parent, $"{name}Rim_{from:F0}", rim, "Rim", origin);
                 Mesh(parent, $"{name}Ledge_{from:F0}", ledge, "Ledge", origin);
 
@@ -131,6 +142,7 @@ namespace LOP.EditorTools
                         float h = Hash(x * 3.7f + k * 17.3f + seed), h2 = Hash(x * 1.9f + k * 7.7f + 5f + seed);
                         if (h < 0.2f) { continue; }
                         float r = 0.9f + h2 * 0.9f;
+                        if (OnTunnel(x + (h2 - 0.5f) * 1.6f, edge + side * (r + 0.5f + k * 2.7f), r * 1.35f)) { continue; }
                         Vector3 at = new Vector3(x + (h2 - 0.5f) * 1.6f, edge + side * (r + 0.5f + k * 2.7f), RockFront - 0.03f) - origin;
                         Shard(dark, at, r, h * 50f);
                         Shard(light, at + new Vector3(-0.12f, 0.16f, -0.01f) * r, r * 0.72f, h * 50f);
@@ -139,6 +151,7 @@ namespace LOP.EditorTools
                     {
                         Quads ore = Hash(x * 2.3f + seed) < 0.5f ? mint : gold;
                         var c = new Vector3(x + 1.2f, edge + side * (1.5f + Hash(x + seed) * 1.6f), RockFront - 0.06f) - origin;
+                        if (OnTunnel(x + 1.2f, c.y + origin.y, 1.1f)) { continue; }
                         for (int g = 0; g < 4; g++)
                         {
                             float a = (g * 90f + Hash(x + g) * 60f) * Mathf.Deg2Rad, r = 0.26f + Hash(x * 7f + g) * 0.22f;
@@ -153,6 +166,71 @@ namespace LOP.EditorTools
                 if (mint.Any) { Mesh(parent, $"{name}OreMint_{from:F0}", mint, "OreMint", origin); }
                 if (gold.Any) { Mesh(parent, $"{name}OreGold_{from:F0}", gold, "OreGold", origin); }
                 if (shine.Any) { Mesh(parent, $"{name}OreShine_{from:F0}", shine, "OreShine", origin); }
+            }
+        }
+
+        // ── 광차 굴 ──
+        //  광차는 바위 속에 들어갔다가 다시 나온다. 바위가 가리면 갑자기 튀어나오므로, 지나는 길만큼 앞면을 파내 속을 보인다. 그림만이고 판정은 그대로다.
+        //  처음으로 되돌아가는 자리(왼쪽 끝과 507.5 m 뒤)는 파지 않는다 — 사라지고 나타나는 순간이 보인다.
+        private const float TunnelFrom = 466f, TunnelTo = 507.5f, TunnelBack = 1.4f;
+
+        /// <summary>x에서 파낸 띠의 두 높이(near = 통로 쪽). 바위 속으로 들어간 데가 없으면 false.</summary>
+        internal static bool TubTunnel(float x, bool up, out (float near, float far) band)
+        {
+            band = default;
+            if (x < TunnelFrom || x > TunnelTo) { return false; }
+            float side = up ? 1f : -1f, near = float.MaxValue, far = float.MinValue, edge = side * (float)(up ? GP.Ceil(x) : GP.Floor(x));
+            for (int i = 0; i < GP.TubCount; i++)
+            {
+                if (GP.TubHangs(i) != up) { continue; }
+                for (float d = -1.6f; d <= 1.61f; d += 0.4f)
+                {
+                    float y = side * (float)GP.TubY(i, x + d);
+                    near = Mathf.Min(near, y - GP.TubRadius - 0.4f);
+                    far = Mathf.Max(far, y + 2.1f);
+                }
+            }
+            if (far < edge + 0.3f) { return false; }
+            band = (side * Mathf.Max(near, edge), side * far);
+            return true;
+        }
+
+        private static bool OnTunnel(float x, float y, float r)
+        {
+            foreach (bool up in new[] { false, true })
+            {
+                for (float d = -r; d <= r + 0.01f; d += r * 0.5f)
+                {
+                    if (TubTunnel(x + d, up, out var q) && y + r > Mathf.Min(q.near, q.far) && y - r < Mathf.Max(q.near, q.far)) { return true; }
+                }
+            }
+            return false;
+        }
+
+        //  바위 앞면 한 칸을 위아래로 나눠 굴 자리를 비우고, 뒤를 어둡게 막고, 파낸 테두리를 밝게 두른다.
+        private static void Tunnel(Quads face, Quads back, Quads lip, Quads wall, Vector2 a, Vector2 b, bool up, Vector3 origin)
+        {
+            float side = up ? 1f : -1f;
+            if (TubTunnel(a.x, up, out var p) == false) { p = (a.y, a.y); }
+            if (TubTunnel(b.x, up, out var q) == false) { q = (b.y, b.y); }
+            Vector3 P(float x, float y, float z) => new Vector3(x, y, z) - origin;
+            void Strip(Quads to, float ya0, float yb0, float ya1, float yb1, float z) => to.Add(P(a.x, ya0, z), P(b.x, yb0, z), P(b.x, yb1, z), P(a.x, ya1, z), Vector3.back);
+            Strip(face, a.y, b.y, p.near, q.near, RockFront);
+            Strip(face, p.far, q.far, a.y + side * RockDepth, b.y + side * RockDepth, RockFront);
+            //  뒷면은 통로 쪽을 조금 물린다 — 같은 높이면 카메라가 비스듬할 때 바닥선 위로 비어져 나온다.
+            float tuckA = Mathf.Min(0.75f, Mathf.Abs(p.far - p.near)) * side, tuckB = Mathf.Min(0.75f, Mathf.Abs(q.far - q.near)) * side;
+            Strip(back, p.near + tuckA, q.near + tuckB, p.far, q.far, TunnelBack);
+            //  안쪽 벽 — 비스듬히 보면 앞면과 뒷면 사이가 비어 보인다.
+            wall.Add(P(a.x, p.far, RockFront), P(b.x, q.far, RockFront), P(b.x, q.far, TunnelBack), P(a.x, p.far, TunnelBack), Vector3.down * side);
+            wall.Add(P(a.x, p.near, RockFront), P(b.x, q.near, RockFront), P(b.x, q.near + tuckB, TunnelBack), P(a.x, p.near + tuckA, TunnelBack), Vector3.up * side);
+            if (b.x > TunnelTo - 0.01f) { wall.Add(P(b.x, q.near, RockFront), P(b.x, q.far, RockFront), P(b.x, q.far, TunnelBack), P(b.x, q.near, TunnelBack), Vector3.left); }
+            const float w = 0.16f;
+            float slant = w * Mathf.Min(6f, Mathf.Sqrt(1f + Mathf.Pow((q.far - p.far) / (b.x - a.x), 2f)));
+            Strip(lip, p.far, q.far, p.far + side * slant, q.far + side * slant, RockFront - 0.04f);
+            if (side * (p.near - a.y) > 0.05f && side * (q.near - b.y) > 0.05f)
+            {
+                slant = w * Mathf.Min(6f, Mathf.Sqrt(1f + Mathf.Pow((q.near - p.near) / (b.x - a.x), 2f)));
+                Strip(lip, p.near, q.near, p.near - side * slant, q.near - side * slant, RockFront - 0.04f);
             }
         }
 
@@ -185,6 +263,12 @@ namespace LOP.EditorTools
             }
             var p = new List<Vector2> { new Vector2(x0, At(x0)) };
             p.AddRange(line.Where(q => q.x > x0 + 1e-3f && q.x < x1 - 1e-3f));
+            //  굴을 파는 데는 촘촘히 — 곧은 비탈은 점이 드물어 굴이 뚝뚝 잘린다.
+            for (float x = TunnelFrom; x <= TunnelTo; x += 0.25f)
+            {
+                if (x > x0 + 1e-3f && x < x1 - 1e-3f && p.All(q => Mathf.Abs(q.x - x) > 0.05f)) { p.Add(new Vector2(x, At(x))); }
+            }
+            p.Sort((a, b) => a.x.CompareTo(b.x));
             p.Add(new Vector2(x1, At(x1)));
             return p;
         }
@@ -432,7 +516,7 @@ namespace LOP.EditorTools
             Arrow(207f, (float)GP.Rail(207) - 3.4f, upward, 0.3f);
             Arrow(300f, (float)GP.Mid(300) + 3.6f, down);
             Arrow(325f, (float)GP.Mid(325) + 4.6f, upward);
-            Arrow(470f, (float)GP.Ceil(470) + 2.6f, dive, RockFront - 0.1f);
+            Arrow(463f, (float)GP.Ceil(463) + 2.6f, dive, RockFront - 0.1f);
             Quad(t, "Title", "Signs", new Vector3(5.2f, 4.6f, 2.4f), new Vector2(12f, 2.25f), Cell(0, 0, 1024, 192));
 
             void Arrow(float x, float y, Rect cell, float z = 2.2f) => Quad(t, $"Sign_{x:F0}", "Signs", new Vector3(x, y, z), small, cell);

@@ -151,7 +151,9 @@ namespace LOP.UI
             bull = false;
             while (hitView.TryTakePop(out var pop))
             {
-                if (ResultVisible) { continue; }   // 결과 화면은 머리 위에 점수를 따로 적는다
+                //  결과가 열려도 카메라는 잠깐 과녁에 머문다 — 마지막 화살의 점수는 그때 보여야 한다.
+                //  물러난 뒤에는 머리 위에 점수를 따로 적으니 띄우지 않는다.
+                if (cameraRig.Wide > 0.5f) { continue; }
                 bull = pop.Points >= 10;
                 text = $"{NameOf(pop.ShooterId)} {(pop.Points > 0 ? pop.Points.ToString() : "빗나감")}";
                 worldPosition = pop.World;
@@ -161,14 +163,17 @@ namespace LOP.UI
             return false;
         }
 
-        /// <summary>내 화살의 점수를 알리는 큰 글자. 다 보였거나 결과 화면이면 거짓.</summary>
+        /// <summary>
+        /// 내 화살의 점수를 알리는 큰 글자. 결과가 열려도 제 시간은 다 채운다 — 마지막으로 꽂은 사람은
+        /// 점수와 라운드 결과를 <b>한꺼번에</b> 받으므로, 결과가 열렸다고 감추면 한 번도 못 본다.
+        /// </summary>
         public bool TryGetBigHit(out string text, out ArcheryHitTone tone, out float scale, out float alpha)
         {
             var big = hitView.Big;
             text = big.Text;
             tone = big.Tone;
             bool showing = ArcheryShootOffHitView.BigTextAt(now - big.At, feel, out scale, out alpha);
-            return showing && text != null && ResultVisible == false;
+            return showing && text != null;
         }
 
         /// <summary>"펑!"·"풍덩!"처럼 그 자리에 크게 띄울 글 하나를 꺼낸다.</summary>
@@ -194,7 +199,7 @@ namespace LOP.UI
             if (cameraController != null)
             {
                 //  10점의 떨림은 내 것만, 풍선이 터지는 떨림은 모두가 같이 본다(결과 화면이라 조준을 안 흔든다).
-                cameraController.ShakeOffset = ArcheryBullseyeFx.ShakeOffset(sinceBull - feel.bullStopSeconds, feel.shakeSeconds, feel.shakeMeters)
+                cameraController.ShakeOffset = ArcheryBullseyeFx.ShakeOffset(sinceBull, feel.shakeSeconds, feel.shakeMeters)
                                                + ArcheryBullseyeFx.ShakeOffset(now - poppedAt, PopShakeSeconds, PopShakeMeters);
             }
             if (runner?.tickUpdater == null || runner.tickUpdater.interval <= 0d)

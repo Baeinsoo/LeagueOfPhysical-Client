@@ -65,7 +65,8 @@ namespace LOP
         private IDisposable subscription;
         private float burstAt = float.PositiveInfinity;
         private int burstPoints;
-        private Vector3 burstPoint;
+        private (string shooterId, long fireTick) burstShot;
+        private float myLandedAt = float.NegativeInfinity;
 
         public ArcheryShootOffHitView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
                                       ArcheryArrowStickSystem stickSystem, ArcheryArrowLandings landings,
@@ -89,7 +90,7 @@ namespace LOP
         /// <summary>내 화살의 마지막 결과. 아직 없으면 글이 null.</summary>
         public ArcheryBigHit Big { get; private set; }
 
-        /// <summary>내 10점이 확정된 시각. 멈칫하는 동안은 화면이 아직 안 떨린다.</summary>
+        /// <summary>내 10점이 터지는 시각(멈칫이 끝난 뒤). 화면 떨림과 번쩍임이 여기서 시작한다.</summary>
         public float BullAt { get; private set; } = float.NegativeInfinity;
 
         public bool TryTakePop(out ArcheryScorePop pop) => pops.TryDequeue(out pop);
@@ -163,15 +164,18 @@ namespace LOP
         {
             if (landing.Kind != ArcheryLandingKind.Target)
             {
-                Miss(landing.ShooterId, landing.FireTick, landing.Point);
-                return;
+                return;   // 빗나감은 FindMisses가 알린다
             }
             scores.Land(landing.ShooterId, landing.FireTick);
             if (TryFaceOffset(landing.ShooterId, landing.FireTick, out int wave, out var offset))
             {
                 bool mine = landing.ShooterId == gameDataStore.userEntityId;
                 wobble.Kick(wave, Side(offset) * (mine ? feel.wobbleKick : feel.wobbleOtherKick));
-                if (mine) { wobble.Hold(feel.hitStopSeconds); }
+                if (mine)
+                {
+                    myLandedAt = Time.time;
+                    wobble.Hold(feel.hitStopSeconds);
+                }
             }
         }
 
@@ -222,7 +226,7 @@ namespace LOP
 
         private void Tell(string shooterId, long fireTick, int points, float now)
         {
-            bool known = stickSystem.TryGetImpactWorldPosition(shooterId, fireTick, out var at);
+            bool known = TryStuckPoint(shooterId, fireTick, out var at);
             if (shooterId != gameDataStore.userEntityId)
             {
                 if (known) { pops.Enqueue(new ArcheryScorePop(shooterId, points, at)); }
@@ -236,28 +240,37 @@ namespace LOP
                 offCenter = offset.magnitude;
                 if (bull)
                 {
-                    wobble.Kick(wave, Side(offset) * (feel.wobbleBullKick - feel.wobbleKick));
-                    wobble.Hold(feel.bullStopSeconds);
+                    wobble.Boost(wave, Side(offset) * feel.wobbleBullKick);
                 }
             }
             Big = new ArcheryBigHit(BigTextOf(points, offCenter, feel), bull ? ArcheryHitTone.Bull : ArcheryHitTone.Hit, now);
+            //  점수가 늦게 왔으면 이미 멈칫할 만큼 지났으니 바로 터진다.
+            float releaseAt = bull ? Mathf.Max(now, myLandedAt + feel.hitStopSeconds) : now;
             if (bull)
             {
-                BullAt = now;
+                BullAt = releaseAt;
                 sound.Play(ArcherySfx.Nice, 0.9f);
             }
-            if (known && points >= feel.goodPoints)
+            else
             {
-                burstAt = now + (bull ? feel.bullStopSeconds : feel.hitStopSeconds);
+                wobble.Release();
+            }
+            if (known && (bull || points >= feel.goodPoints))
+            {
+                burstAt = releaseAt;
                 burstPoints = points;
-                burstPoint = at;
+                burstShot = (shooterId, fireTick);
             }
         }
 
         private void Burst()
         {
+            if (TryStuckPoint(burstShot.shooterId, burstShot.fireTick, out var at) == false)
+            {
+                return;
+            }
             var lane = course.SharedLane;
-            Vector3 at = lane.HasValue ? burstPoint - lane.Value.Forward * 0.2f : burstPoint;   // 과녁에 파묻히지 않게 앞으로
+            if (lane.HasValue) { at -= lane.Value.Forward * 0.2f; }   // 과녁에 파묻히지 않게 앞으로
             if (burstPoints < 10)
             {
                 fx.Burst(feel.goodConfetti.ToBurst(), at);
@@ -268,6 +281,21 @@ namespace LOP
             {
                 fx.Ring(ring.ToRing(), at);
             }
+        }
+
+        //  지금 그 화살이 꽂혀 있는 자리. 과녁이 움직이므로 맞은 순간의 자리를 쓰면 늦은 만큼 어긋난다.
+        private bool TryStuckPoint(string shooterId, long fireTick, out Vector3 at)
+        {
+            at = default;
+            if (stickSystem.TryGetImpact(shooterId, fireTick, out var impact) == false
+                || stickSystem.TryGetTarget(impact.Wave, impact.Slot, out var target) == false)
+            {
+                return false;
+            }
+            double interval = runner.tickUpdater.interval;
+            double renderTick = (runner.tickUpdater.elapsedTime - interval) / interval;
+            at = ArcheryTargetMotion.PositionAt(target, renderTick, (float)interval) + impact.OffsetFromTarget;
+            return true;
         }
 
         private bool TryFaceOffset(string shooterId, long fireTick, out int wave, out Vector2 offset)

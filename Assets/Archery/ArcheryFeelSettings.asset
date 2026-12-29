@@ -32,8 +32,7 @@ MonoBehaviour:
   tiredRatio: 0.6
   startAimSide: {x: 1.3, y: 2}
   startAimUp: {x: -0.9, y: 1.1}
-  hitStopSeconds: 0.05
-  bullStopSeconds: 0.11
+  hitStopSeconds: 0.11
   wobbleKick: 5
   wobbleBullKick: 9
   wobbleOtherKick: 2

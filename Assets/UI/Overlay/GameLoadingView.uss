@@ -10,7 +10,8 @@
 .loading-map { margin-top:4px; font-size:54px; color:#FFDC70; white-space:normal; }
 .loading-desc { margin-top:36px; font-size:46px; color:white; max-width:900px; white-space:normal; }
 .loading-dots { margin-top:28px; font-size:28px; color:#76E3FF; white-space:nowrap; }
-.loading-demo { position:absolute; right:60px; bottom:64px; width:480px; height:352px; }
+/* 어두운 판 — 뒤의 경기장 그림이 복잡해도 읽힌다 */
+.loading-demo { position:absolute; right:60px; bottom:84px; width:480px; height:352px; border-radius:24px; background-color:rgba(31,29,74,0.84); }
 .loading-ticker { position:absolute; left:0; right:0; bottom:0; }
 /* 하얀 빛 — 판 전체가 하양을 덮은 채 투명에서 차오르고(0.35초, 3D 위로 하얀 빛), 그다음 하양이 걷힌다(0.35초) */
 .loading-root { transition-property: opacity; transition-duration: 0.35s; }

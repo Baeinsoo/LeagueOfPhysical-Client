@@ -77,6 +77,12 @@ namespace LOP
             }
         }
 
+        /// <summary>경기 카메라에 붙어 다니는 물건(1인칭 활과 손)도 안 그린다 — 카메라를 빌리면 함께 따라온다.</summary>
+        public void HideHeldByCamera()
+        {
+            if (stage.Camera != null) Hide(stage.Camera.gameObject);
+        }
+
         /// <summary>첫 선수의 몸이 붙어 첫 장면을 보여 줘도 되는가.</summary>
         public bool FirstReady => built > 0 && figures[0].HasBody;
 

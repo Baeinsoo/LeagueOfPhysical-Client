@@ -10,6 +10,8 @@ namespace LOP
         Medium,
         /// <summary>짧게 두 번 — 맞히면 안 되는 것을 맞혔다.</summary>
         DoubleTap,
+        /// <summary>묵직하게 한 번 — 크게 터졌다.</summary>
+        Heavy,
     }
 
     /// <summary>

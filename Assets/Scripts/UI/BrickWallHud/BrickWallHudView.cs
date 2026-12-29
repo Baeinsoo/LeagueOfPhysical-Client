@@ -251,7 +251,11 @@ namespace LOP.UI
 
         private void RefreshAlive(bool game)
         {
-            if (vignette != null) SetOpacity(vignette, game ? viewModel.VignetteAlpha : 0f);
+            if (vignette != null)
+            {
+                SetOpacity(vignette, game ? viewModel.VignetteAlpha : 0f);
+                if (vignette.style.unityBackgroundImageTintColor.value != viewModel.VignetteColor) vignette.style.unityBackgroundImageTintColor = viewModel.VignetteColor;
+            }
             if (overtakeText == null) return;
             string text = game ? viewModel.OvertakeText : "";
             Show(overtakeText, text.Length > 0);
@@ -274,16 +278,15 @@ namespace LOP.UI
             if (!Mathf.Approximately(overtakeText.style.rotate.value.angle.value, rot)) overtakeText.style.rotate = new Rotate(new Angle(rot, AngleUnit.Degree));
         }
 
-        /// <summary>가장자리 어둠 그림: 막판 색, 알파 = 가장자리 띠 무늬(<see cref="BrickWallAlive.VignetteWeight"/>). 진하기는 요소 투명도로.</summary>
+        /// <summary>가장자리 그림: 흰색(색은 그때그때 입힌다), 알파 = 가장자리 띠 무늬(<see cref="BrickWallAlive.VignetteWeight"/>). 진하기는 요소 투명도로.</summary>
         private static Texture2D VignetteTexture()
         {
             const int size = 128;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "BrickWall_Vignette", hideFlags = HideFlags.DontSave, wrapMode = TextureWrapMode.Clamp };
-            var c = BrickWallAlive.VignetteColor;
             var px = new Color[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
-                    px[y * size + x] = new Color(c.r, c.g, c.b, BrickWallAlive.VignetteWeight(new Vector2((x + 0.5f) / size, (y + 0.5f) / size)));
+                    px[y * size + x] = new Color(1f, 1f, 1f, BrickWallAlive.VignetteWeight(new Vector2((x + 0.5f) / size, (y + 0.5f) / size)));
             tex.SetPixels(px);
             tex.Apply();
             return tex;

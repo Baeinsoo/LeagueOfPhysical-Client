@@ -154,6 +154,11 @@ namespace LOP
         public static float Clap(float sinceBeat, float tension)
             => tension > 0.3f && sinceBeat >= 0f && sinceBeat < ClapSeconds ? (1f - sinceBeat / ClapSeconds) * ClapLift : 0f;
 
+        public static readonly Color RushColor = new Color(1f, 0.42f, 0.05f);
+
+        /// <summary>가장자리 색: 막판은 검붉게, 콤보가 식기 직전은 주황(빨강은 답 색이라 안 쓴다). 둘이 겹치면 더 진한 쪽.</summary>
+        public static Color EdgeColor(float tension, float rush) => rush > tension ? RushColor : VignetteColor;
+
         /// <summary>가장자리 어둠 진하기(0~1): (0.18 + 0.22 × 박자) × 긴장. 긴장이 거의 없으면 0.</summary>
         public static float VignetteAlpha(float tension, float sinceBeat)
         {
@@ -161,6 +166,9 @@ namespace LOP
             float beat = sinceBeat >= 0f ? Mathf.Max(0f, 1f - sinceBeat / VignetteBeatSeconds) : 0f;
             return (0.18f + 0.22f * beat) * tension;
         }
+
+        /// <summary>콤보가 식기 직전 가장자리가 물드는 정도. 처음 터뜨리기 전에는 없고, 이어서 터뜨릴수록 진하다.</summary>
+        public static float RushAlpha(int stage, float rush) => stage <= 0 ? 0f : rush * (0.4f + 0.18f * Mathf.Min(stage, BrickJarTiming.TopTier));
 
         /// <summary>
         /// 가장자리 어둠 무늬(0~1) — 화면 비율 자리 <paramref name="viewport"/>에서. 가장 가까운 가장자리에서 띠(<see cref="VignetteBand"/>) 안쪽만 칠하고,

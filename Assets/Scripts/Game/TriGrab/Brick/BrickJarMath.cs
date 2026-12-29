@@ -15,6 +15,13 @@ namespace LOP
         public const float SecondBonk = 0.66f;
         /// <summary>네 층 깨기: 닿은 뒤 0.07초부터 0.035초마다 한 층, 0.255초에 쾅. 남의 것은 한 번에.</summary>
         public const float FirstPop = Hit + 0.07f, PopGap = 0.035f, Boom = 0.255f, OthersBoom = 0.15f;
+        /// <summary>콤보를 이은 채 터뜨릴 때마다 연출이 커지는 마지막 단계.</summary>
+        public const int TopTier = 3;
+        /// <summary>둘째부터는 쾅 직전에 이만큼 숨을 멈춘다 — 조용했다 터져서 더 크게 느껴진다.</summary>
+        public const float HoldPerTier = 0.04f;
+        public static float BoomAt(int tier) => Boom + HoldPerTier * Mathf.Clamp(tier - 1, 0, TopTier - 1);
+        /// <summary>콤보가 식기 직전이라고 치는 때(초). 이때부터 글자판이 달아오르고 똑딱거린다.</summary>
+        public const float RushSeconds = 0.6f, ClockSeconds = 0.45f, ClockStep = 0.15f;
         /// <summary>보통 기절 길이(초). 긴 기절은 그만큼 더 바닥에 앉아 있는다.</summary>
         public const float Stun = BrickConfig.StunTicks * BrickConfig.TickSeconds;
         public const float LongStun = BrickConfig.LongStunTicks * BrickConfig.TickSeconds;
@@ -46,6 +53,20 @@ namespace LOP
             return Mathf.Clamp01((float)((p.FuseUntilTick - tick) / System.Math.Max(1L, p.FuseUntilTick - p.LastTick)));
         }
 
+        /// <summary>식기까지 남은 초. 안 식는 때(콤보 없음·큰 장독 앞)와 이미 식은 뒤는 무한대.</summary>
+        public static float FuseSeconds(BrickPlayer p, double tick)
+        {
+            if (p.Combo <= 0 || p.Done || p.FuseUntilTick < 0 || double.IsNaN(tick) || Cooled(p, tick)) return float.PositiveInfinity;
+            return Mathf.Max(0f, (float)(p.FuseUntilTick - tick) * BrickConfig.TickSeconds);
+        }
+
+        /// <summary>촉박한 정도(0 넉넉함, 1 곧 식음).</summary>
+        public static float Rush(float secondsLeft) => Mathf.Clamp01(1f - secondsLeft / BrickJarTiming.RushSeconds);
+
+        /// <summary>남은 시간으로 몇 번째 똑딱인가(0 아직, 1~3).</summary>
+        public static int Clock(float secondsLeft) => secondsLeft >= BrickJarTiming.ClockSeconds ? 0
+            : Mathf.Min(3, 1 + Mathf.FloorToInt((BrickJarTiming.ClockSeconds - secondsLeft) / BrickJarTiming.ClockStep));
+
         /// <summary>곧 또 틀려 길게 기절한 것인가.</summary>
         public static bool IsLongStun(BrickPlayer p) => p.StunUntilTick - p.LastTick > BrickConfig.StunTicks;
 
@@ -70,6 +91,8 @@ namespace LOP
             public int From, Broken;
             /// <summary>다 찬 망치로 네 층을 깼다.</summary>
             public bool Mega;
+            /// <summary>콤보를 이은 채 몇 번째로 터뜨렸나(1~<see cref="BrickJarTiming.TopTier"/>). 터뜨린 게 아니면 0.</summary>
+            public int Tier;
             /// <summary>큰 장독을 두드렸다 / 깼다.</summary>
             public bool BigHit, BigBroke;
             public bool LongStun;
@@ -102,6 +125,7 @@ namespace LOP
             if (!p.LastOk) return true;
             swing.Broken = Mathf.Max(0, p.Idx - was.Idx);
             swing.Mega = swing.Broken > 0 && p.Megas > was.Megas;
+            swing.Tier = swing.Mega ? Mathf.Clamp(BrickConfig.FuseStage(p.Combo), 1, BrickJarTiming.TopTier) : 0;
             for (int i = was.Idx; i < p.Idx; i++) swing.BigBroke |= BrickConfig.IsBigFloor(i);
             swing.BigHit = swing.Broken == 0 && BrickConfig.IsBigFloor(p.Idx);
             return true;

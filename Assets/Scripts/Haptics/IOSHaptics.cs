@@ -33,6 +33,7 @@ namespace LOP
                 case HapticPulse.Light: return 1;
                 case HapticPulse.Medium: return 2;
                 case HapticPulse.DoubleTap: return 3;
+                case HapticPulse.Heavy: return 4;
                 default: return 0;
             }
         }

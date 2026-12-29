@@ -16,6 +16,8 @@ namespace LOP
         public bool Mine;
         /// <summary>깨진 층 수(Break).</summary>
         public int Floors;
+        /// <summary>네 층을 콤보를 이은 채 몇 번째로 터뜨렸나(Break). 한 층씩 깬 것은 0.</summary>
+        public int Tier;
     }
 
     /// <summary>모든 자리가 함께 쓰는 것들.</summary>
@@ -63,7 +65,9 @@ namespace LOP
             public float At;
             public CueKind Kind;
             public int Dir, From, Count, Index, Answer;
-            public bool Mega;
+            /// <summary>네 층을 터뜨린 단계(0이면 한 층).</summary>
+            public int Tier;
+            public bool Mega => Tier > 0;
             public BrickWallSfx Sfx;
             public float Volume, Pitch;
         }
@@ -78,7 +82,8 @@ namespace LOP
         private BrickSwingTracker.Swing swing;
         private bool swung, swungBig, wasFull, wasWarm, wasDone, airborne, first = true;
         private float swingAt = -Never, blastAt = -Never, fullAt = Never * 1000f, swellAt = -Never, doneAt = -Never, frontAt = -Never, bigAt = -Never;
-        private int swellFloors, restSide = 1, tapped;
+        private int swellFloors, restSide = 1, tapped, clock;
+        private long clockFuse;
         private float bleed, hop, reveal, lastBurstAt = -Never;
         private bool bigFront;
 
@@ -168,7 +173,7 @@ namespace LOP
         private void PlanMega(float now, in BrickSwingTracker.Swing s)
         {
             float hit = now + BrickJarTiming.Hit;
-            float boom = Mathf.Max(now + (mine ? BrickJarTiming.Boom : BrickJarTiming.OthersBoom), lastBurstAt + 0.02f);
+            float boom = Mathf.Max(now + (mine ? BrickJarTiming.BoomAt(s.Tier) : BrickJarTiming.OthersBoom), lastBurstAt + 0.02f);
             lastBurstAt = boom;
             swellAt = hit;
             swellFloors = Mathf.Min(s.Broken, BrickConfig.SmashFloors);
@@ -188,11 +193,14 @@ namespace LOP
                     Say(at, BrickWallSfx.Knock, 0.5f, 0.8f + k * 0.2f);
                 }
             }
-            Add(new Cue { At = boom, Kind = CueKind.Burst, Dir = s.Dir, From = s.From, Count = s.Broken, Mega = true });
+            Add(new Cue { At = boom, Kind = CueKind.Burst, Dir = s.Dir, From = s.From, Count = s.Broken, Tier = s.Tier });
             if (!mine) return;
             Say(boom, BrickWallSfx.Mega, 1f, 1f);
+            //  콤보를 이을수록 반짝이는 소리가 높아지고, 둘째부터 낮은 쿵이 겹친다.
+            Say(boom + 0.03f, BrickWallSfx.Shine, 0.55f + 0.12f * s.Tier, Mathf.Pow(1.122f, 2f * (s.Tier - 1)));
+            if (s.Tier > 1) Say(boom + 0.01f, BrickWallSfx.Boom, 0.6f + 0.2f * (s.Tier - 1), 1f);
             for (int k = 0; k < swellFloors; k++) Say(boom + 0.02f + k * 0.03f, CrackOf(k), 0.7f, 0.8f + k * 0.16f);
-            Say(boom + 0.2f, BrickWallSfx.Cheer, 0.7f, 1f);
+            Say(boom + 0.2f, BrickWallSfx.Cheer, 0.5f + 0.2f * s.Tier, 1f);
         }
 
         private void PlanBig(float now, in BrickSwingTracker.Swing s)
@@ -375,13 +383,13 @@ namespace LOP
             int floors = Mathf.Min(c.Count, BrickConfig.SmashFloors);
             Tower.Burst(sequence, c.From, floors, c.Dir, c.Mega);
             ShowFloor(c.From + c.Count, sequence, height, p, c.At);
-            Tell(BrickJarHappening.Break, c.Count);
+            Tell(BrickJarHappening.Break, c.Count, c.Tier);
             if (!mine || !c.Mega) return;
-            shared.Fx.Blast(Root, floors);
-            shared.Feel.AddKick(0.6f);
-            shared.Feel.AddShake(0.9f);
-            shared.Feel.AddPunch(1f);
-            Crowd(p, 1.5f, 2.4f, c.At);
+            shared.Fx.Blast(Root, floors, c.Tier);
+            shared.Feel.AddKick(0.5f + 0.15f * c.Tier);
+            shared.Feel.AddShake(0.8f + 0.12f * c.Tier);
+            shared.Feel.AddPunch(0.95f + 0.12f * c.Tier);
+            Crowd(p, 1.2f + 0.4f * c.Tier, 2.4f, c.At);
         }
 
         private void Crowd(BrickPlayer p, float cheer, float seconds, float now)
@@ -482,8 +490,8 @@ namespace LOP
             shared.Feel.AddShake(1.15f);
         }
 
-        private void Tell(BrickJarHappening kind, int floors = 0) =>
-            shared.Happened?.Invoke(new BrickJarEvent { Kind = kind, EntityId = id, Mine = mine, Floors = floors });
+        private void Tell(BrickJarHappening kind, int floors = 0, int tier = 0) =>
+            shared.Happened?.Invoke(new BrickJarEvent { Kind = kind, EntityId = id, Mine = mine, Floors = floors, Tier = tier });
 
         // ── 그리기 ────────────────────────────────────────
 
@@ -495,8 +503,10 @@ namespace LOP
             int charge = BrickJarRead.Charge(p, f.Tick);
             bool full = wasFull, big = Tower.IsBigFront;
             bool missed = swung && !swing.Ok && Stunned;
-            Hyped = full || swung && swing.Mega && e < BrickJarTiming.Boom;
+            Hyped = full || swung && swing.Mega && e < BrickJarTiming.BoomAt(swing.Tier);
 
+            float left = f.Live && !Pending() ? BrickJarRead.FuseSeconds(p, f.Tick) : float.PositiveInfinity;
+            TickClock(left, p.FuseUntilTick);
             Help(f, p, big);
             Demo(f, p, big, out float near, out float tap);
             Tower.SetBigHurt(Hurt(p));
@@ -507,6 +517,7 @@ namespace LOP
                 SwellFrom = swellAt, SwellFloors = swellFloors,
                 ShowWords = mine && !p.Done,
                 Fuse = BrickJarRead.Combo(p, f.Tick) > 0 && p.FuseUntilTick >= 0 ? BrickJarRead.FuseLeft(p, f.Tick) : 0f,
+                Rush = BrickJarRead.Rush(left), Stage = BrickConfig.FuseStage(BrickJarRead.Combo(p, f.Tick)),
                 Bleed = bleed, Hop = hop, Reveal = reveal,
                 IronSide = missed && e >= BrickJarTiming.Hit ? swing.Dir : -1, IronSince = e - BrickJarTiming.Hit,
             });
@@ -519,11 +530,22 @@ namespace LOP
             }, Root);
             Maul.Step(new BrickJarMaul.Pose
             {
-                Time = f.Now, Dt = f.Dt, Since = swung ? e : Never, Side = restSide, Ok = swing.Ok || !swung, Mega = swing.Mega, Big = swungBig,
+                Time = f.Now, Dt = f.Dt, Since = swung ? e : Never, Side = restSide, Ok = swing.Ok || !swung, Mega = swing.Mega, Hold = mine && swing.Mega ? BrickJarTiming.BoomAt(swing.Tier) - BrickJarTiming.Boom : 0f, Big = swungBig,
                 LongStun = LongStun, Stunned = missed, Done = p.Done && wasDone, BigFront = big, Charge = charge, Full = full,
                 FuseLeft = BrickJarRead.FuseLeft(p, f.Tick), DemoNear = near, DemoTap = tap, BodyAt = Body.At, BodyTurn = Body.Turn,
             }, f.Eye, f.EyeForward);
             Body.HoldHammer(Maul, Root);
+        }
+
+        //  콤보가 식기 직전 세 번 똑딱, 갈수록 높게.
+        private void TickClock(float left, long fuse)
+        {
+            if (!mine) return;
+            if (fuse != clockFuse) clock = 0;
+            clockFuse = fuse;
+            int step = BrickJarRead.Clock(left);
+            if (step > clock) shared.Sound?.Invoke(BrickWallSfx.Clock, 0.45f + 0.12f * step, 0.9f + 0.12f * step);
+            clock = Mathf.Max(clock, step);
         }
 
         //  쉬운 층에서 머뭇거리면 글씨 색이 번지고 정답이 들썩인다. 기절하면 방금 문제의 정답이 빛난다. 내 탑만.

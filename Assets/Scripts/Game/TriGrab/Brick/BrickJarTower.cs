@@ -15,6 +15,9 @@ namespace LOP
         private static readonly int GlowId = Shader.PropertyToID("_Glow"), TintId = Shader.PropertyToID("_FxTint");
         private static readonly int FillId = Shader.PropertyToID("_Fill"), FlashId = Shader.PropertyToID("_Flash"), PlateId = Shader.PropertyToID("_Plate");
         private static readonly Color PlateDark = new Color(0.05f, 0.035f, 0.08f, 1f);
+        private static readonly int OnId = Shader.PropertyToID("_On"), OffId = Shader.PropertyToID("_Off"), SizeId = Shader.PropertyToID("_Size");
+        //  다섯 답 색과 헷갈리지 않게 빨강까지는 안 간다.
+        private static readonly Color FrameCalm = new Color(1.6f, 1.1f, 0.3f, 1f), FrameRush = new Color(2.6f, 0.75f, 0.1f, 1f);
         private static readonly Color AnswerGold = new Color(1f, 0.82f, 0.25f, 1f);
 
         /// <summary>한 층: 가운데 장독과 좌우 작은 장독.</summary>
@@ -39,6 +42,9 @@ namespace LOP
             public bool ShowWords;
             /// <summary>글자판 테두리에 남은 시간(0이면 끔).</summary>
             public float Fuse;
+            /// <summary>곧 식어 촉박한 정도(0~1)와 콤보를 이은 채 터뜨린 횟수 — 테두리가 달아오르고 두꺼워진다.</summary>
+            public float Rush;
+            public int Stage;
             /// <summary>글씨 색이 번진 정도, 정답 장독이 들썩이는 정도, 빛나는 정도(0~1).</summary>
             public float Bleed, Hop, Reveal;
             /// <summary>무쇠로 드러난 작은 장독(-1 없음)과 그 뒤 흐른 시간.</summary>
@@ -405,7 +411,13 @@ namespace LOP
             {
                 block.Clear();
                 block.SetFloat(FillId, m.Fuse);
-                block.SetFloat(FlashId, m.Fuse > 0f && m.Fuse < 0.3f ? 0.5f + 0.5f * Mathf.Sin(m.Time * 34f) : 0f);
+                block.SetFloat(FlashId, 0f);
+                //  촉박하면 이미 줄어든 쪽 테두리까지 달아올라 깜빡인다 — 남은 금빛이 거의 없는 때라 이쪽이 눈에 띈다.
+                block.SetColor(OffId, Color.Lerp(look.PlateFrame.GetColor(OffId), FrameRush, m.Rush * (0.65f + 0.35f * Mathf.Sin(m.Time * 30f))));
+                block.SetColor(OnId, Color.Lerp(FrameCalm, FrameRush, m.Rush));
+                var size = look.PlateFrame.GetVector(SizeId);
+                size.w += 0.006f * Mathf.Min(m.Stage, BrickJarTiming.TopTier) + 0.022f * m.Rush;
+                block.SetVector(SizeId, size);
                 var ink = cell != null ? BrickJarInk.Of(cell.Ink) : Color.white;
                 float wash = Mathf.Max(m.Bleed * 0.42f, m.Reveal * (0.42f + 0.16f * Mathf.Sin(m.Time * 14f)));
                 block.SetColor(PlateId, Color.Lerp(PlateDark, new Color(ink.r, ink.g, ink.b, 1f), wash));

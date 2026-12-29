@@ -60,7 +60,8 @@ namespace LOP
         private readonly Transform lines;
         private readonly Renderer linesRenderer;
         private int nextShard, nextGlint, othersAlive;
-        private float linesAlpha, nextClackAt;
+        private float linesAlpha, nextClackAt, slowIn, slowLeft, linesFade = 4.2f;
+        private bool slowed;
         private Vector3 eye, eyeForward = Vector3.forward, eyeRight = Vector3.right, eyeUp = Vector3.up;
         private Quaternion eyeRotation = Quaternion.identity;
 
@@ -132,6 +133,8 @@ namespace LOP
             chips.Clear();
             confetti.Clear();
             linesAlpha = 0f;
+            slowIn = slowLeft = 0f;
+            Slowness(0f);
             lines.gameObject.SetActive(false);
         }
 
@@ -150,9 +153,39 @@ namespace LOP
                 eyeUp = t.up;
                 eyeRotation = t.rotation;
             }
-            StepShards(dt, camera, myRoot, clearNearEye);
+            StepShards(dt * Slowness(dt), camera, myRoot, clearNearEye);
             StepGlints(dt);
             StepLines(dt, camera);
+        }
+
+        //  터진 조각이 확 퍼진 뒤 공중에서 잠깐 느려졌다가 후두둑 떨어진다. 탑·글자·시계는 느려지지 않는다.
+        private const float SlowDelay = 0.07f, SlowSpeed = 0.14f;
+
+        /// <summary>조각과 불꽃만 잠깐 느리게 흐르게 한다.</summary>
+        public void Slow(float seconds)
+        {
+            slowIn = SlowDelay;
+            slowLeft = seconds;
+        }
+
+        /// <summary>지금 조각이 느려져 있나(시험용).</summary>
+        public bool Slowed => slowed;
+
+        private float Slowness(float dt)
+        {
+            if (slowIn > 0f) slowIn -= dt;
+            else if (slowLeft > 0f) slowLeft -= dt;
+            bool on = slowIn <= 0f && slowLeft > 0f;
+            if (on != slowed)
+            {
+                slowed = on;
+                foreach (var system in new[] { dust, sparks, chips, confetti })
+                {
+                    var main = system.main;
+                    main.simulationSpeed = on ? SlowSpeed : 1f;
+                }
+            }
+            return on ? SlowSpeed : 1f;
         }
 
         private void StepShards(float dt, Camera camera, Transform myRoot, bool clearNearEye)
@@ -278,7 +311,7 @@ namespace LOP
 
         private void StepLines(float dt, Camera camera)
         {
-            linesAlpha = Mathf.Max(0f, linesAlpha - dt * 4.2f);
+            linesAlpha = Mathf.Max(0f, linesAlpha - dt * linesFade);
             bool on = linesAlpha > 0f && camera != null;
             if (lines.gameObject.activeSelf != on) lines.gameObject.SetActive(on);
             if (!on) return;
@@ -413,12 +446,16 @@ namespace LOP
         /// <summary>
         /// 네 층이 함께 터지는 큰 한 방. 빛은 탑 뒤에서 비춰 깨지는 장독이 까맣게 도드라지게 하고, 가운데를 하얗게 덮지 않는다.
         /// </summary>
-        public void Blast(Transform root, int floors)
+        /// <param name="tier">콤보를 이은 채 몇 번째인가(1~3). 둘째는 고리와 금빛 비, 셋째는 양옆 불기둥까지.</param>
+        public void Blast(Transform root, int floors, int tier = 1)
         {
             const float Ped = BrickJarShape.Pedestal, H = BrickJarShape.JarHeight;
             var center = root.TransformPoint(new Vector3(0f, Ped + floors * H * 0.5f, 0f));
             var behind = center + eyeForward * 1.3f;
-            linesAlpha = 0.7f;
+            linesAlpha = 0.6f + 0.1f * tier;
+            linesFade = 4.8f - 0.6f * tier;
+            Slow(0.05f + 0.04f * tier);
+            Encore(root, center, behind, tier);
             //  카메라 양옆으로 스쳐 가는 큰 조각
             for (int i = 0; i < 5; i++)
             {
@@ -467,6 +504,33 @@ namespace LOP
                 Emit(sparks, center + Vector3.up * Random.Range(-1.3f, 1.3f),
                     root.TransformDirection(new Vector3(Mathf.Cos(angle) * speed, Mathf.Sin(angle) * speed * 0.7f + 2f, Random.Range(-5f, 1f))),
                     Random.Range(0.06f, 0.13f), Random.Range(0.35f, 0.85f), SparkColor(i, 5));
+            }
+        }
+
+        //  콤보를 이을수록 얹는 것. 글자가 있는 가운데는 비우고 탑 뒤와 양옆에만 둔다.
+        private void Encore(Transform root, Vector3 center, Vector3 behind, int tier)
+        {
+            if (tier < 2) return;
+            Light(look.Ring, behind, 2f, 17f, 0.6f, new Color(2.4f, 1.6f, 0.5f, 0.85f), 0f, false, 0.12f);
+            Light(look.Burst, behind, 8f, 17f, 0.55f, new Color(2.2f, 1.3f, 0.45f, 0.7f), -22f, false, 0.05f);
+            for (int i = 0; i < 40 + 30 * (tier - 2); i++)
+            {
+                float side = i % 2 == 0 ? 1f : -1f;
+                Emit(confetti, root.TransformPoint(new Vector3(side * Random.Range(0.9f, 1.8f), BrickJarShape.Pedestal + Random.Range(0.4f, 2.2f), 0.6f)),
+                    root.TransformDirection(new Vector3(side * Random.Range(1.5f, 6f), Random.Range(4f, 9.5f), Random.Range(-0.5f, 2.5f))),
+                    Random.Range(0.09f, 0.17f), Random.Range(1.1f, 1.9f), i % 4 == 0 ? Color.white : i % 2 == 0 ? SparkYellow : SparkOrange);
+            }
+            if (tier < 3) return;
+            Light(look.Ring, behind, 1f, 21f, 0.7f, new Color(2.6f, 2.1f, 1.2f, 0.8f), 0f, false, 0.2f);
+            for (int side = -1; side < 2; side += 2)
+            {
+                var foot = root.TransformPoint(new Vector3(side * 2.9f, 0.1f, 0.8f));
+                Light(look.Glow, foot + Vector3.up * 1.2f, 2f, 5f, 0.5f, new Color(2f, 0.9f, 0.25f, 0.8f), 0f, false, 0.05f);
+                Light(look.Flare, foot + Vector3.up * 1.6f, 6f, 2f, 0.35f, Hot, 0f, false, 0.05f);
+                for (int i = 0; i < 55; i++)
+                    Emit(sparks, foot + root.right * Random.Range(-0.25f, 0.25f),
+                        new Vector3(Random.Range(-1.4f, 1.4f), Random.Range(6f, 15f), Random.Range(-1.4f, 1.4f)),
+                        Random.Range(0.08f, 0.16f), Random.Range(0.4f, 0.9f), SparkColor(i, 3));
             }
         }
 

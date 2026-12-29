@@ -146,7 +146,8 @@ namespace LOP
                 r.ArrowMinSpeedMps, r.ArrowMaxSpeedMps, catapult,
                 courseKind == ArcheryCourseKind.Catapult && apple.HasValue && body.HasValue
                     ? new ArcheryAppleMan(apple.Value, body.Value) : null,
-                r.ShakeSettleDegrees, r.ShakeSettleFromS, r.ShakeSettleEndS);
+                r.ShakeSettleDegrees, r.ShakeSettleFromS, r.ShakeSettleEndS,
+                r.ShakeYawHz, r.ShakePitchHz, r.ShakePitchRatio);
         }
 
         //  그 과녁 종류의 띠를 중심에서 바깥 순서로 모은다. 순서가 뒤집히면 바깥 띠가 먼저

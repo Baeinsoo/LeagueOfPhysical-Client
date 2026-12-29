@@ -27,6 +27,7 @@ namespace LOP.UI
         private Label _introTitle;
         private Label _introDetail;
         private VisualElement _bullPopups;
+        private Label _bigHit;
         private Button _leave;
         private System.Action _onLeave;
 
@@ -59,6 +60,8 @@ namespace LOP.UI
             _face.style.flexGrow = 1f;
             Root.Q<VisualElement>("result-face").Add(_face);
             _flash = Root.Q<VisualElement>("flash");
+            _flash.style.backgroundImage = new StyleBackground(_dangerTexture);
+            _bigHit = Root.Q<Label>("big-hit");
             _intro = Root.Q<VisualElement>("intro");
             _introTitle = Root.Q<Label>("intro-title");
             _introDetail = Root.Q<Label>("intro-detail");
@@ -112,9 +115,10 @@ namespace LOP.UI
                 _introTitle.text = _viewModel.IntroTitle;
                 _introDetail.text = _viewModel.IntroDetail;
             }
-            while (_viewModel.TryTakeBull(out var world, out var color))
+            DrawBigHit();
+            while (_viewModel.TryTakePop(out var score, out var world, out var color, out bool bull))
             {
-                SpawnPopup("10!!", world, color, "shootoff-bull-popup", outlined: false);
+                SpawnPopup(score, world, color, bull ? "shootoff-bull-popup" : "shootoff-score-popup", outlined: false);
             }
             while (_viewModel.TryTakeShout(out var text, out var place, out var tint))
             {
@@ -280,7 +284,22 @@ namespace LOP.UI
             return texture;
         }
 
-        //  그 자리에서 글자가 떠오르며 사라진다 — 남의 10점은 "10!!", 터지면 "펑!!".
+        private void DrawBigHit()
+        {
+            bool on = _viewModel.TryGetBigHit(out string text, out var tone, out float scale, out float alpha);
+            _bigHit.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (on == false)
+            {
+                return;
+            }
+            _bigHit.text = text;
+            _bigHit.EnableInClassList("is-bull", tone == ArcheryHitTone.Bull);
+            _bigHit.EnableInClassList("is-miss", tone == ArcheryHitTone.Miss);
+            _bigHit.style.scale = new Scale(new Vector3(scale, scale, 1f));
+            _bigHit.style.opacity = alpha;
+        }
+
+        //  그 자리에서 글자가 떠오르며 사라진다 — 남의 점수는 "이름 9", 터지면 "펑!!".
         private void SpawnPopup(string text, Vector3 world, Color color, string className, bool outlined)
         {
             if (TryToPanel(world, out var at) == false)

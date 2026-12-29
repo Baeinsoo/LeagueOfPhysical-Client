@@ -17,6 +17,8 @@
                 <ui:VisualElement name="gauge-pips" class="shootoff-pips" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <!-- 내 화살의 점수 — "10점!", "아깝다! 9점", "빗나감". -->
+        <ui:Label name="big-hit" class="kit-title shootoff-big-hit" picking-mode="Ignore" />
         <ui:Label name="caption" class="shootoff-caption" picking-mode="Ignore" />
         <ui:VisualElement name="result" class="shootoff-result" picking-mode="Ignore">
             <ui:VisualElement name="result-face" class="shootoff-result-face" picking-mode="Ignore" />

@@ -8,14 +8,16 @@ namespace LOP
     public readonly struct ArcheryArrowLanding
     {
         public readonly string ShooterId;
+        public readonly long FireTick;
         public readonly ArcheryLandingKind Kind;
         public readonly Vector3 Point;
         /// <summary>과녁에 꽂히면서 먼저 꽂힌 화살을 쪼갰다(로빈 후드).</summary>
         public readonly bool SplitArrow;
 
-        public ArcheryArrowLanding(string shooterId, ArcheryLandingKind kind, Vector3 point, bool splitArrow)
+        public ArcheryArrowLanding(string shooterId, long fireTick, ArcheryLandingKind kind, Vector3 point, bool splitArrow)
         {
             ShooterId = shooterId;
+            FireTick = fireTick;
             Kind = kind;
             Point = point;
             SplitArrow = splitArrow;

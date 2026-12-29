@@ -69,6 +69,14 @@ namespace LOP
             => impacts.TryGetValue((shooterId, fireTick), out impact);
 
         /// <summary>
+        /// 그 화살이 <paramref name="tick"/>까지 어디에도 안 꽂혔다고 말할 수 있나. 남의 화살은 이미 한참 날아간 뒤에
+        /// 목록에 들어오므로, 아직 안 따져 본 화살을 "안 꽂혔다"로 읽으면 맞은 화살이 빗나간 것으로 보인다.
+        /// </summary>
+        public bool HasPassedUntouched(string shooterId, long fireTick, long tick)
+            => impacts.ContainsKey((shooterId, fireTick)) == false
+            && checkedUpToTick.TryGetValue((shooterId, fireTick), out long checkedTo) && checkedTo >= tick;
+
+        /// <summary>
         /// 그 화살이 <b>꽂힌 순간의 월드 좌표</b>. 화면이 "+10"을 거기서 띄우는 데 쓴다.
         ///
         /// <para>꽂힌 *뒤*의 자리가 아니라 <b>그 순간</b>이다 — 과녁은 계속 움직이지만 점수 표시는

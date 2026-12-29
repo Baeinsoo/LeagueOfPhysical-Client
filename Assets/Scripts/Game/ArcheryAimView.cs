@@ -31,7 +31,26 @@ namespace LOP
         /// 만작일 때의 화각. 화면만 바뀐다 — 조준은 카메라가 보는 방향(각도)이라 시뮬·판정은 화각을 모른다.
         /// </summary>
         public static float DrawnFovFor(ArcheryCourseKind kind)
-            => kind == ArcheryCourseKind.Catapult ? CatapultDrawnFov : DrawnFov;
+            => kind == ArcheryCourseKind.Catapult ? CatapultDrawnFov
+             : kind == ArcheryCourseKind.ShootOff ? ShootOffDrawnFov : DrawnFov;
+
+        /// <summary>물풍선 양궁: 안 당겼을 때, 당겼을 때, 머리 위 바늘을 볼 때, 바다까지 볼 때의 화각.</summary>
+        public const float ShootOffWideFov = 54f;
+        public const float ShootOffDrawnFov = 28f;
+        public const float NeedleFov = 40f;
+        public const float SeaFov = 60f;
+
+        /// <summary>반높이 <paramref name="halfHeight"/>(m)가 이 거리에서 화면에 꽉 차는 화각(도).</summary>
+        public static float FovFor(float halfHeight, float distance)
+            => 2f * Mathf.Atan2(halfHeight, distance) * Mathf.Rad2Deg;
+
+        /// <summary>물풍선 양궁의 화각. 겨눔 → 쏜 뒤 과녁 바라보기 → 결과 순서로 뒤의 것이 이긴다.</summary>
+        public static float ShootOffFov(float draw, float look, float lookFov, float wide, float sea)
+        {
+            float fov = Mathf.Lerp(ShootOffWideFov, ShootOffDrawnFov, draw);
+            fov = Mathf.Lerp(fov, lookFov, look);
+            return Mathf.Lerp(fov, Mathf.Lerp(NeedleFov, SeaFov, sea), wide);
+        }
 
         private const float FovLerpPerSecond = 8f;
 
@@ -54,11 +73,13 @@ namespace LOP
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryConfig config;
+        private readonly ArcheryShootOffCameraRig rig;
 
         public ArcheryAimView(PlayerInputManager input,
                               CameraController cameraController, IPlayerContext playerContext,
                               GameFramework.World.EntityRegistry entityRegistry,
-                              GameFramework.Runner.IRunner runner, ArcheryConfig config)
+                              GameFramework.Runner.IRunner runner, ArcheryConfig config,
+                              ArcheryShootOffCameraRig rig)
         {
             this.input = input;
             this.cameraController = cameraController;
@@ -66,6 +87,7 @@ namespace LOP
             this.entityRegistry = entityRegistry;
             this.runner = runner;
             this.config = config;
+            this.rig = rig;
         }
 
         public void LateTick()
@@ -100,9 +122,12 @@ namespace LOP
             shownDrawRatio = Mathf.MoveTowards(
                 shownDrawRatio, target, ratePerSecond * Time.deltaTime);
 
+            float fov = config.CourseKind == ArcheryCourseKind.ShootOff
+                ? ShootOffFov(shownDrawRatio, rig.Look, rig.LookFov, rig.Wide, rig.Sea01)
+                : Mathf.Lerp(WideFov, DrawnFovFor(config.CourseKind), shownDrawRatio);
             camera.fieldOfView = Mathf.Lerp(
                 camera.fieldOfView,
-                Mathf.Lerp(WideFov, DrawnFovFor(config.CourseKind), shownDrawRatio),
+                fov,
                 Time.deltaTime * FovLerpPerSecond);
         }
 

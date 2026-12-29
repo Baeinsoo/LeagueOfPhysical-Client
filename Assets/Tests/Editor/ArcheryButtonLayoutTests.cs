@@ -76,11 +76,11 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 과녁_팡팡만_오른쪽_아무_데나_당긴다()
+        public void 과녁_팡팡과_물풍선_양궁은_오른쪽_아무_데나_당긴다()
         {
             foreach (ArcheryCourseKind kind in System.Enum.GetValues(typeof(ArcheryCourseKind)))
             {
-                Assert.AreEqual(kind == ArcheryCourseKind.Catapult, LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(kind), kind.ToString());
+                Assert.AreEqual(kind == ArcheryCourseKind.Catapult || kind == ArcheryCourseKind.ShootOff, LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(kind), kind.ToString());
             }
         }
 

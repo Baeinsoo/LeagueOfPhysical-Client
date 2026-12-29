@@ -241,10 +241,9 @@ namespace LOP.UI
             }
 
             int seatRound = course.SeatRoundAt((long)Math.Floor(renderTick), start);
-            if (seatRound != lastSeatRound)
+            if (seatRound != lastSeatRound && FaceTarget(seatRound))
             {
                 lastSeatRound = seatRound;
-                FaceTarget(seatRound);
             }
         }
 
@@ -258,22 +257,25 @@ namespace LOP.UI
             return round == course.StepCount - 1 ? text + "  ·  마지막 화살!" : text;
         }
 
-        //  과녁마다 서는 거리가 달라 내 자리에서 보는 방향이 조금씩 다르다 — 새 라운드 과녁을 보게 돌려 둔다.
-        private void FaceTarget(int round)
+        //  새 라운드 과녁이 화면에 바로 보이게 돌려 둔다. 결과를 보는 동안 일어나 돌아가는 것이 안 보인다.
+        private bool FaceTarget(int round)
         {
-            var lane = course.SharedLane;
-            if (cameraController == null || lane == null || round < 0 || round >= config.Range.Stands.Count)
+            var center = course.ShootOffCenterAt(round);
+            if (cameraController == null || cameraController.Target == null || center.HasValue == false)
             {
-                return;
+                return false;   // 맵이나 내 몸이 아직 없다 — 다음 프레임에 다시(카메라는 몸이 붙을 때 각을 새로 잡는다)
             }
             var mine = entityRegistry.Get(gameDataStore.userEntityId)?.Get<GameFramework.World.Transform>();
             if (mine == null)
             {
-                return;
+                return false;
             }
-            Vector3 target = lane.Value.Stands[config.Range.Stands[round].StandIndex];
-            float yaw = ArcheryShootOffIntro.YawToward(mine.Position.ToUnity(), target);
-            cameraController.AimBy(new Vector2(Mathf.DeltaAngle(cameraController.Yaw, yaw), 0f));
+            Vector3 eye = mine.Position.ToUnity() + Vector3.up * ArcheryAimSystem.EyeHeight;
+            var offset = new Vector2((UnityEngine.Random.value < 0.5f ? -1f : 1f) * UnityEngine.Random.Range(1.3f, 2f),
+                                     UnityEngine.Random.Range(-0.9f, 1.1f));
+            Vector2 aim = ArcheryShootOffIntro.StartAim(eye, center.Value, course.FaceRadiusAt(round), offset);
+            cameraController.AimBy(CameraController.StepToward(cameraController.Yaw, cameraController.Pitch, aim.x, -aim.y, 1f));
+            return true;
         }
 
         //  풍덩 장면이 다 지나간 다음에 띄운다.
@@ -322,15 +324,15 @@ namespace LOP.UI
             tags.Clear();
             float t = board.ShowTime;
             bool wide = cameraRig.Wide > 0.6f;
-            //  겨누는 1인칭에서는 과녁 둘레를 비운다.
-            if (wide == false && cameraRig.Blend > 0.2f)
+            //  쏘는 동안은 과녁만 보인다. 머리 위 이야기는 결과 화면에서만.
+            if (wide == false)
             {
                 return;
             }
             foreach (var id in board.Ids)
             {
                 bool mine = id == gameDataStore.userEntityId;
-                if ((mine && wide == false) || needleView.TryGetTagPoint(id, out var at) == false || board.TryGet(id, out var line) == false)
+                if (needleView.TryGetTagPoint(id, out var at) == false || board.TryGet(id, out var line) == false)
                 {
                     continue;
                 }

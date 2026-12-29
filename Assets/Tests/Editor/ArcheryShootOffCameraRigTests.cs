@@ -66,7 +66,7 @@ namespace LOP.Tests
         {
             var pose = ArcheryShootOffCameraRig.ClosePose(Vector3.zero, Vector3.forward, count, 0f, 0f);
             var toView = Quaternion.Inverse(pose.rotation);
-            float tan = Mathf.Tan(30f * Mathf.Deg2Rad);
+            float tan = Mathf.Tan(ArcheryAimView.NeedleFov * 0.5f * Mathf.Deg2Rad);
             float side = (count - 1) * 0.5f * ArcheryShootOffSeats.SpacingMeters;
             float top = 1.9f + 1.3f + 0.07f * ArcheryNeedle.StartSteps(count);
             foreach (float x in new[] { -side, side })
@@ -76,6 +76,8 @@ namespace LOP.Tests
                 Vector3 feet = toView * (new Vector3(x, 0.3f, 0f) - pose.position);
                 Assert.LessOrEqual(-feet.y / feet.z, tan, "몸이 잘린다");
                 Assert.LessOrEqual(Mathf.Abs(needle.x / needle.z), tan * 16f / 9f * 0.95f, "옆이 잘린다");
+                //  풍선이 화면을 꽉 채우면 답답하다 — 지름(0.76m)이 화면 세로의 12%를 안 넘는다.
+                Assert.LessOrEqual(0.38f / needle.z / tan, 0.12f, "너무 가깝다");
             }
         }
 

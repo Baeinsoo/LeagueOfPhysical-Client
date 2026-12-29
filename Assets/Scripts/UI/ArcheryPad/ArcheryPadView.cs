@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace LOP.UI
 {
     /// <summary>
-    /// Archery 조작 화면. 화면을 끌면 <b>겨누기만</b> 한다(과녁 팡팡은 왼쪽 절반만 — 오른쪽 절반은
+    /// Archery 조작 화면. 화면을 끌면 <b>겨누기만</b> 한다(과녁 팡팡과 물풍선 양궁은 왼쪽 절반만 — 오른쪽 절반은
     /// 아무 데나 활 버튼이다). 오른쪽 <b>활 버튼</b>을 누르면 활이
     /// 올라오고, 쥔 채 끌면 그 손가락도 겨누고, 떼면 쏜다. 왼쪽 아래 <b>시위 풀기 버튼</b>은 활을 든
     /// 동안만 보이고, 당기는 중에 다른 손가락으로 누르거나 활 손가락을 끌어와 그 위에서 떼면
@@ -149,18 +149,20 @@ namespace LOP.UI
                     _arrows.text = $"화살 {left}";
                 }
 
-                //  조준점은 시위가 걸린 동안만 보인다(DrawArmed = aim.DrawRatio가 임계치 이상) —
+                //  작은 조준점은 시위가 걸린 동안만 보인다(DrawArmed = aim.DrawRatio가 임계치 이상) —
                 //  안 걸렸을 때 띄워 두면 판 전체를 보는 시야를 가리고, "아직 안 걸렸다"가
                 //  손에 안 읽혀 취소를 고르기 어려워진다.
                 //  ⚠️ 이 값은 시뮬 상태를 그대로 읽으므로, 손을 뗀 뒤에도 aim.DrawRatio가
                 //  DrawFallPerSecond 속도로 천천히 풀린다 — 만작에서 놓으면 임계치 아래로
                 //  내려가기까지 0.2초 남짓 조준점이 화면에 남는다. 화면이 따로 세면 갈라진다.
                 bool armed = _viewModel.DrawArmed;
-                _reticle.style.display = armed ? DisplayStyle.Flex : DisplayStyle.None;
-                if (armed)
+                bool aiming = _viewModel.AimVisible;
+                _reticle.style.display = aiming ? DisplayStyle.Flex : DisplayStyle.None;
+                if (aiming)
                 {
-                    //  당길수록 조준점이 조여든다 — 얼마나 당겼는지가 한눈에 보인다.
-                    float scale = Mathf.Lerp(1.4f, 1f, _viewModel.DrawRatio);
+                    float scale = _viewModel.ReticleScale;
+                    _reticle.EnableInClassList("is-big", _viewModel.BigReticle);
+                    _reticle.EnableInClassList("is-tired", _viewModel.AimIsTired);
                     _reticle.style.scale = new StyleScale(new Scale(new Vector2(scale, scale)));
                     _reticle.EnableInClassList("is-calm", _viewModel.AimIsCalm);
                 }
@@ -200,7 +202,7 @@ namespace LOP.UI
             }
             _ringPhase = phase;
 
-            if (phase == ArcheryDrawRing.Phase.Hidden)
+            if (phase == ArcheryDrawRing.Phase.Hidden || _viewModel.BigReticle)
             {
                 _drawRing.style.display = DisplayStyle.None;
                 return;

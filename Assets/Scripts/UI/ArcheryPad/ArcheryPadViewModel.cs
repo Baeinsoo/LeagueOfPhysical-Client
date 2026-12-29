@@ -53,11 +53,34 @@ namespace LOP.UI
             return entity?.Get<ArcheryAim>()?.DrawRatio ?? 0f;
         }
 
-        /// <summary>활 버튼. 모두의 바늘을 보는 동안과 바다에 빠진 뒤에는 쏠 수 없으니 치운다.</summary>
-        public bool ShowBow => cameraRig.Wide < 0.5f;
+        /// <summary>활 버튼. 이미 쐈거나, 모두의 바늘을 보는 동안과 바다에 빠진 뒤에는 쏠 수 없으니 치운다.</summary>
+        public bool ShowBow => cameraRig.Wide < 0.5f && cameraRig.Look < 0.5f;
 
         /// <summary>지금이 쏘기 좋은 순간인가 — 조준점이 초록으로 알려 준다.</summary>
         public bool AimIsCalm => DrawArmed && ArcheryShake.IsCalm(aimView.MyHeldSeconds, config);
+
+        private const float TiredRatio = 0.6f;
+
+        public bool AimIsTired => BigReticle && Holding && AimIsCalm == false
+            && aimView.MyHeldSeconds > config.ShakeFreeSeconds && ShakeRatio > TiredRatio;
+
+        public bool BigReticle => course.IsShootOff;
+
+        /// <summary>물풍선 양궁은 당기기 전에도 보인다 — 어디를 겨누고 있는지 알아야 과녁까지 끌어간다.</summary>
+        public bool AimVisible => BigReticle ? ShowBow : DrawArmed;
+
+        public float ReticleScale => BigReticle ? BigReticleScale(Holding && aimView.MyHeldSeconds > 0f, ShakeRatio) : SmallReticleScale(DrawRatio);
+
+        /// <summary>떨리는 만큼 벌어지고, 가라앉으면 조여든다.</summary>
+        public static float BigReticleScale(bool holding, float shakeRatio)
+            => holding ? 0.62f + 1.15f * Mathf.Clamp01(shakeRatio) : 1f;
+
+        /// <summary>당길수록 조여든다.</summary>
+        public static float SmallReticleScale(float drawRatio) => Mathf.Lerp(1.4f, 1f, drawRatio);
+
+        //  지금 떨림이 가장 심할 때의 몇 배인가(0~1).
+        private float ShakeRatio => config.ShakeMaxDegrees <= 0f ? 0f
+            : ArcheryShake.AmplitudeDegrees(aimView.MyHeldSeconds, 1f, config) / config.ShakeMaxDegrees;
 
         /// <summary>점수·남은 화살 글자. 물풍선 양궁은 한 발씩이고 점수 대신 바늘 칸이 전부라 감춘다.</summary>
         public bool ShowScoreboard => course.IsShootOff == false;
@@ -92,8 +115,9 @@ namespace LOP.UI
         /// 그 구석을 스틱이 가져가면 거기서 누른 손가락이 활을 못 든다.</summary>
         public bool ShowMoveStick => course.MoveSpeed > 0f;
 
-        /// <summary>과녁 팡팡만 오른쪽 아무 데나 눌러 당긴다. 화살 수가 정해진 코스는 잘못 닿은 한 발이 아까워 버튼으로만 당긴다.</summary>
-        public static bool RightSideDrawsFor(ArcheryCourseKind kind) => kind == ArcheryCourseKind.Catapult;
+        /// <summary>오른쪽 아무 데나 눌러 당기나. 살짝 닿았다 떼면 안 나가므로 한 발씩 쏘는 물풍선 양궁도 괜찮다.</summary>
+        public static bool RightSideDrawsFor(ArcheryCourseKind kind)
+            => kind == ArcheryCourseKind.Catapult || kind == ArcheryCourseKind.ShootOff;
 
         public bool RightSideDraws => RightSideDrawsFor(config.CourseKind);
 

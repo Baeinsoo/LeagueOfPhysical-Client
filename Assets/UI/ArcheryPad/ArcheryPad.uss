@@ -218,6 +218,30 @@
     border-bottom-left-radius: 3px; border-bottom-right-radius: 3px;
 }
 
+/* 물풍선 양궁의 큰 조준점 — 웹 시안과 같은 크기(화면 세로의 약 10%). 남색 테두리가 있어 흰·노란 띠 위에서도 보인다. */
+.archery-reticle-ring { position: absolute; display: none; }
+.archery-reticle.is-big {
+    width: 108px; height: 108px; margin-left: -54px; margin-top: -54px;
+    border-left-width: 18px; border-right-width: 18px; border-top-width: 18px; border-bottom-width: 18px;
+    border-left-color: rgb(20, 38, 77); border-right-color: rgb(20, 38, 77); border-top-color: rgb(20, 38, 77); border-bottom-color: rgb(20, 38, 77);
+    border-top-left-radius: 54px; border-top-right-radius: 54px; border-bottom-left-radius: 54px; border-bottom-right-radius: 54px;
+}
+.archery-reticle.is-big > .archery-reticle-ring {
+    display: flex; left: -13px; right: -13px; top: -13px; bottom: -13px;
+    border-left-width: 8px; border-right-width: 8px; border-top-width: 8px; border-bottom-width: 8px;
+    border-left-color: rgb(255, 255, 255); border-right-color: rgb(255, 255, 255); border-top-color: rgb(255, 255, 255); border-bottom-color: rgb(255, 255, 255);
+    border-top-left-radius: 50px; border-top-right-radius: 50px; border-bottom-left-radius: 50px; border-bottom-right-radius: 50px;
+}
+.archery-reticle.is-big > .archery-reticle-dot {
+    width: 24px; height: 24px; background-color: rgb(255, 255, 255);
+    border-left-width: 5px; border-right-width: 5px; border-top-width: 5px; border-bottom-width: 5px;
+    border-left-color: rgb(20, 38, 77); border-right-color: rgb(20, 38, 77); border-top-color: rgb(20, 38, 77); border-bottom-color: rgb(20, 38, 77);
+    border-top-left-radius: 12px; border-top-right-radius: 12px; border-bottom-left-radius: 12px; border-bottom-right-radius: 12px;
+}
+.archery-reticle.is-big.is-calm > .archery-reticle-ring { border-left-color: rgb(125, 255, 158); border-right-color: rgb(125, 255, 158); border-top-color: rgb(125, 255, 158); border-bottom-color: rgb(125, 255, 158); }
+.archery-reticle.is-big.is-calm > .archery-reticle-dot { background-color: rgb(125, 255, 158); }
+.archery-reticle.is-big.is-tired > .archery-reticle-ring { border-left-color: rgb(255, 138, 122); border-right-color: rgb(255, 138, 122); border-top-color: rgb(255, 138, 122); border-bottom-color: rgb(255, 138, 122); }
+
 /* ── 착탄 기록판 ───────────────────────────────────────────────────
    화면 오른쪽 위. 과녁 면을 1로 본 좌표를 그대로 그리므로, 12m(40cm)든 90m(122cm)든
    같은 그림 위에서 비교된다. 띠 원과 점은 View가 코드로 만들어 넣는다. */

@@ -68,16 +68,32 @@ namespace LOP.Tests
             return line.Count;
         }
 
+        [Test]
+        public void 결과_화면이_닫히면_다음_과녁을_미리_세운다()
+        {
+            var root = new GameObject("lane");
+            var lane = root.AddComponent<ArcheryLane>();
+            lane.Stands = new[] { root.transform };
+            var layout = ArcheryRangeLayout.From(new List<ArcheryLane> { lane });
+            var course = Course(4, 3, layout);
+            Object.DestroyImmediate(root);
+            long shown = course.ResultEndTick(0, 0);
+            Assert.AreEqual(0, ArcheryTargetView.DrawnStep(course, shown - 1, 0));
+            Assert.AreEqual(1, ArcheryTargetView.DrawnStep(course, shown, 0));
+            Assert.AreEqual(0, course.IndexAt(shown, 0), "아직 쏠 수는 없다");
+            Assert.AreEqual(-1, ArcheryTargetView.DrawnStep(course, 0, long.MaxValue));
+        }
+
         private sealed class Seed : IMatchSeed { public ulong Value => 1UL; }
 
-        private static ArcheryCourse Course(int players, int rounds)
+        private static ArcheryCourse Course(int players, int rounds, ArcheryRangeLayout layout = null)
         {
             var stands = new List<ArcheryRangeStand>();
             for (int i = 0; i < rounds; i++) { stands.Add(new ArcheryRangeStand(0, 10f, 250, 0f, 0f)); }
             var config = new ArcheryConfig(120, 3, 5, 3.5f, 0.3f, 0.6f, 1.2f, 0f, 1f, 1.2f, 2.5f, 0f, 1.2f, 2.4f, 12, 20,
                                            new List<ArcheryTargetKind>(), ArcheryCourseKind.ShootOff, 0,
                                            new ArcheryRangeSettings(default, stands, 200));
-            var course = new ArcheryCourse(config, new Seed(), new string[0], 0.02f, () => null);
+            var course = new ArcheryCourse(config, new Seed(), new string[0], 0.02f, () => layout);
             course.SetRosterCount(players);
             return course;
         }

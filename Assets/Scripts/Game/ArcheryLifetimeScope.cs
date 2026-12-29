@@ -106,7 +106,7 @@ namespace LOP
             builder.Register<ArcheryNeedleBoard>(Lifetime.Singleton);
             builder.RegisterEntryPoint<ArcheryNeedleView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryNeedleSound>();
-            //  한 발 승부 카메라 — 평소 3인칭, 당기는 동안만 1인칭.
+            //  사대 한 줄 코스 카메라 — 투석기는 당기는 동안만 1인칭, 물풍선 양궁은 쏠 때까지 늘 1인칭.
             builder.RegisterEntryPoint<ArcheryShootOffCameraRig>().AsSelf();
             builder.RegisterEntryPoint<ArcheryBowView>().AsSelf();   // 내 화면에만 보이는 활과 손
             builder.RegisterEntryPoint<ArcheryAudio>().As<IArcherySound>();

@@ -21,6 +21,7 @@ namespace LOP
         private readonly LOP.MasterData.LOPMasterData md;
         private readonly ArcheryFestivalKit kit;
         private readonly ArcheryNeedleBoard board;
+        private readonly ArcheryShootOffCameraRig cameraRig;
 
         private readonly List<ArcheryTarget> targets = new List<ArcheryTarget>();
         private readonly Dictionary<(int wave, int slot), GameObject> drawn
@@ -47,8 +48,10 @@ namespace LOP
                                  IUserDataStore userDataStore,
                                  LOP.MasterData.LOPMasterData md,
                                  ArcheryFestivalKit kit,
-                                 ArcheryNeedleBoard board)
+                                 ArcheryNeedleBoard board,
+                                 ArcheryShootOffCameraRig cameraRig)
         {
+            this.cameraRig = cameraRig;
             this.board = board;
             this.runner = runner;
             this.world = world;
@@ -57,6 +60,16 @@ namespace LOP
             this.userDataStore = userDataStore;
             this.md = md;
             this.kit = kit;
+        }
+
+        /// <summary>
+        /// 지금 그릴 단계. 물풍선 양궁은 결과 화면이 닫히면 다음 과녁을 미리 세워 둔다 — 지난 과녁이 남아 있으면
+        /// 거기에 맞춰 겨누다가 라운드가 열리는 순간 과녁이 바뀐다.
+        /// </summary>
+        public static int DrawnStep(ArcheryCourse course, long tick, long start)
+        {
+            int step = course.IndexAt(tick, start);
+            return course.IsShootOff && step >= 0 ? Mathf.Max(step, course.SeatRoundAt(tick, start)) : step;
         }
 
         public void LateTick()
@@ -76,7 +89,7 @@ namespace LOP
             double renderTick = (runner.tickUpdater.elapsedTime - interval) / interval;
 
             //  어느 단계인지는 틱 단위 사실이라 여기는 정수로 묻는다.
-            int step = course.IndexAt((long)System.Math.Floor(renderTick), world.GameplayStartTick);
+            int step = DrawnStep(course, (long)System.Math.Floor(renderTick), world.GameplayStartTick);
 
             targets.Clear();
             if (step >= 0 && (course.StepCount == 0 || step < course.StepCount) && board.HidesTarget(step) == false)
@@ -92,7 +105,8 @@ namespace LOP
                 {
                     continue;   // 누군가 먹었다
                 }
-                if (ArcheryTargetMotion.IsAlive(targets[i], renderTick, (float)interval) == false)
+                bool early = course.IsShootOff && renderTick < targets[i].SpawnTick;   // 미리 세워 둔 다음 과녁
+                if (early == false && ArcheryTargetMotion.IsAlive(targets[i], renderTick, (float)interval) == false)
                 {
                     continue;   // 아직 안 솟았거나 이미 떨어졌다
                 }
@@ -186,6 +200,11 @@ namespace LOP
             {
                 DestroyDrawn(drawn[stale[i]]);
                 drawn.Remove(stale[i]);
+            }
+            bool shown = cameraRig.FocusOnNeedles == false;
+            foreach (var visual in drawn.Values)
+            {
+                if (visual.activeSelf != shown) { visual.SetActive(shown); }
             }
         }
 

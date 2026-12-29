@@ -5,14 +5,11 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 위험도가 한계(300%)에 닿은 탈락의 그림. 한계 직전이면 발밑 뚜껑이 덜컹거리고,
-    /// 탈락하면 뚜껑이 열리며 스프링 달린 권투 장갑이 몸을 위로 쳐 날린다.
+    /// 위험도가 한계(300%)에 닿은 탈락의 그림. 발밑 뚜껑이 열리며 스프링 달린 권투 장갑이 몸을 위로 쳐 날린다.
     /// 탈락은 서버가 정하고 여기선 그리기만 한다. 날아가는 몸은 복제한 그림이라 아무와도 부딪히지 않는다.
     /// </summary>
     public sealed class KnockbackLimitOutView : IStartable, System.IDisposable
     {
-        /// <summary>한계까지 이만큼 남으면 발밑 뚜껑이 덜컹거린다.</summary>
-        public const int LidMargin = 20;
         //  몸은 탈락 소식과 같은 프레임에 치워질 수 있어 미리 복제해 둔다. 한 번에 이만큼 오르는 공격은 없다.
         private const int StandInMargin = 100;
 
@@ -39,7 +36,6 @@ namespace LOP
         {
             public Vector3 position;
             public Quaternion rotation;
-            public GameObject lid;
             public GameObject standIn;
         }
 
@@ -78,9 +74,6 @@ namespace LOP
             this.gloveModel = gloveModel;
             this.sound = sound;
         }
-
-        /// <summary>발밑 뚜껑이 덜컹거릴 때인가. 한계가 없는 맵(0)은 늘 false.</summary>
-        public static bool ShowsLid(int percent, int limit) => limit > 0 && percent >= limit - LidMargin;
 
         /// <summary>장갑이 올라온 높이. 빠르게 튀어나와 살짝 출렁이다가 내려간다.</summary>
         public static float SpringHeight(float t)
@@ -135,13 +128,6 @@ namespace LOP
                 if (w.standIn == null) w.standIn = StandInOf(visual);
                 w.position = visual.transform.position;
                 w.rotation = visual.transform.rotation;
-
-                bool lid = ShowsLid(percent, config.DangerLimit) && !state.IsEliminated(id) && state.AliveCount > 1
-                    && KnockbackTeamRingView.ShowsRing(w.position.y);
-                if (lid && w.lid == null) w.lid = Lid(root.transform, "Lid");
-                if (w.lid == null) continue;
-                if (w.lid.activeSelf != lid) w.lid.SetActive(lid);
-                if (lid) Rattle(w.lid.transform, w.position, Time.time);
             }
 
             gone.Clear();
@@ -154,15 +140,6 @@ namespace LOP
                 Object.Destroy(launches[i].root);
                 launches.RemoveAt(i);
             }
-        }
-
-        //  뚜껑은 땅에 붙어 양쪽이 번갈아 들썩인다.
-        private static void Rattle(Transform lid, Vector3 at, float time)
-        {
-            float tilt = Mathf.Sin(time * 34f) * 5f;
-            float roll = Mathf.Sin(time * 27f + 1f) * 4f;
-            lid.position = new Vector3(at.x, 0.07f + Mathf.Abs(Mathf.Sin(time * 17f)) * 0.05f, at.z);
-            lid.rotation = Quaternion.Euler(tilt, 0f, roll);
         }
 
         private void OnStateChanged()
@@ -318,7 +295,6 @@ namespace LOP
         private void Forget(string id)
         {
             if (!watched.TryGetValue(id, out var w)) return;
-            if (w.lid != null) Object.Destroy(w.lid);
             if (w.standIn != null) Object.Destroy(w.standIn);
             watched.Remove(id);
         }

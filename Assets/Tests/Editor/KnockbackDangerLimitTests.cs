@@ -35,14 +35,6 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 뚜껑은_한계_직전에만_덜컹거린다()
-        {
-            Assert.IsFalse(KnockbackLimitOutView.ShowsLid(279, 300));
-            Assert.IsTrue(KnockbackLimitOutView.ShowsLid(280, 300));
-            Assert.IsFalse(KnockbackLimitOutView.ShowsLid(999, 0));
-        }
-
-        [Test]
         public void 장갑은_튀어나왔다_들어가고_뚜껑은_다시_닫힌다()
         {
             Assert.AreEqual(0f, KnockbackLimitOutView.SpringHeight(0f));

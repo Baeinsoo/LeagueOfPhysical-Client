@@ -11,7 +11,7 @@ namespace LOP
     public enum KnockbackSfx
     {
         Shot, Empty, Hit, HitBig, Hurt, Bump, Blast, SuperWindup, SuperSlam, CrateWhistle, CrateLand, Pick,
-        Sizzle, Ko, KoMine, Reveal, Drum, Gong, FanfareWin, FanfareLose, Block,
+        Sizzle, Ko, KoMine, Reveal, Drum, Gong, FanfareWin, FanfareLose, Block, Spring,
     }
 
     public interface IKnockbackSound
@@ -160,6 +160,7 @@ namespace LOP
                 // 필살기는 아이템 시안 L500·L506(두 테마 같음).
                 case KnockbackSfx.SuperWindup: return new[] { T(300, 900, 0.25f, Wave.Square, 0.08f) };
                 case KnockbackSfx.SuperSlam: return new[] { T(140, 40, 0.4f, Wave.Square, 0.3f), N(0.3f, 0.35f, Filter.LowPass, 2500, 200, 0.8f) };
+                case KnockbackSfx.Spring: return new[] { T(150, 900, 0.16f, Wave.Triangle, 0.4f), T(620, 480, 0.12f, Wave.Triangle, 0.2f, 0.16f), T(560, 430, 0.14f, Wave.Triangle, 0.12f, 0.28f) };
                 case KnockbackSfx.FanfareWin: return Notes(new[] { 392f, 523f, 659f, 784f, 1046f }, 0.28f, Wave.Triangle, 0.26f, 0.13f);
                 case KnockbackSfx.FanfareLose: return Notes(new[] { 392f, 349f, 311f, 262f }, 0.28f, Wave.Triangle, 0.26f, 0.13f);
             }

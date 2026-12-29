@@ -155,7 +155,7 @@ namespace LOP
 
                 bool on = KnockbackItemDisplay.BlinkOn(renderTick, item.ExpireTick, (float)interval);
                 entry.root.SetActive(on);
-                if (entry.label != null) entry.label.SetActive(on);
+                ShowLabel(entry, on);
                 if (!on) continue;
 
                 float hover = HoverHeight + HoverAmplitude * Mathf.Sin(Time.unscaledTime * HoverSpeed + item.Id);
@@ -187,7 +187,7 @@ namespace LOP
                 {
                     entry.goneSince = Time.unscaledTime;
                     entry.root.SetActive(false);
-                    if (entry.label != null) entry.label.SetActive(false);
+                    ShowLabel(entry, false);
                 }
                 else if (Time.unscaledTime - entry.goneSince >= WaitForPickupSeconds)
                 {
@@ -233,11 +233,24 @@ namespace LOP
             document.visualTreeAsset = uxml;
             document.worldSpaceSize = new Vector2(160f, 60f);
             go.SetActive(true);
-            var label = document.rootVisualElement.Q<Label>("percent-text");
+            entry.label = go;
+            WriteLabel(entry, text, color);
+        }
+
+        //  UIDocument는 껐다 켤 때마다 글자를 새로 만든다 — 깜박여 다시 켜질 때 이름을 다시 쓴다.
+        private static void ShowLabel(Entry entry, bool on)
+        {
+            if (entry.label == null || entry.label.activeSelf == on) return;
+            entry.label.SetActive(on);
+            if (on) WriteLabel(entry, KnockbackItemDisplay.NameOf(entry.kind), KnockbackItemDisplay.ColorOf(entry.kind));
+        }
+
+        private static void WriteLabel(Entry entry, string text, Color color)
+        {
+            var label = entry.label.GetComponent<UIDocument>().rootVisualElement.Q<Label>("percent-text");
             label.text = text;
             label.style.color = color;
             label.style.fontSize = 30;
-            entry.label = go;
             entry.text = label;
         }
 

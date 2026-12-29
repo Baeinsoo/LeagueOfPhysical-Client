@@ -75,7 +75,7 @@ namespace LOP
             return new KnockbackConfig(r.MatchDurationSeconds, r.MoveSpeed, r.MoveGain, r.ArenaRadius,
                                        r.TileSize, r.HoleRadius, r.FallDepth, r.SpawnRadius,
                                        r.ShotSpeed, r.ShotRange, r.ShotRadius, r.HitRadius, r.AmmoMax, r.ReloadSeconds, r.FireCooldownSeconds, r.Recoil, r.DamagePerHit, r.KnockbackBase, r.KnockbackScale, r.KnockbackCarry, r.StunBase, r.StunScale, r.StunGain, r.BodyRestitution, r.ZoneFirstRevealSeconds,
-                                       ZoneStages(r.ZoneRadiusScale),
+                                       ZoneStages(r.ZoneRadiusScale, r.ZoneTimeScale),
                                        new KnockbackPillarLayout(r.PillarCount, r.PillarRingRadius, r.PillarRadius, r.PillarHeight),
                                        edgeMode, r.HazardDamagePerSecond, r.HazardSpeedScale,
                                        r.CrateFirstSeconds, r.CrateIntervalSeconds, r.CrateWarnSeconds, r.CratePickupRadius, r.BlastRadius,
@@ -86,17 +86,19 @@ namespace LOP
                                        r.SuperRadius, r.SuperWindupSeconds, r.SuperSpeedScale,
                                        r.ItemWeightSpread, r.ItemWeightShield, r.SpreadAngleDegrees, r.ItemOverflowGauge,
                                        r.CapsuleStartSeconds, r.CapsuleDropWarnSeconds,
-                                       r.CapsuleLifeSeconds, r.ItemWeightGlove, r.ItemWeightRapid, r.GloveRadiusPerLevel, r.GloveForcePerLevel, r.RapidSeconds, r.RapidReloadSeconds);
+                                       r.CapsuleLifeSeconds, r.ItemWeightGlove, r.ItemWeightRapid, r.GloveRadiusPerLevel, r.GloveForcePerLevel, r.RapidSeconds, r.RapidReloadSeconds,
+                                       r.DangerLimit, r.SuddenDeathSeconds);
         }
 
         //  엑셀 줄이 옮겨져도 1단계부터 순서대로 나가도록 id로 정렬한다. 원 밖 피해는 이 모드에 없다(0).
-        //  원 단계 표는 모든 맵이 같이 쓴다 - 원판이 큰 맵은 끝 반지름을 배율만큼 키운다.
-        private System.Collections.Generic.List<MountedArcheryZoneStageConfig> ZoneStages(float radiusScale)
+        //  원 단계 표는 모든 맵이 같이 쓴다 - 원판이 큰 맵은 끝 반지름을 배율만큼 키우고, 줄어드는 빠르기는 시간 배율로 맞춘다.
+        private System.Collections.Generic.List<MountedArcheryZoneStageConfig> ZoneStages(float radiusScale, float timeScale)
         {
+            float time = timeScale > 0f ? timeScale : 1f;
             var stages = new System.Collections.Generic.List<MountedArcheryZoneStageConfig>();
             foreach (var row in System.Linq.Enumerable.OrderBy(md.Tables.TbKnockbackZone.DataList, x => x.Id))
             {
-                stages.Add(new MountedArcheryZoneStageConfig(row.RestSeconds, row.ShrinkSeconds, row.EndRadius * (radiusScale > 0f ? radiusScale : 1f), 0f));
+                stages.Add(new MountedArcheryZoneStageConfig(row.RestSeconds * time, row.ShrinkSeconds * time, row.EndRadius * (radiusScale > 0f ? radiusScale : 1f), 0f));
             }
             return stages;
         }

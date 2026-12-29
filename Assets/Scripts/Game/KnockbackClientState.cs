@@ -78,6 +78,7 @@ namespace LOP
     {
         private readonly Dictionary<string, (long eliminatedTick, int damagePercent, int team, string koBy, bool koChain)> players =
             new Dictionary<string, (long, int, int, string, bool)>();
+        private readonly HashSet<string> limitOuts = new HashSet<string>();
         private readonly List<ZoneStage> zoneStages = new List<ZoneStage>();
         private readonly List<KnockbackCrackInfo> cracks = new List<KnockbackCrackInfo>();
         private readonly Dictionary<int, int> crackCountByTile = new Dictionary<int, int>();
@@ -162,13 +163,18 @@ namespace LOP
 
         public int PlayerCount => players.Count;
 
+        /// <summary>떨어진 게 아니라 위험도가 한계에 닿아 탈락한 몸들.</summary>
+        public IReadOnlyCollection<string> LimitOuts => limitOuts;
+
+        public bool IsLimitOut(string entityId) => entityId != null && limitOuts.Contains(entityId);
+
         /// <summary>중계 자막·피니시 판단용 사람별 기록.</summary>
         public List<KoPlayer> SnapshotKoPlayers()
         {
             var list = new List<KoPlayer>(players.Count);
             foreach (var kv in players)
             {
-                list.Add(new KoPlayer(kv.Key, kv.Value.eliminatedTick, kv.Value.koBy, kv.Value.koChain, kv.Value.team));
+                list.Add(new KoPlayer(kv.Key, kv.Value.eliminatedTick, kv.Value.koBy, kv.Value.koChain, kv.Value.team, limitOuts.Contains(kv.Key)));
             }
             return list;
         }
@@ -245,9 +251,11 @@ namespace LOP
             Version = message.Version;
 
             players.Clear();
+            limitOuts.Clear();
             foreach (var w in message.Players)
             {
                 players[w.EntityId] = (w.EliminatedTick, w.DamagePercent, w.Team, w.KoBy, w.KoChain);
+                if (w.LimitOut) limitOuts.Add(w.EntityId);
             }
             TeamCount = message.TeamCount;
             Crate = message.Crate == null

@@ -87,6 +87,19 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 한계와_원_빠르기는_표에서_온다()
+        {
+            var items = ConfigOf(15);
+            var plain = ConfigOf(21);
+            Assert.AreEqual(300, items.DangerLimit);
+            Assert.AreEqual(300, plain.DangerLimit);
+            Assert.AreEqual(25f, items.SuddenDeathSeconds);
+            Assert.AreEqual(15f, plain.SuddenDeathSeconds);
+            Assert.AreEqual(plain.ZoneStages[0].shrinkSeconds * 0.73f, items.ZoneStages[0].shrinkSeconds, 1e-3f);
+            Assert.AreEqual(plain.ZoneStages[0].restSeconds * 0.73f, items.ZoneStages[0].restSeconds, 1e-3f);
+        }
+
+        [Test]
         public void 설정_행이_없는_맵은_크게_실패한다()
         {
             var e = Assert.Throws<System.InvalidOperationException>(() => ConfigOf(999));

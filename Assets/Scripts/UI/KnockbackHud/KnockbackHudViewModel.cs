@@ -223,7 +223,7 @@ namespace LOP.UI
         {
             string line = KnockbackKoFeed.Line(
                 a.KillerName == null ? null : Colorize(a.KillerName, a.KillerColor),
-                Colorize(a.VictimName, a.VictimColor), a.Chain, a.Streak, KnockbackKoFeed.SelfPlace(kind));
+                Colorize(a.VictimName, a.VictimColor), a.Chain, a.Streak, KnockbackKoFeed.SelfPlace(kind), a.LimitOut);
             //  내가 날렸거나 떨어진 줄은 금빛 바탕(시안 .ko.mine).
             return a.KillerIsMe || a.VictimIsMe ? $"<mark=#FFC94A66>{line}</mark>" : line;
         }

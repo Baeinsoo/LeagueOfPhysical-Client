@@ -24,8 +24,25 @@ namespace LOP
             velocity += impulse;
         }
 
+        /// <summary>
+        /// 이미 맞은 과녁을 더 세게 흔든다. 점수가 늦게 오면 과녁이 되돌아오는 중이라, 처음 방향으로 그냥 더하면
+        /// 오히려 흔들림이 죽는다 — 지금 움직이는 쪽으로 민다.
+        /// </summary>
+        public void Boost(int targetWave, float impulse)
+        {
+            if (targetWave != wave)
+            {
+                Kick(targetWave, impulse);
+                return;
+            }
+            float direction = velocity != 0f ? Mathf.Sign(velocity) : Mathf.Sign(impulse);
+            velocity = direction * Mathf.Max(Mathf.Abs(velocity), Mathf.Abs(impulse));
+        }
+
         /// <summary>이만큼 그대로 멈춰 있다가 이어서 휘청인다 — 맞는 순간의 묵직함.</summary>
         public void Hold(float seconds) => hold = Mathf.Max(hold, seconds);
+
+        public void Release() => hold = 0f;
 
         public void Step(float deltaTime, float stiffness, float damping)
         {

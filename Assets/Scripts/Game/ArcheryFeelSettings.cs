@@ -46,8 +46,8 @@ namespace LOP
         public Vector2 startAimUp = new Vector2(-0.9f, 1.1f);
 
         [Header("물풍선 양궁 — 맞는 순간 멈칫(초)")]
-        [Min(0f)] public float hitStopSeconds = 0.05f;
-        [Min(0f)] public float bullStopSeconds = 0.11f;
+        [Tooltip("내 화살이 꽂히면 이만큼 멈칫했다가 휘청이고 터진다. 10점이 아니면 점수가 오는 대로 풀린다")]
+        [Min(0f)] public float hitStopSeconds = 0.11f;
 
         [Header("물풍선 양궁 — 과녁 휘청임")]
         [Tooltip("맞은 충격. 내 화살, 내 10점, 남의 화살")]

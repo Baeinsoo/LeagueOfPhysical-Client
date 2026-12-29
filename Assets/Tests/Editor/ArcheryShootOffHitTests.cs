@@ -97,6 +97,29 @@ namespace LOP.Tests
             Assert.Greater(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, Vector3.back, 0.5f, 0.35f)), 1f);
         }
 
+        [TestCase(0f)]
+        [TestCase(0.1f)]
+        [TestCase(0.2f)]
+        [TestCase(0.3f)]
+        public void 점수가_늦게_와도_10점은_보통보다_크게_휘청인다(float late)
+        {
+            float Peak(bool bull)
+            {
+                var wobble = new ArcheryTargetWobble();
+                wobble.Kick(0, 5f);
+                wobble.Step(late, 190f, 7f);
+                if (bull) { wobble.Boost(0, 9f); }
+                float peak = 0f;
+                for (int i = 0; i < 60; i++)
+                {
+                    wobble.Step(1f / 60f, 190f, 7f);
+                    peak = Mathf.Max(peak, Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, Vector3.back, 0.5f, 0f)));
+                }
+                return peak;
+            }
+            Assert.Greater(Peak(true), Peak(false) * 1.4f);
+        }
+
         [Test]
         public void 맞은_쪽이_뒤로_밀린다()
         {

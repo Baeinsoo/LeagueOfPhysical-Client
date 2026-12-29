@@ -9,9 +9,12 @@ namespace LOP
         public readonly string KoBy;
         public readonly bool KoChain;
         public readonly int Team;
+        /// <summary>떨어진 게 아니라 위험도가 한계에 닿아 탈락했나.</summary>
+        public readonly bool LimitOut;
 
-        public KoPlayer(string id, long eliminatedTick, string koBy, bool koChain, int team)
+        public KoPlayer(string id, long eliminatedTick, string koBy, bool koChain, int team, bool limitOut = false)
         {
+            LimitOut = limitOut;
             Id = id;
             EliminatedTick = eliminatedTick;
             KoBy = koBy;
@@ -29,9 +32,11 @@ namespace LOP
         public readonly long Tick;
         /// <summary>장외시킨 사람의 연속 장외 횟수(1 = 단발). 자멸은 1.</summary>
         public readonly int Streak;
+        public readonly bool LimitOut;
 
-        public KoEvent(string victimId, string killerId, bool chain, long tick, int streak)
+        public KoEvent(string victimId, string killerId, bool chain, long tick, int streak, bool limitOut = false)
         {
+            LimitOut = limitOut;
             VictimId = victimId;
             KillerId = killerId;
             Chain = chain;
@@ -86,14 +91,15 @@ namespace LOP
                     }
                     streaks[killer] = (p.EliminatedTick, streak);
                 }
-                events.Add(new KoEvent(p.Id, killer, p.KoChain, p.EliminatedTick, streak));
+                events.Add(new KoEvent(p.Id, killer, p.KoChain, p.EliminatedTick, streak, p.LimitOut));
             }
             return events;
         }
 
         /// <summary>시안 문구 "A ▶ B 장외!". 폰트에 ▶가 없어 &gt;로 쓴다.</summary>
-        public static string Line(string killerName, string victimName, bool chain, int streak, string selfPlace = "장외")
+        public static string Line(string killerName, string victimName, bool chain, int streak, string selfPlace = "장외", bool limitOut = false)
         {
+            if (killerName == null && limitOut) return $"{victimName} 선수, 한계 초과!";
             if (killerName == null) return $"{victimName} 선수, 스스로 {selfPlace}";
             return $"{killerName} > {victimName} {Word(chain, streak)}";
         }

@@ -18,10 +18,12 @@ namespace LOP
         public readonly bool KillerIsMe;
         /// <summary>내가 떨어졌다.</summary>
         public readonly bool VictimIsMe;
+        public readonly bool LimitOut;
 
         public KoAnnouncement(string killerName, Color? killerColor, string victimName, Color? victimColor, bool chain, int streak,
-                              bool killerIsMe = false, bool victimIsMe = false)
+                              bool killerIsMe = false, bool victimIsMe = false, bool limitOut = false)
         {
+            LimitOut = limitOut;
             KillerIsMe = killerIsMe;
             VictimIsMe = victimIsMe;
             KillerName = killerName;
@@ -102,7 +104,7 @@ namespace LOP
             {
                 Ko?.Invoke(new KoAnnouncement(
                     e.KillerId == null ? null : NameOf(e.KillerId), e.KillerId == null ? null : ColorOf(e.KillerId),
-                    NameOf(e.VictimId), ColorOf(e.VictimId), e.Chain, e.Streak, IsMe(e.KillerId), IsMe(e.VictimId)));
+                    NameOf(e.VictimId), ColorOf(e.VictimId), e.Chain, e.Streak, IsMe(e.KillerId), IsMe(e.VictimId), e.LimitOut));
             }
 
             if (KnockbackKoFeed.IsFinish(players, state.TeamCount))

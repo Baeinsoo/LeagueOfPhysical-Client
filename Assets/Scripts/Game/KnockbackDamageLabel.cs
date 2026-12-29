@@ -35,7 +35,7 @@ namespace LOP
         public static readonly Color OrangeColor = KnockbackTheme.Hex(0xFF8A1F);
         public static readonly Color RedColor = KnockbackTheme.Hex(0xFF3B30);
 
-        private class Entry
+        internal class Entry
         {
             public GameObject go;
             public Label name;
@@ -59,6 +59,7 @@ namespace LOP
         private readonly IGameDataStore gameDataStore;
         private readonly MatchLineupState lineup;
         private readonly EntityRenderClock renderClock;
+        private readonly KnockbackConfig config;
 
         private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
         private readonly List<string> gone = new List<string>();
@@ -70,8 +71,9 @@ namespace LOP
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
 
         public KnockbackDamageLabel(ActorRegistry actors, GameFramework.World.EntityRegistry entityRegistry, KnockbackClientState state,
-                                    IGameDataStore gameDataStore, MatchLineupState lineup, EntityRenderClock renderClock)
+                                    IGameDataStore gameDataStore, MatchLineupState lineup, EntityRenderClock renderClock, KnockbackConfig config)
         {
+            this.config = config;
             this.renderClock = renderClock;
             this.lineup = lineup;
             this.gameDataStore = gameDataStore;
@@ -88,6 +90,19 @@ namespace LOP
             if (percent >= YellowAt) return YellowColor;
             return Color.white;
         }
+
+        /// <summary>한계까지 이만큼 남으면 숫자가 "250/300"으로 바뀌고 깜박인다.</summary>
+        public const int LimitWarnMargin = 50;
+        private const float LimitBlinkSeconds = 0.4f;
+
+        public static bool NearLimit(int percent, int limit) => limit > 0 && percent >= limit - LimitWarnMargin;
+
+        public static string TextFor(int percent, int limit)
+            => NearLimit(percent, limit) ? $"{percent}/{limit}" : percent + "%";
+
+        /// <summary>깜박여도 숫자는 늘 읽힌다 — 빨강과 흰색을 오갈 뿐 사라지지 않는다.</summary>
+        public static Color LimitBlinkColor(float time)
+            => Mathf.Repeat(time, LimitBlinkSeconds) < LimitBlinkSeconds * 0.5f ? Color.white : RedColor;
 
         /// <summary>150 이상: 숫자는 그대로 두고 뒤에 빨간 빛이 천천히 오르내린다(깜박임은 읽기 어려워 버렸다).</summary>
         public static bool IsHot(int percent) => percent >= HotAt;
@@ -132,12 +147,12 @@ namespace LOP
                 if (!entries.TryGetValue(id, out var entry))
                 {
                     if (model == null || eliminated) continue;
-                    entry = Create(id);
+                    entry = Create(id, panelSettings, uxml);
                     entries[id] = entry;
                 }
 
                 bool visible = model != null && !eliminated && !lineup.Active;
-                if (entry.go.activeSelf != visible) entry.go.SetActive(visible);
+                SetVisible(entry, visible);
                 if (!visible) continue;
 
                 var worldEntity = entityRegistry.Get(id);
@@ -146,11 +161,12 @@ namespace LOP
                 {
                     bool wasHot = IsHot(entry.shownPercent);
                     entry.shownPercent = percent;
-                    entry.label.text = percent + "%";
+                    entry.label.text = TextFor(percent, config.DangerLimit);
                     entry.label.style.color = ColorFor(percent);
                     if (wasHot && !IsHot(percent)) entry.label.style.textShadow = HotShadow(percent, now);
                 }
                 if (IsHot(percent)) entry.label.style.textShadow = HotShadow(percent, now);
+                if (NearLimit(percent, config.DangerLimit)) entry.label.style.color = LimitBlinkColor(now);
                 ShowName(entry, id, worldEntity, id == myId, myTeam);
                 KnockbackHeadDisplay.FillBadgesOf(worldEntity, badgeScratch, renderClock.TickFor(id));
                 ShowBadges(entry, badgeScratch);
@@ -265,7 +281,7 @@ namespace LOP
             }
         }
 
-        private Entry Create(string id)
+        internal static Entry Create(string id, PanelSettings panelSettings, VisualTreeAsset uxml)
         {
             // 패널 값을 정한 뒤 OnEnable이 패널을 만들도록 꺼 둔 채 구성하고 켠다.
             var go = new GameObject($"KnockbackDamage_{id}");
@@ -275,14 +291,29 @@ namespace LOP
             document.visualTreeAsset = uxml;
             document.worldSpaceSize = new Vector2(320f, 110f);   // 이름 8자(35px)가 잘리지 않는 너비. 높이는 그대로(늘리면 라벨 밑단이 머리 쪽으로 내려온다)
             go.SetActive(true);
-            var root = document.rootVisualElement;
-            return new Entry
-            {
-                go = go,
-                name = root.Q<Label>("name-text"),
-                label = root.Q<Label>("percent-text"),
-                badgeRow = root.Q<VisualElement>("badge-row"),
-            };
+            var entry = new Entry { go = go };
+            Bind(entry);
+            return entry;
+        }
+
+        internal static void SetVisible(Entry entry, bool visible)
+        {
+            if (entry.go.activeSelf == visible) return;
+            entry.go.SetActive(visible);
+            if (visible) Bind(entry);
+        }
+
+        //  UIDocument는 껐다 켤 때마다 글자를 새로 만든다 — 다시 찾고, 적어 둔 값을 비워 전부 다시 쓰게 한다.
+        private static void Bind(Entry entry)
+        {
+            var root = entry.go.GetComponent<UIDocument>().rootVisualElement;
+            entry.name = root.Q<Label>("name-text");
+            entry.label = root.Q<Label>("percent-text");
+            entry.badgeRow = root.Q<VisualElement>("badge-row");
+            entry.shownPercent = int.MinValue;
+            entry.shownName = null;
+            entry.shownRawName = null;
+            entry.shownBadges.Clear();
         }
 
         public void Dispose()

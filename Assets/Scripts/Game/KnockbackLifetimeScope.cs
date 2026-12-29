@@ -88,6 +88,7 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackRunFxView>();
             builder.RegisterEntryPoint<KnockbackThrowFxView>();
             builder.RegisterEntryPoint<KnockbackFallFxView>();
+            builder.RegisterEntryPoint<KnockbackLimitOutView>();
             builder.Register<LOP.UI.KnockbackAimState>(Lifetime.Singleton);
             builder.Register<IHaptics>(_ => Haptics.ForThisDevice(), Lifetime.Singleton);
             builder.RegisterEntryPoint<KnockbackAimIndicatorView>();

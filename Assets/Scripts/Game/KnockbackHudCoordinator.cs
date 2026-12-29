@@ -37,6 +37,7 @@ namespace LOP
         private bool _leaving;
         private KnockbackPadView _pad;
         private string _cameraTargetId;
+        private float _spectateSince;
 
         public KnockbackHudCoordinator(IGameDataStore gameDataStore, IWindowManager windowManager,
             ISubscriber<EntityCreated> entityCreatedSubscriber, KnockbackClientState state,
@@ -93,6 +94,10 @@ namespace LOP
             {
                 return;   // 피니시 줌이 카메라를 쥐고 있다
             }
+            if (HoldsOnMyLaunch(_opened && state.IsLimitOut(mine), Time.unscaledTime - _spectateSince))
+            {
+                return;
+            }
             if (spectate.Current == null || spectate.Current == _cameraTargetId)
             {
                 return;
@@ -108,9 +113,14 @@ namespace LOP
             cameraController.SetTarget(visual.transform);
         }
 
+        /// <summary>한계 탈락이면 장갑이 나를 쳐 날리는 동안 카메라를 그 자리에 둔다 — 바로 넘기면 왜 죽었는지 못 본다.</summary>
+        public static bool HoldsOnMyLaunch(bool limitOut, float sinceOut)
+            => limitOut && sinceOut < KnockbackLimitOutView.CloseUntil;
+
         private void EnterSpectate()
         {
             _spectating = true;
+            _spectateSince = Time.unscaledTime;
             if (_pad != null)
             {
                 windowManager.Close(_pad);   // 지켜보는 동안엔 조작이 없다

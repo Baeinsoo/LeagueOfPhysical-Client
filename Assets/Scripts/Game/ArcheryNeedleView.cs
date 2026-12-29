@@ -47,7 +47,7 @@ namespace LOP
             public Transform Balloon, Skin, EyeL, EyeR, PupilL, PupilR, Mouth, Slider, Pole;
             public MeshFilter Notches, DangerNotches;
             public Transform Buoy, SlipperL, SlipperR;
-            public GameObject Visual, BodyVisual;
+            public GameObject Visual;
             public bool BodyHidden;
             public float Crown;
             public float Phase;
@@ -197,7 +197,12 @@ namespace LOP
                 rig.SlipperL.gameObject.SetActive(false);
                 rig.SlipperR.gameObject.SetActive(false);
                 rig.Buoy.gameObject.SetActive(false);
-                if (show == false) { return; }
+                if (show == false)
+                {
+                    //  안 보일 때도 자리는 맞춰 둔다 — 결과가 늦게 와 안 보인 채 터져도 물보라가 제자리에서 난다.
+                    rig.Root.transform.SetPositionAndRotation(body + Vector3.up * rig.Crown, facing);
+                    return;
+                }
 
                 float t = board.ShowTime;
                 float scare = OthersBull(id, now);
@@ -244,12 +249,15 @@ namespace LOP
             }
         }
 
+        private readonly List<Renderer> bodyRenderers = new List<Renderer>();
+
         private void HideMyBody(Rig rig, bool hide)
         {
-            if (hide == rig.BodyHidden && rig.BodyVisual == rig.Visual) { return; }
+            if (hide == false && rig.BodyHidden == false) { return; }
             rig.BodyHidden = hide;
-            rig.BodyVisual = rig.Visual;
-            foreach (var renderer in rig.Visual.GetComponentsInChildren<Renderer>(true)) { renderer.forceRenderingOff = hide; }
+            //  숨기는 동안은 매 프레임 다시 건다 — 모자와 얼굴은 몸보다 늦게 붙기도 한다.
+            rig.Visual.GetComponentsInChildren(true, bodyRenderers);
+            foreach (var renderer in bodyRenderers) { renderer.forceRenderingOff = hide; }
         }
 
         private static void PoseSlipper(Transform slipper, Vector3 at, Quaternion facing, float hop, float side)

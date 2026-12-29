@@ -58,11 +58,11 @@ namespace LOP
             if (clock >= Loop)
             {
                 clock = 0f;
-                player.Idx = 0;
+                player.Idx = player.Hits = 0;
             }
             else if (clock >= SwingAt && player.Idx == 0)
             {
-                player.Idx = 1;
+                player.Idx = player.Hits = 1;
                 player.LastTick++;
                 player.LastDir = match.Sequence.At(0, 0).Answer;
                 player.LastOk = true;

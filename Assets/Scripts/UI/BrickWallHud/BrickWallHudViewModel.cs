@@ -183,7 +183,7 @@ namespace LOP.UI
             }
         }
 
-        private BrickCell MyCell => state.Me != null && state.Match != null ? state.Match.Sequence?.At(state.Me.Idx, state.Me.MissHere) : null;
+        private BrickCell MyCell => state.Me != null && state.Match != null ? state.Match.Sequence?.At(state.Me) : null;
 
         /// <summary>화면 자리(픽셀, 왼쪽 아래 원점)에 있는 내 작은 장독. 0 왼쪽, 1 오른쪽, 없으면 -1.</summary>
         private int JarAt(Vector2 screen) => JarAtOverride != null ? JarAtOverride(screen) : rig != null ? rig.JarAt(screen) : BrickJarTouch.None;

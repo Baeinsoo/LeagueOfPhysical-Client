@@ -60,7 +60,7 @@ namespace LOP.Tests
             /// <summary>규칙으로 한 번 친다. 맞는 쪽이면 right.</summary>
             public BrickStrikeResult Strike(BrickPlayer p, bool right)
             {
-                int answer = State.Match.Sequence.At(p.Idx, p.MissHere).Answer;
+                int answer = State.Match.Sequence.At(p).Answer;
                 long at = (long)Tick;
                 return BrickMatch.ApplyStrike(State.Match.Sequence, p, right ? answer : 1 - answer, at, at);
             }

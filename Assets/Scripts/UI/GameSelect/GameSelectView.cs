@@ -54,7 +54,7 @@ namespace LOP.UI
 
                 var art = new VisualElement();
                 art.AddToClassList("kit-card__art");
-                LobbyArtwork.Apply(art, game.GameModeId);
+                LobbyArtwork.ApplySport(art, game.GameModeId);
 
                 var name = new Label();
                 name.AddToClassList("kit-card__name");
@@ -105,7 +105,7 @@ namespace LOP.UI
             KitPlate.AddBackground(chip, "kit-choice");
             var art = new VisualElement { pickingMode = PickingMode.Ignore };
             art.AddToClassList("venue-art");
-            LobbyArtwork.Apply(art, _vm.Games[_vm.GameIndex.CurrentValue].GameModeId, map.MapId);
+            LobbyArtwork.ApplyMap(art, _vm.Games[_vm.GameIndex.CurrentValue].GameModeId, map.MapId);
             chip.Add(art);
             var text = new Label { pickingMode = PickingMode.Ignore };
             text.AddToClassList("venue-title");

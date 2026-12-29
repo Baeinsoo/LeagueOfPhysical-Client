@@ -103,6 +103,6 @@ namespace LOP
 
         private void OnSplashed(string id) => sound.Play(ArcherySfx.Splash);
 
-        private void OnDecided(string champion) => sound.Play(champion != null ? ArcherySfx.TaDa : ArcherySfx.Boo);
+        private void OnDecided(string champion) => sound.Play(board.Wipeout ? ArcherySfx.Boo : ArcherySfx.TaDa);
     }
 }

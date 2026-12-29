@@ -42,6 +42,13 @@
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
+        <!-- 물에 빠진 뒤에만 보인다. 이 화면에서 누를 수 있는 것은 이 버튼 하나다. -->
+        <ui:VisualElement name="safe-area" class="kit safe-area" picking-mode="Ignore">
+            <ui:Button name="leave" class="kit-press kit-action kit-action--small kit-action--cream kit-btn shootoff-leave">
+                <lop:KitPlate class="kit-slant kit-action__face" />
+                <ui:Label text="나가기" class="kit-title kit-btn__label" />
+            </ui:Button>
+        </ui:VisualElement>
         <ui:VisualElement name="bull-popups" class="shootoff-bull-popups" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

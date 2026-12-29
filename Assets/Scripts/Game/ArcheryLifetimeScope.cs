@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using LOP.UI;
+using MessagePipe;
+using Mirror;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -138,6 +140,10 @@ namespace LOP
             builder.Register<ArcheryShootOffHudView>(Lifetime.Transient);
             builder.Register<ArcheryCatapultHudViewModel>(Lifetime.Transient);
             builder.Register<ArcheryCatapultHudView>(Lifetime.Transient);
+            builder.Register<LeaveMatchConfirmViewModel>(Lifetime.Transient);
+            builder.Register<LeaveMatchConfirmView>(Lifetime.Transient);
+            builder.Register(c => new MatchLeaveRequester(c.Resolve<ISubscriber<LeaveMatchToC>>(),
+                message => NetworkClient.Send(new CustomMirrorMessage { payload = message })), Lifetime.Singleton);
 
             //  화살이 생긴 *뒤*에 봐야 하므로 world.Tick 다음인 End에 문다(서버와 같은 자리).
             builder.RegisterBuildCallback(container =>
@@ -156,6 +162,8 @@ namespace LOP
                 () => container.Resolve<ArcheryShootOffHudView>()));
             sink.Add(windowManager.RegisterViewFactory<ArcheryCatapultHudView>(
                 () => container.Resolve<ArcheryCatapultHudView>()));
+            sink.Add(windowManager.RegisterViewFactory<LeaveMatchConfirmView>(
+                () => container.Resolve<LeaveMatchConfirmView>()));
         }
     }
 }

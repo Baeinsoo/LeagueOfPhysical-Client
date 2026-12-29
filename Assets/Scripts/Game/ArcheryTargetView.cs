@@ -20,6 +20,7 @@ namespace LOP
         private readonly IUserDataStore userDataStore;
         private readonly LOP.MasterData.LOPMasterData md;
         private readonly ArcheryFestivalKit kit;
+        private readonly ArcheryNeedleBoard board;
 
         private readonly List<ArcheryTarget> targets = new List<ArcheryTarget>();
         private readonly Dictionary<(int wave, int slot), GameObject> drawn
@@ -45,8 +46,10 @@ namespace LOP
                                  ArcheryConsumed consumed,
                                  IUserDataStore userDataStore,
                                  LOP.MasterData.LOPMasterData md,
-                                 ArcheryFestivalKit kit)
+                                 ArcheryFestivalKit kit,
+                                 ArcheryNeedleBoard board)
         {
+            this.board = board;
             this.runner = runner;
             this.world = world;
             this.course = course;
@@ -76,7 +79,7 @@ namespace LOP
             int step = course.IndexAt((long)System.Math.Floor(renderTick), world.GameplayStartTick);
 
             targets.Clear();
-            if (step >= 0 && (course.StepCount == 0 || step < course.StepCount))
+            if (step >= 0 && (course.StepCount == 0 || step < course.StepCount) && board.HidesTarget(step) == false)
             {
                 course.Fill(targets, step, world.GameplayStartTick);
             }

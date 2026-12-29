@@ -16,6 +16,7 @@ namespace LOP
         private readonly ArcheryWorld world;
         private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryArrowStickSystem stickSystem;
+        private readonly ArcheryNeedleBoard board;
 
         private ArcheryTargetFlagDriver driver;
         private GameObject flag;
@@ -25,8 +26,9 @@ namespace LOP
         private Material clothMaterial;
 
         public ArcheryTargetFlagView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
-                                     ArcheryArrowStickSystem stickSystem)
+                                     ArcheryArrowStickSystem stickSystem, ArcheryNeedleBoard board)
         {
+            this.board = board;
             this.course = course;
             this.world = world;
             this.runner = runner;
@@ -67,7 +69,7 @@ namespace LOP
             long tick = (long)System.Math.Floor(renderTick);
             long start = world.GameplayStartTick;
             int index = course.IndexAt(tick, start);
-            if (index < 0 || index >= course.StepCount
+            if (index < 0 || index >= course.StepCount || board.HidesTarget(index)
                 || stickSystem.TryGetTarget(index, 0, out var target) == false
                 || ArcheryTargetMotion.IsAlive(target, renderTick, (float)interval) == false)
             {

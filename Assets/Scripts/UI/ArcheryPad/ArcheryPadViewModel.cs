@@ -80,7 +80,11 @@ namespace LOP.UI
         public void ClearMove() => controls.ClearMove();
         public void FeedMove() => controls.FeedMove();
         public void AdvanceFingerClock(float unscaledDeltaSeconds) => controls.AdvanceFingerClock(unscaledDeltaSeconds);
-        public void Tick(float deltaSeconds) => controls.Tick(deltaSeconds);
+        public void Tick(float deltaSeconds)
+        {
+            controls.CanDraw = ShowBow;
+            controls.Tick(deltaSeconds);
+        }
         public bool Holding => controls.Holding;
         public bool CancelActive => controls.CancelActive;
 

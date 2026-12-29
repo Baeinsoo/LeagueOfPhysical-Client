@@ -33,6 +33,33 @@ namespace LOP.Tests
             => new LOP.UI.ArcheryBowControls(input, cam, () => draw[0], armed => released?.Add(armed));
 
         [Test]
+        public void 활을_치우면_들고_있던_활은_안_쏘고_내려간다()
+        {
+            var input = new FakeInput();
+            var controls = Make(input, new FakeCamera(), new[] { 1f }, null);
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            controls.CanDraw = false;
+            Assert.AreEqual(1, input.Count("Drawing:False"));
+            controls.CanDraw = true;
+            controls.PointerUp(1);
+            Assert.AreEqual(0, input.Count("Release"));
+        }
+
+        [Test]
+        public void 활을_치운_동안_누른_손가락은_활을_안_든다()
+        {
+            var input = new FakeInput();
+            var controls = Make(input, new FakeCamera(), new[] { 1f }, null);
+            controls.CanDraw = false;
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            Assert.AreEqual(0, input.Count("Drawing:True"));
+            controls.CanDraw = true;
+            controls.PointerUp(1);
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            Assert.AreEqual(1, input.Count("Drawing:True"));
+        }
+
+        [Test]
         public void 감도_기준_화각은_기본이_활쏘기_넓은_화각이고_모드가_바꿀_수_있다()
         {
             Assert.AreEqual(ArcheryAimView.WideFov, Make(new FakeInput(), new FakeCamera(), new[] { 0f }, null).ReferenceFov);

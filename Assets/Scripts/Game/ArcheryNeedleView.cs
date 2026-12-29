@@ -28,6 +28,7 @@ namespace LOP
 
         private readonly Dictionary<string, Rig> rigs = new Dictionary<string, Rig>();
         private readonly List<Burst> bursts = new List<Burst>();
+        private readonly Stack<Burst> idleBursts = new Stack<Burst>();
         private readonly List<Material> materials = new List<Material>();
         private readonly List<Mesh> meshes = new List<Mesh>();
         private readonly List<string> roster = new List<string>();
@@ -60,6 +61,7 @@ namespace LOP
             public Vector3[] Velocity;
             public Transform Blob, Foam;
             public float BornAt, Life;
+            public int Count;
         }
 
         public ArcheryNeedleView(ArcheryCourse course, ActorRegistry actorRegistry, ArcheryNeedleBoard board,
@@ -92,6 +94,8 @@ namespace LOP
             board.Splashed += OnSplashed;
             driver = new GameObject(nameof(ArcheryNeedleViewDriver)).AddComponent<ArcheryNeedleViewDriver>();
             driver.View = this;
+            //  공 수십 개를 터지는 그 프레임에 만들면 폰이 버벅일 수 있다 — 시작할 때 몇 벌 만들어 둔다.
+            for (int i = 0; i < ReadyBursts; i++) { idleBursts.Push(BuildBurst()); }
         }
 
         public void Dispose()
@@ -112,6 +116,7 @@ namespace LOP
             meshes.Clear();
             rigs.Clear();
             bursts.Clear();
+            idleBursts.Clear();
         }
 
         /// <summary>그 사람 바늘의 머리 위 — HUD가 남은 칸 숫자를 붙이는 자리. 물에 빠졌으면 떠 있는 몸 위.</summary>
@@ -141,9 +146,11 @@ namespace LOP
             var facing = Quaternion.LookRotation(forward);
             RebuildNotches();
 
-            roster.Clear();
-            roster.AddRange(board.Ids);
-            roster.Sort(string.CompareOrdinal);
+            if (roster.Count != board.Ids.Count)
+            {
+                roster.Clear();
+                roster.AddRange(board.Ids);
+            }
             foreach (var id in roster)
             {
                 bool has = actorRegistry.TryGet(id, out var actor) && actor != null && actor.visualGameObject != null;
@@ -258,13 +265,13 @@ namespace LOP
             if (rigs.TryGetValue(id, out var rig) == false || rig.Visual == null) { return; }
             var facing = rig.Root.transform.rotation;
             var burst = NewBurst(rig.Root.transform.position + Vector3.up * BalloonCenter, 24, 1.15f);
-            for (int i = 0; i < burst.Drops.Length; i++)
+            for (int i = 0; i < burst.Count; i++)
             {
                 float a = i * 2.399f;
                 float outward = 1.4f + 1.7f * Frac(i * 0.618f);
                 burst.Velocity[i] = facing * new Vector3(Mathf.Cos(a) * outward, 0.6f + 3f * Frac(i * 0.37f), Mathf.Sin(a) * outward);
             }
-            burst.Blob = Ball(burst.Root, water, Vector3.zero, Vector3.one * 0.8f);
+            burst.Blob.gameObject.SetActive(true);
         }
 
         private void OnSplashed(string id)
@@ -273,27 +280,48 @@ namespace LOP
             var at = rig.Visual.transform.position;
             at.y = rig.Seat.y + ArcheryCliff.SeaLevel;
             var burst = NewBurst(at, 26, 1.2f);
-            for (int i = 0; i < burst.Drops.Length; i++)
+            for (int i = 0; i < burst.Count; i++)
             {
                 float a = i * 2.399f;
                 float outward = 0.5f + 1.3f * Frac(i * 0.618f);
                 burst.Velocity[i] = new Vector3(Mathf.Cos(a) * outward, 3.2f + 3.4f * Frac(i * 0.37f), Mathf.Sin(a) * outward);
             }
-            burst.Foam = Shape(PrimitiveType.Cylinder, burst.Root, foam, new Vector3(0f, 0.02f, 0f), new Vector3(0.3f, 0.01f, 0.3f));
+            burst.Foam.gameObject.SetActive(true);
         }
+
+        private const int ReadyBursts = 4;
+        private const int MaxDrops = 26;
 
         private Burst NewBurst(Vector3 at, int count, float life)
         {
-            var go = new GameObject("WaterBurst").transform;
-            go.SetParent(root, false);
-            go.position = at;
-            var burst = new Burst { Root = go, Drops = new Transform[count], Velocity = new Vector3[count], BornAt = Time.time, Life = life };
-            for (int i = 0; i < count; i++)
+            var burst = idleBursts.Count > 0 ? idleBursts.Pop() : BuildBurst();
+            burst.Root.position = at;
+            burst.Count = count;
+            burst.BornAt = Time.time;
+            burst.Life = life;
+            burst.Blob.gameObject.SetActive(false);
+            burst.Foam.gameObject.SetActive(false);
+            for (int i = 0; i < MaxDrops; i++)
             {
-                burst.Drops[i] = Ball(go, i % 3 == 0 ? foam : i % 3 == 1 ? waterLight : water, Vector3.zero,
+                burst.Drops[i].gameObject.SetActive(i < count);
+                burst.Drops[i].localPosition = Vector3.zero;
+            }
+            burst.Root.gameObject.SetActive(true);
+            bursts.Add(burst);
+            return burst;
+        }
+
+        private Burst BuildBurst()
+        {
+            var burst = new Burst { Root = Child(root, "WaterBurst"), Drops = new Transform[MaxDrops], Velocity = new Vector3[MaxDrops] };
+            for (int i = 0; i < MaxDrops; i++)
+            {
+                burst.Drops[i] = Ball(burst.Root, i % 3 == 0 ? foam : i % 3 == 1 ? waterLight : water, Vector3.zero,
                                       Vector3.one * (0.09f + 0.12f * Frac(i * 0.73f)));
             }
-            bursts.Add(burst);
+            burst.Blob = Ball(burst.Root, water, Vector3.zero, Vector3.one * 0.8f);
+            burst.Foam = Shape(PrimitiveType.Cylinder, burst.Root, foam, new Vector3(0f, 0.02f, 0f), new Vector3(0.3f, 0.01f, 0.3f));
+            burst.Root.gameObject.SetActive(false);
             return burst;
         }
 
@@ -305,18 +333,19 @@ namespace LOP
                 float t = now - b.BornAt;
                 if (t >= b.Life)
                 {
-                    Object.Destroy(b.Root.gameObject);
+                    b.Root.gameObject.SetActive(false);
+                    idleBursts.Push(b);
                     bursts.RemoveAt(i);
                     continue;
                 }
                 float shrink = Mathf.Clamp01((b.Life - t) / 0.35f);
-                for (int k = 0; k < b.Drops.Length; k++)
+                for (int k = 0; k < b.Count; k++)
                 {
                     b.Drops[k].localPosition = b.Velocity[k] * t + Vector3.down * (4.9f * t * t);
                     b.Drops[k].localScale = Vector3.one * ((0.09f + 0.12f * Frac(k * 0.73f)) * shrink);
                 }
-                if (b.Blob != null) { PoseBlob(b.Blob, t); }
-                if (b.Foam != null)
+                if (b.Blob.gameObject.activeSelf) { PoseBlob(b.Blob, t); }
+                if (b.Foam.gameObject.activeSelf)
                 {
                     float size = 0.4f + 3.2f * Mathf.Sqrt(t / b.Life);
                     b.Foam.localScale = new Vector3(size, 0.01f * shrink, size);

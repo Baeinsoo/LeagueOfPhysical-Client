@@ -204,12 +204,19 @@ namespace LOP.UI
 
             int index = course.IndexAt(tick, start);
             bool inRound = index >= 0 && index < course.StepCount && board.IsDecided == false;
-            RoundLabel = inRound ? $"라운드 {index + 1}" : string.Empty;
+            int labelled = inRound ? index + 1 : 0;
+            if (labelled != labelledRound)
+            {
+                labelledRound = labelled;
+                RoundLabel = inRound ? $"라운드 {labelled}" : string.Empty;
+            }
             TimeLeft01 = inRound ? TimeLeftOf(index, start, renderTick) : 0f;
         }
 
+        private readonly Dictionary<string, string> shortNames = new Dictionary<string, string>();
         private readonly List<long> seatChangeTicks = new List<long>();
         private int lastSeatRound = -1;
+        private int labelledRound = -1;
 
         //  라운드 소개 띠 — 결과가 닫히고 카메라가 돌아오는 동안 다음 과녁을 알린다.
         private void UpdateIntro(double renderTick, long start)
@@ -269,11 +276,19 @@ namespace LOP.UI
             cameraController.AimBy(new Vector2(Mathf.DeltaAngle(cameraController.Yaw, yaw), 0f));
         }
 
+        //  풍덩 장면이 다 지나간 다음에 띄운다.
+        private const float LeaveButtonAfter = 3f;
+        private int statusSteps = int.MinValue;
+
+        /// <summary>물에 빠져 등수가 정해졌다 — 끝까지 안 보고 나가도 된다.</summary>
+        public bool CanLeave { get; private set; }
+
         private void UpdateMine()
         {
             string me = gameDataStore.userEntityId;
             MyStart = board.StartSteps;
             DangerAlpha = 0f;
+            CanLeave = false;
             if (board.TryGet(me, out var line) == false)
             {
                 MySteps = MyStart;
@@ -283,7 +298,13 @@ namespace LOP.UI
             }
             MySteps = line.Count;
             MyDanger = line.Danger;
-            MyStatus = line.Popped ? "퐁당! 바다에서 구경 중" : $"바늘까지 {line.Count}칸";
+            int shown = line.Popped ? -1 : line.Count;
+            if (shown != statusSteps || MyStatus.Length == 0)
+            {
+                statusSteps = shown;
+                MyStatus = line.Popped ? "퐁당! 바다에서 구경 중" : $"바늘까지 {line.Count}칸";
+            }
+            CanLeave = line.Popped && line.PopAge > LeaveButtonAfter && board.IsDecided == false;
             if (line.Touching)
             {
                 DangerAlpha = 1f;
@@ -364,8 +385,14 @@ namespace LOP.UI
         /// <summary>머리 위에 쓰는 짧은 이름 — 나는 "나", 남은 "{n}P".</summary>
         private string ShortName(string entityId)
         {
-            string full = NameOf(entityId);
-            return full == "당신" ? "나" : full.EndsWith(" 선수") ? full.Substring(0, full.Length - 3) : full;
+            FillRoster();
+            if (shortNames.TryGetValue(entityId, out var name) == false)
+            {
+                string full = NameOf(entityId);
+                name = full == "당신" ? "나" : full.EndsWith(" 선수") ? full.Substring(0, full.Length - 3) : full;
+                shortNames[entityId] = name;
+            }
+            return name;
         }
 
         public Color ColorOf(string entityId)
@@ -374,11 +401,16 @@ namespace LOP.UI
             return ArcheryShootOffResultLayout.ColorOf(roster, entityId);
         }
 
+        //  매 프레임 여러 번 불린다 — 사람이 늘었을 때만 다시 채운다.
         private void FillRoster()
         {
+            if (roster.Count == board.Ids.Count)
+            {
+                return;
+            }
             roster.Clear();
             roster.AddRange(board.Ids);
-            roster.Sort(string.CompareOrdinal);
+            shortNames.Clear();
         }
 
         private float TimeLeftOf(int index, long start, double renderTick)
@@ -439,7 +471,7 @@ namespace LOP.UI
         {
             if (champion == null)
             {
-                commentary.TrySay(ArcheryLine.Wipeout, string.Empty, 0, now, 4f);
+                commentary.TrySay(board.Wipeout ? ArcheryLine.Wipeout : ArcheryLine.Draw, string.Empty, 0, now, 4f);
                 return;
             }
             commentary.TrySay(ArcheryLine.Final, NameOf(champion), 0, now, 4f);

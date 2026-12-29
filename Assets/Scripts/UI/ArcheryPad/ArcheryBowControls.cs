@@ -246,6 +246,10 @@ namespace LOP.UI
         public ArcheryPointerRouter.Role PointerDown(int pointerId, ArcheryButtonLayout.Hit hit, float screenWidthInHeights, bool onCancelButton = false)
         {
             this.screenWidthInHeights = screenWidthInHeights;
+            if (canDraw == false && hit == ArcheryButtonLayout.Hit.Bow)
+            {
+                hit = ArcheryButtonLayout.Hit.None;
+            }
             var role = router.Down(pointerId, hit);
             fingers[pointerId] = new Finger();
 
@@ -271,6 +275,22 @@ namespace LOP.UI
             input.SetDrawRatio(1f);
             return role;
         }
+
+        /// <summary>활을 들 수 있나. 끄면 들고 있던 활은 쏘지 않고 내려간다 — 버튼을 치운 동안 쥔 손가락이 다음 화살을 쏘지 않게.</summary>
+        public bool CanDraw
+        {
+            get => canDraw;
+            set
+            {
+                canDraw = value;
+                if (value == false && router.Cancel() == ArcheryPointerRouter.Ending.PutDown)
+                {
+                    Finish(ArcheryPointerRouter.Ending.Lowered);   // 카메라가 결과를 비추는 중이라 조준은 안 되돌린다
+                }
+            }
+        }
+
+        private bool canDraw = true;
 
         /// <summary>이 손가락이 지금 버튼을 옮기고 있나. 활을 들면 옮기던 손잡이 손가락도 멈춘다.</summary>
         public bool MovesButton(int pointerId) => router.RoleOf(pointerId) == ArcheryPointerRouter.Role.Handle;

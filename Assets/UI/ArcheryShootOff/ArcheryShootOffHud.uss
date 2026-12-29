@@ -198,3 +198,5 @@
     -unity-font-definition: url("project://database/Assets/UI/Theme/Fonts/BlackHanSans%20CutIn.asset");
     font-size: 26px; color: rgb(243, 239, 230); letter-spacing: 3px; margin-top: 6px;
 }
+.shootoff-leave { position: absolute; right: 32px; top: 32px; display: none; }
+.shootoff-leave .kit-btn__label { color: var(--lop-ink); }

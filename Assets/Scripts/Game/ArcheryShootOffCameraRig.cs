@@ -184,7 +184,7 @@ namespace LOP
         {
             if (board.IsDecided)
             {
-                return board.Champion == null;
+                return board.Wipeout;
             }
             return world.GameplayStartTick == long.MaxValue || board.IsOut(playerContext.entityId)
                    || board.PoppedWithin(SeaHoldSeconds);

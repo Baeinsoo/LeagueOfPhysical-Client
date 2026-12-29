@@ -53,11 +53,13 @@ namespace LOP
             public float PoppedAt = float.NaN;
             public bool Splashed;
             public float DiffersSince = float.NaN;
+            public int Adopted;     // 결과 없이 스냅샷만 보고 먼저 깎아 둔 칸
         }
 
         private readonly ArcheryCourse course;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly ArcheryShootOffResultTracker tracker;
+        private readonly PlayerPresenceStore presence;
         private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
         private int seen;           // 지금까지 함께 있던 사수 수. 코스가 명단 수를 모를 때만 쓴다
         private int seenVersion;
@@ -66,17 +68,21 @@ namespace LOP
         private bool lastRound;
         private bool decidedTold;
         private float lastNow = float.NaN;
+        private int closedAtJoin;   // 들어왔을 때 이미 끝나 있던 라운드 수. 그 결과들은 다시 안 온다
+        private bool started;
+        private readonly List<string> ids = new List<string>();
 
         /// <summary>철컥 한 번(몇 번째인지, 0부터). 한 사람이라도 깎인 박자에만 난다.</summary>
         public event System.Action<int> Clunked;
         public event System.Action<string> Popped;
         public event System.Action<string> Splashed;
-        /// <summary>승부가 났다. 남은 사람이 없으면 null.</summary>
+        /// <summary>승부가 났다. 우승자가 하나로 안 갈리면 null(남은 사람이 없는지는 <see cref="Wipeout"/>).</summary>
         public event System.Action<string> Decided;
 
         public ArcheryNeedleBoard(ArcheryCourse course, GameFramework.World.EntityRegistry entityRegistry,
-                                  ArcheryShootOffResultTracker tracker)
+                                  ArcheryShootOffResultTracker tracker, PlayerPresenceStore presence)
         {
+            this.presence = presence;
             this.course = course;
             this.entityRegistry = entityRegistry;
             this.tracker = tracker;
@@ -88,12 +94,19 @@ namespace LOP
         /// <summary>마지막 결과까지 봤고 승부가 났다 — 카메라가 넓은 화면에 머문다.</summary>
         public bool IsDecided => decidedTold;
 
-        /// <summary>승부가 난 뒤의 우승자. 아직이거나 다 같이 빠졌으면 null.</summary>
+        /// <summary>승부가 난 뒤의 우승자. 아직이거나, 비겼거나, 아무도 안 남았으면 null.</summary>
         public string Champion { get; private set; }
+
+        /// <summary>승부가 났는데 절벽 위에 아무도 없다.</summary>
+        public bool Wipeout { get; private set; }
+
+        /// <summary>승부가 난 뒤에 서는 과녁은 감춘다 — 서버가 판을 닫았다는 소식이 조금 늦게 와도 안 보이게.</summary>
+        public bool HidesTarget(int round) => decidedTold && course != null && round >= course.ClosedTicks.Count;
 
         public int RosterCount => course != null && course.RosterCount > 0 ? course.RosterCount : Mathf.Max(1, seen);
         public int StartSteps => ArcheryNeedle.StartSteps(RosterCount);
-        public IEnumerable<string> Ids => entries.Keys;
+        /// <summary>엔티티 id 순서로 늘 정렬돼 있다.</summary>
+        public List<string> Ids => ids;
 
         /// <summary>그 프레임의 상태로 맞춘다. 한 프레임에 여러 번 불러도 한 번만 일한다.</summary>
         public void Refresh(float now)
@@ -107,6 +120,11 @@ namespace LOP
             if (course != null && course.RosterCount <= 0)
             {
                 return;
+            }
+            if (started == false)
+            {
+                started = true;
+                closedAtJoin = course != null ? course.ClosedTicks.Count : 0;
             }
             int shooters = 0;
             foreach (var entity in entityRegistry.All)
@@ -130,6 +148,9 @@ namespace LOP
             Advance(now);
         }
 
+        //  판 중간에 들어와 아직 새로 끝난 라운드가 없다 — 달라진 값은 올 결과가 없는 지난 일이라 곧장 따른다.
+        private bool IsCatchingUp => closedAtJoin > 0 && seenVersion == 0 && course.ClosedTicks.Count == closedAtJoin;
+
         private void Seed(string id, int snapshotLost, float now)
         {
             if (entries.TryGetValue(id, out var e) == false)
@@ -140,7 +161,7 @@ namespace LOP
                     e.PoppedAt = now - LongAgo;
                     e.Splashed = true;
                 }
-                entries[id] = e;
+                Enlist(id, e);
                 return;
             }
             if (Showing || e.Lost + e.Loss == snapshotLost)
@@ -152,15 +173,29 @@ namespace LOP
             {
                 e.DiffersSince = now;   // 결과 사건이 아직 오는 중일 수 있다 — 잠깐 기다린다
             }
-            else if (now - e.DiffersSince >= AdoptSeconds)
+            if (now - e.DiffersSince >= AdoptSeconds || IsCatchingUp)
             {
+                e.Adopted = IsCatchingUp ? 0 : Mathf.Max(0, snapshotLost - e.Lost - e.Loss);
                 e.Lost = snapshotLost;
                 e.Loss = 0;
                 e.DiffersSince = float.NaN;
                 bool isOut = ArcheryNeedle.IsOut(RosterCount, snapshotLost);
                 e.PoppedAt = isOut == false ? float.NaN : float.IsNaN(e.PoppedAt) ? now - LongAgo : e.PoppedAt;
                 e.Splashed = isOut;
+                if (decidedTold && IsOver() == false)
+                {
+                    decidedTold = false;   // 터진 줄 알았는데 아니었다 — 판은 계속된다
+                    Wipeout = false;
+                    Champion = null;
+                }
             }
+        }
+
+        private void Enlist(string id, Entry e)
+        {
+            entries[id] = e;
+            ids.Add(id);
+            ids.Sort(string.CompareOrdinal);
         }
 
         private void Open(ArcheryRoundResultEvent result, float at)
@@ -179,12 +214,16 @@ namespace LOP
             {
                 if (entries.TryGetValue(p.ShooterId, out var e) == false)
                 {
-                    entries[p.ShooterId] = e = new Entry();
+                    Enlist(p.ShooterId, e = new Entry());
                 }
                 e.InRound = true;
                 e.Hit = p.Hit;
                 e.Points = p.Points;
                 e.Loss = float.IsNaN(e.PoppedAt) ? ArcheryNeedle.LossOf(p.Points, best) : 0;
+                //  스냅샷을 보고 이미 깎아 둔 칸이면 되돌려 놓고 연출로 다시 깎는다 — 두 번 깎지 않는다.
+                int already = Mathf.Min(e.Adopted, e.Loss);
+                e.Lost -= already;
+                e.Adopted -= already;
             }
         }
 
@@ -227,7 +266,8 @@ namespace LOP
             if (decidedTold == false && seenVersion > 0 && t >= DecideAt() && IsOver())
             {
                 decidedTold = true;
-                Champion = FindChampion();
+                Champion = FindChampion(out bool anyoneLeft);
+                Wipeout = anyoneLeft == false;
                 Decided?.Invoke(Champion);
             }
         }
@@ -261,8 +301,10 @@ namespace LOP
         }
 
         //  서버의 등수와 같은 순서(ArcheryStandings.Compare): 버틴 사람 중 남은 칸이 많고, 같으면 마지막 화살이 가까운 사람.
-        private string FindChampion()
+        //  끊긴 사람은 서버가 맨 뒤로 보내므로 우승자로 부르지 않는다.
+        private string FindChampion(out bool anyoneLeft)
         {
+            anyoneLeft = false;
             string best = null;
             int bestSteps = -1;
             float bestDistance = float.PositiveInfinity;
@@ -271,6 +313,11 @@ namespace LOP
             {
                 var e = pair.Value;
                 if (float.IsNaN(e.PoppedAt) == false || IsPresent(pair.Key) == false)
+                {
+                    continue;
+                }
+                anyoneLeft = true;
+                if (presence != null && presence.IsAway(pair.Key))
                 {
                     continue;
                 }

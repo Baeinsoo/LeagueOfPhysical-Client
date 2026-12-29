@@ -27,11 +27,15 @@ namespace LOP.UI
         private Label _introTitle;
         private Label _introDetail;
         private VisualElement _bullPopups;
+        private Button _leave;
+        private System.Action _onLeave;
 
         public ArcheryShootOffHudView(ArcheryShootOffHudViewModel viewModel)
         {
             _viewModel = viewModel;
         }
+
+        public void SetLeaveCallback(System.Action onLeave) => _onLeave = onLeave;
 
         public override UILayer Layer => UILayer.Window;
 
@@ -59,14 +63,19 @@ namespace LOP.UI
             _introTitle = Root.Q<Label>("intro-title");
             _introDetail = Root.Q<Label>("intro-detail");
             _bullPopups = Root.Q<VisualElement>("bull-popups");
+            _leave = Root.Q<Button>("leave");
+            _leave.clicked += OnLeaveClicked;
             BindCutIn();
 
             _tick = Root.schedule.Execute(_ => Refresh()).Every(0);
         }
 
+        private void OnLeaveClicked() => _onLeave?.Invoke();
+
         private void Refresh()
         {
             _viewModel.Tick(Time.time);
+            _leave.style.display = _viewModel.CanLeave ? DisplayStyle.Flex : DisplayStyle.None;
 
             _roundRow.style.visibility = string.IsNullOrEmpty(_viewModel.RoundLabel) ? Visibility.Hidden : Visibility.Visible;
             _round.text = _viewModel.RoundLabel;

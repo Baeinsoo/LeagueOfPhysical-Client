@@ -9,6 +9,7 @@ namespace LOP.Tests
         private GameFramework.World.EntityRegistry registry;
         private ArcheryShootOffResultTracker tracker;
         private ArcheryNeedleBoard board;
+        private PlayerPresenceStore presence;
         private readonly List<string> log = new List<string>();
         private bool sendsSnapshot;
 
@@ -19,7 +20,14 @@ namespace LOP.Tests
             sendsSnapshot = true;
             registry = new GameFramework.World.EntityRegistry();
             tracker = new ArcheryShootOffResultTracker(null, null, null);
-            board = new ArcheryNeedleBoard(null, registry, tracker);
+            presence = new PlayerPresenceStore();
+            Listen(null);
+        }
+
+        private void Listen(ArcheryCourse course)
+        {
+            log.Clear();
+            board = new ArcheryNeedleBoard(course, registry, tracker, presence);
             board.Clunked += i => log.Add("clunk" + i);
             board.Popped += id => log.Add("pop " + id);
             board.Splashed += id => log.Add("splash " + id);
@@ -58,6 +66,140 @@ namespace LOP.Tests
         {
             Assert.IsTrue(board.TryGet(id, out var line));
             return line.Count;
+        }
+
+        private sealed class Seed : IMatchSeed { public ulong Value => 1UL; }
+
+        private static ArcheryCourse Course(int players, int rounds)
+        {
+            var stands = new List<ArcheryRangeStand>();
+            for (int i = 0; i < rounds; i++) { stands.Add(new ArcheryRangeStand(0, 10f, 250, 0f, 0f)); }
+            var config = new ArcheryConfig(120, 3, 5, 3.5f, 0.3f, 0.6f, 1.2f, 0f, 1f, 1.2f, 2.5f, 0f, 1.2f, 2.4f, 12, 20,
+                                           new List<ArcheryTargetKind>(), ArcheryCourseKind.ShootOff, 0,
+                                           new ArcheryRangeSettings(default, stands, 200));
+            var course = new ArcheryCourse(config, new Seed(), new string[0], 0.02f, () => null);
+            course.SetRosterCount(players);
+            return course;
+        }
+
+        private void Away(string id)
+        {
+            var message = new PlayerPresenceToC { Version = 1 };
+            message.Away.Add(new PresenceAwayWire { EntityId = id, Slot = 1 });
+            presence.Apply(message);
+        }
+
+        [Test]
+        public void 스냅샷을_따라간_뒤에_결과가_늦게_와도_두_번_안_깎는다()
+        {
+            Add("a"); var b = Add("b", lost: 3);
+            Run(0f, 1f);
+            sendsSnapshot = false;
+            b.Lost = 6;
+            Run(1f, 2.5f);
+            Assert.AreEqual(3, CountOf("b"));
+            Round(2.5f, ("a", 10), ("b", 1));
+            Run(2.5f, 9f);
+            Assert.AreEqual(3, CountOf("b"));
+            CollectionAssert.DoesNotContain(log, "pop b");
+            Assert.IsFalse(board.IsDecided);
+        }
+
+        [Test]
+        public void 화면이_멈췄다_풀리며_스냅샷과_결과가_한꺼번에_와도_두_번_안_깎는다()
+        {
+            Add("a"); var b = Add("b", lost: 3);
+            Run(0f, 1f);
+            sendsSnapshot = false;
+            b.Lost = 6;
+            board.Refresh(1.02f);
+            Round(2.6f, ("a", 10), ("b", 1));
+            Run(2.6f, 9f);
+            Assert.AreEqual(3, CountOf("b"));
+            CollectionAssert.DoesNotContain(log, "pop b");
+        }
+
+        [Test]
+        public void 잘못_난_승부는_스냅샷이_바로잡으면_되돌린다()
+        {
+            Add("a"); var b = Add("b", lost: 7);
+            Run(0f, 1f);
+            sendsSnapshot = false;
+            Round(1f, ("a", 10), ("b", 1));   // 서버 스냅샷은 7칸 그대로다
+            Run(1f, 5f);
+            b.Lost = 6;
+            Run(5f, 8f);
+            Assert.IsFalse(board.IsOut("b"));
+            Assert.IsFalse(board.IsDecided);
+            Assert.IsNull(board.Champion);
+        }
+
+        [Test]
+        public void 끝까지_비기면_아무도_안_남은_것과_다르다()
+        {
+            Listen(Course(2, 1));
+            Add("a"); Add("b");
+            Run(0f, 1f);
+            Round(1f, ("a", 0), ("b", 0));
+            Run(1f, 6f);
+            CollectionAssert.Contains(log, "decided none");
+            Assert.IsFalse(board.Wipeout);
+        }
+
+        [Test]
+        public void 혼자_하다_빠지면_아무도_안_남는다()
+        {
+            Listen(Course(1, 9));
+            var a = Add("a", lost: 8);
+            Run(0f, 1f);
+            sendsSnapshot = false;
+            a.Lost = 9;   // 혼자면 서버는 10점과 견줘 깎는다
+            Round(1f, ("a", 1));
+            Run(1f, 6f);
+            Assert.IsTrue(board.IsDecided);
+            Assert.IsTrue(board.Wipeout);
+        }
+
+        [Test]
+        public void 끊긴_사람은_칸이_가장_많아도_우승자로_안_부른다()
+        {
+            Listen(Course(2, 1));
+            Add("a"); Add("b", lost: 2);
+            Run(0f, 1f);
+            Away("a");
+            Round(1f, ("a", 10), ("b", 10));
+            Run(1f, 6f);
+            CollectionAssert.Contains(log, "decided b");
+        }
+
+        [Test]
+        public void 판_중간에_다시_들어오면_첫_스냅샷부터_바로_그린다()
+        {
+            var course = Course(2, 9);
+            course.ApplyClosedTicks(new long[] { 100, 400, 700 });
+            Listen(course);
+            Add("a"); var b = Add("b");   // 몸은 0칸으로 만들어지고 스냅샷은 그다음에 온다
+            Run(0f, 0.1f);
+            b.Lost = 9;
+            Run(0.12f, 0.16f);
+            Assert.IsTrue(board.IsOut("b"));
+            Assert.IsEmpty(log);
+        }
+
+        [Test]
+        public void 승부가_난_뒤의_새_과녁은_감춘다()
+        {
+            var course = Course(2, 9);
+            Listen(course);
+            Add("a"); Add("b", lost: 7);
+            Run(0f, 1f);
+            Assert.IsFalse(board.HidesTarget(1));
+            course.ApplyClosedTicks(new long[] { 100 });
+            Round(1f, ("a", 10), ("b", 1));
+            Run(1f, 6f);
+            Assert.IsTrue(board.IsDecided);
+            Assert.IsFalse(board.HidesTarget(0));
+            Assert.IsTrue(board.HidesTarget(1));
         }
 
         [Test]

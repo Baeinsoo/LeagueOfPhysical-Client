@@ -269,6 +269,89 @@ namespace LOP.Tests
             Assert.AreEqual(before, Count("BrickJars"));
         }
 
+        private static void Mega(Stage s, int combo)
+        {
+            var me = s.State.Me;
+            me.Combo = combo;
+            me.Charge = BrickConfig.FullCharge;
+            me.FuseUntilTick = 100000;
+            s.Run(0.2f);
+            Assert.AreEqual(BrickStrikeResult.Mega, s.Strike(me, true), "준비");
+        }
+
+        [TestCase(6, 1)]
+        [TestCase(13, 2)]
+        [TestCase(20, 3)]
+        [TestCase(34, 3)]
+        public void 콤보를_이어_터뜨릴수록_단계가_오르고_쾅이_늦춰진다(int comboBefore, int tier)
+        {
+            using var s = new Stage();
+            Mega(s, comboBefore);
+            float boom = BrickJarTiming.BoomAt(tier);
+            s.Run(boom - 0.03f);
+            Assert.AreEqual(0, s.Count(BrickJarHappening.Break), "아직 숨을 멈춘 때");
+            s.Run(0.08f);
+            var e = s.Events.Find(x => x.Kind == BrickJarHappening.Break);
+            Assert.AreEqual((BrickConfig.SmashFloors, tier), (e.Floors, e.Tier));
+            s.Run(1f);
+            Assert.AreEqual(BrickConfig.SmashFloors, s.View.Mine.Tower.Floor);
+            Assert.IsTrue(s.View.Mine.Tower.WordsShown);
+        }
+
+        [Test]
+        public void 터진_조각은_잠깐_느려졌다_풀리고_탑은_안_느려진다()
+        {
+            using var s = new Stage();
+            Mega(s, 20);
+            s.Run(BrickJarTiming.BoomAt(3) + 0.14f);
+            Assert.IsTrue(s.View.Pieces.Slowed);
+            s.Run(0.2f);
+            Assert.IsFalse(s.View.Pieces.Slowed, "금방 풀린다");
+            s.Run(0.2f);
+            Assert.AreEqual(0f, s.View.Mine.Tower.Drop, 0.01f, "탑은 제때 내려앉는다");
+        }
+
+        [Test]
+        public void 식기_직전에만_촉박하고_세_번_똑딱인다()
+        {
+            using var s = new Stage();
+            int ticks = 0;
+            s.View.Sounded += (sfx, _, _) => { if (sfx == BrickWallSfx.Clock) ticks++; };
+            var me = s.State.Me;
+            s.Strike(me, true);
+            s.Run(BrickConfig.FuseTicks(1) * BrickConfig.TickSeconds - 0.6f);
+            Assert.AreEqual(0, ticks, "넉넉할 때는 조용하다");
+            s.Run(0.7f);
+            Assert.AreEqual(3, ticks);
+            s.Run(1f);
+            Assert.AreEqual(3, ticks, "식은 뒤엔 안 운다");
+        }
+
+        [Test]
+        public void 남은_초는_안_식는_때와_식은_뒤에_무한대다()
+        {
+            var p = new BrickPlayer { Combo = 3, FuseUntilTick = 100, LastTick = 50 };
+            Assert.AreEqual(1f, BrickJarRead.FuseSeconds(p, 50), 1e-4f);
+            Assert.AreEqual(1f, BrickJarRead.Rush(BrickJarRead.FuseSeconds(p, 100)), 1e-4f);
+            Assert.AreEqual(0f, BrickJarRead.Rush(BrickJarRead.FuseSeconds(p, 102)), "이미 식었다");
+            p.FuseUntilTick = -1;
+            Assert.AreEqual(0f, BrickJarRead.Rush(BrickJarRead.FuseSeconds(p, 50)), "큰 장독 앞");
+            Assert.AreEqual(0f, BrickWallAlive.RushAlpha(0, 1f), "처음 터뜨리기 전에는 가장자리가 안 물든다");
+            Assert.Greater(BrickWallAlive.RushAlpha(3, 1f), BrickWallAlive.RushAlpha(1, 1f));
+        }
+
+        [Test]
+        public void 진동은_내가_크게_터뜨릴_때만()
+        {
+            HapticPulse Of(BrickJarHappening kind, bool mine, int tier) => BrickJarHaptics.PulseOf(new BrickJarEvent { Kind = kind, Mine = mine, Tier = tier });
+            Assert.AreEqual(HapticPulse.Medium, Of(BrickJarHappening.Break, true, 1));
+            Assert.AreEqual(HapticPulse.Heavy, Of(BrickJarHappening.Break, true, 2));
+            Assert.AreEqual(HapticPulse.Heavy, Of(BrickJarHappening.BigBreak, true, 0));
+            Assert.AreEqual(HapticPulse.None, Of(BrickJarHappening.Break, true, 0), "한 층");
+            Assert.AreEqual(HapticPulse.None, Of(BrickJarHappening.Break, false, 3), "남의 것");
+            Assert.AreEqual(4, IOSHaptics.NativeCode(HapticPulse.Heavy));
+        }
+
         [Test]
         public void 장면이_먼저_사라져도_Dispose가_끝까지_정리한다()
         {

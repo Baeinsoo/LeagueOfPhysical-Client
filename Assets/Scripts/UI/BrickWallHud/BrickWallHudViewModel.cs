@@ -233,7 +233,7 @@ namespace LOP.UI
             RefreshHelp(match, me, live, local);
 
             float tension = alive != null && live ? alive.Tension : 0f;
-            VignetteAlpha = ShownVignette(BrickWallStageLighting.HighFx, alive != null && live ? BrickWallAlive.VignetteAlpha(tension, alive.SinceBeat(now)) : 0f);
+            VignetteAlpha = ShownVignette(BrickWallStageLighting.HighFx, live ? Mathf.Max(alive != null ? BrickWallAlive.VignetteAlpha(tension, alive.SinceBeat(now)) : 0f, RushAlpha(me, local)) : 0f);
             RefreshIntro(local);
 
             //  3·2·1은 선수 입장 뒤 — 판 여는 틱(출발 틱 + 입장)에 끝난다.
@@ -289,7 +289,7 @@ namespace LOP.UI
             float since = now - comboAt;
             float pop = since >= 0f && since < PopSeconds ? 0.45f * Square(1f - since / PopSeconds) : 0f;
             int megas = me != null ? me.Megas : 0;
-            if (megas > shownMegas) slamAt = now + BrickJarTiming.Boom;
+            if (megas > shownMegas) slamAt = now + BrickJarTiming.BoomAt(BrickConfig.FuseStage(me.Combo));
             shownMegas = megas;
             float slam = now - slamAt;
             if (slam >= 0f && slam < SlamSeconds) pop = Mathf.Max(pop, 0.95f * Square(1f - slam / SlamSeconds));
@@ -313,6 +313,9 @@ namespace LOP.UI
             }
             if (ShowsMash(MyCell, me, state.OpenTick, local)) HelpText = MashText;
         }
+
+        private static float RushAlpha(BrickPlayer me, double local) => me == null ? 0f
+            : BrickWallAlive.RushAlpha(BrickConfig.FuseStage(me.Combo), BrickJarRead.Rush(BrickJarRead.FuseSeconds(me, local)));
 
         /// <summary>큰 장독 앞에서 한동안 가만히 있나.</summary>
         public static bool ShowsMash(BrickCell cell, BrickPlayer me, long openTick, double tick) =>

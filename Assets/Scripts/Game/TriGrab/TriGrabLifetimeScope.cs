@@ -141,6 +141,8 @@ namespace LOP
             builder.RegisterEntryPoint<BrickWallCameraRig>().AsSelf();
             builder.RegisterEntryPoint<BrickWallArenaDecor>().AsSelf();
             builder.RegisterEntryPoint<BrickWallAudio>().As<IBrickWallSound>().AsSelf();
+            builder.Register<IHaptics>(_ => Haptics.ForThisDevice(), Lifetime.Singleton);
+            builder.RegisterEntryPoint<BrickJarHaptics>();
             builder.RegisterEntryPoint<BrickWallAliveFx>().AsSelf();
             builder.RegisterEntryPoint<BrickWallStageLighting>().AsSelf();
             builder.RegisterEntryPoint<BrickWallHudCoordinator>();

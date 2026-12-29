@@ -20,6 +20,8 @@ namespace LOP
         //  틀림: 무쇠, 휙, 머리 띠용, 남의 무쇠.
         Clang, Whoosh, Bonk, ClangFar,
         Beep, Go, Cheer, Finish, Heart, RankUp, RankDown,
+        //  콤보를 이은 채 네 층을 터뜨릴 때 겹치는 반짝임과 낮은 쿵, 식기 직전 똑딱.
+        Shine, Boom, Clock,
     }
 
     /// <summary>HUD와 생기 연출이 소리 자리를 부르는 창구.</summary>
@@ -209,6 +211,25 @@ namespace LOP
                     break;
                 case BrickWallSfx.RankDown:
                     mix.Add(Part.Tone(420f, 0.16f, Wave.Triangle, 0.05f, 0f, 300f / 420f));
+                    break;
+                case BrickWallSfx.Shine:
+                    //  위로 쏟아져 오르는 종소리. 폰 스피커에서도 또렷한 높이.
+                    for (int i = 0; i < 9; i++)
+                    {
+                        float f = 784f * Chord[i % 5] * (i < 5 ? 1f : 2f);
+                        mix.Add(Part.Tone(f, 0.5f, Wave.Sine, 0.17f, i * 0.035f));
+                        mix.Add(Part.Tone(f * 2.76f, 0.16f, Wave.Sine, 0.05f, i * 0.035f));
+                    }
+                    Bits(mix, random, 0.25f, 0.6f, 14, 0.07f);
+                    break;
+                case BrickWallSfx.Boom:
+                    Sweep(mix, 0f, 150f, 34f, 0.7f, 1f);
+                    Sweep(mix, 0f, 420f, 90f, 0.12f, 0.5f);
+                    mix.Add(Part.Noise(0.5f, 0.55f, 320f, 0.6f, 0f, Filter.LowPass));
+                    break;
+                case BrickWallSfx.Clock:
+                    mix.Add(Part.Tone(1500f, 0.035f, Wave.Triangle, 0.5f, 0f, 0.7f));
+                    mix.Add(Part.Noise(0.012f, 0.35f, 3200f, 1f));
                     break;
             }
             return mix.ToArray();

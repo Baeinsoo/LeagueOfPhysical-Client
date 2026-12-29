@@ -20,6 +20,8 @@ namespace LOP
         private const int LightAmplitude = 70;
         private const long MediumMs = 28;
         private const int MediumAmplitude = 170;
+        private const long HeavyMs = 48;
+        private const int HeavyAmplitude = 255;
         //  두 번: 쉼·울림·쉼·울림(ms). 사이 쉼이 짧으면 한 번으로 뭉개진다 — 70ms면 둘로 읽힌다.
         private static readonly long[] DoubleTimings = { 0, 26, 70, 26 };
         private static readonly int[] DoubleAmplitudes = { 0, 200, 0, 200 };
@@ -65,6 +67,9 @@ namespace LOP
                         break;
                     case HapticPulse.Medium:
                         OneShot(MediumMs, MediumAmplitude);
+                        break;
+                    case HapticPulse.Heavy:
+                        OneShot(HeavyMs, HeavyAmplitude);
                         break;
                     case HapticPulse.DoubleTap:
                         Waveform(DoubleTimings, DoubleAmplitudes);

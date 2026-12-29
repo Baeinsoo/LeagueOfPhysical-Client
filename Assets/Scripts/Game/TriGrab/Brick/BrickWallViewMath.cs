@@ -162,6 +162,9 @@ namespace LOP
             return (0.18f + 0.22f * beat) * tension;
         }
 
+        /// <summary>콤보가 식기 직전 가장자리가 물드는 정도. 처음 터뜨리기 전에는 없고, 이어서 터뜨릴수록 진하다.</summary>
+        public static float RushAlpha(int stage, float rush) => stage <= 0 ? 0f : rush * (0.4f + 0.18f * Mathf.Min(stage, BrickJarTiming.TopTier));
+
         /// <summary>
         /// 가장자리 어둠 무늬(0~1) — 화면 비율 자리 <paramref name="viewport"/>에서. 가장 가까운 가장자리에서 띠(<see cref="VignetteBand"/>) 안쪽만 칠하고,
         /// 띠 안쪽은 0이라 글자을 덮지 않는다.

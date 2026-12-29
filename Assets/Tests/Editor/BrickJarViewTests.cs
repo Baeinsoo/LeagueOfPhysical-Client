@@ -293,10 +293,7 @@ namespace LOP.Tests
             s.Run(0.08f);
             var e = s.Events.Find(x => x.Kind == BrickJarHappening.Break);
             Assert.AreEqual((BrickConfig.SmashFloors, tier), (e.Floors, e.Tier));
-            s.Run(0.25f);
-            Assert.IsFalse(s.View.Mine.Tower.WordsShown, "터지는 동안은 다음 문제를 숨긴다");
-            s.Run(0.1f);
-            Assert.IsTrue(s.View.Mine.Tower.WordsShown);
+            Assert.IsTrue(s.View.Mine.Tower.WordsShown, "터지자마자 다음 문제가 보인다");
             s.Run(1f);
             Assert.AreEqual(BrickConfig.SmashFloors, s.View.Mine.Tower.Floor);
             Assert.IsTrue(s.View.Mine.Tower.WordsShown);
@@ -307,10 +304,10 @@ namespace LOP.Tests
         {
             using var s = new Stage();
             Mega(s, 14);
-            s.Run(BrickJarTiming.BoomAt(3) + 0.25f);
+            s.Run(BrickJarTiming.BoomAt(3) + 0.14f);
             Assert.IsTrue(s.View.Pieces.Slowed);
-            s.Run(0.15f);
-            Assert.IsFalse(s.View.Pieces.Slowed, "탑이 내려앉기 전에 풀린다");
+            s.Run(0.2f);
+            Assert.IsFalse(s.View.Pieces.Slowed, "금방 풀린다");
             s.Run(0.2f);
             Assert.AreEqual(0f, s.View.Mine.Tower.Drop, 0.01f, "탑은 제때 내려앉는다");
         }
@@ -536,7 +533,7 @@ namespace LOP.Tests
             var me = s.State.Me;
             for (int i = 0; i < BrickConfig.FullCharge; i++) { s.Strike(me, true); s.Run(0.2f); }
             Assert.AreEqual(BrickStrikeResult.Mega, s.Strike(me, true), "준비");
-            s.Run(0.58f);
+            s.Run(0.2f);
             Assert.IsFalse(s.View.Mine.Asks(me));
             s.Run(0.1f);
             Assert.IsTrue(s.View.Mine.Asks(me));

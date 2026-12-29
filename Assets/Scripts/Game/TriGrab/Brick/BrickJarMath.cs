@@ -20,8 +20,6 @@ namespace LOP
         /// <summary>둘째부터는 쾅 직전에 이만큼 숨을 멈춘다 — 조용했다 터져서 더 크게 느껴진다.</summary>
         public const float HoldPerTier = 0.04f;
         public static float BoomAt(int tier) => Boom + HoldPerTier * Mathf.Clamp(tier - 1, 0, TopTier - 1);
-        /// <summary>내가 네 층을 터뜨린 뒤 위 탑이 떠 있는 시간. 그동안 다음 문제를 숨겨 터지는 것을 보게 한다.</summary>
-        public const float MegaHang = 0.36f;
         /// <summary>콤보가 식기 직전이라고 치는 때(초). 이때부터 글자판이 달아오르고 똑딱거린다.</summary>
         public const float RushSeconds = 0.6f, ClockSeconds = 0.45f, ClockStep = 0.15f;
         /// <summary>보통 기절 길이(초). 긴 기절은 그만큼 더 바닥에 앉아 있는다.</summary>

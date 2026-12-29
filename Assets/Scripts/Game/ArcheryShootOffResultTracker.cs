@@ -6,8 +6,8 @@ using UnityEngine;
 namespace LOP
 {
     /// <summary>
-    /// 한 발 승부의 지난 라운드 결과와 선수별 마지막 10점 시각을 모아 둔다. 결과 패널(HUD)과 캐릭터
-    /// 리액션(<see cref="ArcheryShootOffReactionView"/>)이 같은 값을 읽는다 — 둘이 따로 세면 패널은 닫혔는데 캐릭터는 계속 뛴다.
+    /// 한 발 승부의 지난 라운드 결과와 선수별 마지막 10점 시각을 모아 둔다. HUD·바늘·캐릭터
+    /// 리액션이 같은 값을 읽는다.
     /// </summary>
     public class ArcheryShootOffResultTracker : MessageHandlerBase
     {
@@ -17,7 +17,6 @@ namespace LOP
 
         private readonly List<ArcheryRoundPlacement> byRank = new List<ArcheryRoundPlacement>();
         private readonly Dictionary<string, float> bullAt = new Dictionary<string, float>();
-        private long closeTick = long.MinValue;
 
         public ArcheryRoundResultEvent Current { get; private set; }
         public IReadOnlyList<ArcheryRoundPlacement> ByRank => byRank;
@@ -41,8 +40,7 @@ namespace LOP
                 if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryRoundResult)
                 {
                     var result = (ArcheryRoundResultEvent)WorldEventWire.FromWire(rec);
-                    long close = course.ResultEndTick(result.roundIndex, world.GameplayStartTick);
-                    OnRoundResult(result, Time.time, close);
+                    OnRoundResult(result, Time.time);
                 }
                 else if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryHit)
                 {
@@ -51,14 +49,13 @@ namespace LOP
             }
         }
 
-        public void OnRoundResult(ArcheryRoundResultEvent result, float now, long closeTick)
+        public void OnRoundResult(ArcheryRoundResultEvent result, float now)
         {
             Current = result;
             byRank.Clear();
             byRank.AddRange(result.placements);
             byRank.Sort((a, b) => a.Rank != b.Rank ? a.Rank.CompareTo(b.Rank) : a.Distance.CompareTo(b.Distance));
             OpenedAt = now;
-            this.closeTick = closeTick;
             Version++;
         }
 
@@ -71,36 +68,12 @@ namespace LOP
             }
         }
 
-        public bool IsShowing(double renderTick) => Current != null && renderTick < closeTick;
+        //  닫는 때는 매번 코스에 묻는다 — 일찍 마감한 틱이 결과보다 늦게 도착하면 닫는 때도 당겨진다.
+        public bool IsShowing(double renderTick)
+            => Current != null && renderTick < course.ResultEndTick(Current.roundIndex, world.GameplayStartTick);
 
-        public ArcheryReactionPose PoseOf(string entityId, float now, double renderTick)
-        {
-            float bull = bullAt.TryGetValue(entityId, out float at) ? at : float.NegativeInfinity;
-            return ArcheryReaction.PoseAt(now, bull, RoleOf(entityId, renderTick), OpenedAt);
-        }
-
-        /// <summary>표정·애니용 사건 신호 — 몸 튕김(<see cref="PoseOf"/>)과 같은 역할 판정을 쓴다.</summary>
-        public ArcheryReactionCue CueOf(string entityId, float now, double renderTick)
-        {
-            float bull = bullAt.TryGetValue(entityId, out float at) ? at : float.NegativeInfinity;
-            return ArcheryReaction.CueAt(now, bull, RoleOf(entityId, renderTick));
-        }
-
-        private ArcheryReactionRole RoleOf(string entityId, double renderTick)
-        {
-            if (IsShowing(renderTick) == false)
-            {
-                return ArcheryReactionRole.None;
-            }
-            int lastRank = byRank.Count > 0 ? byRank[byRank.Count - 1].Rank : 0;
-            for (int i = 0; i < byRank.Count; i++)
-            {
-                if (byRank[i].ShooterId == entityId)
-                {
-                    return ArcheryReaction.RoleOf(byRank[i].Rank, lastRank, byRank[i].Hit);
-                }
-            }
-            return ArcheryReactionRole.None;
-        }
+        /// <summary>마지막 10점 시각. 없으면 음의 무한대.</summary>
+        public float BullAtOf(string entityId)
+            => bullAt.TryGetValue(entityId, out float at) ? at : float.NegativeInfinity;
     }
 }

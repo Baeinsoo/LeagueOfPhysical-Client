@@ -2,8 +2,6 @@ using UnityEngine;
 
 namespace LOP
 {
-    public enum ArcheryReactionRole { None, Winner, Slump }
-
     /// <summary>표정·애니를 고를 사건 신호. 몸 튕김(<see cref="ArcheryReactionPose"/>)과 같은 때에 켜진다.</summary>
     public enum ArcheryReactionCue { None, Cheer, Slump }
 
@@ -28,42 +26,21 @@ namespace LOP
     {
         private const float JumpHeight = 0.25f;
         private const float BullSeconds = 0.9f;
-        private const float SlumpDepth = 0.15f;
-        private const float SlumpTilt = 12f;
 
-        //  lastRank = 이번 라운드 순위 중 가장 큰 값 — 공동 꼴찌도 다 같이 주저앉는다.
-        public static ArcheryReactionRole RoleOf(int rank, int lastRank, bool hit)
-        {
-            if (hit == false) return ArcheryReactionRole.Slump;
-            if (rank == 0) return ArcheryReactionRole.Winner;   // 혼자여도 뛴다
-            if (rank >= lastRank) return ArcheryReactionRole.Slump;
-            return ArcheryReactionRole.None;
-        }
-
-        /// <param name="role">결과 화면이 떠 있을 때의 역할. 안 떠 있으면 None.</param>
         /// <param name="bullAt">마지막 10점 시각. 없으면 음의 무한대.</param>
-        public static ArcheryReactionPose PoseAt(float now, float bullAt, ArcheryReactionRole role, float resultOpenedAt)
+        public static ArcheryReactionPose PoseAt(float now, float bullAt)
         {
-            if (role == ArcheryReactionRole.Winner)
-            {
-                return new ArcheryReactionPose(Jump(now - resultOpenedAt, 9f), 0f);
-            }
-            if (role == ArcheryReactionRole.Slump)
-            {
-                return new ArcheryReactionPose(-SlumpDepth, SlumpTilt);
-            }
             float since = now - bullAt;
-            if (since >= 0f && since < BullSeconds)
-            {
-                return new ArcheryReactionPose(Jump(since, 12f), 0f);
-            }
-            return ArcheryReactionPose.Zero;
+            return since >= 0f && since < BullSeconds
+                ? new ArcheryReactionPose(Jump(since, 12f), 0f)
+                : ArcheryReactionPose.Zero;
         }
 
-        public static ArcheryReactionCue CueAt(float now, float bullAt, ArcheryReactionRole role)
+        /// <summary>폴짝폴짝 계속 뛴다.</summary>
+        public static ArcheryReactionPose Jumping(float t) => new ArcheryReactionPose(Jump(t, 9f), 0f);
+
+        public static ArcheryReactionCue CueAt(float now, float bullAt)
         {
-            if (role == ArcheryReactionRole.Winner) return ArcheryReactionCue.Cheer;
-            if (role == ArcheryReactionRole.Slump) return ArcheryReactionCue.Slump;
             float since = now - bullAt;
             return since >= 0f && since < BullSeconds ? ArcheryReactionCue.Cheer : ArcheryReactionCue.None;
         }

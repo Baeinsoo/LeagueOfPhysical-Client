@@ -24,6 +24,9 @@ namespace LOP.UI
         public readonly int Gained;
         public readonly int Lost;
 
+        //  Score가 점수가 아니라 바늘까지 남은 칸이다(물풍선 양궁).
+        public readonly bool ScoreIsSteps;
+
         //  판 도중 나가 끝까지 안 돌아왔다 — 그래서 꼴찌다. 화면이 "나감"이라고 알린다(서버가 자루에 싣는 사실).
         public readonly bool IsLeft;
 
@@ -33,9 +36,10 @@ namespace LOP.UI
         }
 
         public MatchResultRow(int placement, string displayName, bool isMe, bool isDraw,
-            bool hasScore, int score, int gained, int lost, bool isLeft = false)
+            bool hasScore, int score, int gained, int lost, bool isLeft = false, bool scoreIsSteps = false)
         {
             IsLeft = isLeft;
+            ScoreIsSteps = scoreIsSteps;
             Placement = placement;
             DisplayName = displayName;
             IsMe = isMe;
@@ -258,7 +262,7 @@ namespace LOP.UI
                 var (hasScore, score, gained, lost) = ExtractScore(participant.stats);
 
                 rows.Add(new MatchResultRow(participant.placement, displayName, isMe, isDraw,
-                    hasScore, score, gained, lost, IsLeft(participant.stats)));
+                    hasScore, score, gained, lost, IsLeft(participant.stats), ScoreIsSteps(participant.stats)));
             }
 
             return rows;
@@ -279,6 +283,9 @@ namespace LOP.UI
             stats.TryGetValue(ArcheryStatKeys.Lost, out int lost);
             return (true, score, gained, lost);
         }
+
+        public static bool ScoreIsSteps(IReadOnlyDictionary<string, int> stats)
+            => stats != null && stats.TryGetValue(ArcheryStatKeys.ScoreIsSteps, out int value) && value == 1;
 
         /// <summary>
         /// 전원이 같은 등수로 오면 무승부다(승자 없이 끝난 판). 1등이 여럿이어도 뒤가 등수별로
@@ -338,8 +345,12 @@ namespace LOP.UI
         /// 점수 자리 표기. 벌점이 0이면 획득 내역을 굳이 안 보여준다 — 그때는 획득이 곧 점수와
         /// 같은 값이라 괄호 안이 점수를 그대로 되풀이할 뿐이다.
         /// </summary>
-        public static string FormatScore(int score, int gained, int lost)
+        public static string FormatScore(int score, int gained, int lost, bool isSteps = false)
         {
+            if (isSteps)
+            {
+                return score > 0 ? $"{score}칸 남음" : "풍덩!";
+            }
             return lost > 0
                 ? $"{score}점 (획득 {gained} · 벌점 {lost})"
                 : $"{score}점";

@@ -30,6 +30,15 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 물풍선_양궁에서_깎인_칸이_와이어와_AutoMapper를_건넌다()
+        {
+            var sent = new global::EntitySnap { Score = 21, ArcheryLost = 5 };
+            var proto = global::EntitySnap.Parser.ParseFrom(Google.Protobuf.MessageExtensions.ToByteArray(sent));
+
+            Assert.AreEqual(5, MapperConfig.mapper.Map<EntitySnap>(proto).archeryLost);
+        }
+
+        [Test]
         public void 스태미나_탈진이_와이어와_AutoMapper를_건넌다()
         {
             var sent = new global::EntitySnap { StaminaExhausted = true };

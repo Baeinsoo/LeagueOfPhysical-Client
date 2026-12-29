@@ -100,5 +100,7 @@ namespace LOP.UI
         public bool ShowHitPopups => false;
         public IReadOnlyList<ArcheryRingBand> Bands => NoBands;
         public bool ShowScoreboard => false;
+        public bool ShowBow => true;
+        public bool AimIsCalm => false;
     }
 }

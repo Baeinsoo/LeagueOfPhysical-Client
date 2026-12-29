@@ -145,7 +145,8 @@ namespace LOP
                 //  0이면 예전 화살 속도(ArcheryAimSystem.MinSpeed/MaxSpeed)다 — 한 발 승부만 느리게 적는다.
                 r.ArrowMinSpeedMps, r.ArrowMaxSpeedMps, catapult,
                 courseKind == ArcheryCourseKind.Catapult && apple.HasValue && body.HasValue
-                    ? new ArcheryAppleMan(apple.Value, body.Value) : null);
+                    ? new ArcheryAppleMan(apple.Value, body.Value) : null,
+                r.ShakeSettleDegrees, r.ShakeSettleFromS, r.ShakeSettleEndS);
         }
 
         //  그 과녁 종류의 띠를 중심에서 바깥 순서로 모은다. 순서가 뒤집히면 바깥 띠가 먼저

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using LOP.UI;
+using MessagePipe;
+using Mirror;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -18,6 +20,22 @@ namespace LOP
 
         //  1인칭이라 내 이름표가 과녁 앞을 가린다.
         protected override bool ShowOwnNameplate => false;
+
+        //  물풍선 양궁은 머리 위가 풍선과 바늘 자리다 — 이름은 HUD가 바늘 위에 함께 쓴다.
+        protected override bool ShowNameplates => CurrentMapId != WaterBalloonMapId;
+
+        private const int WaterBalloonMapId = 7;
+
+        //  컨테이너를 만들기 전이라 부모(Room)에서 방 데이터를 직접 읽는다. 못 읽으면 0(이름표를 켠 채 간다).
+        private int CurrentMapId
+        {
+            get
+            {
+                var rounds = Parent == null ? null : Parent.Container.Resolve<IRoomDataStore>()?.match?.rounds;
+                return rounds == null || rounds.Length == 0
+                    ? 0 : rounds[MatchSceneResolver.CurrentRoundIndex(rounds.Length)].mapId;
+            }
+        }
 
         protected override void ConfigureGame(IContainerBuilder builder)
         {
@@ -84,6 +102,10 @@ namespace LOP
             builder.RegisterEntryPoint<ArcheryShootOffResultTracker>().AsSelf();
             //  한 발 승부에서만 일한다(사거리·원형 맵에선 공용 사대가 없어 아무것도 안 한다).
             builder.RegisterEntryPoint<ArcheryShootOffReactionView>().AsSelf();
+            //  물풍선 양궁 — 바늘이 몇 칸인지(board)와 그 그림·소리.
+            builder.Register<ArcheryNeedleBoard>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<ArcheryNeedleView>().AsSelf();
+            builder.RegisterEntryPoint<ArcheryNeedleSound>();
             //  한 발 승부 카메라 — 평소 3인칭, 당기는 동안만 1인칭.
             builder.RegisterEntryPoint<ArcheryShootOffCameraRig>().AsSelf();
             builder.RegisterEntryPoint<ArcheryBowView>().AsSelf();   // 내 화면에만 보이는 활과 손
@@ -92,8 +114,8 @@ namespace LOP
             //  한 발 승부·투석기 관중석(다른 모드에선 아무것도 안 만든다).
             builder.RegisterEntryPoint<ArcheryCrowdView>().AsSelf();
             //  새 룩(슬라이스 2): 한 발 승부 치비 표정·애니, 활쏘기 원경·하늘.
-            builder.RegisterEntryPoint<ArcheryComicFxView>().AsSelf();
-            builder.RegisterEntryPoint<ArcheryCutInFreeze>().AsSelf();   // 정색 컷인 동안 화면 흑백 정지   // 슬라이스 3: 머리 위 만화 그림(치비 놀람 표정의 출처)
+            builder.RegisterEntryPoint<ArcheryComicFxView>().AsSelf();   // 머리 옆 만화 그림(치비 놀람 표정의 출처)
+            builder.RegisterEntryPoint<ArcheryCutInFreeze>().AsSelf();   // 정색 컷인 동안 화면 흑백 정지
             builder.RegisterEntryPoint<ArcheryChibiView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryScenery>().AsSelf();
             builder.RegisterEntryPoint<ArcheryAtmosphere>().AsSelf();
@@ -118,6 +140,10 @@ namespace LOP
             builder.Register<ArcheryShootOffHudView>(Lifetime.Transient);
             builder.Register<ArcheryCatapultHudViewModel>(Lifetime.Transient);
             builder.Register<ArcheryCatapultHudView>(Lifetime.Transient);
+            builder.Register<LeaveMatchConfirmViewModel>(Lifetime.Transient);
+            builder.Register<LeaveMatchConfirmView>(Lifetime.Transient);
+            builder.Register(c => new MatchLeaveRequester(c.Resolve<ISubscriber<LeaveMatchToC>>(),
+                message => NetworkClient.Send(new CustomMirrorMessage { payload = message })), Lifetime.Singleton);
 
             //  화살이 생긴 *뒤*에 봐야 하므로 world.Tick 다음인 End에 문다(서버와 같은 자리).
             builder.RegisterBuildCallback(container =>
@@ -136,6 +162,8 @@ namespace LOP
                 () => container.Resolve<ArcheryShootOffHudView>()));
             sink.Add(windowManager.RegisterViewFactory<ArcheryCatapultHudView>(
                 () => container.Resolve<ArcheryCatapultHudView>()));
+            sink.Add(windowManager.RegisterViewFactory<LeaveMatchConfirmView>(
+                () => container.Resolve<LeaveMatchConfirmView>()));
         }
     }
 }

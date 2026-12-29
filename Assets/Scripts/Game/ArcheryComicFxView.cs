@@ -149,6 +149,9 @@ namespace LOP
             position = head != null
                 ? ChibiHeadSpots.Crown(animator.transform, head) - Vector3.up * BelowCrown
                 : visual.transform.position + Vector3.up * FallbackHeight;
+            //  머리 위는 물풍선 자리다 — 오른쪽 옆에 띄운다.
+            var camera = cameraController != null ? cameraController.MainCamera : null;
+            position += (camera != null ? camera.transform.right : Vector3.right) * 0.62f;
             return true;
         }
     }

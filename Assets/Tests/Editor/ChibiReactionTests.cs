@@ -5,13 +5,10 @@ namespace LOP.Tests
     public class ChibiReactionTests
     {
         [Test]
-        public void 우승과_10점은_환호_빗나감과_꼴찌는_좌절()
+        public void 명중_10점은_0_9초_동안_환호()
         {
-            Assert.AreEqual(ArcheryReactionCue.Cheer, ArcheryReaction.CueAt(5f, float.NegativeInfinity, ArcheryReactionRole.Winner));
-            Assert.AreEqual(ArcheryReactionCue.Slump, ArcheryReaction.CueAt(5f, float.NegativeInfinity, ArcheryReactionRole.Slump));
-            Assert.AreEqual(ArcheryReactionCue.Cheer, ArcheryReaction.CueAt(5.5f, 5f, ArcheryReactionRole.None));
-            Assert.AreEqual(ArcheryReactionCue.None, ArcheryReaction.CueAt(6f, 5f, ArcheryReactionRole.None));   // 0.9초 지남
-            Assert.AreEqual(ArcheryReactionCue.None, ArcheryReaction.CueAt(5f, float.NegativeInfinity, ArcheryReactionRole.None));
+            Assert.AreEqual(ArcheryReactionCue.Cheer, ArcheryReaction.CueAt(5.5f, 5f));
+            Assert.AreEqual(ArcheryReactionCue.None, ArcheryReaction.CueAt(6f, 5f));
         }
 
         [Test]

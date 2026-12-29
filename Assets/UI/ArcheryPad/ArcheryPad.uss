@@ -204,6 +204,13 @@
     margin-left: -32px; margin-top: -32px;
 }
 
+.archery-reticle.is-calm {
+    border-left-color: rgb(92, 255, 138); border-right-color: rgb(92, 255, 138);
+    border-top-color: rgb(92, 255, 138); border-bottom-color: rgb(92, 255, 138);
+    border-left-width: 3px; border-right-width: 3px;
+    border-top-width: 3px; border-bottom-width: 3px;
+}
+.archery-reticle.is-calm > .archery-reticle-dot { background-color: rgb(92, 255, 138); }
 .archery-reticle-dot {
     width: 5px; height: 5px;
     background-color: rgba(255, 255, 255, 0.95);

@@ -86,6 +86,15 @@ namespace LOP
         /// <summary>카메라가 도는 중심에 더하는 값(월드, m). 기본 0.</summary>
         public Vector3 PivotOffset { get; set; }
 
+        /// <summary>
+        /// 게임이 잠깐 정해 둔 화면(활쏘기 결과의 넓은 화면). <see cref="ShotWeight"/>만큼 평소 자리에서 이쪽으로 옮겨 간다.
+        /// 겨눈 각(<see cref="Yaw"/>·<see cref="Pitch"/>)은 그대로라 돌아오면 보던 곳을 본다.
+        /// </summary>
+        public Pose Shot { get; set; }
+
+        /// <summary>0이면 평소 카메라, 1이면 <see cref="Shot"/>. 기본 0.</summary>
+        public float ShotWeight { get; set; }
+
         /// <summary>대상 원점에서 중심까지 올린 높이(m). 중심 = <c>Target.position + up × PivotHeight + PivotOffset</c>.</summary>
         public float PivotHeight => pivotHeight;
 
@@ -199,6 +208,11 @@ namespace LOP
             // Apply transform
             Quaternion rotation = Quaternion.Euler(pitch + AimSwayDegrees.y, yaw + AimSwayDegrees.x, 0);
             Vector3 position = Pivot(Target) + PivotOffset - (rotation * Vector3.forward * (DistanceOverride ?? distance));
+            if (ShotWeight > 0f)
+            {
+                position = Vector3.Lerp(position, Shot.position, ShotWeight);
+                rotation = Quaternion.Slerp(rotation, Shot.rotation, ShotWeight);
+            }
             position += rotation * ShakeOffset;
 
             mainCamera.transform.position = position;

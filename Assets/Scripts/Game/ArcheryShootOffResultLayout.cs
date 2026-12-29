@@ -1,15 +1,13 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace LOP
 {
-    /// <summary>한 발 승부 결과 화면의 계산 — 선수 색, 과녁 좌표, 제목, 점 순서, 문구. 그리기는 뷰가 한다.</summary>
+    /// <summary>결과 과녁의 계산 — 선수 색, 과녁 좌표, 점 순서. 그리기는 뷰가 한다.</summary>
     public static class ArcheryShootOffResultLayout
     {
         public const float PinStaggerSeconds = 0.15f;
         private const float DrawLimit = 1.25f;
-        private const float CloseGapMeters = 0.03f;
 
         private static readonly Color[] Palette =
         {
@@ -68,27 +66,6 @@ namespace LOP
             => new Vector2(center.x + faceMeters.x / faceRadius * panelRadius,
                            center.y - faceMeters.y / faceRadius * panelRadius);
 
-        public static string Headline(IReadOnlyList<ArcheryRoundPlacement> byRank, Func<string, string> nameOf)
-        {
-            if (byRank.Count == 0 || byRank[0].Hit == false)
-            {
-                return "아무도 못 맞혔다!";
-            }
-            if (byRank.Count >= 2 && byRank[1].Hit)
-            {
-                if (byRank[1].Rank == byRank[0].Rank)
-                {
-                    return "공동 1위!";
-                }
-                float gap = byRank[1].Distance - byRank[0].Distance;
-                if (gap <= CloseGapMeters + 1e-5f)
-                {
-                    return $"단 {Mathf.Max(1, Mathf.RoundToInt(gap * 100f))}cm 차이!";
-                }
-            }
-            return $"{nameOf(byRank[0].ShooterId)} 승!";
-        }
-
         //  꼴찌부터 1등 순 — 1등 점이 마지막에, 맨 위에 찍힌다.
         public static List<int> PinOrder(IReadOnlyList<ArcheryRoundPlacement> byRank, float faceRadius)
         {
@@ -138,14 +115,6 @@ namespace LOP
             int shown = Mathf.FloorToInt(Mathf.Max(0f, secondsSinceOpen) / PinStaggerSeconds + 1e-4f) + 1;
             return Mathf.Clamp(shown, 1, pinCount);
         }
-
-        public static string RankLabel(int rank) => $"{rank + 1}위";
-
-        public static string PointsText(int points, int multiplier)
-            => multiplier > 1 ? $"+{points} ({multiplier}배)" : $"+{points}";
-
-        public static string DistanceText(bool hit, float distanceMeters)
-            => hit ? $"{Mathf.RoundToInt(distanceMeters * 100f)}cm" : "빗나감";
 
         //  양궁 과녁 색 — 띠 점수로 고른다(띠 개수가 달라도 맞는 색이 나온다).
         public static Color BandColor(int points)

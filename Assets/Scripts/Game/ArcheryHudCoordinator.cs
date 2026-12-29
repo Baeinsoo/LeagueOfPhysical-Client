@@ -1,7 +1,11 @@
+using System;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using GameFramework;
 using LOP.Event.Entity;
 using LOP.UI;
 using MessagePipe;
+using UnityEngine;
 
 namespace LOP
 {
@@ -17,11 +21,22 @@ namespace LOP
         private readonly ISubscriber<EntityCreated> entityCreatedSubscriber;
         private readonly ArcheryCourse course;
 
+        private readonly AppStateMachine appStateMachine;
+        private readonly MatchLeaveRequester leaveRequester;
+
+        //  서버가 로비 위치를 비울 시간. 넘기면 그냥 나간다(FlappyHudCoordinator와 같다).
+        private static readonly TimeSpan LeaveReplyTimeout = TimeSpan.FromSeconds(3);
+        private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
+
+        private bool _leaving;
         private bool _opened;
 
         public ArcheryHudCoordinator(IGameDataStore gameDataStore, IWindowManager windowManager,
-            ISubscriber<EntityCreated> entityCreatedSubscriber, ArcheryCourse course)
+            ISubscriber<EntityCreated> entityCreatedSubscriber, ArcheryCourse course,
+            AppStateMachine appStateMachine, MatchLeaveRequester leaveRequester)
         {
+            this.appStateMachine = appStateMachine;
+            this.leaveRequester = leaveRequester;
             this.gameDataStore = gameDataStore;
             this.windowManager = windowManager;
             this.entityCreatedSubscriber = entityCreatedSubscriber;
@@ -29,6 +44,12 @@ namespace LOP
         }
 
         protected override void Subscribe() => Track(entityCreatedSubscriber.Subscribe(OnEntityCreated));
+
+        public override void Dispose()
+        {
+            _lifetime.Cancel();
+            base.Dispose();
+        }
 
         private void OnEntityCreated(EntityCreated entityCreated)
         {
@@ -41,7 +62,7 @@ namespace LOP
             windowManager.Open<ArcheryPadView>();
             if (course.IsShootOff)
             {
-                windowManager.Open<ArcheryShootOffHudView>();
+                windowManager.Open<ArcheryShootOffHudView>().SetLeaveCallback(() => AskAndLeaveAsync().Forget());
             }
             else if (course.IsCatapult)
             {
@@ -49,6 +70,34 @@ namespace LOP
             }
             CommonHudWindows.Open(windowManager);
             _opened = true;
+        }
+
+        private async UniTaskVoid AskAndLeaveAsync()
+        {
+            if (_leaving)
+            {
+                return;
+            }
+            _leaving = true;
+
+            bool leave = await windowManager.OpenModalAsync<LeaveMatchConfirmView, bool>();
+            if (leave == false)
+            {
+                _leaving = false;
+                return;
+            }
+
+            //  서버가 로비 위치를 비운 뒤에 로비로 간다 — 먼저 가면 로비가 같은 방으로 다시 들여보낸다.
+            bool released = await leaveRequester.RequestAsync(LeaveReplyTimeout, _lifetime.Token);
+            if (_lifetime.IsCancellationRequested)
+            {
+                return;
+            }
+            if (released == false)
+            {
+                Debug.LogWarning("[LeaveMatch] 서버가 로비 위치를 비우지 못했다(거절·시간 초과) — 그래도 나간다.");
+            }
+            appStateMachine.Fire(AppEvent.MatchLeft);
         }
     }
 }

@@ -44,5 +44,7 @@ namespace LOP.UI
         System.Collections.Generic.IReadOnlyList<ArcheryRingBand> Bands { get; }
         /// <summary>점수·남은 화살 글자를 보이나.</summary>
         bool ShowScoreboard { get; }
+        bool ShowBow { get; }
+        bool AimIsCalm { get; }
     }
 }

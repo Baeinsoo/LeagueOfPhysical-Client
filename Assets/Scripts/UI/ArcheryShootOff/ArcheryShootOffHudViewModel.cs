@@ -6,18 +6,32 @@ using UnityEngine;
 
 namespace LOP.UI
 {
+    /// <summary>머리 위에 붙는 한 사람의 표시.</summary>
+    public struct ArcheryNeedleTag
+    {
+        public string Id;
+        public string Name;
+        public Color Color;
+        public Vector3 World;
+        public bool IsMe;
+        public bool Popped;
+        public bool Danger;
+        /// <summary>남은 칸.</summary>
+        public int Count;
+        /// <summary>이번 화살 점수를 보이나. 빗나감은 0점.</summary>
+        public bool ShowScore;
+        public int Points;
+        /// <summary>지금까지 내려온 칸(연출 중에만, 0이면 안 보인다).</summary>
+        public int Dropped;
+    }
+
     /// <summary>
-    /// 한 발 승부 HUD — 라운드 번호, 남은 시간, 바람, 라운드 결과 목록, 해설 자막.
-    /// 값은 코스 데이터와 이미 오는 사건(적중·라운드 결과)에서만 나온다(새 통신 없음, 스펙 §3.8).
+    /// 물풍선 양궁 HUD — 라운드·남은 시간, 내 바늘 칸, 머리 위 숫자와 점수, 해설 자막, "펑!".
+    /// 값은 코스 데이터와 바늘 상태(<see cref="ArcheryNeedleBoard"/>)에서만 나온다.
     /// View가 매 프레임 <see cref="Tick"/>을 부르고 값을 읽어 간다.
     /// </summary>
     public class ArcheryShootOffHudViewModel : IDisposable
     {
-        //  이 세기(m/s²) 이상이면 바람이 세다고 해설한다. 화살표 크기는 WindArrowFull에서 가득 찬다.
-        private const float StrongWind = 4f;
-        private const float WindArrowFull = 5f;
-        private const double LastShotMarginTicks = 2d;
-
         private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryConfig config;
         private readonly ArcheryWorld world;
@@ -28,6 +42,9 @@ namespace LOP.UI
         private readonly IDisposable subscription;
 
         private readonly ArcheryShootOffResultTracker resultTracker;
+        private readonly ArcheryNeedleBoard board;
+        private readonly ArcheryNeedleView needleView;
+        private readonly ArcheryShootOffCameraRig cameraRig;
         private readonly CameraController cameraController;
         private readonly ArcheryArrowStickSystem stickSystem;
         private readonly ArcheryArrowLandings landings;
@@ -35,21 +52,16 @@ namespace LOP.UI
         private readonly ArcheryCommentary commentary = new ArcheryCommentary(n => UnityEngine.Random.Range(0, n));
         private readonly ArcheryShootOffNarrator narrator = new ArcheryShootOffNarrator();
         private readonly List<string> roster = new List<string>();
+        private readonly List<ArcheryNeedleTag> tags = new List<ArcheryNeedleTag>();
 
-        private bool hasIndex;
-        private int lastIndex;
         private float now;
-
         private float myBullAt = float.NegativeInfinity;
+        private float poppedAt = float.NegativeInfinity;
+        private int warnedVersion;
         private readonly Queue<(string shooterId, long fireTick)> pendingBulls = new Queue<(string, long)>();
+        private readonly Queue<(string text, Vector3 world, Color color)> pendingShouts = new Queue<(string, Vector3, Color)>();
 
-        //  정색 컷인(슬라이스 3) — 라운드 동안 후보를 모으고, 결과가 보이기 시작하는 프레임에 하나를 띄운다.
         private readonly ArcheryCutInFreeze freeze;
-        private readonly ArcheryCutInCollector cutIns = new ArcheryCutInCollector();
-        private readonly List<string> roundBulls = new List<string>();
-        private readonly ArcheryCutInTrigger cutInTrigger = new ArcheryCutInTrigger();
-        private readonly ArcheryShootOffTotals totals = new ArcheryShootOffTotals();
-        private int cutInsUsed;
         private float cutInAt = float.NegativeInfinity;
 
         public bool CutInVisible { get; private set; }
@@ -63,17 +75,33 @@ namespace LOP.UI
         public Camera Camera => cameraController != null ? cameraController.MainCamera : null;
         public float FlashAlpha { get; private set; }
 
+        /// <summary>내 바늘이 코앞일 때 화면 가장자리가 붉게 뛰는 정도(0~1).</summary>
+        public float DangerAlpha { get; private set; }
+
         public string RoundLabel { get; private set; } = string.Empty;
-
-        /// <summary>−1~1. 부호 = 방향(양수 = 사수 기준 오른쪽으로 민다), 크기 = 세기.</summary>
-        public float WindArrow { get; private set; }
-
-        public string WindText { get; private set; } = string.Empty;
 
         /// <summary>이 라운드에 쏠 수 있는 시간이 얼마나 남았나(1 → 0).</summary>
         public float TimeLeft01 { get; private set; }
 
+        /// <summary>바다에 뜬 사람을 자막이 가리지 않게 절벽 쪽으로 올린다.</summary>
+        public bool CaptionHigh => cameraRig.Sea > 0.5f;
+
         public string Caption => commentary.IsShowing(now) ? commentary.Text : string.Empty;
+
+        /// <summary>내 바늘의 처음 칸 수와 지금 남은 칸.</summary>
+        public int MyStart { get; private set; }
+        public int MySteps { get; private set; }
+        public string MyStatus { get; private set; } = string.Empty;
+        public bool MyDanger { get; private set; }
+
+        public IReadOnlyList<ArcheryNeedleTag> Tags => tags;
+
+        public bool ResultVisible { get; private set; }
+
+        /// <summary>라운드 소개 띠가 얼마나 보이나(0~1).</summary>
+        public float IntroAlpha { get; private set; }
+        public string IntroTitle { get; private set; } = string.Empty;
+        public string IntroDetail { get; private set; } = string.Empty;
 
         public ArcheryShootOffHudViewModel(GameFramework.Runner.IRunner runner, ArcheryWorld world,
                                            ArcheryCourse course, IGameDataStore gameDataStore,
@@ -81,6 +109,8 @@ namespace LOP.UI
                                            ISubscriber<WorldEventBatchToC> batchSubscriber,
                                            ArcheryConfig config,
                                            ArcheryShootOffResultTracker resultTracker,
+                                           ArcheryNeedleBoard board, ArcheryNeedleView needleView,
+                                           ArcheryShootOffCameraRig cameraRig,
                                            CameraController cameraController,
                                            ArcheryArrowStickSystem stickSystem,
                                            ArcheryArrowLandings landings, ArcheryChickenView chickenView,
@@ -95,13 +125,19 @@ namespace LOP.UI
             this.gameDataStore = gameDataStore;
             this.entityRegistry = entityRegistry;
             this.resultTracker = resultTracker;
+            this.board = board;
+            this.needleView = needleView;
+            this.cameraRig = cameraRig;
             this.cameraController = cameraController;
             this.stickSystem = stickSystem;
-            subscription = batchSubscriber.Subscribe(OnWorldEventBatch);
             this.landings = landings;
             this.chickenView = chickenView;
+            subscription = batchSubscriber.Subscribe(OnWorldEventBatch);
             landings.Landed += OnLanded;
             chickenView.Scared += OnChickenScared;
+            board.Popped += OnPopped;
+            board.Splashed += OnSplashed;
+            board.Decided += OnDecided;
         }
 
         /// <summary>새로 들어온 남의 10점 하나를 꺼낸다(내 것은 패드가 띄운다). 꽂힌 자리를 아직 모르면 건너뛴다.</summary>
@@ -121,14 +157,31 @@ namespace LOP.UI
             return false;
         }
 
+        /// <summary>"펑!"·"풍덩!"처럼 그 자리에 크게 띄울 글 하나를 꺼낸다.</summary>
+        public bool TryTakeShout(out string text, out Vector3 worldPosition, out Color color)
+        {
+            if (pendingShouts.Count == 0)
+            {
+                text = null;
+                worldPosition = default;
+                color = default;
+                return false;
+            }
+            (text, worldPosition, color) = pendingShouts.Dequeue();
+            return true;
+        }
+
         public void Tick(float now)
         {
             this.now = now;
+            board.Refresh(now);
             float sinceBull = now - myBullAt;
             FlashAlpha = ArcheryBullseyeFx.FlashAlpha(sinceBull);
             if (cameraController != null)
             {
-                cameraController.ShakeOffset = ArcheryBullseyeFx.ShakeOffset(sinceBull);
+                //  10점의 떨림은 내 것만, 풍선이 터지는 떨림은 모두가 같이 본다(결과 화면이라 조준을 안 흔든다).
+                cameraController.ShakeOffset = ArcheryBullseyeFx.ShakeOffset(sinceBull)
+                                               + 2.2f * ArcheryBullseyeFx.ShakeOffset(now - poppedAt);
             }
             if (runner?.tickUpdater == null || runner.tickUpdater.interval <= 0d)
             {
@@ -143,79 +196,48 @@ namespace LOP.UI
             long tick = (long)Math.Floor(renderTick);
             long start = world.GameplayStartTick;
             ResultVisible = resultTracker.IsShowing(renderTick);
-            SeedTotals();
             UpdateCutIn();
             UpdateIntro(renderTick, start);
+            UpdateMine();
+            UpdateTags();
+            WarnDanger();
 
             int index = course.IndexAt(tick, start);
-            bool inRound = index >= 0 && index < course.StepCount;
-
-            float wind = inRound ? WindAcross(course.WindAt(tick, start)) : 0f;
-            WindArrow = Mathf.Clamp(wind / WindArrowFull, -1f, 1f);
-            WindText = wind == 0f ? string.Empty : $"바람 {Mathf.Abs(wind):0}";
-
-            if (inRound)
+            bool inRound = index >= 0 && index < course.StepCount && board.IsDecided == false;
+            int labelled = inRound ? index + 1 : 0;
+            if (labelled != labelledRound)
             {
-                int multiplier = course.MultiplierAt(index);
-                RoundLabel = $"라운드 {index + 1}/{course.StepCount}" + (multiplier > 1 ? $"   점수 {multiplier}배" : "");
-                TimeLeft01 = TimeLeftOf(index, start, renderTick, interval);
+                labelledRound = labelled;
+                RoundLabel = inRound ? $"라운드 {labelled}" : string.Empty;
             }
-            else
-            {
-                RoundLabel = string.Empty;
-                TimeLeft01 = 0f;
-            }
-
-            if (hasIndex == false)
-            {
-                //  처음 본 라운드는 알리지 않는다 — 판 중간·끝에 들어온 사람에게 지난 말을 하지 않게.
-                hasIndex = true;
-                lastIndex = index;
-                return;
-            }
-            if (index != lastIndex)
-            {
-                OnRoundChanged(index, wind);
-                lastIndex = index;
-            }
+            TimeLeft01 = inRound ? TimeLeftOf(index, start, renderTick) : 0f;
         }
 
-        public bool ResultVisible { get; private set; }
-
-        /// <summary>라운드 소개 카드가 화면을 얼마나 덮나(0~1). 자리가 바뀌는 틱에 1이다.</summary>
-        public float IntroAlpha { get; private set; }
-        public string IntroTitle { get; private set; } = string.Empty;
-        public string IntroDetail { get; private set; } = string.Empty;
-
+        private readonly Dictionary<string, string> shortNames = new Dictionary<string, string>();
         private readonly List<long> seatChangeTicks = new List<long>();
-        private long seatChangeStart = long.MinValue;
         private int lastSeatRound = -1;
+        private int labelledRound = -1;
 
-        //  라운드 소개 카드 — 자리가 바뀌는 틱(결과 화면이 닫히는 틱)을 덮어 순간이동을 가린다.
-        //  자리가 바뀐 순간 카메라를 새 자리에서 과녁 쪽으로 돌린다.
+        //  라운드 소개 띠 — 결과가 닫히고 카메라가 돌아오는 동안 다음 과녁을 알린다.
         private void UpdateIntro(double renderTick, long start)
         {
             IntroAlpha = 0f;
-            if (start == long.MaxValue || course.StepCount == 0)
+            if (start == long.MaxValue || course.StepCount == 0 || board.IsDecided)
             {
-                return;   // 아직 판이 시작 안 했다
+                return;   // 아직 판이 시작 안 했거나 이미 끝났다
             }
-            if (seatChangeStart != start)
+            //  모두 쏘면 라운드가 일찍 닫혀 뒤 라운드가 당겨진다 — 매번 새로 센다.
+            seatChangeTicks.Clear();
+            for (int i = 0; i < course.StepCount; i++)
             {
-                seatChangeTicks.Clear();
-                for (int i = 0; i < course.StepCount; i++)
-                {
-                    seatChangeTicks.Add(i == 0 ? start : course.ResultEndTick(i - 1, start));
-                }
-                seatChangeStart = start;
+                seatChangeTicks.Add(i == 0 ? start : course.ResultEndTick(i - 1, start));
             }
-
             int round = ArcheryShootOffIntro.ActiveRound(renderTick, seatChangeTicks);
             if (round >= 0)
             {
                 IntroAlpha = ArcheryShootOffIntro.AlphaAt(renderTick, seatChangeTicks[round]);
-                IntroTitle = $"라운드 {round + 1} / {course.StepCount}";
-                IntroDetail = IntroDetailOf(round, start);
+                IntroTitle = $"라운드 {round + 1}";
+                IntroDetail = IntroDetailOf(round);
             }
 
             int seatRound = course.SeatRoundAt((long)Math.Floor(renderTick), start);
@@ -226,24 +248,17 @@ namespace LOP.UI
             }
         }
 
-        private string IntroDetailOf(int round, long start)
+        private string IntroDetailOf(int round)
         {
-            long roundStart = course.RoundCloseTick(round, start) - course.ExposureTicksAt(round);
-            float wind = WindAcross(course.WindAt(roundStart + 1, start));
             string text = $"{Mathf.RoundToInt(course.StandDistanceAt(round))}m";
-            if (Mathf.Abs(wind) >= 0.5f)
+            if (config.Range.Stands[round].LateralSpan > 0f)
             {
-                text += $"   바람 {Mathf.Abs(wind):0} {(wind > 0f ? "오른쪽" : "왼쪽")}";
+                text += "  ·  움직이는 과녁";
             }
-            int multiplier = course.MultiplierAt(round);
-            if (multiplier > 1)
-            {
-                text += $"   점수 {multiplier}배!";
-            }
-            return text;
+            return round == course.StepCount - 1 ? text + "  ·  마지막 화살!" : text;
         }
 
-        //  옆 자리로 옮겨지면 과녁이 화면 가운데에서 비켜난다 — 새 자리에서 그 라운드 과녁을 보게 돌려 둔다.
+        //  과녁마다 서는 거리가 달라 내 자리에서 보는 방향이 조금씩 다르다 — 새 라운드 과녁을 보게 돌려 둔다.
         private void FaceTarget(int round)
         {
             var lane = course.SharedLane;
@@ -251,15 +266,7 @@ namespace LOP.UI
             {
                 return;
             }
-            GameFramework.World.Transform mine = null;
-            foreach (var entity in entityRegistry.All)
-            {
-                if (entity.Id == gameDataStore.userEntityId)
-                {
-                    mine = entity.Get<GameFramework.World.Transform>();
-                    break;
-                }
-            }
+            var mine = entityRegistry.Get(gameDataStore.userEntityId)?.Get<GameFramework.World.Transform>();
             if (mine == null)
             {
                 return;
@@ -268,87 +275,149 @@ namespace LOP.UI
             float yaw = ArcheryShootOffIntro.YawToward(mine.Position.ToUnity(), target);
             cameraController.AimBy(new Vector2(Mathf.DeltaAngle(cameraController.Yaw, yaw), 0f));
         }
+
+        //  풍덩 장면이 다 지나간 다음에 띄운다.
+        private const float LeaveButtonAfter = 3f;
+        private int statusSteps = int.MinValue;
+
+        /// <summary>물에 빠져 등수가 정해졌다 — 끝까지 안 보고 나가도 된다.</summary>
+        public bool CanLeave { get; private set; }
+
+        private void UpdateMine()
+        {
+            string me = gameDataStore.userEntityId;
+            MyStart = board.StartSteps;
+            DangerAlpha = 0f;
+            CanLeave = false;
+            if (board.TryGet(me, out var line) == false)
+            {
+                MySteps = MyStart;
+                MyDanger = false;
+                MyStatus = string.Empty;
+                return;
+            }
+            MySteps = line.Count;
+            MyDanger = line.Danger;
+            int shown = line.Popped ? -1 : line.Count;
+            if (shown != statusSteps || MyStatus.Length == 0)
+            {
+                statusSteps = shown;
+                MyStatus = line.Popped ? "퐁당! 바다에서 구경 중" : $"바늘까지 {line.Count}칸";
+            }
+            CanLeave = line.Popped && line.PopAge > LeaveButtonAfter && board.IsDecided == false;
+            if (line.Touching)
+            {
+                DangerAlpha = 1f;
+            }
+            else if (line.Danger && board.IsDecided == false)
+            {
+                float beat = Mathf.Repeat(now * 1.1f, 1f);
+                float pulse = Mathf.Max(Mathf.Exp(-beat * 9f), 0.6f * Mathf.Exp(-Mathf.Abs(beat - 0.22f) * 16f));   // 두근-두근
+                DangerAlpha = 0.25f + 0.45f * pulse;
+            }
+        }
+
+        private void UpdateTags()
+        {
+            tags.Clear();
+            float t = board.ShowTime;
+            bool wide = cameraRig.Wide > 0.6f;
+            //  겨누는 1인칭에서는 과녁 둘레를 비운다.
+            if (wide == false && cameraRig.Blend > 0.2f)
+            {
+                return;
+            }
+            foreach (var id in board.Ids)
+            {
+                bool mine = id == gameDataStore.userEntityId;
+                if ((mine && wide == false) || needleView.TryGetTagPoint(id, out var at) == false || board.TryGet(id, out var line) == false)
+                {
+                    continue;
+                }
+                bool scored = line.InShow && t >= ArcheryNeedleShow.ScoreAt;
+                tags.Add(new ArcheryNeedleTag
+                {
+                    Id = id, Name = ShortName(id), Color = ColorOf(id), World = at, IsMe = mine, Popped = line.Popped,
+                    Danger = line.Danger, Count = line.Count, ShowScore = scored && line.Popped == false, Points = line.Points,
+                    Dropped = scored ? Mathf.Min(line.Loss, ArcheryNeedleShow.ClunksDone(t)) : 0,
+                });
+            }
+        }
+
+        //  철컥이 끝났는데 아무도 안 터졌으면, 가장 아슬아슬한 사람을 짚어 다음 라운드를 기대하게 한다.
+        private void WarnDanger()
+        {
+            if (resultTracker.Version == warnedVersion || board.ShowTime < 2.3f || board.IsDecided)
+            {
+                return;
+            }
+            warnedVersion = resultTracker.Version;
+            string nearest = null;
+            int fewest = ArcheryNeedleShow.DangerSteps + 1;
+            foreach (var id in board.Ids)
+            {
+                if (board.TryGet(id, out var line) == false)
+                {
+                    continue;
+                }
+                if (line.Touching || (line.Popped && line.PopAge < 2f))
+                {
+                    return;
+                }
+                if (line.Popped == false && line.Count < fewest)
+                {
+                    fewest = line.Count;
+                    nearest = id;
+                }
+            }
+            if (nearest != null)
+            {
+                commentary.TrySay(ArcheryLine.Danger, NameOf(nearest), fewest, now);
+            }
+        }
+
         public int ResultVersion => resultTracker.Version;
         public IReadOnlyList<ArcheryRoundPlacement> ResultByRank => resultTracker.ByRank;
-        public int ResultMultiplier => resultTracker.Current?.multiplier ?? 1;
         public float ResultFaceRadius => resultTracker.Current == null ? 0f : course.FaceRadiusAt(resultTracker.Current.roundIndex);
         public IReadOnlyList<ArcheryRingBand> FaceBands => course.FaceBands;
         public float ResultSeconds => now - resultTracker.OpenedAt;
-        public string ResultHeadline => ArcheryShootOffResultLayout.Headline(resultTracker.ByRank, NameOf);
 
-        /// <summary>목록에 쓰는 짧은 이름 — 나는 "나", 남은 "{n}P".</summary>
-        public string ResultName(string entityId)
+        /// <summary>머리 위에 쓰는 짧은 이름 — 나는 "나", 남은 "{n}P".</summary>
+        private string ShortName(string entityId)
         {
-            if (entityId == gameDataStore.userEntityId)
+            FillRoster();
+            if (shortNames.TryGetValue(entityId, out var name) == false)
             {
-                return "나";
+                string full = NameOf(entityId);
+                name = full == "당신" ? "나" : full.EndsWith(" 선수") ? full.Substring(0, full.Length - 3) : full;
+                shortNames[entityId] = name;
             }
-            string full = NameOf(entityId);
-            return full.EndsWith(" 선수") ? full.Substring(0, full.Length - 3) : full;
+            return name;
         }
 
         public Color ColorOf(string entityId)
         {
-            roster.Clear();
-            foreach (var entity in entityRegistry.All)
-            {
-                if (entity.Has<ArcheryScore>())
-                {
-                    roster.Add(entity.Id);
-                }
-            }
-            return ArcheryShootOffResultLayout.ColorOf(ArcheryShootOffResultLayout.Roster(roster), entityId);
+            FillRoster();
+            return ArcheryShootOffResultLayout.ColorOf(roster, entityId);
         }
 
-        private void OnRoundChanged(int index, float wind)
+        //  매 프레임 여러 번 불린다 — 사람이 늘었을 때만 다시 채운다.
+        private void FillRoster()
         {
-            if (index >= 0 && index < course.StepCount)
+            if (roster.Count == board.Ids.Count)
             {
-                if (Mathf.Abs(wind) >= StrongWind)
-                {
-                    commentary.TrySay(ArcheryLine.Wind, wind > 0f ? "오른" : "왼", 0, now);
-                }
-                if (course.MultiplierAt(index) >= 2)
-                {
-                    commentary.TrySay(ArcheryLine.Hush, string.Empty, 0, now);
-                }
                 return;
             }
-
-            if (index >= course.StepCount && lastIndex >= 0 && lastIndex < course.StepCount)
-            {
-                string champion = TopScorer();
-                if (champion != null)
-                {
-                    commentary.TrySay(ArcheryLine.Final, NameOf(champion), 0, now);
-                }
-            }
+            roster.Clear();
+            roster.AddRange(board.Ids);
+            shortNames.Clear();
         }
 
-        //  마지막으로 쏠 수 있는 틱 = 가장 약하게 쏜 화살도 과녁이 사라지기 전에 닿는 시각(스펙 §3.5).
-        private float TimeLeftOf(int index, long start, double renderTick, double interval)
+        private float TimeLeftOf(int index, long start, double renderTick)
         {
-            long close = course.RoundCloseTick(index, start);
-            //  경계에 딱 맞춰 끝나면 막대가 비는 순간 쏜 화살이 이미 늦다 — 두 틱 먼저 끝낸다.
-            double lastShot = close - course.StandDistanceAt(index) / config.ArrowMinSpeed / interval
-                            - LastShotMarginTicks;
-            double roundStart = close - course.ExposureTicksAt(index);
-            double span = lastShot - roundStart;
-            if (span <= 0d)
-            {
-                return 0f;
-            }
-            return Mathf.Clamp01((float)((lastShot - renderTick) / span));
-        }
-
-        private float WindAcross(Vector3 wind)
-        {
-            var lane = course.SharedLane;
-            if (lane.HasValue == false)
-            {
-                return 0f;
-            }
-            return Vector3.Dot(wind, ArcheryTargetMotion.ShooterRightAxis(-lane.Value.Forward));
+            double roundStart = course.RoundStartTick(index, start);
+            double lastShot = course.LastShotTick(index, start);
+            return lastShot <= roundStart ? 0f : Mathf.Clamp01((float)((lastShot - renderTick) / (lastShot - roundStart)));
         }
 
         private void OnWorldEventBatch(WorldEventBatchToC msg)
@@ -357,16 +426,16 @@ namespace LOP.UI
             {
                 if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryRoundResult)
                 {
-                    OnRoundResult((ArcheryRoundResultEvent)WorldEventWire.FromWire(rec));
+                    var result = (ArcheryRoundResultEvent)WorldEventWire.FromWire(rec);
+                    var line = narrator.LineFor(result, gameDataStore.userEntityId, out string subject, out int number);
+                    commentary.TrySay(line, NameOf(subject), number, now);
                 }
                 else if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryHit)
                 {
-                    //  한 발 승부에서 이 값은 띠 점수(1~10)다 — 점수로 더해지지 않는다.
                     var hit = (ArcheryTargetHitEvent)WorldEventWire.FromWire(rec);
                     if (hit.points == 10)
                     {
                         commentary.TrySay(ArcheryLine.Bull, NameOf(hit.shooterId), 0, now);
-                        roundBulls.Add(hit.shooterId);
                         if (hit.shooterId == gameDataStore.userEntityId)
                         {
                             myBullAt = now;   // 내 10점 — 흔들림·번쩍임
@@ -380,43 +449,42 @@ namespace LOP.UI
             }
         }
 
-        private void OnRoundResult(ArcheryRoundResultEvent result)
+        private void OnPopped(string id)
         {
-            var line = narrator.LineFor(result, gameDataStore.userEntityId, out string subject, out int number);
-            commentary.TrySay(line, NameOf(subject), number, now);
-
-            //  10점 이벤트엔 순위가 없다 — 결과의 순위로 가장 잘한 10점 사수를 고른다.
-            foreach (var id in roundBulls)
+            poppedAt = now;
+            commentary.TrySay(ArcheryLine.Pop, NameOf(id), 0, now);
+            if (needleView.TryGetTagPoint(id, out var at))
             {
-                foreach (var p in result.placements)
-                {
-                    if (p.ShooterId == id)
-                    {
-                        cutIns.OnBull(id, p.Rank);
-                    }
-                }
+                pendingShouts.Enqueue(("펑!!", at + Vector3.down * 0.7f, ColorOf(id)));
             }
-            roundBulls.Clear();
-            string comeback = line == ArcheryLine.Comeback ? subject : null;
-            totals.Add(result.placements, id => entityRegistry.Get(id)?.Get<ArcheryScore>()?.Value ?? 0);
-            string last = result.roundIndex == course.StepCount - 1 ? totals.Bottom() : null;
-            cutInTrigger.OnResult(ArcheryCutInPicker.Pick(cutIns.Take(comeback, last), cutInsUsed, drawing: false));
         }
 
-        //  결과가 보이기 시작하는 프레임에 한 번 — 당기는 중이면 버린다(조작 중엔 절대 안 뜬다, ArcheryCutInTrigger).
+        private void OnSplashed(string id)
+        {
+            if (needleView.TryGetTagPoint(id, out var at))
+            {
+                pendingShouts.Enqueue(("풍덩!", at, new Color(0.75f, 0.93f, 1f)));
+            }
+        }
+
+        private void OnDecided(string champion)
+        {
+            if (champion == null)
+            {
+                commentary.TrySay(board.Wipeout ? ArcheryLine.Wipeout : ArcheryLine.Draw, string.Empty, 0, now, 4f);
+                return;
+            }
+            commentary.TrySay(ArcheryLine.Final, NameOf(champion), 0, now, 4f);
+            cutInAt = now;
+            CutInShout = ArcheryGrandTitles.SurvivorShout;
+            CutInName = ArcheryGrandTitles.SurvivorName(n => UnityEngine.Random.Range(0, n));
+            var colors = ChibiLookApplier.ColorsFor(entityRegistry.Get(champion)?.Get<PlayerLook>(), null, palette);
+            CutInSkin = colors.Skin;
+            CutInHair = colors.Hair;
+        }
+
         private void UpdateCutIn()
         {
-            var pick = cutInTrigger.Tick(ResultVisible, IsMeDrawing(), cutInsUsed);
-            if (pick.Kind != ArcheryCutInKind.None)
-            {
-                cutInAt = now;
-                cutInsUsed++;
-                CutInShout = ArcheryGrandTitles.Shout(pick.Kind);
-                CutInName = ArcheryGrandTitles.Name(pick.Kind, n => UnityEngine.Random.Range(0, n));
-                var colors = ChibiLookApplier.ColorsFor(entityRegistry.Get(pick.SubjectId)?.Get<PlayerLook>(), null, palette);
-                CutInSkin = colors.Skin;
-                CutInHair = colors.Hair;
-            }
             float t = now - cutInAt;
             CutInVisible = ArcheryCutInTimeline.IsActive(t);
             CutInSlideX = ArcheryCutInTimeline.SlideX(t);
@@ -427,22 +495,6 @@ namespace LOP.UI
             }
         }
 
-        //  사수가 처음 보이는 프레임의 점수가 총점 출발점(판 시작이면 0).
-        private void SeedTotals()
-        {
-            foreach (var entity in entityRegistry.All)
-            {
-                var score = entity.Get<ArcheryScore>();
-                if (score != null)
-                {
-                    totals.Seed(entity.Id, score.Value);
-                }
-            }
-        }
-
-        private bool IsMeDrawing()
-            => entityRegistry.Get(gameDataStore.userEntityId)?.Get<ArcheryAim>()?.Drawing == true;
-
         private void OnLanded(ArcheryArrowLanding landing)
         {
             if (landing.Kind == ArcheryLandingKind.Crowd)
@@ -452,7 +504,6 @@ namespace LOP.UI
             else if (landing.Kind == ArcheryLandingKind.Target && landing.SplitArrow)
             {
                 commentary.TrySay(ArcheryLine.RobinHood, NameOf(landing.ShooterId), 0, now);
-                cutIns.OnRobinHood(landing.ShooterId);
             }
         }
 
@@ -469,39 +520,8 @@ namespace LOP.UI
             {
                 return "당신";
             }
-
-            roster.Clear();
-            foreach (var entity in entityRegistry.All)
-            {
-                if (entity.Has<ArcheryScore>())
-                {
-                    roster.Add(entity.Id);
-                }
-            }
-            roster.Sort(string.CompareOrdinal);
+            FillRoster();
             return ArcheryShootOffResultLayout.NameOf(entityRegistry, roster, entityId);
-        }
-
-        //  점수 1등. 동점이면 id 서수가 앞선 사람.
-        private string TopScorer()
-        {
-            string best = null;
-            int bestScore = int.MinValue;
-            foreach (var entity in entityRegistry.All)
-            {
-                var score = entity.Get<ArcheryScore>();
-                if (score == null)
-                {
-                    continue;
-                }
-                if (score.Value > bestScore
-                    || (score.Value == bestScore && string.CompareOrdinal(entity.Id, best) < 0))
-                {
-                    best = entity.Id;
-                    bestScore = score.Value;
-                }
-            }
-            return best;
         }
 
         public void Dispose()
@@ -513,6 +533,9 @@ namespace LOP.UI
             subscription?.Dispose();
             landings.Landed -= OnLanded;
             chickenView.Scared -= OnChickenScared;
+            board.Popped -= OnPopped;
+            board.Splashed -= OnSplashed;
+            board.Decided -= OnDecided;
             if (cameraController != null)
             {
                 cameraController.ShakeOffset = Vector3.zero;

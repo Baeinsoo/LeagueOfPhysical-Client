@@ -126,10 +126,10 @@ namespace LOP.Tests
             var state = Live(out var me);
             var vm = Hud(state, () => 10);
             int a = vm.Question;
-            me.MissHere = 1;
+            me.Miss = me.MissHere = 1;
             int b = vm.Question;
-            me.MissHere = 0;
-            me.Idx = 1;
+            me.Miss = me.MissHere = 0;
+            me.Idx = me.Hits = 1;
             Assert.AreNotEqual(a, b);
             Assert.AreNotEqual(a, vm.Question);
             Assert.AreNotEqual(b, vm.Question);

@@ -80,7 +80,7 @@ namespace LOP.UI
                 _matchmaking.mapId, _room.match, _masterData.Tables);
             if (_shownArt != (mode, map))
             {
-                LobbyArtwork.Apply(Root.Q("loading-art"), mode, map);
+                LobbyArtwork.ApplyLoading(Root.Q("loading-art"), mode, map);
                 Root.Q<WinDemo>("loading-demo").Show(mode);
                 _shownArt = (mode, map);
             }

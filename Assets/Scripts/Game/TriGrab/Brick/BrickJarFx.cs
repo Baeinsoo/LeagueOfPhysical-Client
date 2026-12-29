@@ -454,7 +454,7 @@ namespace LOP
             var behind = center + eyeForward * 1.3f;
             linesAlpha = 0.6f + 0.1f * tier;
             linesFade = 4.8f - 0.6f * tier;
-            Slow(0.05f + 0.04f * tier);
+            Slow(0.12f + 0.05f * tier);
             Encore(root, center, behind, tier);
             //  카메라 양옆으로 스쳐 가는 큰 조각
             for (int i = 0; i < 5; i++)

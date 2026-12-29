@@ -405,7 +405,7 @@ namespace LOP
             }
             if (!mine) return;
 
-            bool jarFront = cell != null && !cell.Big && !plateGone && m.ShowWords;
+            bool jarFront = cell != null && !cell.Big && !plateGone && m.ShowWords && hang <= 0f;
             Toggle(plate, jarFront);
             if (jarFront)
             {
@@ -586,7 +586,7 @@ namespace LOP
             for (int k = 0; k < floors && !popped; k++)
             {
                 var broken = Broken(sequence, from, k);
-                int answer = broken != null ? broken.Answer : dir;
+                int answer = k == 0 || broken == null ? dir : broken.Answer;
                 for (int side = 0; side < 2; side++)
                     FlySmall(side, stage.TransformPoint(SmallJarLocal(k, side)), side != answer, mega ? 1.5f : 1f);
                 fx.Break(stage, mine, mega ? look.JarPiecesFine : look.JarPieces, new Vector3(0f, Ped + k * H, 0f), look.CenterGlaze, away,
@@ -600,7 +600,7 @@ namespace LOP
             else fx.Clay(stage, new Vector3(0f, Ped + H * 0.5f, 0f), mine ? 9 : 5, 1f, away);
             fx.Sparks(stage.TransformPoint(new Vector3(-away * BrickJarShape.JarRadius, Ped + H * 0.5f, -0.3f)),
                 mega ? (mine ? 60 : 16) : mine ? 12 : 5, mega ? 11f : 5f, seatColor);
-            StartDrop(floors * H, mega ? 0.165f : 0.105f, mega ? 0.06f : 0f, mega);
+            StartDrop(floors * H, mega ? 0.165f : 0.105f, !mega ? 0f : mine ? BrickJarTiming.MegaHang : 0.06f, mega);
         }
 
         private static Vector3 SmallJarLocal(int k, int side) =>

@@ -15,6 +15,7 @@ namespace LOP
         private readonly ArcheryConsumed consumed;
         private readonly ArcheryArrowStickSystem stickSystem;
         private readonly ArcheryCourse course;
+        private const float NearCameraMeters = 2f;
         private readonly ArcheryArrowLandings landings;
         private readonly ArcheryShootOffCameraRig cameraRig;
 
@@ -155,9 +156,11 @@ namespace LOP
 
             RemoveExpiredLandedArrows();
             UpdateStuckArrows(renderTick, (float)interval);
-            bool stuckShown = cameraRig.FocusOnNeedles == false;
+            int drawnStep = ArcheryTargetView.DrawnStep(course, (long)System.Math.Floor(renderTick), world.GameplayStartTick);
             foreach (var s in stuck.Values)
             {
+                //  과녁과 같이 치운다 — 지난 라운드 과녁이 내려가면 거기 꽂힌 화살도.
+                bool stuckShown = cameraRig.FocusOnNeedles == false && (course.IsShootOff == false || s.Wave >= drawnStep);
                 if (s.Arrow != null && s.Arrow.activeSelf != stuckShown) { s.Arrow.SetActive(stuckShown); }
             }
 
@@ -216,6 +219,7 @@ namespace LOP
 
                 if (hasImpact)
                 {
+                    if (arrow.activeSelf == false) { arrow.SetActive(true); }
                     //  꽂힌 과녁이 사라지면(내가 아니라 남이 먹었어도) 화살도 같이 치운다 —
                     //  안 그러면 아무것도 없는 허공에 박힌 채로 남는다.
                     if (consumed.IsTargetGone(impact.Wave, impact.Slot) || hasTarget == false
@@ -265,6 +269,7 @@ namespace LOP
                     && Physics.Linecast(previous, position, out RaycastHit ground,
                                         worldLayerMask, QueryTriggerInteraction.Ignore))
                 {
+                    if (arrow.activeSelf == false) { arrow.SetActive(true); }
                     //  촉이 표면에 닿고 몸통은 밖에 남게 살짝 앞으로 밀어 넣는다.
                     Vector3 heading = velocity.sqrMagnitude > 1e-6f ? velocity.normalized : Vector3.down;
                     arrow.transform.position = ground.point + heading * 0.1f;
@@ -294,6 +299,10 @@ namespace LOP
                 {
                     arrow.transform.rotation = Quaternion.LookRotation(velocity);
                 }
+                //  내 화살은 눈에서 떠난다 — 막 떠난 한두 프레임은 꽁무니가 화면을 통째로 가리니 안 그린다.
+                var camera = Camera.main;
+                bool blocksView = camera != null && (position - camera.transform.position).sqrMagnitude < NearCameraMeters * NearCameraMeters;
+                if (arrow.activeSelf == blocksView) { arrow.SetActive(blocksView == false); }
             }
 
             stale.Clear();

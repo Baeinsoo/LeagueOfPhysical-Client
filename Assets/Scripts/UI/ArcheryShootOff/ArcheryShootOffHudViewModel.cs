@@ -261,9 +261,9 @@ namespace LOP.UI
         private bool FaceTarget(int round)
         {
             var center = course.ShootOffCenterAt(round);
-            if (cameraController == null || center.HasValue == false)
+            if (cameraController == null || cameraController.Target == null || center.HasValue == false)
             {
-                return false;   // 맵이나 내 몸이 아직 없다 — 다음 프레임에 다시
+                return false;   // 맵이나 내 몸이 아직 없다 — 다음 프레임에 다시(카메라는 몸이 붙을 때 각을 새로 잡는다)
             }
             var mine = entityRegistry.Get(gameDataStore.userEntityId)?.Get<GameFramework.World.Transform>();
             if (mine == null)

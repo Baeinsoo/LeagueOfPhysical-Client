@@ -69,7 +69,7 @@ namespace LOP.UI
         /// <summary>물풍선 양궁은 당기기 전에도 보인다 — 어디를 겨누고 있는지 알아야 과녁까지 끌어간다.</summary>
         public bool AimVisible => BigReticle ? ShowBow : DrawArmed;
 
-        public float ReticleScale => BigReticle ? BigReticleScale(Holding, ShakeRatio) : SmallReticleScale(DrawRatio);
+        public float ReticleScale => BigReticle ? BigReticleScale(Holding && aimView.MyHeldSeconds > 0f, ShakeRatio) : SmallReticleScale(DrawRatio);
 
         /// <summary>떨리는 만큼 벌어지고, 가라앉으면 조여든다.</summary>
         public static float BigReticleScale(bool holding, float shakeRatio)

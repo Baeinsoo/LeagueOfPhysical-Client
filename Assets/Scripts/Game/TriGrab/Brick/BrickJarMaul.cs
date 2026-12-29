@@ -83,7 +83,7 @@ namespace LOP
                 face.localScale = new Vector3(0.30f, 0.30f, 0.12f);
             }
             //  카메라가 위에서 내려다보므로 별은 등에서 조금 앞으로 기울여 붙인다.
-            const float StarReach = 0.455f, StarGap = 0.118f;
+            const float StarReach = 0.455f, StarGap = 0.15f;
             var tilt = Quaternion.LookRotation(new Vector3(0f, -0.80f, 0.60f), Vector3.forward);
             for (int i = 0; i < stars.Length; i++)
             {

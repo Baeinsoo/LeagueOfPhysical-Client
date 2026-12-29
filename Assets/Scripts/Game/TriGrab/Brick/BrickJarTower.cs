@@ -405,7 +405,7 @@ namespace LOP
             }
             if (!mine) return;
 
-            bool jarFront = cell != null && !cell.Big && !plateGone && m.ShowWords;
+            bool jarFront = cell != null && !cell.Big && !plateGone && m.ShowWords && hang <= 0f;
             Toggle(plate, jarFront);
             if (jarFront)
             {
@@ -600,7 +600,7 @@ namespace LOP
             else fx.Clay(stage, new Vector3(0f, Ped + H * 0.5f, 0f), mine ? 9 : 5, 1f, away);
             fx.Sparks(stage.TransformPoint(new Vector3(-away * BrickJarShape.JarRadius, Ped + H * 0.5f, -0.3f)),
                 mega ? (mine ? 60 : 16) : mine ? 12 : 5, mega ? 11f : 5f, seatColor);
-            StartDrop(floors * H, mega ? 0.165f : 0.105f, mega ? 0.06f : 0f, mega);
+            StartDrop(floors * H, mega ? 0.165f : 0.105f, !mega ? 0f : mine ? BrickJarTiming.MegaHang : 0.06f, mega);
         }
 
         private static Vector3 SmallJarLocal(int k, int side) =>

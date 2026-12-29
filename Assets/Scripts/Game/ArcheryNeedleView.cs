@@ -47,7 +47,8 @@ namespace LOP
             public Transform Balloon, Skin, EyeL, EyeR, PupilL, PupilR, Mouth, Slider, Pole;
             public MeshFilter Notches, DangerNotches;
             public Transform Buoy, SlipperL, SlipperR;
-            public GameObject Visual;
+            public GameObject Visual, BodyVisual;
+            public bool BodyHidden;
             public float Crown;
             public float Phase;
             public Vector3 Seat;
@@ -184,8 +185,10 @@ namespace LOP
         {
             var body = rig.Visual.transform.position;
             bool mine = id == playerContext.entityId;
-            //  내가 겨누는 1인칭에서는 눈 바로 위라 화면에 걸린다.
-            bool show = line.Popped == false && (mine == false || cameraRig.Blend < 0.4f);
+            if (mine) { HideMyBody(rig, cameraRig.InsideMyHead); }
+            //  풍선은 결과를 볼 때만 — 쏘는 동안엔 과녁에 집중한다. 카메라가 사람들 뒤로 빠져나온 뒤에 뿅 부풀어 오른다.
+            float grown = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.85f, cameraRig.Wide));
+            bool show = line.Popped == false && grown > 0.01f;
             if (rig.Root.activeSelf != show) { rig.Root.SetActive(show); }
 
             if (line.Popped == false)
@@ -201,6 +204,7 @@ namespace LOP
                 float danger = line.Danger ? 1f : 0f;
                 float shiver = line.Touching ? 1f : Mathf.Max(danger * 0.35f, scare);
                 float sway = 1.6f * Mathf.Sin(now * 1.7f + rig.Phase) + 5f * scare * Mathf.Sin(now * 38f);
+                rig.Root.transform.localScale = Vector3.one * grown;
                 rig.Root.transform.SetPositionAndRotation(body + Vector3.up * rig.Crown, facing * Quaternion.Euler(0f, 0f, sway));
 
                 float drop = line.Safe ? ArcheryNeedleShow.FakeOut(t) : 0f;
@@ -238,6 +242,14 @@ namespace LOP
                 rig.Buoy.position = rig.Visual.transform.position + Vector3.up * 0.92f;
                 rig.Buoy.rotation = Quaternion.Euler(4f * Mathf.Sin(now * 1.7f + rig.Phase), now * 14f, 4f * Mathf.Cos(now * 1.4f));
             }
+        }
+
+        private void HideMyBody(Rig rig, bool hide)
+        {
+            if (hide == rig.BodyHidden && rig.BodyVisual == rig.Visual) { return; }
+            rig.BodyHidden = hide;
+            rig.BodyVisual = rig.Visual;
+            foreach (var renderer in rig.Visual.GetComponentsInChildren<Renderer>(true)) { renderer.forceRenderingOff = hide; }
         }
 
         private static void PoseSlipper(Transform slipper, Vector3 at, Quaternion facing, float hop, float side)

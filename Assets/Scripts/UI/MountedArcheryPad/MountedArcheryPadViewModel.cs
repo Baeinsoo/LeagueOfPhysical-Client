@@ -102,5 +102,9 @@ namespace LOP.UI
         public bool ShowScoreboard => false;
         public bool ShowBow => true;
         public bool AimIsCalm => false;
+        public bool AimIsTired => false;
+        public bool AimVisible => DrawArmed;
+        public bool BigReticle => false;
+        public float ReticleScale => ArcheryPadViewModel.SmallReticleScale(DrawRatio);
     }
 }

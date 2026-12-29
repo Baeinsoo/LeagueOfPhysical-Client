@@ -46,8 +46,10 @@
              임계치 아래는 흐린 흰색, 쏠 수 있으면 진한 흰색, 만작이면 노란색(손이 떨리기 시작하면 빨강 쪽으로).
              조준점보다 먼저 적어 그 아래에 깔린다 — 가운데는 비어 있어 조준점을 가리지 않는다. -->
         <lop:ArcheryDrawRingElement name="draw-ring" class="archery-draw-ring" picking-mode="Ignore" />
-        <!-- 조준점: 화면 한가운데, 시위가 걸린 동안만 뜬다. 바깥 원 + 가운데 점. -->
+        <!-- 조준점: 화면 한가운데, 시위가 걸린 동안만 뜬다. 바깥 원 + 가운데 점.
+             물풍선 양궁(is-big)은 쏘기 전 내내 뜨고, 떨리는 만큼 벌어지는 굵은 고리를 쓴다. -->
         <ui:VisualElement name="reticle" class="archery-reticle" picking-mode="Ignore">
+            <ui:VisualElement name="reticle-ring" class="archery-reticle-ring" picking-mode="Ignore" />
             <ui:VisualElement name="reticle-dot" class="archery-reticle-dot" picking-mode="Ignore" />
         </ui:VisualElement>
         <!-- 착탄 기록판: 이 자리에서 내 화살이 과녁 어디에 꽂혔나. 자리가 바뀌면 지워진다.

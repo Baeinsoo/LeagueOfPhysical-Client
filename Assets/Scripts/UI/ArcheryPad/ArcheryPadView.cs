@@ -149,18 +149,20 @@ namespace LOP.UI
                     _arrows.text = $"화살 {left}";
                 }
 
-                //  조준점은 시위가 걸린 동안만 보인다(DrawArmed = aim.DrawRatio가 임계치 이상) —
+                //  작은 조준점은 시위가 걸린 동안만 보인다(DrawArmed = aim.DrawRatio가 임계치 이상) —
                 //  안 걸렸을 때 띄워 두면 판 전체를 보는 시야를 가리고, "아직 안 걸렸다"가
                 //  손에 안 읽혀 취소를 고르기 어려워진다.
                 //  ⚠️ 이 값은 시뮬 상태를 그대로 읽으므로, 손을 뗀 뒤에도 aim.DrawRatio가
                 //  DrawFallPerSecond 속도로 천천히 풀린다 — 만작에서 놓으면 임계치 아래로
                 //  내려가기까지 0.2초 남짓 조준점이 화면에 남는다. 화면이 따로 세면 갈라진다.
                 bool armed = _viewModel.DrawArmed;
-                _reticle.style.display = armed ? DisplayStyle.Flex : DisplayStyle.None;
-                if (armed)
+                bool aiming = _viewModel.AimVisible;
+                _reticle.style.display = aiming ? DisplayStyle.Flex : DisplayStyle.None;
+                if (aiming)
                 {
-                    //  당길수록 조준점이 조여든다 — 얼마나 당겼는지가 한눈에 보인다.
-                    float scale = Mathf.Lerp(1.4f, 1f, _viewModel.DrawRatio);
+                    float scale = _viewModel.ReticleScale;
+                    _reticle.EnableInClassList("is-big", _viewModel.BigReticle);
+                    _reticle.EnableInClassList("is-tired", _viewModel.AimIsTired);
                     _reticle.style.scale = new StyleScale(new Scale(new Vector2(scale, scale)));
                     _reticle.EnableInClassList("is-calm", _viewModel.AimIsCalm);
                 }
@@ -200,7 +202,7 @@ namespace LOP.UI
             }
             _ringPhase = phase;
 
-            if (phase == ArcheryDrawRing.Phase.Hidden)
+            if (phase == ArcheryDrawRing.Phase.Hidden || _viewModel.BigReticle)
             {
                 _drawRing.style.display = DisplayStyle.None;
                 return;

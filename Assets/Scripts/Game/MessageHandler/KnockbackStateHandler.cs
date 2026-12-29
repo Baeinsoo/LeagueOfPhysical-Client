@@ -27,18 +27,20 @@ namespace LOP
             }
         }));
 
-        /// <summary>서버가 알린 캡슐 전체 목록으로 바꾼다. 깨진 틱 -1은 월드가 "안 깨짐"으로 읽는다.</summary>
+        /// <summary>서버가 알린 캡슐 전체 목록으로 바꾼다. 깨진 틱 -1은 "안 깨짐", 사라지는 틱 0은 "안 사라짐"이다.</summary>
         public static void ApplyCapsules(KnockbackCapsules capsules, System.Collections.Generic.IEnumerable<KnockbackCapsuleWire> wires)
         {
             capsules.Replace(Convert(wires));
         }
 
-        private static System.Collections.Generic.IEnumerable<(int id, UnityEngine.Vector2 pos, long spawnTick, long brokenTick)> Convert(
+        private static System.Collections.Generic.IEnumerable<KnockbackCapsules.Capsule> Convert(
             System.Collections.Generic.IEnumerable<KnockbackCapsuleWire> wires)
         {
             foreach (var w in wires)
             {
-                yield return (w.Id, new UnityEngine.Vector2(w.X, w.Z), w.SpawnTick, w.BrokenTick);
+                yield return new KnockbackCapsules.Capsule(w.Id, new UnityEngine.Vector2(w.X, w.Z), w.SpawnTick,
+                                                           w.BrokenTick < 0 ? KnockbackCapsules.Unbroken : w.BrokenTick,
+                                                           w.ExpireTick > 0 ? w.ExpireTick : KnockbackCapsules.Unbroken);
             }
         }
 

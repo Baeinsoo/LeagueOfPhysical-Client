@@ -5,4 +5,6 @@
 .kb-item-icon--ammo { background-image: url("Icons/KB_Ammo.png"); }
 .kb-item-icon--bomb { background-image: url("Icons/KB_Bomb.png"); }
 .kb-item-icon--spread { background-image: url("Icons/KB_Spread.png"); }
+.kb-item-icon--glove { background-image: url("Icons/KB_Glove.png"); }
+.kb-item-icon--rapid { background-image: url("Icons/KB_Rapid.png"); }
 .kb-item-icon--shield { background-image: url("Icons/KB_Shield.png"); }

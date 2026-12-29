@@ -146,7 +146,7 @@ namespace LOP
                 {
                     var line = lines[i];
                     line.transform.SetPositionAndRotation(new Vector3(body.x, Height, body.z), Quaternion.Euler(0f, yaws[i], 0f));
-                    line.transform.localScale = new Vector3(1f, 1f, LineLength(aim.Range > 0f ? aim.Range : config.ShotRange));
+                    line.transform.localScale = new Vector3(aim.SizeScale, 1f, LineLength(aim.Range > 0f ? aim.Range : config.ShotRange));
                     line.SetActive(true);
                 }
                 if (ShowsBlastRing(kind, aim.HasBomb))

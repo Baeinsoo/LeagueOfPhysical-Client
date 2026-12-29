@@ -131,9 +131,13 @@ namespace LOP.UI
                 {
                     return 0f;
                 }
-                return ReloadProgress01Of(gun.Ammo, AmmoMax, gun.NextReloadTick, runner.tickUpdater.tick, config.Ticks(config.ReloadSeconds));
+                return ReloadProgress01Of(gun.Ammo, AmmoMax, gun.NextReloadTick, runner.tickUpdater.tick, ReloadTicksOf(gun, config));
             }
         }
+
+        /// <summary>지금 차는 칸이 처음부터 다 차기까지 걸리는 틱. 속사 중에 시작한 칸은 짧다.</summary>
+        public static int ReloadTicksOf(KnockbackGun gun, KnockbackConfig config)
+            => config.ReloadTicksAt(gun, gun.NextReloadTick - config.Ticks(config.RapidReloadSeconds));
 
         /// <summary>탄 칸 하나의 찬 정도: 가진 탄은 가득, 바로 다음 칸은 충전 진행만큼, 나머지는 빈 칸.</summary>
         public static float PipFill(int index, int ammo, float reload01)
@@ -380,9 +384,10 @@ namespace LOP.UI
             }
             float shotRange = MyShotRange();
             bool bomb = HasBomb;
+            float shotRadius = config.ShotRadius * MyShotSizeScale();
             var offset = AutoAimTarget(me, bodyScratch, teamScratch, myTeam, capsuleScratch,
-                                       AutoAimReach(shotRange, config.HitRadius, config.ShotRadius, bomb ? config.BlastRadius : 0f),
-                                       AutoAimReach(shotRange, config.CapsuleRadius, config.ShotRadius, bomb ? config.BlastRadius + config.CapsuleRadius : 0f));
+                                       AutoAimReach(shotRange, config.HitRadius, shotRadius, bomb ? config.BlastRadius : 0f),
+                                       AutoAimReach(shotRange, config.CapsuleRadius, shotRadius, bomb ? config.BlastRadius + config.CapsuleRadius : 0f));
             if (!offset.HasValue)
             {
                 return false;
@@ -401,6 +406,7 @@ namespace LOP.UI
             aimState.HasBomb = HasBomb;
             aimState.HasSpread = Skill == KnockbackSkill.Spread;
             aimState.Range = MyShotRange();
+            aimState.SizeScale = MyShotSizeScale();
             if (!held || camera == null || IsStunned)
             {
                 previousOutcome = ReleaseOutcome.Nothing;
@@ -580,6 +586,10 @@ namespace LOP.UI
             => string.IsNullOrEmpty(playerContext.entityId) ? null : entityRegistry.Get(playerContext.entityId)?.Get<KnockbackLoadout>();
 
         /// <summary>내 탄이 날아가는 거리(사거리 아이템 반영).</summary>
+        /// <summary>다음 탄의 크기 배수. 왕주먹은 보통 탄에만 붙는다(폭탄·산탄은 1).</summary>
+        private float MyShotSizeScale()
+            => HasBomb || Skill == KnockbackSkill.Spread ? 1f : config.GloveSizeScale(MyLoadout()?.GloveLevel ?? 0);
+
         public float MyShotRange() => config.ShotRangeFor(MyLoadout());
 
         private KnockbackGun MyGun()

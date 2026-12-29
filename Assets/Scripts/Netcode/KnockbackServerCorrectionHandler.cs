@@ -39,6 +39,8 @@ namespace LOP
                 && predicted.NextReloadTick == gun.NextReloadTick
                 && predicted.CooldownEndTick == gun.CooldownEndTick
                 && predicted.Skill == gun.Skill
+                && predicted.RapidEndTick == gun.RapidEndTick
+                && predicted.GloveLevel == snap.knockbackGloveLevel
                 && predicted.SpeedLevel == snap.knockbackSpeedLevel
                 && predicted.RangeLevel == snap.knockbackRangeLevel
                 && predicted.AmmoBonus == snap.knockbackAmmoBonus
@@ -56,6 +58,7 @@ namespace LOP
                 NextReloadTick = snap.knockbackNextReloadTick,
                 CooldownEndTick = snap.knockbackCooldownEndTick,
                 Skill = (KnockbackSkill)snap.knockbackSkill,
+                RapidEndTick = snap.knockbackRapidEndTick,
             };
             if (snap.lateFireAcks)
             {
@@ -84,6 +87,7 @@ namespace LOP
                 gun.NextReloadTick = expected.NextReloadTick;
                 gun.CooldownEndTick = expected.CooldownEndTick;
                 gun.Skill = expected.Skill;
+                gun.RapidEndTick = expected.RapidEndTick;
             }
             ApplyLoadout(entity, snap);
         }
@@ -102,6 +106,7 @@ namespace LOP
             if (gun != null)
             {
                 gun.Skill = (KnockbackSkill)snap.knockbackSkill;
+                gun.RapidEndTick = snap.knockbackRapidEndTick;
             }
             ApplyLoadout(entity, snap);
         }
@@ -116,6 +121,7 @@ namespace LOP
             loadout.SpeedLevel = snap.knockbackSpeedLevel;
             loadout.RangeLevel = snap.knockbackRangeLevel;
             loadout.AmmoBonus = snap.knockbackAmmoBonus;
+            loadout.GloveLevel = snap.knockbackGloveLevel;
             loadout.SuperGauge = snap.knockbackSuperGauge;
         }
     }

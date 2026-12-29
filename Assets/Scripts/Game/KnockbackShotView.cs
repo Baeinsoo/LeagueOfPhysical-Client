@@ -43,10 +43,11 @@ namespace LOP
         public static Color ColorOf(bool isBomb) => isBomb ? BombColor : Color.white;
 
         /// <summary>
-        /// 이미 그려 둔 그림의 종류와 지금 탄의 종류가 다르면 다시 입혀야 한다. 되감기로 같은 (쏜 사람, 쏜 틱)의 탄이
-        /// 보통 탄에서 폭탄으로(또는 반대로) 바뀌어 다시 들어올 수 있다.
+        /// 이미 그려 둔 그림의 종류·크기와 지금 탄이 다르면 다시 입혀야 한다. 되감기로 같은 (쏜 사람, 쏜 틱)의 탄이
+        /// 보통 탄에서 폭탄으로(또는 반대로), 다른 왕주먹 단계로 바뀌어 다시 들어올 수 있다.
         /// </summary>
-        public static bool NeedsRestyle(bool drawnAsBomb, bool shotIsBomb) => drawnAsBomb != shotIsBomb;
+        public static bool NeedsRestyle(bool drawnAsBomb, bool shotIsBomb, float drawnDiameter, float shotDiameter)
+            => drawnAsBomb != shotIsBomb || !Mathf.Approximately(drawnDiameter, shotDiameter);
 
         /// <summary>사라지는 동안 꼬리 끝 — 멈춘 머리 쪽으로 남은 비율만큼 줄어든다.</summary>
         public static Vector2 FadingTail(Vector2 head, Vector2 tail, float remaining) => head + (tail - head) * Mathf.Clamp01(remaining);
@@ -144,6 +145,8 @@ namespace LOP
             public KnockbackShotTrail trail;
             public Vector2 head, tail;
             public float diameter;
+            /// <summary>줄어들기 전 크기 — 왕주먹 탄은 보통보다 크다.</summary>
+            public float fullSize;
             public Gradient glow;
         }
 
@@ -196,7 +199,6 @@ namespace LOP
             CollectDrawnBodies();
             // 기둥은 틱 단위 사실이라 정수 틱으로 묻는다(바닥 그림과 같은 값).
             pillars.CollectStanding((long)System.Math.Floor(renderTick), standingPillars);
-            float pillarReach = pillars.Radius + config.ShotRadius;
             var shots = world.Shots.Shots;
             alive.Clear();
             for (int i = 0; i < shots.Count; i++)
@@ -209,21 +211,24 @@ namespace LOP
                     continue;
                 }
 
+                float shotRadius = config.ShotRadiusOf(shot);
+                float pillarReach = pillars.Radius + shotRadius;
+                float bodyReach = BodyHitRadius + shotRadius - config.ShotRadius;
                 var p = PositionAt(shot, renderTick);
                 bool jumpedIn = TakeOverMoved(key, p);
                 var volley = (shot.ShooterId, shot.FireTick);
                 volleyTouched.TryGetValue(volley, out var passThrough);
                 string touched = null;
                 bool blocked = false;
-                float step = config.ShotRadius;
+                float step = shotRadius;
                 float back = jumpedIn ? Vector2.Distance(shot.Origin, p) : 0f;
                 for (; touched == null && !blocked && back > 0f; back -= step)
                 {
                     var passed = p - shot.Direction * back;
-                    touched = TouchedDrawnBody(passed, shot.ShooterId, drawnBodies, BodyHitRadius, state.TeamOf, passThrough);
+                    touched = TouchedDrawnBody(passed, shot.ShooterId, drawnBodies, bodyReach, state.TeamOf, passThrough);
                     blocked = InsideStandingPillar(passed, standingPillars, pillarReach);
                 }
-                touched ??= TouchedDrawnBody(p, shot.ShooterId, drawnBodies, BodyHitRadius, state.TeamOf, passThrough);
+                touched ??= TouchedDrawnBody(p, shot.ShooterId, drawnBodies, bodyReach, state.TeamOf, passThrough);
                 if (touched != null)
                 {
                     if (passThrough == null) volleyTouched[volley] = passThrough = new HashSet<string>();
@@ -238,13 +243,13 @@ namespace LOP
 
                 if (!spheres.TryGetValue(key, out var go))
                 {
-                    go = Rent(shot.IsBomb);
+                    go = Rent(shot.IsBomb, shotRadius);
                     spheres[key] = go;
                     SetBombMark(bombSpheres, key, shot.IsBomb);
                 }
-                else if (NeedsRestyle(bombSpheres.Contains(key), shot.IsBomb))
+                else if (NeedsRestyle(bombSpheres.Contains(key), shot.IsBomb, go.transform.localScale.x, DiameterOf(shot.IsBomb, shotRadius)))
                 {
-                    StyleSphere(go, shot.IsBomb);
+                    StyleSphere(go, shot.IsBomb, shotRadius);
                     SetBombMark(bombSpheres, key, shot.IsBomb);
                 }
                 var slide = SlideOffset(key);
@@ -268,7 +273,7 @@ namespace LOP
                 var p = PositionAt(bomb, System.Math.Min(renderTick, hitTick));
                 if (!spheres.TryGetValue(key, out var go))
                 {
-                    go = Rent(true);
+                    go = Rent(true, config.ShotRadius);
                     spheres[key] = go;
                     SetBombMark(bombSpheres, key, true);
                 }
@@ -371,7 +376,7 @@ namespace LOP
                 trail = RentTrail();
                 trails[key] = trail;
             }
-            float diameter = DiameterOf(shot.IsBomb, config.ShotRadius);
+            float diameter = DiameterOf(shot.IsBomb, config.ShotRadiusOf(shot));
             trail.Draw(KnockbackShotTrail.Shape(head, tail, diameter), diameter, shot.IsBomb ? BombGlow : GloveGlow);
             lastTrail[key] = (head, tail, diameter, shot.IsBomb);
             EmitSparks(head, shot.Direction, diameter, shot.IsBomb);
@@ -530,7 +535,7 @@ namespace LOP
         }
 
         // 풀에서 꺼낸 구는 보통 탄/폭탄 어느 쪽이었는지 모르니 꺼낼 때마다 크기·재질을 다시 정한다.
-        private GameObject Rent(bool isBomb)
+        private GameObject Rent(bool isBomb, float shotRadius)
         {
             GameObject go;
             if (pool.Count > 0)
@@ -561,7 +566,7 @@ namespace LOP
                     }
                 }
             }
-            StyleSphere(go, isBomb);
+            StyleSphere(go, isBomb, shotRadius);
             return go;
         }
 
@@ -614,9 +619,9 @@ namespace LOP
             return ps;
         }
 
-        private void StyleSphere(GameObject go, bool isBomb)
+        private void StyleSphere(GameObject go, bool isBomb, float shotRadius)
         {
-            go.transform.localScale = Vector3.one * DiameterOf(isBomb, config.ShotRadius);
+            go.transform.localScale = Vector3.one * DiameterOf(isBomb, shotRadius);
             // 장갑은 매 프레임 UpdateGlove가 다시 켠다 — 꺼낼 때는 공 모양에서 시작한다(폭탄·장갑 못 부름).
             var gloveModel = go.transform.Find(GloveChild);
             if (gloveModel != null) gloveModel.gameObject.SetActive(false);
@@ -632,7 +637,7 @@ namespace LOP
             SetDecor(go, true);
             var shadow = go.transform.Find("Shadow");
             // 그림자는 바닥(높이 0) 바로 위에 — 탄은 높이 1을 날고 부모 크기가 탄 지름이라 그만큼 나눠 내린다.
-            if (shadow != null) shadow.localPosition = new Vector3(0f, (0.03f - 1f) / DiameterOf(isBomb, config.ShotRadius), 0f);
+            if (shadow != null) shadow.localPosition = new Vector3(0f, (0.03f - 1f) / DiameterOf(isBomb, shotRadius), 0f);
             if (theme.RainbowShots && !isBomb)
             {
                 // 오락실 탄은 한 발마다 무지개 색이 바뀐다(겉만 — 속은 흰색).
@@ -703,7 +708,7 @@ namespace LOP
             spheres.Remove(key);
             var renderer = go.GetComponent<Renderer>();
             // 목록에서 이미 빠진 탄이라 폭탄이었는지는 마지막으로 입혀 둔 모양으로 안다.
-            var f = new Fading { go = go, renderer = renderer, startedAt = Time.unscaledTime, isBomb = bombSpheres.Remove(key) };
+            var f = new Fading { go = go, renderer = renderer, startedAt = Time.unscaledTime, isBomb = bombSpheres.Remove(key), fullSize = go.transform.localScale.x };
             f.color = FadeColor(renderer, f.isBomb);
             f.renderer.sharedMaterial = fadeMaterial;
             // 테두리·그림자는 작아지는 탄을 따라 떠오르고 흐려지지도 않으니 사라지는 동안엔 끈다(꺼낼 때 StyleSphere가 다시 켠다).
@@ -727,7 +732,7 @@ namespace LOP
             {
                 float remaining = FadeRemaining(Time.unscaledTime - pair.Value.startedAt);
                 if (remaining <= 0f) { fadeDone.Add(pair.Key); continue; }
-                pair.Value.go.transform.localScale = Vector3.one * (DiameterOf(pair.Value.isBomb, config.ShotRadius) * remaining);
+                pair.Value.go.transform.localScale = Vector3.one * (pair.Value.fullSize * remaining);
                 if (pair.Value.trail != null)
                 {
                     var t = FadingTail(pair.Value.head, pair.Value.tail, remaining);

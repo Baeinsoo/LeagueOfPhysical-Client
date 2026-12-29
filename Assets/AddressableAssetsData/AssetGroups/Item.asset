@@ -15,6 +15,11 @@ MonoBehaviour:
   m_GroupName: Item
   m_GUID: a62ffb7c9a7b30e4faefaccbd382d01f
   m_SerializeEntries:
+  - m_GUID: 1082c71bb25e77e42a4e3384247dd056
+    m_Address: Assets/Art/Items/KnockbackItems/KB_Glove.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 11e31a2ebb4e6e246bcf8c0ba034a031
     m_Address: Assets/Art/Items/ExpMarble/ExpMarble.prefab
     m_ReadOnly: 0
@@ -52,6 +57,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ca8e54e51ffeb40389dde74e374ad7aa
     m_Address: Assets/Art/Items/KnockbackItems/KB_Spread.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dd5353fd6a150ce45a591b90f53bdb25
+    m_Address: Assets/Art/Items/KnockbackItems/KB_Rapid.prefab
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

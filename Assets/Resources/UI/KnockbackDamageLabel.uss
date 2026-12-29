@@ -63,6 +63,7 @@
 .head-badge--bomb { background-color: rgb(42, 40, 64); }
 .head-badge--super { background-color: rgb(242, 183, 5); }
 .head-badge--spread { background-color: rgb(31, 168, 138); }
+.head-badge--rapid { background-color: rgb(196, 112, 12); }
 .head-badge--shield { background-color: rgb(59, 130, 214); }
 
 .head-badge-icon {

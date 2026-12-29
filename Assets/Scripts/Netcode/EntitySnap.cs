@@ -37,6 +37,8 @@ namespace LOP
         public int knockbackAmmoBonus { get; set; }         // Knockback: 탄 +1 아이템
         public int knockbackSuperGauge { get; set; }        // Knockback: 필살기 게이지 0~100
         public int knockbackSkill { get; set; }             // Knockback: 들고 있는 스킬(KnockbackSkill)
+        public int knockbackGloveLevel { get; set; }        // Knockback: 왕주먹 단계
+        public long knockbackRapidEndTick { get; set; }     // Knockback: 이 틱 전까지 속사. 0 = 쓴 적 없음
         public uint fireSettledBits { get; set; }           // Knockback 늦은 발사: 비트 i = (tick - i) 틱에 누른 발사를 서버가 결론 냈다(spec 2026-12-27)
         public uint fireShotBits { get; set; }              // 그 발사로 탄이 나갔다
         public bool lateFireAcks { get; set; }              // 위 두 비트를 실었나. false면 옛 서버

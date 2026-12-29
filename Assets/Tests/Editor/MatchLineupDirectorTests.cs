@@ -185,7 +185,7 @@ namespace LOP.Tests
         {
             At(19.0);
             Assert.IsFalse(_state.Active, "출발이 안 정해졌다");
-            _start.Update(1405, 1, 1);
+            _start.Update(1525, 1, 1);
             At(19.9);
             Assert.IsFalse(_state.Active, "아직 이르다");
             At(20.1);
@@ -193,13 +193,13 @@ namespace LOP.Tests
             Assert.AreEqual(8, _state.Players.Count);
             Assert.AreEqual(1, _windows.Opened);
             if (CanDraw) Assert.AreEqual(36f, DrawnView().fov, 1e-3);
-            At(22.0);
+            At(22.5);
             Assert.AreEqual(2, _state.Index);
             if (CanDraw) Assert.AreEqual(17.5f, DrawnView().position.z, 1e-3, "선수 앞 2.5m");
-            At(25.12);
+            At(27.52);
             AssertRestored();
             Assert.Greater(_state.Flash, 0f, "하얀 덮개는 잠깐 더 남는다");
-            At(25.4);
+            At(27.8);
             Assert.AreEqual(0f, _state.Flash);
         }
 
@@ -210,7 +210,7 @@ namespace LOP.Tests
             var controller = _camera.AddComponent<CameraController>();
             typeof(CameraController).GetField("mainCamera", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 .SetValue(controller, _cam);
-            _start.Update(1405, 1, 1);
+            _start.Update(1525, 1, 1);
             At(20.5);
             if (CanDraw) DrawnView();
             controller.SetTarget(_body.transform);
@@ -221,7 +221,7 @@ namespace LOP.Tests
         [Test]
         public void 소개_중에_판이_닫혀도_돌려놓는다()
         {
-            _start.Update(1405, 1, 1);
+            _start.Update(1525, 1, 1);
             At(21.0);
             Assert.IsTrue(_state.Active);
             _director.Dispose();
@@ -233,7 +233,7 @@ namespace LOP.Tests
         {
             At(19.0);
             Assert.IsTrue(_loading.IsLoading.CurrentValue, "출발이 정해지기를 기다리는 동안");
-            _start.Update(1405, 1, 1);
+            _start.Update(1525, 1, 1);
             At(20.1);
             Assert.IsTrue(_loading.IsLoading.CurrentValue, "첫 선수의 몸이 아직 안 붙었다");
             At(20.5);
@@ -247,7 +247,7 @@ namespace LOP.Tests
             _now = 1.6;
             At(19.0);
             Assert.IsFalse(_loading.IsLoading.CurrentValue);
-            _start.Update(1405, 1, 1);
+            _start.Update(1525, 1, 1);
             At(20.1);
             Assert.IsTrue(_state.Active);
         }
@@ -255,7 +255,7 @@ namespace LOP.Tests
         [Test]
         public void 소개를_건너뛰면_로딩판도_바로_걷는다()
         {
-            _start.Update(1405, 1, 1);
+            _start.Update(1525, 1, 1);
             At(23.0);
             Assert.IsFalse(_loading.IsLoading.CurrentValue);
         }
@@ -263,7 +263,7 @@ namespace LOP.Tests
         [Test]
         public void 늦게_들어오면_소개하지_않는다()
         {
-            _start.Update(1405, 1, 1);
+            _start.Update(1525, 1, 1);
             At(23.0);
             Assert.IsFalse(_state.Active);
             Assert.AreEqual(0, _windows.Opened);
@@ -274,10 +274,10 @@ namespace LOP.Tests
         [Test]
         public void 소개_중에_선수가_나가도_명단은_그대로다()
         {
-            _start.Update(1405, 1, 1);
+            _start.Update(1525, 1, 1);
             At(20.5);
             _registry.Remove("3");
-            At(23.0);
+            At(24.1);
             Assert.AreEqual(8, _state.Players.Count);
             Assert.AreEqual(4, _state.Index);
         }

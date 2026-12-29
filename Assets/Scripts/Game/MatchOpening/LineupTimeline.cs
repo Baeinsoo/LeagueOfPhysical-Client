@@ -44,7 +44,7 @@ namespace LOP
         public const double SecondsPerPlayer = MatchOpening.TicksPerPlayer * SecondsPerTick;
 
         //  다음 선수로 옮기는 시간. 나머지 동안은 Drift만큼 천천히 흐른다.
-        private const float MoveSeconds = 0.36f;
+        private const float MoveSeconds = 0.25f;
         private const float Drift = 0.16f;
         private const float EnterDistance = 1.5f;
 

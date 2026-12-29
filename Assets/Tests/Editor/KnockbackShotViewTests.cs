@@ -20,10 +20,17 @@ namespace LOP.Tests
         [Test]
         public void 되감기로_탄_종류가_바뀌면_다시_입힌다()
         {
-            Assert.IsTrue(KnockbackShotView.NeedsRestyle(false, true), "보통 탄으로 그렸는데 폭탄이 됨");
-            Assert.IsTrue(KnockbackShotView.NeedsRestyle(true, false), "폭탄으로 그렸는데 보통 탄이 됨");
-            Assert.IsFalse(KnockbackShotView.NeedsRestyle(true, true));
-            Assert.IsFalse(KnockbackShotView.NeedsRestyle(false, false));
+            Assert.IsTrue(KnockbackShotView.NeedsRestyle(false, true, 1f, 1f), "보통 탄으로 그렸는데 폭탄이 됨");
+            Assert.IsTrue(KnockbackShotView.NeedsRestyle(true, false, 1f, 1f), "폭탄으로 그렸는데 보통 탄이 됨");
+            Assert.IsFalse(KnockbackShotView.NeedsRestyle(true, true, 1f, 1f));
+            Assert.IsFalse(KnockbackShotView.NeedsRestyle(false, false, 1f, 1f));
+        }
+
+        [Test]
+        public void 되감기로_왕주먹_단계가_바뀌면_크기를_다시_입힌다()
+        {
+            Assert.IsTrue(KnockbackShotView.NeedsRestyle(false, false, 0.56f, 0.728f), "0단으로 그렸는데 1단이 됨");
+            Assert.IsFalse(KnockbackShotView.NeedsRestyle(false, false, 0.56f, 0.56f));
         }
 
         [Test]

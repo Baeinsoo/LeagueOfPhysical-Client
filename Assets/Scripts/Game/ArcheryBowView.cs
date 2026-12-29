@@ -6,7 +6,7 @@ namespace LOP
 {
     /// <summary>
     /// 내 화면에만 보이는 활과 손(1인칭). 당기면 활대가 휘고 시위 잡은 손이 물러나며, 놓으면 시위가 떨린다.
-    /// 판정은 읽기만 한다. 한 발 승부는 평소 3인칭이라 당겨서 1인칭이 된 동안만 올라온다.
+    /// 판정은 읽기만 한다. 투석기는 평소 3인칭이라 당겨서 1인칭이 된 동안만, 물풍선 양궁은 쏘기 전까지 늘 올라와 있다.
     /// </summary>
     public sealed class ArcheryBowView : ILateTickable, System.IDisposable
     {
@@ -75,7 +75,7 @@ namespace LOP
             var clock = runner?.tickUpdater;
             bool stunned = clock != null && clock.interval > 0d
                 && (long)System.Math.Floor((clock.elapsedTime - clock.interval) / clock.interval) <= aim.StunnedUntilTick;
-            float goal = stunned ? 0f : course.UsesSharedLane ? shootOffRig.Blend : 1f;
+            float goal = stunned ? 0f : course.UsesSharedLane ? shootOffRig.BowUp : 1f;
             raised = Mathf.MoveTowards(raised, goal, RaisePerSecond * Time.deltaTime);
             bool visible = raised > 0.01f;
             if (root.activeSelf != visible) { root.SetActive(visible); }

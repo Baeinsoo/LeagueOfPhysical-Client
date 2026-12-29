@@ -21,6 +21,7 @@ namespace LOP
         private readonly LOP.MasterData.LOPMasterData md;
         private readonly ArcheryFestivalKit kit;
         private readonly ArcheryNeedleBoard board;
+        private readonly ArcheryShootOffCameraRig cameraRig;
 
         private readonly List<ArcheryTarget> targets = new List<ArcheryTarget>();
         private readonly Dictionary<(int wave, int slot), GameObject> drawn
@@ -47,8 +48,10 @@ namespace LOP
                                  IUserDataStore userDataStore,
                                  LOP.MasterData.LOPMasterData md,
                                  ArcheryFestivalKit kit,
-                                 ArcheryNeedleBoard board)
+                                 ArcheryNeedleBoard board,
+                                 ArcheryShootOffCameraRig cameraRig)
         {
+            this.cameraRig = cameraRig;
             this.board = board;
             this.runner = runner;
             this.world = world;
@@ -186,6 +189,11 @@ namespace LOP
             {
                 DestroyDrawn(drawn[stale[i]]);
                 drawn.Remove(stale[i]);
+            }
+            bool shown = cameraRig.FocusOnNeedles == false;
+            foreach (var visual in drawn.Values)
+            {
+                if (visual.activeSelf != shown) { visual.SetActive(shown); }
             }
         }
 

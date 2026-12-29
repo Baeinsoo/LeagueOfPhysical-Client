@@ -16,6 +16,7 @@ namespace LOP
         private readonly ArcheryArrowStickSystem stickSystem;
         private readonly ArcheryCourse course;
         private readonly ArcheryArrowLandings landings;
+        private readonly ArcheryShootOffCameraRig cameraRig;
 
         //  로빈 후드로 쪼개진 화살 — 한 화살은 한 번만 쪼개진다.
         private readonly HashSet<(string, long)> split = new HashSet<(string, long)>();
@@ -99,8 +100,10 @@ namespace LOP
 
         public ArcheryArrowView(GameFramework.Runner.IRunner runner, ArcheryWorld world,
                                 ArcheryConsumed consumed, ArcheryArrowStickSystem stickSystem,
-                                ArcheryCourse course, ArcheryArrowLandings landings)
+                                ArcheryCourse course, ArcheryArrowLandings landings,
+                                ArcheryShootOffCameraRig cameraRig)
         {
+            this.cameraRig = cameraRig;
             this.runner = runner;
             this.world = world;
             this.consumed = consumed;
@@ -152,6 +155,11 @@ namespace LOP
 
             RemoveExpiredLandedArrows();
             UpdateStuckArrows(renderTick, (float)interval);
+            bool stuckShown = cameraRig.FocusOnNeedles == false;
+            foreach (var s in stuck.Values)
+            {
+                if (s.Arrow != null && s.Arrow.activeSelf != stuckShown) { s.Arrow.SetActive(stuckShown); }
+            }
 
             var shots = world.Shots;
             var alive = new HashSet<(string, long)>();

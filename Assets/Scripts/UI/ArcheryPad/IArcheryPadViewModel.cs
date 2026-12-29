@@ -46,5 +46,11 @@ namespace LOP.UI
         bool ShowScoreboard { get; }
         bool ShowBow { get; }
         bool AimIsCalm { get; }
+        /// <summary>너무 오래 버텨 많이 떨리나.</summary>
+        bool AimIsTired { get; }
+        bool AimVisible { get; }
+        /// <summary>떨리는 만큼 벌어지는 큰 조준점을 쓰나. 아니면 작은 조준점과 당김 고리다.</summary>
+        bool BigReticle { get; }
+        float ReticleScale { get; }
     }
 }

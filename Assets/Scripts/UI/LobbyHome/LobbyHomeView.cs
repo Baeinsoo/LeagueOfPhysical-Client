@@ -165,7 +165,7 @@ namespace LOP.UI
             string game = g >= 0 && g < games.Count ? games[g].Name : string.Empty;
             string map = m >= 0 && m < maps.Count ? maps[m].Name : string.Empty;
             if (g >= 0 && g < games.Count)
-                LobbyArtwork.Apply(Root.Q("game-art"), games[g].GameModeId);
+                LobbyArtwork.ApplySport(Root.Q("game-art"), games[g].GameModeId);
             KitEllipsis.SetText(Root.Q<Label>("game-chip-text"), game);
             KitEllipsis.SetText(Root.Q<Label>("map-name"), string.IsNullOrEmpty(map) ? game : $"‹  {map}  ›");
         }

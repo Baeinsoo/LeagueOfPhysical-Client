@@ -46,7 +46,8 @@ namespace LOP.UI
         private readonly ArcheryNeedleView needleView;
         private readonly ArcheryShootOffCameraRig cameraRig;
         private readonly CameraController cameraController;
-        private readonly ArcheryArrowStickSystem stickSystem;
+        private readonly ArcheryShootOffHitView hitView;
+        private readonly ArcheryFeelSettings feel;
         private readonly ArcheryArrowLandings landings;
         private readonly ArcheryChickenView chickenView;
         private readonly ArcheryCommentary commentary = new ArcheryCommentary(n => UnityEngine.Random.Range(0, n));
@@ -55,10 +56,10 @@ namespace LOP.UI
         private readonly List<ArcheryNeedleTag> tags = new List<ArcheryNeedleTag>();
 
         private float now;
-        private float myBullAt = float.NegativeInfinity;
         private float poppedAt = float.NegativeInfinity;
+        private const float PopShakeSeconds = 0.3f;
+        private const float PopShakeMeters = 0.13f;
         private int warnedVersion;
-        private readonly Queue<(string shooterId, long fireTick)> pendingBulls = new Queue<(string, long)>();
         private readonly Queue<(string text, Vector3 world, Color color)> pendingShouts = new Queue<(string, Vector3, Color)>();
 
         private readonly ArcheryCutInFreeze freeze;
@@ -112,7 +113,7 @@ namespace LOP.UI
                                            ArcheryNeedleBoard board, ArcheryNeedleView needleView,
                                            ArcheryShootOffCameraRig cameraRig,
                                            CameraController cameraController,
-                                           ArcheryArrowStickSystem stickSystem,
+                                           ArcheryShootOffHitView hitView, ArcheryFeelSettings feel,
                                            ArcheryArrowLandings landings, ArcheryChickenView chickenView,
                                            ArcheryCutInFreeze freeze, AppearanceColorPalette palette)
         {
@@ -129,7 +130,8 @@ namespace LOP.UI
             this.needleView = needleView;
             this.cameraRig = cameraRig;
             this.cameraController = cameraController;
-            this.stickSystem = stickSystem;
+            this.hitView = hitView;
+            this.feel = feel;
             this.landings = landings;
             this.chickenView = chickenView;
             subscription = batchSubscriber.Subscribe(OnWorldEventBatch);
@@ -140,21 +142,33 @@ namespace LOP.UI
             board.Decided += OnDecided;
         }
 
-        /// <summary>새로 들어온 남의 10점 하나를 꺼낸다(내 것은 패드가 띄운다). 꽂힌 자리를 아직 모르면 건너뛴다.</summary>
-        public bool TryTakeBull(out Vector3 worldPosition, out Color color)
+        /// <summary>남의 화살이 꽂힌 자리에 띄울 이름과 점수 하나를 꺼낸다(내 것은 <see cref="BigHit"/>).</summary>
+        public bool TryTakePop(out string text, out Vector3 worldPosition, out Color color, out bool bull)
         {
-            while (pendingBulls.Count > 0)
-            {
-                var (shooterId, fireTick) = pendingBulls.Dequeue();
-                if (stickSystem.TryGetImpactWorldPosition(shooterId, fireTick, out worldPosition))
-                {
-                    color = ColorOf(shooterId);
-                    return true;
-                }
-            }
+            text = null;
             worldPosition = default;
             color = default;
+            bull = false;
+            while (hitView.TryTakePop(out var pop))
+            {
+                if (ResultVisible) { continue; }   // 결과 화면은 머리 위에 점수를 따로 적는다
+                bull = pop.Points >= 10;
+                text = $"{NameOf(pop.ShooterId)} {(pop.Points > 0 ? pop.Points.ToString() : "빗나감")}";
+                worldPosition = pop.World;
+                color = ColorOf(pop.ShooterId);
+                return true;
+            }
             return false;
+        }
+
+        /// <summary>내 화살의 점수를 알리는 큰 글자. 다 보였거나 결과 화면이면 거짓.</summary>
+        public bool TryGetBigHit(out string text, out ArcheryHitTone tone, out float scale, out float alpha)
+        {
+            var big = hitView.Big;
+            text = big.Text;
+            tone = big.Tone;
+            bool showing = ArcheryShootOffHitView.BigTextAt(now - big.At, feel, out scale, out alpha);
+            return showing && text != null && ResultVisible == false;
         }
 
         /// <summary>"펑!"·"풍덩!"처럼 그 자리에 크게 띄울 글 하나를 꺼낸다.</summary>
@@ -175,13 +189,13 @@ namespace LOP.UI
         {
             this.now = now;
             board.Refresh(now);
-            float sinceBull = now - myBullAt;
-            FlashAlpha = ArcheryBullseyeFx.FlashAlpha(sinceBull);
+            float sinceBull = now - hitView.BullAt;
+            FlashAlpha = ArcheryBullseyeFx.FlashAlpha(sinceBull, feel.flashSeconds, feel.flashPeak);
             if (cameraController != null)
             {
                 //  10점의 떨림은 내 것만, 풍선이 터지는 떨림은 모두가 같이 본다(결과 화면이라 조준을 안 흔든다).
-                cameraController.ShakeOffset = ArcheryBullseyeFx.ShakeOffset(sinceBull)
-                                               + 2.2f * ArcheryBullseyeFx.ShakeOffset(now - poppedAt);
+                cameraController.ShakeOffset = ArcheryBullseyeFx.ShakeOffset(sinceBull - feel.bullStopSeconds, feel.shakeSeconds, feel.shakeMeters)
+                                               + ArcheryBullseyeFx.ShakeOffset(now - poppedAt, PopShakeSeconds, PopShakeMeters);
             }
             if (runner?.tickUpdater == null || runner.tickUpdater.interval <= 0d)
             {
@@ -271,8 +285,8 @@ namespace LOP.UI
                 return false;
             }
             Vector3 eye = mine.Position.ToUnity() + Vector3.up * ArcheryAimSystem.EyeHeight;
-            var offset = new Vector2((UnityEngine.Random.value < 0.5f ? -1f : 1f) * UnityEngine.Random.Range(1.3f, 2f),
-                                     UnityEngine.Random.Range(-0.9f, 1.1f));
+            var offset = new Vector2((UnityEngine.Random.value < 0.5f ? -1f : 1f) * UnityEngine.Random.Range(feel.startAimSide.x, feel.startAimSide.y),
+                                     UnityEngine.Random.Range(feel.startAimUp.x, feel.startAimUp.y));
             Vector2 aim = ArcheryShootOffIntro.StartAim(eye, center.Value, course.FaceRadiusAt(round), offset);
             cameraController.AimBy(CameraController.StepToward(cameraController.Yaw, cameraController.Pitch, aim.x, -aim.y, 1f));
             return true;
@@ -438,14 +452,6 @@ namespace LOP.UI
                     if (hit.points == 10)
                     {
                         commentary.TrySay(ArcheryLine.Bull, NameOf(hit.shooterId), 0, now);
-                        if (hit.shooterId == gameDataStore.userEntityId)
-                        {
-                            myBullAt = now;   // 내 10점 — 흔들림·번쩍임
-                        }
-                        else
-                        {
-                            pendingBulls.Enqueue((hit.shooterId, hit.fireTick));   // 남의 10점 — "10!!"만(조준을 흔들지 않는다)
-                        }
                     }
                 }
             }

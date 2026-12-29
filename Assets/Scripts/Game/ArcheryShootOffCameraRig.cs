@@ -16,12 +16,6 @@ namespace LOP
         public const float BlendSeconds = 0.25f;
         public const float ThirdPersonDistance = 3f;
         public const float ThirdPersonRaise = 0.8f;
-        private const float LookSeconds = 0.35f;
-        /// <summary>쏜 뒤 과녁을 바라볼 때 화면 반높이 = 과녁 반지름의 이만큼.</summary>
-        private const float LookMargin = 1.75f;
-        /// <summary>마지막 화살이 꽂힌 것을 보고 나서 물러난다. 첫 철컥(0.95초)까지는 다 물러나 있다.</summary>
-        private const float ResultHoldSeconds = 0.4f;
-        private const float WideSeconds = 0.45f;
         private const float WidePitch = 25f;
         private const float ClosePitch = 7f;
         private const float CloseBack = 10f;
@@ -39,13 +33,14 @@ namespace LOP
         private readonly ArcheryShootOffResultTracker resultTracker;
         private readonly ArcheryWorld world;
         private readonly GameFramework.Runner.IRunner runner;
+        private readonly ArcheryFeelSettings feel;
 
         private ArcheryShootOffCameraRigDriver driver;
         private float blend;
         private float wide = 1f;
         private float sea = 1f;
         private float look;
-        private float lookFov = ArcheryAimView.ShootOffDrawnFov;
+        private float lookFov;
         private Vector3 lookAt;
         private readonly List<ArcheryTarget> targets = new List<ArcheryTarget>();
         private float tense;
@@ -56,8 +51,11 @@ namespace LOP
                                         GameFramework.World.EntityRegistry entityRegistry,
                                         IPlayerContext playerContext, ArcheryShootOffReactionView reactionView,
                                         ArcheryNeedleBoard board, ArcheryShootOffResultTracker resultTracker,
-                                        ArcheryWorld world, GameFramework.Runner.IRunner runner)
+                                        ArcheryWorld world, GameFramework.Runner.IRunner runner,
+                                        ArcheryFeelSettings feel)
         {
+            this.feel = feel;
+            lookFov = feel.drawnFov;
             this.course = course;
             this.cameraController = cameraController;
             this.entityRegistry = entityRegistry;
@@ -177,7 +175,7 @@ namespace LOP
         private void ApplyWide(bool drawing)
         {
             bool goal = drawing == false && WantsWide();
-            wide = Mathf.MoveTowards(wide, goal ? 1f : 0f, Time.deltaTime / WideSeconds);
+            wide = Mathf.MoveTowards(wide, goal ? 1f : 0f, Time.deltaTime / feel.wideSeconds);
             var lane = course.SharedLane;
             if (lane.HasValue)
             {
@@ -222,7 +220,7 @@ namespace LOP
                 return;
             }
             bool goal = drawing == false && TryLookTarget();
-            look = Mathf.MoveTowards(look, goal || wide > 0f && look > 0f ? 1f : 0f, Time.deltaTime / LookSeconds);
+            look = Mathf.MoveTowards(look, goal || wide > 0f && look > 0f ? 1f : 0f, Time.deltaTime / feel.lookSeconds);
         }
 
         private bool TryLookTarget()
@@ -249,7 +247,7 @@ namespace LOP
                 return false;
             }
             lookAt = ArcheryTargetMotion.PositionAt(targets[0], renderTick, (float)interval);
-            lookFov = ArcheryAimView.FovFor(targets[0].Radius * LookMargin, course.StandDistanceAt(round));
+            lookFov = ArcheryAimView.FovFor(targets[0].Radius * feel.lookMargin, course.StandDistanceAt(round));
             return true;
         }
 
@@ -284,7 +282,7 @@ namespace LOP
             }
             long start = world.GameplayStartTick;
             return start == long.MaxValue || renderTick < start - 40
-                || (resultTracker.IsShowing(renderTick) && Time.time - resultTracker.OpenedAt >= ResultHoldSeconds);
+                || (resultTracker.IsShowing(renderTick) && Time.time - resultTracker.OpenedAt >= feel.resultHoldSeconds);
         }
 
         private ArcheryAim MyAim()

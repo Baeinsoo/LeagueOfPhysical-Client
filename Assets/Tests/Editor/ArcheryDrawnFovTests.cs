@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 namespace LOP.Tests
 {
@@ -13,12 +14,6 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 물풍선_양궁은_웹_시안과_같은_28도다()
-        {
-            Assert.AreEqual(28f, ArcheryAimView.DrawnFovFor(ArcheryCourseKind.ShootOff));
-        }
-
-        [Test]
         public void 다른_코스도_예전_그대로다()
         {
             Assert.AreEqual(22f, ArcheryAimView.DrawnFovFor(ArcheryCourseKind.Range));
@@ -28,11 +23,12 @@ namespace LOP.Tests
         [Test]
         public void 물풍선_양궁의_화각은_겨눔_쏜_뒤_결과_순서로_넘어간다()
         {
-            Assert.AreEqual(54f, ArcheryAimView.ShootOffFov(0f, 0f, 15f, 0f, 1f), 1e-4f);
-            Assert.AreEqual(28f, ArcheryAimView.ShootOffFov(1f, 0f, 15f, 0f, 1f), 1e-4f);
-            Assert.AreEqual(15f, ArcheryAimView.ShootOffFov(1f, 1f, 15f, 0f, 1f), 1e-4f);
-            Assert.AreEqual(ArcheryAimView.NeedleFov, ArcheryAimView.ShootOffFov(0f, 1f, 15f, 1f, 0f), 1e-4f);
-            Assert.AreEqual(ArcheryAimView.SeaFov, ArcheryAimView.ShootOffFov(0f, 1f, 15f, 1f, 1f), 1e-4f);
+            var feel = ScriptableObject.CreateInstance<ArcheryFeelSettings>();
+            Assert.AreEqual(54f, ArcheryAimView.ShootOffFov(feel, 0f, 0f, 15f, 0f, 1f), 1e-4f);
+            Assert.AreEqual(28f, ArcheryAimView.ShootOffFov(feel, 1f, 0f, 15f, 0f, 1f), 1e-4f);
+            Assert.AreEqual(15f, ArcheryAimView.ShootOffFov(feel, 1f, 1f, 15f, 0f, 1f), 1e-4f);
+            Assert.AreEqual(ArcheryAimView.NeedleFov, ArcheryAimView.ShootOffFov(feel, 0f, 1f, 15f, 1f, 0f), 1e-4f);
+            Assert.AreEqual(ArcheryAimView.SeaFov, ArcheryAimView.ShootOffFov(feel, 0f, 1f, 15f, 1f, 1f), 1e-4f);
         }
 
         //  당긴 화각은 안 당긴 화각보다 좁아야 한다 — 넓으면 당겼는데 오히려 멀어진다.

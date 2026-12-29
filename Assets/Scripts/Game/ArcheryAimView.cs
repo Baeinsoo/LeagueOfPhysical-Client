@@ -28,15 +28,12 @@ namespace LOP
         private const float CatapultDrawnFov = 30f;
 
         /// <summary>
-        /// 만작일 때의 화각. 화면만 바뀐다 — 조준은 카메라가 보는 방향(각도)이라 시뮬·판정은 화각을 모른다.
+        /// 만작일 때의 화각(물풍선 양궁은 <see cref="ArcheryFeelSettings"/>에 따로 있다). 화면만 바뀐다 — 조준은 카메라가 보는 방향(각도)이라 시뮬·판정은 화각을 모른다.
         /// </summary>
         public static float DrawnFovFor(ArcheryCourseKind kind)
-            => kind == ArcheryCourseKind.Catapult ? CatapultDrawnFov
-             : kind == ArcheryCourseKind.ShootOff ? ShootOffDrawnFov : DrawnFov;
+            => kind == ArcheryCourseKind.Catapult ? CatapultDrawnFov : DrawnFov;
 
-        /// <summary>물풍선 양궁: 안 당겼을 때, 당겼을 때, 머리 위 바늘을 볼 때, 바다까지 볼 때의 화각.</summary>
-        public const float ShootOffWideFov = 54f;
-        public const float ShootOffDrawnFov = 28f;
+        /// <summary>물풍선 양궁: 머리 위 바늘을 볼 때, 바다까지 볼 때의 화각.</summary>
         public const float NeedleFov = 40f;
         public const float SeaFov = 60f;
 
@@ -45,9 +42,9 @@ namespace LOP
             => 2f * Mathf.Atan2(halfHeight, distance) * Mathf.Rad2Deg;
 
         /// <summary>물풍선 양궁의 화각. 겨눔 → 쏜 뒤 과녁 바라보기 → 결과 순서로 뒤의 것이 이긴다.</summary>
-        public static float ShootOffFov(float draw, float look, float lookFov, float wide, float sea)
+        public static float ShootOffFov(ArcheryFeelSettings feel, float draw, float look, float lookFov, float wide, float sea)
         {
-            float fov = Mathf.Lerp(ShootOffWideFov, ShootOffDrawnFov, draw);
+            float fov = Mathf.Lerp(feel.wideFov, feel.drawnFov, draw);
             fov = Mathf.Lerp(fov, lookFov, look);
             return Mathf.Lerp(fov, Mathf.Lerp(NeedleFov, SeaFov, sea), wide);
         }
@@ -74,13 +71,15 @@ namespace LOP
         private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryConfig config;
         private readonly ArcheryShootOffCameraRig rig;
+        private readonly ArcheryFeelSettings feel;
 
         public ArcheryAimView(PlayerInputManager input,
                               CameraController cameraController, IPlayerContext playerContext,
                               GameFramework.World.EntityRegistry entityRegistry,
                               GameFramework.Runner.IRunner runner, ArcheryConfig config,
-                              ArcheryShootOffCameraRig rig)
+                              ArcheryShootOffCameraRig rig, ArcheryFeelSettings feel)
         {
+            this.feel = feel;
             this.input = input;
             this.cameraController = cameraController;
             this.playerContext = playerContext;
@@ -122,13 +121,14 @@ namespace LOP
             shownDrawRatio = Mathf.MoveTowards(
                 shownDrawRatio, target, ratePerSecond * Time.deltaTime);
 
-            float fov = config.CourseKind == ArcheryCourseKind.ShootOff
-                ? ShootOffFov(shownDrawRatio, rig.Look, rig.LookFov, rig.Wide, rig.Sea01)
+            bool shootOff = config.CourseKind == ArcheryCourseKind.ShootOff;
+            float fov = shootOff
+                ? ShootOffFov(feel, shownDrawRatio, rig.Look, rig.LookFov, rig.Wide, rig.Sea01)
                 : Mathf.Lerp(WideFov, DrawnFovFor(config.CourseKind), shownDrawRatio);
             camera.fieldOfView = Mathf.Lerp(
                 camera.fieldOfView,
                 fov,
-                Time.deltaTime * FovLerpPerSecond);
+                Time.deltaTime * (shootOff ? feel.fovFollowPerSecond : FovLerpPerSecond));
         }
 
         //  잡고 있으면 지금도 실제로 쏠 화살이 흔들린다 — 당기지 않을 때는 0으로 돌려놓는다.

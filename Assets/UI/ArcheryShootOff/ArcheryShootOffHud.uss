@@ -6,7 +6,7 @@
 .shootoff-flash {
     position: absolute;
     left: 0; right: 0; top: 0; bottom: 0;
-    background-color: rgb(255, 255, 255);
+    -unity-background-image-tint-color: rgb(255, 226, 90);
     opacity: 0;
 }
 .shootoff-bull-popups {
@@ -20,8 +20,34 @@
     -unity-text-align: middle-center;
     -unity-text-outline-width: 2px;
     -unity-text-outline-color: rgb(255, 255, 255);
-    width: 160px;
-    margin-left: -80px;
+    width: 360px;
+    margin-left: -180px;
+}
+
+.shootoff-score-popup {
+    position: absolute;
+    font-size: 26px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(255, 255, 255);
+    width: 260px;
+    margin-left: -130px;
+}
+.shootoff-big-hit {
+    position: absolute;
+    left: 0; right: 0; bottom: 15%;
+    font-size: 84px;
+    -unity-text-align: middle-center;
+    color: rgb(255, 255, 255);
+    display: none;
+}
+.shootoff-big-hit.is-bull {
+    font-size: 118px;
+    color: rgb(255, 226, 90);
+}
+.shootoff-big-hit.is-miss {
+    color: rgb(255, 179, 171);
 }
 
 /* 내 바늘이 코앞일 때 가장자리가 붉게 뛴다(그림은 코드가 만든 둥근 번짐). */

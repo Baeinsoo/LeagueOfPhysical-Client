@@ -48,33 +48,23 @@ namespace LOP
         private static float Jump(float t, float speed) => Mathf.Abs(Mathf.Sin(t * speed)) * JumpHeight;
     }
 
-    /// <summary>내 10점의 손맛 — 카메라 흔들림과 하얀 번쩍임. 게임 시계는 건드리지 않는다.</summary>
+    /// <summary>내 10점의 손맛 — 카메라 흔들림과 번쩍임(숫자는 <see cref="ArcheryFeelSettings"/>). 게임 시계는 건드리지 않는다.</summary>
     public static class ArcheryBullseyeFx
     {
         public const float PopupSeconds = 1.1f;
-        private const float ShakeSeconds = 0.3f;
-        private const float ShakeMeters = 0.06f;
-        private const float FlashSeconds = 0.1f;
-        private const float FlashPeak = 0.6f;
 
-        /// <summary>카메라 기준(x 오른쪽, y 위) 흔들림. 시간이 갈수록 줄어 0.3초에 멈춘다.</summary>
-        public static Vector3 ShakeOffset(float elapsed)
+        /// <summary>카메라 기준(x 오른쪽, y 위) 흔들림. 시간이 갈수록 줄어 <paramref name="seconds"/>에 멈춘다.</summary>
+        public static Vector3 ShakeOffset(float elapsed, float seconds, float meters)
         {
-            if (elapsed < 0f || elapsed >= ShakeSeconds)
+            if (elapsed < 0f || elapsed >= seconds)
             {
                 return Vector3.zero;
             }
-            float decay = 1f - elapsed / ShakeSeconds;
-            return new Vector3(Mathf.Sin(elapsed * 97f + 0.4f), Mathf.Sin(elapsed * 131f + 1.3f), 0f) * (ShakeMeters * decay);
+            float decay = 1f - elapsed / seconds;
+            return new Vector3(Mathf.Sin(elapsed * 97f + 0.4f), Mathf.Sin(elapsed * 131f + 1.3f), 0f) * (meters * decay);
         }
 
-        public static float FlashAlpha(float elapsed)
-        {
-            if (elapsed < 0f || elapsed >= FlashSeconds)
-            {
-                return 0f;
-            }
-            return FlashPeak * (1f - elapsed / FlashSeconds);
-        }
+        public static float FlashAlpha(float elapsed, float seconds, float peak)
+            => elapsed < 0f || elapsed >= seconds ? 0f : peak * (1f - elapsed / seconds);
     }
 }

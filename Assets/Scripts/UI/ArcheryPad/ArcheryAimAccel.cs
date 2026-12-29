@@ -11,10 +11,10 @@ namespace LOP.UI
     /// </summary>
     public static class ArcheryAimAccel
     {
-        /// <summary>이보다 느리면(화면 세로/초) 가속이 없다. 과녁 위에서 다듬는 손놀림이 이 아래다. 아이폰 17 Pro에서 약 1cm/초.</summary>
+        /// <summary>기본 곡선: 이보다 느리면(화면 세로/초) 가속이 없다. 과녁 위에서 다듬는 손놀림이 이 아래다. 아이폰 17 Pro에서 약 1cm/초.</summary>
         public const float SlowSpeed = 0.15f;
 
-        /// <summary>이보다 빠르면 배율이 상한에 닿는다. 아이폰 17 Pro에서 약 13cm/초.</summary>
+        /// <summary>기본 곡선: 이보다 빠르면 배율이 상한에 닿는다. 아이폰 17 Pro에서 약 13cm/초.</summary>
         public const float FastSpeed = 1.94f;
 
         /// <summary>아래 점들이 전제로 삼은 상한. 다른 상한을 받으면 1배를 넘는 몫만 비율로 줄이거나 늘린다.</summary>
@@ -22,7 +22,7 @@ namespace LOP.UI
 
         //  (빠르기, 배율). 보통 빠르기(약 4cm/초 = 0.6)에서 이미 1.8배가 붙게 앞쪽을 세웠다.
         //  상한 4배면 2cm를 휙 그어 당긴 화면 하나만큼 돈다 — 3배로는 좌우로 휙 넘기기에 모자랐다(12-28 폰 판).
-        private static readonly Vector2[] Curve =
+        private static readonly Vector2[] BuiltInCurve =
         {
             new Vector2(SlowSpeed, 1f),
             new Vector2(0.30f, 1.2f),
@@ -31,20 +31,28 @@ namespace LOP.UI
             new Vector2(FastSpeed, CurveMaxGain),
         };
 
-        /// <summary>손가락 빠르기(<paramref name="speedInHeightsPerSecond"/>, 화면 세로/초)에 곱할 배율. 점 사이는 곧게 이어 계단이 없다.</summary>
-        public static float Gain(float speedInHeightsPerSecond, float maxGain)
+        /// <summary>기본 곡선 한 벌(고쳐도 되는 사본) — <see cref="ArcheryFeelSettings.aimAccelCurve"/>의 처음 값.</summary>
+        public static Vector2[] DefaultCurve() => (Vector2[])BuiltInCurve.Clone();
+
+        /// <summary>손가락 빠르기(<paramref name="speedInHeightsPerSecond"/>, 화면 세로/초)에 곱할 배율. 점 사이는 곧게 이어 계단이 없다.
+        /// <paramref name="curve"/>가 비었으면 기본 곡선이다.</summary>
+        public static float Gain(float speedInHeightsPerSecond, float maxGain, Vector2[] curve = null)
         {
-            if (maxGain <= 1f || speedInHeightsPerSecond <= SlowSpeed)
+            if (curve == null || curve.Length == 0)
+            {
+                curve = BuiltInCurve;
+            }
+            if (maxGain <= 1f)
             {
                 return 1f;
             }
-            float gain = CurveMaxGain;
-            for (int i = 1; i < Curve.Length; i++)
+            float gain = curve[curve.Length - 1].y;
+            for (int i = 0; i < curve.Length; i++)
             {
-                if (speedInHeightsPerSecond < Curve[i].x)
+                if (speedInHeightsPerSecond < curve[i].x)
                 {
-                    float t = (speedInHeightsPerSecond - Curve[i - 1].x) / (Curve[i].x - Curve[i - 1].x);
-                    gain = Mathf.Lerp(Curve[i - 1].y, Curve[i].y, t);
+                    gain = i == 0 ? curve[0].y
+                        : Mathf.Lerp(curve[i - 1].y, curve[i].y, Mathf.InverseLerp(curve[i - 1].x, curve[i].x, speedInHeightsPerSecond));
                     break;
                 }
             }

@@ -22,6 +22,8 @@ namespace LOP
         private readonly ArcheryFestivalKit kit;
         private readonly ArcheryNeedleBoard board;
         private readonly ArcheryShootOffCameraRig cameraRig;
+        private readonly ArcheryTargetWobble wobble;
+        private readonly ArcheryFeelSettings feel;
 
         private readonly List<ArcheryTarget> targets = new List<ArcheryTarget>();
         private readonly Dictionary<(int wave, int slot), GameObject> drawn
@@ -49,8 +51,11 @@ namespace LOP
                                  LOP.MasterData.LOPMasterData md,
                                  ArcheryFestivalKit kit,
                                  ArcheryNeedleBoard board,
-                                 ArcheryShootOffCameraRig cameraRig)
+                                 ArcheryShootOffCameraRig cameraRig,
+                                 ArcheryTargetWobble wobble, ArcheryFeelSettings feel)
         {
+            this.wobble = wobble;
+            this.feel = feel;
             this.cameraRig = cameraRig;
             this.board = board;
             this.runner = runner;
@@ -179,7 +184,8 @@ namespace LOP
                 {
                     //  실린더의 축(y)을 과녁이 보는 쪽에 맞춘다 — 그래야 원판의 앞면이 사수를 향한다.
                     //  판정이 쓰는 Facing을 그대로 쓴다(그림용 각도를 따로 두면 어긋난다).
-                    visual.transform.rotation = Quaternion.FromToRotation(Vector3.up, targets[i].Facing);
+                    visual.transform.rotation = wobble.RotationOf(targets[i].WaveIndex, targets[i].Facing, feel.wobbleYaw, feel.wobbleRoll)
+                                                * Quaternion.FromToRotation(Vector3.up, targets[i].Facing);
                 }
                 else
                 {

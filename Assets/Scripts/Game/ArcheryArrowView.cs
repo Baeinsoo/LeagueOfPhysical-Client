@@ -17,6 +17,8 @@ namespace LOP
         private readonly ArcheryCourse course;
         private const float NearCameraMeters = 2f;
         private readonly ArcheryArrowLandings landings;
+        private readonly ArcheryTargetWobble wobble;
+        private readonly ArcheryFeelSettings feel;
         private readonly ArcheryShootOffCameraRig cameraRig;
 
         //  로빈 후드로 쪼개진 화살 — 한 화살은 한 번만 쪼개진다.
@@ -54,10 +56,12 @@ namespace LOP
             public readonly int Wave;
             public readonly int Slot;
             public readonly Vector3 OffsetFromTarget;
+            public readonly Quaternion Rotation;
 
             public StuckArrow(GameObject arrow, ArcheryTarget target, int wave, int slot, Vector3 offsetFromTarget)
             {
                 Arrow = arrow;
+                Rotation = arrow.transform.rotation;
                 Target = target;
                 Wave = wave;
                 Slot = slot;
@@ -102,8 +106,10 @@ namespace LOP
         public ArcheryArrowView(GameFramework.Runner.IRunner runner, ArcheryWorld world,
                                 ArcheryConsumed consumed, ArcheryArrowStickSystem stickSystem,
                                 ArcheryCourse course, ArcheryArrowLandings landings,
-                                ArcheryShootOffCameraRig cameraRig)
+                                ArcheryShootOffCameraRig cameraRig, ArcheryTargetWobble wobble, ArcheryFeelSettings feel)
         {
+            this.wobble = wobble;
+            this.feel = feel;
             this.cameraRig = cameraRig;
             this.runner = runner;
             this.world = world;
@@ -252,7 +258,7 @@ namespace LOP
                         //  몸에 나란히 붙은 두 발은 벌점이다 — 화살 쪼개기로 치면 관중이 환호한다.
                         bool didSplit = target.StaysOnHit == false && TrySplitEarlier(impact.Wave, impact.Slot, impact.OffsetFromTarget);
                         stuck[key] = new StuckArrow(arrow, target, impact.Wave, impact.Slot, impact.OffsetFromTarget);
-                        landings.Publish(new ArcheryArrowLanding(shots[i].ShooterId, ArcheryLandingKind.Target,
+                        landings.Publish(new ArcheryArrowLanding(shots[i].ShooterId, shots[i].FireTick, ArcheryLandingKind.Target,
                                                                  arrow.transform.position, didSplit));
                     }
                     continue;
@@ -289,7 +295,7 @@ namespace LOP
                     {
                         landed[key] = new LandedArrow(arrow, Time.time + LandedSeconds);
                     }
-                    landings.Publish(new ArcheryArrowLanding(shots[i].ShooterId, kind, ground.point, false));
+                    landings.Publish(new ArcheryArrowLanding(shots[i].ShooterId, shots[i].FireTick, kind, ground.point, false));
                     RemoveTrail(key);
                     continue;
                 }
@@ -499,7 +505,10 @@ namespace LOP
                     unstuck.Add(pair.Key);
                     continue;
                 }
-                s.Arrow.transform.position = ArcheryTargetMotion.PositionAt(s.Target, renderTick, interval) + s.OffsetFromTarget;
+                //  과녁이 휘청이면 꽂힌 화살도 같이 휘청인다.
+                Quaternion swing = wobble.RotationOf(s.Wave, s.Target.Facing, feel.wobbleYaw, feel.wobbleRoll);
+                s.Arrow.transform.SetPositionAndRotation(
+                    ArcheryTargetMotion.PositionAt(s.Target, renderTick, interval) + swing * s.OffsetFromTarget, swing * s.Rotation);
             }
             foreach (var key in unstuck)
             {

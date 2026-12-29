@@ -72,11 +72,13 @@ namespace LOP.UI
         /// <param name="onRelease">화살이 실제로 나갈 놓기에 부른다. 인수 = 그 순간 시위가 걸렸나. null 가능.</param>
         /// <param name="referenceFov">겨누는 속도의 기준 화각 = 그 모드의 당기지 않은 화각(도).</param>
         /// <param name="bodyRelativeMove">참이면 스틱을 카메라 기준으로 돌리지 않고 그대로 넘긴다(말 활쏘기: 위 = 말 앞, 좌우 = 돌리기).</param>
+        /// <param name="feel">감도 숫자(말 활쏘기는 안 쓴다). null이면 기본값.</param>
         /// <param name="classicAim">참이면 과녁 팡팡의 새 감도·가속·설정을 쓰지 않는다(말 활쏘기 — 조준 도움이 옛 값에 맞춰져 있다).</param>
         public ArcheryBowControls(IBowInput input, IAimCamera camera, System.Func<float> drawRatio, System.Action<bool> onRelease,
                                   float referenceFov = ArcheryAimView.WideFov, bool bodyRelativeMove = false,
-                                  bool classicAim = false)
+                                  bool classicAim = false, ArcheryFeelSettings feel = null)
         {
+            this.feel = feel;
             ReferenceFov = referenceFov;
             this.bodyRelativeMove = bodyRelativeMove;
             this.input = input;
@@ -85,15 +87,19 @@ namespace LOP.UI
             this.onRelease = onRelease;
             AimAccel = ArcheryAimAccel.LoadStrength();
             this.classicAim = classicAim;
-            baseGain = classicAim ? ClassicDragBaseGain : DragBaseGain * ArcheryAimPrefs.Sensitivity;
+            sensitivity = classicAim ? 1f : ArcheryAimPrefs.Sensitivity;
         }
 
         /// <summary>조준 가속 세기. 개발 빌드에서만 화면 버튼으로 바꾼다.</summary>
         public ArcheryAimAccel.Strength AimAccel { get; private set; }
 
         private readonly bool classicAim;
-        //  설정에서 고른 감도까지 곱한 값. 설정은 로비에서만 열리므로 판이 시작될 때 한 번 읽는다.
-        private readonly float baseGain;
+        private readonly ArcheryFeelSettings feel;
+        //  설정에서 고른 감도. 설정은 로비에서만 열리므로 판이 시작될 때 한 번 읽는다.
+        private readonly float sensitivity;
+
+        private float BaseGain => sensitivity * (classicAim ? ClassicDragBaseGain : feel != null ? feel.dragGain : DragBaseGain);
+        private float PitchExtra => classicAim || feel == null ? DragPitchExtra : feel.dragPitchExtra;
 
         public string AimAccelLabel => ArcheryAimAccel.LabelOf(AimAccel, classicAim);
 
@@ -313,7 +319,7 @@ namespace LOP.UI
             finger.SecondsSinceMove = 0f;
             float gain = classicAim
                 ? ArcheryAimAccel.ClassicGain(speed, ArcheryAimAccel.ClassicMaxGainOf(AimAccel))
-                : ArcheryAimAccel.Gain(speed, ArcheryAimAccel.MaxGainOf(AimAccel));
+                : ArcheryAimAccel.Gain(speed, ArcheryAimAccel.MaxGainOf(AimAccel), feel != null ? feel.aimAccelCurve : null);
 
             if (router.RoleOf(pointerId) == ArcheryPointerRouter.Role.Bow)
             {
@@ -496,7 +502,7 @@ namespace LOP.UI
 
         private void AimByDrag(Vector2 deltaFraction, float accelGain)
         {
-            AimBy(new Vector2(deltaFraction.x * HorizontalFov, deltaFraction.y * CurrentFov * DragPitchExtra) * (baseGain * accelGain));
+            AimBy(new Vector2(deltaFraction.x * HorizontalFov, deltaFraction.y * CurrentFov * PitchExtra) * (BaseGain * accelGain));
         }
 
         private void BeginAimReturn()

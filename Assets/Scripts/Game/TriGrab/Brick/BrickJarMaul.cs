@@ -20,6 +20,8 @@ namespace LOP
         public struct Pose
         {
             public float Time, Dt;
+            /// <summary>쾅 직전에 숨을 더 멈추는 시간. 그동안 망치도 눌러 붙어 있는다.</summary>
+            public float Hold;
             /// <summary>마지막으로 휘두른 뒤 흐른 시간과 그 결과.</summary>
             public float Since;
             public int Side;
@@ -157,7 +159,7 @@ namespace LOP
         {
             StepScale(p);
             bool big = p.Big || p.BigFront && p.Since > 0.35f;
-            float hold = p.Mega ? BrickJarTiming.OthersBoom - BrickJarTiming.Hit + 0.05f : 0.04f;
+            float hold = p.Mega ? BrickJarTiming.OthersBoom + p.Hold - BrickJarTiming.Hit + 0.05f : 0.04f;
             var hit = BrickJarPath.HitPoint(p.Side, big, scale);
             at = Where(p, hit, hold, out float roll);
 
@@ -188,7 +190,7 @@ namespace LOP
         //  충전할수록 조금씩 커지고, 다 차면 부르르 떤다. 용수철처럼 넘쳤다가 자리 잡는다.
         private void StepScale(in Pose p)
         {
-            float want = p.Mega && p.Since < 0.3f ? 1.62f : p.Full ? 1.36f + 0.05f * Mathf.Sin(p.Time * 15f) : 1f + 0.28f * Filled(p);
+            float want = p.Mega && p.Since < 0.3f + p.Hold ? 1.62f : p.Full ? 1.36f + 0.05f * Mathf.Sin(p.Time * 15f) : 1f + 0.28f * Filled(p);
             scaleSpeed = (scaleSpeed + (want - scale) * p.Dt * 620f) * Mathf.Exp(-p.Dt * 21f);
             scale = Mathf.Clamp(scale + scaleSpeed * p.Dt, 0.7f, 2.8f);
         }
@@ -234,7 +236,7 @@ namespace LOP
         {
             if (!p.Ok || p.Done) return 0f;
             if (p.Since < BrickJarTiming.Hit) return 0.13f * p.Since / BrickJarTiming.Hit;
-            if (p.Since >= 0.4f) return 0f;
+            if (p.Since >= 0.4f + p.Hold) return 0f;
             float after = p.Since - BrickJarTiming.Hit - (p.Mega ? hold * 0.6f : 0f);
             return after < 0f ? -0.27f : -0.25f * Mathf.Exp(-after * 11f) * Mathf.Cos(after * 38f);
         }
@@ -242,7 +244,7 @@ namespace LOP
         //  찰수록 양 끝이 벌어진다.
         private void PoseEnds(in Pose p, float stretch)
         {
-            float want = p.Mega && p.Since < 0.3f ? 0.11f : Filled(p) * 0.068f + (p.Full ? 0.035f + 0.012f * Mathf.Sin(p.Time * 21f) : 0f);
+            float want = p.Mega && p.Since < 0.3f + p.Hold ? 0.11f : Filled(p) * 0.068f + (p.Full ? 0.035f + 0.012f * Mathf.Sin(p.Time * 21f) : 0f);
             headOut = Mathf.Lerp(headOut, want, Mathf.Min(1f, p.Dt * 18f));
             float wide = 1f + headOut * 0.7f;
             for (int k = 0; k < 2; k++)
@@ -255,7 +257,7 @@ namespace LOP
         private void Shine(in Pose p)
         {
             Color glow;
-            if (p.Mega && p.Since < 0.3f) glow = new Color(1.25f, 0.62f, 0.10f) * 0.2f;
+            if (p.Mega && p.Since < 0.3f + p.Hold) glow = new Color(1.25f, 0.62f, 0.10f) * 0.2f;
             else if (p.Full) glow = new Color(1.0f, 0.42f, 0.05f) * (0.10f + 0.05f * Mathf.Sin(p.Time * 15f));
             else glow = new Color(1.1f, 0.16f, 0.02f) * (Filled(p) * 0.12f);
             if (glow.r <= 0f && bodyGlow <= 0f) return;
@@ -268,7 +270,7 @@ namespace LOP
         //  맞힐 때마다 별 하나씩 켜지고, 남은 시간만큼 식는다.
         private void LightStars(in Pose p)
         {
-            bool spending = p.Mega && p.Since < BrickJarTiming.OthersBoom, blazing = p.Full || spending;
+            bool spending = p.Mega && p.Since < BrickJarTiming.OthersBoom + p.Hold, blazing = p.Full || spending;
             for (int i = 0; i < stars.Length; i++)
             {
                 bool on = spending || i < p.Charge;
@@ -290,7 +292,7 @@ namespace LOP
 
         private void StepHalo(in Pose p, Quaternion eye, Vector3 eyeForward)
         {
-            bool on = p.Full || p.Mega && p.Since < BrickJarTiming.OthersBoom;
+            bool on = p.Full || p.Mega && p.Since < BrickJarTiming.OthersBoom + p.Hold;
             haloAmount += ((on ? 1f : 0f) - haloAmount) * Mathf.Min(1f, p.Dt * (p.Full ? 16f : 26f));
             var behind = head.position + eyeForward * 0.75f;
             halo.SetPositionAndRotation(behind, eye);

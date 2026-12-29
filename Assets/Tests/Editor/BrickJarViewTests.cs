@@ -287,7 +287,7 @@ namespace LOP.Tests
         {
             using var s = new Stage();
             Mega(s, comboBefore);
-            float boom = BrickJarTiming.BoomAt(tier);
+            float boom = new[] { 0.255f, 0.295f, 0.335f }[tier - 1];
             s.Run(boom - 0.03f);
             Assert.AreEqual(0, s.Count(BrickJarHappening.Break), "아직 숨을 멈춘 때");
             s.Run(0.08f);
@@ -325,6 +325,51 @@ namespace LOP.Tests
             Assert.AreEqual(3, ticks);
             s.Run(1f);
             Assert.AreEqual(3, ticks, "식은 뒤엔 안 운다");
+        }
+
+        [Test]
+        public void 틱이_조금_되감겨도_똑딱_소리를_되풀이하지_않는다()
+        {
+            using var s = new Stage();
+            int ticks = 0;
+            s.View.Sounded += (sfx, _, _) => { if (sfx == BrickWallSfx.Clock) ticks++; };
+            s.Strike(s.State.Me, true);
+            s.Run(BrickConfig.FuseTicks(1) * BrickConfig.TickSeconds - 0.2f);
+            Assert.AreEqual(2, ticks);
+            s.Tick -= 12;
+            s.Run(0.6f);
+            Assert.AreEqual(3, ticks);
+        }
+
+        [Test]
+        public void 촉박한_가장자리는_주황이고_막판의_검붉은색과_다르다()
+        {
+            Assert.AreEqual(BrickWallAlive.RushColor, BrickWallAlive.EdgeColor(0.1f, 0.5f));
+            Assert.AreEqual(BrickWallAlive.VignetteColor, BrickWallAlive.EdgeColor(0.4f, 0f));
+            Color.RGBToHSV(BrickWallAlive.RushColor, out float hue, out _, out _);
+            Assert.That(hue * 360f, Is.InRange(18f, 40f), "빨강(답 색)으로 읽히면 안 된다");
+        }
+
+        private sealed class CountingHaptics : IHaptics
+        {
+            public readonly List<HapticPulse> Pulses = new List<HapticPulse>();
+            public void Play(HapticPulse pulse) => Pulses.Add(pulse);
+        }
+
+        [Test]
+        public void 네_층을_터뜨리면_진동이_한_번_울리고_정리한_뒤엔_안_울린다()
+        {
+            using var s = new Stage();
+            var hands = new CountingHaptics();
+            var haptics = new BrickJarHaptics(s.View, hands);
+            haptics.Start();
+            Mega(s, 13);
+            s.Run(1f);
+            Assert.AreEqual(new[] { HapticPulse.Heavy }, hands.Pulses);
+            haptics.Dispose();
+            Mega(s, 20);
+            s.Run(1f);
+            Assert.AreEqual(1, hands.Pulses.Count);
         }
 
         [Test]

@@ -154,6 +154,11 @@ namespace LOP
         public static float Clap(float sinceBeat, float tension)
             => tension > 0.3f && sinceBeat >= 0f && sinceBeat < ClapSeconds ? (1f - sinceBeat / ClapSeconds) * ClapLift : 0f;
 
+        public static readonly Color RushColor = new Color(1f, 0.42f, 0.05f);
+
+        /// <summary>가장자리 색: 막판은 검붉게, 콤보가 식기 직전은 주황(빨강은 답 색이라 안 쓴다). 둘이 겹치면 더 진한 쪽.</summary>
+        public static Color EdgeColor(float tension, float rush) => rush > tension ? RushColor : VignetteColor;
+
         /// <summary>가장자리 어둠 진하기(0~1): (0.18 + 0.22 × 박자) × 긴장. 긴장이 거의 없으면 0.</summary>
         public static float VignetteAlpha(float tension, float sinceBeat)
         {

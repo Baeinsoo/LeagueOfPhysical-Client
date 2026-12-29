@@ -157,6 +157,7 @@ namespace LOP.UI
         public bool Over { get; private set; }
         /// <summary>막판 가장자리 어둠 진하기(0~1).</summary>
         public float VignetteAlpha { get; private set; }
+        public Color VignetteColor { get; private set; } = BrickWallAlive.VignetteColor;
         /// <summary>추월 알림 글("추월!"·"추월당함"). 없으면 빈 글.</summary>
         public string OvertakeText { get; private set; } = "";
         public bool OvertakeUp => overtakeUp;
@@ -233,7 +234,9 @@ namespace LOP.UI
             RefreshHelp(match, me, live, local);
 
             float tension = alive != null && live ? alive.Tension : 0f;
-            VignetteAlpha = ShownVignette(BrickWallStageLighting.HighFx, live ? Mathf.Max(alive != null ? BrickWallAlive.VignetteAlpha(tension, alive.SinceBeat(now)) : 0f, RushAlpha(me, local)) : 0f);
+            float edge = alive != null && live ? BrickWallAlive.VignetteAlpha(tension, alive.SinceBeat(now)) : 0f, rush = live ? RushAlpha(me, local) : 0f;
+            VignetteAlpha = ShownVignette(BrickWallStageLighting.HighFx, Mathf.Max(edge, rush));
+            VignetteColor = BrickWallAlive.EdgeColor(edge, rush);
             RefreshIntro(local);
 
             //  3·2·1은 선수 입장 뒤 — 판 여는 틱(출발 틱 + 입장)에 끝난다.

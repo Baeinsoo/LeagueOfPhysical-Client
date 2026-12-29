@@ -83,6 +83,7 @@ namespace LOP
         private bool swung, swungBig, wasFull, wasWarm, wasDone, airborne, first = true;
         private float swingAt = -Never, blastAt = -Never, fullAt = Never * 1000f, swellAt = -Never, doneAt = -Never, frontAt = -Never, bigAt = -Never;
         private int swellFloors, restSide = 1, tapped, clock;
+        private long clockFuse;
         private float bleed, hop, reveal, lastBurstAt = -Never;
         private bool bigFront;
 
@@ -505,7 +506,7 @@ namespace LOP
             Hyped = full || swung && swing.Mega && e < BrickJarTiming.BoomAt(swing.Tier);
 
             float left = f.Live && !Pending() ? BrickJarRead.FuseSeconds(p, f.Tick) : float.PositiveInfinity;
-            TickClock(left);
+            TickClock(left, p.FuseUntilTick);
             Help(f, p, big);
             Demo(f, p, big, out float near, out float tap);
             Tower.SetBigHurt(Hurt(p));
@@ -529,7 +530,7 @@ namespace LOP
             }, Root);
             Maul.Step(new BrickJarMaul.Pose
             {
-                Time = f.Now, Dt = f.Dt, Since = swung ? e : Never, Side = restSide, Ok = swing.Ok || !swung, Mega = swing.Mega, Big = swungBig,
+                Time = f.Now, Dt = f.Dt, Since = swung ? e : Never, Side = restSide, Ok = swing.Ok || !swung, Mega = swing.Mega, Hold = mine && swing.Mega ? BrickJarTiming.BoomAt(swing.Tier) - BrickJarTiming.Boom : 0f, Big = swungBig,
                 LongStun = LongStun, Stunned = missed, Done = p.Done && wasDone, BigFront = big, Charge = charge, Full = full,
                 FuseLeft = BrickJarRead.FuseLeft(p, f.Tick), DemoNear = near, DemoTap = tap, BodyAt = Body.At, BodyTurn = Body.Turn,
             }, f.Eye, f.EyeForward);
@@ -537,12 +538,14 @@ namespace LOP
         }
 
         //  콤보가 식기 직전 세 번 똑딱, 갈수록 높게.
-        private void TickClock(float left)
+        private void TickClock(float left, long fuse)
         {
             if (!mine) return;
+            if (fuse != clockFuse) clock = 0;
+            clockFuse = fuse;
             int step = BrickJarRead.Clock(left);
             if (step > clock) shared.Sound?.Invoke(BrickWallSfx.Clock, 0.45f + 0.12f * step, 0.9f + 0.12f * step);
-            clock = step;
+            clock = Mathf.Max(clock, step);
         }
 
         //  쉬운 층에서 머뭇거리면 글씨 색이 번지고 정답이 들썩인다. 기절하면 방금 문제의 정답이 빛난다. 내 탑만.

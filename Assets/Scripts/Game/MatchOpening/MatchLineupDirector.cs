@@ -123,6 +123,7 @@ namespace LOP
             state.Index = LineupTimeline.At(secondsIn, players).Index;
             set.BuildNext(catalog, palette);
             foreach (var actor in actors.All) set.Hide(actor.visualGameObject);
+            set.HideHeldByCamera();
             set.Pose(secondsIn);
             //  몸이 늦게 붙어도 첫 선수가 들어오는 시간까지만 기다린다.
             if (set.FirstReady || secondsIn > LineupTimeline.EnterSeconds) Uncover();

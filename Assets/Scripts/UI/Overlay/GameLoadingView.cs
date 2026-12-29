@@ -81,7 +81,7 @@ namespace LOP.UI
             if (_shownArt != (mode, map))
             {
                 LobbyArtwork.ApplyLoading(Root.Q("loading-art"), mode, map);
-                Root.Q<WinDemo>("loading-demo").Show(mode);
+                Root.Q<WinDemo>("loading-demo").Show(mode, map);
                 _shownArt = (mode, map);
             }
 

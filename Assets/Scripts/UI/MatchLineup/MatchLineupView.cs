@@ -78,13 +78,19 @@ namespace LOP.UI
             {
                 if (other == Root || covered.Contains(other)) continue;
                 other.style.visibility = Visibility.Hidden;
+                //  "보임"을 스스로 켜 둔 조각(활 버튼, 진행 막대)은 위 줄로 안 가려져 투명하게도 만든다.
+                other.style.opacity = 0f;
                 covered.Add(other);
             }
         }
 
         private void Uncover()
         {
-            foreach (var other in covered) other.style.visibility = StyleKeyword.Null;
+            foreach (var other in covered)
+            {
+                other.style.visibility = StyleKeyword.Null;
+                other.style.opacity = StyleKeyword.Null;
+            }
             covered.Clear();
         }
     }

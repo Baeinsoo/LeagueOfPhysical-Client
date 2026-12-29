@@ -68,6 +68,14 @@ namespace LOP
                 && currentEntityId.CurrentValue == entityId;
         }
 
+        /// <summary>지금 이 사람의 손가락을 받아도 되는가 — 소개와 3·2·1 동안은 판이 안 보이니 받지 않는다.</summary>
+        public bool AcceptsStrikeFrom(string entityId, long tick, long startTick) =>
+            tick >= startTick && IsAimingTurnOf(entityId);
+
+        /// <summary>조준에 남은 틱. 출발 전에는 시간이 흐르지 않으므로 줄지 않는다.</summary>
+        public long RemainingAimTicks(long tick, long startTick) =>
+            System.Math.Max(0, aimDeadlineTick.CurrentValue - System.Math.Max(tick, startTick));
+
         public void Set(int phase, string currentEntityId, long aimDeadlineTick,
             IReadOnlyList<(string entityId, IReadOnlyList<PanchigiRoll> rolls)> players)
         {

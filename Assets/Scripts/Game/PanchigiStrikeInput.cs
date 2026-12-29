@@ -18,6 +18,8 @@ namespace LOP
         [Inject] private IGameDataStore gameDataStore;   // "내가 누구인가" — 몸이 없어도 답이 있어야 한다
         [Inject] private LOP.MasterData.LOPMasterData masterData;
         [Inject] private PanchigiStateStore stateStore;
+        [Inject] private GameFramework.Runner.IRunner runner;
+        [Inject] private GameFramework.World.IWorld world;
 
         //  판만 맞힌다 — 동전을 눌러도 "판의 그 자리를 쳤다"로 읽어야 조작이 자연스럽다.
         //  그래서 판에 전용 레이어를 준다. Default를 쓰면 레이가 동전에도 맞아, 판 끝에 걸친
@@ -146,7 +148,8 @@ namespace LOP
         private bool IsMyTurn()
         {
             string mine = gameDataStore.userEntityId;
-            return string.IsNullOrEmpty(mine) == false && stateStore.IsAimingTurnOf(mine);
+            return string.IsNullOrEmpty(mine) == false && runner.tickUpdater != null
+                && stateStore.AcceptsStrikeFrom(mine, runner.tickUpdater.tick, world.GameplayStartTick);
         }
 
         private void PollTouches(LOP.MasterData.PanchigiConfig config)

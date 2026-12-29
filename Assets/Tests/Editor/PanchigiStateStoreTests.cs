@@ -125,5 +125,30 @@ namespace LOP.Tests
             Assert.IsTrue(store.IsFinished(Me, 5, 6));
             Assert.IsFalse(store.IsFinished(Other, 5, 6));
         }
+
+        [Test]
+        public void 출발하기_전에는_내_차례여도_손가락을_안_받는다()
+        {
+            var store = new PanchigiStateStore();
+            store.Set(1, "me", 2000, System.Array.Empty<(string, System.Collections.Generic.IReadOnlyList<PanchigiRoll>)>());
+
+            Assert.IsFalse(store.AcceptsStrikeFrom("me", tick: 500, startTick: long.MaxValue), "출발 시각을 아직 모른다");
+            Assert.IsFalse(store.AcceptsStrikeFrom("me", tick: 999, startTick: 1000));
+            Assert.IsTrue(store.AcceptsStrikeFrom("me", tick: 1000, startTick: 1000));
+            Assert.IsFalse(store.AcceptsStrikeFrom("other", tick: 1000, startTick: 1000));
+        }
+
+        [Test]
+        public void 출발하기_전에는_남은_시간이_안_줄어든다()
+        {
+            var store = new PanchigiStateStore();
+            store.Set(1, "me", 2000, System.Array.Empty<(string, System.Collections.Generic.IReadOnlyList<PanchigiRoll>)>());
+
+            Assert.AreEqual(1000, store.RemainingAimTicks(tick: 900, startTick: 1000));
+            Assert.AreEqual(1000, store.RemainingAimTicks(tick: 1000, startTick: 1000));
+            Assert.AreEqual(400, store.RemainingAimTicks(tick: 1600, startTick: 1000));
+            Assert.AreEqual(0, store.RemainingAimTicks(tick: 2100, startTick: 1000));
+            Assert.AreEqual(0, store.RemainingAimTicks(tick: 500, startTick: long.MaxValue));
+        }
     }
 }

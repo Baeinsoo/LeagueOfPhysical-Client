@@ -44,6 +44,12 @@ namespace LOP
             // AsSelf는 LOP 전용 진입점(EndMatch 등)을 쓰는 소비자를 위한 것 — IRunner에는 없는 API다.
             builder.RegisterComponent(runner).As<GameFramework.Runner.IRunner>().AsSelf();
 
+            builder.Register<MatchLineupState>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<MatchLineupDirector>();
+            builder.Register<MatchLineupViewModel>(Lifetime.Transient);
+            builder.Register<MatchLineupView>(Lifetime.Transient);
+            RegisterLineupStage(builder);
+
             ConfigureGame(builder);
 
             builder.RegisterBuildCallback(container =>
@@ -56,12 +62,24 @@ namespace LOP
                 viewRegistrations.Add(windowManager.RegisterViewFactory<DebugHudView>(() => container.Resolve<DebugHudView>()));
                 viewRegistrations.Add(windowManager.RegisterViewFactory<NetworkIndicatorView>(() => container.Resolve<NetworkIndicatorView>()));
                 viewRegistrations.Add(windowManager.RegisterViewFactory<PresenceToastView>(() => container.Resolve<PresenceToastView>()));
+                viewRegistrations.Add(windowManager.RegisterViewFactory<MatchLineupView>(() => container.Resolve<MatchLineupView>()));
                 RegisterViewFactories(container, windowManager, viewRegistrations);
 
                 //  연결 경고는 모든 게임에 똑같이 — 모드 HUD 코디네이터에 맡기면 새 모드나 몸 없는 관전 경로에서 빠진다(PR #174 리뷰 #6).
                 //  스코프가 사라질 때 위 팩토리 해제가 창도 닫는다.
                 windowManager.Open<NetworkIndicatorView>();
             });
+        }
+
+        /// <summary>선수 소개 자리. 맵에 따라 정해 둔 자리를 쓰고, 경기장 크기나 팀을 따지는 게임만 바꾼다.</summary>
+        protected virtual void RegisterLineupStage(IContainerBuilder builder)
+        {
+            builder.Register<IMatchLineupStage>(c =>
+            {
+                var rounds = c.Resolve<IRoomDataStore>().match?.rounds;
+                int mapId = rounds == null || rounds.Length == 0 ? 0 : rounds[MatchSceneResolver.CurrentRoundIndex(rounds.Length)].mapId;
+                return new MapLineupStage(c.Resolve<CameraController>().MainCamera, LineupSpots.For(mapId));
+            }, Lifetime.Singleton);
         }
 
         /// <summary>이 게임에서만 쓰는 등록 — 월드, 플레이어 몸 생성기, 게임 UI 등.</summary>

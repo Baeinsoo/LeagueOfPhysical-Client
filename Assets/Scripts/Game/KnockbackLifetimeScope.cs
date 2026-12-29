@@ -20,6 +20,10 @@ namespace LOP
         // 공용 이름표(레벨·띠·칭호) 대신 KnockbackDamageLabel이 이름·위험도·배지를 함께 그린다.
         protected override bool ShowNameplates => false;
 
+        //  팀을 가르고 경기장 크기에 맞춰 선다.
+        protected override void RegisterLineupStage(IContainerBuilder builder)
+            => builder.Register<IMatchLineupStage, KnockbackLineupStage>(Lifetime.Singleton);
+
         protected override void ConfigureGame(IContainerBuilder builder)
         {
             builder.RegisterComponent(cameraController);
@@ -60,11 +64,6 @@ namespace LOP
             builder.RegisterEntryPoint<KnockbackMatchEnd>().AsSelf();
             builder.RegisterEntryPoint<KnockbackKoJuice>();
             builder.RegisterEntryPoint<KnockbackIntroCamera>();
-            builder.Register<MatchLineupState>(Lifetime.Singleton);
-            builder.Register<IMatchLineupStage, KnockbackLineupStage>(Lifetime.Singleton);
-            builder.RegisterEntryPoint<MatchLineupDirector>();
-            builder.Register<MatchLineupViewModel>(Lifetime.Transient);
-            builder.Register<MatchLineupView>(Lifetime.Transient);
             builder.RegisterEntryPoint<KnockbackRecordReporter>();
             builder.Register<KnockbackAudio>(Lifetime.Singleton).AsImplementedInterfaces().AsSelf();
 
@@ -168,7 +167,6 @@ namespace LOP
             sink.Add(windowManager.RegisterViewFactory<KnockbackPadView>(() => container.Resolve<KnockbackPadView>()));
             sink.Add(windowManager.RegisterViewFactory<KnockbackHudView>(() => container.Resolve<KnockbackHudView>()));
             sink.Add(windowManager.RegisterViewFactory<RaceStartView>(() => container.Resolve<RaceStartView>()));
-            sink.Add(windowManager.RegisterViewFactory<MatchLineupView>(() => container.Resolve<MatchLineupView>()));
             sink.Add(windowManager.RegisterViewFactory<RaceEliminatedView>(() => container.Resolve<RaceEliminatedView>()));
             sink.Add(windowManager.RegisterViewFactory<RaceSpectateView>(() => container.Resolve<RaceSpectateView>()));
             sink.Add(windowManager.RegisterViewFactory<LeaveMatchConfirmView>(() => container.Resolve<LeaveMatchConfirmView>()));

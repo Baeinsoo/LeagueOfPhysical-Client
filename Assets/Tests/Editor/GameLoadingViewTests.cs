@@ -18,15 +18,15 @@ namespace LOP.Tests
         [Test]
         public void 이기는_법_그림은_만들어_둔_종목에만_나온다()
         {
-            Assert.IsTrue(LOP.UI.WinDemo.Has(11));
-            Assert.IsTrue(LOP.UI.WinDemo.Has(12));
-            Assert.IsFalse(LOP.UI.WinDemo.Has(6));
-            Assert.IsFalse(LOP.UI.WinDemo.Has(0), "종목을 아직 모를 때");
+            for (int mode = 5; mode <= 13; mode++) Assert.IsTrue(LOP.UI.WinDemo.Has(mode, 0), mode.ToString());
+            foreach (int map in new[] { 23, 24, 27 }) Assert.IsTrue(LOP.UI.WinDemo.Has(14, map), map.ToString());
+            Assert.IsFalse(LOP.UI.WinDemo.Has(14, 0), "브레인 러시는 경기장마다 하는 일이 달라 경기장을 모르면 비운다");
+            Assert.IsFalse(LOP.UI.WinDemo.Has(0, 0), "종목을 아직 모를 때");
 
             var demo = new LOP.UI.WinDemo();
-            demo.Show(6);
+            demo.Show(0, 0);
             Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.None, demo.style.display.value);
-            demo.Show(11);
+            demo.Show(11, 15);
             Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.Flex, demo.style.display.value);
             StringAssert.Contains("loading-demo", File.ReadAllText("Assets/UI/Overlay/GameLoadingView.uxml"));
         }

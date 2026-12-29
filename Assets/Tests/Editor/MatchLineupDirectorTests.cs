@@ -306,6 +306,7 @@ namespace LOP.Tests
             view.Initialize(root);
             view.OnOpen();
             Assert.AreEqual(Visibility.Hidden, hud.style.visibility.value);
+            Assert.AreEqual(new StyleFloat(0f), hud.style.opacity, "스스로 보임을 켜 둔 조각(활 버튼, 진행 막대)까지 안 보여야 한다");
             Assert.AreEqual("1", root.Q<Label>("lineup-number").text);
             Assert.AreEqual("선수0", root.Q<Label>("lineup-name").text);
             Assert.IsTrue(root.Q("lineup-plate").ClassListContains("lineup-plate--me"));
@@ -314,6 +315,7 @@ namespace LOP.Tests
             Assert.IsFalse(root.Q("lineup-plate").ClassListContains("lineup-plate--me"));
             view.OnClose();
             Assert.AreEqual(StyleKeyword.Null, hud.style.visibility.keyword);
+            Assert.AreEqual(StyleKeyword.Null, hud.style.opacity.keyword);
         }
 
         [Test]

@@ -34,6 +34,9 @@ namespace LOP
         [Inject]
         private CharacterDecorationSettings decorations;
 
+        [Inject]
+        private MatchLineupState lineup;
+
         public LOPActor actor { get; private set; }
 
         public void SetEntity(LOPActor actor)
@@ -53,6 +56,8 @@ namespace LOP
 
         private Camera _camera;
         private GameObject _panelGameObject;
+        private VisualElement _root;
+        private bool _drawn = true;
         private VisualElement _hpFill;
         private int _maxHp;
         private int _currentHp;
@@ -85,6 +90,7 @@ namespace LOP
             _panelGameObject.SetActive(true);
 
             VisualElement root = document.rootVisualElement;
+            _root = root;
             _hpFill = root.Q<VisualElement>("hp-bar-fill");
 
             VisualElement hpBarBg = root.Q<VisualElement>("hp-bar-bg");
@@ -177,12 +183,24 @@ namespace LOP
             _hpFill.style.width = Length.Percent(percent);
         }
 
+        /// <summary>선수 소개 동안에는 소개용 선수가 따로 서므로 실제 선수의 이름표를 숨긴다.</summary>
+        public static bool IsShown(MatchLineupState lineup) => lineup == null || !lineup.Active;
+
         private void LateUpdate()
         {
             if (_panelGameObject == null)
             {
                 return;
             }
+
+            bool shown = IsShown(lineup);
+            //  패널 오브젝트를 껐다 켜면 글자를 다시 채워야 해서 그리기만 끈다.
+            if (shown != _drawn && _root != null)
+            {
+                _drawn = shown;
+                _root.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            if (!shown) return;
 
             if (_camera == null)
             {

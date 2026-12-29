@@ -18,11 +18,14 @@ namespace LOP.UI
         private readonly LOP.MasterData.LOPMasterData masterData;
         private readonly PanchigiStrikeInput strikeInput;
         private readonly PlayerPresenceStore presence;
+        private readonly GameFramework.World.IWorld world;
 
         public PanchigiTurnViewModel(PanchigiStateStore store, IGameDataStore gameDataStore, IRunner runner,
             GameFramework.World.EntityRegistry entityRegistry, LOP.MasterData.LOPMasterData masterData,
-            PanchigiStrikeInput strikeInput, PlayerPresenceStore presence)
+            PanchigiStrikeInput strikeInput, PlayerPresenceStore presence,
+            GameFramework.World.IWorld world)
         {
+            this.world = world;
             this.presence = presence;
             this.store = store;
             this.gameDataStore = gameDataStore;
@@ -98,7 +101,8 @@ namespace LOP.UI
         public static string AwayTag(bool away) => away ? "연결 끊김" : "";
 
         /// <summary>게이지를 띄울 때인가 — 내 조준 차례일 때만.</summary>
-        public bool IsCharging() => store.IsAimingTurnOf(gameDataStore.userEntityId);
+        public bool IsCharging() =>
+            runner.tickUpdater != null && store.AcceptsStrikeFrom(gameDataStore.userEntityId, runner.tickUpdater.tick, world.GameplayStartTick);
 
         /// <summary>판이 화면에서 차지하는 네모 — 게이지를 그 옆에 붙이는 데 쓴다.</summary>
         public bool TryGetBoardScreenRect(out UnityEngine.Rect rect) => strikeInput.TryGetBoardScreenRect(out rect);
@@ -114,8 +118,8 @@ namespace LOP.UI
                 return 0;
             }
 
-            long left = store.AimDeadlineTick.CurrentValue - runner.tickUpdater.tick;
-            return left <= 0 ? 0 : (int)System.Math.Ceiling(left * interval);
+            long left = store.RemainingAimTicks(runner.tickUpdater.tick, world.GameplayStartTick);
+            return (int)System.Math.Ceiling(left * interval);
         }
     }
 }

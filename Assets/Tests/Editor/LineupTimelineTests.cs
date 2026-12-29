@@ -69,7 +69,7 @@ namespace LOP.Tests
             Assert.AreEqual(LineupStart.Skip, LineupTimeline.Decide(1525, Tick, 21.1, 11, 8), "재접속");
             //  옛 서버는 준비되자마자 250틱 뒤로 출발을 잡는다 — 8명 소개는 이미 5초 지난 셈이다.
             Assert.AreEqual(LineupStart.Skip, LineupTimeline.Decide(1250, Tick, 20.0, 11, 8));
-            Assert.AreEqual(LineupStart.Skip, LineupTimeline.Decide(1525, Tick, 20.3, 13, 8), "소개가 없는 종목");
+            Assert.AreEqual(LineupStart.Skip, LineupTimeline.Decide(1525, Tick, 20.3, 99, 8), "소개가 없는 종목");
             Assert.AreEqual(LineupStart.Skip, LineupTimeline.Decide(1525, Tick, 40.0, 11, 0), "선수를 못 받았다");
         }
 

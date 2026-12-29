@@ -11,6 +11,7 @@ namespace LOP.Tests
         {
             Assert.AreEqual("249%", KnockbackDamageLabel.TextFor(249, 300));
             Assert.AreEqual("250/300", KnockbackDamageLabel.TextFor(250, 300));
+            Assert.AreEqual("300/300", KnockbackDamageLabel.TextFor(312, 300), "이긴 뒤 더 올라도 한계를 넘겨 적지 않는다");
             Assert.AreEqual("280%", KnockbackDamageLabel.TextFor(280, 0), "한계가 없는 맵");
         }
 

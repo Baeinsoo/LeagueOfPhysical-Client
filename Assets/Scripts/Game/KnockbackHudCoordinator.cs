@@ -38,6 +38,8 @@ namespace LOP
         private KnockbackPadView _pad;
         private string _cameraTargetId;
         private float _spectateSince;
+        private Vector3 _lastTargetAt;
+        private GameObject _launchFocus;
 
         public KnockbackHudCoordinator(IGameDataStore gameDataStore, IWindowManager windowManager,
             ISubscriber<EntityCreated> entityCreatedSubscriber, KnockbackClientState state,
@@ -61,6 +63,7 @@ namespace LOP
         public override void Dispose()
         {
             _lifetime.Cancel();
+            if (_launchFocus != null) UnityEngine.Object.Destroy(_launchFocus);
             base.Dispose();
         }
 
@@ -73,6 +76,8 @@ namespace LOP
         //  탈락은 이벤트가 없어 상태를 매 틱 살핀다. 보는 대상이 바뀐 틱에만 카메라를 옮긴다(SetTarget은 매번 거리·각도를 다시 잡는다).
         public void Tick()
         {
+            if (cameraController.Target != null) _lastTargetAt = cameraController.Target.position;
+
             string mine = gameDataStore.userEntityId;
             bool meEliminated = state.IsEliminated(mine);
 
@@ -96,6 +101,7 @@ namespace LOP
             }
             if (HoldsOnMyLaunch(_opened && state.IsLimitOut(mine), Time.unscaledTime - _spectateSince))
             {
+                HoldCameraHere();
                 return;
             }
             if (spectate.Current == null || spectate.Current == _cameraTargetId)
@@ -111,11 +117,21 @@ namespace LOP
 
             _cameraTargetId = spectate.Current;
             cameraController.SetTarget(visual.transform);
+            if (_launchFocus != null) UnityEngine.Object.Destroy(_launchFocus);
         }
 
         /// <summary>한계 탈락이면 장갑이 나를 쳐 날리는 동안 카메라를 그 자리에 둔다 — 바로 넘기면 왜 죽었는지 못 본다.</summary>
         public static bool HoldsOnMyLaunch(bool limitOut, float sinceOut)
             => limitOut && sinceOut < KnockbackLimitOutView.CloseUntil;
+
+        //  내 몸이 사라져 카메라가 볼 것이 없어진다. 빈 점을 대신 보게 해, 그사이 판이 끝나도 피니시 줌이 이어받게 한다.
+        private void HoldCameraHere()
+        {
+            if (cameraController.Target != null) return;
+            _launchFocus = new GameObject("KnockbackLaunchFocus");
+            _launchFocus.transform.position = _lastTargetAt;
+            cameraController.SetTarget(_launchFocus.transform);
+        }
 
         private void EnterSpectate()
         {

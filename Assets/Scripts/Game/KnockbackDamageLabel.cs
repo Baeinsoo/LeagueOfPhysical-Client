@@ -98,7 +98,7 @@ namespace LOP
         public static bool NearLimit(int percent, int limit) => limit > 0 && percent >= limit - LimitWarnMargin;
 
         public static string TextFor(int percent, int limit)
-            => NearLimit(percent, limit) ? $"{percent}/{limit}" : percent + "%";
+            => NearLimit(percent, limit) ? $"{Mathf.Min(percent, limit)}/{limit}" : percent + "%";
 
         /// <summary>깜박여도 숫자는 늘 읽힌다 — 빨강과 흰색을 오갈 뿐 사라지지 않는다.</summary>
         public static Color LimitBlinkColor(float time)

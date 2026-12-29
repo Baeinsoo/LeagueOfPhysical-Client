@@ -61,6 +61,7 @@ namespace LOP
         private readonly IKnockbackSound sound;
         private readonly KnockbackShapes shapes = new KnockbackShapes();
         private readonly Dictionary<string, Watched> watched = new Dictionary<string, Watched>();
+        private readonly Dictionary<string, Vector3> baseScales = new Dictionary<string, Vector3>();
         private readonly HashSet<string> launched = new HashSet<string>();
         private readonly List<Launch> launches = new List<Launch>();
         private readonly List<string> gone = new List<string>();
@@ -119,6 +120,9 @@ namespace LOP
                 var visual = actor.visualGameObject;
                 if (visual == null) continue;
                 string id = actor.entityId;
+                //  맞는 순간엔 번쩍이며 몸이 잠깐 커진다 — 처음 본 크기를 기준으로 적어 둔다.
+                if (!baseScales.ContainsKey(id)) baseScales[id] = visual.transform.localScale;
+                if (launched.Contains(id)) continue;
                 int percent = entityRegistry.Get(id)?.Get<KnockbackBody>()?.DamagePercent ?? 0;
                 if (percent < config.DangerLimit - StandInMargin)
                 {
@@ -132,7 +136,7 @@ namespace LOP
                 w.position = visual.transform.position;
                 w.rotation = visual.transform.rotation;
 
-                bool lid = ShowsLid(percent, config.DangerLimit) && !state.IsEliminated(id)
+                bool lid = ShowsLid(percent, config.DangerLimit) && !state.IsEliminated(id) && state.AliveCount > 1
                     && KnockbackTeamRingView.ShowsRing(w.position.y);
                 if (lid && w.lid == null) w.lid = Lid(root.transform, "Lid");
                 if (w.lid == null) continue;
@@ -171,8 +175,10 @@ namespace LOP
                 {
                     w.position = actor.visualGameObject.transform.position;
                     w.rotation = actor.visualGameObject.transform.rotation;
+                    CopyPose(actor.visualGameObject, w.standIn);
                     actor.visualGameObject.SetActive(false);
                 }
+                if (w.standIn != null && baseScales.TryGetValue(id, out var scale)) w.standIn.transform.localScale = scale;
                 launches.Add(Build(w));
                 w.standIn = null;
                 Forget(id);
@@ -291,6 +297,22 @@ namespace LOP
             copy.transform.SetParent(root.transform, false);
             Object.Destroy(holder);
             return copy;
+        }
+
+        //  복제는 200%를 넘을 때 떠 둔 것이라, 날아가기 직전의 자세로 맞춘다.
+        private static void CopyPose(GameObject from, GameObject to)
+        {
+            if (to == null) return;
+            var a = from.GetComponentsInChildren<Transform>(true);
+            var b = to.GetComponentsInChildren<Transform>(true);
+            if (a.Length != b.Length) return;   // 그사이 붙거나 떨어진 것이 있으면 짝이 안 맞는다
+            for (int i = 1; i < a.Length; i++)
+            {
+                if (a[i].name != b[i].name) return;
+                b[i].localPosition = a[i].localPosition;
+                b[i].localRotation = a[i].localRotation;
+                b[i].localScale = a[i].localScale;
+            }
         }
 
         private void Forget(string id)

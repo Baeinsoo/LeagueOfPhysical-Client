@@ -16,8 +16,8 @@ namespace LOP
         private readonly ActorRegistry actorRegistry;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly ArcheryShootOffResultTracker resultTracker;
-        private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryComicFxView comicFx;
+        private readonly ArcheryNeedleBoard board;
         private readonly CosmeticCatalog catalog;
         private readonly AppearanceColorPalette palette;
 
@@ -27,7 +27,7 @@ namespace LOP
 
         public ArcheryChibiView(ArcheryCourse course, ActorRegistry actorRegistry,
                                 GameFramework.World.EntityRegistry entityRegistry,
-                                ArcheryShootOffResultTracker resultTracker, GameFramework.Runner.IRunner runner,
+                                ArcheryShootOffResultTracker resultTracker, ArcheryNeedleBoard board,
                                 ArcheryComicFxView comicFx, CosmeticCatalog catalog,
                                 AppearanceColorPalette palette)
         {
@@ -36,7 +36,7 @@ namespace LOP
             this.actorRegistry = actorRegistry;
             this.entityRegistry = entityRegistry;
             this.resultTracker = resultTracker;
-            this.runner = runner;
+            this.board = board;
             this.catalog = catalog;
             this.palette = palette;
         }
@@ -66,7 +66,11 @@ namespace LOP
                 return;
             }
             float now = Time.time;
-            double renderTick = RenderTick();
+            bool needles = course.IsShootOff;
+            if (needles)
+            {
+                board.Refresh(now);
+            }
             foreach (var entity in entityRegistry.All)
             {
                 if (entity.Has<ArcheryScore>() == false
@@ -84,7 +88,12 @@ namespace LOP
                     ChibiDresser.Dress(visual, faceMaterial, entity.Get<PlayerLook>(), catalog, palette);
                     last = (visual, ArcheryReactionCue.None);
                 }
-                var cue = resultTracker.CueOf(entity.Id, now, renderTick);
+                var cue = needles ? board.CueOf(entity.Id) : ArcheryReactionCue.None;
+                if (cue == ArcheryReactionCue.None && (needles == false || board.IsOut(entity.Id) == false))
+                {
+                    cue = ArcheryReaction.CueAt(now, resultTracker.BullAtOf(entity.Id));
+                }
+                bool surprised = comicFx.IsSurprised(entity.Id, now) || (needles && board.IsScared(entity.Id));
                 bool drawing = entity.Get<ArcheryAim>()?.Drawing ?? false;
                 string trigger = ChibiReaction.TriggerOnChange(last.cue, cue);
                 if (trigger != null)
@@ -94,7 +103,7 @@ namespace LOP
                 var face = visual.GetComponent<ChibiFace>();
                 if (face != null)
                 {
-                    face.SetReaction(ChibiReaction.Of(cue, drawing, comicFx.IsSurprised(entity.Id, now)).Expression);
+                    face.SetReaction(ChibiReaction.Of(cue, drawing, surprised).Expression);
                 }
                 dressed[entity.Id] = (visual, cue);
             }
@@ -103,16 +112,6 @@ namespace LOP
         public void Dispose()
         {
             dressed.Clear();
-        }
-
-        private double RenderTick()
-        {
-            if (runner?.tickUpdater == null || runner.tickUpdater.interval <= 0d)
-            {
-                return double.PositiveInfinity;
-            }
-            double interval = runner.tickUpdater.interval;
-            return (runner.tickUpdater.elapsedTime - interval) / interval;
         }
     }
 }

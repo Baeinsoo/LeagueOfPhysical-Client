@@ -19,75 +19,26 @@ namespace LOP.Tests
         public void 결과는_순위_순으로_정리된다()
         {
             var t = Tracker();
-            t.OnRoundResult(Result(P("c", true, 0.3f, 2), P("a", true, 0.1f, 0), P("b", true, 0.2f, 1)), 5f, 1000L);
+            t.OnRoundResult(Result(P("c", true, 0.3f, 2), P("a", true, 0.1f, 0), P("b", true, 0.2f, 1)), 5f);
             Assert.AreEqual("a", t.ByRank[0].ShooterId);
             Assert.AreEqual("c", t.ByRank[2].ShooterId);
             Assert.AreEqual(1, t.Version);
         }
 
         [Test]
-        public void 닫는_틱_전까지만_보인다()
-        {
-            var t = Tracker();
-            Assert.IsFalse(t.IsShowing(0d));
-            t.OnRoundResult(Result(P("a", true, 0.1f, 0)), 5f, 1000L);
-            Assert.IsTrue(t.IsShowing(999.9d));
-            Assert.IsFalse(t.IsShowing(1000d));
-        }
-
-        [Test]
-        public void 닫는_틱이_지난_뒤_도착한_결과는_열리지_않는다()
-        {
-            var t = Tracker();
-            t.OnRoundResult(Result(P("a", true, 0.1f, 0)), 5f, 1000L);
-            Assert.IsFalse(t.IsShowing(1200d));
-        }
-
-        [Test]
-        public void 결과_중에는_1등이_뛰고_꼴찌가_주저앉는다()
-        {
-            var t = Tracker();
-            t.OnRoundResult(Result(P("a", true, 0.1f, 0), P("b", true, 0.2f, 1), P("c", false, 0f, 2)), 5f, 1000L);
-            Assert.Greater(t.PoseOf("a", 5.1f, 900d).Lift, 0f);
-            Assert.AreEqual(0f, t.PoseOf("b", 5.1f, 900d).Lift);
-            Assert.AreEqual(12f, t.PoseOf("c", 5.1f, 900d).TiltDegrees, 1e-5f);
-        }
-
-        [Test]
-        public void 결과가_닫히면_자세가_풀린다()
-        {
-            var t = Tracker();
-            t.OnRoundResult(Result(P("a", true, 0.1f, 0), P("c", false, 0f, 1)), 5f, 1000L);
-            Assert.AreEqual(0f, t.PoseOf("c", 9f, 1000d).TiltDegrees);
-        }
-
-        [Test]
-        public void 누가_10점이면_그_사람만_잠깐_뛴다()
+        public void 마지막_10점_시각을_사람마다_기억한다()
         {
             var t = Tracker();
             t.OnHit(new ArcheryTargetHitEvent("a", 100L, 10), 3f);
             t.OnHit(new ArcheryTargetHitEvent("b", 101L, 9), 3f);
-            Assert.Greater(t.PoseOf("a", 3.1f, 0d).Lift, 0f);
-            Assert.AreEqual(0f, t.PoseOf("b", 3.1f, 0d).Lift);
-            Assert.AreEqual(0f, t.PoseOf("a", 4.5f, 0d).Lift);
+            Assert.AreEqual(3f, t.BullAtOf("a"));
+            Assert.AreEqual(float.NegativeInfinity, t.BullAtOf("b"));
         }
 
         [Test]
-        public void 공동_꼴찌는_둘_다_주저앉는다()
+        public void 결과가_없으면_안_보인다()
         {
-            var t = Tracker();
-            t.OnRoundResult(Result(P("a", true, 0.1f, 0), P("b", true, 0.2f, 1),
-                                    P("c", true, 0.3f, 2), P("d", true, 0.3f, 2)), 5f, 1000L);
-            Assert.AreEqual(12f, t.PoseOf("c", 5.1f, 900d).TiltDegrees, 1e-5f);
-            Assert.AreEqual(12f, t.PoseOf("d", 5.1f, 900d).TiltDegrees, 1e-5f);
-        }
-
-        [Test]
-        public void 결과에_없는_사람은_리액션이_없다()
-        {
-            var t = Tracker();
-            t.OnRoundResult(Result(P("a", true, 0.1f, 0)), 5f, 1000L);
-            Assert.AreEqual(0f, t.PoseOf("stranger", 5.1f, 900d).Lift);
+            Assert.IsFalse(Tracker().IsShowing(0d));
         }
     }
 }

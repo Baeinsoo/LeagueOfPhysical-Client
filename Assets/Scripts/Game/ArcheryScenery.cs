@@ -14,11 +14,12 @@ namespace LOP
     {
         private readonly List<(Renderer renderer, Material original)> swapped = new List<(Renderer, Material)>();
         private readonly List<Object> created = new List<Object>();
+        private readonly List<Renderer> hidden = new List<Renderer>();
         private readonly ArcheryCourse course;
         private bool dressed;
         private bool listening;
 
-        //  코스가 없으면(편집 모드 시험) 투석기 잔디 판을 안 깐다.
+        //  코스가 없으면(편집 모드 시험) 투석기 잔디 판도 절벽도 안 만든다.
         public ArcheryScenery(ArcheryCourse course = null)
         {
             this.course = course;
@@ -70,6 +71,10 @@ namespace LOP
                 //  나무도 넓힌 잔디 밖으로 — 땅 바로 옆(−12 m)이면 왼쪽 표적 길 한가운데 선다.
                 treeBounds = pad.bounds;
             }
+            if (course != null && course.IsShootOff && course.SharedLane is ArcheryRangeLayout.Lane cliffLane)
+            {
+                treeBounds = BuildCliff(root, ground, grass, cliffLane.ShooterPosition, Flat(cliffLane.Forward));
+            }
             foreach (var p in TreeSpots(treeBounds))
             {
                 Prim(root, PrimitiveType.Cylinder, wood, p + new Vector3(0f, 0.9f, 0f), new Vector3(0.7f, 0.9f, 0.7f));
@@ -82,8 +87,64 @@ namespace LOP
             }
         }
 
+        //  물풍선 양궁의 절벽 — 사수 발뒤꿈치에서 땅이 끊기고 그 아래가 바다다. 씬 땅은 그림만 끈다(충돌체는 화살이 쓴다).
+        private Bounds BuildCliff(Transform root, Renderer ground, Material grass, Vector3 shooter, Vector3 forward)
+        {
+            hidden.Add(ground);
+            ground.enabled = false;
+            var facing = Quaternion.LookRotation(forward);
+            float top = ground.bounds.max.y;
+            Vector3 At(float right, float up, float ahead)
+                => new Vector3(shooter.x, top, shooter.z) + facing * new Vector3(right, up, ahead);
+            void Block(Material material, float left, float rightEdge, float back, float front, float high, float low)
+                => Prim(root, PrimitiveType.Cube, material, At((left + rightEdge) * 0.5f, (high + low) * 0.5f, (back + front) * 0.5f),
+                        new Vector3(rightEdge - left, high - low, front - back), facing);
+
+            var rock = Keep(LOPToonMaterials.Create(Hex("#C79A6B")));
+            var rockDark = Keep(LOPToonMaterials.Create(Hex("#A97B50")));
+            float edge = -ArcheryCliff.EdgeBack;
+            const float half = 32f, far = 110f, deep = -7f;
+            Block(grass, -half, half, edge - 0.08f, far, 0f, -0.28f);
+            Block(rock, -half, half, edge, far, -0.28f, deep);
+            Block(rockDark, -half, half, edge - 0.06f, edge + 0.5f, -1.05f, -1.35f);
+            Block(rockDark, -half, half, edge - 0.1f, edge + 0.5f, -2.15f, -2.4f);
+            //  관중석 밑은 땅이 조금 더 나와 있다 — 사수들만 움푹 팬 벼랑 끝에 선다.
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float a = side < 0f ? -half : 7.6f, b = side < 0f ? -7.6f : half;
+                Block(grass, a, b, edge - 2.1f, edge, 0f, -0.28f);
+                Block(rock, a, b, edge - 2f, edge, -0.28f, deep);
+                Block(rockDark, a, b, edge - 2.06f, edge, -1.2f, -1.5f);
+            }
+            //  물가의 바위 몇 개.
+            for (int i = 0; i < 9; i++)
+            {
+                float x = -6.6f + i * 1.65f, size = 0.5f + 0.45f * Mathf.Repeat(i * 0.618f, 1f);
+                Prim(root, PrimitiveType.Sphere, i % 2 == 0 ? rock : rockDark, At(x, ArcheryCliff.SeaLevel, edge - 0.15f),
+                     new Vector3(size * 1.5f, size, size), facing);
+            }
+            var sea = Keep(new Material(Shader.Find("LOP/StormSea")));
+            sea.SetColor("_DarkColor", Hex("#2C86CE"));
+            sea.SetColor("_LightColor", Hex("#8FDCF2"));
+            sea.SetFloat("_Scale", 4.5f);
+            sea.SetFloat("_FlashChance", 0f);   // 번개는 폭풍 바다만
+            Prim(root, PrimitiveType.Plane, sea, At(0f, ArcheryCliff.SeaLevel, 0f), Vector3.one * 60f, facing);
+            Vector3 wide = facing * new Vector3(40f, 0f, 0f);
+            Vector3 along = facing * new Vector3(0f, 0f, 80f);
+            return new Bounds(At(0f, 0f, 38f), new Vector3(Mathf.Abs(wide.x) + Mathf.Abs(along.x), 0f,
+                                                            Mathf.Abs(wide.z) + Mathf.Abs(along.z)));
+        }
+
         public void Dispose()
         {
+            foreach (var r in hidden)
+            {
+                if (r != null)
+                {
+                    r.enabled = true;
+                }
+            }
+            hidden.Clear();
             if (listening)
             {
                 SceneManager.sceneLoaded -= OnSceneLoaded;

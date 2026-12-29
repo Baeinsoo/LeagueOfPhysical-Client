@@ -18,6 +18,7 @@ namespace LOP.UI
         private readonly ArcheryCourse course;
         private readonly ArcheryAimView aimView;
         private readonly ArcheryHaptics haptics;
+        private readonly ArcheryShootOffCameraRig cameraRig;
 
         private readonly ArcheryBowControls controls;
 
@@ -30,7 +31,8 @@ namespace LOP.UI
             ArcheryConfig config,
             ArcheryCourse course,
             ArcheryAimView aimView,
-            ArcheryHaptics haptics)
+            ArcheryHaptics haptics,
+            ArcheryShootOffCameraRig cameraRig)
         {
             this.input = input;
             this.cameraController = cameraController;
@@ -41,6 +43,7 @@ namespace LOP.UI
             this.course = course;
             this.aimView = aimView;
             this.haptics = haptics;
+            this.cameraRig = cameraRig;
             controls = new ArcheryBowControls(input, cameraController, ReadDrawRatio, armed => haptics?.Released(armed, ArrowsLeft));
         }
 
@@ -50,7 +53,14 @@ namespace LOP.UI
             return entity?.Get<ArcheryAim>()?.DrawRatio ?? 0f;
         }
 
-        public bool ShowScoreboard => true;
+        /// <summary>활 버튼. 모두의 바늘을 보는 동안과 바다에 빠진 뒤에는 쏠 수 없으니 치운다.</summary>
+        public bool ShowBow => cameraRig.Wide < 0.5f;
+
+        /// <summary>지금이 쏘기 좋은 순간인가 — 조준점이 초록으로 알려 준다.</summary>
+        public bool AimIsCalm => DrawArmed && ArcheryShake.IsCalm(aimView.MyHeldSeconds, config);
+
+        /// <summary>점수·남은 화살 글자. 물풍선 양궁은 한 발씩이고 점수 대신 바늘 칸이 전부라 감춘다.</summary>
+        public bool ShowScoreboard => course.IsShootOff == false;
 
         public ArcheryAimAccel.Strength AimAccel => controls.AimAccel;
         public string AimAccelLabel => controls.AimAccelLabel;

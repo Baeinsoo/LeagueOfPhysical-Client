@@ -9,8 +9,8 @@ namespace LOP.Tests
         private static ArcheryRoundResultEvent Round(int index, params (string id, bool hit, float d)[] shots)
         {
             var list = new List<ArcheryRoundShot>();
-            foreach (var s in shots) { list.Add(new ArcheryRoundShot(s.id, s.hit, Vector2.zero, s.d)); }
-            return new ArcheryRoundResultEvent(index, 1, ArcheryShootOffRanking.Rank(list, 1));
+            foreach (var s in shots) { list.Add(new ArcheryRoundShot(s.id, s.hit, Vector2.zero, s.d, 0)); }
+            return new ArcheryRoundResultEvent(index, 1, ArcheryShootOffRanking.Rank(list));
         }
 
         [Test]

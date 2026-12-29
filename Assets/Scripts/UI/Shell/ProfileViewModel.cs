@@ -413,7 +413,8 @@ namespace LOP.UI
 
                 rows.Add(new MatchResultRow(participant.placement,
                     isMe ? "나" : ShortName(participant.displayName), isMe, isDraw,
-                    hasScore, score, gained, lost, MatchResultViewModel.IsLeft(participant.stats)));
+                    hasScore, score, gained, lost, MatchResultViewModel.IsLeft(participant.stats),
+                    MatchResultViewModel.ScoreIsSteps(participant.stats)));
             }
 
             return rows;

@@ -23,6 +23,7 @@ namespace LOP
         private readonly ISubscriber<WorldEventBatchToC> batchSubscriber;
         private readonly ArcheryArrowLandings landings;
         private readonly IPlayerContext playerContext;
+        private readonly ArcheryNeedleBoard board;
         private readonly ArcheryShootOffNarrator narrator = new ArcheryShootOffNarrator();
 
         private ArcheryCrowdDriver driver;
@@ -52,7 +53,7 @@ namespace LOP
 
         public ArcheryCrowdView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
                                 ISubscriber<WorldEventBatchToC> batchSubscriber, ArcheryArrowLandings landings,
-                                IPlayerContext playerContext)
+                                IPlayerContext playerContext, ArcheryNeedleBoard board)
         {
             this.course = course;
             this.world = world;
@@ -60,12 +61,16 @@ namespace LOP
             this.batchSubscriber = batchSubscriber;
             this.landings = landings;
             this.playerContext = playerContext;
+            this.board = board;
         }
 
         public void Start()
         {
             subscription = batchSubscriber.Subscribe(OnWorldEventBatch);
             landings.Landed += OnLanded;
+            board.Clunked += OnClunked;
+            board.Popped += OnPopped;
+            board.Decided += OnDecided;
             driver = new GameObject(nameof(ArcheryCrowdDriver)).AddComponent<ArcheryCrowdDriver>();
             driver.View = this;
         }
@@ -74,6 +79,9 @@ namespace LOP
         {
             subscription?.Dispose();
             landings.Landed -= OnLanded;
+            board.Clunked -= OnClunked;
+            board.Popped -= OnPopped;
+            board.Decided -= OnDecided;
             if (driver != null)
             {
                 driver.View = null;
@@ -348,6 +356,13 @@ namespace LOP
                 }
             }
         }
+
+        //  바늘이 내려올 때마다 숨을 들이켜고, 터지면 배꼽을 잡는다.
+        private void OnClunked(int index) => director?.React(ArcheryCrowdMood.Gasp, 0.35f, 0.6f, Time.time);
+
+        private void OnPopped(string id) => director?.React(ArcheryCrowdMood.Laugh, 0.85f, 1.8f, Time.time);
+
+        private void OnDecided(string champion) => director?.OnMatchEnd(Time.time);
 
         private void OnLanded(ArcheryArrowLanding landing)
         {

@@ -11,6 +11,7 @@ namespace LOP
     //  앞에 적힌 것일수록 같은 크기일 때 먼저 난다(내 손맛 → 맞은 소리 → 분위기).
     public enum ArcherySfx
     {
+        Burst, Clunk, Splash, Creak,
         Release, Balloon, Melon, Plate, Rocket, Bell, Pinata, Thunk, Crunch, Suction, Wrong,
         Nice, Combo1, Combo2, Combo3, Combo4, Golden,
         Draw, Cue, Pop, Whoops, TaDa, Cheer, Boo, RoundStart, RoundEnd,
@@ -136,6 +137,13 @@ namespace LOP
         {
             switch (sfx)
             {
+                //  물풍선이 "펑" + 물이 쏟아진다.
+                case ArcherySfx.Burst: return new[] { N(0.04f, 0.6f, Filter.HighPass, 1800, 1800), T(520, 70, 0.14f, Wave.Sine, 0.6f), N(0.75f, 0.34f, Filter.BandPass, 2200, 420, 0.8f, 0.05f) };
+                //  톱니가 "철컥" 한 칸.
+                case ArcherySfx.Clunk: return new[] { N(0.025f, 0.45f, Filter.BandPass, 2600, 2000, 2f), T(240, 130, 0.09f, Wave.Square, 0.16f, 0.012f), N(0.03f, 0.35f, Filter.BandPass, 1500, 1100, 2.5f, 0.055f) };
+                case ArcherySfx.Splash: return new[] { T(300, 80, 0.16f, Wave.Sine, 0.4f), N(0.6f, 0.42f, Filter.LowPass, 3200, 500), T(420, 900, 0.07f, Wave.Sine, 0.12f, 0.32f), T(520, 1100, 0.06f, Wave.Sine, 0.1f, 0.44f) };
+                //  고무가 팽팽하게 "끼이익".
+                case ArcherySfx.Creak: return new[] { T(310, 460, 0.22f, Wave.Saw, 0.07f), T(470, 380, 0.2f, Wave.Saw, 0.07f, 0.2f), N(0.4f, 0.07f, Filter.BandPass, 1300, 1900, 5f) };
                 //  시위 "팅" + 화살이 떠나는 바람.
                 case ArcherySfx.Release: return new[] { T(330, 165, 0.16f, Wave.Triangle, 0.38f), T(660, 330, 0.07f, Wave.Square, 0.05f), N(0.2f, 0.26f, Filter.BandPass, 1400, 5200, 1.2f, 0.01f) };
                 //  활대가 휘는 삐걱임 — 조준을 방해하지 않게 작게.

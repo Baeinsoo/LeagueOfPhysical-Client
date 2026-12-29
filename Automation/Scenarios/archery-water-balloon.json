@@ -1,0 +1,266 @@
+{
+  "name": "archery-water-balloon",
+  "description": "물풍선 양궁(맵 7) 한 판 — 로컬 서버 에디터 + 봇. 서버: 메뉴 '물풍선 양궁 시험 봇 채우기'를 켜고 방 픽스처를 모드 5·맵 7로 둔 뒤 재생. 활 버튼을 눌러 쏘고, 바늘이 내려오는 화면과 바다에 빠지는 화면을 남긴다. 겨누지는 않으므로 대개 몇 라운드 안에 내가 터진다.",
+  "repeat": 1,
+  "setup": [
+    {
+      "op": "play_exit"
+    },
+    {
+      "op": "set_environment",
+      "env": "local"
+    },
+    {
+      "op": "play_enter"
+    },
+    {
+      "op": "boot_to_lobby",
+      "timeout_s": 180
+    }
+  ],
+  "loop": [
+    {
+      "op": "select_game",
+      "game_mode_id": 5,
+      "map_id": 7,
+      "queue": "casual"
+    },
+    {
+      "op": "ui_click",
+      "name": "play-button",
+      "timeout_s": 20
+    },
+    {
+      "op": "wait_state",
+      "state": "InMatch",
+      "timeout_s": 120
+    },
+    {
+      "op": "wait",
+      "seconds": 8
+    },
+    {
+      "op": "screenshot",
+      "as": "start"
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8,
+      "y": 0.62,
+      "to_x": 0.8,
+      "to_y": 0.62,
+      "duration_ms": 1700
+    },
+    {
+      "op": "screenshot",
+      "as": "shot-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "screenshot",
+      "as": "needles-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8,
+      "y": 0.62,
+      "to_x": 0.8,
+      "to_y": 0.62,
+      "duration_ms": 1700
+    },
+    {
+      "op": "screenshot",
+      "as": "shot-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "screenshot",
+      "as": "needles-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8,
+      "y": 0.62,
+      "to_x": 0.8,
+      "to_y": 0.62,
+      "duration_ms": 1700
+    },
+    {
+      "op": "screenshot",
+      "as": "shot-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "screenshot",
+      "as": "needles-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8,
+      "y": 0.62,
+      "to_x": 0.8,
+      "to_y": 0.62,
+      "duration_ms": 1700
+    },
+    {
+      "op": "screenshot",
+      "as": "shot-4"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "screenshot",
+      "as": "needles-4"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8,
+      "y": 0.62,
+      "to_x": 0.8,
+      "to_y": 0.62,
+      "duration_ms": 1700
+    },
+    {
+      "op": "screenshot",
+      "as": "shot-5"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "screenshot",
+      "as": "needles-5"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8,
+      "y": 0.62,
+      "to_x": 0.8,
+      "to_y": 0.62,
+      "duration_ms": 1700
+    },
+    {
+      "op": "screenshot",
+      "as": "shot-6"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "screenshot",
+      "as": "needles-6"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8,
+      "y": 0.62,
+      "to_x": 0.8,
+      "to_y": 0.62,
+      "duration_ms": 1700
+    },
+    {
+      "op": "screenshot",
+      "as": "shot-7"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "screenshot",
+      "as": "needles-7"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "drag",
+      "device": "touch",
+      "x": 0.8,
+      "y": 0.62,
+      "to_x": 0.8,
+      "to_y": 0.62,
+      "duration_ms": 1700
+    },
+    {
+      "op": "screenshot",
+      "as": "shot-8"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "screenshot",
+      "as": "needles-8"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.5
+    },
+    {
+      "op": "wait_state",
+      "state": "PostMatch",
+      "scene": "Result",
+      "timeout_s": 180
+    },
+    {
+      "op": "wait",
+      "seconds": 6
+    },
+    {
+      "op": "screenshot",
+      "as": "result"
+    }
+  ],
+  "teardown": [
+    {
+      "op": "play_exit"
+    }
+  ]
+}

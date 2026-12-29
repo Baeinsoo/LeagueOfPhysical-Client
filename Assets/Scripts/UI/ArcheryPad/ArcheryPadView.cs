@@ -44,6 +44,7 @@ namespace LOP.UI
         private Rect _laidOutSafe;
 
         private VisualElement _bowFace;
+        private VisualElement[] _bowParts;
         private VisualElement _cancelFace;
         private VisualElement _bowHandleFace;
         private VisualElement _cancelHandleFace;
@@ -107,6 +108,11 @@ namespace LOP.UI
             _cancelFace = Root.Q<VisualElement>("cancel-face");
             _bowHandleFace = Root.Q<VisualElement>("bow-handle-face");
             _cancelHandleFace = Root.Q<VisualElement>("cancel-handle-face");
+            _bowParts = new[]
+            {
+                Root.Q<VisualElement>("bow-button"), Root.Q<VisualElement>("bow-handle"),
+                Root.Q<VisualElement>("cancel-button"), Root.Q<VisualElement>("cancel-handle"),
+            };
             WirePointer(surface);
             WirePointer(Root.Q<VisualElement>("bow-button"));
             WirePointer(Root.Q<VisualElement>("cancel-button"));
@@ -119,6 +125,11 @@ namespace LOP.UI
             {
                 LayoutButtons();
                 SyncBowHandle();
+                var bowVisibility = _viewModel.ShowBow ? Visibility.Visible : Visibility.Hidden;
+                foreach (var part in _bowParts)
+                {
+                    part.style.visibility = bowVisibility;
+                }
                 _viewModel.PollKeyboard();
                 //  스틱을 놓은 뒤의 0도 밀어야 캐릭이 선다 — 잡고 있을 때만 밀면 안 된다.
                 _viewModel.FeedMove();
@@ -151,6 +162,7 @@ namespace LOP.UI
                     //  당길수록 조준점이 조여든다 — 얼마나 당겼는지가 한눈에 보인다.
                     float scale = Mathf.Lerp(1.4f, 1f, _viewModel.DrawRatio);
                     _reticle.style.scale = new StyleScale(new Scale(new Vector2(scale, scale)));
+                    _reticle.EnableInClassList("is-calm", _viewModel.AimIsCalm);
                 }
 
                 SyncDrawRing();

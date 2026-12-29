@@ -9,7 +9,6 @@ namespace LOP.Tests
         private static ArcheryRoundPlacement P(string id, bool hit, float x, float y, int rank, int points = 0)
             => new ArcheryRoundPlacement(id, hit, new Vector2(x, y), new Vector2(x, y).magnitude, rank, points);
 
-        private static string Name(string id) => id;
 
         [Test]
         public void 색은_id_문자열_순서로_정해지고_누구_화면에서나_같다()
@@ -58,49 +57,6 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 차이가_3cm면_접전_제목()
-        {
-            var r = new[] { P("a", true, 0.01f, 0f, 0), P("b", true, 0.04f, 0f, 1) };
-            Assert.AreEqual("단 3cm 차이!", ArcheryShootOffResultLayout.Headline(r, Name));
-        }
-
-        [Test]
-        public void 차이가_3cm를_넘으면_승_제목()
-        {
-            var r = new[] { P("a", true, 0.01f, 0f, 0), P("b", true, 0.042f, 0f, 1) };
-            Assert.AreEqual("a 승!", ArcheryShootOffResultLayout.Headline(r, Name));
-        }
-
-        [Test]
-        public void 차이가_1cm_미만이어도_1cm로_말한다()
-        {
-            var r = new[] { P("a", true, 0.010f, 0f, 0), P("b", true, 0.014f, 0f, 1) };
-            Assert.AreEqual("단 1cm 차이!", ArcheryShootOffResultLayout.Headline(r, Name));
-        }
-
-        [Test]
-        public void 둘째가_빗나갔으면_승_제목()
-        {
-            var r = new[] { P("a", true, 0.01f, 0f, 0), P("b", false, 0f, 0f, 1) };
-            Assert.AreEqual("a 승!", ArcheryShootOffResultLayout.Headline(r, Name));
-        }
-
-        [Test]
-        public void 전원_빗나가면_아무도_못_맞혔다()
-        {
-            var r = new[] { P("a", false, 0f, 0f, 1), P("b", false, 0f, 0f, 1) };
-            Assert.AreEqual("아무도 못 맞혔다!", ArcheryShootOffResultLayout.Headline(r, Name));
-            Assert.AreEqual(0, ArcheryShootOffResultLayout.PinOrder(r, 0.5f).Count);
-        }
-
-        [Test]
-        public void 공동_1등이면_공동_1위()
-        {
-            var r = new[] { P("a", true, 0.02f, 0f, 0), P("b", true, 0.02f, 0f, 0) };
-            Assert.AreEqual("공동 1위!", ArcheryShootOffResultLayout.Headline(r, Name));
-        }
-
-        [Test]
         public void 점은_꼴찌부터_찍고_빗나간_사람과_멀리_벗어난_점은_뺀다()
         {
             var r = new[]
@@ -141,16 +97,6 @@ namespace LOP.Tests
             var miss = new[] { P("a", false, 0f, 0f, 0) };
             Assert.AreEqual(0.4f, ArcheryShootOffResultLayout.ViewRadius(miss, 0.4f), 1e-5f);
             Assert.AreEqual(0f, ArcheryShootOffResultLayout.ViewRadius(miss, 0f));
-        }
-
-        [Test]
-        public void 목록_문구()
-        {
-            Assert.AreEqual("1위", ArcheryShootOffResultLayout.RankLabel(0));
-            Assert.AreEqual("+3", ArcheryShootOffResultLayout.PointsText(3, 1));
-            Assert.AreEqual("+6 (2배)", ArcheryShootOffResultLayout.PointsText(6, 2));
-            Assert.AreEqual("4cm", ArcheryShootOffResultLayout.DistanceText(true, 0.04f));
-            Assert.AreEqual("빗나감", ArcheryShootOffResultLayout.DistanceText(false, 9f));
         }
 
         // ArcheryShootOffHudViewModel.NameOf가 쓰는 식 그대로 — 룩(표시 이름)이 없으면 번호, 있으면 그 이름.

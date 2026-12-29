@@ -41,38 +41,6 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 컷인은_대역전_로빈후드_정중앙_꼴찌_순서()
-        {
-            var all = new ArcheryCutInCandidates { ComebackId = "a", RobinHoodId = "b", BullId = "c", LastPlaceId = "d" };
-            Assert.AreEqual(ArcheryCutInKind.Comeback, ArcheryCutInPicker.Pick(all, 0, false).Kind);
-            all.ComebackId = null;
-            Assert.AreEqual(ArcheryCutInKind.RobinHood, ArcheryCutInPicker.Pick(all, 0, false).Kind);
-            all.RobinHoodId = null;
-            var bull = ArcheryCutInPicker.Pick(all, 0, false);
-            Assert.AreEqual(ArcheryCutInKind.Bull, bull.Kind);
-            Assert.AreEqual("c", bull.SubjectId);
-            all.BullId = null;
-            Assert.AreEqual(ArcheryCutInKind.LastPlace, ArcheryCutInPicker.Pick(all, 0, false).Kind);
-            all.LastPlaceId = null;
-            Assert.AreEqual(ArcheryCutInKind.None, ArcheryCutInPicker.Pick(all, 0, false).Kind);
-        }
-
-        [Test]
-        public void 판당_세_번까지()
-        {
-            var c = new ArcheryCutInCandidates { BullId = "c" };
-            Assert.AreEqual(ArcheryCutInKind.Bull, ArcheryCutInPicker.Pick(c, 2, false).Kind);
-            Assert.AreEqual(ArcheryCutInKind.None, ArcheryCutInPicker.Pick(c, 3, false).Kind);
-        }
-
-        [Test]
-        public void 당기는_중이면_안_띄운다()
-        {
-            var c = new ArcheryCutInCandidates { ComebackId = "a" };
-            Assert.AreEqual(ArcheryCutInKind.None, ArcheryCutInPicker.Pick(c, 0, true).Kind);
-        }
-
-        [Test]
         public void 컷인은_들어와_머물다_나간다()
         {
             Assert.AreEqual(1f, ArcheryCutInTimeline.SlideX(0f), 1e-4f);
@@ -89,23 +57,19 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 컷인마다_외침과_거창한_이름이_있다()
+        public void 우승_컷인에_외침과_거창한_이름이_있다()
         {
-            foreach (ArcheryCutInKind k in System.Enum.GetValues(typeof(ArcheryCutInKind)))
-            {
-                if (k == ArcheryCutInKind.None) { continue; }
-                Assert.IsNotEmpty(ArcheryGrandTitles.Shout(k), k.ToString());
-                Assert.IsNotEmpty(ArcheryGrandTitles.Name(k, n => n - 1), k.ToString());
-            }
+            Assert.IsNotEmpty(ArcheryGrandTitles.SurvivorShout);
+            Assert.IsNotEmpty(ArcheryGrandTitles.SurvivorName(n => n - 1));
             string glyphs = ArcheryGrandTitles.AllGlyphs();
             Assert.AreEqual(glyphs.Length, glyphs.Distinct().Count());
-            StringAssert.Contains("정", glyphs);
+            StringAssert.Contains("생", glyphs);
         }
 
         [Test]
         public void 사건_대사는_셋_이상()
         {
-            foreach (var line in new[] { ArcheryLine.Bull, ArcheryLine.RobinHood, ArcheryLine.Chicken, ArcheryLine.CrowdHit, ArcheryLine.Comeback, ArcheryLine.NoHit })
+            foreach (var line in new[] { ArcheryLine.Bull, ArcheryLine.RobinHood, ArcheryLine.Chicken, ArcheryLine.CrowdHit, ArcheryLine.Comeback, ArcheryLine.NoHit, ArcheryLine.Pop, ArcheryLine.Danger })
             {
                 Assert.GreaterOrEqual(ArcheryCommentary.PoolSize(line), 3, line.ToString());
             }

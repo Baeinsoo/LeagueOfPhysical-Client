@@ -75,6 +75,14 @@ namespace LOP
                 return;
             }
 
+            //  양수 = 사수 기준 오른쪽. 바람 없는 라운드엔 깃발도 없다.
+            float wind = Vector3.Dot(course.WindAt(tick, start), ArcheryTargetMotion.ShooterRightAxis(-lane.Value.Forward));
+            if (wind == 0f)
+            {
+                Hide();
+                return;
+            }
+
             if (flag == null)
             {
                 Build();
@@ -86,8 +94,6 @@ namespace LOP
             Vector3 center = ArcheryTargetMotion.PositionAt(target, renderTick, (float)interval);
             flag.transform.SetPositionAndRotation(center + Vector3.up * (target.Radius + AboveFace),
                                                   Quaternion.LookRotation(-forward));
-            //  HUD 바람 화살표와 같은 값(양수 = 사수 기준 오른쪽).
-            float wind = Vector3.Dot(course.WindAt(tick, start), ArcheryTargetMotion.ShooterRightAxis(-lane.Value.Forward));
             cloth.localRotation = ArcheryFlagPose.LocalRotation(ArcheryFlagPose.At(wind, Time.time, 0f));
         }
 

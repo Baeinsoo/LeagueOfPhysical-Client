@@ -6,7 +6,7 @@ namespace LOP
 {
     /// <summary>
     /// 한 발 승부에서 모두의 몸통에 리액션(튕김·기움)을 얹는다. 카메라는 내 보이는 몸을 따라가므로
-    /// 내 튕김 높이(<see cref="LocalLift"/>)를 <see cref="ArcheryShootOffCameraRig"/>가 카메라 중심에서 빼서
+    /// 내가 튕긴 양(<see cref="LocalOffset"/>)를 <see cref="ArcheryShootOffCameraRig"/>가 카메라 중심에서 빼서
     /// 시야는 출렁이지 않는다. 루트(판정 자리)는 건드리지 않고 보이는 몸통(visual)만 움직인다. 자리는 진짜다 — 각자 실제 자리에 선다(<see cref="ArcheryShootOffSeats"/>).
     /// <para>보간기(<see cref="PredictedEntityInterpolator"/>)가 매 프레임 <c>LateUpdate</c>에서 몸통의
     /// <b>월드</b> 위치를 덮어쓰고, 이름표(<see cref="CharacterNameplate"/>)는 그 자리를 읽는다. 그래서 그
@@ -19,7 +19,7 @@ namespace LOP
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly IPlayerContext playerContext;
         private readonly ArcheryShootOffResultTracker resultTracker;
-        private readonly GameFramework.Runner.IRunner runner;
+        private readonly ArcheryNeedleBoard board;
 
         private readonly HashSet<string> present = new HashSet<string>();
         private readonly List<string> gone = new List<string>();
@@ -32,21 +32,21 @@ namespace LOP
 
         private ArcheryShootOffReactionDriver driver;
 
-        /// <summary>이번 프레임에 내 몸을 위로 올린 양(m). 카메라가 이만큼을 빼서 시야를 붙들어 둔다.</summary>
-        public float LocalLift { get; private set; }
+        /// <summary>이번 프레임에 내 몸을 제자리에서 옮긴 양(m). 카메라가 이만큼을 빼서 시야를 붙들어 둔다.</summary>
+        public Vector3 LocalOffset { get; private set; }
 
         public ArcheryShootOffReactionView(ArcheryCourse course, ActorRegistry actorRegistry,
                                            GameFramework.World.EntityRegistry entityRegistry,
                                            IPlayerContext playerContext,
                                            ArcheryShootOffResultTracker resultTracker,
-                                           GameFramework.Runner.IRunner runner)
+                                           ArcheryNeedleBoard board)
         {
             this.course = course;
             this.actorRegistry = actorRegistry;
             this.entityRegistry = entityRegistry;
             this.playerContext = playerContext;
             this.resultTracker = resultTracker;
-            this.runner = runner;
+            this.board = board;
         }
 
         public void Start()
@@ -74,11 +74,11 @@ namespace LOP
             }
 
             float now = Time.time;
-            double renderTick = RenderTick();
+            board.Refresh(now);
             string me = playerContext.entityId;
 
             present.Clear();
-            LocalLift = 0f;
+            LocalOffset = Vector3.zero;
             foreach (var entity in entityRegistry.All)
             {
                 if (entity.Has<ArcheryScore>() == false)
@@ -86,12 +86,11 @@ namespace LOP
                     continue;
                 }
                 present.Add(entity.Id);
-                var pose = resultTracker.PoseOf(entity.Id, now, renderTick);
+                Vector3 offset = Place(entity.Id, now);
                 if (entity.Id == me)
                 {
-                    LocalLift = pose.Lift;
+                    LocalOffset = offset;
                 }
-                Place(entity.Id, pose);
             }
 
             //  나간 사람의 기록은 들고 있을 이유가 없다.
@@ -109,17 +108,14 @@ namespace LOP
             }
         }
 
-        //  리액션(위아래 튕김, 옆으로 기움)을 보이는 몸통에 얹는다.
-        private void Place(string id, ArcheryReactionPose pose)
+        //  리액션(위아래 튕김·옆으로 기움)이나 물에 떠밀려 떨어지는 자세를 보이는 몸통에 얹는다. 옮긴 양을 돌려준다.
+        private Vector3 Place(string id, float now)
         {
             if (actorRegistry.TryGet(id, out var actor) == false || actor == null || actor.visualGameObject == null)
             {
                 applied.Remove(id);
-                return;
+                return Vector3.zero;
             }
-
-            Vector3 offset = Vector3.up * pose.Lift;
-            Quaternion tilt = Quaternion.AngleAxis(pose.TiltDegrees, Vector3.forward);
 
             var visual = actor.visualGameObject.transform;
             Vector3 basePosition = visual.position;
@@ -136,21 +132,56 @@ namespace LOP
                 }
             }
 
+            Vector3 offset;
+            Quaternion tilt;
+            if (board.TryGet(id, out var line) && line.Popped)
+            {
+                var wash = ArcheryWashPose.At(line.PopAge, id.Length + id[id.Length - 1]);
+                tilt = Quaternion.Euler(0f, wash.Turn, 0f) * Quaternion.Euler(wash.Tumble, 0f, 0f);
+                //  발이 아니라 배를 축으로 돈다.
+                Vector3 belly = Vector3.up * 0.9f;
+                offset = Vector3.up * wash.Up - LaneForward() * wash.Back + belly - baseRotation * tilt * belly;
+            }
+            else
+            {
+                var pose = board.PoseOf(id);
+                if (pose.Lift == 0f && board.Showing == false)
+                {
+                    pose = new ArcheryReactionPose(ArcheryReaction.PoseAt(now, resultTracker.BullAtOf(id)).Lift, pose.TiltDegrees);
+                }
+                offset = Vector3.up * pose.Lift;
+                tilt = Quaternion.AngleAxis(pose.TiltDegrees, Vector3.forward);
+                LookUp(actor.visualGameObject, board.LookUpOf(id));
+            }
+
             Vector3 written = basePosition + offset;
             Quaternion writtenRotation = baseRotation * tilt;
             visual.position = written;
             visual.rotation = writtenRotation;
             applied[id] = (visual, written, offset, writtenRotation, tilt);
+            return offset;
         }
 
-        private double RenderTick()
+        private Vector3 LaneForward()
         {
-            if (runner?.tickUpdater == null || runner.tickUpdater.interval <= 0d)
+            Vector3 forward = course.SharedLane?.Forward ?? Vector3.forward;
+            forward.y = 0f;
+            return forward.sqrMagnitude > 1e-8f ? forward.normalized : Vector3.forward;
+        }
+
+        //  고개를 든다. 애니메이터가 매 프레임 머리 뼈를 다시 쓰므로 얹은 각이 쌓이지 않는다.
+        private static void LookUp(GameObject visual, float amount)
+        {
+            if (amount <= 0f)
             {
-                return double.PositiveInfinity;   // IsShowing이 false가 되게 — HUD 뷰모델과 맞춘다
+                return;
             }
-            double interval = runner.tickUpdater.interval;
-            return (runner.tickUpdater.elapsedTime - interval) / interval;
+            var animator = ChibiRig.AnimatorOf(visual);
+            var head = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (head != null)
+            {
+                head.rotation = Quaternion.AngleAxis(-28f * amount, visual.transform.right) * head.rotation;
+            }
         }
     }
 }

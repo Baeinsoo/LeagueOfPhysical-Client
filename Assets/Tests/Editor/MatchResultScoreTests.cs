@@ -93,6 +93,15 @@ namespace LOP.Tests
             Assert.AreEqual(3, lost);
         }
 
+        [Test]
+        public void 물풍선_양궁은_점수_대신_남은_칸으로_적는다()
+        {
+            var stats = new Dictionary<string, int> { [ArcheryStatKeys.Score] = 3, [ArcheryStatKeys.ScoreIsSteps] = 1 };
+            Assert.IsTrue(MatchResultViewModel.ScoreIsSteps(stats));
+            Assert.AreEqual("3칸 남음", MatchResultViewModel.FormatScore(3, 60, 9, isSteps: true));
+            Assert.AreEqual("풍덩!", MatchResultViewModel.FormatScore(0, 60, 12, isSteps: true));
+        }
+
         // ── FormatScore: 벌점 0이면 내역을 안 보여준다 ──────────────────────
 
         [Test]

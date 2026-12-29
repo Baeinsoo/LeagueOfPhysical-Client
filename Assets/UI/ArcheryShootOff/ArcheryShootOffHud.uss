@@ -24,142 +24,159 @@
     margin-left: -80px;
 }
 
-/* 라운드 · 남은 시간 · 바람. 조작 패드의 점수(위 24px)·남은 화살(72px) 아래에 놓는다. */
+/* 내 바늘이 코앞일 때 가장자리가 붉게 뛴다(그림은 코드가 만든 둥근 번짐). */
+.shootoff-danger {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    -unity-background-image-tint-color: rgb(243, 30, 60);
+    opacity: 0;
+}
+.shootoff-shout {
+    position: absolute;
+    width: 400px;
+    margin-left: -200px;
+    font-size: 96px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: rgb(255, 255, 255);
+    -unity-text-outline-width: 4px;
+}
+
+/* 라운드 · 남은 시간 · 내 바늘. */
 .shootoff-top {
     position: absolute;
-    top: 108px;
+    top: 22px;
     left: 0; right: 0;
-    flex-direction: row;
-    justify-content: center;
     align-items: center;
 }
+.shootoff-round-row { flex-direction: row; align-items: center; height: 30px; }
 .shootoff-round {
     font-size: 24px;
     -unity-font-style: bold;
     color: rgb(255, 236, 150);
-    margin-right: 16px;
+    margin-right: 14px;
 }
 .shootoff-time {
     width: 220px;
     height: 10px;
     background-color: var(--arena-track);
-    border-top-left-radius: 5px; border-top-right-radius: 5px;
-    border-bottom-left-radius: 5px; border-bottom-right-radius: 5px;
+    border-top-left-radius: 5px; border-top-right-radius: 5px; border-bottom-left-radius: 5px; border-bottom-right-radius: 5px;
     overflow: hidden;
 }
-.shootoff-time-fill {
-    height: 100%;
-    width: 100%;
-    background-color: var(--arena-gold);
-}
-.shootoff-wind {
+.shootoff-time-fill { height: 100%; width: 100%; background-color: var(--arena-gold); }
+.shootoff-gauge {
     flex-direction: row;
     align-items: center;
-    margin-left: 16px;
-    min-width: 120px;
+    margin-top: 6px;
+    padding: 5px 18px;
+    background-color: var(--arena-glass);
+    border-top-left-radius: 20px; border-top-right-radius: 20px; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px;
 }
-.shootoff-wind-arrow {
-    font-size: 28px;
+.shootoff-gauge-text { font-size: 24px; -unity-font-style: bold; color: rgb(255, 255, 255); }
+.shootoff-gauge.is-danger .shootoff-gauge-text { color: rgb(255, 110, 120); }
+.shootoff-pips { flex-direction: row; margin-left: 12px; }
+.shootoff-pip {
+    width: 12px; height: 22px; margin-left: 3px;
+    background-color: rgba(255, 255, 255, 0.16);
+    border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-left-radius: 4px; border-bottom-right-radius: 4px;
+}
+.shootoff-pip.is-left { background-color: var(--arena-cyan); }
+.shootoff-pip.is-left.is-last { background-color: var(--arena-red); }
+
+/* 머리 위 표시 — 아래 끝이 바늘 위에 온다. */
+.shootoff-tags { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.shootoff-tag {
+    position: absolute;
+    width: 180px; height: 150px;
+    margin-left: -90px; margin-top: -150px;
+    align-items: center;
+    justify-content: flex-end;
+}
+.shootoff-tag-score {
+    font-size: 26px;
+    -unity-font-style: bold;
+    color: rgb(35, 23, 70);
+    background-color: rgb(255, 255, 255);
+    padding: 1px 12px;
+    margin-bottom: 1px;
+    border-top-left-radius: 14px; border-top-right-radius: 14px; border-bottom-left-radius: 14px; border-bottom-right-radius: 14px;
+}
+.shootoff-tag-score.is-ten { background-color: var(--arena-gold); font-size: 34px; }
+.shootoff-tag-row { flex-direction: row; align-items: center; height: 54px; }
+.shootoff-tag-count {
+    font-size: 52px;
     -unity-font-style: bold;
     color: rgb(255, 255, 255);
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: rgb(33, 22, 66);
 }
-.shootoff-wind-text {
+.shootoff-tag.is-danger .shootoff-tag-count { color: rgb(255, 92, 104); }
+.shootoff-tag-drop {
+    font-size: 30px;
+    -unity-font-style: bold;
+    color: rgb(255, 92, 104);
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: rgb(255, 255, 255);
+    margin-left: 4px;
+}
+.shootoff-tag-name {
     font-size: 20px;
-    color: rgb(220, 220, 220);
-    margin-left: 6px;
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(33, 22, 66);
 }
 
 /* 해설 자막 — 중계 자막처럼 한 줄. 비었으면 View가 감춘다. */
 .shootoff-caption {
     position: absolute;
-    top: 156px;
+    bottom: 40px;
     align-self: center;
     padding: 8px 22px;
-    font-size: 26px;
+    font-size: 28px;
     -unity-font-style: bold;
     color: rgb(255, 255, 255);
     background-color: var(--arena-glass);
-    border-top-left-radius: 24px; border-top-right-radius: 24px;
-    border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
+    border-top-left-radius: 24px; border-top-right-radius: 24px; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
 }
+.shootoff-caption.is-high { bottom: 27%; }
 
-/* 라운드 결과 — 위쪽 가운데 반투명 판. 아래쪽 캐릭터 리액션이 보이게 화면 전체를 덮지 않는다. */
+/* 이번 라운드 과녁 — 누가 어디 맞혔나. 구석에 작게 두어 사람들의 바늘을 안 가린다. */
 .shootoff-result {
     position: absolute;
-    top: 216px;
-    align-self: center;
-    width: 720px;
-    padding: 14px 20px;
-    background-color: transparent;
-    border-top-left-radius: 16px; border-top-right-radius: 16px;
-    border-bottom-left-radius: 16px; border-bottom-right-radius: 16px;
+    top: 90px;
+    left: 40px;
+    padding: 8px;
+    background-color: var(--arena-glass);
+    border-top-left-radius: 116px; border-top-right-radius: 116px; border-bottom-left-radius: 116px; border-bottom-right-radius: 116px;
 }
-.shootoff-result-headline {
-    font-size: 34px;
-    -unity-font-style: bold;
-    color: rgb(255, 194, 61);
-    -unity-text-align: middle-center;
-    margin-bottom: 8px;
-}
-.shootoff-result-body {
-    flex-direction: row;
-    align-items: center;
-}
-.shootoff-result-face {
-    width: 300px;
-    height: 300px;
-}
-.shootoff-result-list {
-    flex-grow: 1;
-    margin-left: 24px;
-}
-.shootoff-result-row {
-    flex-direction: row;
-    align-items: center;
-    margin-top: 6px;
-    margin-bottom: 6px;
-}
-.shootoff-result-dot {
-    width: 16px;
-    height: 16px;
-    border-top-left-radius: 8px; border-top-right-radius: 8px;
-    border-bottom-left-radius: 8px; border-bottom-right-radius: 8px;
-    margin-right: 10px;
-}
-.shootoff-result-text {
-    font-size: 24px;
-    color: rgb(240, 236, 228);
-    margin-right: 14px;
-}
-.shootoff-result-row.is-me .shootoff-result-text {
-    -unity-font-style: bold;
-    color: rgb(255, 255, 255);
-}
+.shootoff-result-face { width: 200px; height: 200px; }
 
-/* 라운드 소개 — 자리가 바뀌는 순간 화면을 덮는다(투명도는 View가 매 프레임 준다). */
+/* 라운드 소개 — 화면을 덮지 않는 가벼운 띠. */
 .shootoff-intro {
     position: absolute;
-    left: 0; right: 0; top: 0; bottom: 0;
-    background-color: var(--arena-board);
+    left: 0; right: 0; top: 118px;
     align-items: center;
-    justify-content: center;
     opacity: 0;
     display: none;
 }
 .shootoff-intro-title {
-    font-size: 64px;
+    font-size: 56px;
     -unity-font-style: bold;
     color: rgb(255, 236, 150);
     -unity-text-align: middle-center;
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: rgb(33, 22, 66);
 }
 .shootoff-intro-detail {
-    font-size: 30px;
-    color: rgb(235, 235, 235);
+    font-size: 28px;
+    -unity-font-style: bold;
+    color: rgb(255, 255, 255);
     -unity-text-align: middle-center;
-    margin-top: 12px;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(33, 22, 66);
 }
 
-/* 정색 컷인(슬라이스 3) — 띠는 -7도, 안쪽은 +7도로 되돌려 똑바로. 얼굴 너비는 코드가 높이에 맞춘다(USS에 aspect-ratio가 없다). */
+/* 정색 컷인 — 띠는 -7도, 안쪽은 +7도로 되돌려 똑바로. 얼굴 너비는 코드가 높이에 맞춘다(USS에 aspect-ratio가 없다). */
 .cutin { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: none; }
 .cutin-band {
     position: absolute; left: -8%; right: -8%; top: 22%; height: 56%;

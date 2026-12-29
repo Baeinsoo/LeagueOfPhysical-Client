@@ -586,7 +586,7 @@ namespace LOP
             for (int k = 0; k < floors && !popped; k++)
             {
                 var broken = Broken(sequence, from, k);
-                int answer = broken != null ? broken.Answer : dir;
+                int answer = k == 0 || broken == null ? dir : broken.Answer;
                 for (int side = 0; side < 2; side++)
                     FlySmall(side, stage.TransformPoint(SmallJarLocal(k, side)), side != answer, mega ? 1.5f : 1f);
                 fx.Break(stage, mine, mega ? look.JarPiecesFine : look.JarPieces, new Vector3(0f, Ped + k * H, 0f), look.CenterGlaze, away,

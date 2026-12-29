@@ -76,7 +76,7 @@ namespace LOP
         /// 지금 보여 줄 문제. 기절한 동안은 방금 틀린 문제(정답 보기), 풀리면 새 문제. 꼭대기를 넘었으면 null.
         /// </summary>
         public static BrickCell Shown(BrickSequence sequence, BrickPlayer p, bool stunned) =>
-            sequence?.At(p.Idx, stunned ? Mathf.Max(0, p.MissHere - 1) : p.MissHere);
+            stunned ? sequence?.Missed(p) : sequence?.At(p);
     }
 
     /// <summary>

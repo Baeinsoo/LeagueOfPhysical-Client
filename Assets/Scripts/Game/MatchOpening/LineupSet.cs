@@ -14,6 +14,7 @@ namespace LOP
         private const float CameraDistance = 2.5f;
         private const float CameraSide = -0.25f;
         private const float LookHeight = 0.88f;
+        private const float LegHeight = 0.2f;
         private const float FieldOfView = 36f;
 
         //  화면이 이보다 좁으면(태블릿) 두 사람이 옆으로 잘린다.
@@ -25,6 +26,17 @@ namespace LOP
         /// <summary>그 화면 비율에서의 세로 화각(도).</summary>
         public static float FieldOfViewFor(float aspect)
             => 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad) * Widen(aspect));
+
+        /// <summary>
+        /// 쌍의 가운데에서 옆으로 x(m)만큼 떨어진 선수의 다리가 화면 가운데에서 얼마나 옆에 보이나 — 화면 높이에 대한 비율.
+        /// </summary>
+        public static float FeetOnScreen(float x, float aspect)
+        {
+            var from = new Vector3(LineupTimeline.RestingCameraX + CameraSide, CameraHeight, -CameraDistance);
+            var look = Quaternion.LookRotation(new Vector3(LineupTimeline.RestingCameraX, LookHeight, 0f) - from);
+            var seen = Quaternion.Inverse(look) * (new Vector3(x, LegHeight, 0f) - from);
+            return seen.x / seen.z / (2f * Mathf.Tan(FieldOfViewFor(aspect) * 0.5f * Mathf.Deg2Rad));
+        }
 
         private readonly IMatchLineupStage stage;
         private readonly IReadOnlyList<LineupPlayer> players;

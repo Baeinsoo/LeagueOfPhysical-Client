@@ -336,6 +336,21 @@ namespace LOP.Tests
             Assert.IsNull(viewModel.Plate(1));
         }
 
+        [TestCase(-LineupTimeline.HalfPair, 20f / 9f)]
+        [TestCase(LineupTimeline.HalfPair, 20f / 9f)]
+        [TestCase(LineupTimeline.HalfPair, 4f / 3f)]
+        [TestCase(0f, 16f / 9f)]
+        public void 이름표는_화면에_보이는_다리_아래에_온다(float x, float aspect)
+        {
+            _cam.aspect = aspect;
+            _cam.fieldOfView = LineupSet.FieldOfViewFor(aspect);
+            float c = LineupTimeline.RestingCameraX;
+            _camera.transform.position = new Vector3(c - 0.25f, 0.98f, -2.5f);
+            _camera.transform.LookAt(new Vector3(c, 0.88f, 0f));
+            float seen = (_cam.WorldToViewportPoint(new Vector3(x, 0.2f, 0f)).x - 0.5f) * aspect;
+            Assert.AreEqual(seen, LineupSet.FeetOnScreen(x, aspect), 0.002f);
+        }
+
         [TestCase(20f / 9f)]
         [TestCase(16f / 9f)]
         [TestCase(4f / 3f)]

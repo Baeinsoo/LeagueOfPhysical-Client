@@ -19,11 +19,6 @@ namespace LOP.UI
         private VisualElement root, flash;
         private int shown = -1;
 
-        //  화면 가운데에서 선수의 발밑까지 — 화면 높이에 대한 비율. 세로 화각이 고정이라 화면이 넓어져도 같고, 좁으면 넓혀 보는 만큼 줄인다.
-        private const float LeftFeet = -0.4f;
-        private const float RightFeet = 0.267f;
-        private const float AloneFeet = -0.07f;
-
         private sealed class PlateParts
         {
             public VisualElement Slot, Plate;
@@ -83,9 +78,9 @@ namespace LOP.UI
         {
             float width = root.layout.width, height = root.layout.height;
             if (float.IsNaN(width) || height <= 0f) return;
-            float reach = height / LineupSet.Widen(width / height);
-            plates[0].Slot.style.left = width * 0.5f + reach * (viewModel.Alone ? AloneFeet : LeftFeet);
-            plates[1].Slot.style.left = width * 0.5f + reach * RightFeet;
+            float Feet(float x) => width * 0.5f + height * LineupSet.FeetOnScreen(x, width / height);
+            plates[0].Slot.style.left = Feet(viewModel.Alone ? 0f : -LineupTimeline.HalfPair);
+            plates[1].Slot.style.left = Feet(LineupTimeline.HalfPair);
         }
 
         private static void Fill(PlateParts parts, LineupPlate? shown)

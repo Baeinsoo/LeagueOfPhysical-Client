@@ -120,7 +120,7 @@ namespace LOP
                 if (secondsIn >= intro + LineupTimeline.FlashSeconds) Finish();
                 return;
             }
-            state.Pair = LineupTimeline.At(secondsIn, players).Pair;
+            state.Pair = LineupTimeline.At(secondsIn, players).NamedPair;
             set.BuildNext(catalog, palette);
             foreach (var actor in actors.All) set.Hide(actor.visualGameObject);
             set.HideHeldByCamera();

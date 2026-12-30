@@ -57,6 +57,15 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 이름은_카메라가_절반쯤_옮겨_간_뒤에_바뀐다()
+        {
+            Assert.AreEqual(0, LineupTimeline.At(0.0, 8).NamedPair);
+            Assert.AreEqual(0, LineupTimeline.At(0.3 + 1.5 + 0.14, 8).NamedPair, "아직 앞 쌍이 더 가깝다");
+            Assert.AreEqual(1, LineupTimeline.At(0.3 + 1.5 + 0.16, 8).NamedPair);
+            Assert.AreEqual(3, LineupTimeline.At(60.0, 8).NamedPair);
+        }
+
+        [Test]
         public void 짝은_같은_순간에_인사한다()
         {
             Assert.AreEqual(0.0, LineupTimeline.SecondsInTurn(0.3 + 1.5, 2), 1e-6);

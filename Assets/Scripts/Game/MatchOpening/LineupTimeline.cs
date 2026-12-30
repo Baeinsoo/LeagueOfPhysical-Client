@@ -18,12 +18,16 @@ namespace LOP
         /// <summary>지금 차례인 쌍(0부터).</summary>
         public readonly int Pair;
 
+        /// <summary>이름표에 띄울 쌍. 카메라가 절반쯤 옮겨 간 뒤에 바뀐다 — 먼저 바꾸면 앞 사람 발밑에 새 이름이 뜬다.</summary>
+        public readonly int NamedPair;
+
         /// <summary>줄 가운데에서 카메라가 보는 곳까지의 옆 거리(m). 지나가는 방향이 +.</summary>
         public readonly float CameraX;
 
-        public LineupFrame(int pair, float cameraX)
+        public LineupFrame(int pair, int namedPair, float cameraX)
         {
             Pair = pair;
+            NamedPair = namedPair;
             CameraX = cameraX;
         }
     }
@@ -54,6 +58,9 @@ namespace LOP
         private const float Drift = 0.14f;
         private const float EnterDistance = 1.5f;
 
+        /// <summary>한 쌍 앞에 머무는 동안 카메라가 쌍의 가운데에서 벗어나 있는 평균 거리(m).</summary>
+        public const float RestingCameraX = Drift * 0.5f;
+
         /// <summary>짝 없이 혼자 서는 선수인가 — 홀수일 때 마지막 한 명.</summary>
         public static bool IsAlone(int index, int count) => index % 2 == 0 && index == count - 1;
 
@@ -80,7 +87,8 @@ namespace LOP
             float x = PairX(pair, count)
                 + from * (1f - Mathf.SmoothStep(0f, 1f, inTurn / move))
                 + Drift * Mathf.Clamp01(inTurn / turn);
-            return new LineupFrame(pair, x);
+            int named = pair > 0 && inTurn < move * 0.5f ? pair - 1 : pair;
+            return new LineupFrame(pair, named, x);
         }
 
         /// <summary>그 선수의 쌍 차례가 시작된 지 몇 초인가(아직이면 음수).</summary>

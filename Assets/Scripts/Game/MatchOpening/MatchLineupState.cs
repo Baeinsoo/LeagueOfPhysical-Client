@@ -7,7 +7,7 @@ namespace LOP
     {
         public bool Active { get; set; }
 
-        /// <summary>지금 소개하는 쌍(0부터).</summary>
+        /// <summary>지금 이름을 띄우는 쌍(0부터).</summary>
         public int Pair { get; set; }
 
         /// <summary>하얀 덮개의 진하기(0~1). 소개가 끝난 뒤에도 잠깐 남아 경기 화면으로 넘어가는 순간을 가린다.</summary>

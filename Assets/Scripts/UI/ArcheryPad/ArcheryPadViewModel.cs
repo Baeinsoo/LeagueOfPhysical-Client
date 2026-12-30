@@ -110,6 +110,7 @@ namespace LOP.UI
             controls.Tick(deltaSeconds);
         }
         public bool Holding => controls.Holding;
+        public int BowPointerId => controls.BowPointerId;
         public bool CancelActive => controls.CancelActive;
 
         /// <summary>걷기 스틱을 보이나. 걷는 속도가 0인 코스(한 발 승부·투석기·원형)는 숨긴다 —

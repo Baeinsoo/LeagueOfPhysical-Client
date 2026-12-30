@@ -26,6 +26,7 @@ namespace LOP.UI
         void AdvanceFingerClock(float unscaledDeltaSeconds);
         void Tick(float deltaSeconds);
         bool Holding { get; }
+        int BowPointerId { get; }
         bool CancelActive { get; }
 
         Camera Camera { get; }

@@ -59,7 +59,7 @@ namespace LOP.Tests
             Vector2 off = ArcheryShootOffIntro.StartAim(eye, center, 1.55f, new Vector2(2f, -1f));
             Assert.AreEqual(8.86f, off.x, 0.05f);
             Assert.AreEqual(2.148f - 4.43f, off.y, 0.05f);
-            Assert.Less(off.x, ArcheryAimView.ShootOffWideFov * 0.5f, "과녁이 화면 밖이다");
+            Assert.Less(off.x, ScriptableObject.CreateInstance<ArcheryFeelSettings>().wideFov * 0.5f, "과녁이 화면 밖이다");
         }
     }
 }

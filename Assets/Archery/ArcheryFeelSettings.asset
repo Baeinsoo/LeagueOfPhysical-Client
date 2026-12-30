@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 77e992c396f034a919b5e19497224523, type: 3}
+  m_Name: ArcheryFeelSettings
+  m_EditorClassIdentifier: Assembly-CSharp::LOP.ArcheryFeelSettings
+  dragGain: 1.8
+  dragPitchExtra: 1.25
+  aimAccelCurve:
+  - {x: 0.15, y: 1}
+  - {x: 0.3, y: 1.2}
+  - {x: 0.6, y: 1.8}
+  - {x: 1.19, y: 3.2}
+  - {x: 1.94, y: 4}
+  wideFov: 54
+  drawnFov: 28
+  fovFollowPerSecond: 8
+  lookSeconds: 0.35
+  lookMargin: 1.75
+  resultHoldSeconds: 0.4
+  wideSeconds: 0.45
+  reticleCalmScale: 0.62
+  reticleShakeScale: 1.15
+  tiredRatio: 0.6
+  startAimSide: {x: 1.3, y: 2}
+  startAimUp: {x: -0.9, y: 1.1}
+  hitStopSeconds: 0.11
+  wobbleKick: 5
+  wobbleBullKick: 9
+  wobbleOtherKick: 2
+  wobbleStiffness: 190
+  wobbleDamping: 7
+  wobbleYaw: 0.5
+  wobbleRoll: 0.35
+  bullConfetti:
+    count: 120
+    speedMin: 6
+    speedMax: 15
+    up: 2
+    lifeMin: 0.7
+    lifeMax: 1.5
+    sizeMin: 0.16
+    sizeMax: 0.34
+    colors:
+    - serializedVersion: 2
+      rgba: 4281259263
+    - serializedVersion: 2
+      rgba: 4290835455
+    - serializedVersion: 2
+      rgba: 4281877742
+    - serializedVersion: 2
+      rgba: 4293437759
+  goodConfetti:
+    count: 26
+    speedMin: 2.8
+    speedMax: 7
+    up: 1
+    lifeMin: 0.7
+    lifeMax: 1.5
+    sizeMin: 0.11
+    sizeMax: 0.23
+    colors:
+    - serializedVersion: 2
+      rgba: 4281259263
+    - serializedVersion: 2
+      rgba: 4281877742
+  goodPoints: 8
+  bullRings:
+  - size: 3.4
+    seconds: 0.5
+    color:
+      serializedVersion: 2
+      rgba: 4284146431
+  - size: 1.8
+    seconds: 0.5
+    color:
+      serializedVersion: 2
+      rgba: 4294967295
+  shakeSeconds: 0.3
+  shakeMeters: 0.06
+  flashSeconds: 0.5
+  flashPeak: 0.75
+  bigTextSeconds: 1.3
+  bigTextStartScale: 1.7
+  deadCenter: 0.04
+  nearMiss: 0.135

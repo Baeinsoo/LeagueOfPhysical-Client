@@ -17,6 +17,8 @@ namespace LOP
         [SerializeField] private CameraController cameraController;
         //  투석기 축제 소품. 비어 있으면 표적이 회색 도형으로 그려진다(슬라이스 1 모양).
         [SerializeField] private ArcheryFestivalKit festivalKit;
+        //  조준·카메라·과녁 연출 숫자. 비어 있으면 코드에 적힌 기본값이다.
+        [SerializeField] private ArcheryFeelSettings feelSettings;
 
         //  1인칭이라 내 이름표가 과녁 앞을 가린다.
         protected override bool ShowOwnNameplate => false;
@@ -40,6 +42,7 @@ namespace LOP
         protected override void ConfigureGame(IContainerBuilder builder)
         {
             builder.RegisterInstance(festivalKit != null ? festivalKit : ScriptableObject.CreateInstance<ArcheryFestivalKit>());
+            builder.RegisterInstance(feelSettings != null ? feelSettings : ScriptableObject.CreateInstance<ArcheryFeelSettings>());
             builder.Register<ArcheryConfigProvider>(Lifetime.Singleton);
             builder.Register<ArcheryConfig>(c => c.Resolve<ArcheryConfigProvider>().Get(), Lifetime.Singleton);
             builder.Register<ArcheryConsumed>(Lifetime.Singleton);
@@ -126,6 +129,8 @@ namespace LOP
             builder.RegisterEntryPoint<ArcheryArrowView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryTargetView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryCatapultHitFxView>().AsSelf();   // 투석기 표적이 맞으면 표적마다 다르게 터진다
+            builder.Register<ArcheryTargetWobble>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<ArcheryShootOffHitView>().AsSelf();   // 물풍선 양궁: 과녁이 휘청이고 점수가 크게 뜬다
             builder.Register<ArcheryShouts>(Lifetime.Singleton);
             builder.RegisterEntryPoint<ArcheryAppleManView>().AsSelf();   // 머리에 사과를 인 스턴트 선수
             builder.RegisterEntryPoint<ArcheryCatapultSpawnPopView>().AsSelf();   // 표적이 나오는 자리의 "뿅"(투석기 없이 — 3차)

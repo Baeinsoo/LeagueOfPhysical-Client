@@ -19,6 +19,7 @@ namespace LOP.UI
         private readonly ArcheryAimView aimView;
         private readonly ArcheryHaptics haptics;
         private readonly ArcheryShootOffCameraRig cameraRig;
+        private readonly ArcheryFeelSettings feel;
 
         private readonly ArcheryBowControls controls;
 
@@ -32,8 +33,10 @@ namespace LOP.UI
             ArcheryCourse course,
             ArcheryAimView aimView,
             ArcheryHaptics haptics,
-            ArcheryShootOffCameraRig cameraRig)
+            ArcheryShootOffCameraRig cameraRig,
+            ArcheryFeelSettings feel)
         {
+            this.feel = feel;
             this.input = input;
             this.cameraController = cameraController;
             this.entityRegistry = entityRegistry;
@@ -44,7 +47,7 @@ namespace LOP.UI
             this.aimView = aimView;
             this.haptics = haptics;
             this.cameraRig = cameraRig;
-            controls = new ArcheryBowControls(input, cameraController, ReadDrawRatio, armed => haptics?.Released(armed, ArrowsLeft));
+            controls = new ArcheryBowControls(input, cameraController, ReadDrawRatio, armed => haptics?.Released(armed, ArrowsLeft), feel: feel);
         }
 
         private float ReadDrawRatio()
@@ -59,21 +62,19 @@ namespace LOP.UI
         /// <summary>지금이 쏘기 좋은 순간인가 — 조준점이 초록으로 알려 준다.</summary>
         public bool AimIsCalm => DrawArmed && ArcheryShake.IsCalm(aimView.MyHeldSeconds, config);
 
-        private const float TiredRatio = 0.6f;
-
         public bool AimIsTired => BigReticle && Holding && AimIsCalm == false
-            && aimView.MyHeldSeconds > config.ShakeFreeSeconds && ShakeRatio > TiredRatio;
+            && aimView.MyHeldSeconds > config.ShakeFreeSeconds && ShakeRatio > feel.tiredRatio;
 
         public bool BigReticle => course.IsShootOff;
 
         /// <summary>물풍선 양궁은 당기기 전에도 보인다 — 어디를 겨누고 있는지 알아야 과녁까지 끌어간다.</summary>
         public bool AimVisible => BigReticle ? ShowBow : DrawArmed;
 
-        public float ReticleScale => BigReticle ? BigReticleScale(Holding && aimView.MyHeldSeconds > 0f, ShakeRatio) : SmallReticleScale(DrawRatio);
+        public float ReticleScale => BigReticle ? BigReticleScale(feel, Holding && aimView.MyHeldSeconds > 0f, ShakeRatio) : SmallReticleScale(DrawRatio);
 
         /// <summary>떨리는 만큼 벌어지고, 가라앉으면 조여든다.</summary>
-        public static float BigReticleScale(bool holding, float shakeRatio)
-            => holding ? 0.62f + 1.15f * Mathf.Clamp01(shakeRatio) : 1f;
+        public static float BigReticleScale(ArcheryFeelSettings feel, bool holding, float shakeRatio)
+            => holding ? feel.reticleCalmScale + feel.reticleShakeScale * Mathf.Clamp01(shakeRatio) : 1f;
 
         /// <summary>당길수록 조여든다.</summary>
         public static float SmallReticleScale(float drawRatio) => Mathf.Lerp(1.4f, 1f, drawRatio);
@@ -140,24 +141,16 @@ namespace LOP.UI
         /// </summary>
         public string PointsPrefix => config.CourseKind == ArcheryCourseKind.ShootOff ? "" : "+";
 
-        /// <summary>맞은 자리에 띄우는 글. 한 발 승부의 10점은 "10!!"(점수로 더해지지 않으니 +를 안 붙인다).</summary>
-        public static string PopupTextFor(ArcheryCourseKind kind, int points)
-        {
-            if (kind == ArcheryCourseKind.ShootOff)
-            {
-                return points == 10 ? "10!!" : points.ToString();
-            }
-            return "+" + points;
-        }
-
-        public string PopupText(int points) => PopupTextFor(config.CourseKind, points);
+        /// <summary>맞은 자리에 띄우는 글.</summary>
+        public string PopupText(int points) => "+" + points;
 
         /// <summary>착탄 기록판을 보이나. 한 발 승부는 결과 화면의 큰 과녁이, 투석기는 띠가 없어 숨긴다.</summary>
         public static bool ShowsImpactPlot(ArcheryCourseKind kind)
             => kind != ArcheryCourseKind.ShootOff && kind != ArcheryCourseKind.Catapult;
 
-        /// <summary>맞은 자리에 "+N"을 띄우나. 투석기는 HUD가 누가 맞혔는지까지("OO +3") 띄우므로 끈다.</summary>
-        public static bool ShowsHitPopups(ArcheryCourseKind kind) => kind != ArcheryCourseKind.Catapult;
+        /// <summary>맞은 자리에 "+N"을 띄우나. 투석기는 HUD가 누가 맞혔는지까지("OO +3"), 물풍선 양궁은 HUD가 "10점!"을 크게 띄우므로 끈다.</summary>
+        public static bool ShowsHitPopups(ArcheryCourseKind kind)
+            => kind != ArcheryCourseKind.Catapult && kind != ArcheryCourseKind.ShootOff;
 
         public bool ShowImpactPlot => ShowsImpactPlot(config.CourseKind);
 

@@ -1,0 +1,143 @@
+using LOP.UI;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace LOP.Tests
+{
+    public class ArcheryShootOffHitTests
+    {
+        private ArcheryFeelSettings feel;
+
+        [SetUp]
+        public void SetUp() => feel = ScriptableObject.CreateInstance<ArcheryFeelSettings>();
+
+        [TearDown]
+        public void TearDown() => Object.DestroyImmediate(feel);
+
+        [TestCase(10, 0.03f, "한가운데!!")]
+        [TestCase(10, 0.08f, "10점!")]
+        [TestCase(9, 0.12f, "아깝다! 9점")]
+        [TestCase(9, 0.18f, "9점")]
+        [TestCase(3, 0.75f, "3점")]
+        [TestCase(0, 1f, "빗나감")]
+        public void 점수에_맞는_글이_뜬다(int points, float offCenter, string expected)
+            => Assert.AreEqual(expected, ArcheryShootOffHitView.BigTextOf(points, offCenter, feel));
+
+        [Test]
+        public void 큰_글자는_커졌다_조여들고_시간이_지나면_사라진다()
+        {
+            Assert.IsTrue(ArcheryShootOffHitView.BigTextAt(0f, feel, out float start, out _));
+            Assert.AreEqual(1.7f, start, 1e-4f);
+            Assert.IsTrue(ArcheryShootOffHitView.BigTextAt(0.5f, feel, out float mid, out float alpha));
+            Assert.AreEqual(1f, mid, 1e-4f);
+            Assert.AreEqual(1f, alpha, 1e-4f);
+            Assert.IsFalse(ArcheryShootOffHitView.BigTextAt(1.3f, feel, out _, out _));
+            Assert.IsFalse(ArcheryShootOffHitView.BigTextAt(float.PositiveInfinity, feel, out _, out _));
+        }
+
+        [Test]
+        public void 점수와_꽂힘은_어느_쪽이_먼저_와도_둘_다_온_뒤에_알린다()
+        {
+            var scores = new ArcheryShotScores();
+            scores.Score("a", 1, 9, 0f);
+            Assert.IsFalse(scores.TryTake(0.1f, out _, out _, out _), "아직 날아가는 중이다");
+            scores.Land("a", 1);
+            Assert.IsTrue(scores.TryTake(0.1f, out _, out _, out int points));
+            Assert.AreEqual(9, points);
+            Assert.IsFalse(scores.TryTake(0.1f, out _, out _, out _), "두 번 알리면 안 된다");
+
+            scores.Land("b", 2);
+            Assert.IsFalse(scores.TryTake(0.2f, out _, out _, out _));
+            scores.Score("b", 2, 10, 0.3f);
+            Assert.IsTrue(scores.TryTake(0.3f, out string who, out long tick, out _));
+            Assert.AreEqual(("b", 2L), (who, tick));
+        }
+
+        [Test]
+        public void 화면에_안_꽂혀도_점수가_왔으면_잠시_뒤_알린다()
+        {
+            var scores = new ArcheryShotScores();
+            scores.Score("a", 1, 7, 0f);
+            Assert.IsTrue(scores.TryTake(ArcheryShotScores.WaitSeconds, out _, out _, out _));
+        }
+
+        [Test]
+        public void 빗나감은_한_번만_그리고_맞은_화살에는_안_뜬다()
+        {
+            var scores = new ArcheryShotScores();
+            Assert.IsTrue(scores.TryMiss("a", 1));
+            Assert.IsFalse(scores.TryMiss("a", 1));
+            scores.Land("b", 1);
+            Assert.IsFalse(scores.TryMiss("b", 1));
+            scores.Score("c", 1, 5, 0f);
+            Assert.IsFalse(scores.TryMiss("c", 1));
+        }
+
+        [Test]
+        public void 맞은_과녁만_휘청이다_멎는다()
+        {
+            var wobble = new ArcheryTargetWobble();
+            wobble.Kick(3, 9f);
+            wobble.Step(0.08f, 190f, 7f);
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(3, Vector3.back, 0.5f, 0.35f)), 5f);
+            Assert.AreEqual(Quaternion.identity, wobble.RotationOf(4, Vector3.back, 0.5f, 0.35f));
+            for (int i = 0; i < 180; i++) { wobble.Step(1f / 60f, 190f, 7f); }
+            Assert.Less(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(3, Vector3.back, 0.5f, 0.35f)), 0.1f);
+        }
+
+        [Test]
+        public void 멈칫하는_동안은_안_움직인다()
+        {
+            var wobble = new ArcheryTargetWobble();
+            wobble.Kick(0, 9f);
+            wobble.Hold(0.11f);
+            wobble.Step(0.1f, 190f, 7f);
+            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, Vector3.back, 0.5f, 0.35f)), 1e-3f);
+            wobble.Step(0.05f, 190f, 7f);
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, Vector3.back, 0.5f, 0.35f)), 1f);
+        }
+
+        [TestCase(0f)]
+        [TestCase(0.1f)]
+        [TestCase(0.2f)]
+        [TestCase(0.3f)]
+        public void 점수가_늦게_와도_10점은_보통보다_크게_휘청인다(float late)
+        {
+            float Peak(bool bull)
+            {
+                var wobble = new ArcheryTargetWobble();
+                wobble.Kick(0, 5f);
+                wobble.Step(late, 190f, 7f);
+                if (bull) { wobble.Boost(0, 9f); }
+                float peak = 0f;
+                for (int i = 0; i < 60; i++)
+                {
+                    wobble.Step(1f / 60f, 190f, 7f);
+                    peak = Mathf.Max(peak, Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, Vector3.back, 0.5f, 0f)));
+                }
+                return peak;
+            }
+            Assert.Greater(Peak(true), Peak(false) * 1.4f);
+        }
+
+        [Test]
+        public void 맞은_쪽이_뒤로_밀린다()
+        {
+            var wobble = new ArcheryTargetWobble();
+            wobble.Kick(0, -5f);   // 오른쪽에 맞았을 때의 부호
+            wobble.Step(0.05f, 190f, 7f);
+            //  사수는 앞(+z)을 본다. 과녁 오른쪽 끝이 사수에게서 멀어져야(+z) 한다.
+            Assert.Greater((wobble.RotationOf(0, Vector3.back, 0.5f, 0f) * Vector3.right).z, 0f);
+        }
+
+        [Test]
+        public void 감도_표를_바꾸면_배율이_바뀌고_비우면_기본이다()
+        {
+            var flat = new[] { new Vector2(0f, 1f), new Vector2(1f, 5f) };
+            Assert.AreEqual(3f, ArcheryAimAccel.Gain(0.5f, 4f, flat), 1e-4f);
+            Assert.AreEqual(5f, ArcheryAimAccel.Gain(9f, 4f, flat), 1e-4f);
+            Assert.AreEqual(ArcheryAimAccel.Gain(0.7f, 4f), ArcheryAimAccel.Gain(0.7f, 4f, feel.aimAccelCurve), 1e-5f);
+            Assert.AreEqual(ArcheryAimAccel.Gain(0.7f, 4f), ArcheryAimAccel.Gain(0.7f, 4f, new Vector2[0]), 1e-5f);
+        }
+    }
+}

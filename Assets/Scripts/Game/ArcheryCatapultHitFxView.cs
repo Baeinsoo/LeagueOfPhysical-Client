@@ -70,11 +70,12 @@ namespace LOP
 
         public void Start()
         {
-            if (course.IsCatapult == false)
+            if (course.UsesSharedLane == false)
             {
                 return;
             }
-            subscription = batchSubscriber.Subscribe(OnBatch);
+            //  물풍선 양궁은 표적이 터지지 않는다 — 색종이와 고리만 빌려 쓴다(ArcheryShootOffHitView).
+            if (course.IsCatapult) { subscription = batchSubscriber.Subscribe(OnBatch); }
             root = new GameObject("ArcheryCatapultHitFx");
             block = new MaterialPropertyBlock();
             if (kit.HasFx)
@@ -147,6 +148,18 @@ namespace LOP
             {
                 AddRing(recipe.Rings[i], at, radius, 1f, 1f);
             }
+        }
+
+        /// <summary>파티클 한 묶음만 뿜는다. 키트에 연출 재질이 없으면 아무 일도 없다.</summary>
+        public void Burst(in ArcheryFxBurst burst, Vector3 at)
+        {
+            if (root != null) { Emit(burst, at, burst.Palette, 1f, 1f); }
+        }
+
+        /// <summary>커지며 사라지는 고리 하나만.</summary>
+        public void Ring(in ArcheryFxRing ring, Vector3 at)
+        {
+            if (root != null) { AddRing(ring, at, 0f, 1f, 1f); }
         }
 
         private void Play(string code, in ArcheryTarget target, Vector3 at, Quaternion rotation, bool mine)

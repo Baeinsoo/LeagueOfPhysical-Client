@@ -11,7 +11,7 @@ namespace LOP.Tests
             var landings = new ArcheryArrowLandings();
             ArcheryArrowLanding got = default;
             landings.Landed += l => got = l;
-            landings.Publish(new ArcheryArrowLanding("a", ArcheryLandingKind.Crowd, new Vector3(1, 2, 3), splitArrow: false));
+            landings.Publish(new ArcheryArrowLanding("a", 1, ArcheryLandingKind.Crowd, new Vector3(1, 2, 3), splitArrow: false));
             Assert.AreEqual("a", got.ShooterId);
             Assert.AreEqual(ArcheryLandingKind.Crowd, got.Kind);
             Assert.AreEqual(new Vector3(1, 2, 3), got.Point);
@@ -43,7 +43,7 @@ namespace LOP.Tests
         public void 듣는_쪽이_없어도_된다()
         {
             Assert.DoesNotThrow(() => new ArcheryArrowLandings().Publish(
-                new ArcheryArrowLanding("a", ArcheryLandingKind.Ground, Vector3.zero, false)));
+                new ArcheryArrowLanding("a", 1, ArcheryLandingKind.Ground, Vector3.zero, false)));
         }
     }
 }

@@ -76,6 +76,19 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 버튼이_숨은_동안에는_안_보이는_손잡이가_안_눌린다()
+        {
+            var layout = new Layout(Wide, Full(Wide));
+            layout.MoveTo(Which.Cancel, new Vector2(1100f, 300f));
+            layout.MoveTo(Which.Bow, new Vector2(500f, 700f));
+
+            Assert.AreEqual(Hit.Bow, layout.HitTestHidden(layout.HandleCenter(Which.Cancel), rightSideDraws: true));
+            Assert.AreEqual(Hit.None, layout.HitTestHidden(layout.HandleCenter(Which.Cancel), rightSideDraws: false));
+            Assert.AreEqual(Hit.Bow, layout.HitTestHidden(layout.Center(Which.Bow), rightSideDraws: true), "왼쪽에 옮겨 둔 활 버튼");
+            Assert.AreEqual(Hit.None, layout.HitTestHidden(new Vector2(100f, 200f), rightSideDraws: true));
+        }
+
+        [Test]
         public void 과녁_팡팡과_물풍선_양궁은_오른쪽_아무_데나_당긴다()
         {
             foreach (ArcheryCourseKind kind in System.Enum.GetValues(typeof(ArcheryCourseKind)))

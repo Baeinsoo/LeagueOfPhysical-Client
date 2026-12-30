@@ -439,6 +439,10 @@ namespace LOP.UI
             {
                 return ArcheryButtonLayout.Hit.None;
             }
+            if (_viewModel.ShowBow == false)
+            {
+                return _layout.HitTestHidden(at, _viewModel.RightSideDraws);
+            }
             return _viewModel.RightSideDraws
                 ? _layout.HitTestRightSideDraws(at, _viewModel.Holding)
                 : _layout.HitTest(at);

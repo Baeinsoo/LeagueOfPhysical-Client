@@ -130,6 +130,8 @@ namespace LOP.UI
                 {
                     part.style.visibility = bowVisibility;
                 }
+                //  선수 소개가 조작판을 가린 동안에도 활 자리는 미리 쥘 수 있어야 한다. 조작면은 투명해서 보이는 것은 없다.
+                surface.style.visibility = _viewModel.ShowBow ? new StyleEnum<Visibility>(StyleKeyword.Null) : Visibility.Visible;
                 _viewModel.PollKeyboard();
                 //  스틱을 놓은 뒤의 0도 밀어야 캐릭이 선다 — 잡고 있을 때만 밀면 안 된다.
                 _viewModel.FeedMove();

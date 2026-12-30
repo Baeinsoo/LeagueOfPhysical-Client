@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace LOP
 {
-    /// <summary>선수 소개 자리 — 종목마다 하나. 선수들은 가운데에서 옆으로 늘어서고, 카메라는 그 앞을 지나간다.</summary>
+    /// <summary>선수 소개 자리 — 종목마다 하나. 선수들은 두 명씩 옆으로 늘어서고, 카메라는 그 앞을 지나간다.</summary>
     public interface IMatchLineupStage
     {
         /// <summary>경기 카메라 — 소개 동안 자세만 빌린다.</summary>

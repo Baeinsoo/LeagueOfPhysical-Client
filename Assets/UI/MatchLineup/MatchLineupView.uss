@@ -4,9 +4,11 @@
 .lineup-title { position:absolute; left:40px; top:44px; height:92px; padding:0 56px 0 52px; justify-content:center; translate:-900px 0; }
 .lineup-title__text { font-size:52px; color:white; white-space:nowrap; }
 
-.lineup-plate { position:absolute; left:52px; bottom:52px; height:108px; flex-direction:row; border-radius:14px; overflow:hidden; background-color:rgba(22, 13, 48, 0.92); translate:-900px 0; }
+/* left가 발밑이다 — 이름표는 그 점을 가운데로 놓인다 */
+.lineup-slot { position:absolute; bottom:52px; width:640px; margin-left:-320px; align-items:center; }
+.lineup-plate { height:108px; flex-direction:row; border-radius:14px; overflow:hidden; background-color:rgba(22, 13, 48, 0.92); translate:0 220px; }
 .lineup-number { width:108px; height:108px; font-size:64px; background-color:#52DBFF; color:#201445; -unity-text-align:middle-center; }
-.lineup-window { width:460px; height:108px; overflow:hidden; }
+.lineup-window { max-width:460px; height:108px; overflow:hidden; }
 .lineup-name { height:108px; max-width:460px; padding:0 28px; font-size:60px; color:white; -unity-text-align:middle-left; white-space:nowrap; translate:0 108px; }
 .lineup-name--in { translate:0 0; transition-property:translate; transition-duration:0.16s; transition-timing-function:ease-out; }
 

@@ -21,7 +21,7 @@
     { "op": "screenshot", "as": "lineup-first" },
     { "op": "wait", "seconds": 2 },
     { "op": "screenshot", "as": "lineup-middle" },
-    { "op": "wait", "seconds": 2.7 },
+    { "op": "wait", "seconds": 4 },
     { "op": "screenshot", "as": "countdown" }
   ],
   "teardown": [

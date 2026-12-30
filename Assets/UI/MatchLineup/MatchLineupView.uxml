@@ -6,6 +6,17 @@
                 <lop:KitPlate class="kit-slant kit-ticker__tag-face" />
                 <ui:Label text="오늘의 선수들" class="kit-title lineup-title__text" picking-mode="Ignore" />
             </ui:VisualElement>
+        </ui:VisualElement>
+        <!-- 화면 속 선수 발밑에 맞춰야 해서 안전 영역 밖(화면 전체 기준)에 둔다 -->
+        <ui:VisualElement name="lineup-slot-0" class="lineup-slot" picking-mode="Ignore">
+            <ui:VisualElement name="lineup-plate" class="lineup-plate" picking-mode="Ignore">
+                <ui:Label name="lineup-number" class="kit-title lineup-number" picking-mode="Ignore" />
+                <ui:VisualElement class="lineup-window" picking-mode="Ignore">
+                    <ui:Label name="lineup-name" class="kit-title lineup-name" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="lineup-slot-1" class="lineup-slot" picking-mode="Ignore">
             <ui:VisualElement name="lineup-plate" class="lineup-plate" picking-mode="Ignore">
                 <ui:Label name="lineup-number" class="kit-title lineup-number" picking-mode="Ignore" />
                 <ui:VisualElement class="lineup-window" picking-mode="Ignore">

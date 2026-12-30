@@ -236,6 +236,7 @@ namespace LOP.UI
         {
             public readonly ArcheryAimAccel.FingerSpeed Speed = new ArcheryAimAccel.FingerSpeed();
             public float SecondsSinceMove;
+            public bool OnCancelButton;
         }
         private readonly System.Collections.Generic.Dictionary<int, Finger> fingers =
             new System.Collections.Generic.Dictionary<int, Finger>();
@@ -255,9 +256,10 @@ namespace LOP.UI
             if (canDraw == false && hit == ArcheryButtonLayout.Hit.Bow)
             {
                 hit = ArcheryButtonLayout.Hit.None;
+                WaitForBow(pointerId);
             }
             var role = router.Down(pointerId, hit);
-            fingers[pointerId] = new Finger();
+            fingers[pointerId] = new Finger { OnCancelButton = onCancelButton };
 
             if (role == ArcheryPointerRouter.Role.Cancel)
             {
@@ -269,6 +271,12 @@ namespace LOP.UI
                 return role;
             }
 
+            RaiseBow(onCancelButton);
+            return role;
+        }
+
+        private void RaiseBow(bool onCancelButton)
+        {
             OverCancelButton = false;
             bowLeftCancelButton = onCancelButton == false;
             aimAtPressYaw = aimCamera.Yaw;
@@ -279,18 +287,52 @@ namespace LOP.UI
 
             input.SetDrawing(true);
             input.SetDrawRatio(1f);
-            return role;
         }
 
-        /// <summary>활을 들 수 있나. 끄면 들고 있던 활은 쏘지 않고 내려간다 — 버튼을 치운 동안 쥔 손가락이 다음 화살을 쏘지 않게.</summary>
+        //  활을 못 드는 동안 활 자리를 쥐고 있는 손가락들, 누른 순서대로.
+        private readonly System.Collections.Generic.List<int> waitingForBow = new System.Collections.Generic.List<int>();
+
+        private void WaitForBow(int pointerId)
+        {
+            if (waitingForBow.Contains(pointerId) == false)
+            {
+                waitingForBow.Add(pointerId);
+            }
+        }
+
+        private void GiveBowToWaitingFinger()
+        {
+            foreach (int pointerId in waitingForBow)
+            {
+                if (router.TakeBow(pointerId))
+                {
+                    RaiseBow(fingers[pointerId].OnCancelButton);
+                    break;
+                }
+            }
+            waitingForBow.Clear();
+        }
+
+        /// <summary>활을 들 수 있나. 끄면 들고 있던 활은 쏘지 않고 내려가고, 켜면 그때까지 쥐고 있는 손가락이 바로 당긴다.</summary>
         public bool CanDraw
         {
             get => canDraw;
             set
             {
-                canDraw = value;
-                if (value == false && router.Cancel() == ArcheryPointerRouter.Ending.PutDown)
+                if (value == canDraw)
                 {
+                    return;
+                }
+                canDraw = value;
+                if (value)
+                {
+                    GiveBowToWaitingFinger();
+                    return;
+                }
+                int holder = router.BowPointerId;
+                if (router.Cancel() == ArcheryPointerRouter.Ending.PutDown)
+                {
+                    WaitForBow(holder);
                     Finish(ArcheryPointerRouter.Ending.Lowered);   // 카메라가 결과를 비추는 중이라 조준은 안 되돌린다
                 }
             }
@@ -307,7 +349,12 @@ namespace LOP.UI
         /// </summary>
         public void PointerMove(int pointerId, Vector2 deltaFraction, bool overCancelButton)
         {
-            if (router.Aims(pointerId) == false || fingers.TryGetValue(pointerId, out var finger) == false)
+            if (fingers.TryGetValue(pointerId, out var finger) == false)
+            {
+                return;
+            }
+            finger.OnCancelButton = overCancelButton;
+            if (router.Aims(pointerId) == false)
             {
                 return;
             }
@@ -338,6 +385,7 @@ namespace LOP.UI
         public void PointerUp(int pointerId)
         {
             fingers.Remove(pointerId);
+            waitingForBow.Remove(pointerId);
             Finish(router.Up(pointerId, DrawArmed, OverCancelButton));
         }
 
@@ -348,6 +396,7 @@ namespace LOP.UI
         public void PointerLost(int pointerId)
         {
             fingers.Remove(pointerId);
+            waitingForBow.Remove(pointerId);
             Finish(router.Lost(pointerId));
         }
 
@@ -513,6 +562,8 @@ namespace LOP.UI
 
         /// <summary>지금 활을 들고 있나. 화면이 버튼을 밝히는 데 쓴다.</summary>
         public bool Holding => router.Drawing;
+
+        public int BowPointerId => router.BowPointerId;
 
         /// <summary>조준 손가락이 닿아 있거나 활을 당기는 중이다.</summary>
         public bool AimBusy => fingers.Count > 0 || router.Drawing || DrawRatio > 0f;

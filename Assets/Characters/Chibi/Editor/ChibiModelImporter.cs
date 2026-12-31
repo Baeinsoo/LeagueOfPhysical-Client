@@ -39,6 +39,24 @@ namespace LOP.CharacterEditor
         /// <summary>파일을 갈아 끼우고 뼈 등록을 다시 한다. 프리팹은 이어서 <see cref="ChibiPrefabBuilder.Build"/>로 다시 만든다.</summary>
         public static void Import(string source)
         {
+            if (Path.GetFullPath(source) == Path.GetFullPath(ModelPath)) throw new System.ArgumentException("[Chibi] 지금 쓰는 모델 자신이다: " + source);
+            byte[] model = File.ReadAllBytes(source), oldModel = File.ReadAllBytes(ModelPath), oldMeta = File.ReadAllBytes(ModelPath + ".meta");
+            try
+            {
+                Replace(model);
+            }
+            catch
+            {
+                //  중간에 멈추면 뼈 등록이 빠진 채 남는다 — 쓰던 모델로 되돌린다.
+                File.WriteAllBytes(ModelPath, oldModel);
+                File.WriteAllBytes(ModelPath + ".meta", oldMeta);
+                AssetDatabase.ImportAsset(ModelPath, ImportAssetOptions.ForceSynchronousImport);
+                throw;
+            }
+        }
+
+        private static void Replace(byte[] file)
+        {
             //  기준 자세(팔을 옆으로 뻗은 자세)의 뼈 방향은 지금 등록에 들어 있는 것을 이어 쓴다.
             var human = Importer().humanDescription;
             var tPose = human.skeleton.GroupBy(b => b.name).ToDictionary(g => g.Key, g => g.First().rotation);
@@ -47,7 +65,7 @@ namespace LOP.CharacterEditor
             var importer = Importer();
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.SaveAndReimport();
-            File.Copy(source, ModelPath, true);
+            File.WriteAllBytes(ModelPath, file);
             AssetDatabase.ImportAsset(ModelPath, ImportAssetOptions.ForceSynchronousImport);
 
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);

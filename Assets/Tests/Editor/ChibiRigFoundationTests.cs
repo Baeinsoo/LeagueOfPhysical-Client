@@ -182,6 +182,68 @@ namespace LOP.Tests
             });
         }
 
+        //  위 시험은 거리만 본다. 여기서는 옷 겉으로 나온 길이를 잰다(고치기 전 소년 윗옷 3.2 cm).
+        [TestCase("Top_Boy", "Skin_Boy")]
+        [TestCase("Top_Girl", "Skin_Girl")]
+        [TestCase("Shoes_Boy", "Skin_Boy")]
+        [TestCase("Shoes_Girl", "Skin_Girl")]
+        public void 살이_옷_밖으로_나오지_않는다(string clothName, string skinName)
+        {
+            SkinnedMeshRenderer cloth = Part(clothName), skin = Part(skinName);
+            var faces = cloth.sharedMesh.triangles;
+            Vector3[] c = Baked(cloth), s = Baked(skin);
+            var pairs = Enumerable.Range(0, s.Length).Select(i =>
+            {
+                float best = 0.018f;
+                int face = -1;
+                Vector3 at = default;
+                for (int f = 0; f < faces.Length; f += 3)
+                {
+                    Vector3 a = c[faces[f]], b = c[faces[f + 1]], d = c[faces[f + 2]];
+                    if (((a + b + d) / 3f - s[i]).sqrMagnitude > 0.0036f) continue;
+                    var bary = Closest(s[i], a, b, d);
+                    float away = Vector3.Distance(bary.x * a + bary.y * b + bary.z * d, s[i]);
+                    if (away < best) (best, face, at) = (away, f, bary);
+                }
+                return (skin: i, face, at, away: best);
+            }).Where(e => e.face >= 0 && Out(e.skin, e.face, e.at) < -Mathf.Max(0.0006f, 0.6f * e.away)).ToArray();
+            Assert.Greater(pairs.Length, 20, "옷에 덮인 살");
+
+            float worst = 0f;
+            string when = "";
+            ForEachPose(pose =>
+            {
+                (c, s) = (Baked(cloth), Baked(skin));
+                float most = pairs.Max(e => Out(e.skin, e.face, e.at));
+                if (most > worst) (worst, when) = (most, pose);
+            });
+            Assert.Less(worst, 0.008f, when);
+
+            float Out(int i, int f, Vector3 bary)
+            {
+                Vector3 a = c[faces[f]], b = c[faces[f + 1]], d = c[faces[f + 2]];
+                return Vector3.Dot(s[i] - (bary.x * a + bary.y * b + bary.z * d), Vector3.Cross(b - a, d - a).normalized);
+            }
+        }
+
+        /// <summary>세모 위에서 p에 가장 가까운 점. 세 꼭짓점을 섞는 비율로 돌려준다.</summary>
+        private static Vector3 Closest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+        {
+            Vector3 ab = b - a, ac = c - a;
+            float d1 = Vector3.Dot(ab, p - a), d2 = Vector3.Dot(ac, p - a);
+            if (d1 <= 0f && d2 <= 0f) return new Vector3(1f, 0f, 0f);
+            float d3 = Vector3.Dot(ab, p - b), d4 = Vector3.Dot(ac, p - b);
+            if (d3 >= 0f && d4 <= d3) return new Vector3(0f, 1f, 0f);
+            float d5 = Vector3.Dot(ab, p - c), d6 = Vector3.Dot(ac, p - c);
+            if (d6 >= 0f && d5 <= d6) return new Vector3(0f, 0f, 1f);
+            float vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+            if (vc <= 0f && d1 >= 0f && d3 <= 0f) return new Vector3(1f - d1 / (d1 - d3), d1 / (d1 - d3), 0f);
+            if (vb <= 0f && d2 >= 0f && d6 <= 0f) return new Vector3(1f - d2 / (d2 - d6), 0f, d2 / (d2 - d6));
+            float w = (d4 - d3) / (d4 - d3 + d5 - d6);
+            if (va <= 0f && d4 - d3 >= 0f && d5 - d6 >= 0f) return new Vector3(0f, 1f - w, w);
+            return new Vector3(va, vb, vc) / (va + vb + vc);
+        }
+
         [TestCase(HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftThumbIntermediate)]
         [TestCase(HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightThumbIntermediate)]
         public void 손바닥에_물건_쥘_자리가_있다(HumanBodyBones handBone, HumanBodyBones knuckleBone, HumanBodyBones thumbBone)
@@ -199,9 +261,12 @@ namespace LOP.Tests
             var hinge = Vector3.Cross(knuckle - hand.position, grip.forward).normalized;
             foreach (var bone in new[] { knuckleBone, knuckleBone + 1 })
                 animator.GetBoneTransform(bone).Rotate(hinge, 80f, Space.World);
-            float closest = Baked(Part("Skin_Boy")).Min(p => Vector3.Distance(p, grip.position));
-            Assert.That(closest, Is.InRange(0f, 0.03f), "손안에 들어온다");
-            Assert.Greater(Baked(Part("Skin_Boy")).Where(p => Vector3.Distance(p, grip.position) < 0.09f).Max(p => Vector3.Dot(p - grip.position, grip.forward)), 0.015f, "손가락이 앞을 덮는다");
+            foreach (var skin in new[] { "Skin_Boy", "Skin_Girl" })
+            {
+                var points = Baked(Part(skin));
+                Assert.Less(points.Min(p => Vector3.Distance(p, grip.position)), 0.03f, skin + " 손안에 들어온다");
+                Assert.Greater(points.Where(p => Vector3.Distance(p, grip.position) < 0.09f).Max(p => Vector3.Dot(p - grip.position, grip.forward)), 0.015f, skin + " 손가락이 앞을 덮는다");
+            }
         }
     }
 }

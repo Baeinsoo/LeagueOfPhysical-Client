@@ -179,6 +179,7 @@ namespace LOP
                 g.name = "DodgeGiant";
                 //  뿌리 크기를 곱한다 — 새 치비는 1이지만 옛 원격 프리팹(3)이 와도 거인 크기가 맞게.
                 g.transform.localScale = chibiPrefab.transform.localScale * DodgePropPose.GiantScale;
+                ChibiDresser.ShowBody(g, ChibiLookApplier.StyleFor(GiantLook));
                 ChibiOutfit.Apply(g, ChibiLookApplier.ColorsFor(GiantLook, catalog, palette));
                 giants.Add(g);
             }

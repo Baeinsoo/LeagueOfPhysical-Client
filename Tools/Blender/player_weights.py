@@ -123,8 +123,8 @@ HAND_SCALE = dict(_Boy=.91, _Girl=.86)
 FINGERS = [(13.8, 22.5, 40.2, 6.3, 5.7), (4.2, 23.5, 45.2, 6.5, 5.9), (-6.0, 23.0, 42.7, 6.3, 5.7), (-14.8, 21.5, 37.0, 5.7, 5.0)]
 THUMB = np.array([(5.7, 8.2, 3.8), (12.8, 15.2, 10.0), (20.0, 18.0, 14.8)])
 KNUCKLE1, KNUCKLE2 = 23.8, 32.5
-#  이 높이보다 아래의 윗옷은 팔을 안 따라간다. 민소매는 더 높다 — 낮으면 팔을 들 때 겨드랑이 천이 뾰족하게 끌려 나온다.
-SLEEVE_BOTTOM = dict(_Boy=199, _Girl=192)
+#  소매 있는 윗옷(소녀)은 이 높이보다 아래가 팔을 안 따라간다. 민소매(소년)는 어디도 팔을 안 따라간다.
+SLEEVE_BOTTOM = 192
 
 
 def blend(a, b, k):
@@ -221,8 +221,8 @@ def top_part(x, style):
         g = smoothstep(Q[:, 0], 20, 40) * (1 - smoothstep(radius, 17 if style == '_Girl' else 15, 24)) * smoothstep(Q[:, 2], 188, 204)
         A[:, BI[side + 'Shoulder']] = (Q[:, 0] > 6) & (Q[:, 2] > (196 if style == '_Girl' else 216))
         #  민소매는 몸통에 붙은 옷이라 팔을 안 따라간다.
-        A[:, BI[side + 'Arm']] = (Q[:, 0] > 24) & (Q[:, 2] > SLEEVE_BOTTOM[style]) & (radius < 26) & (style == '_Girl')
-        A[:, BI[side + 'ArmHalf']] = (Q[:, 0] > 20) & (Q[:, 2] > SLEEVE_BOTTOM[style] - 6) & (radius < 32) & (style == '_Girl')
+        A[:, BI[side + 'Arm']] = (Q[:, 0] > 24) & (Q[:, 2] > SLEEVE_BOTTOM) & (radius < 26) & (style == '_Girl')
+        A[:, BI[side + 'ArmHalf']] = (Q[:, 0] > 20) & (Q[:, 2] > SLEEVE_BOTTOM - 6) & (radius < 32) & (style == '_Girl')
         if style == '_Boy':
             Wa[:, BI[side + 'Shoulder']] += Wa[:, BI[side + 'Arm']] + Wa[:, BI[side + 'ArmHalf']]
             Wa[:, [BI[side + 'Arm'], BI[side + 'ArmHalf']]] = 0
@@ -451,7 +451,7 @@ LOWER = ('shorts', 'legL', 'legR', 'socks', 'shoes')
 
 
 def links_of(style, names):
-    """(살, 옷, 이 거리 안이면 붙인다 mm, 세기). 민소매는 헐렁해서 약하게만."""
+    """(살, 옷, 이 거리 안이면 붙인다 mm, 세기). 민소매는 겨드랑이 살의 끝단만 옷에 단단히 붙인다."""
     if names is LOWER:
         return [('legL', 'shorts', 9, 1.), ('legR', 'shorts', 9, 1.), ('legL', 'socks', 5, 1.), ('legR', 'socks', 5, 1.), ('socks', 'shoes', 9, 1.)]
     reach, strength = (9, 3.) if style == '_Boy' else (9, 1.)

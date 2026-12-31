@@ -198,12 +198,25 @@ namespace LOP.Tests
             });
         }
 
-        /// <summary>이 옷에 덮여 있어야 하는 살인가. 민소매 구멍으로 드나드는 팔은 아니다.</summary>
-        private static bool[] StaysUnder(SkinnedMeshRenderer cloth, SkinnedMeshRenderer skin)
+        /// <summary>
+        /// 이 옷 속에 있어야 하는 살인가. 민소매 구멍으로 드나드는 팔 통(어깨에서 팔꿈치 쪽으로 뻗은 원통)은 아니다.
+        /// 쉬는 자세의 자리로만 고른다 — 가중치로 고르면 가중치가 망가졌을 때 그 살이 시험에서 빠져 버린다.
+        /// </summary>
+        private bool[] StaysUnder(SkinnedMeshRenderer cloth, Vector3[] rest)
         {
-            var arm = skin.bones.Select(b => b.name.EndsWith("Arm") || b.name.EndsWith("ArmHalf")).ToArray();
-            return skin.sharedMesh.boneWeights.Select(w => cloth.name != "Top_Boy" ||
-                (arm[w.boneIndex0] ? w.weight0 : 0f) + (arm[w.boneIndex1] ? w.weight1 : 0f) + (arm[w.boneIndex2] ? w.weight2 : 0f) + (arm[w.boneIndex3] ? w.weight3 : 0f) < 0.25f).ToArray();
+            const float IntoArm = 0.005f, ArmRadius = 0.0132f, Widening = 0.17f;   // 모델 단위(키 0.475). 팔은 팔꿈치 쪽으로 조금 굵어진다
+            var model = animator.transform;
+            var arms = new[] { HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm }.Select(bone =>
+            {
+                var shoulder = model.InverseTransformPoint(animator.GetBoneTransform(bone).position);
+                return (shoulder, along: (model.InverseTransformPoint(animator.GetBoneTransform(bone + 2).position) - shoulder).normalized);
+            }).ToArray();
+            return rest.Select(p => cloth.name != "Top_Boy" || !arms.Any(arm =>
+            {
+                var from = model.InverseTransformPoint(p) - arm.shoulder;
+                float into = Vector3.Dot(from, arm.along);
+                return into > IntoArm && (from - into * arm.along).magnitude < ArmRadius + Widening * into;
+            })).ToArray();
         }
 
         //  살과 옷은 따로 된 메시다. 다르게 움직이면 소매가 벌어지거나 살이 옷 밖으로 나온다(고치기 전 6.6 cm).
@@ -218,7 +231,7 @@ namespace LOP.Tests
             var pairs = cloths.Select(cloth =>
             {
                 var c = Baked(cloth);
-                var under = StaysUnder(cloth, skin);
+                var under = StaysUnder(cloth, rest);
                 return Enumerable.Range(0, rest.Length).Select(i =>
                 {
                     int nearest = 0;
@@ -253,7 +266,7 @@ namespace LOP.Tests
             SkinnedMeshRenderer cloth = Part(clothName), skin = Part(skinName);
             var faces = cloth.sharedMesh.triangles;
             Vector3[] c = Baked(cloth), s = Baked(skin);
-            var under = StaysUnder(cloth, skin);
+            var under = StaysUnder(cloth, s);
             var pairs = Enumerable.Range(0, s.Length).Select(i =>
             {
                 float best = 0.018f;

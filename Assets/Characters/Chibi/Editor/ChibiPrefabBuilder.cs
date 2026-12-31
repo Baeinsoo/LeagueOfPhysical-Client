@@ -44,6 +44,9 @@ namespace LOP.CharacterEditor
             AddHeadSpot(animator, LOP.ChibiHeadSpots.HatAnchorName, CrownInModel(Find(modelGo, "Head_Boy")), Quaternion.identity);
             AddHeadSpot(animator, LOP.ChibiHeadSpots.FaceAnchorName, FaceFrontInModel(Find(modelGo, "Head_Boy")), Quaternion.identity);
 
+            AddGrip(animator, Find(modelGo, "Skin_Boy"), HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal);
+            AddGrip(animator, Find(modelGo, "Skin_Boy"), HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal);
+
             //  지우지 않고 덮어쓴다 — 지우면 GUID가 바뀌어 원격 에셋(Addressables) 등록이 끊긴다(서버·클라가 치비를 못 찾는다).
             PrefabUtility.SaveAsPrefabAsset(go, PrefabPath);
             Object.DestroyImmediate(go);
@@ -67,6 +70,36 @@ namespace LOP.CharacterEditor
             spot.SetParent(head, false);
             spot.SetPositionAndRotation(model.TransformPoint(positionInModel), model.rotation * rotationInModel);
             return spot;
+        }
+
+        /// <summary>
+        /// 손 뼈 아래에 물건을 쥐는 자리(<see cref="LOP.ChibiHandSpots"/>)를 둔다. 손가락 뿌리 바로 안쪽, 손바닥 면에서 손가락 반 굵기만큼 띄운 곳 —
+        /// 손가락을 말면 그 사이로 막대가 지나간다. 기본 자세는 팔을 옆으로 뻗어 손바닥이 아래, 엄지가 앞이다.
+        /// </summary>
+        private static void AddGrip(Animator animator, SkinnedMeshRenderer skin, HumanBodyBones handBone, HumanBodyBones knuckleBone)
+        {
+            const float AlongPalm = 0.85f, Slice = 0.004f, Lift = 0.004f, HandThickness = 0.025f;   // 모델 단위(키 0.475)
+            var model = animator.transform;
+            var hand = animator.GetBoneTransform(handBone);
+            var wrist = model.InverseTransformPoint(hand.position);
+            var knuckle = model.InverseTransformPoint(animator.GetBoneTransform(knuckleBone).position);
+            var along = (knuckle - wrist).normalized;
+            var thumbSide = Vector3.ProjectOnPlane(Vector3.forward, along).normalized;
+            var palm = Vector3.ProjectOnPlane(Vector3.down, along).normalized;
+            var center = Vector3.Lerp(wrist, knuckle, AlongPalm);
+
+            float surface = float.MinValue;
+            foreach (var p in PointsInModel(skin, out _))
+            {
+                var d = p - center;
+                if (d.sqrMagnitude > HandThickness * HandThickness) continue;   // 살 메시에는 다리도 있다
+                if (Mathf.Abs(Vector3.Dot(d, along)) < Slice && Mathf.Abs(Vector3.Dot(d, thumbSide)) < Slice) surface = Mathf.Max(surface, Vector3.Dot(d, palm));
+            }
+            if (surface == float.MinValue) throw new System.InvalidOperationException("[Chibi] 손바닥 면을 못 찾았다: " + handBone);
+
+            var grip = new GameObject(LOP.ChibiHandSpots.GripName).transform;
+            grip.SetParent(hand, false);
+            grip.SetPositionAndRotation(model.TransformPoint(center + palm * (surface + Lift)), model.rotation * Quaternion.LookRotation(palm, thumbSide));
         }
 
         private static void Dress(GameObject modelGo)
@@ -103,13 +136,45 @@ namespace LOP.CharacterEditor
         }
 
         //  부위마다 제 크기 상자를 쓰면 화면 가장자리에서 뻗은 손발만 먼저 사라지고, 부위마다 다른 때에 가벼운 단계로 바뀐다.
-        //  상자는 뿌리 뼈(모든 부위가 Hips) 기준이라 그대로 합쳐도 된다.
+        //  기본 자세의 크기로 재면 팔을 들거나 구를 때 벗어난다 — 관절을 어떻게 꺾어도 못 벗어나게 뿌리 뼈(Hips)에서 가장 멀리 닿는 거리로 잡는다.
         private static void ShareBounds(GameObject modelGo, string suffix)
         {
             var parts = System.Array.FindAll(modelGo.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name.EndsWith(suffix));
-            var all = parts[0].localBounds;
-            foreach (var part in parts) all.Encapsulate(part.localBounds);
-            foreach (var part in parts) part.localBounds = all;
+            float reach = 0f;
+            foreach (var part in parts) reach = Mathf.Max(reach, FarthestReach(part));
+            foreach (var part in parts) part.localBounds = new Bounds(Vector3.zero, Vector3.one * (reach * 2f));
+        }
+
+        /// <summary>뿌리 뼈에서 점까지, 뼈를 일자로 다 폈을 때의 거리 중 가장 먼 것(뿌리 뼈 단위).</summary>
+        private static float FarthestReach(SkinnedMeshRenderer part)
+        {
+            var root = part.rootBone;
+            var bones = part.bones;
+            var chain = System.Array.ConvertAll(bones, bone =>
+            {
+                float length = 0f;
+                for (var b = bone; b != root; b = b.parent)
+                {
+                    if (b == null) throw new System.InvalidOperationException("[Chibi] 뿌리 뼈 밖의 뼈를 쓴다: " + part.name + " " + bone.name);
+                    length += Vector3.Distance(b.position, b.parent.position);
+                }
+                return length;
+            });
+            var points = part.sharedMesh.vertices;
+            var weights = part.sharedMesh.boneWeights;
+            var bind = part.sharedMesh.bindposes;
+            float reach = 0f;
+            for (int i = 0; i < points.Length; i++)
+            {
+                var w = weights[i];
+                foreach (var (bone, weight) in new[] { (w.boneIndex0, w.weight0), (w.boneIndex1, w.weight1), (w.boneIndex2, w.weight2), (w.boneIndex3, w.weight3) })
+                {
+                    if (weight <= 0f) continue;
+                    float fromBone = bones[bone].TransformVector(bind[bone].MultiplyPoint3x4(points[i])).magnitude;
+                    reach = Mathf.Max(reach, chain[bone] + fromBone);
+                }
+            }
+            return reach / root.lossyScale.x;
         }
 
         private static void Put(GameObject modelGo, string part, Material material)

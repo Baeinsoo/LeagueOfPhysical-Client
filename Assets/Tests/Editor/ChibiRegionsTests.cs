@@ -7,7 +7,7 @@ namespace LOP.Tests
         [TestCase("Head", ChibiRegion.Skin)]
         [TestCase("Neck", ChibiRegion.Skin)]
         [TestCase("Left_Hand", ChibiRegion.Skin)]
-        [TestCase("RightHandIndex3", ChibiRegion.Skin)]
+        [TestCase("RightHandThumb2", ChibiRegion.Skin)]
         [TestCase("Spine1", ChibiRegion.Top)]
         [TestCase("Spine2", ChibiRegion.Top)]
         [TestCase("RightShoulder", ChibiRegion.Top)]

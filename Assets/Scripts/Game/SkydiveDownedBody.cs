@@ -124,13 +124,24 @@ namespace LOP
             foreach (var r in renderers)
             {
                 if (r.enabled == false || r.gameObject.activeInHierarchy == false) continue;
-                float y = r.bounds.max.y;
+                float y = TopOf(r);
                 top = any ? Mathf.Max(top, y) : y;
                 any = true;
             }
             if (any == false) return ReferenceHeight;
             float height = (top - visual.position.y) / Mathf.Max(1e-4f, visual.lossyScale.y);
             return height > 0.1f ? height : ReferenceHeight;
+        }
+
+        //  스킨 메시의 renderer.bounds는 어떤 자세도 벗어나지 않게 넉넉히 잡은 화면 판정 상자라 키보다 크다 — 메시 크기로 잰다.
+        private static float TopOf(Renderer r)
+        {
+            var mesh = r is SkinnedMeshRenderer skinned ? skinned.sharedMesh : null;
+            if (mesh == null) return r.bounds.max.y;
+            var box = mesh.bounds;
+            var toWorld = r.transform.localToWorldMatrix;
+            var half = new Vector3(Mathf.Abs(toWorld.m10) * box.extents.x, Mathf.Abs(toWorld.m11) * box.extents.y, Mathf.Abs(toWorld.m12) * box.extents.z);
+            return toWorld.MultiplyPoint3x4(box.center).y + half.x + half.y + half.z;
         }
 
         // ---------------- 칠 ----------------

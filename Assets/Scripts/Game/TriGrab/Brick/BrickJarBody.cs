@@ -29,7 +29,7 @@ namespace LOP
         private static readonly string[] Hands = { "Left_Hand", "RightHand" };
         private static readonly int Happy = Animator.StringToHash("Happy"), Sad = Animator.StringToHash("Sad"), Idle = Animator.StringToHash("Idle");
 
-        private readonly Transform[] arm = new Transform[2], fore = new Transform[2], hand = new Transform[2];
+        private readonly Transform[] arm = new Transform[2], fore = new Transform[2], hand = new Transform[2], palm = new Transform[2];
         private Transform model;
         private Vector3 restPosition, restScale;
         private Quaternion restRotation;
@@ -78,6 +78,7 @@ namespace LOP
                 }
             hasArms = true;
             for (int k = 0; k < 2; k++) hasArms &= arm[k] != null && fore[k] != null && hand[k] != null;
+            for (int k = 0; k < 2; k++) palm[k] = ChibiHandSpots.Grip(hand[k]);
             armLength = hasArms
                 ? Vector3.Distance(arm[0].position, fore[0].position) + Vector3.Distance(fore[0].position, hand[0].position) : 0f;
         }
@@ -94,7 +95,7 @@ namespace LOP
             model = null;
             animator = null;
             hasArms = false;
-            for (int k = 0; k < 2; k++) arm[k] = fore[k] = hand[k] = null;
+            for (int k = 0; k < 2; k++) arm[k] = fore[k] = hand[k] = palm[k] = null;
         }
 
         public void Step(in Pose p, Transform stage)
@@ -197,30 +198,61 @@ namespace LOP
                 reach = 0.42f;
             }
             var toHead = (head - shoulders).normalized;
-            var grip = shoulders + toHead * (reach * 0.72f) + forward * (reach * 0.42f) + Vector3.down * (reach * 0.15f);
+            var grip = shoulders + toHead * (reach * 0.34f) + forward * (reach * 0.92f) + Vector3.down * (reach * 0.74f);
             if (hasArms && model != null && grab > 0.5f)
             {
                 var axis = (head - grip).normalized;
                 int near = Vector3.Dot(arm[0].position - arm[1].position, axis) > 0f ? 0 : 1;
-                Reach(near, grip + axis * (reach * 0.16f));
-                Reach(1 - near, grip - axis * (reach * 0.16f));
+                //  두 엄지가 서로 마주 본다(철봉 쥐듯) — 같은 쪽을 보게 하면 한쪽 손목이 반 바퀴 비틀린다.
+                Reach(near, grip + axis * (reach * 0.56f), -axis, forward);
+                Reach(1 - near, grip - axis * (reach * 0.56f), axis, forward);
             }
             maul.PlaceHandle(grip, grab);
         }
 
-        //  손이 닿을 때까지 팔꿈치와 어깨를 번갈아 돌린다.
-        private void Reach(int k, Vector3 grip)
+        //  손가락은 어깨에서 자루로 뻗는 쪽을 보고, 손바닥이 자루 겉면에 닿는 손목 자리까지 팔을 뻗는다.
+        private void Reach(int k, Vector3 onHandle, Vector3 thumb, Vector3 forward)
         {
-            var shoulder = arm[k].position;
-            grip = shoulder + Vector3.ClampMagnitude(grip - shoulder, armLength * 0.97f);
-            for (int i = 0; i < 9; i++)
+            var turn = hand[k].rotation;
+            var wrist = onHandle;
+            if (palm[k] != hand[k])
             {
-                Aim(fore[k], hand[k], grip);
-                Aim(arm[k], hand[k], grip);
+                float handed = Mathf.Sign(palm[k].InverseTransformPoint(hand[k].position).x);
+                var fingers = Vector3.ProjectOnPlane(Vector3.Slerp(forward, (onHandle - arm[k].position).normalized, 0.55f), thumb).normalized;
+                var facing = Vector3.Cross(thumb, fingers) * handed;
+                turn = Quaternion.LookRotation(facing, thumb) * Quaternion.Inverse(palm[k].localRotation);
+                var toPalm = turn * Quaternion.Inverse(hand[k].rotation) * (palm[k].position - hand[k].position);
+                wrist = onHandle - facing * BrickJarMaul.GripRadius - toPalm;
             }
+            Bend(k, wrist);
+            if (palm[k] == hand[k]) return;
+            //  손을 돌리는 비틀림은 팔뚝과 반씩 나눈다 — 손목에만 몰리면 살이 사탕 포장지처럼 조인다.
+            var axis = (hand[k].position - fore[k].position).normalized;
+            var rest = turn * Quaternion.Inverse(hand[k].rotation);
+            float twist = Mathf.DeltaAngle(0f, 2f * Mathf.Rad2Deg * Mathf.Atan2(Vector3.Dot(new Vector3(rest.x, rest.y, rest.z), axis), rest.w));
+            fore[k].rotation = Quaternion.AngleAxis(twist * 0.5f, axis) * fore[k].rotation;
+            hand[k].rotation = turn;
         }
 
-        private static void Aim(Transform joint, Transform hand, Vector3 grip) =>
-            joint.rotation = Quaternion.FromToRotation(hand.position - joint.position, grip - joint.position) * joint.rotation;
+        //  어깨에서 손목 자리까지 팔을 뻗는다. 팔꿈치는 원래 굽는 방향으로만 굽히고, 팔 전체를 돌려 팔꿈치를 아래·바깥에 둔다.
+        private void Bend(int k, Vector3 wrist)
+        {
+            var shoulder = arm[k].position;
+            float upper = Vector3.Distance(shoulder, fore[k].position), lower = Vector3.Distance(fore[k].position, hand[k].position);
+            var to = wrist - shoulder;
+            float length = Mathf.Clamp(to.magnitude, Mathf.Abs(upper - lower) + 1e-3f, (upper + lower) * 0.97f);
+            var toward = to.normalized;
+
+            Vector3 u = fore[k].position - shoulder, l = hand[k].position - fore[k].position;
+            var hinge = Vector3.Cross(u, l).normalized;
+            float bend = Mathf.PI - Mathf.Acos(Mathf.Clamp((upper * upper + lower * lower - length * length) / (2f * upper * lower), -1f, 1f));
+            fore[k].rotation = Quaternion.AngleAxis(bend * Mathf.Rad2Deg - Vector3.Angle(u, l), hinge) * fore[k].rotation;
+
+            arm[k].rotation = Quaternion.FromToRotation(hand[k].position - shoulder, toward) * arm[k].rotation;
+            var outward = (shoulder - arm[1 - k].position).normalized;
+            var side = Vector3.ProjectOnPlane(Vector3.down + outward * 1.83f, toward);
+            var elbow = Vector3.ProjectOnPlane(fore[k].position - shoulder, toward);
+            arm[k].rotation = Quaternion.AngleAxis(Vector3.SignedAngle(elbow, side, toward), toward) * arm[k].rotation;
+        }
     }
 }

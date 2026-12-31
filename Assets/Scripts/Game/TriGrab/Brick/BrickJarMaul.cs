@@ -11,6 +11,10 @@ namespace LOP
     {
         private const float EndBase = 0.30f, EndSquash = 2.3f;
         private const int TrailSteps = 18;
+        private const float StickWidth = 1.45f, WrapWidth = 1.28f;
+
+        /// <summary>감은 자루 한가운데에서 쥔 손의 자리(<see cref="ChibiHandSpots"/>)까지. 자루가 굵어 손안에 다 안 들어오므로 손바닥이 겉면에 닿게 둔다.</summary>
+        public const float GripRadius = 0.047f * StickWidth * WrapWidth - 0.012f;
         private static readonly int GlowId = Shader.PropertyToID("_Glow"), TintId = Shader.PropertyToID("_FxTint"), BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly Color StarHot = new Color(1f, 0.74f, 0.20f);
         private static readonly Color StarCold = BrickWallLook.Hex("#ff6a14"), StarWarm = BrickWallLook.Hex("#ffc531");
@@ -98,7 +102,7 @@ namespace LOP
             {
                 var wrap = Part("Wrap", stick, look.Stick, i == 0 ? pink : butter);
                 wrap.localPosition = Vector3.up * (i == 0 ? 0.06f : 0.30f);
-                wrap.localScale = new Vector3(1.28f, i == 0 ? 0.24f : 0.03f, 1.28f);
+                wrap.localScale = new Vector3(WrapWidth, i == 0 ? 0.24f : 0.03f, WrapWidth);
             }
             knob = Part("Knob", stage, look.Knob, look.Plain("#ff7198", "#8a5a9a", 0.3f));
             at = BrickJarPath.Rest(1);
@@ -380,7 +384,7 @@ namespace LOP
             var end = Vector3.Lerp(head.TransformPoint(new Vector3(0f, -1.05f, 0f)), hands - axis * 0.24f, grab);
             end.y = Mathf.Max(end.y, 0.08f);
             stick.SetPositionAndRotation(end, Quaternion.FromToRotation(Vector3.up, top - end));
-            stick.localScale = new Vector3(1.45f, Vector3.Distance(end, top), 1.45f);
+            stick.localScale = new Vector3(StickWidth, Vector3.Distance(end, top), StickWidth);
             knob.position = end;
         }
 

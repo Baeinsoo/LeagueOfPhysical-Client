@@ -176,7 +176,7 @@ namespace LOP.Tests
         public void 몸_크기를_재서_효과를_맞춘다()
         {
             var small = SkydiveDownedBody.Capture(visual.transform, model);
-            Assert.That(small.Height, Is.InRange(1.0f, 3.0f), "치비 키");
+            Assert.That(small.Height, Is.InRange(1.36f, 1.55f), "치비 키(모델 0.475 × 3 = 1.43) — 화면 판정 상자로 재면 1.9가 나온다");
 
             model.localScale *= 2f;
             var big = SkydiveDownedBody.Capture(visual.transform, model);

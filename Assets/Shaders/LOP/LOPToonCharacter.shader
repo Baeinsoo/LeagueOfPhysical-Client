@@ -157,22 +157,11 @@ Shader "LOP/ToonCharacter"
 
                 //  표정: 얼굴 앞에서 본 좌표(둘째 UV)가 0~1인 곳에만 표정 칸을 얹는다. 칠(_FxTint) 위에 남아 표정이 보인다.
                 //  칸 경계를 넘나들지 않게 밉 단계는 칸으로 옮기기 전 좌표로 정한다.
-                //  얼굴 위쪽(눈)과 아래쪽(입)은 칸을 따로 고른다 — 웃는 입 그대로 눈만 깜박인다.
+                //  얼굴 위쪽(눈)과 아래쪽(입)은 칸을 따로 고른다 — 웃는 입 그대로 눈만 깜박인다. 표정 그림은 이 경계에 걸치지 않게 그린다.
                 float2 f = i.uv.zw;
                 float2 inFace = saturate(f);
                 half2 faceMask;
-                half4 face = SampleFace(f, inFace, f.y > 0.24 ? _FaceEyes_ST : _FaceMap_ST, faceMask);
-                //  눈 아래 끝과 입꼬리는 높이가 겹친다 — 그 띠에서는 눈 칸 위에 입 칸을 덮는다.
-                UNITY_BRANCH
-                if (f.y > 0.24 && f.y < 0.3 && abs(f.x - 0.5) < 0.2)
-                {
-                    half2 mouthMask;
-                    half4 mouth = SampleFace(f, inFace, _FaceMap_ST, mouthMask);
-                    half total = mouth.a + face.a * (1.0h - mouth.a);
-                    half share = mouth.a / max(total, 0.001h);
-                    face = half4(lerp(face.rgb, mouth.rgb, share), total);
-                    faceMask = lerp(faceMask, mouthMask, share);
-                }
+                half4 face = SampleFace(f, inFace, f.y > 0.271 ? _FaceEyes_ST : _FaceMap_ST, faceMask);
                 half3 faceColor = face.rgb + faceMask.r * Swap(face.rgb, _OwnSkinColor.rgb, _SkinColor.rgb)
                                            + faceMask.g * Swap(face.rgb, _OwnHairColor.rgb, _HairColor.rgb);
                 half inside = (f.x > 0.0 && f.x < 1.0 && f.y > 0.0 && f.y < 1.0) ? _UseFace : 0.0h;

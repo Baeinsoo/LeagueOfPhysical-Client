@@ -7,7 +7,7 @@ namespace LOP.CharacterEditor
 {
     /// <summary>
     /// 선수 몸 프리팹을 처음부터 만든다(몇 번 돌려도 같은 결과). 스크립트는 붙이지 않는다 — 서버도 로드한다.
-    /// 모델 파일 하나에 뼈대 하나와 두 캐릭터의 부위(머리·살·윗옷·바지·신발·고글)가 들어 있고, 이름 끝(_Boy/_Girl)으로 가른다(<see cref="LOP.ChibiBodyStyles"/>).
+    /// 모델 파일 하나에 뼈대 하나와 두 캐릭터의 부위(머리·머리카락·살·윗옷·바지·신발·고글)가 들어 있고, 이름 끝(_Boy/_Girl)으로 가른다(<see cref="LOP.ChibiBodyStyles"/>).
     /// 동작(Idle·Run·Happy·Sad·Fall)은 이 몸에 맞춰 손본 클립이 Anim 폴더에 있다 — 여기서는 꽂기만 한다. 하늘 자세만 <see cref="ChibiSkyPoses"/>가 만든다.
     /// </summary>
     public static class ChibiPrefabBuilder
@@ -41,7 +41,7 @@ namespace LOP.CharacterEditor
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
             //  모자·머리 위 카드·별은 정수리 자리를, 철썩 카드는 얼굴 자리를 따른다(ChibiHeadSpots). 위 = 세상 위, 앞 = 몸 앞(기본 자세 기준).
-            AddHeadSpot(animator, LOP.ChibiHeadSpots.HatAnchorName, CrownInModel(Find(modelGo, "Head_Boy")), Quaternion.identity);
+            AddHeadSpot(animator, LOP.ChibiHeadSpots.HatAnchorName, CrownInModel(Find(modelGo, "Hair_Boy")), Quaternion.identity);
             AddHeadSpot(animator, LOP.ChibiHeadSpots.FaceAnchorName, FaceFrontInModel(Find(modelGo, "Head_Boy")), Quaternion.identity);
 
             AddGrip(animator, Find(modelGo, "Skin_Boy"), HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal);
@@ -109,11 +109,14 @@ namespace LOP.CharacterEditor
                 string suffix = LOP.ChibiBodyStyles.SuffixOf(style);
                 var own = LOP.ChibiBodyStyles.DefaultColors(style);
 
-                var head = NewMaterial("Player_Head" + suffix, "Player_HeadMask" + suffix, own);
-                head.SetFloat("_HairInGreen", 1f);
-                head.SetFloat("_OutlineInset", 0.022f);   // 머리 다발 사이 얕은 골에는 선을 긋지 않는다
-                head.SetColor("_RimColor", style == LOP.ChibiBodyStyle.Boy ? new Color(0.40f, 0.42f, 1f) : new Color(1f, 0.62f, 0.42f));
-                head.SetFloat("_RimStrength", 0.1f);
+                var hair = NewMaterial("Player_Hair" + suffix, "Player_HairMask" + suffix, own);
+                hair.SetFloat("_HairInGreen", 1f);
+                hair.SetFloat("_OutlineInset", 0.022f);   // 머리 다발 사이 얕은 골에는 선을 긋지 않는다
+                hair.SetColor("_RimColor", style == LOP.ChibiBodyStyle.Boy ? new Color(0.40f, 0.42f, 1f) : new Color(1f, 0.62f, 0.42f));
+                hair.SetFloat("_RimStrength", 0.1f);
+                Put(modelGo, "Hair" + suffix, hair);
+
+                var head = NewMaterial("Player_Head" + suffix, "Player_SkinMask", own);
                 head.SetTexture("_FaceMap", Texture("Player_Face" + suffix));
                 head.SetTexture("_FaceMask", Texture("Player_FaceMask" + suffix));
                 head.SetFloat("_UseFace", 1f);

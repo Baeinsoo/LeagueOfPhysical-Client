@@ -80,10 +80,10 @@ namespace LOP.Tests
                 string[] Shown() => go.GetComponentsInChildren<SkinnedMeshRenderer>().Select(r => r.name).ToArray();
 
                 ChibiDresser.Dress(go, null, Look(1), Catalog(), Palette());
-                CollectionAssert.AreEquivalent(new[] { "Head_Boy", "Skin_Boy", "Top_Boy", "Bottom_Boy", "Shoes_Boy", "Goggles_Boy" }, Shown());
+                CollectionAssert.AreEquivalent(new[] { "Head_Boy", "Hair_Boy", "Skin_Boy", "Top_Boy", "Bottom_Boy", "Shoes_Boy", "Goggles_Boy" }, Shown());
 
                 ChibiDresser.Dress(go, null, Look(2), Catalog(), Palette());
-                CollectionAssert.AreEquivalent(new[] { "Head_Girl", "Skin_Girl", "Top_Girl", "Bottom_Girl", "Shoes_Girl" }, Shown());
+                CollectionAssert.AreEquivalent(new[] { "Head_Girl", "Hair_Girl", "Skin_Girl", "Top_Girl", "Bottom_Girl", "Shoes_Girl" }, Shown());
                 var face = ChibiFace.ModelFaceRenderer(go);
                 Assert.AreEqual("Head_Girl", face.name);
                 var block = new MaterialPropertyBlock();

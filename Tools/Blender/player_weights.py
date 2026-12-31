@@ -27,9 +27,30 @@ BI = {n: i for i, n in enumerate(BONES)}
 JOINT = np.array([(np.array(SKELETON['world']) @ np.array(b['matrix']))[:3, 3] for b in SKELETON['bones']]) * 1000
 
 _poses = np.load(os.path.join(SOURCE, 'player_poses.npz'))
-assert _poses['bones'].tolist() == BONES
+assert _poses['bones'].tolist() == BONES[:-2]
 #  c_ 로 시작하면 게임 동작, p_ 로 시작하면 관절을 끝까지 꺾어 본 시험 자세. 값은 뼈마다 쉬는 자세에서 옮겨 간 양.
 POSES = dict(zip(_poses['names'].tolist(), _poses['T']))
+
+
+def half_turn(R):
+    a = np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))
+    if a < 1e-6:
+        return np.eye(3)
+    v = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]]) / (2 * np.sin(a))
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + np.sin(a / 2) * K + (1 - np.cos(a / 2)) * K @ K
+
+
+#  보조 뼈(ArmHalf): 팔과 같은 자리에서, 어깨뼈 기준으로 팔이 돈 만큼의 절반만 돈다. 게임에서는 ChibiShoulders 가 돌린다.
+for _p, _t in POSES.items():
+    _more = []
+    for _s in ('Right', 'Left_'):
+        sh, ar, j = _t[BI[_s + 'Shoulder']], _t[BI[_s + 'Arm']], JOINT[BI[_s + 'Arm']] / 1000
+        m = np.eye(4)
+        m[:3, :3] = sh[:3, :3] @ half_turn(sh[:3, :3].T @ ar[:3, :3])
+        m[:3, 3] = (ar @ np.r_[j, 1])[:3] - m[:3, :3] @ j
+        _more.append(m)
+    POSES[_p] = np.concatenate([_t, _more])
 
 STYLES = ('_Boy', '_Girl')
 GAME, TEST = 'c_', 'p_'
@@ -141,21 +162,23 @@ def torso(X):
     return W
 
 
-def along_arm(X, side):
-    """팔을 따라 어깨 -> 위팔 -> 아래팔. 손의 몫은 나누지 않고 따로 준다."""
+def along_arm(X, side, S=None):
+    """팔을 따라 어깨 -> 위팔 -> 아래팔. 손의 몫은 나누지 않고 따로 준다. S = 살이 어깨에서 옆구리로 꺾인 뒤에도 이어서 잰 자리(메시에 들어 있다)."""
     Q = X * [1 if side == 'Left_' else -1, 1, 1]
-    t = (Q - SHOULDER) @ ARM
+    t = (Q - SHOULDER) @ ARM if S is None else S
     W = np.zeros((len(X), len(BONES)))
-    arm, fore, hand = smoothstep(t, -10, 12), smoothstep(t, T_ELBOW - 13, T_ELBOW + 13), smoothstep(t, T_WRIST - 9, T_WRIST + 7)
-    W[:, BI[side + 'Shoulder']], W[:, BI['Spine2']] = (1 - arm) * .6, (1 - arm) * .4
-    W[:, BI[side + 'Arm']], W[:, BI[side + 'ForeArm']] = arm * (1 - fore), arm * fore * (1 - hand)
+    arm, fore, hand = smoothstep(t, -8, 12), smoothstep(t, T_ELBOW - 13, T_ELBOW + 13), smoothstep(t, T_WRIST - 9, T_WRIST + 7)
+    half = 4 * arm * (1 - arm) * .6
+    W[:, BI[side + 'Shoulder']], W[:, BI['Spine2']] = (1 - arm) * (1 - half) * .6, (1 - arm) * (1 - half) * .4
+    W[:, BI[side + 'ArmHalf']] = half
+    W[:, BI[side + 'Arm']], W[:, BI[side + 'ForeArm']] = arm * (1 - half) * (1 - fore), arm * fore * (1 - hand)
     return W, arm * fore * hand, t, Q
 
 
-def arm_part(x, style, side):
+def arm_part(x, style, side, S):
     A = np.zeros((len(x), len(BONES)), bool)
     b = lambda n: BI[side + n]
-    W, hand, t, Q = along_arm(x, side)
+    W, hand, t, Q = along_arm(x, side, S)
     L = ((Q - SHOULDER - T_WRIST * ARM) @ HAND) / HAND_SCALE[style]
     finger, thumb = finger_distance(L), thumb_distance(L)
     d = THUMB[2] - THUMB[0]
@@ -166,8 +189,9 @@ def arm_part(x, style, side):
     r = hand - c
     k1, k2 = smoothstep(L[:, 0], KNUCKLE1 - 6, KNUCKLE1 + 6), smoothstep(L[:, 0], KNUCKLE2 - 5, KNUCKLE2 + 5)
     W[:, b('HandIndex1')], W[:, b('HandIndex2')], W[:, b('Hand')] = r * k1 * (1 - k2), r * k1 * k2, r * (1 - k1)
-    A[:, b('Shoulder')] = A[:, BI['Spine2']] = t < 20
-    A[:, b('Arm')] = (t > -20) & (t < T_ELBOW + 20)
+    A[:, b('Shoulder')] = A[:, BI['Spine2']] = t < 14
+    A[:, b('ArmHalf')] = (t < 26) & (t > -11)
+    A[:, b('Arm')] = (t > -6) & (t < T_ELBOW + 20)
     A[:, b('ForeArm')] = (t > T_ELBOW - 20) & (t < T_WRIST + 12)
     A[:, b('Hand')] = (t > T_WRIST - 14) & (L[:, 0] < KNUCKLE1 + 12)
     A[:, b('HandIndex1')] = (L[:, 0] > KNUCKLE1 - 14) & (L[:, 0] < KNUCKLE2 + 12)
@@ -175,7 +199,7 @@ def arm_part(x, style, side):
     near = (finger - thumb > -9) & (L[:, 0] > -2)
     A[:, b('HandThumb1')], A[:, b('HandThumb2')] = near & (tt < 22), near & (tt > 5)
     fix = (((L[:, 0] > KNUCKLE2 + 7) & (thumb - finger > 5)) | ((tt > 18) & (finger - thumb > 2))
-           | (abs(t - (T_ELBOW + 18)) < 2) | ((L[:, 0] > 4) & (L[:, 0] < 13) & (thumb > 6)))
+           | ((L[:, 0] > 4) & (L[:, 0] < 13) & (thumb > 6)))
     return W, A, fix
 
 
@@ -195,13 +219,22 @@ def top_part(x, style):
         Wa, _, t, Q = along_arm(x, side)
         radius = np.linalg.norm(Q - SHOULDER - t[:, None] * ARM, axis=1)
         g = smoothstep(Q[:, 0], 20, 40) * (1 - smoothstep(radius, 17 if style == '_Girl' else 15, 24)) * smoothstep(Q[:, 2], 188, 204)
-        A[:, BI[side + 'Shoulder']] = (Q[:, 0] > 6) & (Q[:, 2] > 196)
-        A[:, BI[side + 'Arm']] = (Q[:, 0] > 24) & (Q[:, 2] > SLEEVE_BOTTOM[style]) & (radius < 26)
+        A[:, BI[side + 'Shoulder']] = (Q[:, 0] > 6) & (Q[:, 2] > (196 if style == '_Girl' else 216))
+        #  민소매는 몸통에 붙은 옷이라 팔을 안 따라간다.
+        A[:, BI[side + 'Arm']] = (Q[:, 0] > 24) & (Q[:, 2] > SLEEVE_BOTTOM[style]) & (radius < 26) & (style == '_Girl')
+        A[:, BI[side + 'ArmHalf']] = (Q[:, 0] > 20) & (Q[:, 2] > SLEEVE_BOTTOM[style] - 6) & (radius < 32) & (style == '_Girl')
+        if style == '_Boy':
+            Wa[:, BI[side + 'Shoulder']] += Wa[:, BI[side + 'Arm']] + Wa[:, BI[side + 'ArmHalf']]
+            Wa[:, [BI[side + 'Arm'], BI[side + 'ArmHalf']]] = 0
+            low = 1 - smoothstep(Q[:, 2], 216, 234)
+            Wa[:, BI['Spine2']] += Wa[:, BI[side + 'Shoulder']] * low
+            Wa[:, BI[side + 'Shoulder']] *= 1 - low
         W = W * (1 - g[:, None]) + Wa * g[:, None] * (Wa.sum(1, keepdims=True) > 0)
     W /= W.sum(1, keepdims=True)
     A &= ~((x[:, 2] < 178)[:, None] & (W == 0))
     for side, _ in SIDES:
         W[:, BI[side + 'Arm']] *= A[:, BI[side + 'Arm']]
+        W[:, BI[side + 'ArmHalf']] *= A[:, BI[side + 'ArmHalf']]
     return W, A, (x[:, 2] < 178) | (abs(x[:, 0]) < 5)
 
 
@@ -237,7 +270,7 @@ def build(style, names):
     parts = {}
     for k in names:
         x, F = MESH[f'{k}{style}/P'] * 1000, MESH[f'{k}{style}/F']
-        W, A, fix = (arm_part(x, style, 'Left_' if k == 'armL' else 'Right') if k in ('armL', 'armR') else neck_part(x) if k == 'neck'
+        W, A, fix = (arm_part(x, style, 'Left_' if k == 'armL' else 'Right', MESH[f'{k}{style}/S']) if k in ('armL', 'armR') else neck_part(x) if k == 'neck'
                      else top_part(x, style) if k == 'top' else shorts_part(x) if k == 'shorts' else leg_part(x, k))
         A = A | (W > 1e-9)
         W = np.where(W < 1e-9, 0, W)
@@ -252,7 +285,7 @@ def build(style, names):
         keep = np.bincount(shell)[shell] > 50
         used = np.cumsum(keep) - 1
         F = used[F[keep[F].all(1)]]
-        parts[k] = dict(x=x[keep], F=F, W=W[keep], A=A[keep], fix=fix[keep], keep=keep, all=x, back=back)
+        parts[k] = dict(x=x[keep], F=F, W=W[keep], A=A[keep], fix=fix[keep], hem=MESH[f'{k}{style}/S'][first][keep] < -12 if k in ('armL', 'armR') and style == '_Boy' else True, keep=keep, all=x, back=back)
     return parts
 
 
@@ -319,7 +352,7 @@ def springs(parts, links):
         count += len(e)
     for skin, cloth, reach, strength in links:
         f, B, d = nearest(parts[skin]['x'], parts[cloth]['x'], parts[cloth]['F'])
-        m = np.where(d < reach)[0]
+        m = np.where((d < reach) & parts[skin].get('hem', True))[0]
         if len(m):
             stick(m + offset[skin], parts[cloth]['F'][f[m]] + offset[cloth], B[m], strength * .3 * (1 - .6 * d[m] / reach))
     #  한 부위 안에서 따로 떨어진 겹(바지 안감, 신발 목 안쪽)도 본체에 붙인다.
@@ -421,7 +454,7 @@ def links_of(style, names):
     """(살, 옷, 이 거리 안이면 붙인다 mm, 세기). 민소매는 헐렁해서 약하게만."""
     if names is LOWER:
         return [('legL', 'shorts', 9, 1.), ('legR', 'shorts', 9, 1.), ('legL', 'socks', 5, 1.), ('legR', 'socks', 5, 1.), ('socks', 'shoes', 9, 1.)]
-    reach, strength = (7, .25) if style == '_Boy' else (9, 1.)
+    reach, strength = (9, 3.) if style == '_Boy' else (9, 1.)
     return [('armL', 'top', reach, strength), ('armR', 'top', reach, strength), ('neck', 'top', 5, 1.)]
 
 

@@ -353,6 +353,60 @@ namespace LOP.Tests
             finally { Object.DestroyImmediate(face); }
         }
 
+        //  깜박이는 동안 얼굴 위쪽은 감은 눈 칸, 아래쪽은 원래 칸을 읽는다. 볼 표시가 칸마다 다르면 깜박일 때마다 볼도 깜박인다.
+        [TestCase("Boy", 0.71f, 0.8f)]
+        [TestCase("Girl", 0.2f, 0.29f)]
+        [TestCase("Girl", 0.71f, 0.8f)]
+        public void 볼_표시는_아홉_표정에서_똑같다(string who, float left, float right)
+        {
+            var face = new Texture2D(2, 2);
+            try
+            {
+                face.LoadImage(System.IO.File.ReadAllBytes($"Assets/Art/Characters/Player/Textures/Player_Face_{who}.png"));
+                float cell = face.width / 3f;
+                Vector4 Ink(int i)
+                {
+                    var sum = Vector4.zero;
+                    for (float y = 0.235f; y < 0.27f; y += 0.001f)
+                    for (float x = left; x < right; x += 0.001f)
+                    {
+                        var c = face.GetPixel((int)((i % 3 + x) * cell), (int)((2 - i / 3 + y) * cell));
+                        sum += new Vector4(c.r * c.a, c.g * c.a, c.b * c.a, c.a);
+                    }
+                    return sum;
+                }
+
+                var normal = Ink(0);
+                Assert.That(normal.w, Is.GreaterThan(100f), "보통 얼굴에 볼 표시가 있다");
+                for (int i = 1; i < 9; i++)
+                {
+                    var ink = Ink(i);
+                    Assert.That(ink.w / normal.w, Is.EqualTo(1f).Within(0.1f), $"{(LOP.ChibiExpression)i} 볼 표시의 양");
+                    Assert.That((ink / ink.w - normal / normal.w).magnitude, Is.LessThan(0.03f), $"{(LOP.ChibiExpression)i} 볼 표시의 색");
+                }
+            }
+            finally { Object.DestroyImmediate(face); }
+        }
+
+        //  눈알에 비치는 데가 있으면 숯이 됐을 때나 피부색을 바꿨을 때 그 색이 눈 속에 얼룩으로 보인다.
+        [Test]
+        public void 소녀의_어지러운_눈알에는_비치는_데가_없다([Values(0.306f, 0.694f)] float centerX)
+        {
+            var face = new Texture2D(2, 2);
+            try
+            {
+                face.LoadImage(System.IO.File.ReadAllBytes("Assets/Art/Characters/Player/Textures/Player_Face_Girl.png"));
+                float cell = face.width / 3f;
+                for (float r = 0f; r <= 0.95f; r += 0.05f)
+                for (float a = 0f; a < Mathf.PI * 2f; a += 0.1f)
+                {
+                    float x = centerX + Mathf.Cos(a) * r * 0.1f, y = 0.392f + Mathf.Sin(a) * r * 0.108f;
+                    Assert.That(face.GetPixel((int)((2 + x) * cell), (int)((1 + y) * cell)).a, Is.GreaterThan(0.95f), $"({x:F2}, {y:F2})");
+                }
+            }
+            finally { Object.DestroyImmediate(face); }
+        }
+
         //  머리카락은 따로 된 메시라 남는 데 없이 머리색을 받는다 — 표시가 빠진 면은 색을 바꿔도 원래 색으로 남는다.
         [Test]
         public void 머리카락은_빠짐없이_머리색을_받는다([Values("Boy", "Girl")] string who)

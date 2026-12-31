@@ -9,6 +9,7 @@
 }
 .end-text {
     color: rgb(255, 255, 255); font-size: 20px; -unity-text-align: middle-center; white-space: nowrap;
+    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
 }
 
 .hud-box { position: absolute; background-color: var(--arena-glass); border-radius: 16px; padding: 8px 12px; }
@@ -58,6 +59,7 @@
 .notice-text {
     position: absolute; top: 150px; left: 0; transform-origin: left top;
     font-size: 24px; -unity-font-style: bold; -unity-text-align: middle-center;
+    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
 }
 
 .leave-button {
@@ -95,6 +97,7 @@
 .intro-chip-name {
     flex-grow: 1; color: rgb(255, 255, 255); font-size: 22px; -unity-text-align: middle-center; white-space: nowrap; overflow: hidden; max-width: 84px;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-outline-width: 2px; -unity-text-outline-color: rgb(13, 11, 22);
 }
 
 .vignette {
@@ -107,9 +110,10 @@
 .overtake-text {
     position: absolute; right: 18px; width: 160px; top: 0; transform-origin: right top;
     font-size: 30px; -unity-font-style: bold; -unity-text-align: middle-center;
+    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
 }
 
-/* 콤보: 큰 숫자(살짝 기울임)와 식는 막대. 원점이 숫자 가운데. */
+/* 콤보: 장독 뚜껑 위의 숫자(살짝 기울임). 원점이 뚜껑 가운데. */
 .combo-box { position: absolute; width: 0; height: 0; display: none; }
 .combo-text {
     position: absolute; left: -150px; top: -62px; width: 300px; height: 100px; rotate: -6deg;

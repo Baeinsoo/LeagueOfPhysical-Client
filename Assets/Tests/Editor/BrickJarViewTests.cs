@@ -710,14 +710,44 @@ namespace LOP.Tests
         {
             using var s = AtBigJar(out var me);
             while (me.BigHp > 1) { s.Strike(me, true); s.Run(0.12f); }
+            float close = s.View.Feel.Close, spread = Spread(s);
+            Assert.Greater(close, 0.5f, "준비: 다가가 있다");
             s.Strike(me, true);
             s.Run(BrickJarTiming.BigHush * 0.5f);
             Assert.AreEqual(21, me.Idx, "준비: 규칙은 이미 깼다");
+            Assert.GreaterOrEqual(s.View.Feel.Close, close - 1e-3f, "숨죽이는 동안 화면이 물러나지 않는다");
+            Assert.GreaterOrEqual(Spread(s), spread - 1e-3f, "숨죽이는 동안 틈이 도로 붙지 않는다");
             Assert.AreEqual(0, s.Count(BrickJarHappening.BigBreak));
             Assert.IsTrue(s.View.Mine.Tower.IsBigFront);
             s.Run(BrickJarTiming.BigHush);
             Assert.AreEqual(1, s.Count(BrickJarHappening.BigBreak));
             Assert.IsFalse(s.View.Mine.Tower.IsBigFront);
+        }
+
+        //  큰 장독 조각들이 제자리에서 벌어진 거리의 합.
+        private static float Spread(Stage s)
+        {
+            var split = s.View.Mine.Root.Find("Stack/Big/Split");
+            float sum = 0f;
+            for (int i = 0; i < split.childCount; i++) sum += (split.GetChild(i).localPosition - s.View.Look.BigPieces[i].At).magnitude;
+            return sum;
+        }
+
+        [Test]
+        public void 엽전은_떨어질_때_도자기_소리를_안_낸다()
+        {
+            using var look = new BrickJarLook();
+            using var fx = new BrickJarFx(look);
+            var root = new GameObject("Root");
+            int clacks = 0;
+            fx.Clacked += (small, power) => clacks++;
+            fx.Coins(root.transform, true, Vector3.up * 2f, 0, 20, 4f);
+            for (int i = 0; i < 90; i++) fx.Step(Dt, null, null, false);
+            Assert.AreEqual(0, clacks);
+            fx.Crumbs(root.transform, Vector3.up * 2f, 0, 20, 4f);
+            for (int i = 0; i < 60; i++) fx.Step(Dt, null, null, false);
+            Object.DestroyImmediate(root);
+            Assert.Greater(clacks, 0, "양성 대조: 도자기는 낸다");
         }
 
         [Test]

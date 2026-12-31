@@ -133,6 +133,7 @@ namespace LOP.UI
         public bool ComboHot { get; private set; }
         /// <summary>콤보를 이은 채 터뜨린 횟수(0~3) = 뚜껑에 간 금의 수. 망치가 닿은 때가 아니라 쾅 하는 때 는다.</summary>
         public int ComboCracks { get; private set; }
+        private const int MaxCracks = 3;
         /// <summary>곧 식는 정도, 막 오른 정도, 막 터뜨린 정도(모두 0~1).</summary>
         public float ComboHeat { get; private set; }
         public float ComboHit { get; private set; }
@@ -307,7 +308,7 @@ namespace LOP.UI
             ComboSlam = slam >= 0f && slam < SlamSeconds ? Square(1f - slam / SlamSeconds) : 0f;
             pop = Mathf.Max(pop, 0.95f * ComboSlam);
             if (combo == 0) ComboCracks = 0;
-            else if (slam >= 0f) ComboCracks = BrickConfig.FuseStage(combo);
+            else if (slam >= 0f) ComboCracks = Mathf.Min(MaxCracks, BrickConfig.FuseStage(combo));
             ComboHeat = combo > 0 ? Mathf.Clamp01(1f - BrickJarRead.FuseSeconds(me, local) / HeatSeconds) : 0f;
             bool full = me != null && BrickJarRead.IsFull(me, local);
             ComboHot = full || slam < SlamSeconds;

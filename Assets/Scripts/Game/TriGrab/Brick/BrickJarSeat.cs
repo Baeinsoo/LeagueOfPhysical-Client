@@ -57,7 +57,7 @@ namespace LOP
             public Vector3 EyeForward;
         }
 
-        private enum CueKind { Sound, Hit, Press, Pop, Burst, Clang, Whoosh, Bonk, FullPop, BigBreak, Shower }
+        private enum CueKind { Sound, Hit, Press, Pop, Burst, Clang, Whoosh, Bonk, FullPop, BigLast, BigBreak, Shower }
 
         /// <summary>시간표 한 줄.</summary>
         private struct Cue
@@ -116,6 +116,8 @@ namespace LOP
         public float Hint => bleed;
         /// <summary>망치가 다 찼거나 여러 층을 깨는 중 — 카메라가 한 걸음 물러난다.</summary>
         public bool Hyped { get; private set; }
+        /// <summary>큰 장독을 얼마나 깼나(0~1) — 카메라가 그만큼 다가간다. 앞에 없으면 0.</summary>
+        public float BigClose { get; private set; }
         /// <summary>아직 안 끝난 시간표가 있나(시험용).</summary>
         public bool Busy => cues.Count > 0;
         /// <summary>이번 프레임에 새로 쳤나 — 고개 돌리기를 멈춘다.</summary>
@@ -214,11 +216,18 @@ namespace LOP
                 Add(new Cue { At = now + 0.01f, Kind = CueKind.Hit, Dir = s.Dir, Index = -1 });
                 return;
             }
-            lastBurstAt = now + 0.02f;
+            lastBurstAt = now + (mine ? BrickJarTiming.BigHush : 0.02f);
             blastAt = lastBurstAt;
+            if (mine)
+            {
+                Add(new Cue { At = now + 0.01f, Kind = CueKind.BigLast, Dir = s.Dir });
+                Say(now + 0.01f, BrickWallSfx.Knock, 1f, 1.25f);
+                Say(now + 0.01f, BrickWallSfx.Suck, 1f, 0.8f);
+            }
             Add(new Cue { At = lastBurstAt, Kind = CueKind.BigBreak, Dir = s.Dir, From = s.From, Count = s.Broken });
             if (!mine) return;
             Say(lastBurstAt, BrickWallSfx.Mega, 1f, 0.82f);
+            Say(lastBurstAt + 0.05f, BrickWallSfx.Coins, 0.9f, 1f);
             Say(lastBurstAt + 0.1f, BrickWallSfx.Cheer, 0.8f, 1f);
         }
 
@@ -307,11 +316,21 @@ namespace LOP
                     Tower.HitBig(c.Dir, Hurt(p));
                     Tell(BrickJarHappening.BigHit);
                     if (!mine) break;
-                    Flash(c.Dir, true, 1.1f, now);
-                    shared.Sound?.Invoke(BrickWallSfx.Pyong, 0.5f, 0.85f + 0.35f * Hurt(p));
-                    shared.Sound?.Invoke(BrickWallSfx.Knock, 0.95f, 0.75f + 0.45f * Hurt(p));
-                    feel.AddShake(0.34f);
-                    feel.Pause(0.02f);
+                    float hurt = Hurt(p);
+                    Flash(c.Dir, true, 0.9f + 0.5f * hurt, now);
+                    shared.Sound?.Invoke(BrickWallSfx.Pyong, 0.5f, 0.85f + 0.35f * hurt);
+                    shared.Sound?.Invoke(BrickWallSfx.Knock, 0.95f, 0.75f + 0.45f * hurt);
+                    shared.Sound?.Invoke(BrickWallSfx.Coin0 + p.BigHp % 3, 0.5f, 0.95f + 0.3f * hurt);
+                    //  연타하는 동안 화면이 멈추거나 크게 흔들리면 버벅여 보인다 — 센 것은 마지막 한 대에 몰아 둔다.
+                    feel.AddShake(0.2f + 0.12f * hurt);
+                    feel.AddPunch(0.16f + 0.26f * hurt);
+                    if (hurt > 0.8f) shared.Fx.Focus(0.3f);
+                    break;
+                case CueKind.BigLast:
+                    Tower.ShakeBig(1f);
+                    Flash(c.Dir, true, 1.05f, now);
+                    shared.Fx.Focus(0.8f);
+                    feel.Pause(BrickJarTiming.BigHush);
                     break;
                 case CueKind.Hit:
                     if (!mine) break;
@@ -521,7 +540,10 @@ namespace LOP
             TickClock(left, p.FuseUntilTick);
             Help(f, p, big);
             Demo(f, p, big, out float near, out float tap);
-            Tower.SetBigHurt(Hurt(p));
+            //  마지막 한 대 뒤 터지기를 기다리는 동안: 규칙은 이미 다음 층이라 남은 횟수가 도로 가득이다.
+            float hurt = big && Pending() ? 1f : Hurt(p);
+            Tower.SetBigHurt(hurt);
+            BigClose = big && !p.Done ? hurt : 0f;
             Tower.Step(new BrickJarTower.Mood
             {
                 Time = f.Now, Dt = f.Dt, Sky = f.Sky,

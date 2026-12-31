@@ -37,6 +37,7 @@ namespace LOP
         private GameObject world;
         private Material padMaterial;
         private Mesh padRing;
+        private readonly BrickJarWarmUp warmUp = new BrickJarWarmUp();
         private KnockbackLateUpdateDriver driver;
 
         public BrickJarView(BrickWallClientState state, CameraController cameraController = null, BrickWallArenaDecor decor = null,
@@ -67,6 +68,7 @@ namespace LOP
         public BrickJarLook Look => shared.Look;
         public BrickJarFx Pieces => shared.Fx;
         public BrickWallStunFx Stun { get; private set; }
+        internal BrickJarWarmUp WarmUp => warmUp;
 
         public BrickJarSeat SeatOf(string entityId) =>
             entityId != null && places.TryGetValue(entityId, out var place) ? place.Seat : null;
@@ -113,7 +115,7 @@ namespace LOP
             var eye = camera != null ? camera.transform.rotation : Quaternion.identity;
             dt = Mathf.Min(dt, 0.05f);
             var my = Mine;
-            float drawn = shared.Feel.Step(dt, my != null && my.Hyped);
+            float drawn = shared.Feel.Step(dt, my != null && my.Hyped, my != null ? my.BigClose : 0f);
             if (match == null)
             {
                 Stun.HideAll();
@@ -156,6 +158,7 @@ namespace LOP
             }
             shared.Fx.Step(drawn, camera, my != null ? my.Root : null, state.Me != null && state.Me.Done);
             RemoveGone();
+            if (players.Count > 0) warmUp.Step(camera, shared, world.transform, Mine);
         }
 
         private GameObject VisualOf(string entityId) =>

@@ -127,6 +127,8 @@ namespace LOP
             trailPoints = new Vector3[TrailSteps * 3];
             trailColors = new Color[TrailSteps * 3];
             trailMesh = TrailMesh();
+            //  색 칸도 처음부터 둔다 — 첫 스윙에서 구성이 바뀌면 그래픽 장치가 그때 다시 준비한다.
+            trailMesh.SetColors(trailColors);
             trail = BrickWallLook.MeshObject("Trail", stage, trailMesh, look.Trail, Vector3.zero, Quaternion.identity, Vector3.one).transform;
             trailRenderer = trail.GetComponent<Renderer>();
             trail.gameObject.SetActive(false);

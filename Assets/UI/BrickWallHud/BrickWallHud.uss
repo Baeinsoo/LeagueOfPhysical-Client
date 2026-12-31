@@ -113,25 +113,21 @@
     -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
 }
 
-/* 콤보: 큰 숫자(살짝 기울임)와 식는 막대. 원점이 숫자 가운데. */
+/* 콤보: 장독 뚜껑 위의 숫자(살짝 기울임). 원점이 뚜껑 가운데. */
 .combo-box { position: absolute; width: 0; height: 0; display: none; }
 .combo-text {
-    position: absolute; left: -150px; top: -50px; width: 300px; height: 100px; rotate: -6deg;
-    color: rgb(255, 197, 49); font-size: 76px; -unity-text-align: middle-center; white-space: nowrap; padding: 0; margin: 0;
+    position: absolute; left: -150px; top: -62px; width: 300px; height: 100px; rotate: -6deg;
+    color: rgb(255, 197, 49); font-size: 64px; -unity-text-align: middle-center; white-space: nowrap; padding: 0; margin: 0;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
-    -unity-text-outline-width: 4px; -unity-text-outline-color: rgb(45, 33, 80);
+    -unity-text-outline-width: 3px; -unity-text-outline-color: rgb(45, 33, 80);
 }
-.combo-text--lost { color: rgb(154, 146, 181); left: 0; top: 0; width: 220px; }
-.combo-text--right { left: -110px; }
-.combo-track {
-    position: absolute; left: -75px; top: 46px; width: 150px; height: 12px; border-radius: 6px;
-    background-color: rgba(45, 33, 80, 0.85); overflow: hidden;
+.combo-text--lost { color: rgb(154, 146, 181); display: none; }
+.combo-word {
+    position: absolute; left: -60px; top: 16px; width: 120px; height: 28px; rotate: -6deg;
+    color: rgb(255, 233, 196); font-size: 22px; -unity-text-align: middle-center; white-space: nowrap; padding: 0; margin: 0;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
 }
-.combo-fuse { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 6px; }
-.combo-lost { position: absolute; left: -110px; top: -50px; width: 220px; height: 100px; display: none; }
-.combo-half { position: absolute; top: 0; width: 110px; height: 100px; overflow: hidden; }
-.combo-half--left { left: 0; }
-.combo-half--right { left: 110px; }
+.combo-lid { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; }
 
 .help { position: absolute; left: 0; transform-origin: left top; top: 64px; align-items: center; display: none; }
 .help-text {

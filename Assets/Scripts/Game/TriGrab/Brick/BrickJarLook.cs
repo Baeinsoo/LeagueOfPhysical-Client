@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -45,6 +46,8 @@ namespace LOP
         public Mesh Jar, SmallJar, Plate, SmallPlate, Core, Quad, Rays;
         public Mesh PedestalBase, PedestalColumn, PedestalBand, PedestalTop, PedestalRim, Cube;
         public Mesh HammerBody, HammerBellows, HammerCap, HammerBand, Stick, Grip, Knob, Star;
+        /// <summary>큰 장독에서 쏟아지는 엽전(가운데 구멍).</summary>
+        public Mesh Coin;
         /// <summary>큰 장독 조각을 다 맞춰 한 덩어리로 만든 것.</summary>
         public Mesh BigWhole;
         public BrickJarMeshes.Piece[] JarPieces, JarPiecesFine, BigPieces, SmallPieces;
@@ -77,6 +80,10 @@ namespace LOP
             tints.Clear();
         }
 
+        /// <summary>만들어 둔 모양과 재질 모두(미리 그려 두기용).</summary>
+        public IEnumerable<Mesh> Meshes => owned.OfType<Mesh>();
+        public IEnumerable<Material> Materials => owned.OfType<Material>();
+
         private T Own<T>(T o) where T : Object
         {
             o.hideFlags = HideFlags.DontSave;
@@ -100,6 +107,11 @@ namespace LOP
             BigPieces = Own(BrickJarMeshes.Shatter(
                 BrickJarMeshes.JarProfile(BrickJarShape.BigRadius, BrickJarShape.BigHeight), 12, 5, 0.10f, 21));
             BigWhole = Own(BrickJarMeshes.Whole("BigWhole", BigPieces));
+            Coin = Own(BrickJarMeshes.Lathe("JarCoin", new[]
+            {
+                new Vector2(0.055f, 0.035f), new Vector2(0.055f, 0f), new Vector2(0.15f, 0f), new Vector2(0.165f, 0.0175f),
+                new Vector2(0.15f, 0.035f), new Vector2(0.055f, 0.035f),
+            }, 18, false));
             var small = BrickJarMeshes.JarProfile(BrickJarShape.SmallRadius, H);
             SmallJar = Own(BrickJarMeshes.Lower(BrickJarMeshes.Lathe("SmallJar", small, 32, true, H * 0.62f, H * 0.73f), H * 0.5f));
             SmallPieces = Own(BrickJarMeshes.Shatter(small, 6, 2, 0.045f, 5));
@@ -177,7 +189,7 @@ namespace LOP
             SmallPlateFrame.SetFloat("_Fill", 1f);
             SmallPlateFrame.SetColor("_On", BrickWallLook.Hex("#ffe2a0"));
 
-            CoreGlow = Fx(new Color(2.4f, 0.95f, 0.22f, 1f), false, null, 2450);
+            CoreGlow = Fx(new Color(1.15f, 0.30f, 0.05f, 1f), false, null, 2450);
             CoreGlow.SetFloat("_Cull", 2f);
 
             var dot = Own(BrickJarTextures.Dot());

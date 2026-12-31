@@ -44,10 +44,11 @@ namespace LOP.UI
         private readonly List<Label> tagLabels = new List<Label>();
 
         private VisualElement root, stats, rankBox, rankRowsLayer, progressFill, endPill, tagsLayer, vignette;
-        private VisualElement comboBox, comboFuse, comboTrack, intro, introChipsLayer, lesson, lessonImage, help;
-        private Label remainingText, totalText, timeText, rankText, endText, comboText, helpText, helpExtra;
-        private Label noticeText, countText, overtakeText, introTitle, introSub, lostLeft, lostRight;
-        private VisualElement lost;
+        private VisualElement comboBox, intro, introChipsLayer, lesson, lessonImage, help;
+        private Label remainingText, totalText, timeText, rankText, endText, comboText, comboWord, helpText, helpExtra;
+        private Label noticeText, countText, overtakeText, introTitle, introSub;
+        private Label lost;
+        private ComboLidElement comboLid;
         private Texture2D vignetteTex;
         private IVisualElementScheduledItem tick;
         private Button leave;
@@ -81,11 +82,9 @@ namespace LOP.UI
             rankRowsLayer = Root.Q<VisualElement>("rank-rows");
             comboBox = Root.Q<VisualElement>("combo-box");
             comboText = Root.Q<Label>("combo-text");
-            comboTrack = Root.Q<VisualElement>("combo-track");
-            comboFuse = Root.Q<VisualElement>("combo-fuse");
-            lost = Root.Q<VisualElement>("combo-lost");
-            lostLeft = Root.Q<Label>("combo-lost-left");
-            lostRight = Root.Q<Label>("combo-lost-right");
+            comboWord = Root.Q<Label>("combo-word");
+            comboLid = Root.Q<ComboLidElement>("combo-lid");
+            lost = Root.Q<Label>("combo-lost");
             help = Root.Q<VisualElement>("help");
             helpText = Root.Q<Label>("help-text");
             helpExtra = Root.Q<Label>("help-extra");
@@ -163,22 +162,25 @@ namespace LOP.UI
             SetPos(comboBox, w * 0.5f - Mathf.Min(ComboLeft * unit, w * 0.5f - ComboEdge * unit), h * 0.5f - ComboUp * unit);
 
             Show(comboText, combo > 0);
-            Show(comboTrack, combo > 0);
+            //  터뜨린 순간 숫자가 커져 아래 글자를 덮는다.
+            Show(comboWord, combo > 0 && viewModel.ComboSlam < 0.15f);
             Show(lost, falling);
             if (combo > 0)
             {
                 if (shownCombo != combo)
                 {
                     shownCombo = combo;
-                    comboText.text = BrickWallHudViewModel.Num(combo) + "<size=40%> 콤보</size>";
+                    comboText.text = BrickWallHudViewModel.Num(combo);
                 }
                 SetColor(comboText, viewModel.ComboHot ? ComboGold : Color.white);
                 SetScale(comboText, Mathf.Round(viewModel.ComboScale * 40f) / 40f);
-                float left = Mathf.Round(viewModel.ComboFuse * 200f) / 2f;
-                if (!Mathf.Approximately(comboFuse.style.width.value.value, left)) comboFuse.style.width = Length.Percent(left);
-                var heat = Color.Lerp(FuseCold, FuseHot, Mathf.Round(viewModel.ComboFuse * 20f) / 20f);
-                if (comboFuse.style.backgroundColor.value != heat) comboFuse.style.backgroundColor = heat;
             }
+            comboLid.Draw(new ComboLidElement.Look
+            {
+                On = combo > 0, Time = Time.time, Fuse = viewModel.ComboFuse, Heat = viewModel.ComboHeat, Hit = viewModel.ComboHit,
+                Slam = viewModel.ComboSlam, Hot = viewModel.ComboHot, Cracks = viewModel.ComboCracks,
+                Broken = falling ? viewModel.LostAge / BrickWallHudViewModel.LostSeconds : 1f,
+            });
             if (falling) DropLost(viewModel.LostCombo, viewModel.LostAge / BrickWallHudViewModel.LostSeconds);
         }
 
@@ -192,19 +194,14 @@ namespace LOP.UI
         }
 
         private static readonly Color ComboGold = new Color(1f, 0.839f, 0.251f);
-        private static readonly Color FuseCold = new Color(1f, 0.353f, 0.165f), FuseHot = new Color(1f, 0.773f, 0.192f);
 
-        //  끊긴 숫자: 반으로 갈라져 양쪽으로 기울며 떨어진다.
+        //  끊긴 숫자: 조각난 뚜껑과 함께 기울며 떨어진다.
         private void DropLost(int combo, float k)
         {
             string text = BrickWallHudViewModel.Num(combo);
-            if (lostLeft.text != text) { lostLeft.text = text; lostRight.text = text; }
-            float fall = 130f * k * k;
-            lost.style.translate = new Translate(0f, fall);
-            lostLeft.parent.style.translate = new Translate(-26f * k, 0f);
-            lostRight.parent.style.translate = new Translate(26f * k, 0f);
-            lostLeft.parent.style.rotate = new Rotate(new Angle(-50f * k, AngleUnit.Degree));
-            lostRight.parent.style.rotate = new Rotate(new Angle(50f * k, AngleUnit.Degree));
+            if (lost.text != text) lost.text = text;
+            lost.style.translate = new Translate(0f, 190f * k * k - 30f * k);
+            lost.style.rotate = new Rotate(new Angle(-6f + 40f * k, AngleUnit.Degree));
             SetOpacity(lost, Mathf.Clamp01((1f - k) * 2.5f));
         }
 
@@ -478,7 +475,7 @@ namespace LOP.UI
                 Vector2 at = default;
                 bool visible = camera != null && viewModel.TryTowerTop(tags[i].EntityId, out var world) && ToPanel(panel, camera, world, out at);
                 visible = visible && !(at.x > hideFrom && at.x < hideTo && at.y > hideBelow)
-                    && !(viewModel.Combo > 0 && Mathf.Abs(at.x - comboBox.style.left.value.value) < 120f * unit && Mathf.Abs(at.y - comboBox.style.top.value.value) < 75f * unit);
+                    && !(viewModel.Combo > 0 && Mathf.Abs(at.x - comboBox.style.left.value.value) < 120f * unit && Mathf.Abs(at.y - comboBox.style.top.value.value) < 105f * unit);
                 Show(label, visible);
                 if (!visible) continue;
                 SetPos(label, at.x, at.y);

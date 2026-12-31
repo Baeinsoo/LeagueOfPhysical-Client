@@ -342,13 +342,13 @@ namespace LOP
         public const float Back = 7.25f;
         public const float Height = 3.05f;
         public const float LookHeight = 1.80f;
-        /// <summary>망치가 다 차면 보는 곳이 이만큼 오르고 화각이 넓어진다. 큰 한 방엔 순간 당긴다.</summary>
-        private const float HypeLookUp = 0.22f, HypeWiden = 2.6f, PunchNarrow = 1.8f;
+        /// <summary>망치가 다 차면 보는 곳이 이만큼 오르고 화각이 넓어진다. 큰 한 방엔 순간, 큰 장독은 칠수록 당긴다.</summary>
+        private const float HypeLookUp = 0.22f, HypeWiden = 2.6f, PunchNarrow = 1.8f, CloseNarrow = 3.4f;
         /// <summary>떨림 폭(옆, 위)과 빠르기, 덜컥 내려앉는 폭(m).</summary>
         private const float ShakeSide = 0.16f, ShakeUp = 0.20f, ShakeSpeed = 31f, KickDown = 0.10f;
 
-        public static float FieldOfViewFor(float aspect, float hype = 0f, float punch = 0f) =>
-            Mathf.Max(FieldOfView, 2f * Mathf.Atan(HalfWidth / Mathf.Max(0.1f, aspect)) * Mathf.Rad2Deg) + HypeWiden * hype - PunchNarrow * punch * punch;
+        public static float FieldOfViewFor(float aspect, float hype = 0f, float punch = 0f, float close = 0f) =>
+            Mathf.Max(FieldOfView, 2f * Mathf.Atan(HalfWidth / Mathf.Max(0.1f, aspect)) * Mathf.Rad2Deg) + HypeWiden * hype - PunchNarrow * punch * punch - CloseNarrow * close;
 
         /// <summary>한 방의 무게가 만드는 카메라 어긋남(옆, 위 — m). 셀수록 제곱으로 커져 작은 타격엔 거의 안 흔들린다.</summary>
         public static Vector2 ShakeOffset(float shake, float kick, float now)

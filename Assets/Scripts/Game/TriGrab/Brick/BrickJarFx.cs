@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Random = UnityEngine.Random;
@@ -56,6 +57,7 @@ namespace LOP
         private readonly Shard[] shards = new Shard[ShardLimit];
         private readonly Glint[] glints = new Glint[GlintLimit];
         private readonly ParticleSystem dust, sparks, chips, confetti;
+        private readonly List<ParticleSystem> unseen;
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private readonly Transform lines;
         private readonly Renderer linesRenderer;
@@ -96,6 +98,7 @@ namespace LOP
             chips = Particles("Chips", look.Chip, 1.1f);
             confetti = Particles("Confetti", look.Confetti, 0.35f);
             ShapeConfetti(confetti);
+            unseen = new List<ParticleSystem> { dust, sparks, chips, confetti };
             var lineObject = BrickWallLook.MeshObject("Lines", parent, look.Quad, look.Lines, Vector3.zero, Quaternion.identity, Vector3.one);
             lines = lineObject.transform;
             linesRenderer = lineObject.GetComponent<Renderer>();
@@ -250,7 +253,7 @@ namespace LOP
 
         private void Clack(ref Shard s, Vector3 at)
         {
-            if (!s.Mine) return;
+            if (!s.Mine || s.Filter.sharedMesh == look.Coin) return;
             float power = Mathf.Clamp01(-s.Velocity.y / 14f);
             bool small = s.Scale < 0.8f;
             if (s.Bounces == 1)
@@ -377,6 +380,37 @@ namespace LOP
             s.Body.SetPositionAndRotation(at, root.rotation);
             s.Body.localScale = Vector3.one * scale;
             s.Body.gameObject.SetActive(true);
+        }
+
+        /// <summary>엽전을 위로 뿌린다. <paramref name="side"/>가 0이면 양옆으로.</summary>
+        public void Coins(Transform root, bool mine, Vector3 at, int side, int count, float up)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float to = side != 0 ? side : Random.value < 0.5f ? -1f : 1f;
+                Throw(root, mine, look.Coin, root.TransformPoint(at + Random.insideUnitSphere * 0.25f), look.Gold,
+                    root.TransformDirection(new Vector3(to * Random.Range(1.2f, 5f), Random.Range(0.5f, 1f) * up, Random.Range(-1.6f, 1f))),
+                    2.4f, Random.Range(0.85f, 1.15f));
+            }
+        }
+
+        /// <summary>큰 장독의 잔조각. <paramref name="side"/>가 0이면 양옆으로.</summary>
+        public void Crumbs(Transform root, Vector3 at, int side, int count, float up)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float to = side != 0 ? side : i % 2 * 2f - 1f;
+                Throw(root, true, look.SmallPieces[i % look.SmallPieces.Length].Mesh, root.TransformPoint(at + Random.insideUnitSphere * 0.4f), look.BigGlaze,
+                    root.TransformDirection(new Vector3(to * Random.Range(2f, 8f), Random.Range(0.35f, 1f) * up, Random.Range(-1f, 2f))),
+                    1.4f, Random.Range(0.4f, 0.8f));
+            }
+        }
+
+        /// <summary>화면 가장자리 집중선만 잠깐.</summary>
+        public void Focus(float strength)
+        {
+            linesAlpha = Mathf.Max(linesAlpha, strength);
+            linesFade = 4.2f;
         }
 
         //  떨어질 자리를 먼저 고르고 거기 닿게 던진다.
@@ -602,6 +636,17 @@ namespace LOP
         }
 
         // ── 연기·불꽃 ─────────────────────────────────────
+
+        /// <summary>알갱이를 종류마다 아주 작게 띄운다(미리 그려 두기용). 모두 화면에 한 번씩 잡혔으면 true.</summary>
+        public bool WarmUp(Vector3 at, float size)
+        {
+            for (int i = unseen.Count - 1; i >= 0; i--)
+            {
+                if (unseen[i].GetComponent<Renderer>().isVisible) unseen.RemoveAt(i);
+                else Emit(unseen[i], at, Vector3.zero, size, 0.1f, Color.white);
+            }
+            return unseen.Count == 0;
+        }
 
         public void Puff(Vector3 at, Vector3 velocity, float size, float life) =>
             Emit(dust, at, velocity, size, life, Color.Lerp(SmokeLight, SmokeWarm, Random.value));

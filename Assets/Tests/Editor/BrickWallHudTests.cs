@@ -84,6 +84,37 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 콤보_뚜껑의_금은_쾅_하는_순간에_하나씩_늘고_식기_직전에_달아오른다()
+        {
+            var state = Live(out var me);
+            double tick = 10;
+            var vm = Hud(state, () => tick);
+            me.Combo = 4;
+            me.Idx = 4;
+            me.FuseUntilTick = 100;
+            vm.Tick(1f);
+            Assert.AreEqual((0, 0f), (vm.ComboCracks, vm.ComboHeat));
+            me.Combo = 5;
+            me.Megas = 1;
+            vm.Tick(2f);
+            Assert.AreEqual(0, vm.ComboCracks, "망치가 닿아 터지기 전");
+            vm.Tick(2f + BrickJarTiming.BoomAt(1) + 0.01f);
+            Assert.AreEqual(1, vm.ComboCracks);
+            Assert.Greater(vm.ComboSlam, 0.5f);
+            me.Combo = 58;
+            vm.Tick(3f);
+            Assert.AreEqual(3, vm.ComboCracks, "셋에서 멈춘다 — 뚜껑이 끝없이 커지지 않는다");
+            me.Combo = 5;
+            tick = 95;
+            vm.Tick(4f);
+            Assert.Greater(vm.ComboHeat, 0.5f);
+            tick = 101;
+            vm.Tick(5f);
+            Assert.AreEqual((0, 0f), (vm.ComboCracks, vm.ComboHeat), "끊겼다");
+            vm.Dispose();
+        }
+
+        [Test]
         public void 기절하면_방금_틀린_문제의_색을_그_색으로_알려_주고_길면_한마디_더()
         {
             var state = Live(out var me);
@@ -258,7 +289,7 @@ namespace LOP.Tests
         public void HUD에_판_넷과_번개_글자가_없고_입장_제목_예시_이름표_자리가_있다()
         {
             var tree = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/BrickWallHud/BrickWallHud.uxml").Instantiate();
-            foreach (var here in new[] { "combo-box", "combo-fuse", "combo-lost", "help", "lesson-image", "intro-chips" }) Assert.IsNotNull(tree.Q(here), here);
+            foreach (var here in new[] { "combo-box", "combo-lid", "combo-word", "combo-lost", "help", "lesson-image", "intro-chips" }) Assert.IsNotNull(tree.Q(here), here);
             foreach (var gone in new[] { "panel-0", "panel-arrow-0", "hint", "zap-toast", "tier-line", "why-card" }) Assert.IsNull(tree.Q(gone), gone);
             foreach (var label in tree.Query<Label>().ToList())
                 Assert.IsFalse(label.text.Contains("벽돌") || label.text.Contains("허물"), label.name + " " + label.text);

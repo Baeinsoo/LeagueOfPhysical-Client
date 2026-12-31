@@ -69,14 +69,12 @@ namespace LOP
         private readonly MeshRenderer[] smallPlates = new MeshRenderer[2];
         private readonly BrickWallFace word;
         private readonly BrickWallFace[] smallWords = new BrickWallFace[2];
-        private BrickWallFace bigFace;
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
 
         private BrickCell cell;
         private int floor = -1, height;
         private bool bigShown, wordsShown, plateGone;
-        private string bigMood;
-        private float drop, dropSpeed, dropPull, hang, squash, bigShake;
+        private float drop, dropSpeed, dropPull, hang, squash, bigShake, lean, leanSpeed, shove;
         private bool heavyLanding;
 
         public BrickJarTower(BrickJarLook look, BrickJarFx fx, Transform stage, Color seatColor, bool mine, bool shadows)
@@ -141,6 +139,7 @@ namespace LOP
         public int MissHere { get; private set; }
         /// <summary>문제 글자가 지금 보이나.</summary>
         public bool WordsShown => wordsShown;
+        public bool PrepareWords(string letters) => word == null || word.Prepare(letters);
         //  세 층 넘게 떠 있으면 가로 화면 위로 벗어난다.
         public bool WordsInSight => wordsShown && drop <= 2f * H + 0.01f;
 
@@ -253,12 +252,12 @@ namespace LOP
             if (anyBig && !bigShown) MendBig();
             bigShown = anyBig;
             big.gameObject.SetActive(anyBig);
-            if (!anyBig) bigFace?.Hide();
         }
 
         private void MendBig()
         {
             System.Array.Clear(bigGone, 0, bigGone.Length);
+            lean = leanSpeed = shove = 0f;
             if (bigPieces == null) return;
             foreach (var piece in bigPieces) piece.gameObject.SetActive(true);
             Split(false);
@@ -272,7 +271,7 @@ namespace LOP
 
         private void WriteWords()
         {
-            wordsShown = false;
+            HideWords();
             if (!mine || cell == null || cell.Big) return;
             word?.Show(BrickJarInk.Name(cell.Word), BrickJarInk.Of(cell.Ink), Color.clear, Color.clear, null, false);
             for (int side = 0; side < 2; side++)
@@ -395,7 +394,7 @@ namespace LOP
         private void StepFront(in Mood m)
         {
             bigShake = Mathf.Max(0f, bigShake - m.Dt * 7f);
-            if (bigShown) PoseBig(m.Time);
+            if (bigShown) PoseBig(m.Time, m.Dt);
             var row = rows[0];
             for (int side = 0; side < 2; side++)
             {
@@ -471,69 +470,84 @@ namespace LOP
         /// <summary>큰 장독이 한 번 움찔한다.</summary>
         public void ShakeBig(float amount) => bigShake = Mathf.Max(bigShake, amount);
 
-        private void PoseBig(float time)
+        //  맞은 반대쪽으로 기우뚱했다가 용수철처럼 돌아온다. 프레임이 느려도 튀지 않게 잘게 나눠 셈한다.
+        private void Sway(float dt)
+        {
+            const float Stiff = 1500f, Drag = 17f, Slice = 1f / 120f;
+            for (float left = Mathf.Min(dt, 0.1f); left > 0f; left -= Slice)
+            {
+                float step = Mathf.Min(left, Slice);
+                leanSpeed -= (lean * Stiff + leanSpeed * Drag) * step;
+                lean += leanSpeed * step;
+            }
+            shove *= Mathf.Exp(-14f * dt);
+        }
+
+        private void PoseBig(float time, float dt)
         {
             float hurt = cell != null && cell.Big ? bigHurt : 0f;
-            big.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(time * 70f) * bigShake * 4f);
-            big.localScale = Vector3.one * (1f + 0.06f * bigShake);
-            float swell = (0.62f + 0.3f * hurt) * (1f + 0.03f * Mathf.Sin(time * 20f)) * 1.05f;
+            Sway(dt);
+            big.localPosition = new Vector3(shove, big.localPosition.y, 0f);
+            big.localRotation = Quaternion.Euler(0f, 0f, lean);
+            big.localScale = new Vector3(1f - 0.05f * bigShake, 1f + 0.06f * bigShake, 1f);
+            float swell = (0.60f + 0.20f * hurt) * (1f + 0.03f * Mathf.Sin(time * 20f)) * 1.05f;
             core.localPosition = Vector3.up * BigMiddle;
             core.localScale = new Vector3(BrickJarShape.BigRadius, BigH * 0.55f, BrickJarShape.BigRadius) * swell;
-            if (bigPieces != null && !bigSplit.gameObject.activeSelf && (hurt > 0f || bigShake > 0f)) Split(true);
-            for (int i = 0; bigPieces != null && bigSplit.gameObject.activeSelf && i < bigPieces.Length; i++)
+            if (bigPieces == null) return;
+            if (!bigSplit.gameObject.activeSelf && (hurt > 0f || bigShake > 0f)) Split(true);
+            for (int i = 0; bigSplit.gameObject.activeSelf && i < bigPieces.Length; i++)
             {
                 var at = look.BigPieces[i].At;
                 var outward = at - Vector3.up * BigMiddle;
                 if (at.y > BigH * 0.8f || at.y < BigH * 0.15f) outward.y = 0f;
-                float gap = hurt * (0.02f + 0.04f * (i * 7 % 5) / 4f) + bigShake * 0.02f;
+                float gap = hurt * (0.03f + 0.05f * (i * 7 % 5) / 4f) + bigShake * 0.02f;
                 bigPieces[i].localPosition = at + outward * gap;
             }
-            if (cell == null || !cell.Big)
-            {
-                if (bigMood != null) bigFace?.Hide();
-                bigMood = null;
-                return;
-            }
-            string mood = hurt > 0.66f ? ">_<" : hurt > 0.33f ? "ㅠ_ㅠ" : "-_-";
-            bigFace ??= Words("BigFace", Vector3.zero, 1.6f);
-            if (bigFace == null) return;
-            if (mood != bigMood)
-            {
-                bigMood = mood;
-                bigFace.Show(mood, BrickWallLook.Hex("#fff2d8"), Color.clear, Color.clear, null, false);
-            }
-            bigFace.Transform.localPosition = big.localPosition + new Vector3(0f, BigH * 0.5f, -BrickJarShape.BigRadius - 0.15f);
-            bigFace.Transform.localRotation = big.localRotation;
         }
 
-        /// <summary>큰 장독을 두드렸다: 맞은 만큼 조각이 떨어져 나간다.</summary>
+        /// <summary>큰 장독을 두드렸다: 맞은 쪽 앞 조각부터 떨어지고, 칠수록 크게 기울며 엽전이 많이 튄다.</summary>
         public void HitBig(int dir, float hurt)
         {
+            int side = BrickJarShape.Side(dir);
             bigShake = 1f;
-            int side = BrickJarShape.Side(dir), gone = 0;
+            leanSpeed += side * Mathf.Lerp(70f, 190f, hurt);
+            shove = -side * Mathf.Lerp(0.05f, 0.13f, hurt);
+            int gone = 0;
             foreach (bool lost in bigGone) if (lost) gone++;
-            int want = Mathf.RoundToInt(bigGone.Length * 0.5f * hurt);
-            while (gone < want)
+            for (int want = Mathf.RoundToInt(bigGone.Length * 0.34f * hurt); gone < want; gone++)
             {
-                int k = Random.Range(0, bigGone.Length);
-                for (int guard = 0; guard < bigGone.Length && (bigGone[k] || OnFace(k)); guard++) k = (k + 7) % bigGone.Length;
-                if (bigGone[k] || OnFace(k)) break;
+                int k = NextChip(side);
+                if (k < 0) break;
                 bigGone[k] = true;
                 if (bigPieces != null) bigPieces[k].gameObject.SetActive(false);
-                gone++;
                 var at = look.BigPieces[k].At;
+                float to = Mathf.Abs(at.x) < 0.3f ? side : Mathf.Sign(at.x);
                 fx.Throw(stage, mine, look.BigPieces[k].Mesh, big.TransformPoint(at), look.BigGlaze,
-                    stage.TransformDirection(new Vector3(at.x, 0f, at.z).normalized * 4f + Vector3.up * 4f), 4f, 1f);
+                    stage.TransformDirection(new Vector3(to * Random.Range(3.2f, 6f), Random.Range(2.5f, 5f), -0.8f)), 1.6f, 1f);
             }
-            fx.Clay(stage, new Vector3(side * BrickJarShape.BigRadius, Ped + BigH * 0.5f, -0.3f), mine ? 5 : 2, 0.9f, side);
-            fx.Sparks(stage.TransformPoint(new Vector3(side * BrickJarShape.BigRadius, Ped + BigH * 0.55f, -0.5f)), mine ? 10 : 3, 5f, BrickJarInk.Of(1));
+            var hit = new Vector3(side * BrickJarShape.BigRadius, Ped + BigH * 0.5f, -0.3f);
+            fx.Clay(stage, hit, mine ? 5 + (int)(hurt * 9f) : 2, 0.9f + 0.9f * hurt, side);
+            fx.Sparks(stage.TransformPoint(hit), mine ? 10 + (int)(hurt * 14f) : 3, 5f + 4f * hurt, BrickJarInk.Of(1));
+            fx.Coins(stage, mine, hit, side, mine ? 2 + (int)(hurt * 6f) : 1, 5f + 4f * hurt);
+            if (mine) fx.Crumbs(stage, hit, side, 3 + (int)(hurt * 7f), 6f + 3f * hurt);
         }
 
-        //  우는 얼굴 자리의 조각은 끝까지 남긴다.
-        private bool OnFace(int k)
+        //  다음에 떨어질 조각: 맞은 쪽 앞면에 가까운 것. 뒤쪽 조각은 떨어져도 안 보이니 남긴다.
+        private int NextChip(int side)
         {
-            var at = look.BigPieces[k].At;
-            return at.z < -0.6f && Mathf.Abs(at.x) < 0.66f && Mathf.Abs(at.y - BigH * 0.5f) < 0.5f;
+            var near = new Vector3(side * BrickJarShape.BigRadius * 0.62f, BigH * 0.5f, -BrickJarShape.BigRadius * 0.7f);
+            int best = -1;
+            float bestAway = float.MaxValue;
+            for (int i = 0; i < bigGone.Length; i++)
+            {
+                var at = look.BigPieces[i].At;
+                if (bigGone[i] || at.z > 0.15f) continue;
+                float away = Vector3.Distance(at, near) + Random.value * 0.7f;
+                if (away >= bestAway) continue;
+                bestAway = away;
+                best = i;
+            }
+            return best;
         }
 
         /// <summary>큰 장독이 터진다. 위 탑이 크게 내려앉는다.</summary>
@@ -548,6 +562,11 @@ namespace LOP
                     Mathf.Sign(at.x + 0.01f) * (4f + Mathf.Abs(at.x) * 6f), 3.5f + up * 4f + Random.value * 3f, Mathf.Abs(at.z) * 2.5f + 1.5f)), 4f, 1f);
             }
             var middle = new Vector3(0f, Ped + 0.8f, 0f);
+            if (mine)
+            {
+                fx.Coins(stage, true, middle, 0, 74, 14f);
+                fx.Crumbs(stage, middle, 0, 26, 11f);
+            }
             fx.Clay(stage, middle, mine ? 46 : 14, 2.6f, 0);
             fx.Sparks(stage.TransformPoint(middle + Vector3.back * 0.6f), mine ? 60 : 12, 10f, BrickJarInk.Of(1));
             fx.Shock(stage.TransformPoint(middle), mine);
@@ -643,7 +662,6 @@ namespace LOP
         {
             word?.Destroy();
             foreach (var w in smallWords) w?.Destroy();
-            bigFace?.Destroy();
         }
     }
 }

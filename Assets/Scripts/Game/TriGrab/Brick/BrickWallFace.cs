@@ -85,6 +85,15 @@ namespace LOP
             face.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
+        /// <summary>글자 그림을 미리 만든다(처음 쓰는 글자는 그 순간 만드느라 끊긴다). 글꼴이 아직 안 정해졌으면 false.</summary>
+        public bool Prepare(string letters)
+        {
+            var font = word.resolvedStyle.unityFontDefinition.fontAsset;
+            if (font == null) return false;
+            font.TryAddCharacters(letters);
+            return true;
+        }
+
         public void Destroy()
         {
             if (go == null) return;

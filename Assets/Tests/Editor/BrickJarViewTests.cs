@@ -3,6 +3,7 @@ using LOP.TriGrab;
 using LOP.TriGrab.Brick;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace LOP.Tests
 {
@@ -665,6 +666,193 @@ namespace LOP.Tests
             me.Combo = me.Charge = 3;
             s.Run(0.1f);
             Assert.AreEqual((0, before), (s.View.Mine.Maul.Bands, s.View.Pieces.ShardsAlive));
+        }
+
+        private static Stage AtBigJar(out BrickPlayer me)
+        {
+            var s = new Stage();
+            me = s.State.Me;
+            me.Idx = 20;
+            me.BigHp = BrickConfig.BigHits;
+            s.Run(0.5f);
+            return s;
+        }
+
+        private static int CoinsOut()
+        {
+            int n = 0;
+            foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)) if (f.sharedMesh != null && f.sharedMesh.name == "JarCoin") n++;
+            return n;
+        }
+
+        [Test]
+        public void 큰_장독은_칠수록_엽전이_많이_튀고_마지막에_와르르_쏟아진다()
+        {
+            using var s = AtBigJar(out var me);
+            Assert.AreEqual(0, CoinsOut(), "준비");
+            s.Strike(me, true);
+            s.Run(0.04f);
+            int first = CoinsOut();
+            Assert.Greater(first, 0);
+            while (me.BigHp > 2) { s.Strike(me, true); s.Run(0.12f); }
+            int before = CoinsOut();
+            s.Strike(me, true);
+            s.Run(0.08f);
+            Assert.Greater(CoinsOut() - before, first, "뒤로 갈수록 많이");
+            before = CoinsOut();
+            s.Strike(me, true);
+            s.Run(BrickJarTiming.BigHush + 0.06f);
+            Assert.Greater(CoinsOut() - before, 50, "마지막");
+        }
+
+        [Test]
+        public void 큰_장독의_마지막_한_대는_잠깐_숨을_죽였다가_터진다()
+        {
+            using var s = AtBigJar(out var me);
+            while (me.BigHp > 1) { s.Strike(me, true); s.Run(0.12f); }
+            float close = s.View.Feel.Close, spread = Spread(s);
+            Assert.Greater(close, 0.5f, "준비: 다가가 있다");
+            s.Strike(me, true);
+            s.Run(BrickJarTiming.BigHush * 0.5f);
+            Assert.AreEqual(21, me.Idx, "준비: 규칙은 이미 깼다");
+            Assert.GreaterOrEqual(s.View.Feel.Close, close - 1e-3f, "숨죽이는 동안 화면이 물러나지 않는다");
+            Assert.GreaterOrEqual(Spread(s), spread - 1e-3f, "숨죽이는 동안 틈이 도로 붙지 않는다");
+            Assert.AreEqual(0, s.Count(BrickJarHappening.BigBreak));
+            Assert.IsTrue(s.View.Mine.Tower.IsBigFront);
+            s.Run(BrickJarTiming.BigHush);
+            Assert.AreEqual(1, s.Count(BrickJarHappening.BigBreak));
+            Assert.IsFalse(s.View.Mine.Tower.IsBigFront);
+        }
+
+        [Test]
+        public void 판_도중에_그리는_것은_모두_미리_그려_둔_종류다()
+        {
+            var state = StateWith(2, 0, 42);
+            var me = state.Me;
+            me.Idx = 20;
+            me.BigHp = BrickConfig.BigHits;
+            var eye = new GameObject("Eye").AddComponent<CameraController>();
+            var camera = new GameObject("Camera").AddComponent<Camera>();
+            camera.transform.SetParent(eye.transform, false);
+            var fields = new UnityEditor.SerializedObject(eye);
+            fields.FindProperty("mainCamera").objectReferenceValue = camera;
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            using var view = new BrickJarView(state, eye);
+            view.Start();
+            double tick = 10;
+            float now = 1f;
+            var later = new HashSet<string>();
+            void Play(float seconds)
+            {
+                for (float t = 0f; t < seconds; t += Dt)
+                {
+                    tick += 1;
+                    now += Dt;
+                    view.Refresh(now, Dt, tick, tick);
+                    Drawn(later);
+                }
+            }
+            void Strike(bool right)
+            {
+                int answer = state.Match.Sequence.At(me).Answer;
+                BrickMatch.ApplyStrike(state.Match.Sequence, me, right ? answer : 1 - answer, (long)tick, (long)tick);
+            }
+
+            Play(0.2f);
+            var ready = new HashSet<string>();
+            foreach (var (mesh, material) in view.WarmUp.Pairs) ready.Add(KindOf(mesh, material));
+            while (me.Idx == 20) { Strike(true); Play(0.12f); }
+            Play(1f);
+            while (me.Megas < 3) { Strike(true); Play(0.9f); }
+            Strike(false);
+            Play(2f);
+            Object.DestroyImmediate(eye.gameObject);
+            Assert.Greater(later.Count, 4, "양성 대조: 실제로 훑었다");
+            later.ExceptWith(ready);
+            Assert.IsEmpty(later);
+        }
+
+        //  지금 켜져 있는 장독 물건의 종류를 모은다.
+        private static void Drawn(HashSet<string> into)
+        {
+            foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
+            {
+                if (!f.transform.root.name.StartsWith("BrickJar") || f.sharedMesh == null) continue;
+                foreach (var m in f.GetComponent<MeshRenderer>().sharedMaterials) into.Add(KindOf(f.sharedMesh, m));
+            }
+        }
+
+        //  그래픽 장치가 그리는 방법을 따로 준비하는 단위: 꼭짓점 구성 + 셰이더 + 섞는 방식.
+        private static string KindOf(Mesh mesh, Material m) =>
+            string.Join(",", mesh.GetVertexAttributes()) + " / " + m.shader.name + " " + (m.HasProperty("_Dst") ? m.GetFloat("_Dst") : 0f) + " " + (m.HasProperty("_Cull") ? m.GetFloat("_Cull") : 0f);
+
+        //  큰 장독 조각들이 제자리에서 벌어진 거리의 합.
+        private static float Spread(Stage s)
+        {
+            var split = s.View.Mine.Root.Find("Stack/Big/Split");
+            float sum = 0f;
+            for (int i = 0; i < split.childCount; i++) sum += (split.GetChild(i).localPosition - s.View.Look.BigPieces[i].At).magnitude;
+            return sum;
+        }
+
+        [Test]
+        public void 엽전은_떨어질_때_도자기_소리를_안_낸다()
+        {
+            using var look = new BrickJarLook();
+            using var fx = new BrickJarFx(look);
+            var root = new GameObject("Root");
+            int clacks = 0;
+            fx.Clacked += (small, power) => clacks++;
+            fx.Coins(root.transform, true, Vector3.up * 2f, 0, 20, 4f);
+            for (int i = 0; i < 90; i++) fx.Step(Dt, null, null, false);
+            Assert.AreEqual(0, clacks);
+            fx.Crumbs(root.transform, Vector3.up * 2f, 0, 20, 4f);
+            for (int i = 0; i < 60; i++) fx.Step(Dt, null, null, false);
+            Object.DestroyImmediate(root);
+            Assert.Greater(clacks, 0, "양성 대조: 도자기는 낸다");
+        }
+
+        [Test]
+        public void 큰_장독은_앞쪽_조각부터_떨어지고_화면이_다가간다()
+        {
+            using var s = AtBigJar(out var me);
+            Assert.AreEqual(0f, s.View.Feel.Close, 1e-3f);
+            while (me.BigHp > 4) { s.Strike(me, true); s.Run(0.12f); }
+            Assert.Greater(s.View.Feel.Close, 0.5f);
+            var split = s.View.Mine.Root.Find("Stack/Big/Split");
+            int gone = 0;
+            for (int i = 0; i < split.childCount; i++)
+            {
+                if (split.GetChild(i).gameObject.activeSelf) continue;
+                gone++;
+                Assert.Less(s.View.Look.BigPieces[i].At.z, 0.2f, "뒤쪽 조각");
+            }
+            Assert.Greater(gone, 5);
+            while (me.Idx == 20) { s.Strike(me, true); s.Run(0.12f); }
+            s.Run(1.5f);
+            Assert.AreEqual(0f, s.View.Feel.Close, 0.02f, "깨면 물러난다");
+        }
+
+        [Test]
+        public void 큰_장독이_앞에_오면_앞_문제_글자가_속에_남지_않는다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            me.Idx = 19;
+            s.Run(0.5f);
+            Assert.Greater(WordsDrawn(s), 0, "양성 대조");
+            s.Strike(me, true);
+            s.Run(0.5f);
+            Assert.IsTrue(s.View.Mine.Tower.IsBigFront, "준비");
+            Assert.AreEqual(0, WordsDrawn(s));
+        }
+
+        private static int WordsDrawn(Stage s)
+        {
+            int n = 0;
+            foreach (var d in s.View.Mine.Root.GetComponentsInChildren<UIDocument>())
+                if (d.rootVisualElement.Q("face").style.display != DisplayStyle.None) n++;
+            return n;
         }
 
         // 여덟 명 판: 남의 큰 장독을 조각 60개로 그리면 폰이 버티지 못한다.

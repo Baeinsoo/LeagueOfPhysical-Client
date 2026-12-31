@@ -435,7 +435,7 @@ namespace LOP.Tests
             Assert.AreNotSame(first, state.Match.Sequence);
         }
 
-        // 충전을 채운 뒤 네 층을 한꺼번에 깼는데, 그사이 늦은 서버 상태(두 번째까지만 처리)가 온다.
+        // 충전을 채운 뒤 두 층을 한꺼번에 깼는데, 그사이 늦은 서버 상태(두 번째까지만 처리)가 온다.
         [Test]
         public void LateServerState_ReplaysHitsIncludingMega()
         {
@@ -450,8 +450,8 @@ namespace LOP.Tests
                 sent.Add((a, tick));
                 state.PredictSwipe(a, tick);
             }
-            const int after = BrickConfig.FullCharge + BrickConfig.SmashFloors;
-            Assert.AreEqual(after, state.Me.Idx, "하나씩 채우고 네 층 한꺼번에");
+            int after = BrickConfig.FullCharge + BrickConfig.SmashFloorsAt(BrickConfig.FullCharge);
+            Assert.AreEqual(after, state.Me.Idx, "하나씩 채우고 두 층 한꺼번에");
             for (int i = 0; i < 2; i++) { m.TryStrike("me", sent[i].dir, sent[i].tick, sent[i].tick); s.InputTick = sent[i].tick; }
             state.Apply(BrickWallWire.ToWire(m, 60));
             Assert.AreEqual(2, state.Match.Get("me").Idx);

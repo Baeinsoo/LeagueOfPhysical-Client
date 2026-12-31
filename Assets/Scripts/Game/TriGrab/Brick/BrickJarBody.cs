@@ -15,7 +15,7 @@ namespace LOP
             public int Side;
             public bool Swung, Mega, Stunned, LongStun, Done;
             public float SinceDone;
-            /// <summary>네 층·큰 장독이 터진 뒤 흐른 시간(뒤로 젖혀지며 폴짝).</summary>
+            /// <summary>여러 층·큰 장독이 터진 뒤 흐른 시간(뒤로 젖혀지며 폴짝).</summary>
             public float SinceBlast;
             /// <summary>큰 장독 시범으로 몸을 내미는 정도(0~1).</summary>
             public float Demo;

@@ -127,7 +127,7 @@ namespace LOP.UI
         public int Combo { get; private set; }
         public float ComboScale { get; private set; } = 1f;
         public float ComboFuse { get; private set; }
-        /// <summary>콤보 숫자를 노랗게: 다음 한 방에 네 층이거나, 방금 네 층을 깼다.</summary>
+        /// <summary>콤보 숫자를 노랗게: 다음 한 방에 여러 층이거나, 방금 여러 층을 깼다.</summary>
         public bool ComboHot { get; private set; }
         /// <summary>방금 끊긴 콤보 숫자. 없으면 0. <see cref="LostAge"/>초 동안 깨져 떨어진다.</summary>
         public int LostCombo { get; private set; }
@@ -296,7 +296,7 @@ namespace LOP.UI
             shownMegas = megas;
             float slam = now - slamAt;
             if (slam >= 0f && slam < SlamSeconds) pop = Mathf.Max(pop, 0.95f * Square(1f - slam / SlamSeconds));
-            bool full = me != null && BrickJarRead.Charge(me, local) >= BrickConfig.FullCharge;
+            bool full = me != null && BrickJarRead.IsFull(me, local);
             ComboHot = full || slam < SlamSeconds;
             ComboScale = (1f + pop) * (ComboHot ? 1.12f : 1f);
             ComboFuse = combo > 0 ? BrickJarRead.FuseLeft(me, local) : 0f;
@@ -330,7 +330,7 @@ namespace LOP.UI
 
         private static string[] BuildStunTexts()
         {
-            var a = new string[BrickConfig.ColorCount];
+            var a = new string[BrickConfig.ColorCount + BrickConfig.RareColorCount];
             for (int i = 0; i < a.Length; i++) a[i] = $"글씨 색은 <color={BrickJarInk.Html(i)}>{BrickJarInk.Name(i)}</color>!";
             return a;
         }

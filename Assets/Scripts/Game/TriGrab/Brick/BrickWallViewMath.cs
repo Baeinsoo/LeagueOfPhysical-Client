@@ -143,7 +143,7 @@ namespace LOP
             }
         }
 
-        /// <summary>"마지막 3개!"는 판당 한 번 — 판 중에 내가 깨서 남은 장독이 처음 3개 이하가 됐을 때(네 층을 깨면 3을 건너뛴다).</summary>
+        /// <summary>"마지막 3개!"는 판당 한 번 — 판 중에 내가 깨서 남은 장독이 처음 3개 이하가 됐을 때(여러 층을 깨면 3을 건너뛴다).</summary>
         public static bool ShouldSayLastThree(bool said, int remainingAfter, bool live)
             => !said && live && remainingAfter > 0 && remainingAfter <= TenseRemaining;
 

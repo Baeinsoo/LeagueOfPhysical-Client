@@ -20,7 +20,7 @@ namespace LOP
         //  틀림: 무쇠, 휙, 머리 띠용, 남의 무쇠.
         Clang, Whoosh, Bonk, ClangFar,
         Beep, Go, Cheer, Finish, Heart, RankUp, RankDown,
-        //  콤보를 이은 채 네 층을 터뜨릴 때 겹치는 반짝임과 낮은 쿵, 식기 직전 똑딱.
+        //  콤보를 이은 채 여러 층을 터뜨릴 때 겹치는 반짝임과 낮은 쿵, 식기 직전 똑딱.
         Shine, Boom, Clock,
     }
 

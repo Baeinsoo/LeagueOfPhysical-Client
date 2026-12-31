@@ -28,6 +28,7 @@ namespace LOP
         public int savePadId { get; set; }
         public int score { get; set; }
         public int archeryLost { get; set; }
+        public int archerySpentRound { get; set; }   // 화살을 다 쓴 라운드 + 1. 0 = 남았다
         public long knockbackEndTick { get; set; } // Knockback: 날림이 끝나는 절대 틱. 0 = 날리는 중 아님
         public int damagePercent { get; set; }     // Knockback: 누적 피해 %
         public int knockbackAmmo { get; set; }     // Knockback: 남은 탄

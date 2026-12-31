@@ -67,6 +67,7 @@ namespace LOP
         private readonly ArcheryShotScores scores = new ArcheryShotScores();
         private IDisposable subscription;
         private int timeUpRound = -1;
+        private long watchedFrom = -1;
 
         public ArcheryShootOffHitView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
                                       ArcheryArrowStickSystem stickSystem, ArcheryArrowLandings landings,
@@ -107,9 +108,12 @@ namespace LOP
         public static int PointsAt(in ArcheryTarget target, Vector2 faceOffset)
             => ArcheryHitRules.Resolve(target, faceOffset.magnitude).Gained;
 
-        /// <summary>한 번도 안 당긴 채 쏠 시간이 막 지났나.</summary>
-        public static bool JustRanOut(long tick, long lastShotTick, int arrowsLeft)
-            => arrowsLeft > 0 && tick > lastShotTick + 2 && tick < lastShotTick + 50;
+        //  돌아온 뒤 이만큼은 서버 스냅샷을 못 받았을 수 있어, 이미 쐈는지 모른다.
+        private const long SettleTicks = 25;
+
+        /// <summary>한 번도 안 당긴 채 쏠 시간이 막 지났나. <paramref name="watchedFrom"/>은 이 화면이 뜬 틱이다.</summary>
+        public static bool JustRanOut(long tick, long lastShotTick, int arrowsLeft, long watchedFrom)
+            => arrowsLeft > 0 && lastShotTick - watchedFrom >= SettleTicks && tick > lastShotTick + 2 && tick < lastShotTick + 50;
 
         /// <summary>내 결과에 띄울 글. <paramref name="offCenter"/>는 과녁 반지름을 1로 본 거리(모르면 1).</summary>
         public static string BigTextOf(int points, float offCenter, ArcheryFeelSettings feel)
@@ -228,6 +232,7 @@ namespace LOP
         {
             double interval = runner.tickUpdater.interval;
             long tick = (long)Math.Floor((runner.tickUpdater.elapsedTime - interval) / interval);
+            if (watchedFrom < 0) { watchedFrom = tick; }
             int round = course.IndexAt(tick, world.GameplayStartTick);
             if (round < 0 || round >= course.StepCount || round == timeUpRound)
             {
@@ -235,7 +240,7 @@ namespace LOP
             }
             var quiver = entityRegistry.Get(gameDataStore.userEntityId)?.Get<ArcheryQuiver>();
             if (quiver == null || quiver.RefilledWave != round
-                || JustRanOut(tick, course.LastShotTick(round, world.GameplayStartTick), quiver.Remaining) == false)
+                || JustRanOut(tick, course.LastShotTick(round, world.GameplayStartTick), quiver.Remaining, watchedFrom) == false)
             {
                 return;
             }

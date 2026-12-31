@@ -175,12 +175,34 @@ namespace LOP.Tests
             Assert.AreEqual(points, ArcheryShootOffHitView.PointsAt(target, new Vector2(offCenter, 0f)));
         }
 
+        [TestCase(-1, 1, 3, 2, 0)]   // 돌아와서 아직 안 채웠다
+        [TestCase(2, 1, 3, 2, 0)]    // 돌아와서 새로 채웠다
+        [TestCase(3, 1, 3, 3, 1)]    // 나는 벌써 다음 라운드다 — 늦게 온 지난 소식
+        [TestCase(2, 1, 0, 2, 1)]    // 서버도 아직 남았다
+        public void 서버가_다_썼다는_라운드에는_더_못_쏜다(int myRound, int mine, int spent, int round, int remaining)
+        {
+            var archer = new GameFramework.World.Entity("me");
+            var quiver = new ArcheryQuiver { Remaining = mine, RefilledWave = myRound };
+            archer.Add(quiver);
+            var proto = global::EntitySnap.Parser.ParseFrom(
+                Google.Protobuf.MessageExtensions.ToByteArray(new global::EntitySnap { ArcherySpentRound = spent }));
+
+            GameEntityMessageHandler.ApplyServerOnlyValues(archer, MapperConfig.mapper.Map<EntitySnap>(proto));
+
+            Assert.AreEqual((round, remaining), (quiver.RefilledWave, quiver.Remaining));
+        }
+
+        [TestCase(80, false)]   // 마감 직전에 돌아온 사람은 이미 쐈는지 아직 모른다
+        [TestCase(60, true)]
+        public void 마감_직전에_돌아오면_시간_끝을_안_띄운다(long watchedFrom, bool expected)
+            => Assert.AreEqual(expected, ArcheryShootOffHitView.JustRanOut(103, 100, 1, watchedFrom));
+
         [TestCase(101, 1, false)]   // 마지막 틱에 저절로 나가는 화살이 있을 수 있다
         [TestCase(103, 1, true)]
         [TestCase(103, 0, false)]   // 이미 쐈거나 탈락했다
         [TestCase(200, 1, false)]   // 한참 지나 돌아온 사람에게는 안 알린다
         public void 안_쏘고_시간이_다_되면_알린다(long tick, int arrows, bool expected)
-            => Assert.AreEqual(expected, ArcheryShootOffHitView.JustRanOut(tick, 100, arrows));
+            => Assert.AreEqual(expected, ArcheryShootOffHitView.JustRanOut(tick, 100, arrows, 0));
 
         [Test]
         public void 맞은_쪽이_뒤로_밀린다()

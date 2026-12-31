@@ -169,7 +169,7 @@ namespace LOP
 
         /// <summary>
         /// 서버만 아는 표시·기록값 — 내 몸이든 남의 몸이든 같아서 예측·보간 갈래로 나뉘기 전에 <b>모든 스냅</b>에서 적는다.
-        /// 시뮬이 안 쓰는 값이라 되돌리기 대상도 아니다. 내 몸은 보정이 없는 스냅(예측이 맞은 틱)도 여기는 지난다.
+        /// 되돌리기 대상도 아니다(화살통은 시뮬이 쓰지만, 되돌려져도 다음 스냅이 다시 비운다). 내 몸은 보정이 없는 스냅(예측이 맞은 틱)도 여기는 지난다.
         /// </summary>
         public static void ApplyServerOnlyValues(GameFramework.World.Entity targetEntity, EntitySnap entitySnap)
         {
@@ -196,6 +196,15 @@ namespace LOP
                 //  score는 이미 깎인 합계라, 깎인 만큼 다시 더해야 Gained가 된다(Value = Gained - Lost).
                 archeryScore.Gained = entitySnap.score + entitySnap.archeryLost;
                 archeryScore.Lost = entitySnap.archeryLost;
+            }
+
+            //  경기 도중 돌아오면 화살통을 새로 채우므로, 서버가 다 썼다는 라운드면 비운다. 지난 라운드 소식은 버린다.
+            var quiver = targetEntity?.Get<ArcheryQuiver>();
+            int spentRound = entitySnap.archerySpentRound - 1;
+            if (quiver != null && spentRound >= 0 && spentRound >= quiver.RefilledWave)
+            {
+                quiver.RefilledWave = spentRound;
+                quiver.Remaining = 0;
             }
 
             //  카드 러시 "연속 무사 통과 최고" 기록은 서버가 확정한 연속만 센다(예측 최고는 서버가 버린 탭으로 부풀 수 있다).

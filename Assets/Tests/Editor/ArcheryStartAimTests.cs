@@ -26,5 +26,22 @@ namespace LOP.Tests
             Assert.AreEqual(2.148f - 4.43f, off.y, 0.05f);
             Assert.Less(off.x, ScriptableObject.CreateInstance<ArcheryFeelSettings>().wideFov * 0.5f, "과녁이 화면 밖이다");
         }
+
+        [Test]
+        public void 새_과녁으로_나눠_돌고_다_더하면_제_각이다()
+        {
+            var total = new Vector2(12f, -5f);
+            Vector2 sum = Vector2.zero;
+            float at = 0f;
+            while (at < ArcheryStartAim.TurnSeconds)
+            {
+                Vector2 step = ArcheryStartAim.TurnStep(total, at, at + 1f / 60f);
+                Assert.Less(step.magnitude, total.magnitude * 0.1f, "한 프레임에 튀지 않는다");
+                sum += step;
+                at += 1f / 60f;
+            }
+            Assert.AreEqual(total.x, sum.x, 1e-3f);
+            Assert.AreEqual(total.y, sum.y, 1e-3f);
+        }
     }
 }

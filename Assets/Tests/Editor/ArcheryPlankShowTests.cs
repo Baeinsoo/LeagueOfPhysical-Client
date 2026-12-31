@@ -101,5 +101,14 @@ namespace LOP.Tests
         [Test]
         public void 더_벌어질_칸이_남은_동안은_놀란_자세가_안_풀린다()
             => Assert.AreEqual(ChibiExpression.Surprise, ArcheryPlankPoses.At(new ArcheryPlankMoment { FallAge = -1f, SinceStep = 0.6f, Pending = true }).Face);
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 카메라가_물러난_뒤_이름표의_점수와_잃을_칸을_읽을_틈이_있다(bool tenPush)
+        {
+            var feel = UnityEditor.AssetDatabase.LoadAssetAtPath<ArcheryFeelSettings>("Assets/Archery/ArcheryFeelSettings.asset");
+            var show = new ArcheryResultShow(5, 3, false, tenPush, true);
+            Assert.GreaterOrEqual(show.StepAt(0) - show.PushAt - 0.85f * feel.wideSeconds, 0.6f);
+        }
     }
 }

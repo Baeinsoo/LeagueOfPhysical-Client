@@ -23,5 +23,12 @@ namespace LOP
         {
             return Mathf.Atan2(to.x - from.x, to.z - from.z) * Mathf.Rad2Deg;
         }
+
+        /// <summary>안 쏘고 넘어간 라운드에서, 새 과녁 쪽으로 도는 데 걸리는 시간(초).</summary>
+        public const float TurnSeconds = 0.35f;
+
+        /// <summary><paramref name="total"/>도를 도는 중 <paramref name="before"/>초에서 <paramref name="after"/>초 사이에 돌 각.</summary>
+        public static Vector2 TurnStep(Vector2 total, float before, float after)
+            => total * (Mathf.SmoothStep(0f, 1f, after / TurnSeconds) - Mathf.SmoothStep(0f, 1f, before / TurnSeconds));
     }
 }

@@ -202,6 +202,7 @@ namespace LOP.UI
             long start = world.GameplayStartTick;
             UpdateCutIn();
             UpdateRound(tick, start);
+            UpdateTurn();
             UpdateResultToast();
             UpdateMine();
             UpdateTags();
@@ -225,7 +226,8 @@ namespace LOP.UI
         private int lastSeatRound = -1;
         private int labelledRound = -1;
 
-        private bool Moves(int round) => course.RoundStandAt(round).LateralSpan > 0f || Rises(round);
+        private bool Moves(int round) => Slides(round) || Rises(round);
+        private bool Slides(int round) => course.RoundStandAt(round).LateralSpan > 0f;
         private bool Rises(int round) => course.RoundStandAt(round).VerticalSpan > 0f;
 
         //  새 라운드의 과녁이 서면 조준을 그 옆에 놓고, 알릴 것이 있으면 알린다.
@@ -240,16 +242,16 @@ namespace LOP.UI
             {
                 lastSeatRound = round;
             }
-            if (tick < start || round == toastedRound)
+            if (tick < start || round == toastedRound || ToastLow && now < toastUntil)
             {
-                return;
+                return;   // 지난 결과 알림을 다 읽은 다음에
             }
             toastedRound = round;
             if (round == 0) { Say("1등보다 못 쏜 만큼 발판이 벌어져요!", 2.2f); }
             else if (round == 1 && board.TenPushSteps > 0) { Say($"10점을 쏘면 남들 발판이 {board.TenPushSteps}칸 더!", 1.8f); }
             else if (round == course.StepCount - 1) { Say("마지막 한 발!", 1.3f); }
             else if (Rises(round) && Rises(round - 1) == false) { Say("과녁이 오르내려요", 1.2f); }
-            else if (Moves(round) && Moves(round - 1) == false) { Say("과녁이 움직여요", 1.2f); }
+            else if (Slides(round) && Slides(round - 1) == false) { Say("과녁이 움직여요", 1.2f); }
             else if (board.TryGet(gameDataStore.userEntityId, out var line) && line.Danger) { Say("침착해… 아직 괜찮아", 1.3f); }
         }
 
@@ -324,8 +326,22 @@ namespace LOP.UI
             var offset = new Vector2((UnityEngine.Random.value < 0.5f ? -1f : 1f) * UnityEngine.Random.Range(feel.startAimSide.x, feel.startAimSide.y),
                                      UnityEngine.Random.Range(feel.startAimUp.x, feel.startAimUp.y));
             Vector2 aim = ArcheryStartAim.For(eye, center.Value, course.FaceRadiusAt(round), offset);
-            cameraController.AimBy(CameraController.StepToward(cameraController.Yaw, cameraController.Pitch, aim.x, -aim.y, 1f));
+            turn = CameraController.StepToward(cameraController.Yaw, cameraController.Pitch, aim.x, -aim.y, 1f);
+            //  과녁이나 모두를 보는 동안에는 도는 것이 안 보이니 한 번에. 내 눈으로 보고 있으면(안 쏜 라운드) 부드럽게 돈다.
+            turnAge = cameraRig.Wide > 0f || cameraRig.Look > 0f ? ArcheryStartAim.TurnSeconds : 0f;
+            if (turnAge > 0f) { cameraController.AimBy(turn); }
             return true;
+        }
+
+        private Vector2 turn;
+        private float turnAge = ArcheryStartAim.TurnSeconds;
+
+        private void UpdateTurn()
+        {
+            if (turnAge >= ArcheryStartAim.TurnSeconds || cameraController == null) { return; }
+            float before = turnAge;
+            turnAge += Time.deltaTime;
+            cameraController.AimBy(ArcheryStartAim.TurnStep(turn, before, turnAge));
         }
 
         //  풍덩 장면이 다 지나간 다음에 띄운다.
@@ -364,7 +380,7 @@ namespace LOP.UI
                     Id = id, Name = NameOf(id), Color = ColorOf(id), World = at, IsMe = id == gameDataStore.userEntityId,
                     Danger = line.Fallen || line.Danger,
                     Value = line.Fallen ? "어라?" : scores && line.InShow ? PointText(line.Points) : StepText(line.Count),
-                    Loss = scores && line.InShow && line.Loss > 0 ? LossText(line.Loss) : string.Empty,
+                    Loss = scores && line.Losing > 0 ? LossText(line.Losing) : string.Empty,
                     Top = scores && line.InShow && line.Points == best && best > 0,
                 });
             }

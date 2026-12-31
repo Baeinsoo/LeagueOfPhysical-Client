@@ -194,6 +194,13 @@ namespace LOP
             look = Mathf.MoveTowards(look, goal || wide > 0f && look > 0f ? 1f : 0f, Time.deltaTime / feel.lookSeconds);
         }
 
+        /// <summary>과녁이 바뀐 지 <paramref name="age"/>초일 때 새 과녁 쪽으로 얼마나 옮겨 갔나(0~1).</summary>
+        public static float Settled(float age, float seconds) => seconds <= 0f ? 1f : Ease(Mathf.Clamp01(age / seconds));
+
+        private int lookRound = -1;
+        private Vector3 turnFrom;
+        private float turnFromFov, turnAge;
+
         private bool TryLookTarget()
         {
             if (TryRenderTick(out double renderTick, out double interval) == false)
@@ -221,8 +228,23 @@ namespace LOP
             {
                 return false;
             }
-            lookAt = ArcheryTargetMotion.PositionAt(targets[0], targetClock.At(round, renderTick), (float)interval);
-            lookFov = ArcheryAimView.FovFor(targets[0].Radius * feel.lookMargin, course.StandDistanceAt(round));
+            Vector3 at = ArcheryTargetMotion.PositionAt(targets[0], targetClock.At(round, renderTick), (float)interval);
+            float fov = ArcheryAimView.FovFor(targets[0].Radius * feel.lookMargin, course.StandDistanceAt(round));
+            //  구경하는 사람은 계속 과녁을 보고 있다 — 다음 과녁으로 바뀔 때 화면이 튀지 않게 옮겨 간다.
+            if (round != lookRound)
+            {
+                turnFrom = lookAt;
+                turnFromFov = lookFov;
+                turnAge = look > 0f && lookRound >= 0 ? 0f : feel.lookSeconds;
+                lookRound = round;
+            }
+            else
+            {
+                turnAge += Time.deltaTime;
+            }
+            float turned = Settled(turnAge, feel.lookSeconds);
+            lookAt = Vector3.Lerp(turnFrom, at, turned);
+            lookFov = Mathf.Lerp(turnFromFov, fov, turned);
             return true;
         }
 

@@ -62,10 +62,11 @@
 .shootoff-tag-text { padding: 0; margin: 0; font-size: 25px; color: rgb(255, 255, 255); -unity-text-align: middle-center; white-space: nowrap; }
 .shootoff-tag.is-me .shootoff-tag-text { color: rgb(255, 226, 90); }
 .shootoff-tag-loss { padding: 0 8px; margin: 3px 0 0 0; font-size: 23px; color: rgb(255, 255, 255); background-color: rgb(232, 57, 47); -unity-text-align: middle-center; white-space: nowrap; border-top-left-radius: 8px; border-top-right-radius: 8px; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
-.shootoff-tag.is-top { background-color: rgb(255, 196, 38); scale: 1.12; }
-.shootoff-tag.is-top .shootoff-tag-text { color: rgb(74, 44, 8); }
 .shootoff-tag.is-danger { background-color: rgb(232, 57, 47); }
 .shootoff-tag.is-danger .shootoff-tag-text { color: rgb(255, 255, 255); }
+.shootoff-tag.is-danger .shootoff-tag-loss { background-color: rgb(122, 20, 16); }
+.shootoff-tag.is-top { background-color: rgb(255, 196, 38); scale: 1.12; }
+.shootoff-tag.is-top .shootoff-tag-text { color: rgb(74, 44, 8); }
 
 /* 그림자 번짐이 넓은 글자는 여백이 넉넉한 Overhead 글꼴을 쓴다 — 보통 글꼴은 옆 글자 조각이 새어 나온다. */
 /* 가운데 알림. 결과 화면에서는 사람들을 안 가리게 맨 아래로. */

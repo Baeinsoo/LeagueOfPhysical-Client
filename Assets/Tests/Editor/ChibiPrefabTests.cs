@@ -327,5 +327,43 @@ namespace LOP.Tests
                 Assert.Greater(first.size.x, 0.45f, "머리끝부터 발끝까지(모델 단위 키 0.475)");
             }
         }
+
+        //  깜박일 때 셰이더는 경계 위(눈)만 감은 눈 칸으로 바꾼다. 경계에 그림이 걸치면 뜬 눈 조각이 남거나 웃는 입이 잘린다.
+        [Test]
+        public void 표정_그림의_눈과_입은_깜박임_경계에_걸치지_않는다([Values("Boy", "Girl")] string who)
+        {
+            string shader = System.IO.File.ReadAllText("Assets/Shaders/LOP/LOPToonCharacter.shader");
+            var splits = System.Text.RegularExpressions.Regex.Matches(shader, @"f\.y > (0\.\d+)");
+            Assert.That(splits.Count, Is.EqualTo(1), "눈과 입을 가르는 경계는 하나다");
+            float split = float.Parse(splits[0].Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+
+            var face = new Texture2D(2, 2);
+            try
+            {
+                face.LoadImage(System.IO.File.ReadAllBytes($"Assets/Art/Characters/Player/Textures/Player_Face_{who}.png"));
+                float cell = face.width / 3f;
+                for (int i = 0; i < 9; i++)
+                for (float y = split - 0.002f; y <= split + 0.002f; y += 0.001f)
+                for (float x = 0.3f; x <= 0.7f; x += 0.001f)
+                {
+                    float alpha = face.GetPixel((int)((i % 3 + x) * cell), (int)((2 - i / 3 + y) * cell)).a;
+                    Assert.That(alpha, Is.LessThan(0.1f), $"{(LOP.ChibiExpression)i} ({x:F2}, {y:F3})");
+                }
+            }
+            finally { Object.DestroyImmediate(face); }
+        }
+
+        //  머리카락은 따로 된 메시라 남는 데 없이 머리색을 받는다 — 표시가 빠진 면은 색을 바꿔도 원래 색으로 남는다.
+        [Test]
+        public void 머리카락은_빠짐없이_머리색을_받는다([Values("Boy", "Girl")] string who)
+        {
+            var mask = new Texture2D(2, 2);
+            try
+            {
+                mask.LoadImage(System.IO.File.ReadAllBytes($"Assets/Art/Characters/Player/Textures/Player_HairMask_{who}.png"));
+                Assert.That(mask.GetPixels32().Count(c => c.r > 0 || c.g < 255 || c.b > 0), Is.Zero);
+            }
+            finally { Object.DestroyImmediate(mask); }
+        }
     }
 }

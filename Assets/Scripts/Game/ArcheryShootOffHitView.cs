@@ -40,7 +40,7 @@ namespace LOP
     }
 
     /// <summary>
-    /// 물풍선 양궁에서 화살이 과녁에 맞는 순간 — 과녁이 휘청이고, 내 점수가 크게 뜨고, 10점이면 색종이가 터진다.
+    /// 절벽 양궁에서 화살이 과녁에 맞는 순간 — 과녁이 휘청이고, 내 점수가 크게 뜨고, 10점이면 색종이가 터진다.
     /// 휘청임은 화살이 화면에서 꽂힐 때, 점수와 색종이는 서버가 점수를 확정한 뒤에 나온다. 숫자는 모두 <see cref="ArcheryFeelSettings"/>에 있다.
     /// </summary>
     public sealed class ArcheryShootOffHitView : IStartable, ITickable, IDisposable
@@ -61,7 +61,6 @@ namespace LOP
         private readonly IArcherySound sound;
 
         private readonly ArcheryShotScores scores = new ArcheryShotScores();
-        private readonly Queue<ArcheryScorePop> pops = new Queue<ArcheryScorePop>();
         private IDisposable subscription;
         private float burstAt = float.PositiveInfinity;
         private int burstPoints;
@@ -92,8 +91,6 @@ namespace LOP
 
         /// <summary>내 10점이 터지는 시각(멈칫이 끝난 뒤). 화면 떨림과 번쩍임이 여기서 시작한다.</summary>
         public float BullAt { get; private set; } = float.NegativeInfinity;
-
-        public bool TryTakePop(out ArcheryScorePop pop) => pops.TryDequeue(out pop);
 
         /// <summary>내 결과에 띄울 글. <paramref name="offCenter"/>는 과녁 반지름을 1로 본 거리(모르면 1).</summary>
         public static string BigTextOf(int points, float offCenter, ArcheryFeelSettings feel)
@@ -155,6 +152,10 @@ namespace LOP
                 if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryHit)
                 {
                     var hit = (ArcheryTargetHitEvent)WorldEventWire.FromWire(rec);
+                    if (hit.shooterId != gameDataStore.userEntityId)
+                    {
+                        continue;   // 남의 화살은 ArcheryRevealView가 하나씩 보여 준다
+                    }
                     scores.Score(hit.shooterId, hit.fireTick, hit.points, Time.time);
                 }
             }
@@ -169,13 +170,9 @@ namespace LOP
             scores.Land(landing.ShooterId, landing.FireTick);
             if (TryFaceOffset(landing.ShooterId, landing.FireTick, out int wave, out var offset))
             {
-                bool mine = landing.ShooterId == gameDataStore.userEntityId;
-                wobble.Kick(wave, Side(offset) * (mine ? feel.wobbleKick : feel.wobbleOtherKick));
-                if (mine)
-                {
-                    myLandedAt = Time.time;
-                    wobble.Hold(feel.hitStopSeconds);
-                }
+                wobble.Kick(wave, Side(offset) * feel.wobbleKick);
+                myLandedAt = Time.time;
+                wobble.Hold(feel.hitStopSeconds);
             }
         }
 
@@ -193,6 +190,10 @@ namespace LOP
             for (int i = 0; i < shots.Count; i++)
             {
                 var shot = shots[i];
+                if (shot.ShooterId != gameDataStore.userEntityId)
+                {
+                    continue;
+                }
                 var center = course.ShootOffCenterAt(course.IndexAt(shot.FireTick, world.GameplayStartTick));
                 float seconds = (float)((renderTick - shot.FireTick) * interval);
                 if (center.HasValue == false || seconds <= 0f
@@ -203,36 +204,23 @@ namespace LOP
                 Vector3 at = ArcheryTrajectory.PositionAt(shot, seconds);
                 if (Vector3.Dot(at - center.Value, lane.Value.Forward) > PassedMeters)
                 {
-                    Miss(shot.ShooterId, shot.FireTick, at);
+                    Miss(shot.ShooterId, shot.FireTick);
                 }
             }
         }
 
-        private void Miss(string shooterId, long fireTick, Vector3 at)
+        private void Miss(string shooterId, long fireTick)
         {
             if (scores.TryMiss(shooterId, fireTick) == false)
             {
                 return;
             }
-            if (shooterId == gameDataStore.userEntityId)
-            {
-                Big = new ArcheryBigHit(BigTextOf(0, 1f, feel), ArcheryHitTone.Miss, Time.time);
-            }
-            else
-            {
-                pops.Enqueue(new ArcheryScorePop(shooterId, 0, at));
-            }
+            Big = new ArcheryBigHit(BigTextOf(0, 1f, feel), ArcheryHitTone.Miss, Time.time);
         }
 
         private void Tell(string shooterId, long fireTick, int points, float now)
         {
-            bool known = TryStuckPoint(shooterId, fireTick, out var at);
-            if (shooterId != gameDataStore.userEntityId)
-            {
-                if (known) { pops.Enqueue(new ArcheryScorePop(shooterId, points, at)); }
-                return;
-            }
-
+            bool known = TryStuckPoint(shooterId, fireTick, out _);
             float offCenter = 1f;
             bool bull = points >= 10;
             if (TryFaceOffset(shooterId, fireTick, out int wave, out var offset))

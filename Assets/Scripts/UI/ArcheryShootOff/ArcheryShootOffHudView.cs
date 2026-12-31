@@ -4,29 +4,22 @@ using UnityEngine.UIElements;
 
 namespace LOP.UI
 {
-    /// <summary>물풍선 양궁 HUD. 보여 주기만 하는 얇은 바인더 — 매 프레임 ViewModel 값을 읽어 옮긴다.</summary>
+    /// <summary>절벽 양궁 HUD. 보여 주기만 하는 얇은 바인더 — 매 프레임 ViewModel 값을 읽어 옮긴다.</summary>
     public class ArcheryShootOffHudView : UIView
     {
         private readonly ArcheryShootOffHudViewModel _viewModel;
         private Label _round;
         private VisualElement _timeFill;
-        private VisualElement _roundRow, _gauge, _pips, _danger, _tags;
-        private Label _gaugeText;
+        private VisualElement _shootOff, _top, _board, _tags;
         private readonly Dictionary<string, Tag> _tagViews = new Dictionary<string, Tag>();
-        private Texture2D _dangerTexture;
-        private Label _caption;
-        private VisualElement _result;
-        private ArcheryShootOffResultPanel _face;
-        private int _pinCount;
-        private int _drawnResultVersion = -1;
+        private readonly List<Row> _rowViews = new List<Row>();
+        private Texture2D _edgeTexture;
+        private Label _toast;
         private IVisualElementScheduledItem _tick;
         private VisualElement _flash;
         private VisualElement _cutIn, _cutInBand, _cutInFace, _cutInSkin, _cutInHair;
         private Label _cutInShout, _cutInName;
-        private VisualElement _intro;
-        private Label _introTitle;
-        private Label _introDetail;
-        private VisualElement _bullPopups;
+        private VisualElement _popups;
         private Label _bigHit;
         private Button _leave;
         private System.Action _onLeave;
@@ -46,26 +39,16 @@ namespace LOP.UI
 
             _round = Root.Q<Label>("round");
             _timeFill = Root.Q<VisualElement>("time-fill");
-            _roundRow = Root.Q<VisualElement>("round-row");
-            _gauge = Root.Q<VisualElement>("gauge");
-            _gaugeText = Root.Q<Label>("gauge-text");
-            _pips = Root.Q<VisualElement>("gauge-pips");
+            _shootOff = Root.Q<VisualElement>("shootoff-root");
+            _top = Root.Q<VisualElement>("top");
+            _board = Root.Q<VisualElement>("board");
             _tags = Root.Q<VisualElement>("tags");
-            _danger = Root.Q<VisualElement>("danger");
-            _dangerTexture = VignetteTexture();
-            _danger.style.backgroundImage = new StyleBackground(_dangerTexture);
-            _caption = Root.Q<Label>("caption");
-            _result = Root.Q<VisualElement>("result");
-            _face = new ArcheryShootOffResultPanel();
-            _face.style.flexGrow = 1f;
-            Root.Q<VisualElement>("result-face").Add(_face);
+            _toast = Root.Q<Label>("toast");
+            _edgeTexture = VignetteTexture();
             _flash = Root.Q<VisualElement>("flash");
-            _flash.style.backgroundImage = new StyleBackground(_dangerTexture);
+            _flash.style.backgroundImage = new StyleBackground(_edgeTexture);
             _bigHit = Root.Q<Label>("big-hit");
-            _intro = Root.Q<VisualElement>("intro");
-            _introTitle = Root.Q<Label>("intro-title");
-            _introDetail = Root.Q<Label>("intro-detail");
-            _bullPopups = Root.Q<VisualElement>("bull-popups");
+            _popups = Root.Q<VisualElement>("popups");
             _leave = Root.Q<Button>("leave");
             _leave.clicked += OnLeaveClicked;
             BindCutIn();
@@ -80,49 +63,23 @@ namespace LOP.UI
             _viewModel.Tick(Time.time);
             _leave.style.display = _viewModel.CanLeave ? DisplayStyle.Flex : DisplayStyle.None;
 
-            _roundRow.style.visibility = string.IsNullOrEmpty(_viewModel.RoundLabel) ? Visibility.Hidden : Visibility.Visible;
+            _shootOff.EnableInClassList("is-stage", _viewModel.OnStage);
+            _top.style.visibility = string.IsNullOrEmpty(_viewModel.RoundLabel) ? Visibility.Hidden : Visibility.Visible;
             _round.text = _viewModel.RoundLabel;
             _timeFill.style.width = new StyleLength(new Length(_viewModel.TimeLeft01 * 100f, LengthUnit.Percent));
-            DrawGauge();
+            DrawRows();
             DrawTags();
-            _danger.style.opacity = _viewModel.DangerAlpha;
 
-            string caption = _viewModel.Caption;
-            _caption.text = caption;
-            _caption.EnableInClassList("is-high", _viewModel.CaptionHigh);
-            _caption.style.display = string.IsNullOrEmpty(caption) ? DisplayStyle.None : DisplayStyle.Flex;
-
-            bool showResult = _viewModel.ResultVisible;
-            _result.style.display = showResult ? DisplayStyle.Flex : DisplayStyle.None;
-            if (_viewModel.ResultVersion != _drawnResultVersion)
-            {
-                _drawnResultVersion = _viewModel.ResultVersion;
-                DrawResult();
-            }
-            if (showResult)
-            {
-                _face.SetShown(ArcheryShootOffResultLayout.PinsShown(_viewModel.ResultSeconds, _pinCount));
-            }
+            string toast = _viewModel.Toast;
+            if (toast.Length > 0) { _toast.text = toast; }   // 사라지는 동안에는 글을 그대로 둔다
+            _toast.EnableInClassList("is-on", toast.Length > 0);
 
             _flash.style.opacity = _viewModel.FlashAlpha;
             DrawCutIn();
-
-            float intro = _viewModel.IntroAlpha;
-            _intro.style.display = intro > 0f ? DisplayStyle.Flex : DisplayStyle.None;
-            _intro.style.opacity = intro;
-            if (intro > 0f)
-            {
-                _introTitle.text = _viewModel.IntroTitle;
-                _introDetail.text = _viewModel.IntroDetail;
-            }
             DrawBigHit();
-            while (_viewModel.TryTakePop(out var score, out var world, out var color, out bool bull))
+            while (_viewModel.TryTakePop(out var score, out var world, out bool bull))
             {
-                SpawnPopup(score, world, color, bull ? "shootoff-bull-popup" : "shootoff-score-popup", outlined: false);
-            }
-            while (_viewModel.TryTakeShout(out var text, out var place, out var tint))
-            {
-                SpawnPopup(text, place, tint, "shootoff-shout", outlined: true);
+                SpawnPopup(score, world, bull);
             }
         }
 
@@ -162,29 +119,50 @@ namespace LOP.UI
             _cutInHair.style.unityBackgroundImageTintColor = _viewModel.CutInHair;
         }
 
-        private void DrawGauge()
+        private sealed class Row
         {
-            _gauge.style.display = string.IsNullOrEmpty(_viewModel.MyStatus) ? DisplayStyle.None : DisplayStyle.Flex;
-            _gaugeText.text = _viewModel.MyStatus;
-            _gauge.EnableInClassList("is-danger", _viewModel.MyDanger);
-            while (_pips.childCount > _viewModel.MyStart) { _pips.RemoveAt(_pips.childCount - 1); }
-            while (_pips.childCount < _viewModel.MyStart)
+            public VisualElement Root, Dot;
+            public Label Name, Shot, Steps;
+            public string Shown;
+        }
+
+        private void DrawRows()
+        {
+            var rows = _viewModel.Rows;
+            while (_rowViews.Count < rows.Count)
             {
-                var pip = new VisualElement { pickingMode = PickingMode.Ignore };
-                pip.AddToClassList("shootoff-pip");
-                pip.EnableInClassList("is-last", _pips.childCount < ArcheryNeedleShow.DangerSteps);
-                _pips.Add(pip);
+                var made = new Row { Root = new VisualElement { pickingMode = PickingMode.Ignore }, Dot = new VisualElement { pickingMode = PickingMode.Ignore } };
+                made.Root.AddToClassList("shootoff-row");
+                made.Dot.AddToClassList("shootoff-row-dot");
+                made.Root.Add(made.Dot);
+                made.Name = TagLabel(made.Root, "shootoff-row-name");
+                made.Shot = TagLabel(made.Root, "shootoff-row-shot");
+                made.Shot.text = "쐈음";
+                made.Steps = TagLabel(made.Root, "shootoff-row-steps");
+                _board.Add(made.Root);
+                _rowViews.Add(made);
             }
-            for (int i = 0; i < _pips.childCount; i++)
+            _board.style.visibility = rows.Count == 0 ? Visibility.Hidden : Visibility.Visible;
+            for (int i = 0; i < _rowViews.Count; i++)
             {
-                _pips[i].EnableInClassList("is-left", i < _viewModel.MySteps);
+                var view = _rowViews[i];
+                view.Root.style.display = i < rows.Count ? DisplayStyle.Flex : DisplayStyle.None;
+                if (i >= rows.Count) { continue; }
+                var row = rows[i];
+                view.Dot.style.backgroundColor = row.Color;
+                if (view.Shown != row.Name) { view.Shown = row.Name; KitEllipsis.SetText(view.Name, row.Name); }
+                view.Shot.style.visibility = row.Shot ? Visibility.Visible : Visibility.Hidden;
+                view.Steps.text = row.Out ? "탈락" : ArcheryShootOffHudViewModel.StepText(row.Steps);
+                view.Root.EnableInClassList("is-me", row.IsMe);
+                view.Root.EnableInClassList("is-out", row.Out);
+                view.Root.EnableInClassList("is-low", row.Out == false && row.Steps <= ArcheryPlankShow.DangerSteps);
             }
         }
 
         private sealed class Tag
         {
             public VisualElement Root;
-            public Label Score, Count, Drop, Name;
+            public Label Name, Value;
             public bool Used;
         }
 
@@ -205,17 +183,13 @@ namespace LOP.UI
                 }
                 view.Used = true;
                 view.Root.style.display = DisplayStyle.Flex;
-                view.Root.style.translate = new Translate(at.x, at.y);
+                view.Root.style.left = at.x;
+                view.Root.style.top = at.y;
+                view.Root.style.borderBottomColor = t.Color;
+                view.Root.EnableInClassList("is-me", t.IsMe);
                 view.Root.EnableInClassList("is-danger", t.Danger);
                 view.Name.text = t.Name;
-                view.Name.style.color = t.Color;
-                view.Count.style.display = t.Popped ? DisplayStyle.None : DisplayStyle.Flex;
-                view.Count.text = t.Count.ToString();
-                view.Drop.style.display = t.Dropped > 0 && t.Popped == false ? DisplayStyle.Flex : DisplayStyle.None;
-                view.Drop.text = "-" + t.Dropped;
-                view.Score.style.display = t.ShowScore ? DisplayStyle.Flex : DisplayStyle.None;
-                view.Score.text = t.Points > 0 ? t.Points + "점" : "빗나감";
-                view.Score.EnableInClassList("is-ten", t.Points == 10);
+                view.Value.text = t.Value;
             }
             foreach (var pair in _tagViews)
             {
@@ -227,13 +201,8 @@ namespace LOP.UI
         {
             var tag = new Tag { Root = new VisualElement { pickingMode = PickingMode.Ignore } };
             tag.Root.AddToClassList("shootoff-tag");
-            tag.Score = TagLabel(tag.Root, "shootoff-tag-score");
-            var row = new VisualElement { pickingMode = PickingMode.Ignore };
-            row.AddToClassList("shootoff-tag-row");
-            tag.Root.Add(row);
-            tag.Count = TagLabel(row, "shootoff-tag-count");
-            tag.Drop = TagLabel(row, "shootoff-tag-drop");
-            tag.Name = TagLabel(tag.Root, "shootoff-tag-name");
+            tag.Name = TagLabel(tag.Root, "shootoff-tag-text");
+            tag.Value = TagLabel(tag.Root, "shootoff-tag-text");
             _tags.Add(tag.Root);
             return tag;
         }
@@ -299,21 +268,20 @@ namespace LOP.UI
             _bigHit.style.opacity = alpha;
         }
 
-        //  그 자리에서 글자가 떠오르며 사라진다 — 남의 점수는 "이름 9", 터지면 "펑!!".
-        private void SpawnPopup(string text, Vector3 world, Color color, string className, bool outlined)
+        //  그 자리에서 "이름 9"가 떠오르며 사라진다.
+        private void SpawnPopup(string text, Vector3 world, bool bull)
         {
             if (TryToPanel(world, out var at) == false)
             {
                 return;
             }
             var label = new Label(text);
-            label.AddToClassList(className);
+            label.AddToClassList("shootoff-popup");
+            label.EnableInClassList("is-bull", bull);
             label.pickingMode = PickingMode.Ignore;
-            if (outlined) { label.style.unityTextOutlineColor = color * 0.55f + Color.black * 0.45f; }
-            label.style.color = outlined ? Color.Lerp(color, Color.white, 0.55f) : color;
             label.style.left = at.x;
             label.style.top = at.y;
-            _bullPopups.Add(label);
+            _popups.Add(label);
 
             int durationMs = Mathf.RoundToInt(ArcheryBullseyeFx.PopupSeconds * 1000f);
             label.style.transitionProperty = new StyleList<StylePropertyName>(
@@ -328,22 +296,6 @@ namespace LOP.UI
             label.schedule.Execute(() => label.RemoveFromHierarchy()).ExecuteLater(durationMs + 120);
         }
 
-        private void DrawResult()
-        {
-            var byRank = _viewModel.ResultByRank;
-            float radius = _viewModel.ResultFaceRadius;
-
-            _face.SetFace(radius, _viewModel.FaceBands, ArcheryShootOffResultLayout.ViewRadius(byRank, radius));
-
-            var pins = new List<(Vector2, Color)>();
-            foreach (int i in ArcheryShootOffResultLayout.PinOrder(byRank, radius))
-            {
-                pins.Add((byRank[i].FaceOffset, _viewModel.ColorOf(byRank[i].ShooterId)));
-            }
-            _face.SetPins(pins);
-            _pinCount = pins.Count;
-        }
-
         private bool _disposed;
 
         protected override void Dispose(bool disposing)
@@ -354,7 +306,7 @@ namespace LOP.UI
                 _tick?.Pause();
                 if (disposing)
                 {
-                    if (_dangerTexture != null) { Object.DestroyImmediate(_dangerTexture); }
+                    if (_edgeTexture != null) { Object.DestroyImmediate(_edgeTexture); }
                     _viewModel.Dispose();
                 }
             }

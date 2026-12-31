@@ -121,7 +121,7 @@ namespace LOP.UI
         }
 
         /// <summary>
-        /// 화면 오른쪽 절반 아무 데나 활 버튼인 조작(과녁 팡팡·물풍선 양궁)의 판정. 왼쪽 절반은 <see cref="HitTest"/> 그대로라
+        /// 화면 오른쪽 절반 아무 데나 활 버튼인 조작(과녁 팡팡·절벽 양궁)의 판정. 왼쪽 절반은 <see cref="HitTest"/> 그대로라
         /// 거기서 끌면 활을 안 들고 둘러보기만 한다.
         /// </summary>
         public Hit HitTestRightSideDraws(Vector2 p, bool drawing)
@@ -142,6 +142,10 @@ namespace LOP.UI
             }
             return Hit.Bow;
         }
+
+        /// <summary>버튼이 숨은 동안의 판정. 안 보이는 손잡이나 시위 풀기는 눌리지 않고, 활 자리만 미리 쥘 수 있다.</summary>
+        public Hit HitTestHidden(Vector2 p, bool rightSideDraws)
+            => OnBody(Which.Bow, p) || (rightSideDraws && OnRightSide(p)) ? Hit.Bow : Hit.None;
 
         /// <summary>오른쪽 어디나 활 버튼인 조작에서 버튼이 오른쪽에 있으면 옮길 일이 없다. 왼쪽에 옮겨 둔 버튼은 되돌릴 수 있어야 한다.</summary>
         public bool BowHandleUseless => OnRightSide(Center(Which.Bow));

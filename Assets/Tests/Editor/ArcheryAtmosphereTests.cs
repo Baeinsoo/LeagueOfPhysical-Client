@@ -23,7 +23,7 @@ namespace LOP.Tests
             var ambient = RenderSettings.ambientMode;
             var sun = RenderSettings.sun;
 
-            var atmosphere = new ArcheryAtmosphere();
+            var atmosphere = new ArcheryAtmosphere("Archery");
             atmosphere.Apply();
             Assert.IsTrue(RenderSettings.fog);
             Assert.AreEqual("LOP/WatercolorSky", RenderSettings.skybox.shader.name);
@@ -75,6 +75,33 @@ namespace LOP.Tests
                 Object.DestroyImmediate(cam.gameObject);
                 if (late != null) { Object.DestroyImmediate(late.gameObject); }
                 foreach (var l in existing) { if (l != null) { l.enabled = true; } }
+            }
+        }
+
+        [Test]
+        public void 축제_하늘은_그림자를_끄고_나갈_때_되돌린다()
+        {
+            var warm = new GameObject("Warm").AddComponent<Light>();
+            warm.type = LightType.Directional;
+            warm.shadows = LightShadows.Soft;
+            var others = new System.Collections.Generic.List<Light>();
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if (l != warm && l.enabled) { l.enabled = false; others.Add(l); }
+            }
+            var atmosphere = new ArcheryAtmosphere(warm.gameObject.scene.name, festival: true);
+            try
+            {
+                atmosphere.Apply();
+                Assert.AreEqual(LightShadows.None, warm.shadows);
+                Assert.AreEqual(300f, RenderSettings.fogEndDistance);
+                atmosphere.Dispose();
+                Assert.AreEqual(LightShadows.Soft, warm.shadows);
+            }
+            finally
+            {
+                Object.DestroyImmediate(warm.gameObject);
+                foreach (var l in others) { l.enabled = true; }
             }
         }
     }

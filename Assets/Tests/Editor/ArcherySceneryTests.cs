@@ -90,6 +90,20 @@ namespace LOP.Tests
             }
         }
 
+        [Test]
+        public void 축제_풍경은_사대_자리를_비우고_절벽_끝에서_땅이_시작한다()
+        {
+            var made = new[] { ArcheryFestivalWorld.Land().Bake("land"), ArcheryFestivalWorld.Clouds().Bake("clouds"), ArcheryFestivalWorld.Foam().Bake("foam") };
+            Assert.GreaterOrEqual(made[0].bounds.min.z, 0f, "사대 발밑에는 바다뿐이다");
+            Assert.Greater(made[1].bounds.min.y, 20f);
+            Assert.AreEqual(ArcheryCliff.SeaLevel, made[2].bounds.center.y, 0.1f);
+            foreach (var mesh in made)
+            {
+                foreach (var v in mesh.vertices) { Assert.IsFalse(float.IsNaN(v.x + v.y + v.z)); }
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
         private static int Roots() => Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
             .Count(t => t.parent == null && t.name == "ArcheryScenery");
     }

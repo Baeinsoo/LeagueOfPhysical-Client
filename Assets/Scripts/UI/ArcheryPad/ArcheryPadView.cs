@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace LOP.UI
 {
     /// <summary>
-    /// Archery 조작 화면. 화면을 끌면 <b>겨누기만</b> 한다(과녁 팡팡과 물풍선 양궁은 왼쪽 절반만 — 오른쪽 절반은
+    /// Archery 조작 화면. 화면을 끌면 <b>겨누기만</b> 한다(과녁 팡팡과 절벽 양궁은 왼쪽 절반만 — 오른쪽 절반은
     /// 아무 데나 활 버튼이다). 오른쪽 <b>활 버튼</b>을 누르면 활이
     /// 올라오고, 쥔 채 끌면 그 손가락도 겨누고, 떼면 쏜다. 왼쪽 아래 <b>시위 풀기 버튼</b>은 활을 든
     /// 동안만 보이고, 당기는 중에 다른 손가락으로 누르거나 활 손가락을 끌어와 그 위에서 떼면
@@ -130,6 +130,8 @@ namespace LOP.UI
                 {
                     part.style.visibility = bowVisibility;
                 }
+                //  선수 소개가 조작판을 가린 동안에도 활 자리는 미리 쥘 수 있어야 한다. 조작면은 투명해서 보이는 것은 없다.
+                surface.style.visibility = _viewModel.ShowBow ? new StyleEnum<Visibility>(StyleKeyword.Null) : Visibility.Visible;
                 _viewModel.PollKeyboard();
                 //  스틱을 놓은 뒤의 0도 밀어야 캐릭이 선다 — 잡고 있을 때만 밀면 안 된다.
                 _viewModel.FeedMove();
@@ -172,6 +174,7 @@ namespace LOP.UI
                 SpawnHitPopups();
 
                 SettleBow();
+                FollowBowFinger();
                 _bowFace.EnableInClassList("is-drawing", _viewModel.Holding);
                 _bowFace.EnableInClassList("is-armed", _viewModel.Holding && armed);
 
@@ -372,6 +375,7 @@ namespace LOP.UI
                 Vector2 panel = PanelSize();
                 element.CapturePointer(evt.pointerId);
                 Vector2 at = evt.position;
+                _fingerAt[evt.pointerId] = at;
                 var hit = HitAt(at);
                 var role = _viewModel.PointerDown(evt.pointerId, hit, panel.y > 0f ? panel.x / panel.y : 16f / 9f, OnCancelButton(at));
                 if (role == ArcheryPointerRouter.Role.Handle)
@@ -380,8 +384,7 @@ namespace LOP.UI
                 }
                 else if (role == ArcheryPointerRouter.Role.Bow && _layout != null)
                 {
-                    if (_layout.OnBody(ArcheryButtonLayout.Which.Bow, at)) { UnfloatBow(); }
-                    else { FloatBowTo(at); }
+                    PutBowUnder(evt.pointerId, at);
                 }
                 //  아래 조작면이 같은 누름을 또 받지 않게 막는다.
                 evt.StopPropagation();
@@ -393,6 +396,7 @@ namespace LOP.UI
                 {
                     return;
                 }
+                _fingerAt[evt.pointerId] = evt.position;
                 if (evt.pointerId == _dragPointerId)
                 {
                     MoveHandleDrag(evt.position);
@@ -437,6 +441,10 @@ namespace LOP.UI
             {
                 return ArcheryButtonLayout.Hit.None;
             }
+            if (_viewModel.ShowBow == false)
+            {
+                return _layout.HitTestHidden(at, _viewModel.RightSideDraws);
+            }
             return _viewModel.RightSideDraws
                 ? _layout.HitTestRightSideDraws(at, _viewModel.Holding)
                 : _layout.HitTest(at);
@@ -445,6 +453,31 @@ namespace LOP.UI
         //  버튼 밖을 눌러 활을 들었으면 버튼 그림이 손가락 밑으로 온다. 놓으면 제자리로 돌아간다.
         private bool _bowFloating;
         private Vector2 _bowFloatAt;
+
+        private readonly System.Collections.Generic.Dictionary<int, Vector2> _fingerAt = new System.Collections.Generic.Dictionary<int, Vector2>();
+        private int _bowUnder = ArcheryPointerRouter.NoPointer;
+
+        private void PutBowUnder(int pointerId, Vector2 at)
+        {
+            _bowUnder = pointerId;
+            if (_layout.OnBody(ArcheryButtonLayout.Which.Bow, at)) { UnfloatBow(); }
+            else { FloatBowTo(at); }
+        }
+
+        //  라운드 전부터 쥐고 있던 손가락은 누르는 순간이 아니라 라운드가 열릴 때 활을 든다.
+        private void FollowBowFinger()
+        {
+            int pointerId = _viewModel.BowPointerId;
+            if (pointerId == _bowUnder || _layout == null)
+            {
+                return;
+            }
+            _bowUnder = pointerId;
+            if (_fingerAt.TryGetValue(pointerId, out Vector2 at))
+            {
+                PutBowUnder(pointerId, at);
+            }
+        }
 
         private void FloatBowTo(Vector2 at)
         {

@@ -5,8 +5,8 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 한 발 승부에서 모두의 몸통에 리액션(튕김·기움)을 얹는다. 카메라는 내 보이는 몸을 따라가므로
-    /// 내가 튕긴 양(<see cref="LocalOffset"/>)를 <see cref="ArcheryShootOffCameraRig"/>가 카메라 중심에서 빼서
+    /// 절벽 양궁에서 모두의 몸통에 지금 자세(벌어진 발판·춤·추락)를 얹는다. 카메라는 내 보이는 몸을 따라가므로
+    /// 내가 움직인 양(<see cref="LocalOffset"/>)를 <see cref="ArcheryShootOffCameraRig"/>가 카메라 중심에서 빼서
     /// 시야는 출렁이지 않는다. 루트(판정 자리)는 건드리지 않고 보이는 몸통(visual)만 움직인다. 자리는 진짜다 — 각자 실제 자리에 선다(<see cref="ArcheryShootOffSeats"/>).
     /// <para>보간기(<see cref="PredictedEntityInterpolator"/>)가 매 프레임 <c>LateUpdate</c>에서 몸통의
     /// <b>월드</b> 위치를 덮어쓰고, 이름표(<see cref="CharacterNameplate"/>)는 그 자리를 읽는다. 그래서 그
@@ -18,8 +18,7 @@ namespace LOP
         private readonly ActorRegistry actorRegistry;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly IPlayerContext playerContext;
-        private readonly ArcheryShootOffResultTracker resultTracker;
-        private readonly ArcheryNeedleBoard board;
+        private readonly ArcheryPlankCast cast;
 
         private readonly HashSet<string> present = new HashSet<string>();
         private readonly List<string> gone = new List<string>();
@@ -37,16 +36,13 @@ namespace LOP
 
         public ArcheryShootOffReactionView(ArcheryCourse course, ActorRegistry actorRegistry,
                                            GameFramework.World.EntityRegistry entityRegistry,
-                                           IPlayerContext playerContext,
-                                           ArcheryShootOffResultTracker resultTracker,
-                                           ArcheryNeedleBoard board)
+                                           IPlayerContext playerContext, ArcheryPlankCast cast)
         {
             this.course = course;
             this.actorRegistry = actorRegistry;
             this.entityRegistry = entityRegistry;
             this.playerContext = playerContext;
-            this.resultTracker = resultTracker;
-            this.board = board;
+            this.cast = cast;
         }
 
         public void Start()
@@ -65,6 +61,14 @@ namespace LOP
             }
         }
 
+        /// <summary>그 사람이 서는 자리(발밑). 몸이 떨어지거나 튀어도 그대로다.</summary>
+        public bool TryGetSeat(string id, out Vector3 seat)
+        {
+            bool known = applied.TryGetValue(id, out var last);
+            seat = known ? last.written - last.offset : default;
+            return known;
+        }
+
         /// <summary>보간기 뒤·이름표 앞에서 매 프레임 한 번.</summary>
         public void Apply()
         {
@@ -74,7 +78,7 @@ namespace LOP
             }
 
             float now = Time.time;
-            board.Refresh(now);
+            cast.Refresh(now);
             string me = playerContext.entityId;
 
             present.Clear();
@@ -86,7 +90,7 @@ namespace LOP
                     continue;
                 }
                 present.Add(entity.Id);
-                Vector3 offset = Place(entity.Id, now);
+                Vector3 offset = Place(entity.Id);
                 if (entity.Id == me)
                 {
                     LocalOffset = offset;
@@ -108,8 +112,8 @@ namespace LOP
             }
         }
 
-        //  리액션(위아래 튕김·옆으로 기움)이나 물에 떠밀려 떨어지는 자세를 보이는 몸통에 얹는다. 옮긴 양을 돌려준다.
-        private Vector3 Place(string id, float now)
+        //  지금 자세의 높이와 방향을 보이는 몸통에 얹는다. 옮긴 양을 돌려준다.
+        private Vector3 Place(string id)
         {
             if (actorRegistry.TryGet(id, out var actor) == false || actor == null || actor.visualGameObject == null)
             {
@@ -132,27 +136,11 @@ namespace LOP
                 }
             }
 
-            Vector3 offset;
-            Quaternion tilt;
-            if (board.TryGet(id, out var line) && line.Popped)
-            {
-                var wash = ArcheryWashPose.At(line.PopAge, id.Length + id[id.Length - 1]);
-                tilt = Quaternion.Euler(0f, wash.Turn, 0f) * Quaternion.Euler(wash.Tumble, 0f, 0f);
-                //  발이 아니라 배를 축으로 돈다.
-                Vector3 belly = Vector3.up * 0.9f;
-                offset = Vector3.up * wash.Up - LaneForward() * wash.Back + belly - baseRotation * tilt * belly;
-            }
-            else
-            {
-                var pose = board.PoseOf(id);
-                if (pose.Lift == 0f && board.Showing == false)
-                {
-                    pose = new ArcheryReactionPose(ArcheryReaction.PoseAt(now, resultTracker.BullAtOf(id)).Lift, pose.TiltDegrees);
-                }
-                offset = Vector3.up * pose.Lift;
-                tilt = Quaternion.AngleAxis(pose.TiltDegrees, Vector3.forward);
-                LookUp(actor.visualGameObject, board.LookUpOf(id));
-            }
+            cast.TryGet(id, out var pose);
+            Vector3 offset = Vector3.up * pose.Lift;
+            //  겨누느라 돌아간 몸은 무시하고 과녁을 똑바로 보게 세운다 — 비뚤면 발이 발판에서 벗어난다.
+            Quaternion wanted = Quaternion.LookRotation(LaneForward()) * Quaternion.Euler(0f, pose.Yaw, pose.Roll);
+            Quaternion tilt = Quaternion.Inverse(baseRotation) * wanted;
 
             Vector3 written = basePosition + offset;
             Quaternion writtenRotation = baseRotation * tilt;
@@ -167,21 +155,6 @@ namespace LOP
             Vector3 forward = course.SharedLane?.Forward ?? Vector3.forward;
             forward.y = 0f;
             return forward.sqrMagnitude > 1e-8f ? forward.normalized : Vector3.forward;
-        }
-
-        //  고개를 든다. 애니메이터가 매 프레임 머리 뼈를 다시 쓰므로 얹은 각이 쌓이지 않는다.
-        private static void LookUp(GameObject visual, float amount)
-        {
-            if (amount <= 0f)
-            {
-                return;
-            }
-            var animator = ChibiRig.AnimatorOf(visual);
-            var head = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
-            if (head != null)
-            {
-                head.rotation = Quaternion.AngleAxis(-28f * amount, visual.transform.right) * head.rotation;
-            }
         }
     }
 }

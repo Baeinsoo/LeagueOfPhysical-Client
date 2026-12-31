@@ -84,6 +84,7 @@ namespace LOP.UI
         }
 
         public bool Holding => controls.Holding;
+        public int BowPointerId => controls.BowPointerId;
         public bool CancelActive => controls.CancelActive;
 
         public Camera Camera => cameraController.MainCamera;

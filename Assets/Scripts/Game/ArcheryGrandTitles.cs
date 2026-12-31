@@ -12,7 +12,7 @@ namespace LOP
 
         private static readonly string[] SurvivorNames =
         {
-            "최후의 1인 / 뽀송뽀송", "바늘도 비켜 간 / 정수리", "풍선을 지킨 자 / 절벽의 전설", "모두 젖었다 / 나만 빼고",
+            "최후의 1인 / 뽀송뽀송", "절벽을 지킨 자 / 절벽의 전설", "모두 젖었다 / 나만 빼고",
         };
 
         /// <param name="pick"><c>pick(n)</c>은 [0, n) 정수.</param>

@@ -40,23 +40,156 @@ namespace LOP.Tests
             controls.PointerDown(1, Hit.Bow, 1.78f);
             controls.CanDraw = false;
             Assert.AreEqual(1, input.Count("Drawing:False"));
-            controls.CanDraw = true;
             controls.PointerUp(1);
+            controls.CanDraw = true;
             Assert.AreEqual(0, input.Count("Release"));
+            Assert.AreEqual(1, input.Count("Drawing:True"), "뗀 손가락은 다시 안 당긴다");
         }
 
         [Test]
-        public void 활을_치운_동안_누른_손가락은_활을_안_든다()
+        public void 쏠_수_있기_전부터_누르고_있으면_쏠_수_있게_된_순간_당긴다()
         {
             var input = new FakeInput();
-            var controls = Make(input, new FakeCamera(), new[] { 1f }, null);
+            var draw = new[] { 0f };
+            var controls = Make(input, new FakeCamera(), draw, null);
             controls.CanDraw = false;
             controls.PointerDown(1, Hit.Bow, 1.78f);
-            Assert.AreEqual(0, input.Count("Drawing:True"));
+            controls.PointerMove(1, new Vector2(0.01f, 0f), false);
+            Assert.AreEqual(0, input.Count("Drawing:True"), "아직 쏠 수 없다");
+
             controls.CanDraw = true;
-            controls.PointerUp(1);
-            controls.PointerDown(1, Hit.Bow, 1.78f);
+            controls.CanDraw = true;
             Assert.AreEqual(1, input.Count("Drawing:True"));
+            Assert.IsTrue(controls.Holding);
+            Assert.AreEqual(1, controls.BowPointerId);
+
+            draw[0] = 1f;
+            controls.PointerUp(1);
+            Assert.AreEqual(1, input.Count("Release"), "떼면 쏜다");
+        }
+
+        [Test]
+        public void 라운드가_끝나도_계속_쥐고_있으면_다음_라운드에_다시_당긴다()
+        {
+            var input = new FakeInput();
+            var controls = Make(input, new FakeCamera(), new[] { 0f }, null);
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            controls.CanDraw = false;
+            controls.CanDraw = true;
+            Assert.AreEqual(2, input.Count("Drawing:True"));
+        }
+
+        [Test]
+        public void 기다리다_떼거나_터치를_뺏긴_손가락은_안_당긴다()
+        {
+            var input = new FakeInput();
+            var controls = Make(input, new FakeCamera(), new[] { 0f }, null);
+            controls.CanDraw = false;
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            controls.PointerDown(2, Hit.Bow, 1.78f);
+            controls.PointerUp(1);
+            controls.PointerLost(2);
+            controls.CanDraw = true;
+            Assert.AreEqual(0, input.Count("Drawing:True"));
+        }
+
+        [Test]
+        public void 화면을_누르던_손가락은_쏠_수_있게_돼도_겨누기만_한다()
+        {
+            var input = new FakeInput();
+            var controls = Make(input, new FakeCamera(), new[] { 0f }, null);
+            controls.CanDraw = false;
+            controls.PointerDown(1, Hit.None, 1.78f);
+            controls.CanDraw = true;
+            Assert.AreEqual(0, input.Count("Drawing:True"));
+        }
+
+        [Test]
+        public void 둘이_기다리면_먼저_누른_손가락이_활을_든다()
+        {
+            var input = new FakeInput();
+            var controls = Make(input, new FakeCamera(), new[] { 0f }, null);
+            controls.CanDraw = false;
+            controls.PointerDown(7, Hit.Bow, 1.78f);
+            controls.PointerDown(3, Hit.Bow, 1.78f);
+            controls.CanDraw = true;
+            Assert.AreEqual(7, controls.BowPointerId);
+            Assert.AreEqual(1, input.Count("Drawing:True"));
+            controls.PointerUp(7);
+            Assert.AreEqual(1, input.Count("Drawing:True"), "남은 손가락이 곧바로 이어받으면 원치 않은 화살이 나간다");
+
+            controls.CanDraw = false;
+            controls.CanDraw = true;
+            Assert.AreEqual(3, controls.BowPointerId, "계속 쥐고 있던 손가락이 다음 라운드에 당긴다");
+        }
+
+        [Test]
+        public void 당기는_중에_함께_누른_손가락도_다음_라운드까지_쥐고_있으면_당긴다()
+        {
+            var controls = Make(new FakeInput(), new FakeCamera(), new[] { 1f }, null);
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            controls.PointerDown(2, Hit.Bow, 1.78f);
+            controls.PointerUp(1);
+            Assert.IsFalse(controls.Holding);
+            controls.CanDraw = false;
+            controls.CanDraw = true;
+            Assert.AreEqual(2, controls.BowPointerId);
+        }
+
+        [Test]
+        public void 기다리는_중에_취소하면_쏠_수_있게_돼도_안_당긴다()
+        {
+            var input = new FakeInput();
+            var controls = Make(input, new FakeCamera(), new[] { 0f }, null);
+            controls.CanDraw = false;
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            controls.PutDown();
+            controls.CanDraw = true;
+            Assert.AreEqual(0, input.Count("Drawing:True"));
+        }
+
+        [Test]
+        public void 시위_풀기로_내려놓은_손가락은_다음_라운드에도_안_당긴다()
+        {
+            var input = new FakeInput();
+            var controls = Make(input, new FakeCamera(), new[] { 0f }, null);
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            controls.PointerDown(2, Hit.Cancel, 1.78f);
+            controls.CanDraw = false;
+            controls.CanDraw = true;
+            Assert.AreEqual(1, input.Count("Drawing:True"));
+        }
+
+        [Test]
+        public void 기다리던_손가락_밑에_시위_풀기_버튼이_나타나도_취소가_아니다()
+        {
+            var input = new FakeInput();
+            var draw = new[] { 0f };
+            var controls = Make(input, new FakeCamera(), draw, null);
+            controls.CanDraw = false;
+            controls.PointerDown(1, Hit.Bow, 1.78f, onCancelButton: true);
+            controls.CanDraw = true;
+            controls.PointerMove(1, new Vector2(0.001f, 0f), true);
+            Assert.IsFalse(controls.OverCancelButton);
+            draw[0] = 1f;
+            controls.PointerUp(1);
+            Assert.AreEqual(1, input.Count("Release"));
+        }
+
+        [Test]
+        public void 활을_못_드는_동안은_화면이_다른_곳을_비추니_조준도_안_움직인다()
+        {
+            var cam = new FakeCamera();
+            var controls = Make(new FakeInput(), cam, new[] { 0f }, null);
+            controls.CanDraw = false;
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            controls.PointerDown(2, Hit.None, 1.78f);
+            controls.PointerMove(1, new Vector2(0.1f, 0f), false);
+            controls.PointerMove(2, new Vector2(0.1f, 0f), false);
+            Assert.AreEqual(0f, cam.Yaw);
+            controls.CanDraw = true;
+            controls.PointerMove(1, new Vector2(0.1f, 0f), false);
+            Assert.Greater(cam.Yaw, 0f, "활을 든 뒤에는 같은 손가락으로 겨눈다");
         }
 
         [Test]

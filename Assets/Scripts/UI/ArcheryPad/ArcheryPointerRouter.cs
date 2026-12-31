@@ -38,13 +38,16 @@ namespace LOP.UI
         /// <summary>데스크톱에서 스페이스를 "버튼을 누른 손가락"으로 친다. 실제 포인터 id와 겹치지 않는 값이다.</summary>
         public const int KeyboardPointerId = -100;
 
-        private const int NoPointer = int.MinValue;
+        public const int NoPointer = int.MinValue;
 
         private readonly Dictionary<int, Role> roles = new Dictionary<int, Role>();
         private int bowPointerId = NoPointer;
 
         /// <summary>지금 활을 들고 있나.</summary>
         public bool Drawing => bowPointerId != NoPointer;
+
+        /// <summary>활을 든 손가락. 없으면 <see cref="NoPointer"/>.</summary>
+        public int BowPointerId => bowPointerId;
 
         /// <summary>
         /// 손가락이 닿았다. 버튼 위이고 아직 아무도 활을 안 들었으면 활, 아니면 겨누기다 —
@@ -87,6 +90,19 @@ namespace LOP.UI
             }
             roles[pointerId] = role;
             return role;
+        }
+
+        /// <summary>이미 닿아 있는 손가락에게 활을 쥐여 준다. 떼었거나 다른 손가락이 이미 들고 있으면 거짓이다.</summary>
+        public bool TakeBow(int pointerId)
+        {
+            if (Drawing || roles.ContainsKey(pointerId) == false)
+            {
+                return false;
+            }
+            roles[pointerId] = Role.Bow;
+            bowPointerId = pointerId;
+            StopHandles();
+            return true;
         }
 
         private bool HoldsHandle()

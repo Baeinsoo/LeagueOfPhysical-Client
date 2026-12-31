@@ -161,7 +161,8 @@ namespace LOP
             builder.RegisterEntryPoint<FlappyBurstFx>().AsSelf();
 
             //  대시 흔들림·속도선·꼬리 — 판정과 무관한 클라 전용 연출.
-            builder.RegisterEntryPoint<FlappyDashFx>();
+            builder.RegisterEntryPoint<FlappyDashFx>().AsSelf();
+            builder.RegisterEntryPoint<FlappyTailWindFx>();
             //  빛 알갱이 그림·빨려 드는 복사본·"+n알"(판정과 무관한 화면 연출). 글자는 우편함을 거쳐 HUD가 띄운다.
             builder.Register<FlappyMoteFeed>(Lifetime.Singleton);
             builder.RegisterEntryPoint<FlappyMoteFx>();

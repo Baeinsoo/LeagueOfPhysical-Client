@@ -63,14 +63,14 @@ namespace LOP.EditorTools
                     int cycle = Mathf.Max(1, movers.CycleTicksNear(x0, x1, Dt));
                     if (cycle * Dt > 30f) { failures++; sb.AppendLine($"{GP.Sections[i].Name}: 한 바퀴 {cycle * Dt:F1}초 — 30초를 넘어 훑을 수 없다 ✘"); continue; }
 
-                    FlightShape[] still = solids.Where(c => moving.Contains(c) == false && Near(c, x0, x1)).Select(Shape).ToArray();
+                    FlightShape[] still = solids.Where(c => moving.Contains(c) == false && Near(c, x0, x1)).Select(FlightShape.Of).ToArray();
                     var shapes = new FlightShape[cycle][];
                     var winds = new List<(float rear, float speed)>[cycle];
                     LOP.FlappyPathMover[] tails = Object.FindObjectsByType<LOP.FlappyPathMover>(FindObjectsSortMode.None).Where(m => m.TailWind).ToArray();
                     for (int t = 0; t < cycle; t++)
                     {
                         movers.PoseForTick(t, Dt);
-                        shapes[t] = still.Concat(movers.Colliders.Where(c => Near(c, x0, x1)).Select(Shape)).ToArray();
+                        shapes[t] = still.Concat(movers.Colliders.Where(c => Near(c, x0, x1)).Select(FlightShape.Of)).ToArray();
                         winds[t] = tails.Select(m => (rear: m.transform.position.x - m.RearOffset, m)).Where(w => w.rear >= w.m.WindFromX && w.rear <= w.m.WindToX).Select(w => (w.rear, w.m.Speed)).ToList();
                     }
                     float windFrom = tails.Length > 0 ? tails[0].WindFromX : 0f;
@@ -194,7 +194,7 @@ namespace LOP.EditorTools
             var ceiling = new HeightTable(Line(FlappyGrandPrixCourseBuilder.CeilingLine()), -5f, GP.Length + 5f);
             var moving = new HashSet<Collider>(movers.Colliders);
             FlightShape[] still = Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)
-                .Where(c => c is MeshCollider == false && c.gameObject.scene.IsValid() && moving.Contains(c) == false && Near(c, 0f, GP.Length)).Select(Shape).ToArray();
+                .Where(c => c is MeshCollider == false && c.gameObject.scene.IsValid() && moving.Contains(c) == false && Near(c, 0f, GP.Length)).Select(FlightShape.Of).ToArray();
             Collider[] movingColliders = movers.Colliders.ToArray();
             LOP.FlappyPathMover[] tails = Object.FindObjectsByType<LOP.FlappyPathMover>(FindObjectsSortMode.None).Where(m => m.TailWind).ToArray();
             float windFrom = tails[0].WindFromX, windTo = tails[0].WindToX;
@@ -220,7 +220,7 @@ namespace LOP.EditorTools
                         //  새가 이 틱에 있을 수 있는 x — 내내 보통 빠르기 ~ 바람을 내내 탄 경우.
                         float slow = s * cfg.ForwardSpeed * Dt, gain = Mathf.Clamp(slow - windFrom, 0f, windTo - windFrom) * (LOP.FlappyTailWind.Speed / cfg.ForwardSpeed - 1f);
                         float lo = slow - 1f, hi = slow + gain + 1f;
-                        shapes[k][s] = still.Where(q => q.MaxX > lo - 2f && q.MinX < hi + 2f).Concat(movingColliders.Where(c => Near(c, lo, hi)).Select(Shape)).ToArray();
+                        shapes[k][s] = still.Where(q => q.MaxX > lo - 2f && q.MinX < hi + 2f).Concat(movingColliders.Where(c => Near(c, lo, hi)).Select(FlightShape.Of)).ToArray();
                         winds[k][s] = tails.Select(m => (rear: m.transform.position.x - m.RearOffset, m.Speed)).Where(w => w.rear >= windFrom && w.rear <= windTo).ToArray();
                     }
                 }
@@ -269,31 +269,6 @@ namespace LOP.EditorTools
         {
             Bounds b = c.bounds;
             return b.max.x > x0 - 2f && b.min.x < x1 + 2f && b.max.y > -120f;
-        }
-
-        private static FlightShape Shape(Collider c)
-        {
-            Transform t = c.transform;
-            switch (c)
-            {
-                case BoxCollider box:
-                {
-                    Vector3 p = t.TransformPoint(box.center);
-                    return FlightShape.Box(p.x, p.y, box.size.x * 0.5f, box.size.y * 0.5f, t.eulerAngles.z * Mathf.Deg2Rad);
-                }
-                case SphereCollider ball:
-                {
-                    Vector3 p = t.TransformPoint(ball.center);
-                    return FlightShape.Disc(p.x, p.y, ball.radius);
-                }
-                case CapsuleCollider rod:
-                {
-                    Vector3 half = Vector3.up * (rod.height * 0.5f - rod.radius);
-                    Vector3 a = t.TransformPoint(rod.center - half), b = t.TransformPoint(rod.center + half);
-                    return FlightShape.Rod(a.x, a.y, b.x, b.y, rod.radius);
-                }
-                default: throw new System.NotSupportedException($"{c.name}: {c.GetType().Name}");
-            }
         }
 
         //  꺾은선 높이. 여러 스레드가 부르므로 배열만 읽는다.

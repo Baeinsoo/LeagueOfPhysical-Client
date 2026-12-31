@@ -153,6 +153,13 @@ namespace LOP
                 case FlappySfx.Hiss:
                     //  치이…: 아주 약한 김 빠지는 소리.
                     return new[] { Part.Noise(0.4f, 0.05f, 5000f, 0.7f, 0f, Filter.HighPass) };
+                case FlappySfx.Whoosh:
+                    //  슈욱: 낮은 바람이 먼저 밀고 높은 바람이 스쳐 지나간다.
+                    return new[]
+                    {
+                        Part.Noise(0.55f, 0.22f, 700f, 0.8f, 0f, Filter.BandPass),
+                        Part.Noise(0.4f, 0.14f, 2200f, 0.9f, 0.08f, Filter.BandPass),
+                    };
                 default:
                     throw new ArgumentOutOfRangeException(nameof(sfx), sfx, "조리법이 없는 소리");
             }

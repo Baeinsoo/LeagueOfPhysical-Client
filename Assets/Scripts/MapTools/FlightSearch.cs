@@ -3,47 +3,6 @@ using System.Collections.Generic;
 
 namespace LOP.MapTools
 {
-    /// <summary>한 틱의 장애물 도형(게임 평면 x·y). 원·둥근 막대(캡슐)·기울어진 상자.</summary>
-    public readonly struct FlightShape
-    {
-        //  상자 = 가운데 (X, Y) + 반 크기 (A, B) + 기울기(Cos, Sin). 둥근 막대·원 = 두 끝점 (X, Y)–(A, B) + 반지름 R.
-        public readonly bool IsBox;
-        public readonly float X, Y, A, B, Cos, Sin, R;
-
-        private FlightShape(bool isBox, float x, float y, float a, float b, float cos, float sin, float r)
-        {
-            IsBox = isBox; X = x; Y = y; A = a; B = b; Cos = cos; Sin = sin; R = r;
-        }
-
-        public static FlightShape Box(float x, float y, float halfWidth, float halfHeight, float radians = 0f)
-            => new FlightShape(true, x, y, halfWidth, halfHeight, (float)Math.Cos(radians), (float)Math.Sin(radians), 0f);
-
-        public static FlightShape Rod(float x0, float y0, float x1, float y1, float radius) => new FlightShape(false, x0, y0, x1, y1, 1f, 0f, radius);
-
-        public static FlightShape Disc(float x, float y, float radius) => Rod(x, y, x, y, radius);
-
-        public float MinX => IsBox ? X - Math.Abs(A * Cos) - Math.Abs(B * Sin) : Math.Min(X, A) - R;
-        public float MaxX => IsBox ? X + Math.Abs(A * Cos) + Math.Abs(B * Sin) : Math.Max(X, A) + R;
-
-        /// <summary>반지름 r인 원이 닿나.</summary>
-        public bool Touches(float px, float py, float r)
-        {
-            float dx, dy;
-            if (IsBox)
-            {
-                float lx = (px - X) * Cos + (py - Y) * Sin, ly = (py - Y) * Cos - (px - X) * Sin;
-                dx = Math.Max(0f, Math.Abs(lx) - A);
-                dy = Math.Max(0f, Math.Abs(ly) - B);
-                return dx * dx + dy * dy < r * r;
-            }
-            float ux = A - X, uy = B - Y, len = ux * ux + uy * uy;
-            float u = len > 0f ? Math.Max(0f, Math.Min(1f, ((px - X) * ux + (py - Y) * uy) / len)) : 0f;
-            dx = px - X - ux * u;
-            dy = py - Y - uy * u;
-            return dx * dx + dy * dy < (r + R) * (r + R);
-        }
-    }
-
     /// <summary>새의 몸과 움직임 수치.</summary>
     public readonly struct FlightBody
     {

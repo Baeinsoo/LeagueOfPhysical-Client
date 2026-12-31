@@ -55,6 +55,8 @@ public class FlappyGrandPrixSceneTests
             Assert.AreEqual(FlappyGrandPrixCourseBuilder.DeepDive, (rules.DiveStartRate, rules.DiveFullRate, rules.DiveRampSeconds));
             Assert.AreEqual(FlappyMapRulesField.DefaultDiveRate, rules.DiveRate, "새 칸을 모르는 옛 앱·옛 서버는 예전 빠르기로 돌아야 한다");
             Assert.IsTrue(rules.ComboOverride && rules.ComboStep == 0, "연속 날갯짓 보상은 이 맵에서 끈다");
+            Assert.IsTrue(rules.EvenStart, "출발 높이가 다르니 게이지로 메워야 공평하다");
+            Assert.AreEqual(GrandPrixCourse.Pipes()[0].Low, rules.FirstGateLow, 1e-3f, "보정의 기준은 코스의 첫 문이다");
         }
         finally
         {

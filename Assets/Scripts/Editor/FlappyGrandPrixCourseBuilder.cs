@@ -34,7 +34,7 @@ namespace LOP.EditorTools
 
         internal static void ApplyRules(GameObject composed)
             => FlappyClassicCourseBuilder.ApplyMapRules(composed, chaser: false, manualDash: true, moteCharge: false, diveCharge: true,
-                                                        deepDive: DeepDive, comboReward: false);
+                                                        deepDive: DeepDive, comboReward: false, firstGateLow: GP.Pipes()[0].Low);
 
         [MenuItem("LOP/Debug/Flappy 광산 그랑프리 굽기")]
         public static void BuildFromMenu() => Debug.Log(Build(save: true));

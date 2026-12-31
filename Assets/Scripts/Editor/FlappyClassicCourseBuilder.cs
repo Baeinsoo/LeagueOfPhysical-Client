@@ -345,7 +345,8 @@ namespace LOP.EditorTools
         //  없으면 붙이고, 있으면 값만 바꾼다. 마커가 없는 맵은 둘 다 꺼진 것과 같지만, 굽기는 뜻을 씬에 남긴다.
         internal static void ApplyMapRules(GameObject composed, bool chaser, bool manualDash, bool moteCharge = false,
                                            float? moteValue = null, float? moteReach = null, bool diveCharge = false,
-                                           float? stunLoss = null, (float start, float full, float ramp)? deepDive = null, bool comboReward = true)
+                                           float? stunLoss = null, (float start, float full, float ramp)? deepDive = null, bool comboReward = true,
+                                           float? firstGateLow = null)
         {
             var rules = composed.GetComponent<LOP.FlappyMapRules>();
             if (rules == null)
@@ -370,6 +371,9 @@ namespace LOP.EditorTools
             rules.ComboOverride = comboReward == false;
             rules.ComboStep = comboReward ? LOP.FlappyFlapComboRules.DefaultStep : 0;
             rules.StunLoss = stunLoss ?? LOP.FlappyMapRulesField.DefaultStunLoss;   // 박아서 잃는 칸 — 맵마다 바꾸려면 이 인자로
+            //  출발 높이가 다른 만큼의 게이지를 메운다 — 첫 문을 알려 준 맵만 켠다.
+            rules.EvenStart = firstGateLow.HasValue;
+            rules.FirstGateLow = firstGateLow ?? 0f;
             EditorUtility.SetDirty(rules);
         }
 

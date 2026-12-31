@@ -142,7 +142,8 @@ namespace LOP.EditorTools
 
             //  다이브 충전 맵: 날갯짓을 참고 빠르게 떨어지는 동안 게이지가 차고, 쓰는 때는 대시 버튼으로 고른다
             //  (spec 2026-10-23-flappy-dive-charge). 알갱이는 끈다.
-            FlappyClassicCourseBuilder.ApplyMapRules(composed, chaser: false, manualDash: true, moteCharge: false, diveCharge: true);
+            FlappyClassicCourseBuilder.ApplyMapRules(composed, chaser: false, manualDash: true, moteCharge: false, diveCharge: true,
+                                                     firstGateLow: course.Gates.Count > 0 ? course.Gates[0].GapCenter - course.Gates[0].Gap * 0.5f : (float?)null);
 
             FlappyClassicCourseBuilder.PlaceSpawns(FloorAt(0f), CeilingAt(0f), SpawnWindow,
                                                    course.Gates.Count > 0 ? course.Gates[0].GapCenter : course.CenterAt(0f));

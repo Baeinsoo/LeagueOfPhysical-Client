@@ -36,9 +36,11 @@ namespace LOP
             public float Time, Dt;
             /// <summary>망치가 다 찼고 깨질 층들이 달아오른 정도의 기준 시각(없으면 큰 값).</summary>
             public float GlowFrom;
-            /// <summary>네 층이 속에서부터 환해지기 시작한 때와 층 수.</summary>
+            /// <summary>깨질 층이 속에서부터 환해지기 시작한 때와 층 수.</summary>
             public float SwellFrom;
             public int SwellFloors;
+            /// <summary>별이 다 찼을 때 달아오를 층 수.</summary>
+            public int GlowFloors;
             public bool ShowWords;
             /// <summary>글자판 테두리에 남은 시간(0이면 끔).</summary>
             public float Fuse;
@@ -125,7 +127,9 @@ namespace LOP
             }
         }
 
-        /// <summary>탑이 막 내려앉았다(네 층·큰 장독처럼 크게 무너진 뒤에만).</summary>
+        /// <summary>달아오른 층 수(시험용).</summary>
+        public int Glowing { get; private set; }
+        /// <summary>탑이 막 내려앉았다(여러 층·큰 장독처럼 크게 무너진 뒤에만).</summary>
         public event System.Action Landed;
 
         /// <summary>아직 내려앉는 높이(m).</summary>
@@ -137,6 +141,8 @@ namespace LOP
         public int MissHere { get; private set; }
         /// <summary>문제 글자가 지금 보이나.</summary>
         public bool WordsShown => wordsShown;
+        //  세 층 넘게 떠 있으면 가로 화면 위로 벗어난다.
+        public bool WordsInSight => wordsShown && drop <= 2f * H + 0.01f;
 
         /// <summary>글자를 그리는 판의 수(시험용 — 남의 탑은 0이어야 한다).</summary>
         public int WordCount => (word != null ? 1 : 0) + (smallWords[0] != null ? 1 : 0) + (smallWords[1] != null ? 1 : 0);
@@ -284,6 +290,7 @@ namespace LOP
             float wobble = Mathf.Sin(squash * 9f) * squash * 0.07f;
             stack.localPosition = Vector3.up * (drop + m.Sky + Ped * wobble);
             stack.localScale = new Vector3(1f + wobble, 1f - wobble, 1f + wobble);
+            Glowing = 0;
             for (int i = 0; i < rows.Length; i++) PaintRow(i, m);
             StepFront(m);
         }
@@ -315,13 +322,14 @@ namespace LOP
             heavyLanding = heavy;
         }
 
-        //  망치가 다 차면 날아갈 네 층이 함께 달아오르고, 치는 순간 속에서부터 환해진다.
+        //  망치가 다 차면 날아갈 층들이 함께 달아오르고, 치는 순간 속에서부터 환해진다.
         private void PaintRow(int i, in Mood m)
         {
             var row = rows[i];
             if (!row.Jar.gameObject.activeSelf) return;
             float since = m.Time - m.GlowFrom - i * BrickJarTiming.FullStep;
-            bool glows = i < BrickConfig.SmashFloors && since > 0f && !BigBelow(i);
+            bool glows = i < m.GlowFloors && since > 0f && !BigBelow(i);
+            if (glows) Glowing++;
             float pop = glows ? Mathf.Clamp01(1f - since / 0.14f) : 0f;
             float swellFor = mine ? 0.22f : BrickJarTiming.OthersBoom - BrickJarTiming.Hit + 0.02f;
             float swellSince = m.Time - m.SwellFrom;
@@ -405,7 +413,7 @@ namespace LOP
             }
             if (!mine) return;
 
-            bool jarFront = cell != null && !cell.Big && !plateGone && m.ShowWords && hang <= 0f;
+            bool jarFront = cell != null && !cell.Big && !plateGone && m.ShowWords;
             Toggle(plate, jarFront);
             if (jarFront)
             {
@@ -600,7 +608,7 @@ namespace LOP
             else fx.Clay(stage, new Vector3(0f, Ped + H * 0.5f, 0f), mine ? 9 : 5, 1f, away);
             fx.Sparks(stage.TransformPoint(new Vector3(-away * BrickJarShape.JarRadius, Ped + H * 0.5f, -0.3f)),
                 mega ? (mine ? 60 : 16) : mine ? 12 : 5, mega ? 11f : 5f, seatColor);
-            StartDrop(floors * H, mega ? 0.165f : 0.105f, !mega ? 0f : mine ? BrickJarTiming.MegaHang : 0.06f, mega);
+            StartDrop(floors * H, mega ? 0.165f : 0.105f, mega ? 0.06f : 0f, mega);
         }
 
         private static Vector3 SmallJarLocal(int k, int side) =>

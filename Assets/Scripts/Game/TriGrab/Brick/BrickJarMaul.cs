@@ -34,6 +34,8 @@ namespace LOP
             /// <summary>지금 맨 아래가 큰 장독인가.</summary>
             public bool BigFront;
             public int Charge;
+            /// <summary>다 모아야 하는 별 수와, 쇠테를 두른 정도(<see cref="BrickJarRead.HammerWeight"/>).</summary>
+            public int Need, Weight;
             public bool Full;
             public float FuseLeft;
             /// <summary>큰 장독 시범: 다가간 정도와 톡 치는 정도(0~1).</summary>
@@ -45,9 +47,10 @@ namespace LOP
 
         private readonly Transform head, stick, knob, halo, rays, trail, flash;
         private readonly Transform[] ends = new Transform[2];
-        private readonly Transform[] stars = new Transform[BrickConfig.FullCharge];
-        private readonly Renderer[] starRenderers = new Renderer[BrickConfig.FullCharge];
-        private readonly float[] starLit = new float[BrickConfig.FullCharge], starPop = new float[BrickConfig.FullCharge];
+        private readonly Transform[] stars = new Transform[BrickConfig.MaxCharge];
+        private readonly Renderer[] starRenderers = new Renderer[BrickConfig.MaxCharge];
+        private readonly float[] starLit = new float[BrickConfig.MaxCharge], starPop = new float[BrickConfig.MaxCharge];
+        private readonly Transform[] bands = new Transform[BrickJarTiming.TopWeight * 2];
         private readonly Renderer[] body;
         private readonly Renderer trailRenderer, flashRenderer;
         private readonly bool mine;
@@ -56,7 +59,9 @@ namespace LOP
         private readonly Color[] trailColors;
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private Vector3 at, swingFrom, flashAt;
-        private float scale = 1f, scaleSpeed, headOut, haloAmount, flashFrom = -9f, flashSize, bodyGlow;
+        private float scale = 1f, scaleSpeed, heavy, headOut, haloAmount, flashFrom = -9f, flashSize, bodyGlow;
+
+        private int weight, laidStars;
 
         public BrickJarMaul(BrickJarLook look, Transform stage, bool mine, bool shadows)
         {
@@ -86,16 +91,22 @@ namespace LOP
                 face.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 face.localScale = new Vector3(0.30f, 0.30f, 0.12f);
             }
-            //  카메라가 위에서 내려다보므로 별은 등에서 조금 앞으로 기울여 붙인다.
-            const float StarReach = 0.455f, StarGap = 0.15f;
-            var tilt = Quaternion.LookRotation(new Vector3(0f, -0.80f, 0.60f), Vector3.forward);
             for (int i = 0; i < stars.Length; i++)
             {
                 stars[i] = Part("ChargeStar", head, look.Star, milk);
-                stars[i].localPosition = new Vector3((i - (stars.Length - 1) * 0.5f) * StarGap, StarReach * 0.80f, -StarReach * 0.60f);
-                stars[i].localRotation = tilt;
                 stars[i].localScale = StarSize;
                 starRenderers[i] = stars[i].GetComponent<Renderer>();
+            }
+            LayStars(BrickConfig.FullCharge);
+            var iron = look.Plain("#5d6884", "#2c2f4c", 0.55f);
+            for (int i = 0; i < bands.Length; i++)
+            {
+                //  앞 두 줄은 몸통에, 뒤 두 줄은 양 끝에.
+                bool onBody = i < 2;
+                bands[i] = Part("Band", onBody ? head : ends[i - 2], look.HammerBand, iron);
+                if (onBody) bands[i].localRotation = Quaternion.Euler(0f, 0f, 90f);
+                bands[i].localPosition = onBody ? Vector3.right * ((i * 2 - 1) * 0.30f) : Vector3.up * 0.27f;
+                bands[i].localScale = Vector3.zero;
             }
             stick = Part("Handle", stage, look.Stick, look.Toon(BrickWallLook.Hex("#fff3dc")));
             for (int i = 0; i < 2; i++)
@@ -123,6 +134,12 @@ namespace LOP
 
         /// <summary>망치 머리의 월드 자리.</summary>
         public Vector3 HeadAt => head.position;
+        /// <summary>두른 쇠테의 수.</summary>
+        public int Bands => weight * 2;
+        /// <summary><paramref name="i"/>번째 쇠테의 월드 자리.</summary>
+        public Vector3 BandAt(int i) => bands[i].position;
+        /// <summary>보이는 별의 수(시험용).</summary>
+        public int StarsShown => laidStars;
         /// <summary>켜진 별의 수(시험용).</summary>
         public int StarsLit
         {
@@ -152,7 +169,7 @@ namespace LOP
             flashFrom = now;
         }
 
-        /// <summary>다 찬 순간 망치가 부풀고 별 넷이 한꺼번에 튄다.</summary>
+        /// <summary>다 찬 순간 망치가 부풀고 별이 한꺼번에 튄다.</summary>
         public void FullPop()
         {
             scaleSpeed += 9f;
@@ -161,6 +178,8 @@ namespace LOP
 
         public void Step(in Pose p, Quaternion eye, Vector3 eyeForward)
         {
+            if (!Spending(p)) LayStars(p.Need);
+            StepBands(p);
             StepScale(p);
             bool big = p.Big || p.BigFront && p.Since > 0.35f;
             float hold = p.Mega ? BrickJarTiming.OthersBoom + p.Hold - BrickJarTiming.Hit + 0.05f : 0.04f;
@@ -189,12 +208,58 @@ namespace LOP
             StepFlash(p.Time, eye);
         }
 
-        private static float Filled(in Pose p) => p.Charge / (float)BrickConfig.FullCharge;
+        //  터뜨리는 한 방이 아직 안 터진 동안 — 다음에 모을 별은 터진 뒤에 놓는다.
+        private static bool Spending(in Pose p) => p.Mega && p.Since < BrickJarTiming.OthersBoom + p.Hold;
+
+        private static float Filled(in Pose p) => p.Charge / (float)Mathf.Max(1, p.Need);
+
+        //  넷은 한 줄, 다섯·여섯은 쇠테에 안 가리게 두 줄(위 셋, 아래 둘·셋). 카메라가 위에서 내려다보므로 등에서 조금 앞으로 기울여 붙인다.
+        private void LayStars(int need)
+        {
+            need = Mathf.Clamp(need, 1, stars.Length);
+            if (need == laidStars) return;
+            laidStars = need;
+            const float Reach = 0.455f, Gap = 0.16f, Lean = 53f, RowLean = 12.5f;
+            bool two = need > BrickConfig.FullCharge;
+            int perRow = two ? 3 : need;
+            for (int i = 0; i < stars.Length; i++)
+            {
+                stars[i].gameObject.SetActive(i < need);
+                if (i >= need) continue;
+                int row = i / perRow, inRow = Mathf.Min(perRow, need - row * perRow);
+                float angle = (Lean + (!two ? 0f : row == 0 ? RowLean : -RowLean)) * Mathf.Deg2Rad;
+                var outward = new Vector3(0f, Mathf.Sin(angle), -Mathf.Cos(angle));
+                stars[i].localPosition = new Vector3((i - row * perRow - (inRow - 1) * 0.5f) * Gap, 0f, 0f) + outward * Reach;
+                stars[i].localRotation = Quaternion.LookRotation(-outward, Vector3.forward);
+            }
+        }
+
+        //  이어 터뜨릴수록 쇠테가 두 줄씩 조여지고, 둘째부터는 머리도 커진다.
+        private void StepBands(in Pose p)
+        {
+            weight = Mathf.Clamp(p.Weight, 0, BrickJarTiming.TopWeight);
+            heavy += (Mathf.Max(0, weight - 1) - heavy) * Mathf.Min(1f, p.Dt * 14f);
+            for (int i = 0; i < bands.Length; i++)
+            {
+                if (i >= Bands)
+                {
+                    bands[i].localScale = Vector3.zero;
+                    continue;
+                }
+                var tight = i < 2 ? new Vector3(0.475f, 0.62f, 0.475f) : new Vector3(0.50f, 0.75f, 0.50f);
+                bands[i].localScale = bands[i].localScale == Vector3.zero ? tight * 1.7f
+                    : Vector3.Lerp(bands[i].localScale, tight, Mathf.Min(1f, p.Dt * 16f));
+            }
+        }
+
+        /// <summary>쇠테를 새로 두른 순간 망치가 움찔 부푼다.</summary>
+        public void Tighten() => scaleSpeed += 6f;
 
         //  충전할수록 조금씩 커지고, 다 차면 부르르 떤다. 용수철처럼 넘쳤다가 자리 잡는다.
         private void StepScale(in Pose p)
         {
             float want = p.Mega && p.Since < 0.3f + p.Hold ? 1.62f : p.Full ? 1.36f + 0.05f * Mathf.Sin(p.Time * 15f) : 1f + 0.28f * Filled(p);
+            want *= 1f + 0.2f * heavy;
             scaleSpeed = (scaleSpeed + (want - scale) * p.Dt * 620f) * Mathf.Exp(-p.Dt * 21f);
             scale = Mathf.Clamp(scale + scaleSpeed * p.Dt, 0.7f, 2.8f);
         }
@@ -274,7 +339,7 @@ namespace LOP
         //  맞힐 때마다 별 하나씩 켜지고, 남은 시간만큼 식는다.
         private void LightStars(in Pose p)
         {
-            bool spending = p.Mega && p.Since < BrickJarTiming.OthersBoom + p.Hold, blazing = p.Full || spending;
+            bool spending = Spending(p), blazing = p.Full || spending;
             for (int i = 0; i < stars.Length; i++)
             {
                 bool on = spending || i < p.Charge;
@@ -296,7 +361,7 @@ namespace LOP
 
         private void StepHalo(in Pose p, Quaternion eye, Vector3 eyeForward)
         {
-            bool on = p.Full || p.Mega && p.Since < BrickJarTiming.OthersBoom + p.Hold;
+            bool on = p.Full || Spending(p);
             haloAmount += ((on ? 1f : 0f) - haloAmount) * Mathf.Min(1f, p.Dt * (p.Full ? 16f : 26f));
             var behind = head.position + eyeForward * 0.75f;
             halo.SetPositionAndRotation(behind, eye);

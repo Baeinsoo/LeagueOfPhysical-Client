@@ -3,7 +3,7 @@ using VContainer.Unity;
 
 namespace LOP
 {
-    /// <summary>내가 네 층을 터뜨리거나 큰 장독을 깨는 순간 손에 주는 진동. 한 층씩 깰 때는 울리지 않는다 — 터질 때만 특별하게.</summary>
+    /// <summary>내가 여러 층을 터뜨리거나 큰 장독을 깨는 순간 손에 주는 진동. 한 층씩 깰 때는 울리지 않는다 — 터질 때만 특별하게.</summary>
     public sealed class BrickJarHaptics : IStartable, IDisposable
     {
         private readonly BrickJarView view;

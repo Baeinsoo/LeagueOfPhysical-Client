@@ -5,14 +5,14 @@ namespace LOP
     {
         /// <summary>출발 틱 → 내 완주 틱. 완주했을 때만 적는다.</summary>
         public static readonly RecordMetric FinishTime =
-            new RecordMetric("brickwall.v6.finishTime", "완주 시간", RecordDirection.LowerIsBetter, RecordFormat.Time, 1);
+            new RecordMetric("brickwall.v7.finishTime", "완주 시간", RecordDirection.LowerIsBetter, RecordFormat.Time, 1);
 
         /// <summary>서버가 센 최고 콤보. 식거나 틀리면 콤보는 0부터 다시 센다.</summary>
         public static readonly RecordMetric BestCombo =
-            new RecordMetric("brickwall.v6.bestCombo", "최고 콤보", RecordDirection.HigherIsBetter, RecordFormat.Count, 0);
+            new RecordMetric("brickwall.v7.bestCombo", "최고 콤보", RecordDirection.HigherIsBetter, RecordFormat.Count, 0);
 
         /// <summary>맞힘 ÷ (맞힘 + 틀림) × 100. 큰 장독 연타는 세지 않는다.</summary>
         public static readonly RecordMetric Accuracy =
-            new RecordMetric("brickwall.v6.accuracy", "정확도", RecordDirection.HigherIsBetter, RecordFormat.Percent, 2);
+            new RecordMetric("brickwall.v7.accuracy", "정확도", RecordDirection.HigherIsBetter, RecordFormat.Percent, 2);
     }
 }

@@ -13,15 +13,15 @@ namespace LOP
         public const float Fly = 0.155f, Bonk = 0.36f, Grab = 0.74f;
         /// <summary>곧 또 틀렸을 때 머리를 두 번째로 치는 때.</summary>
         public const float SecondBonk = 0.66f;
-        /// <summary>네 층 깨기: 닿은 뒤 0.07초부터 0.035초마다 한 층, 0.255초에 쾅. 남의 것은 한 번에.</summary>
+        /// <summary>여러 층 깨기: 닿은 뒤 0.07초부터 0.035초마다 한 층, 0.255초에 쾅. 남의 것은 한 번에.</summary>
         public const float FirstPop = Hit + 0.07f, PopGap = 0.035f, Boom = 0.255f, OthersBoom = 0.15f;
         /// <summary>콤보를 이은 채 터뜨릴 때마다 연출이 커지는 마지막 단계.</summary>
         public const int TopTier = 3;
+        /// <summary>한 번 이을 때마다 망치에 쇠테가 두 줄씩, 여기까지.</summary>
+        public const int TopWeight = 2;
         /// <summary>둘째부터는 쾅 직전에 이만큼 숨을 멈춘다 — 조용했다 터져서 더 크게 느껴진다.</summary>
         public const float HoldPerTier = 0.04f;
         public static float BoomAt(int tier) => Boom + HoldPerTier * Mathf.Clamp(tier - 1, 0, TopTier - 1);
-        /// <summary>내가 네 층을 터뜨린 뒤 위 탑이 떠 있는 시간. 그동안 다음 문제를 숨겨 터지는 것을 보게 한다.</summary>
-        public const float MegaHang = 0.36f;
         /// <summary>콤보가 식기 직전이라고 치는 때(초). 이때부터 글자판이 달아오르고 똑딱거린다.</summary>
         public const float RushSeconds = 0.6f, ClockSeconds = 0.45f, ClockStep = 0.15f;
         /// <summary>보통 기절 길이(초). 긴 기절은 그만큼 더 바닥에 앉아 있는다.</summary>
@@ -39,8 +39,18 @@ namespace LOP
     /// <summary>선수 상태를 그림이 읽기 좋은 말로 바꾼다.</summary>
     public static class BrickJarRead
     {
-        /// <summary>식지 않은 충전(0~<see cref="BrickConfig.FullCharge"/>). 식었으면 0.</summary>
+        /// <summary>식지 않은 충전(켜진 별 수). 식었으면 0.</summary>
         public static int Charge(BrickPlayer p, double tick) => Cooled(p, tick) ? 0 : p.Charge;
+
+        /// <summary>지금 다 모아야 하는 별 수. 콤보를 이은 채 터뜨릴수록 는다.</summary>
+        public static int Stars(BrickPlayer p, double tick) => BrickConfig.StarsAt(Combo(p, tick));
+
+        /// <summary>별을 다 모았나.</summary>
+        public static bool IsFull(BrickPlayer p, double tick) => Charge(p, tick) >= Stars(p, tick);
+
+        /// <summary>망치가 얼마나 묵직한가(0~2) = 콤보를 이은 채 터뜨린 횟수.</summary>
+        public static int HammerWeight(BrickPlayer p, double tick) =>
+            Mathf.Min(BrickJarTiming.TopWeight, BrickConfig.FuseStage(Combo(p, tick)));
 
         /// <summary>식지 않은 콤보. 식었으면 0.</summary>
         public static int Combo(BrickPlayer p, double tick) => Cooled(p, tick) ? 0 : p.Combo;
@@ -91,7 +101,7 @@ namespace LOP
             public bool Ok;
             /// <summary>치기 전 층과 이번에 사라진 층 수. 남의 선수는 상태 하나에 타격이 여럿 실려 올 수 있다.</summary>
             public int From, Broken;
-            /// <summary>다 찬 망치로 네 층을 깼다.</summary>
+            /// <summary>다 찬 망치로 여러 층을 깼다.</summary>
             public bool Mega;
             /// <summary>콤보를 이은 채 몇 번째로 터뜨렸나(1~<see cref="BrickJarTiming.TopTier"/>). 터뜨린 게 아니면 0.</summary>
             public int Tier;

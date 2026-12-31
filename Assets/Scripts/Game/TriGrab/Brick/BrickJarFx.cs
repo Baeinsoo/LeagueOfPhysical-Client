@@ -327,7 +327,7 @@ namespace LOP
         // ── 조각 ─────────────────────────────────────────
 
         /// <summary>장독 하나를 이룬 조각들을 흩뿌린다. <paramref name="at"/>은 그 장독 바닥 가운데.</summary>
-        /// <param name="big">네 층 한꺼번에 — 좌우로 멀리, 오래 남는다.</param>
+        /// <param name="big">여러 층 한꺼번에 — 좌우로 멀리, 오래 남는다.</param>
         public void Break(Transform root, bool mine, BrickJarMeshes.Piece[] pieces, Vector3 at, Material material, int side, float power, bool big, Color ink)
         {
             const float HalfJar = BrickJarShape.JarHeight * 0.5f;
@@ -423,7 +423,7 @@ namespace LOP
                     Random.Range(0.05f, 0.10f), Random.Range(0.2f, 0.45f), SparkColor(i, 4));
         }
 
-        /// <summary>네 층이 아래부터 하나씩 터질 때 그 층의 고리와 좌우로 뿜는 연기·불꽃.</summary>
+        /// <summary>여러 층이 아래부터 하나씩 터질 때 그 층의 고리와 좌우로 뿜는 연기·불꽃.</summary>
         public void Layer(Transform root, int layer)
         {
             float y = BrickJarShape.Pedestal + (layer + 0.5f) * BrickJarShape.JarHeight;
@@ -444,9 +444,9 @@ namespace LOP
         }
 
         /// <summary>
-        /// 네 층이 함께 터지는 큰 한 방. 빛은 탑 뒤에서 비춰 깨지는 장독이 까맣게 도드라지게 하고, 가운데를 하얗게 덮지 않는다.
+        /// 여러 층이 함께 터지는 큰 한 방. 빛은 탑 뒤에서 비춰 깨지는 장독이 까맣게 도드라지게 하고, 가운데를 하얗게 덮지 않는다.
         /// </summary>
-        /// <param name="tier">콤보를 이은 채 몇 번째인가(1~3). 둘째는 고리와 금빛 비, 셋째는 양옆 불기둥까지.</param>
+        /// <param name="tier">콤보를 이은 채 몇 번째인가(1~3). 둘째는 고리와 금빛 비, 셋째는 양옆 불기둥·바닥 충격파·무지개 불꽃까지. 깨지는 층이 많을수록 조각도 많다.</param>
         public void Blast(Transform root, int floors, int tier = 1)
         {
             const float Ped = BrickJarShape.Pedestal, H = BrickJarShape.JarHeight;
@@ -454,7 +454,7 @@ namespace LOP
             var behind = center + eyeForward * 1.3f;
             linesAlpha = 0.6f + 0.1f * tier;
             linesFade = 4.8f - 0.6f * tier;
-            Slow(0.12f + 0.05f * tier);
+            Slow(0.05f + 0.04f * tier);
             Encore(root, center, behind, tier);
             //  카메라 양옆으로 스쳐 가는 큰 조각
             for (int i = 0; i < 5; i++)
@@ -490,7 +490,7 @@ namespace LOP
                     root.TransformDirection(outward * Random.Range(12f, 17f) + Vector3.up * 0.25f), size, Random.Range(0.6f, 1f));
             }
             //  나중에 우수수 떨어지는 잔조각
-            for (int i = 0; i < 34; i++)
+            for (int i = 0; i < 26 + 8 * (floors / 2); i++)
             {
                 float side = i % 2 == 0 ? 1f : -1f;
                 var from = new Vector3(side * Random.Range(0.6f, 1.2f), Ped + Random.value * floors * H, 0.3f);
@@ -522,6 +522,16 @@ namespace LOP
             }
             if (tier < 3) return;
             Light(look.Ring, behind, 1f, 21f, 0.7f, new Color(2.6f, 2.1f, 1.2f, 0.8f), 0f, false, 0.2f);
+            var ground = root.TransformPoint(new Vector3(0f, 0.08f, 0f));
+            for (int i = 0; i < 3; i++)
+                Light(look.Ring, ground, 2f, 17f - i * 3f, 0.55f + i * 0.12f, new Color(2.6f, 1.7f, 0.7f, 0.95f), 0f, true, i * 0.06f);
+            for (int i = 0; i < 90; i++)
+            {
+                float side = i % 2 == 0 ? 1f : -1f;
+                Emit(sparks, root.TransformPoint(new Vector3(side * 1.9f, BrickJarShape.Pedestal + 1.6f + Random.value * 3f, 0.2f)),
+                    root.TransformDirection(new Vector3(side * Random.Range(4f, 15f), Random.Range(1f, 9f), Random.Range(-1f, 2f))),
+                    Random.Range(0.08f, 0.15f), Random.Range(0.4f, 0.8f), Rainbow(i / 90f, 1.3f));
+            }
             for (int side = -1; side < 2; side += 2)
             {
                 var foot = root.TransformPoint(new Vector3(side * 2.9f, 0.1f, 0.8f));
@@ -532,6 +542,42 @@ namespace LOP
                         new Vector3(Random.Range(-1.4f, 1.4f), Random.Range(6f, 15f), Random.Range(-1.4f, 1.4f)),
                         Random.Range(0.08f, 0.16f), Random.Range(0.4f, 0.9f), SparkColor(i, 3));
             }
+        }
+
+        private static Color Rainbow(float hue, float bright)
+        {
+            var c = Color.HSVToRGB(Mathf.Repeat(hue, 1f), 0.85f, 1f);
+            return new Color(c.r * bright, c.g * bright, c.b * bright, 0.9f);
+        }
+
+        /// <summary>내가 다 깬 순간: 탑이 있던 자리에서 일곱 빛깔 고리가 두 번 번진다.</summary>
+        public void Finale(Transform root)
+        {
+            var center = root.TransformPoint(new Vector3(0f, 2.4f, 0.6f));
+            for (int wave = 0; wave < 2; wave++)
+                for (int i = 0; i < 7; i++)
+                    Light(look.Ring, center, 1.2f, 13.5f - i * 1.15f, 1.5f, Rainbow(i / 8.4f, 1.1f), 0f, false, wave * 0.45f);
+        }
+
+        /// <summary>양옆에서 솟는 색종이 한 번.</summary>
+        public void Shower(Transform root)
+        {
+            for (int i = 0; i < 60; i++)
+            {
+                float side = i % 2 == 0 ? 1f : -1f;
+                Emit(confetti, root.TransformPoint(new Vector3(side * Random.Range(0.8f, 2.2f), 0.8f, Random.Range(-0.6f, 0.8f))),
+                    root.TransformDirection(new Vector3(side * Random.Range(-0.6f, 2.4f), Random.Range(6f, 10f), Random.Range(-1f, 1f))),
+                    Random.Range(0.09f, 0.15f), 2.4f, Color.HSVToRGB(i / 60f, 0.8f, 1f));
+            }
+        }
+
+        /// <summary>콤보가 끊겨 망치의 쇠테가 튕겨 나간다.</summary>
+        public void Unband(Transform root, bool mine, BrickJarMaul maul)
+        {
+            var iron = look.Plain("#5d6884", "#2c2f4c", 0.55f);
+            for (int i = 0; i < maul.Bands; i++)
+                Throw(root, mine, look.HammerBand, maul.BandAt(i), iron,
+                    root.TransformDirection(new Vector3((i % 2 * 2 - 1) * Random.Range(1.2f, 2.4f), Random.Range(3f, 4.5f), -0.6f)), 1.4f, 0.45f);
         }
 
         /// <summary>큰 장독이 깨질 때의 충격파.</summary>

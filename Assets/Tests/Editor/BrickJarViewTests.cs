@@ -135,21 +135,22 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 모아_치면_네_층이_한꺼번에_깨진다()
+        public void 모아_치면_여러_층이_한꺼번에_깨진다()
         {
             using var s = new Stage();
             var me = s.State.Me;
-            me.Charge = BrickConfig.FullCharge;
+            me.Combo = 10;
+            me.Charge = BrickConfig.StarsAt(10);
             me.FuseUntilTick = 10000;
             s.Run(0.4f);
             Assert.AreEqual(0, me.Idx);
             s.Strike(me, true);
-            Assert.AreEqual(BrickConfig.SmashFloors, me.Idx, "준비: 규칙이 네 층을 깼다");
+            Assert.AreEqual(4, me.Idx, "준비: 규칙이 네 층을 깼다");
             s.Run(0.6f);
             var breaks = s.Events.FindAll(e => e.Kind == BrickJarHappening.Break);
             Assert.AreEqual(1, breaks.Count);
-            Assert.AreEqual(BrickConfig.SmashFloors, breaks[0].Floors);
-            Assert.AreEqual(BrickConfig.SmashFloors, s.View.Mine.Tower.Floor);
+            Assert.AreEqual(4, breaks[0].Floors);
+            Assert.AreEqual(4, s.View.Mine.Tower.Floor);
             Assert.Greater(s.View.Pieces.ShardsAlive, 60);
         }
 
@@ -239,7 +240,8 @@ namespace LOP.Tests
                 foreach (var p in s.State.Match.Players)
                 {
                     var who = p.EntityId == "me" ? s.State.Me : p;
-                    who.Charge = BrickConfig.FullCharge;
+                    who.Combo = 17;
+                    who.Charge = BrickConfig.MaxCharge;
                     who.FuseUntilTick = 100000;
                     who.LockUntilTick = 0;
                     s.Strike(who, true);
@@ -273,15 +275,15 @@ namespace LOP.Tests
         {
             var me = s.State.Me;
             me.Combo = combo;
-            me.Charge = BrickConfig.FullCharge;
+            me.Charge = BrickConfig.StarsAt(combo);
             me.FuseUntilTick = 100000;
             s.Run(0.2f);
             Assert.AreEqual(BrickStrikeResult.Mega, s.Strike(me, true), "준비");
         }
 
         [TestCase(4, 1)]
-        [TestCase(9, 2)]
-        [TestCase(14, 3)]
+        [TestCase(10, 2)]
+        [TestCase(17, 3)]
         [TestCase(24, 3)]
         public void 콤보를_이어_터뜨릴수록_단계가_오르고_쾅이_늦춰진다(int comboBefore, int tier)
         {
@@ -292,25 +294,115 @@ namespace LOP.Tests
             Assert.AreEqual(0, s.Count(BrickJarHappening.Break), "아직 숨을 멈춘 때");
             s.Run(0.08f);
             var e = s.Events.Find(x => x.Kind == BrickJarHappening.Break);
-            Assert.AreEqual((BrickConfig.SmashFloors, tier), (e.Floors, e.Tier));
-            s.Run(0.25f);
-            Assert.IsFalse(s.View.Mine.Tower.WordsShown, "터지는 동안은 다음 문제를 숨긴다");
-            s.Run(0.1f);
-            Assert.IsTrue(s.View.Mine.Tower.WordsShown);
+            Assert.AreEqual((tier * 2, tier), (e.Floors, e.Tier));
+            Assert.IsTrue(s.View.Mine.Tower.WordsShown, "터지자마자 다음 문제가 보인다");
             s.Run(1f);
-            Assert.AreEqual(BrickConfig.SmashFloors, s.View.Mine.Tower.Floor);
+            Assert.AreEqual(tier * 2, s.View.Mine.Tower.Floor);
             Assert.IsTrue(s.View.Mine.Tower.WordsShown);
+        }
+
+        [TestCase(0, 4)]
+        [TestCase(5, 5)]
+        [TestCase(11, 6)]
+        [TestCase(30, 6)]
+        public void 망치에는_모아야_할_만큼만_별이_보인다(int combo, int stars)
+        {
+            using var s = new Stage();
+            s.State.Me.Combo = combo;
+            s.State.Me.FuseUntilTick = 100000;
+            s.Run(0.1f);
+            Assert.AreEqual(stars, s.View.Mine.Maul.StarsShown);
+        }
+
+        [Test]
+        public void 별은_몇_개든_서로_안_겹치고_쇠테_사이에_있다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            me.FuseUntilTick = 100000;
+            foreach (int combo in new[] { 1, 5, 11 })
+            {
+                me.Combo = combo;
+                s.Run(0.1f);
+                var at = new List<Vector3>();
+                foreach (var t in s.View.Mine.Root.GetComponentsInChildren<Transform>()) if (t.name == "ChargeStar") at.Add(t.localPosition);
+                Assert.AreEqual(BrickConfig.StarsAt(combo), at.Count);
+                for (int i = 0; i < at.Count; i++)
+                {
+                    Assert.Less(Mathf.Abs(at[i].x), 0.25f, "쇠테(0.30) 안쪽");
+                    for (int k = 0; k < i; k++) Assert.Greater(Vector3.Distance(at[i], at[k]), 0.14f, $"콤보 {combo}: {k}와 {i}");
+                }
+            }
+        }
+
+        [Test]
+        public void 터뜨릴_때마다_쇠테가_늘고_터지기_전에는_그대로다가_식으면_튕겨_나간다()
+        {
+            using var s = new Stage();
+            Assert.AreEqual(0, s.View.Mine.Maul.Bands);
+            Mega(s, 4);
+            s.Run(0.2f);
+            Assert.AreEqual(0, s.View.Mine.Maul.Bands, "아직 쾅 전");
+            s.Run(0.2f);
+            Assert.AreEqual(2, s.View.Mine.Maul.Bands);
+            Mega(s, 10);
+            s.Run(0.5f);
+            Assert.AreEqual(4, s.View.Mine.Maul.Bands);
+            Mega(s, 17);
+            s.Run(0.5f);
+            Assert.AreEqual(4, s.View.Mine.Maul.Bands, "더는 안 는다");
+            s.State.Me.FuseUntilTick = 100000;
+            s.Run(6f);
+            int before = s.View.Pieces.ShardsAlive;
+            s.State.Me.FuseUntilTick = (long)s.Tick;
+            s.Run(0.1f);
+            Assert.AreEqual(0, s.View.Mine.Maul.Bands);
+            Assert.AreEqual(before + 4, s.View.Pieces.ShardsAlive, "쇠테 넷이 날아간다");
+        }
+
+        [Test]
+        public void 터뜨리며_다_깨도_쇠테는_남는다()
+        {
+            using var s = new Stage();
+            Mega(s, 10);
+            s.Run(0.5f);
+            Assert.AreEqual(4, s.View.Mine.Maul.Bands);
+            s.State.Me.Idx = BrickConfig.Height - 2;
+            Mega(s, 17);
+            Assert.IsTrue(s.State.Me.Done, "준비");
+            s.Run(0.1f);
+            Assert.AreEqual(4, s.View.Mine.Maul.Bands, "쾅 전");
+            s.Run(3f);
+            Assert.AreEqual(4, s.View.Mine.Maul.Bands, "다 깬 뒤");
+        }
+
+        [Test]
+        public void 다_찬_망치는_깨질_층만_달아오르게_한다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            foreach (var (combo, floors) in new[] { (4, 2), (10, 4), (17, 6) })
+            {
+                me.Combo = combo;
+                me.Charge = BrickConfig.StarsAt(combo);
+                me.FuseUntilTick = 100000;
+                s.Run(0.6f);
+                Assert.AreEqual(floors, s.View.Mine.Tower.Glowing, $"콤보 {combo}");
+                me.Combo = me.Charge = 0;
+                s.Run(0.1f);
+                Assert.AreEqual(0, s.View.Mine.Tower.Glowing);
+            }
         }
 
         [Test]
         public void 터진_조각은_잠깐_느려졌다_풀리고_탑은_안_느려진다()
         {
             using var s = new Stage();
-            Mega(s, 14);
-            s.Run(BrickJarTiming.BoomAt(3) + 0.25f);
+            Mega(s, 17);
+            s.Run(BrickJarTiming.BoomAt(3) + 0.14f);
             Assert.IsTrue(s.View.Pieces.Slowed);
-            s.Run(0.15f);
-            Assert.IsFalse(s.View.Pieces.Slowed, "탑이 내려앉기 전에 풀린다");
+            s.Run(0.2f);
+            Assert.IsFalse(s.View.Pieces.Slowed, "금방 풀린다");
             s.Run(0.2f);
             Assert.AreEqual(0f, s.View.Mine.Tower.Drop, 0.01f, "탑은 제때 내려앉는다");
         }
@@ -361,17 +453,17 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 네_층을_터뜨리면_진동이_한_번_울리고_정리한_뒤엔_안_울린다()
+        public void 여러_층을_터뜨리면_진동이_한_번_울리고_정리한_뒤엔_안_울린다()
         {
             using var s = new Stage();
             var hands = new CountingHaptics();
             var haptics = new BrickJarHaptics(s.View, hands);
             haptics.Start();
-            Mega(s, 9);
+            Mega(s, 10);
             s.Run(1f);
             Assert.AreEqual(new[] { HapticPulse.Heavy }, hands.Pulses);
             haptics.Dispose();
-            Mega(s, 14);
+            Mega(s, 17);
             s.Run(1f);
             Assert.AreEqual(1, hands.Pulses.Count);
         }
@@ -530,16 +622,49 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 네_층을_깨는_동안에는_새_글자가_보일_때까지_답을_안_받는다()
+        public void 여러_층을_깨는_동안에는_새_글자가_보일_때까지_답을_안_받는다()
         {
             using var s = new Stage();
             var me = s.State.Me;
             for (int i = 0; i < BrickConfig.FullCharge; i++) { s.Strike(me, true); s.Run(0.2f); }
             Assert.AreEqual(BrickStrikeResult.Mega, s.Strike(me, true), "준비");
-            s.Run(0.58f);
+            s.Run(0.2f);
             Assert.IsFalse(s.View.Mine.Asks(me));
             s.Run(0.1f);
             Assert.IsTrue(s.View.Mine.Asks(me));
+        }
+
+        // 여섯 층이 빠지면 다음 글자는 화면 위 바깥에서 내려온다. 못 본 문제에 답하게 하면 안 된다.
+        [TestCase(10)]
+        [TestCase(17)]
+        public void 높이서_내려오는_글자가_눈앞에_올_때까지_답을_안_받는다(int combo)
+        {
+            using var s = new Stage();
+            Mega(s, combo);
+            for (int i = 0; i < 60 && s.View.Mine.Tower.Drop <= 0f; i++) s.Run(Dt);
+            Assert.IsTrue(s.View.Mine.Tower.WordsShown);
+            Assert.Greater(s.View.Mine.Tower.Drop, 2.5f, "준비: 글자가 아직 한참 위");
+            Assert.IsFalse(s.View.Mine.Asks(s.State.Me));
+            for (int i = 0; i < 60 && !s.View.Mine.Asks(s.State.Me); i++) s.Run(Dt);
+            Assert.Less(s.View.Mine.Tower.Drop, 1.5f);
+            Assert.Greater(BrickJarRead.FuseSeconds(s.State.Me, s.Tick), BrickConfig.FuseTicks(combo + 1) * Dt - 0.1f, "그동안 식는 시간을 손해 보지 않는다");
+        }
+
+        [Test]
+        public void 서버가_되돌린_콤보에는_쇠테가_날아가지_않는다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            Mega(s, 4);
+            s.Run(0.5f);
+            Assert.AreEqual(2, s.View.Mine.Maul.Bands, "준비");
+            me.FuseUntilTick = 100000;
+            s.Run(6f);
+            int before = s.View.Pieces.ShardsAlive;
+            me.Idx = 0;
+            me.Combo = me.Charge = 3;
+            s.Run(0.1f);
+            Assert.AreEqual((0, before), (s.View.Mine.Maul.Bands, s.View.Pieces.ShardsAlive));
         }
 
         // 여덟 명 판: 남의 큰 장독을 조각 60개로 그리면 폰이 버티지 못한다.
@@ -566,7 +691,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 식는_막대는_네_층을_깬_뒤에도_바로_줄기_시작한다()
+        public void 식는_막대는_여러_층을_깬_뒤에도_바로_줄기_시작한다()
         {
             using var s = new Stage();
             var me = s.State.Me;

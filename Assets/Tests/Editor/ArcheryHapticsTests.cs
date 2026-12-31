@@ -52,6 +52,13 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 내_화살이_화면에서_꽂히면_조금_세게_한_번()
+        {
+            haptics.Landed();
+            CollectionAssert.AreEqual(new[] { HapticPulse.Medium }, fake.Played);
+        }
+
+        [Test]
         public void 내가_성한_과녁을_맞히면_조금_세게_한_번()
         {
             haptics.Hit(new ArcheryTargetHitEvent(Me, 100, 3), Me);

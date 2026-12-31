@@ -20,13 +20,15 @@ namespace LOP
         private readonly ArcheryWorld world;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly ArcheryHaptics haptics;
+        private readonly ArcheryCourse course;
 
         public ArcheryHitHandler(ArcheryConsumed consumed, ISubscriber<WorldEventBatchToC> batchSubscriber,
                                  ArcheryArrowStickSystem stickSystem, ArcheryImpactLog impactLog,
                                  IPlayerContext playerContext,
                                  ArcheryWorld world, GameFramework.World.EntityRegistry entityRegistry,
-                                 ArcheryHaptics haptics)
+                                 ArcheryHaptics haptics, ArcheryCourse course)
         {
+            this.course = course;
             this.consumed = consumed;
             this.batchSubscriber = batchSubscriber;
             this.stickSystem = stickSystem;
@@ -56,7 +58,8 @@ namespace LOP
                 RecordMyImpact(hit);
                 ApplyStun(hit);
                 //  내 적중만 손에 알린다 — 성한 과녁은 한 번, 함정은 짧게 두 번(ArcheryHapticRules).
-                haptics.Hit(hit, playerContext.entityId);
+                //  절벽 양궁은 화면에서 꽂히는 순간 ArcheryShootOffHitView가 알린다.
+                if (course.IsShootOff == false) { haptics.Hit(hit, playerContext.entityId); }
             }
         }
 

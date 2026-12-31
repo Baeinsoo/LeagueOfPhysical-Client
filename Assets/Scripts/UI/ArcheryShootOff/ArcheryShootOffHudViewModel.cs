@@ -67,8 +67,7 @@ namespace LOP.UI
 
         private float now;
         private float splashedAt = float.NegativeInfinity;
-        private const float SplashShakeSeconds = 0.25f;
-        private const float SplashShakeMeters = 0.08f;
+        private float steppedAt = float.NegativeInfinity;
         /// <summary>발판이 벌어지기 시작하면 이름표가 점수에서 남은 칸으로 바뀐다.</summary>
         private const float ScoreSeconds = 0.6f;
         private const float FallTagSeconds = 0.9f;
@@ -133,6 +132,7 @@ namespace LOP.UI
             this.cameraController = cameraController;
             this.hitView = hitView;
             this.feel = feel;
+            board.Stepped += OnStepped;
             board.Splashed += OnSplashed;
             board.Decided += OnDecided;
         }
@@ -168,13 +168,12 @@ namespace LOP.UI
         {
             this.now = now;
             board.Refresh(now);
-            float sinceBull = now - hitView.BullAt;
-            FlashAlpha = ArcheryBullseyeFx.FlashAlpha(sinceBull, feel.flashSeconds, feel.flashPeak);
+            FlashAlpha = ArcheryBullseyeFx.FlashAlpha(now - hitView.BullAt, feel.flashSeconds, feel.flashPeak);
             if (cameraController != null)
             {
-                //  내 10점과 내가 바다에 빠질 때만 흔든다. 빠질 때는 결과 화면이라 조준을 안 흔든다.
-                cameraController.ShakeOffset = ArcheryBullseyeFx.ShakeOffset(sinceBull, feel.shakeSeconds, feel.shakeMeters)
-                                               + ArcheryBullseyeFx.ShakeOffset(now - splashedAt, SplashShakeSeconds, SplashShakeMeters);
+                //  모두 내가 쏜 뒤의 일이라 조준을 안 흔든다.
+                cameraController.ShakeRollDegrees = Roll(hitView.ShakeAt, feel.shakeBullSeconds)
+                                                    + Roll(steppedAt, feel.shakeStepSeconds) + Roll(splashedAt, feel.shakeSplashSeconds);
             }
             if (runner?.tickUpdater == null || runner.tickUpdater.interval <= 0d)
             {
@@ -204,6 +203,8 @@ namespace LOP.UI
             UpdateRows(index);
             TimeLeft01 = inRound ? TimeLeftOf(index, start, renderTick) : 0f;
         }
+
+        private float Roll(float from, float seconds) => ArcheryBullseyeFx.RollDegrees(now - from, seconds, feel.shakeRollDegrees);
 
         private readonly Dictionary<string, string> shortNames = new Dictionary<string, string>();
         private int lastSeatRound = -1;
@@ -376,6 +377,11 @@ namespace LOP.UI
             return lastShot <= roundStart ? 0f : Mathf.Clamp01((float)((lastShot - renderTick) / (lastShot - roundStart)));
         }
 
+        private void OnStepped(int index)
+        {
+            if (board.IsStepping(gameDataStore.userEntityId, index)) { steppedAt = now; }
+        }
+
         private void OnSplashed(string id)
         {
             if (id == gameDataStore.userEntityId) { splashedAt = now; }
@@ -436,11 +442,12 @@ namespace LOP.UI
             {
                 freeze.Weight = 0f;
             }
+            board.Stepped -= OnStepped;
             board.Splashed -= OnSplashed;
             board.Decided -= OnDecided;
             if (cameraController != null)
             {
-                cameraController.ShakeOffset = Vector3.zero;
+                cameraController.ShakeRollDegrees = 0f;
             }
         }
     }

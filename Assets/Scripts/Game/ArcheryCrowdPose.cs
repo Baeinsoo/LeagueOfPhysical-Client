@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace LOP
 {
-    public enum ArcheryCrowdMood { Idle, Cheer, Gasp, Laugh, Boo, Hush, Chant }
+    public enum ArcheryCrowdMood { Idle, Cheer, Gasp, Laugh, Boo, Hush, Chant, Leap }
 
     public readonly struct ArcheryCrowdPoseValue
     {
@@ -31,6 +31,9 @@ namespace LOP
             {
                 case ArcheryCrowdMood.Cheer:
                     return new ArcheryCrowdPoseValue(Mathf.Abs(Mathf.Sin(time * 9f + phase)) * 0.25f, 0f, 150f, 150f, false);
+                //  내 10점과 우승 — 온 관중석이 높이 뛴다.
+                case ArcheryCrowdMood.Leap:
+                    return new ArcheryCrowdPoseValue(Mathf.Abs(Mathf.Sin(time * 9.2f + phase)) * 0.66f, 0f, 165f, 165f, false);
                 case ArcheryCrowdMood.Gasp:
                     return new ArcheryCrowdPoseValue(0f, 0f, 120f, 120f, false);
                 case ArcheryCrowdMood.Laugh:

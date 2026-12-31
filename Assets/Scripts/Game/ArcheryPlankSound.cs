@@ -95,7 +95,7 @@ namespace LOP
 
         private void OnStepped(int index)
         {
-            bool mine = board.TryGet(gameDataStore.userEntityId, out var line) && line.InShow && line.Loss > index;
+            bool mine = board.IsStepping(gameDataStore.userEntityId, index);
             sound.Play(Stretches[Mathf.Min(index, Stretches.Length - 1)], mine ? 1f : OthersVolume);
             if (mine)
             {
@@ -114,6 +114,15 @@ namespace LOP
             }
         }
 
-        private void OnDecided(string champion) => sound.Play(board.Wipeout ? ArcherySfx.Boo : ArcherySfx.TaDa);
+        private void OnDecided(string champion)
+        {
+            if (champion != null && IsMe(champion))
+            {
+                sound.Play(ArcherySfx.CliffWin);
+                sound.Play(ArcherySfx.CliffRoar);
+                return;
+            }
+            sound.Play(board.Wipeout ? ArcherySfx.Boo : ArcherySfx.TaDa);
+        }
     }
 }

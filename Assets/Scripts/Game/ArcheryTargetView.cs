@@ -23,6 +23,7 @@ namespace LOP
         private readonly ArcheryPlankBoard board;
         private readonly ArcheryShootOffCameraRig cameraRig;
         private readonly ArcheryTargetWobble wobble;
+        private readonly ArcheryTargetClock targetClock;
         private readonly ArcheryFeelSettings feel;
 
         private readonly List<ArcheryTarget> targets = new List<ArcheryTarget>();
@@ -59,8 +60,9 @@ namespace LOP
                                  ArcheryFestivalKit kit,
                                  ArcheryPlankBoard board,
                                  ArcheryShootOffCameraRig cameraRig,
-                                 ArcheryTargetWobble wobble, ArcheryFeelSettings feel)
+                                 ArcheryTargetWobble wobble, ArcheryTargetClock targetClock, ArcheryFeelSettings feel)
         {
+            this.targetClock = targetClock;
             this.wobble = wobble;
             this.feel = feel;
             this.cameraRig = cameraRig;
@@ -174,7 +176,7 @@ namespace LOP
                 if (visual.name == DrumName)
                 {
                     visual.transform.SetPositionAndRotation(
-                        ArcheryTargetMotion.PositionAt(targets[i], renderTick, (float)interval),
+                        ArcheryTargetMotion.PositionAt(targets[i], targetClock.At(targets[i].WaveIndex, renderTick), (float)interval),
                         wobble.RotationOf(targets[i].WaveIndex, targets[i].Facing, feel.wobbleYaw, feel.wobbleRoll)
                         * Quaternion.LookRotation(targets[i].Facing));
                     continue;
@@ -194,7 +196,7 @@ namespace LOP
                     }
                 }
 
-                visual.transform.position = ArcheryTargetMotion.PositionAt(targets[i], renderTick, (float)interval);
+                visual.transform.position = ArcheryTargetMotion.PositionAt(targets[i], targetClock.At(targets[i].WaveIndex, renderTick), (float)interval);
 
                 if (targets[i].Shape == ArcheryTargetShape.Face)
                 {

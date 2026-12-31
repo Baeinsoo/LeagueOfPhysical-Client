@@ -18,6 +18,7 @@ namespace LOP
         private const float NearCameraMeters = 2f;
         private readonly ArcheryArrowLandings landings;
         private readonly ArcheryTargetWobble wobble;
+        private readonly ArcheryTargetClock targetClock;
         private readonly ArcheryFeelSettings feel;
         private readonly ArcheryShootOffCameraRig cameraRig;
         private readonly IPlayerContext playerContext;
@@ -107,9 +108,10 @@ namespace LOP
         public ArcheryArrowView(GameFramework.Runner.IRunner runner, ArcheryWorld world,
                                 ArcheryConsumed consumed, ArcheryArrowStickSystem stickSystem,
                                 ArcheryCourse course, ArcheryArrowLandings landings,
-                                ArcheryShootOffCameraRig cameraRig, ArcheryTargetWobble wobble, ArcheryFeelSettings feel,
-                                IPlayerContext playerContext)
+                                ArcheryShootOffCameraRig cameraRig, ArcheryTargetWobble wobble, ArcheryTargetClock targetClock,
+                                ArcheryFeelSettings feel, IPlayerContext playerContext)
         {
+            this.targetClock = targetClock;
             this.playerContext = playerContext;
             this.wobble = wobble;
             this.feel = feel;
@@ -249,7 +251,7 @@ namespace LOP
 
                     //  과녁이 움직여도 꽂힌 자리(오프셋)는 그대로다 — 과녁을 따라 화살도 같이 움직인다.
                     arrow.transform.position =
-                        ArcheryTargetMotion.PositionAt(target, renderTick, (float)interval) + impact.OffsetFromTarget;
+                        ArcheryTargetMotion.PositionAt(target, targetClock.At(impact.Wave, renderTick), (float)interval) + impact.OffsetFromTarget;
 
                     //  회전은 꽂힌 순간의 방향으로 고정한다 — 과녁을 따라 움직인다고 화살이 돌지는 않는다.
                     var stuckVelocity = ArcheryTrajectory.VelocityAt(shots[i], impact.Seconds);
@@ -519,7 +521,7 @@ namespace LOP
                 //  과녁이 휘청이면 꽂힌 화살도 같이 휘청인다.
                 Quaternion swing = wobble.RotationOf(s.Wave, s.Target.Facing, feel.wobbleYaw, feel.wobbleRoll);
                 s.Arrow.transform.SetPositionAndRotation(
-                    ArcheryTargetMotion.PositionAt(s.Target, renderTick, interval) + swing * s.OffsetFromTarget, swing * s.Rotation);
+                    ArcheryTargetMotion.PositionAt(s.Target, targetClock.At(s.Wave, renderTick), interval) + swing * s.OffsetFromTarget, swing * s.Rotation);
             }
             foreach (var key in unstuck)
             {

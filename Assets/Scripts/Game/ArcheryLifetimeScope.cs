@@ -140,6 +140,7 @@ namespace LOP
             builder.RegisterEntryPoint<ArcheryTargetView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryCatapultHitFxView>().AsSelf();   // 투석기 표적이 맞으면 표적마다 다르게 터진다
             builder.Register<ArcheryTargetWobble>(Lifetime.Singleton);
+            builder.Register<ArcheryTargetClock>(Lifetime.Singleton);
             builder.RegisterEntryPoint<ArcheryShootOffHitView>().AsSelf();   // 절벽 양궁: 과녁이 휘청이고 점수가 크게 뜬다
             builder.Register<ArcheryShouts>(Lifetime.Singleton);
             builder.RegisterEntryPoint<ArcheryAppleManView>().AsSelf();   // 머리에 사과를 인 스턴트 선수

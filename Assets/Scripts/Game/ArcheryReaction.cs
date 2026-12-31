@@ -53,16 +53,9 @@ namespace LOP
     {
         public const float PopupSeconds = 1.1f;
 
-        /// <summary>카메라 기준(x 오른쪽, y 위) 흔들림. 시간이 갈수록 줄어 <paramref name="seconds"/>에 멈춘다.</summary>
-        public static Vector3 ShakeOffset(float elapsed, float seconds, float meters)
-        {
-            if (elapsed < 0f || elapsed >= seconds)
-            {
-                return Vector3.zero;
-            }
-            float decay = 1f - elapsed / seconds;
-            return new Vector3(Mathf.Sin(elapsed * 97f + 0.4f), Mathf.Sin(elapsed * 131f + 1.3f), 0f) * (meters * decay);
-        }
+        /// <summary>화면을 갸웃거리는 각(도). 남은 시간만큼 작아지며 <paramref name="seconds"/>에 멈춘다.</summary>
+        public static float RollDegrees(float elapsed, float seconds, float degreesPerSecond)
+            => elapsed < 0f || elapsed >= seconds ? 0f : Mathf.Sin(elapsed * 60f) * (seconds - elapsed) * degreesPerSecond;
 
         public static float FlashAlpha(float elapsed, float seconds, float peak)
             => elapsed < 0f || elapsed >= seconds ? 0f : peak * (1f - elapsed / seconds);

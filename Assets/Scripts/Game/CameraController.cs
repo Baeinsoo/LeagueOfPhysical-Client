@@ -77,6 +77,9 @@ namespace LOP
         /// <summary>카메라 위치에 더하는 흔들림(m, 카메라 기준 x 오른쪽·y 위). 기본 0 — 안 쓰는 모드는 영향이 없다.</summary>
         public Vector3 ShakeOffset { get; set; }
 
+        /// <summary>화면을 옆으로 기울이는 각(도). 기본 0. 조준 각은 안 바뀐다.</summary>
+        public float ShakeRollDegrees { get; set; }
+
         /// <summary>
         /// 게임이 카메라 거리를 직접 정할 때(활쏘기: 평소 3인칭 ↔ 당기는 동안 1인칭). null이면 평소처럼
         /// 줌과 거리 제한을 따른다. 기본 null이라 안 쓰는 모드는 영향이 없다.
@@ -216,7 +219,7 @@ namespace LOP
             position += rotation * ShakeOffset;
 
             mainCamera.transform.position = position;
-            mainCamera.transform.rotation = rotation;
+            mainCamera.transform.rotation = ShakeRollDegrees == 0f ? rotation : rotation * Quaternion.Euler(0f, 0f, ShakeRollDegrees);
         }
 
         private Vector3 Pivot(Transform target)

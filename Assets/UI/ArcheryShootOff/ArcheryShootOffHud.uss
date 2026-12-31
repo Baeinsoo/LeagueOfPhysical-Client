@@ -61,8 +61,10 @@
 .shootoff-tag.is-danger { background-color: rgb(232, 57, 47); }
 .shootoff-tag.is-danger .shootoff-tag-text { color: rgb(255, 255, 255); }
 
+/* 그림자 번짐이 넓은 글자는 여백이 넉넉한 Overhead 글꼴을 쓴다 — 보통 글꼴은 옆 글자 조각이 새어 나온다. */
 /* 가운데 알림. 결과 화면에서는 사람들을 안 가리게 맨 아래로. */
 .shootoff-toast {
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Overhead.asset?fileID=11400000&guid=02d1a4f4bdc97463d997df2405e4b23c&type=2#BlackHanSans-Regular SDF Overhead");
     position: absolute;
     left: 0; right: 0; top: 33%;
     font-size: 48px;
@@ -79,6 +81,7 @@
 
 /* 내 점수. */
 .shootoff-big-hit {
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Overhead.asset?fileID=11400000&guid=02d1a4f4bdc97463d997df2405e4b23c&type=2#BlackHanSans-Regular SDF Overhead");
     position: absolute;
     left: 0; right: 0; bottom: 15%;
     font-size: 84px;
@@ -92,6 +95,7 @@
 
 /* 남의 화살이 꽂힌 자리의 "이름 9". */
 .shootoff-popup {
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Overhead.asset?fileID=11400000&guid=02d1a4f4bdc97463d997df2405e4b23c&type=2#BlackHanSans-Regular SDF Overhead");
     position: absolute;
     width: 400px;
     margin-left: -200px;

@@ -74,6 +74,49 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 서버가_못_받은_화살은_라운드_결과가_오면_고친다()
+        {
+            var scores = new ArcheryShotScores();
+            scores.Land("a", 1);
+            Assert.IsTrue(scores.TryShow("a", 1, round: 2, points: 10));
+            Assert.IsFalse(scores.TryFixByResult(1, 0), "지난 라운드 결과다");
+            Assert.IsTrue(scores.TryFixByResult(2, 0));
+            Assert.IsFalse(scores.TryFixByResult(2, 0), "두 번 고치면 안 된다");
+        }
+
+        [Test]
+        public void 라운드_결과가_꽂히기_전에_오면_그_점수를_쓴다()
+        {
+            var scores = new ArcheryShotScores();
+            Assert.IsFalse(scores.TryFixByResult(2, 0), "아직 보여 준 것이 없다");
+            Assert.AreEqual(0, scores.PointsToShow(2, 10));
+            Assert.AreEqual(10, scores.PointsToShow(3, 10), "다른 라운드는 그대로");
+        }
+
+        [Test]
+        public void 먼저_보여_준_점수가_맞으면_고칠_것이_없다()
+        {
+            var scores = new ArcheryShotScores();
+            Assert.IsFalse(scores.TryFixByResult(0, 0), "아직 아무것도 안 보여 줬다");
+            scores.Land("a", 1);
+            scores.TryShow("a", 1, round: 0, points: 9);
+            Assert.IsTrue(scores.IsShown("a", 1, 9));
+            Assert.IsFalse(scores.IsShown("a", 1, 10));
+            Assert.IsFalse(scores.IsShown("a", 2, 9));
+            Assert.IsFalse(scores.TryFixByResult(0, 9));
+        }
+
+        [Test]
+        public void 점수를_이미_알린_화살은_뒤늦게_꽂혀도_또_축하하지_않는다()
+        {
+            var scores = new ArcheryShotScores();
+            scores.Score("a", 1, 10, 0f);
+            Assert.IsTrue(scores.TryTake(ArcheryShotScores.WaitSeconds, out _, out _, out _));
+            scores.Land("a", 1);
+            Assert.IsFalse(scores.TryShow("a", 1, round: 0, points: 10));
+        }
+
+        [Test]
         public void 맞은_과녁만_휘청이다_멎는다()
         {
             var wobble = new ArcheryTargetWobble();
@@ -119,6 +162,47 @@ namespace LOP.Tests
             }
             Assert.Greater(Peak(true), Peak(false) * 1.4f);
         }
+
+        [TestCase(0.05f, 10)]
+        [TestCase(0.099f, 10)]
+        [TestCase(0.12f, 9)]
+        [TestCase(0.9f, 1)]
+        public void 꽂힌_자리로_점수를_미리_안다(float offCenter, int points)
+        {
+            var bands = new[] { new ArcheryRingBand(0.1f, 10), new ArcheryRingBand(0.2f, 9), new ArcheryRingBand(1f, 1) };
+            var target = new ArcheryTarget(0, 0, Vector3.zero, 0f, 0, 1.5f, 1, false, ArcheryTargetShape.Face, bands,
+                                           Vector3.back, 0f, string.Empty, 0f, 0f);
+            Assert.AreEqual(points, ArcheryShootOffHitView.PointsAt(target, new Vector2(offCenter, 0f)));
+        }
+
+        [TestCase(-1, 1, 3, 2, 0)]   // 돌아와서 아직 안 채웠다
+        [TestCase(2, 1, 3, 2, 0)]    // 돌아와서 새로 채웠다
+        [TestCase(3, 1, 3, 3, 1)]    // 나는 벌써 다음 라운드다 — 늦게 온 지난 소식
+        [TestCase(2, 1, 0, 2, 1)]    // 서버도 아직 남았다
+        public void 서버가_다_썼다는_라운드에는_더_못_쏜다(int myRound, int mine, int spent, int round, int remaining)
+        {
+            var archer = new GameFramework.World.Entity("me");
+            var quiver = new ArcheryQuiver { Remaining = mine, RefilledWave = myRound };
+            archer.Add(quiver);
+            var proto = global::EntitySnap.Parser.ParseFrom(
+                Google.Protobuf.MessageExtensions.ToByteArray(new global::EntitySnap { ArcherySpentRound = spent }));
+
+            GameEntityMessageHandler.ApplyServerOnlyValues(archer, MapperConfig.mapper.Map<EntitySnap>(proto));
+
+            Assert.AreEqual((round, remaining), (quiver.RefilledWave, quiver.Remaining));
+        }
+
+        [TestCase(80, false)]   // 마감 직전에 돌아온 사람은 이미 쐈는지 아직 모른다
+        [TestCase(60, true)]
+        public void 마감_직전에_돌아오면_시간_끝을_안_띄운다(long watchedFrom, bool expected)
+            => Assert.AreEqual(expected, ArcheryShootOffHitView.JustRanOut(103, 100, 1, watchedFrom));
+
+        [TestCase(101, 1, false)]   // 마지막 틱에 저절로 나가는 화살이 있을 수 있다
+        [TestCase(103, 1, true)]
+        [TestCase(103, 0, false)]   // 이미 쐈거나 탈락했다
+        [TestCase(200, 1, false)]   // 한참 지나 돌아온 사람에게는 안 알린다
+        public void 안_쏘고_시간이_다_되면_알린다(long tick, int arrows, bool expected)
+            => Assert.AreEqual(expected, ArcheryShootOffHitView.JustRanOut(tick, 100, arrows, 0));
 
         [Test]
         public void 맞은_쪽이_뒤로_밀린다()

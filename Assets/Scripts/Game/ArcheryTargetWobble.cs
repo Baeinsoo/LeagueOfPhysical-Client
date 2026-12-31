@@ -42,8 +42,6 @@ namespace LOP
         /// <summary>이만큼 그대로 멈춰 있다가 이어서 휘청인다 — 맞는 순간의 묵직함.</summary>
         public void Hold(float seconds) => hold = Mathf.Max(hold, seconds);
 
-        public void Release() => hold = 0f;
-
         public void Step(float deltaTime, float stiffness, float damping)
         {
             float held = Mathf.Min(hold, deltaTime);

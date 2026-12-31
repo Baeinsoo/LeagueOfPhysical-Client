@@ -22,21 +22,18 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 십점이면_60퍼센트_주사위를_넘은_사람이_환호하고_1_4초_뒤_돌아온다()
+        public void 십점이면_모두_높이_뛰고_8점부터는_잠깐_환호한다()
         {
             var d = Half();
             d.OnBandHit(10, now: 1f);
-            Assert.AreEqual(4, Count(d, ArcheryCrowdMood.Cheer, 1.1f));
-            Assert.AreEqual(4, Count(d, ArcheryCrowdMood.Cheer, 2.39f));
-            Assert.AreEqual(4, Count(d, ArcheryCrowdMood.Idle, 2.41f));
-        }
-
-        [Test]
-        public void 비율보다_큰_주사위는_반응하지_않는다()
-        {
-            var d = Half();
-            d.OnBandHit(9, now: 0f);   // 20% — 0.5는 못 넘는다
-            Assert.AreEqual(4, Count(d, ArcheryCrowdMood.Idle, 0.1f));
+            Assert.AreEqual(4, Count(d, ArcheryCrowdMood.Leap, 1.1f));
+            Assert.AreEqual(4, Count(d, ArcheryCrowdMood.Leap, 2.59f));
+            Assert.AreEqual(4, Count(d, ArcheryCrowdMood.Idle, 2.61f));
+            d.OnBandHit(8, now: 3f);
+            Assert.AreEqual(4, Count(d, ArcheryCrowdMood.Cheer, 3.4f));
+            Assert.AreEqual(4, Count(d, ArcheryCrowdMood.Idle, 3.6f));
+            d.OnBandHit(7, now: 4f);
+            Assert.AreEqual(4, Count(d, ArcheryCrowdMood.Idle, 4.1f));
         }
 
         [Test]
@@ -58,7 +55,7 @@ namespace LOP.Tests
             var d = Half();
             d.BaseMood = ArcheryCrowdMood.Hush;
             d.OnBandHit(10, now: 0f);
-            Assert.AreEqual(ArcheryCrowdMood.Cheer, d.MoodOf(0, 1f));
+            Assert.AreEqual(ArcheryCrowdMood.Leap, d.MoodOf(0, 1f));
             Assert.AreEqual(ArcheryCrowdMood.Hush, d.MoodOf(0, 2f));
         }
 
@@ -118,7 +115,7 @@ namespace LOP.Tests
         {
             var d = new ArcheryCrowdDirector(3, () => 0.99f);
             d.OnMatchEnd(now: 0f);
-            Assert.AreEqual(ArcheryCrowdMood.Cheer, d.MoodOf(0, 0.1f));
+            Assert.AreEqual(ArcheryCrowdMood.Leap, d.MoodOf(0, 0.1f));
             var e = new ArcheryCrowdDirector(3, () => 0.99f);
             e.OnRobinHood(now: 0f);
             Assert.AreEqual(ArcheryCrowdMood.Cheer, e.MoodOf(2, 0.1f));

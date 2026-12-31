@@ -68,13 +68,18 @@ namespace LOP
         private readonly ArcheryConfig config;
         private readonly ArcheryShootOffCameraRig rig;
         private readonly ArcheryFeelSettings feel;
+        private readonly ArcheryCourse course;
+        private readonly ArcheryWorld world;
 
         public ArcheryAimView(PlayerInputManager input,
                               CameraController cameraController, IPlayerContext playerContext,
                               GameFramework.World.EntityRegistry entityRegistry,
                               GameFramework.Runner.IRunner runner, ArcheryConfig config,
-                              ArcheryShootOffCameraRig rig, ArcheryFeelSettings feel)
+                              ArcheryShootOffCameraRig rig, ArcheryFeelSettings feel,
+                              ArcheryCourse course, ArcheryWorld world)
         {
+            this.course = course;
+            this.world = world;
             this.feel = feel;
             this.input = input;
             this.cameraController = cameraController;
@@ -139,11 +144,18 @@ namespace LOP
 
             float heldSeconds = CurrentHeldSeconds(aim);
             int phaseSeed = ArcheryShake.PhaseSeedOf(playerContext.entityId);
-            Vector2 offset = ArcheryShake.Offset(heldSeconds, aim.DrawRatio, phaseSeed, config);
+            Vector2 offset = ArcheryShake.Offset(heldSeconds, aim.DrawRatio, phaseSeed, config) * course.ShakeScaleAt(CurrentRound());
 
             //  offset.y는 조준 좌표계(위가 양수), AimSwayDegrees.y는 유니티 부호(아래가 양수) —
             //  그대로 넣으면 화면이 실제 흔들림과 반대로 기운다.
             return new Vector2(offset.x, -offset.y);
+        }
+
+        private int CurrentRound()
+        {
+            double interval = runner?.tickUpdater?.interval ?? 0d;
+            return interval <= 0d ? -1
+                : course.IndexAt((long)System.Math.Floor((runner.tickUpdater.elapsedTime - interval) / interval), world.GameplayStartTick);
         }
 
         /// <summary>

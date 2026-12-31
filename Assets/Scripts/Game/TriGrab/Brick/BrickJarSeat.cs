@@ -87,7 +87,7 @@ namespace LOP
         private int swellFloors, restSide = 1, tapped, clock, weight;
         private long clockFuse;
         private float bleed, hop, reveal, lastBurstAt = -Never;
-        private bool bigFront;
+        private bool bigFront, rewound;
 
         public BrickJarSeat(BrickJarStage shared, Transform parent, BrickPlayer player, bool mine, bool shadows)
         {
@@ -121,8 +121,8 @@ namespace LOP
         /// <summary>이번 프레임에 새로 쳤나 — 고개 돌리기를 멈춘다.</summary>
         public bool JustSwung { get; private set; }
 
-        /// <summary>이 선수가 지금 풀 문제의 글자가 화면에 떠 있나. 아직 안 떴으면 답을 받지 않는다.</summary>
-        public bool Asks(BrickPlayer p) => !Stunned && Tower.WordsShown && Tower.Floor == p.Idx && Tower.MissHere == p.MissHere;
+        /// <summary>이 선수가 지금 풀 문제의 글자가 눈앞에 있나. 안 떴거나 아직 높은 데서 내려오는 중이면 답을 받지 않는다.</summary>
+        public bool Asks(BrickPlayer p) => !Stunned && Tower.WordsInSight && Tower.Floor == p.Idx && Tower.MissHere == p.MissHere;
 
         public void Step(in Frame f)
         {
@@ -436,6 +436,7 @@ namespace LOP
                     lastBurstAt = -Never;
                     swellAt = -Never;
                     Tower.Settle();
+                    rewound = true;
                 }
                 ShowFloor(p.Idx, sequence, height, p, now);
                 return;
@@ -553,6 +554,11 @@ namespace LOP
         {
             if (p.Done) return weight;
             int want = BrickJarRead.HammerWeight(p, f.Tick);
+            if (rewound)
+            {
+                rewound = false;
+                return weight = want;
+            }
             if (want > weight && Pending()) return weight;
             if (want < weight && !first) shared.Fx.Unband(Root, mine, Maul);
             if (want > weight && mine && !first)

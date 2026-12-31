@@ -77,6 +77,9 @@ namespace LOP.EditorTools
                 pilots.Add(new FlappyBotPilot(config, rules, sight, paths, FlappyBotSkill.ForNumber(i + 1), seed * 31 + i, Dt));
                 results.Add(new Result { Number = i + 1 });
             }
+            FlappySceneMovers rest = FlappySceneMovers.Collect();   // 끝나면 장애물을 구운 자세로 되돌린다
+            try
+            {
             float goal = finish.transform.position.x;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             double worst = 0, thinking = 0;
@@ -90,11 +93,12 @@ namespace LOP.EditorTools
                 {
                     bool flap = false, press = false;
                     if (t >= start && results[i].FinishSeconds < 0f) { pilots[i].Think(t, FlappyBotBodyOf.Read(birds[i], config), out flap, out press); }
+                    else if (start - t == 2 + 2 * i) { pilots[i].Prepare(start, FlappyBotBodyOf.Read(birds[i], config)); }
                     birds[i].Get<InputBuffer>().Current = new InputCommand { Jump = flap, Dash = press };
                     if (press) { results[i].Dashes++; }
                 }
                 double took = watch.Elapsed.TotalMilliseconds - t0;
-                if (t > start) { worst = System.Math.Max(worst, took); thinking += took; if (took > 10d) { slow++; } }
+                if (t >= start - 2 * bots) { worst = System.Math.Max(worst, took); thinking += took; if (took > 10d) { slow++; } }
                 var before = birds.Select(b => b.Get<FlappyStun>().StunRemaining).ToArray();
                 world.Tick(t, Dt);
                 for (int i = 0; i < bots; i++)
@@ -111,6 +115,8 @@ namespace LOP.EditorTools
                 sb.AppendLine($"  봇 {r.Number}: {(r.FinishSeconds >= 0f ? $"{r.FinishSeconds:F1}초 완주" : $"{r.X:F0} m에서 끝")} · 기절 {r.Stuns} · 대시 {r.Dashes} · 박은 곳 {string.Join(",", r.StunAt)}");
             }
             return sb.ToString();
+            }
+            finally { rest.Restore(); }
         }
     }
 }

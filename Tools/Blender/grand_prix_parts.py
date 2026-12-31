@@ -18,10 +18,10 @@ TAU = math.tau
 # 웹 시안(docs/mockups/flappy-mine/draw.js)의 색에서, 흙빛 굴에 맞춰 열차·구리·나무·돌을 다시 정했다.
 PALETTE = dict(
     Ink='241f58', Cream='fff0cf', Hazard='ffd257', Yellow='ffbd42', Amber='e08f24', Orange='e5482f', Red='a9302a', Gold='ffd257',
-    Copper='d9704a', CopperDark='b5533a', Bolt='ffd9b0', Wood='c58a52', WoodDark='946038', Shade='4a3150', RockBrown='c4977a', RockLight='e6c3a0',
+    Copper='d9704a', CopperDark='b5533a', Bolt='ffd9b0', Wood='bd7340', WoodDark='88492b', Shade='45261b', RockBrown='c4977a', RockLight='e6c3a0',
     Glow='fff3b8', Aqua='5fd3ff', Pink='ff8fd0', Steel='596184', SteelLight='9aa3c8', Navy='2c3160', Tooth='eef1fb', Blue='3d8fc4',
     Skin='ffdcc0', Mouth='a8483c', Violet='4a42ab', Mauve='a8506a', MauveLight='c46a7c', ShirtRed='e8896a', ShirtBlue='7fb0d8', ShirtGreen='8fbf8a',
-    WoodFar='c08a5e',
+    WoodFar='ab6338',
     Blade='e6e9fb')   # 드릴 날: 따뜻한 굴 조명을 받으면 은색이 되도록 푸르게 둔다
 CELLS = 8                       # 팔레트 한 변의 칸 수
 SEPARATE = {'Beacon', 'Far', 'Flag'}   # 연출이 색을 바꾸거나 따로 칠하는 것 — 제 재질을 쓴다

@@ -15,6 +15,11 @@ namespace LOP
             = new Dictionary<(string, long), (int, float)>();
         private readonly HashSet<(string, long)> landed = new HashSet<(string, long)>();
         private readonly HashSet<(string, long)> told = new HashSet<(string, long)>();
+        private (string shooterId, long fireTick) shown;
+        private int shownRound = -1;
+        private int shownPoints;
+        private int resultRound = -1;
+        private int resultPoints;
 
         public void Score(string shooterId, long fireTick, int points, float now) => scored[(shooterId, fireTick)] = (points, now);
 
@@ -25,6 +30,44 @@ namespace LOP
         {
             var key = (shooterId, fireTick);
             return landed.Contains(key) == false && scored.ContainsKey(key) == false && told.Add(key);
+        }
+
+        /// <summary>서버 점수를 기다리지 않고 이 점수를 먼저 보여 줘도 되나. 이미 알린 화살이면 거짓이다.</summary>
+        public bool TryShow(string shooterId, long fireTick, int round, int points)
+        {
+            if (told.Contains((shooterId, fireTick)))
+            {
+                return false;
+            }
+            Show(shooterId, fireTick, round, points);
+            return true;
+        }
+
+        public void Show(string shooterId, long fireTick, int round, int points)
+        {
+            shown = (shooterId, fireTick);
+            shownRound = round;
+            shownPoints = points;
+        }
+
+        public bool IsShown(string shooterId, long fireTick) => shownRound >= 0 && shown == (shooterId, fireTick);
+
+        public bool IsShown(string shooterId, long fireTick, int points) => IsShown(shooterId, fireTick) && shownPoints == points;
+
+        /// <summary>꽂힌 자리로 셈한 점수 대신 보여 줄 점수. 그 라운드 결과가 이미 왔으면 결과가 맞다.</summary>
+        public int PointsToShow(int round, int points) => round == resultRound ? resultPoints : points;
+
+        /// <summary>라운드 결과의 내 점수가 보여 준 것과 다른가. 서버가 못 받은 화살은 적중 소식이 아예 없어 여기서만 드러난다.</summary>
+        public bool TryFixByResult(int round, int points)
+        {
+            resultRound = round;
+            resultPoints = points;
+            if (shownRound < 0 || round != shownRound || points == shownPoints)
+            {
+                return false;
+            }
+            shownPoints = points;
+            return true;
         }
 
         /// <summary>이제 알려도 되는 화살 하나를 꺼낸다.</summary>

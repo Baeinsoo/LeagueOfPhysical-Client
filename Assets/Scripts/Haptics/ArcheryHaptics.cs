@@ -30,7 +30,7 @@ namespace LOP
 
     /// <summary>
     /// 활쏘기 진동을 실제로 낸다 — 규칙(<see cref="ArcheryHapticRules"/>)을 묻고 진동기(<see cref="IHaptics"/>)에 넘긴다.
-    /// 조작 패드가 놓을 때, 적중 처리기가 적중 사건 때 부른다.
+    /// 조작 패드가 놓을 때, 적중 처리기가 적중 사건 때(절벽 양궁은 화면에서 꽂힐 때) 부른다.
     /// </summary>
     public sealed class ArcheryHaptics
     {
@@ -40,6 +40,9 @@ namespace LOP
         {
             this.haptics = haptics;
         }
+
+        /// <summary>내 화살이 화면에서 과녁에 꽂혔다.</summary>
+        public void Landed() => Play(HapticPulse.Medium);
 
         public void Released(bool armed, int arrowsLeft) => Play(ArcheryHapticRules.OnRelease(armed, arrowsLeft));
 

@@ -74,6 +74,49 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 서버가_못_받은_화살은_라운드_결과가_오면_고친다()
+        {
+            var scores = new ArcheryShotScores();
+            scores.Land("a", 1);
+            Assert.IsTrue(scores.TryShow("a", 1, round: 2, points: 10));
+            Assert.IsFalse(scores.TryFixByResult(1, 0), "지난 라운드 결과다");
+            Assert.IsTrue(scores.TryFixByResult(2, 0));
+            Assert.IsFalse(scores.TryFixByResult(2, 0), "두 번 고치면 안 된다");
+        }
+
+        [Test]
+        public void 라운드_결과가_꽂히기_전에_오면_그_점수를_쓴다()
+        {
+            var scores = new ArcheryShotScores();
+            Assert.IsFalse(scores.TryFixByResult(2, 0), "아직 보여 준 것이 없다");
+            Assert.AreEqual(0, scores.PointsToShow(2, 10));
+            Assert.AreEqual(10, scores.PointsToShow(3, 10), "다른 라운드는 그대로");
+        }
+
+        [Test]
+        public void 먼저_보여_준_점수가_맞으면_고칠_것이_없다()
+        {
+            var scores = new ArcheryShotScores();
+            Assert.IsFalse(scores.TryFixByResult(0, 0), "아직 아무것도 안 보여 줬다");
+            scores.Land("a", 1);
+            scores.TryShow("a", 1, round: 0, points: 9);
+            Assert.IsTrue(scores.IsShown("a", 1, 9));
+            Assert.IsFalse(scores.IsShown("a", 1, 10));
+            Assert.IsFalse(scores.IsShown("a", 2, 9));
+            Assert.IsFalse(scores.TryFixByResult(0, 9));
+        }
+
+        [Test]
+        public void 점수를_이미_알린_화살은_뒤늦게_꽂혀도_또_축하하지_않는다()
+        {
+            var scores = new ArcheryShotScores();
+            scores.Score("a", 1, 10, 0f);
+            Assert.IsTrue(scores.TryTake(ArcheryShotScores.WaitSeconds, out _, out _, out _));
+            scores.Land("a", 1);
+            Assert.IsFalse(scores.TryShow("a", 1, round: 0, points: 10));
+        }
+
+        [Test]
         public void 맞은_과녁만_휘청이다_멎는다()
         {
             var wobble = new ArcheryTargetWobble();

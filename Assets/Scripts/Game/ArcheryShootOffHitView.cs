@@ -62,11 +62,10 @@ namespace LOP
         private readonly IArcherySound sound;
         private readonly ArcheryTargetClock targetClock;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
+        private readonly ArcheryHaptics haptics;
 
         private readonly ArcheryShotScores scores = new ArcheryShotScores();
         private IDisposable subscription;
-        //  서버 점수를 기다리지 않고 먼저 보여 준 내 화살.
-        private (string shooterId, long fireTick, int points) shown;
         private int timeUpRound = -1;
 
         public ArcheryShootOffHitView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
@@ -74,8 +73,9 @@ namespace LOP
                                       ArcheryCatapultHitFxView fx, ArcheryFeelSettings feel, ArcheryTargetWobble wobble,
                                       IGameDataStore gameDataStore, ISubscriber<WorldEventBatchToC> batchSubscriber,
                                       IArcherySound sound, ArcheryTargetClock targetClock,
-                                      GameFramework.World.EntityRegistry entityRegistry)
+                                      GameFramework.World.EntityRegistry entityRegistry, ArcheryHaptics haptics)
         {
+            this.haptics = haptics;
             this.targetClock = targetClock;
             this.entityRegistry = entityRegistry;
             this.course = course;
@@ -156,7 +156,7 @@ namespace LOP
             FindTimeUp();
             while (scores.TryTake(now, out string shooterId, out long fireTick, out int points))
             {
-                if (shown != (shooterId, fireTick, points))
+                if (scores.IsShown(shooterId, fireTick, points) == false)
                 {
                     Correct(shooterId, fireTick, points, now);
                 }
@@ -176,6 +176,30 @@ namespace LOP
                     }
                     scores.Score(hit.shooterId, hit.fireTick, hit.points, Time.time);
                 }
+                else if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryRoundResult)
+                {
+                    FixByResult((ArcheryRoundResultEvent)WorldEventWire.FromWire(rec));
+                }
+            }
+        }
+
+        private void FixByResult(ArcheryRoundResultEvent result)
+        {
+            foreach (var placement in result.placements)
+            {
+                if (placement.ShooterId != gameDataStore.userEntityId
+                    || scores.TryFixByResult(result.roundIndex, placement.Hit ? placement.Points : 0) == false)
+                {
+                    continue;
+                }
+                if (placement.Hit)
+                {
+                    Big = new ArcheryBigHit(BigTextOf(placement.Points, 1f, feel), placement.Points >= 10 ? ArcheryHitTone.Bull : ArcheryHitTone.Hit, Time.time);
+                }
+                else
+                {
+                    ShowMiss();
+                }
             }
         }
 
@@ -188,13 +212,15 @@ namespace LOP
             scores.Land(landing.ShooterId, landing.FireTick);
             if (TryFaceOffset(landing.ShooterId, landing.FireTick, out int wave, out var offset, out var target))
             {
-                int points = PointsAt(target, offset);
+                int points = scores.PointsToShow(wave, PointsAt(target, offset));
                 bool bull = points >= 10;
                 float stop = bull ? feel.hitStopSeconds : feel.hitStopOtherSeconds;
                 wobble.Kick(wave, Side(offset) * (bull ? feel.wobbleBullKick : feel.wobbleKick));
                 wobble.Hold(stop);
-                shown = (landing.ShooterId, landing.FireTick, points);
-                Tell(landing.ShooterId, landing.FireTick, points, offset.magnitude, Time.time, stop);
+                if (scores.TryShow(landing.ShooterId, landing.FireTick, wave, points))
+                {
+                    Tell(landing.ShooterId, landing.FireTick, points, offset.magnitude, Time.time, stop);
+                }
             }
         }
 
@@ -257,6 +283,11 @@ namespace LOP
             {
                 return;
             }
+            ShowMiss();
+        }
+
+        private void ShowMiss()
+        {
             Big = new ArcheryBigHit(BigTextOf(0, 1f, feel), ArcheryHitTone.Miss, Time.time);
             sound.Play(ArcherySfx.CliffMiss);
         }
@@ -264,10 +295,10 @@ namespace LOP
         //  서버 점수가 먼저 보여 준 것과 다르거나, 화면에서 꽂히는 것을 못 봤다.
         private void Correct(string shooterId, long fireTick, int points, float now)
         {
-            bool wasShown = shown.shooterId == shooterId && shown.fireTick == fireTick;
+            bool wasShown = scores.IsShown(shooterId, fireTick);
             bool known = TryFaceOffset(shooterId, fireTick, out int wave, out var offset, out _);
             float offCenter = known ? offset.magnitude : 1f;
-            shown = (shooterId, fireTick, points);
+            scores.Show(shooterId, fireTick, course.IndexAt(fireTick, world.GameplayStartTick), points);
             if (wasShown && points < 10)
             {
                 Big = new ArcheryBigHit(BigTextOf(points, offCenter, feel), ArcheryHitTone.Hit, now);
@@ -281,6 +312,12 @@ namespace LOP
         {
             bool bull = points >= 10;
             sound.Play(ArcherySfx.CliffThunk);
+            haptics.Landed();
+            if (points <= 0)
+            {
+                ShowMiss();
+                return;
+            }
             Big = new ArcheryBigHit(BigTextOf(points, offCenter, feel), bull ? ArcheryHitTone.Bull : ArcheryHitTone.Hit, now);
             if (bull)
             {

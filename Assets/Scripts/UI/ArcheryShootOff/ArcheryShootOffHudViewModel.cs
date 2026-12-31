@@ -235,7 +235,7 @@ namespace LOP.UI
             }
             toastedRound = round;
             if (round == 0) { Say("1등보다 못 쏜 만큼 발판이 벌어져요!", 2.2f); }
-            else if (round == 1 && course.TenPushSteps > 0) { Say($"10점을 쏘면 남들 발판이 {course.TenPushSteps}칸 더!", 1.8f); }
+            else if (round == 1 && board.TenPushSteps > 0) { Say($"10점을 쏘면 남들 발판이 {board.TenPushSteps}칸 더!", 1.8f); }
             else if (round == course.StepCount - 1) { Say("마지막 한 발!", 1.3f); }
             else if (Moves(round) && Moves(round - 1) == false) { Say("과녁이 움직여요", 1.2f); }
             else if (board.TryGet(gameDataStore.userEntityId, out var line) && line.Danger) { Say("침착해… 아직 괜찮아", 1.3f); }
@@ -250,7 +250,7 @@ namespace LOP.UI
             }
             toastedResult = resultTracker.Version;
             string text = ResultToast(resultTracker.ByRank, gameDataStore.userEntityId, board.RosterCount, NameOf,
-                                     course.TenPushSteps);
+                                     board.TenPushSteps);
             if (text != null) { Say(text, 1.6f); }
         }
 

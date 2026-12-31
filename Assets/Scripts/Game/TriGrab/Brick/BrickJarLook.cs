@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -78,6 +79,10 @@ namespace LOP
             owned.Clear();
             tints.Clear();
         }
+
+        /// <summary>만들어 둔 모양과 재질 모두(미리 그려 두기용).</summary>
+        public IEnumerable<Mesh> Meshes => owned.OfType<Mesh>();
+        public IEnumerable<Material> Materials => owned.OfType<Material>();
 
         private T Own<T>(T o) where T : Object
         {

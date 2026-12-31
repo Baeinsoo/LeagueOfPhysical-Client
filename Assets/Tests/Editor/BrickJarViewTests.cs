@@ -724,6 +724,57 @@ namespace LOP.Tests
             Assert.IsFalse(s.View.Mine.Tower.IsBigFront);
         }
 
+        [Test]
+        public void 판_도중에_처음_그리는_모양과_재질이_없다()
+        {
+            using var s = AtBigJar(out var me);
+            var camera = new GameObject("Camera").AddComponent<Camera>();
+            var warm = new BrickJarWarmUp();
+            var ready = new HashSet<Object>();
+            Seen(ready);
+            for (int i = 0; i < 5; i++) warm.Step(camera, s.View.Look, s.View.Pieces, s.View.Mine.Root.parent);
+            Assert.IsTrue(warm.Done);
+            foreach (var (mesh, material) in warm.Pairs)
+            {
+                ready.Add(mesh);
+                ready.Add(material);
+            }
+
+            var later = new HashSet<Object>();
+            void Play(float seconds)
+            {
+                for (float t = 0f; t < seconds; t += Dt)
+                {
+                    s.Run(Dt);
+                    Seen(later);
+                }
+            }
+            while (me.Idx == 20) { s.Strike(me, true); Play(0.12f); }
+            Play(1f);
+            while (me.Megas < 3)
+            {
+                s.Strike(me, true);
+                Play(0.9f);
+            }
+            s.Strike(me, false);
+            Play(2f);
+            Object.DestroyImmediate(camera.gameObject);
+            Assert.Greater(later.Count, 60, "양성 대조: 실제로 훑었다");
+            later.ExceptWith(ready);
+            Assert.IsEmpty(later);
+        }
+
+        //  지금 켜져 있는 장독 물건의 모양과 재질을 모은다.
+        private static void Seen(HashSet<Object> into)
+        {
+            foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
+            {
+                if (!f.transform.root.name.StartsWith("BrickJar") || f.sharedMesh == null) continue;
+                into.Add(f.sharedMesh);
+                foreach (var m in f.GetComponent<MeshRenderer>().sharedMaterials) into.Add(m);
+            }
+        }
+
         //  큰 장독 조각들이 제자리에서 벌어진 거리의 합.
         private static float Spread(Stage s)
         {

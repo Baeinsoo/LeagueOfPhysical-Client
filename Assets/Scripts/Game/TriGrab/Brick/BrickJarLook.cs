@@ -22,11 +22,14 @@ namespace LOP
         public static int Side(int dir) => dir == 0 ? -1 : 1;
     }
 
-    /// <summary>답 다섯 색(빨강·노랑·파랑·초록·하양)의 이름과 글씨색.</summary>
+    /// <summary>답 색의 이름과 글씨색. 앞 다섯은 늘, 뒤 셋(주황·보라·분홍)은 가끔 나온다.</summary>
     public static class BrickJarInk
     {
-        private static readonly string[] Names = { "빨강", "노랑", "파랑", "초록", "하양" };
-        private static readonly string[] Hexes = { "#ff3b46", "#ffe11f", "#4a90ff", "#35e07c", "#ffffff" };
+        private static readonly string[] Names = { "빨강", "노랑", "파랑", "초록", "하양", "주황", "보라", "분홍" };
+        private static readonly string[] Hexes = 
+        {
+            "#f53931", "#fef133", "#49a5f7", "#33dd87", "#ffffff", "#fd9b25", "#8d4cff", "#ff7abd",
+        };
         private static readonly Color[] Colors = Array.ConvertAll(Hexes, BrickWallLook.Hex);
 
         public static string Name(int ink) => Names[Wrap(ink)];
@@ -41,7 +44,7 @@ namespace LOP
     {
         public Mesh Jar, SmallJar, Plate, SmallPlate, Core, Quad, Rays;
         public Mesh PedestalBase, PedestalColumn, PedestalBand, PedestalTop, PedestalRim, Cube;
-        public Mesh HammerBody, HammerBellows, HammerCap, Stick, Grip, Knob, Star;
+        public Mesh HammerBody, HammerBellows, HammerCap, HammerBand, Stick, Grip, Knob, Star;
         /// <summary>큰 장독 조각을 다 맞춰 한 덩어리로 만든 것.</summary>
         public Mesh BigWhole;
         public BrickJarMeshes.Piece[] JarPieces, JarPiecesFine, BigPieces, SmallPieces;
@@ -130,6 +133,12 @@ namespace LOP
             HammerCap = Own(BrickJarMeshes.Turned("HammerCap", 5, 44, 0f,
                 new Vector2(0.40f, 0f), new Vector2(0.475f, 0.03f), new Vector2(0.49f, 0.08f), new Vector2(0.45f, 0.135f),
                 new Vector2(0.32f, 0.17f), new Vector2(0.04f, 0.185f)));
+            //  튕겨 나갈 때 속이 보이므로 뚜껑 없는 고리로 만든다.
+            HammerBand = Own(BrickJarMeshes.Lathe("HammerBand", new[]
+            {
+                new Vector2(0.84f, -0.06f), new Vector2(0.96f, -0.06f), new Vector2(1f, -0.02f), new Vector2(1f, 0.02f),
+                new Vector2(0.96f, 0.06f), new Vector2(0.84f, 0.06f), new Vector2(0.84f, -0.06f),
+            }, 38, false));
             Stick = Own(BrickJarMeshes.Lathe("Stick", new[] { new Vector2(0.045f, 0f), new Vector2(0.05f, 0.5f), new Vector2(0.055f, 1f) }, 12, true));
             Grip = Own(Drum("Grip", 0.066f, 0.22f, 0.02f, 12));
             Knob = Own(BrickJarMeshes.RoundBox(Vector3.one * 0.24f, 0.119f));

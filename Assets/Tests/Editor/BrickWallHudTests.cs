@@ -37,6 +37,23 @@ namespace LOP.Tests
             new BrickWallHudViewModel(state, null, null, null, null, null, null, null) { TickOverride = tick };
 
         [Test]
+        public void 답_색은_여덟이고_이름과_색이_모두_다르다()
+        {
+            const int n = BrickConfig.ColorCount + BrickConfig.RareColorCount;
+            var names = new System.Collections.Generic.HashSet<string>();
+            var colors = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < n; i++)
+            {
+                names.Add(BrickJarInk.Name(i));
+                colors.Add(BrickJarInk.Html(i));
+                StringAssert.Contains(BrickJarInk.Name(i), BrickWallHudViewModel.StunText(i));
+                StringAssert.Contains(BrickJarInk.Html(i), BrickWallHudViewModel.StunText(i));
+            }
+            Assert.AreEqual((n, n), (names.Count, colors.Count));
+            Assert.AreEqual("분홍", BrickJarInk.Name(n - 1));
+        }
+
+        [Test]
         public void 콤보는_둘부터_뜨고_식으면_깨져_떨어지고_서버가_아직_안_알려도_사라진다()
         {
             var state = Live(out var me);

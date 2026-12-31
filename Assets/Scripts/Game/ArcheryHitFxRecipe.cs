@@ -309,7 +309,6 @@ namespace LOP
 
     /// <summary>
     /// 내 적중의 화면 흔들림. <b>내가 맞혔고 당기지 않을 때만</b>(흔들리는 동안 매 프레임 다시 묻는다 — 도중에 당기기 시작하면 바로 멈춘다)(spec §4 — 남의 적중은 터지는 연출만, 확대 중엔 조준을 흔들지 않는다).
-    /// 한 발 승부 10점(<see cref="ArcheryBullseyeFx"/>, 0.06 m)보다 작다.
     /// </summary>
     public static class ArcheryHitShake
     {

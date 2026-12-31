@@ -30,6 +30,7 @@ namespace LOP
         private readonly ArcheryShootOffReactionView reactionView;
         private readonly ArcheryShootOffCameraRig cameraRig;
         private readonly ArcheryTargetWobble wobble;
+        private readonly ArcheryTargetClock targetClock;
         private readonly ArcheryFeelSettings feel;
         private readonly IPlayerContext playerContext;
         private readonly IArcherySound sound;
@@ -45,9 +46,10 @@ namespace LOP
         public ArcheryRevealView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
                                  ArcheryShootOffResultTracker tracker, ArcheryPlankBoard board,
                                  ArcheryShootOffReactionView reactionView, ArcheryShootOffCameraRig cameraRig,
-                                 ArcheryTargetWobble wobble, ArcheryFeelSettings feel, IPlayerContext playerContext,
-                                 IArcherySound sound)
+                                 ArcheryTargetWobble wobble, ArcheryTargetClock targetClock, ArcheryFeelSettings feel,
+                                 IPlayerContext playerContext, IArcherySound sound)
         {
+            this.targetClock = targetClock;
             this.course = course; this.world = world; this.runner = runner; this.tracker = tracker; this.board = board;
             this.reactionView = reactionView; this.cameraRig = cameraRig; this.wobble = wobble; this.feel = feel;
             this.playerContext = playerContext; this.sound = sound;
@@ -90,7 +92,7 @@ namespace LOP
             }
             bool visible = cameraRig.HidesTarget == false
                 && wave >= ArcheryTargetView.DrawnStep(course, (long)System.Math.Floor(renderTick), start);
-            Vector3 center = ArcheryTargetMotion.PositionAt(targets[0], renderTick, (float)interval);
+            Vector3 center = ArcheryTargetMotion.PositionAt(targets[0], targetClock.At(wave, renderTick), (float)interval);
             bool late = tracker.IsShowing(renderTick) == false;   // 다음 라운드가 섰다 — 못 보여 준 화살은 소리도 점수도 내지 않는다
             foreach (var a in arrows)
             {
@@ -181,7 +183,7 @@ namespace LOP
             if (a.Placement.Hit)
             {
                 wobble.Kick(a.Wave, (a.Offset.x > 0f ? -1f : 1f) * feel.wobbleOtherKick);
-                sound.Play(ArcherySfx.Thunk, 0.35f);
+                sound.Play(ArcherySfx.CliffThunk, 0.33f);
             }
             else if (a.Arrow != null)
             {

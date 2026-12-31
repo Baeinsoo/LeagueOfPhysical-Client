@@ -25,6 +25,7 @@ namespace LOP
         private readonly ArcheryWorld world;
         private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryFeelSettings feel;
+        private readonly ArcheryTargetClock targetClock;
 
         private ArcheryShootOffCameraRigDriver driver;
         private float blend;
@@ -44,8 +45,9 @@ namespace LOP
                                         IPlayerContext playerContext, ArcheryShootOffReactionView reactionView,
                                         ArcheryPlankBoard board,
                                         ArcheryWorld world, GameFramework.Runner.IRunner runner,
-                                        ArcheryFeelSettings feel)
+                                        ArcheryFeelSettings feel, ArcheryTargetClock targetClock)
         {
+            this.targetClock = targetClock;
             this.feel = feel;
             lookFov = feel.drawnFov;
             this.course = course;
@@ -219,7 +221,7 @@ namespace LOP
             {
                 return false;
             }
-            lookAt = ArcheryTargetMotion.PositionAt(targets[0], renderTick, (float)interval);
+            lookAt = ArcheryTargetMotion.PositionAt(targets[0], targetClock.At(round, renderTick), (float)interval);
             lookFov = ArcheryAimView.FovFor(targets[0].Radius * feel.lookMargin, course.StandDistanceAt(round));
             return true;
         }

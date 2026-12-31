@@ -57,8 +57,9 @@ namespace LOP
         public Vector2 startAimUp = new Vector2(-0.9f, 1.1f);
 
         [Header("절벽 양궁 — 맞는 순간 멈칫(초)")]
-        [Tooltip("내 화살이 꽂히면 이만큼 멈칫했다가 휘청이고 터진다. 10점이 아니면 점수가 오는 대로 풀린다")]
+        [Tooltip("내 화살이 꽂히면 과녁이 이만큼 굳었다가 휘청인다. 10점, 그 밖의 점수")]
         [Min(0f)] public float hitStopSeconds = 0.11f;
+        [Min(0f)] public float hitStopOtherSeconds = 0.05f;
 
         [Header("절벽 양궁 — 과녁 휘청임")]
         [Tooltip("맞은 충격. 내 화살, 내 10점, 남의 화살")]
@@ -92,9 +93,13 @@ namespace LOP
             new Ring { size = 1.8f, seconds = 0.5f, color = Rgb(0xFF, 0xFF, 0xFF) },
         };
 
-        [Header("절벽 양궁 — 내 10점의 화면 떨림과 번쩍임")]
-        [Min(0f)] public float shakeSeconds = 0.3f;
-        [Min(0f)] public float shakeMeters = 0.06f;
+        [Header("절벽 양궁 — 화면 떨림과 번쩍임")]
+        [Tooltip("화면이 좌우로 갸웃거리며 떠는 시간(초) — 내 10점, 내 발판이 벌어질 때, 내가 바다에 빠질 때. 길수록 크게 떤다")]
+        [Min(0f)] public float shakeBullSeconds = 0.16f;
+        [Min(0f)] public float shakeStepSeconds = 0.1f;
+        [Min(0f)] public float shakeSplashSeconds = 0.25f;
+        [Tooltip("남은 시간 1초당 기우는 각(도)")]
+        [Min(0f)] public float shakeRollDegrees = 2.9f;
         [Min(0f)] public float flashSeconds = 0.5f;
         [Range(0f, 1f)] public float flashPeak = 0.75f;
 

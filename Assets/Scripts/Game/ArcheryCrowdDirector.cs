@@ -54,13 +54,13 @@ namespace LOP
 
         public void OnBandHit(int points, float now)
         {
-            if (points == 10)
+            if (points >= 10)
             {
-                React(ArcheryCrowdMood.Cheer, 0.6f, 1.4f, now);
+                React(ArcheryCrowdMood.Leap, 1f, 1.6f, now);
             }
-            else if (points == 9)
+            else if (points >= 8)
             {
-                React(ArcheryCrowdMood.Cheer, 0.2f, 1.0f, now);
+                React(ArcheryCrowdMood.Cheer, 1f, 0.5f, now);
             }
         }
 
@@ -89,6 +89,6 @@ namespace LOP
 
         public void OnRobinHood(float now) => React(ArcheryCrowdMood.Cheer, 1f, 2.0f, now);
 
-        public void OnMatchEnd(float now) => React(ArcheryCrowdMood.Cheer, 1f, 3.0f, now);
+        public void OnMatchEnd(float now) => React(ArcheryCrowdMood.Leap, 1f, 3.0f, now);
     }
 }

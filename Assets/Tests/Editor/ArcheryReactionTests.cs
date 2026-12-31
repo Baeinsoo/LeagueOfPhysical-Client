@@ -28,18 +28,18 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 흔들림은_0_3초_뒤_0이고_6cm를_넘지_않는다()
+        public void 화면은_잠깐만_기울고_폭이_남은_시간만큼_줄어든다()
         {
-            Assert.AreEqual(Vector3.zero, ArcheryBullseyeFx.ShakeOffset(0.3f, 0.3f, 0.06f));
-            Assert.AreEqual(Vector3.zero, ArcheryBullseyeFx.ShakeOffset(-1f, 0.3f, 0.06f));
-            for (float t = 0f; t < 0.3f; t += 0.005f)
+            Assert.AreEqual(0f, ArcheryBullseyeFx.RollDegrees(0.16f, 0.16f, 2.9f));
+            Assert.AreEqual(0f, ArcheryBullseyeFx.RollDegrees(-1f, 0.16f, 2.9f));
+            float peak = 0f;
+            for (float t = 0f; t < 0.16f; t += 0.002f)
             {
-                var o = ArcheryBullseyeFx.ShakeOffset(t, 0.3f, 0.06f);
-                Assert.LessOrEqual(Mathf.Abs(o.x), 0.06f + 1e-5f);
-                Assert.LessOrEqual(Mathf.Abs(o.y), 0.06f + 1e-5f);
-                Assert.AreEqual(0f, o.z);
+                float roll = Mathf.Abs(ArcheryBullseyeFx.RollDegrees(t, 0.16f, 2.9f));
+                Assert.LessOrEqual(roll, (0.16f - t) * 2.9f + 1e-5f);
+                peak = Mathf.Max(peak, roll);
             }
-            Assert.Greater(ArcheryBullseyeFx.ShakeOffset(0.02f, 0.3f, 0.06f).magnitude, 0f);
+            Assert.Greater(peak, 0.3f, "안 보일 만큼 약하다");
         }
 
         [Test]

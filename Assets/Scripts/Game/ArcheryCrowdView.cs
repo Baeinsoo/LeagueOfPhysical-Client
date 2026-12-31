@@ -53,8 +53,9 @@ namespace LOP
 
         public ArcheryCrowdView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
                                 ISubscriber<WorldEventBatchToC> batchSubscriber, ArcheryArrowLandings landings,
-                                IPlayerContext playerContext, ArcheryPlankBoard board)
+                                IPlayerContext playerContext, ArcheryPlankBoard board, ArcheryShootOffHitView hitView)
         {
+            this.hitView = hitView;
             this.course = course;
             this.world = world;
             this.runner = runner;
@@ -64,6 +65,7 @@ namespace LOP
             this.board = board;
         }
 
+        private readonly ArcheryShootOffHitView hitView;
         private ArcheryLine resultLine;
         private bool resultIsFinal;
         private float reactAt = float.PositiveInfinity;
@@ -72,6 +74,7 @@ namespace LOP
         {
             subscription = batchSubscriber.Subscribe(OnWorldEventBatch);
             landings.Landed += OnLanded;
+            hitView.Told += OnMyScore;
             board.Stepped += OnStepped;
             board.Fell += OnFell;
             board.Decided += OnDecided;
@@ -83,6 +86,7 @@ namespace LOP
         {
             subscription?.Dispose();
             landings.Landed -= OnLanded;
+            hitView.Told -= OnMyScore;
             board.Stepped -= OnStepped;
             board.Fell -= OnFell;
             board.Decided -= OnDecided;
@@ -370,10 +374,6 @@ namespace LOP
                         }
                         continue;   // 같은 묶음의 다음 사건도 봐야 한다
                     }
-                    if (hit.shooterId == playerContext.entityId)
-                    {
-                        director.OnBandHit(hit.points, Time.time);   // 남의 점수는 화살을 보여 줄 때까지 비밀이다
-                    }
                 }
                 else if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryRoundResult)
                 {
@@ -391,6 +391,9 @@ namespace LOP
 
         //  발판이 벌어질 때마다 숨을 들이켜고, 떨어지면 배꼽을 잡는다.
         private void OnStepped(int index) => director?.React(ArcheryCrowdMood.Gasp, 0.35f, 0.6f, Time.time);
+
+        //  화면에 내 점수가 뜨는 순간 같이 반응한다.
+        private void OnMyScore(int points) => director?.OnBandHit(points, Time.time);
 
         private void OnFell(string id) => director?.React(ArcheryCrowdMood.Laugh, 0.85f, 1.8f, Time.time);
 

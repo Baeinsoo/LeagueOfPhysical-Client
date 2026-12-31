@@ -12,9 +12,10 @@ namespace LOP
     public enum ArcherySfx
     {
         Splash, Stretch1, Stretch2, Stretch3, Snap, Patter, Whistle, Quack,
+        CliffShot, CliffThunk, CliffBull, CliffMiss, CliffTimeUp, CliffWin,
         Release, Balloon, Melon, Plate, Rocket, Bell, Pinata, Thunk, Crunch, Suction, Wrong,
         Nice, Combo1, Combo2, Combo3, Combo4, Golden,
-        Draw, Cue, Pop, Whoops, TaDa, Cheer, Boo, RoundStart, RoundEnd,
+        Draw, Cue, Pop, Whoops, TaDa, Cheer, CliffRoar, Boo, RoundStart, RoundEnd,
     }
 
     public interface IArcherySound
@@ -133,6 +134,8 @@ namespace LOP
         private static Part N(float d, float v, Filter type, float f0, float f1, float q = 1f, float when = 0f)
             => Part.Noise(d, v, f0, q, when, type, Mathf.Approximately(f0, f1) ? 0f : f1 / f0);
 
+        private static Part Hiss(float d, float f, float v) => N(d, v, Filter.BandPass, f, f);
+
         internal static Part[] Recipe(ArcherySfx sfx)
         {
             switch (sfx)
@@ -147,6 +150,15 @@ namespace LOP
                 case ArcherySfx.Whistle: return new[] { T(1250, 260, 0.62f, Wave.Sine, 0.3f) };
                 case ArcherySfx.Quack: return new[] { T(480, 330, 0.09f, Wave.Saw, 0.2f), T(440, 280, 0.12f, Wave.Saw, 0.2f, 0.13f) };
                 case ArcherySfx.Splash: return new[] { T(300, 80, 0.16f, Wave.Sine, 0.4f), N(0.6f, 0.42f, Filter.LowPass, 3200, 500), T(420, 900, 0.07f, Wave.Sine, 0.12f, 0.32f), T(520, 1100, 0.06f, Wave.Sine, 0.1f, 0.44f) };
+                //  절벽 양궁의 활 — 낮은 "둥"은 폰 스피커로 안 들려서 한 옥타브 위를 조금 섞는다.
+                case ArcherySfx.CliffShot: return new[] { T(210, 90, 0.14f, Wave.Triangle, 0.18f), T(420, 180, 0.1f, Wave.Triangle, 0.1f), Hiss(0.12f, 2600, 0.15f), T(95, 60, 0.1f, Wave.Sine, 0.3f) };
+                case ArcherySfx.CliffThunk: return new[] { Hiss(0.05f, 1900, 0.55f), Hiss(0.14f, 240, 0.88f), T(150, 55, 0.16f, Wave.Sine, 0.38f), T(300, 140, 0.09f, Wave.Triangle, 0.2f) };
+                //  10점에 겹치는 종소리 셋.
+                case ArcherySfx.CliffBull: return new[] { T(1046, 1046, 0.5f, Wave.Sine, 0.13f, 0.04f), T(1568, 1568, 0.5f, Wave.Sine, 0.13f, 0.095f), T(2093, 2093, 0.5f, Wave.Sine, 0.13f, 0.15f) };
+                case ArcherySfx.CliffMiss: return new[] { Hiss(0.1f, 700, 0.2f) };
+                case ArcherySfx.CliffTimeUp: return new[] { T(170, 90, 0.45f, Wave.Square, 0.08f) };
+                case ArcherySfx.CliffWin: return new[] { Hiss(0.4f, 700, 0.9f), T(659, 659, 0.25f, Wave.Square, 0.05f), T(880, 880, 0.25f, Wave.Square, 0.05f, 0.07f), T(1175, 1175, 0.25f, Wave.Square, 0.05f, 0.14f) };
+                case ArcherySfx.CliffRoar: return new[] { Hiss(1.1f, 800, 0.2f), Hiss(1.4f, 1500, 0.12f) };
                 //  시위 "팅" + 화살이 떠나는 바람.
                 case ArcherySfx.Release: return new[] { T(330, 165, 0.16f, Wave.Triangle, 0.38f), T(660, 330, 0.07f, Wave.Square, 0.05f), N(0.2f, 0.26f, Filter.BandPass, 1400, 5200, 1.2f, 0.01f) };
                 //  활대가 휘는 삐걱임 — 조준을 방해하지 않게 작게.

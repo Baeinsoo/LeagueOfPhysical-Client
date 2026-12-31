@@ -386,6 +386,9 @@ namespace LOP
             return float.PositiveInfinity;
         }
 
+        /// <summary>그 사람의 발판도 이번 <paramref name="index"/>번째(0부터) 벌어짐에 걸리나.</summary>
+        public bool IsStepping(string id, int index) => TryGet(id, out var line) && line.InShow && line.Loss > index;
+
         public bool TryGet(string id, out ArcheryPlankLine line)
         {
             if (id == null || entries.TryGetValue(id, out var e) == false)

@@ -120,6 +120,25 @@ namespace LOP.Tests
             Assert.Greater(Peak(true), Peak(false) * 1.4f);
         }
 
+        [TestCase(0.05f, 10)]
+        [TestCase(0.099f, 10)]
+        [TestCase(0.12f, 9)]
+        [TestCase(0.9f, 1)]
+        public void 꽂힌_자리로_점수를_미리_안다(float offCenter, int points)
+        {
+            var bands = new[] { new ArcheryRingBand(0.1f, 10), new ArcheryRingBand(0.2f, 9), new ArcheryRingBand(1f, 1) };
+            var target = new ArcheryTarget(0, 0, Vector3.zero, 0f, 0, 1.5f, 1, false, ArcheryTargetShape.Face, bands,
+                                           Vector3.back, 0f, string.Empty, 0f, 0f);
+            Assert.AreEqual(points, ArcheryShootOffHitView.PointsAt(target, new Vector2(offCenter, 0f)));
+        }
+
+        [TestCase(101, 1, false)]   // 마지막 틱에 저절로 나가는 화살이 있을 수 있다
+        [TestCase(103, 1, true)]
+        [TestCase(103, 0, false)]   // 이미 쐈거나 탈락했다
+        [TestCase(200, 1, false)]   // 한참 지나 돌아온 사람에게는 안 알린다
+        public void 안_쏘고_시간이_다_되면_알린다(long tick, int arrows, bool expected)
+            => Assert.AreEqual(expected, ArcheryShootOffHitView.JustRanOut(tick, 100, arrows));
+
         [Test]
         public void 맞은_쪽이_뒤로_밀린다()
         {

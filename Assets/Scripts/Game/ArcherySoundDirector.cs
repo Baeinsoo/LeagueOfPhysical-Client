@@ -86,7 +86,7 @@ namespace LOP
                 {
                     continue;   // 절벽 양궁은 남의 화살을 나중에 보여 준다 — 소리로 먼저 들키지 않게
                 }
-                sound.Play(ArcherySfx.Release, ArcherySoundRules.VolumeOf(shot.ShooterId == me));
+                sound.Play(course.IsShootOff ? ArcherySfx.CliffShot : ArcherySfx.Release, ArcherySoundRules.VolumeOf(shot.ShooterId == me));
             }
         }
 
@@ -130,6 +130,10 @@ namespace LOP
 
         private void OnBatch(WorldEventBatchToC msg)
         {
+            if (course.IsShootOff)
+            {
+                return;   // 화살이 화면에서 꽂힐 때 울린다(ArcheryShootOffHitView, ArcheryRevealView)
+            }
             foreach (var rec in msg.Events)
             {
                 if (rec.EventCase != WorldEventToC.EventOneofCase.ArcheryHit)
@@ -138,10 +142,6 @@ namespace LOP
                 }
                 var hit = (ArcheryTargetHitEvent)WorldEventWire.FromWire(rec);
                 bool mine = hit.shooterId == gameDataStore.userEntityId;
-                if (course.IsShootOff && mine == false)
-                {
-                    continue;
-                }
                 bool isTrap = hit.points < 0 || hit.stunUntilTick > 0;
                 string code = null;
                 bool isJackpot = false;

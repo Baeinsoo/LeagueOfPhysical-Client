@@ -41,7 +41,8 @@ namespace LOP
 
     /// <summary>
     /// 절벽 양궁에서 화살이 과녁에 맞는 순간 — 과녁이 휘청이고, 내 점수가 크게 뜨고, 10점이면 색종이가 터진다.
-    /// 휘청임은 화살이 화면에서 꽂힐 때, 점수와 색종이는 서버가 점수를 확정한 뒤에 나온다. 숫자는 모두 <see cref="ArcheryFeelSettings"/>에 있다.
+    /// 모두 내 화살이 화면에서 꽂히는 순간 시작한다. 점수를 정하는 것은 서버지만 소식이 0.2초 넘게 늦게 와서, 꽂힌 자리를 서버와
+    /// 같은 규칙으로 채점해 먼저 보여 주고 서버 점수가 다르면 고친다. 숫자는 모두 <see cref="ArcheryFeelSettings"/>에 있다.
     /// </summary>
     public sealed class ArcheryShootOffHitView : IStartable, ITickable, IDisposable
     {
@@ -59,20 +60,24 @@ namespace LOP
         private readonly IGameDataStore gameDataStore;
         private readonly ISubscriber<WorldEventBatchToC> batchSubscriber;
         private readonly IArcherySound sound;
+        private readonly ArcheryTargetClock targetClock;
+        private readonly GameFramework.World.EntityRegistry entityRegistry;
 
         private readonly ArcheryShotScores scores = new ArcheryShotScores();
         private IDisposable subscription;
-        private float burstAt = float.PositiveInfinity;
-        private int burstPoints;
-        private (string shooterId, long fireTick) burstShot;
-        private float myLandedAt = float.NegativeInfinity;
+        //  서버 점수를 기다리지 않고 먼저 보여 준 내 화살.
+        private (string shooterId, long fireTick, int points) shown;
+        private int timeUpRound = -1;
 
         public ArcheryShootOffHitView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
                                       ArcheryArrowStickSystem stickSystem, ArcheryArrowLandings landings,
                                       ArcheryCatapultHitFxView fx, ArcheryFeelSettings feel, ArcheryTargetWobble wobble,
                                       IGameDataStore gameDataStore, ISubscriber<WorldEventBatchToC> batchSubscriber,
-                                      IArcherySound sound)
+                                      IArcherySound sound, ArcheryTargetClock targetClock,
+                                      GameFramework.World.EntityRegistry entityRegistry)
         {
+            this.targetClock = targetClock;
+            this.entityRegistry = entityRegistry;
             this.course = course;
             this.world = world;
             this.runner = runner;
@@ -89,8 +94,22 @@ namespace LOP
         /// <summary>내 화살의 마지막 결과. 아직 없으면 글이 null.</summary>
         public ArcheryBigHit Big { get; private set; }
 
-        /// <summary>내 10점이 터지는 시각(멈칫이 끝난 뒤). 화면 떨림과 번쩍임이 여기서 시작한다.</summary>
+        /// <summary>내 10점이 터지는 시각. 번쩍임이 여기서 시작한다.</summary>
         public float BullAt { get; private set; } = float.NegativeInfinity;
+
+        /// <summary>내 10점에 화면이 떨기 시작하는 시각 — 굳었던 과녁이 풀려날 때.</summary>
+        public float ShakeAt { get; private set; } = float.NegativeInfinity;
+
+        /// <summary>내 화살의 점수가 화면에 뜰 때. 빗나가면 안 부른다.</summary>
+        public event Action<int> Told;
+
+        /// <summary>꽂힌 자리의 점수. <paramref name="faceOffset"/>은 과녁 반지름을 1로 본 거리.</summary>
+        public static int PointsAt(in ArcheryTarget target, Vector2 faceOffset)
+            => ArcheryHitRules.Resolve(target, faceOffset.magnitude).Gained;
+
+        /// <summary>한 번도 안 당긴 채 쏠 시간이 막 지났나.</summary>
+        public static bool JustRanOut(long tick, long lastShotTick, int arrowsLeft)
+            => arrowsLeft > 0 && tick > lastShotTick + 2 && tick < lastShotTick + 50;
 
         /// <summary>내 결과에 띄울 글. <paramref name="offCenter"/>는 과녁 반지름을 1로 본 거리(모르면 1).</summary>
         public static string BigTextOf(int points, float offCenter, ArcheryFeelSettings feel)
@@ -134,14 +153,13 @@ namespace LOP
             float now = Time.time;
             wobble.Step(Time.deltaTime, feel.wobbleStiffness, feel.wobbleDamping);
             FindMisses();
+            FindTimeUp();
             while (scores.TryTake(now, out string shooterId, out long fireTick, out int points))
             {
-                Tell(shooterId, fireTick, points, now);
-            }
-            if (now >= burstAt)
-            {
-                burstAt = float.PositiveInfinity;
-                Burst();
+                if (shown != (shooterId, fireTick, points))
+                {
+                    Correct(shooterId, fireTick, points, now);
+                }
             }
         }
 
@@ -168,12 +186,36 @@ namespace LOP
                 return;   // 빗나감은 FindMisses가 알린다
             }
             scores.Land(landing.ShooterId, landing.FireTick);
-            if (TryFaceOffset(landing.ShooterId, landing.FireTick, out int wave, out var offset))
+            if (TryFaceOffset(landing.ShooterId, landing.FireTick, out int wave, out var offset, out var target))
             {
-                wobble.Kick(wave, Side(offset) * feel.wobbleKick);
-                myLandedAt = Time.time;
-                wobble.Hold(feel.hitStopSeconds);
+                int points = PointsAt(target, offset);
+                bool bull = points >= 10;
+                float stop = bull ? feel.hitStopSeconds : feel.hitStopOtherSeconds;
+                wobble.Kick(wave, Side(offset) * (bull ? feel.wobbleBullKick : feel.wobbleKick));
+                wobble.Hold(stop);
+                shown = (landing.ShooterId, landing.FireTick, points);
+                Tell(landing.ShooterId, landing.FireTick, points, offset.magnitude, Time.time, stop);
             }
+        }
+
+        private void FindTimeUp()
+        {
+            double interval = runner.tickUpdater.interval;
+            long tick = (long)Math.Floor((runner.tickUpdater.elapsedTime - interval) / interval);
+            int round = course.IndexAt(tick, world.GameplayStartTick);
+            if (round < 0 || round >= course.StepCount || round == timeUpRound)
+            {
+                return;
+            }
+            var quiver = entityRegistry.Get(gameDataStore.userEntityId)?.Get<ArcheryQuiver>();
+            if (quiver == null || quiver.RefilledWave != round
+                || JustRanOut(tick, course.LastShotTick(round, world.GameplayStartTick), quiver.Remaining) == false)
+            {
+                return;
+            }
+            timeUpRound = round;
+            Big = new ArcheryBigHit("시간 끝", ArcheryHitTone.Miss, Time.time);
+            sound.Play(ArcherySfx.CliffTimeUp);
         }
 
         //  땅이나 관중석에 닿기를 기다리지 않고, 과녁을 지나치면 바로 빗나갔다고 알린다.
@@ -216,50 +258,50 @@ namespace LOP
                 return;
             }
             Big = new ArcheryBigHit(BigTextOf(0, 1f, feel), ArcheryHitTone.Miss, Time.time);
+            sound.Play(ArcherySfx.CliffMiss);
         }
 
-        private void Tell(string shooterId, long fireTick, int points, float now)
+        //  서버 점수가 먼저 보여 준 것과 다르거나, 화면에서 꽂히는 것을 못 봤다.
+        private void Correct(string shooterId, long fireTick, int points, float now)
         {
-            bool known = TryStuckPoint(shooterId, fireTick, out _);
-            float offCenter = 1f;
-            bool bull = points >= 10;
-            if (TryFaceOffset(shooterId, fireTick, out int wave, out var offset))
+            bool wasShown = shown.shooterId == shooterId && shown.fireTick == fireTick;
+            bool known = TryFaceOffset(shooterId, fireTick, out int wave, out var offset, out _);
+            float offCenter = known ? offset.magnitude : 1f;
+            shown = (shooterId, fireTick, points);
+            if (wasShown && points < 10)
             {
-                offCenter = offset.magnitude;
-                if (bull)
-                {
-                    wobble.Boost(wave, Side(offset) * feel.wobbleBullKick);
-                }
+                Big = new ArcheryBigHit(BigTextOf(points, offCenter, feel), ArcheryHitTone.Hit, now);
+                return;
             }
+            if (known && points >= 10) { wobble.Boost(wave, Side(offset) * feel.wobbleBullKick); }
+            Tell(shooterId, fireTick, points, offCenter, now, 0f);
+        }
+
+        private void Tell(string shooterId, long fireTick, int points, float offCenter, float now, float stop)
+        {
+            bool bull = points >= 10;
+            sound.Play(ArcherySfx.CliffThunk);
             Big = new ArcheryBigHit(BigTextOf(points, offCenter, feel), bull ? ArcheryHitTone.Bull : ArcheryHitTone.Hit, now);
-            //  점수가 늦게 왔으면 이미 멈칫할 만큼 지났으니 바로 터진다.
-            float releaseAt = bull ? Mathf.Max(now, myLandedAt + feel.hitStopSeconds) : now;
             if (bull)
             {
-                BullAt = releaseAt;
-                sound.Play(ArcherySfx.Nice, 0.9f);
+                BullAt = now;
+                ShakeAt = now + stop;
+                sound.Play(ArcherySfx.CliffBull);
+                sound.Play(ArcherySfx.CliffRoar, 0.8f);
             }
-            else
-            {
-                wobble.Release();
-            }
-            if (known && (bull || points >= feel.goodPoints))
-            {
-                burstAt = releaseAt;
-                burstPoints = points;
-                burstShot = (shooterId, fireTick);
-            }
+            Told?.Invoke(points);
+            Burst(shooterId, fireTick, points);
         }
 
-        private void Burst()
+        private void Burst(string shooterId, long fireTick, int points)
         {
-            if (TryStuckPoint(burstShot.shooterId, burstShot.fireTick, out var at) == false)
+            if ((points < 10 && points < feel.goodPoints) || TryStuckPoint(shooterId, fireTick, out var at) == false)
             {
                 return;
             }
             var lane = course.SharedLane;
             if (lane.HasValue) { at -= lane.Value.Forward * 0.2f; }   // 과녁에 파묻히지 않게 앞으로
-            if (burstPoints < 10)
+            if (points < 10)
             {
                 fx.Burst(feel.goodConfetti.ToBurst(), at);
                 return;
@@ -282,16 +324,17 @@ namespace LOP
             }
             double interval = runner.tickUpdater.interval;
             double renderTick = (runner.tickUpdater.elapsedTime - interval) / interval;
-            at = ArcheryTargetMotion.PositionAt(target, renderTick, (float)interval) + impact.OffsetFromTarget;
+            at = ArcheryTargetMotion.PositionAt(target, targetClock.At(impact.Wave, renderTick), (float)interval) + impact.OffsetFromTarget;
             return true;
         }
 
-        private bool TryFaceOffset(string shooterId, long fireTick, out int wave, out Vector2 offset)
+        private bool TryFaceOffset(string shooterId, long fireTick, out int wave, out Vector2 offset, out ArcheryTarget target)
         {
             wave = -1;
             offset = default;
+            target = default;
             if (stickSystem.TryGetImpact(shooterId, fireTick, out var impact) == false
-                || stickSystem.TryGetTarget(impact.Wave, impact.Slot, out var target) == false)
+                || stickSystem.TryGetTarget(impact.Wave, impact.Slot, out target) == false)
             {
                 return false;
             }

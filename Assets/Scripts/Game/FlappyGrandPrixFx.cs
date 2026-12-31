@@ -313,7 +313,7 @@ namespace LOP
             }
         }
 
-        //  증기는 그 자리에 남고 기관차만 앞으로 간다 — 뒤로 길게 눕는다. 새보다 뒤에 그려 새를 가리지 않는다.
+        //  증기는 기관차보다 느리게 따라간다 — 뒤로 눕는다. 새보다 뒤에 그려 새를 가리지 않는다.
         private void UpdateSmoke(float view)
         {
             int used = 0;

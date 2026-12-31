@@ -16,7 +16,8 @@ namespace LOP.EditorTools
         private static readonly Rect PadArt = Prop(8, 8, 840, 800), LocoArt = Prop(864, 8, 430, 297), CarArt = Prop(1306, 8, 310, 238), WeightArt = Prop(1628, 8, 390, 236),
             OreBoxArt = Prop(864, 320, 540, 239), BoothArt = Prop(1416, 320, 624, 270), TubArt = Prop(864, 612, 270, 305), BasketArt = Prop(1150, 612, 270, 233),
             BoulderArt = Prop(1436, 612, 340, 340), WheelSteelArt = Prop(1792, 612, 240, 240), StandArt = Prop(8, 830, 330, 66), InkArt = Prop(360, 836, 40, 40),
-            PipeArt = Prop(8, 921, 230, 308), LipArt = Prop(8, 1250, 230, 73), PostArt = Prop(254, 920, 200, 560), ArmArt = Prop(470, 920, 160, 560),
+            PipeArt = Prop(8, 921, 230, 308), LipArt = Prop(8, 1250, 230, 73), PostArt = Prop(21, 406, 241, 335), ArmArt = Prop(492, 1000, 116, 214),   // 둘 다 옆 여백 없이 꽉 찬 자리(발판 나무 틀 한 칸, 띠무늬 두 번)
+           
             FinishTowerArt = Prop(690, 1230, 150, 702), FinishClothArt = Prop(1580, 1540, 460, 136), FinishFlagArt = Prop(1580, 1690, 140, 100), WheelWoodArt = Prop(1790, 1690, 240, 240), HeadframeArt = Prop(1140, 1230, 420, 600),
             BigBaseArt = Prop(8, 1500, 672, 427), SmallBaseArt = Prop(1590, 980, 300, 383), TitleArt = Prop(690, 1940, 800, 100), BoardArt = Prop(1590, 1380, 440, 147);
         private const int FanCount = 5;
@@ -100,12 +101,12 @@ namespace LOP.EditorTools
             }
             else if (m.name.StartsWith("TubHanging"))
             {
-                for (float y = 0.8f; y < Course.TubLength; y += 3.5f) { Face(q, ArmArt, -0.8f, y, 0.8f, y + 3.5f); }
+                for (float y = 0.8f; y < Course.TubLength; y += 4.9f) { Face(q, ArmArt, -r, y, r, y + 4.9f); }
                 Face(q, BasketArt, -r, -r, r, 0.98f);
             }
             else
             {
-                for (float y = -1.5f; y > -Course.TubLength; y -= 3.6f) { Face(q, PostArt, -1.1f, y - 3.6f, 1.1f, y); }
+                for (float y = -1.5f; y > -Course.TubLength; y -= 3.75f) { Face(q, PostArt, -r, y - 3.75f, r, y); }
                 Face(q, TubArt, -r, -1.7f, r, r);
             }
             Painted(m.transform, m.name.Split('_')[0], q);

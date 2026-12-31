@@ -34,8 +34,8 @@ namespace LOP.Tests
         private static SkinnedMeshRenderer Find(GameObject go, string name) =>
             go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == name);
 
-        private static readonly string[] BoyParts = { "Head_Boy", "Skin_Boy", "Top_Boy", "Bottom_Boy", "Shoes_Boy", "Goggles_Boy" };
-        private static readonly string[] GirlParts = { "Head_Girl", "Skin_Girl", "Top_Girl", "Bottom_Girl", "Shoes_Girl" };
+        private static readonly string[] BoyParts = { "Head_Boy", "Hair_Boy", "Skin_Boy", "Top_Boy", "Bottom_Boy", "Shoes_Boy", "Goggles_Boy" };
+        private static readonly string[] GirlParts = { "Head_Girl", "Hair_Girl", "Skin_Girl", "Top_Girl", "Bottom_Girl", "Shoes_Girl" };
 
         //  옷·신발을 갈아입힐 수 있게 부위마다 메시가 따로다.
         [Test]
@@ -50,20 +50,25 @@ namespace LOP.Tests
 
         [TestCase("_Boy")]
         [TestCase("_Girl")]
-        public void 머리_재질은_표정과_살_머리_구역을_갖고_옷은_얼굴을_그리지_않는다(string suffix)
+        public void 표정은_머리만_그리고_머리카락과_옷은_그리지_않는다(string suffix)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
             var head = Find(prefab, "Head" + suffix).sharedMaterials.Single();
             Assert.AreEqual("LOP/ToonCharacter", head.shader.name);
-            Assert.AreEqual("Player_HeadMask" + suffix, head.GetTexture("_RegionMask").name);
+            Assert.AreEqual("Player_SkinMask", head.GetTexture("_RegionMask").name, "머리카락 없는 살 머리");
             Assert.AreEqual("Player_Face" + suffix, head.GetTexture("_FaceMap").name);
             Assert.AreEqual("Player_FaceMask" + suffix, head.GetTexture("_FaceMask").name);
             Assert.AreEqual(1f, head.GetFloat("_UseFace"));
-            Assert.AreEqual(1f, head.GetFloat("_HairInGreen"));
             Vector4 normal = ChibiFaceAtlas.CellST(ChibiExpression.Normal);
             Assert.AreEqual(normal, head.GetVector("_FaceMap_ST"));
             Assert.AreEqual(normal, head.GetVector("_FaceEyes_ST"));
             Assert.Greater(head.GetFloat("_OutlineWidth"), 0f);
+
+            var hair = Find(prefab, "Hair" + suffix).sharedMaterials.Single();
+            Assert.AreEqual("Player_Hair" + suffix, hair.GetTexture("_BaseMap").name);
+            Assert.AreEqual("Player_HairMask" + suffix, hair.GetTexture("_RegionMask").name);
+            Assert.AreEqual(1f, hair.GetFloat("_HairInGreen"));
+            Assert.AreEqual(0f, hair.GetFloat("_UseFace"));
 
             foreach (var part in new[] { "Skin", "Top", "Bottom", "Shoes" })
             {
@@ -81,7 +86,7 @@ namespace LOP.Tests
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
             var own = ChibiBodyStyles.DefaultColors(style);
-            foreach (var part in new[] { "Head", "Skin", "Top", "Bottom", "Shoes" })
+            foreach (var part in new[] { "Head", "Hair", "Skin", "Top", "Bottom", "Shoes" })
             {
                 var m = Find(prefab, part + ChibiBodyStyles.SuffixOf(style)).sharedMaterial;
                 foreach (var (name, want) in new[] { ("Skin", own.Skin), ("Top", own.Top), ("Bottom", own.Bottom), ("Hair", own.Hair) })
@@ -106,9 +111,75 @@ namespace LOP.Tests
                     near += mesh.GetIndexCount(0) / 3;
                     far += mesh.GetLod(0, mesh.lodCount - 1).indexCount / 3;
                 }
-                Assert.Less(near, 50000, "가까이");
+                Assert.Less(near, 30000, "가까이");
                 Assert.Less(far, 8000, "멀리");
             }
+        }
+
+        //  머리카락은 갈아 끼우는 물건이다 — 벗겨도 머리는 뒤통수와 정수리까지 막힌 온전한 모양이고, 어느 머리카락이든 머리 뼈만 따라간다.
+        [TestCase("_Boy")]
+        [TestCase("_Girl")]
+        public void 머리카락을_벗겨도_머리가_온전하다(string suffix)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
+            var mesh = Find(prefab, "Head" + suffix).sharedMesh;
+            var points = mesh.vertices;
+            var faces = mesh.GetIndices(0);
+            var center = mesh.bounds.center;
+            foreach (var way in new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back,
+                new Vector3(1, 1, 1), new Vector3(-1, 1, 1), new Vector3(1, -1, 1), new Vector3(1, 1, -1), new Vector3(-1, -1, 1), new Vector3(1, -1, -1), new Vector3(-1, 1, -1), new Vector3(-1, -1, -1) })
+            {
+                Assert.IsTrue(Enumerable.Range(0, faces.Length / 3).Any(f => Hits(center, way, points[faces[f * 3]], points[faces[f * 3 + 1]], points[faces[f * 3 + 2]])), way + " 쪽이 뚫렸다");
+            }
+
+            var hair = Find(prefab, "Hair" + suffix);
+            foreach (var w in hair.sharedMesh.boneWeights)
+            {
+                var bone = hair.bones[w.boneIndex0];
+                Assert.IsTrue(bone.name == "Head" || bone.parent.name == "Head", bone.name);
+            }
+        }
+
+        private static bool Hits(Vector3 from, Vector3 way, Vector3 a, Vector3 b, Vector3 c)
+        {
+            Vector3 ab = b - a, ac = c - a, p = Vector3.Cross(way, ac), s = from - a, q = Vector3.Cross(s, ab);
+            float det = Vector3.Dot(ab, p);
+            if (Mathf.Abs(det) < 1e-12f) return false;
+            float u = Vector3.Dot(s, p) / det, v = Vector3.Dot(way, q) / det;
+            return u >= -1e-4f && v >= -1e-4f && u + v <= 1.0001f && Vector3.Dot(ac, q) / det > 0f;
+        }
+
+        //  팔·다리·목이 조각이면 옷을 바꿀 때마다 이음매에 빈 곳이 생긴다. 살은 이어진 한 덩어리다(옷이 늘 덮는 곳만 뺀다).
+        [TestCase("_Boy")]
+        [TestCase("_Girl")]
+        public void 팔과_목이_한_덩어리로_이어져_있다(string suffix)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
+            var skin = Find(prefab, "Skin" + suffix);
+            var points = skin.sharedMesh.vertices;
+            var faces = skin.sharedMesh.GetIndices(0);
+            var ids = new System.Collections.Generic.Dictionary<Vector3Int, int>();
+            var id = points.Select(p =>
+            {
+                var key = Vector3Int.RoundToInt(p / skin.sharedMesh.bounds.size.magnitude * 1e5f);
+                if (!ids.TryGetValue(key, out int n)) ids[key] = n = ids.Count;
+                return n;
+            }).ToArray();
+            var parent = Enumerable.Range(0, ids.Count).ToArray();
+            int Root(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
+            for (int i = 0; i < faces.Length; i += 3)
+            {
+                parent[Root(id[faces[i]])] = Root(id[faces[i + 1]]);
+                parent[Root(id[faces[i + 1]])] = Root(id[faces[i + 2]]);
+            }
+            var weights = skin.sharedMesh.boneWeights;
+            int PieceOf(string bone)
+            {
+                int b = System.Array.FindIndex(skin.bones, x => x.name == bone);
+                return Root(id[Enumerable.Range(0, weights.Length).First(i => weights[i].boneIndex0 == b && weights[i].weight0 > 0.9f)]);
+            }
+            Assert.AreEqual(PieceOf("Left_Arm"), PieceOf("RightArm"), "두 팔");
+            Assert.AreEqual(PieceOf("Left_Arm"), PieceOf("Left_Hand"), "팔과 손");
         }
 
         [Test]
@@ -144,7 +215,7 @@ namespace LOP.Tests
             try
             {
                 Assert.AreEqual(0f, WorldHeights(Find(go, "Shoes" + suffix)).Min(), 0.01f, "발");
-                Assert.That(WorldHeights(Find(go, "Head" + suffix)).Max(), Is.InRange(1.36f, 1.5f), "정수리");
+                Assert.That(WorldHeights(Find(go, "Hair" + suffix)).Max(), Is.InRange(1.36f, 1.5f), "정수리");
             }
             finally { Object.DestroyImmediate(go); }
         }
@@ -169,7 +240,7 @@ namespace LOP.Tests
                 Assert.IsNotNull(spot);
                 Assert.That(Vector3.Dot(spot.up, Vector3.up), Is.GreaterThan(0.999f), "모자 자리의 위가 세상 위");
                 Assert.That(Vector3.Dot(spot.forward, Vector3.forward), Is.GreaterThan(0.999f), "모자 자리의 앞이 몸 앞");
-                float top = WorldHeights(Find(go, "Head_Boy")).Max();
+                float top = WorldHeights(Find(go, "Hair_Boy")).Max();
                 Assert.That(spot.position.y, Is.InRange(top - 0.15f, top - 0.01f), "정수리 높이(삐죽 솟은 끝은 빼고)");
             }
             finally { Object.DestroyImmediate(go); }

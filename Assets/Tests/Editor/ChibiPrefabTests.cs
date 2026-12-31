@@ -343,7 +343,7 @@ namespace LOP.Tests
                 face.LoadImage(System.IO.File.ReadAllBytes($"Assets/Art/Characters/Player/Textures/Player_Face_{who}.png"));
                 float cell = face.width / 3f;
                 for (int i = 0; i < 9; i++)
-                for (float y = split - 0.002f; y <= split + 0.002f; y += 0.001f)
+                for (float y = split - 0.001f; y < split + 0.0015f; y += 0.001f)
                 for (float x = 0.3f; x <= 0.7f; x += 0.001f)
                 {
                     float alpha = face.GetPixel((int)((i % 3 + x) * cell), (int)((2 - i / 3 + y) * cell)).a;

@@ -161,7 +161,7 @@ Shader "LOP/ToonCharacter"
                 float2 f = i.uv.zw;
                 float2 inFace = saturate(f);
                 half2 faceMask;
-                half4 face = SampleFace(f, inFace, f.y > 0.27 ? _FaceEyes_ST : _FaceMap_ST, faceMask);
+                half4 face = SampleFace(f, inFace, f.y > 0.271 ? _FaceEyes_ST : _FaceMap_ST, faceMask);
                 half3 faceColor = face.rgb + faceMask.r * Swap(face.rgb, _OwnSkinColor.rgb, _SkinColor.rgb)
                                            + faceMask.g * Swap(face.rgb, _OwnHairColor.rgb, _HairColor.rgb);
                 half inside = (f.x > 0.0 && f.x < 1.0 && f.y > 0.0 && f.y < 1.0) ? _UseFace : 0.0h;

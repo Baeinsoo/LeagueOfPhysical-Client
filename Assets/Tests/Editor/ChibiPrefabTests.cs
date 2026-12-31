@@ -333,7 +333,7 @@ namespace LOP.Tests
         public void 표정_그림의_눈과_입은_깜박임_경계에_걸치지_않는다([Values("Boy", "Girl")] string who)
         {
             string shader = System.IO.File.ReadAllText("Assets/Shaders/LOP/LOPToonCharacter.shader");
-            var splits = System.Text.RegularExpressions.Regex.Matches(shader, @"f\.y > (0\.\d+)");
+            var splits = System.Text.RegularExpressions.Regex.Matches(shader, @"f\.y > (0\.\d+) \? _FaceEyes_ST");
             Assert.That(splits.Count, Is.EqualTo(1), "눈과 입을 가르는 경계는 하나다");
             float split = float.Parse(splits[0].Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
 

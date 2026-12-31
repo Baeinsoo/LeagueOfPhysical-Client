@@ -39,7 +39,8 @@ namespace LOP
 
         //  절벽 양궁 — 나무 통에 그림을 붙인 과녁과, 움직이는 과녁이 타는 받침 나무.
         private const string DrumName = "drum-face";
-        private Mesh _drumMesh, _faceMesh, _railMesh;
+        private Material _legMaterial;
+        private Mesh _drumMesh, _legMesh, _faceMesh, _railMesh;
         private Material[] _drumMaterials;
         private Material _faceMaterial;
         private GameObject _rail;
@@ -148,7 +149,7 @@ namespace LOP
                     }
                     else if (targets[i].Shape == ArcheryTargetShape.Face)
                     {
-                        visual = course.IsShootOff && feel.targetFace != null ? BuildDrum(targets[i].Radius) : BuildFace(targets[i]);
+                        visual = course.IsShootOff && feel.targetFace != null ? BuildDrum(targets[i].Radius, legs: targets[i].BobAmplitude <= 0f) : BuildFace(targets[i]);
                     }
                     else
                     {
@@ -234,19 +235,22 @@ namespace LOP
         }
 
         //  반지름 1로 만들어 두고 과녁 크기만큼 키운다. 사수 쪽이 +Z다.
-        private GameObject BuildDrum(float radius)
+        private GameObject BuildDrum(float radius, bool legs)
         {
             if (_drumMesh == null)
             {
                 var builder = new ArcheryShapeBuilder()
                     .Lined(ArcheryShape.Drum, ArcheryShapeBuilder.Hex("#D9B36A"), new Vector3(0f, 0f, -0.2f), new Vector3(1.08f, 0.34f, 1.08f), 0.03f,
                            Quaternion.Euler(90f, 0f, 0f));
+                var stand = new ArcheryShapeBuilder();
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    builder.Add(ArcheryShape.Box, WoodBrown, new Vector3(side * 0.55f, -1.05f, -0.3f), new Vector3(0.1f, 1.7f, 0.1f),
+                    stand.Add(ArcheryShape.Box, WoodBrown, new Vector3(side * 0.55f, -1.05f, -0.3f), new Vector3(0.1f, 1.7f, 0.1f),
                                 Quaternion.Euler(0f, 0f, side * 0.22f * Mathf.Rad2Deg));
                 }
                 _drumMesh = builder.Bake("ArcheryDrum");
+                _legMesh = stand.Bake("ArcheryDrumLegs");
+                _legMaterial = LOPToonMaterials.Create(WoodBrown);
                 _drumMaterials = new Material[builder.Colors.Count];
                 for (int i = 0; i < _drumMaterials.Length; i++) { _drumMaterials[i] = LOPToonMaterials.Create(builder.Colors[i]); }
                 _faceMesh = ArcheryShapeBuilder.Disc(64);
@@ -254,6 +258,8 @@ namespace LOP
             }
             var root = ArcheryShapeBuilder.Place(DrumName, null, _drumMesh, _drumMaterials);
             ArcheryShapeBuilder.Place("face", root.transform, _faceMesh, _faceMaterial).transform.localPosition = Vector3.forward * 0.01f;
+            //  오르내리는 과녁은 기둥을 탄다 — 다리가 있으면 공중에 매달려 보인다.
+            if (legs) { ArcheryShapeBuilder.Place("legs", root.transform, _legMesh, _legMaterial); }
             root.transform.localScale = Vector3.one * radius;
             return root;
         }
@@ -456,6 +462,8 @@ namespace LOP
             if (_drumMesh != null)
             {
                 Object.Destroy(_drumMesh);
+                Object.Destroy(_legMesh);
+                Object.Destroy(_legMaterial);
                 Object.Destroy(_faceMesh);
                 Object.Destroy(_faceMaterial);
                 foreach (var material in _drumMaterials) { Object.Destroy(material); }

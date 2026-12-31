@@ -101,6 +101,10 @@ namespace LOP.Tests
             vm.Tick(2f + BrickJarTiming.BoomAt(1) + 0.01f);
             Assert.AreEqual(1, vm.ComboCracks);
             Assert.Greater(vm.ComboSlam, 0.5f);
+            me.Combo = 58;
+            vm.Tick(3f);
+            Assert.AreEqual(3, vm.ComboCracks, "셋에서 멈춘다 — 뚜껑이 끝없이 커지지 않는다");
+            me.Combo = 5;
             tick = 95;
             vm.Tick(4f);
             Assert.Greater(vm.ComboHeat, 0.5f);

@@ -540,8 +540,10 @@ namespace LOP
             TickClock(left, p.FuseUntilTick);
             Help(f, p, big);
             Demo(f, p, big, out float near, out float tap);
-            Tower.SetBigHurt(Hurt(p));
-            BigClose = big && !p.Done ? Hurt(p) : 0f;
+            //  마지막 한 대 뒤 터지기를 기다리는 동안: 규칙은 이미 다음 층이라 남은 횟수가 도로 가득이다.
+            float hurt = big && Pending() ? 1f : Hurt(p);
+            Tower.SetBigHurt(hurt);
+            BigClose = big && !p.Done ? hurt : 0f;
             Tower.Step(new BrickJarTower.Mood
             {
                 Time = f.Now, Dt = f.Dt, Sky = f.Sky,

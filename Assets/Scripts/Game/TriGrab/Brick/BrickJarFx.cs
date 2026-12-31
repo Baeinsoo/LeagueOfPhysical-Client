@@ -250,7 +250,7 @@ namespace LOP
 
         private void Clack(ref Shard s, Vector3 at)
         {
-            if (!s.Mine) return;
+            if (!s.Mine || s.Filter.sharedMesh == look.Coin) return;
             float power = Mathf.Clamp01(-s.Velocity.y / 14f);
             bool small = s.Scale < 0.8f;
             if (s.Bounces == 1)

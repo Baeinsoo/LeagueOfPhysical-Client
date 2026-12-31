@@ -139,6 +139,7 @@ namespace LOP
         public int MissHere { get; private set; }
         /// <summary>문제 글자가 지금 보이나.</summary>
         public bool WordsShown => wordsShown;
+        public bool PrepareWords(string letters) => word == null || word.Prepare(letters);
         //  세 층 넘게 떠 있으면 가로 화면 위로 벗어난다.
         public bool WordsInSight => wordsShown && drop <= 2f * H + 0.01f;
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GameFramework;
 using UnityEngine;
 
@@ -37,6 +38,13 @@ namespace LOP.UI
     /// </summary>
     public class ArcheryShootOffHudViewModel : IDisposable
     {
+        //  매 프레임 새 글자를 만들지 않게 미리 만들어 둔다.
+        private static readonly string[] stepTexts = Enumerable.Range(0, 21).Select(n => n + "칸").ToArray();
+        private static readonly string[] pointTexts = Enumerable.Range(0, 11).Select(n => n + "점").ToArray();
+
+        public static string StepText(int steps) => steps >= 0 && steps < stepTexts.Length ? stepTexts[steps] : steps + "칸";
+        private static string PointText(int points) => points >= 0 && points < pointTexts.Length ? pointTexts[points] : points + "점";
+
         private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryConfig config;
         private readonly ArcheryWorld world;
@@ -323,7 +331,7 @@ namespace LOP.UI
                 {
                     Id = id, Name = NameOf(id), Color = ColorOf(id), World = at, IsMe = id == gameDataStore.userEntityId,
                     Danger = line.Fallen || line.Danger,
-                    Value = line.Fallen ? "어라?" : scores && line.InShow ? line.Points + "점" : line.Count + "칸",
+                    Value = line.Fallen ? "어라?" : scores && line.InShow ? PointText(line.Points) : StepText(line.Count),
                 });
             }
         }

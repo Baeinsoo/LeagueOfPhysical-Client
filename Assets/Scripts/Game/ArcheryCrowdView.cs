@@ -64,6 +64,10 @@ namespace LOP
             this.board = board;
         }
 
+        private ArcheryLine resultLine;
+        private bool resultIsFinal;
+        private float reactAt = float.PositiveInfinity;
+
         public void Start()
         {
             subscription = batchSubscriber.Subscribe(OnWorldEventBatch);
@@ -124,6 +128,11 @@ namespace LOP
             }
 
             float now = Time.time;
+            if (now >= reactAt)
+            {
+                reactAt = float.PositiveInfinity;
+                director?.OnResult(resultLine, resultIsFinal, now);
+            }
             double interval = runner.tickUpdater.interval;
             long tick = (long)System.Math.Floor((runner.tickUpdater.elapsedTime - interval) / interval);
             long start = world.GameplayStartTick;
@@ -372,10 +381,10 @@ namespace LOP
                     //  해설과 같은 분류 — 해설은 "접전"인데 관중은 "대역전"으로 반응하는 어긋남이 없게.
                     //  narrator는 라운드를 건너 연속 기록을 세므로, 관중석이 아직 없어도 항상 불러야 한다.
                     var line = narrator.LineFor(result, playerContext.entityId, out _, out _);
-                    if (director != null)
-                    {
-                        director.OnResult(line, result.multiplier >= 2, Time.time);
-                    }
+                    //  화살이 다 공개되기 전에 반응하면 결과가 샌다.
+                    resultLine = line;
+                    resultIsFinal = result.multiplier >= 2;
+                    reactAt = Time.time + ArcheryResultShow.PushAt(result.placements.Count);
                 }
             }
         }

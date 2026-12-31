@@ -152,7 +152,7 @@ namespace LOP.UI
                 view.Dot.style.backgroundColor = row.Color;
                 if (view.Shown != row.Name) { view.Shown = row.Name; KitEllipsis.SetText(view.Name, row.Name); }
                 view.Shot.style.visibility = row.Shot ? Visibility.Visible : Visibility.Hidden;
-                view.Steps.text = row.Out ? "탈락" : row.Steps + "칸";
+                view.Steps.text = row.Out ? "탈락" : ArcheryShootOffHudViewModel.StepText(row.Steps);
                 view.Root.EnableInClassList("is-me", row.IsMe);
                 view.Root.EnableInClassList("is-out", row.Out);
                 view.Root.EnableInClassList("is-low", row.Out == false && row.Steps <= ArcheryPlankShow.DangerSteps);

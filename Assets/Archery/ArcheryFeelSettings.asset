@@ -25,8 +25,13 @@ MonoBehaviour:
   fovFollowPerSecond: 8
   lookSeconds: 0.35
   lookMargin: 1.75
-  resultHoldSeconds: 0.4
-  wideSeconds: 0.45
+  wideSeconds: 0.55
+  stageFov: 36
+  seaSeconds: 0.5
+  plankStiffness: 520
+  plankDamping: 11
+  targetFace: {fileID: 2800000, guid: 36824f98d9ec5481380616f8a7671cb6, type: 3}
+  meadowGrass: {fileID: 2800000, guid: b69d7f6ef6d884a17b4bae1eda5bb3b9, type: 3}
   reticleCalmScale: 0.62
   reticleShakeScale: 1.15
   tiredRatio: 0.6
@@ -92,3 +97,32 @@ MonoBehaviour:
   bigTextStartScale: 1.7
   deadCenter: 0.04
   nearMiss: 0.135
+  winConfetti:
+    count: 160
+    speedMin: 3
+    speedMax: 7
+    up: 1.5
+    lifeMin: 0.7
+    lifeMax: 1.5
+    sizeMin: 0.11
+    sizeMax: 0.24
+    colors:
+    - serializedVersion: 2
+      rgba: 4282307327
+    - serializedVersion: 2
+      rgba: 4283325183
+    - serializedVersion: 2
+      rgba: 4293954863
+    - serializedVersion: 2
+      rgba: 4285184054
+    - serializedVersion: 2
+      rgba: 4293419940
+    - serializedVersion: 2
+      rgba: 4281043711
+    - serializedVersion: 2
+      rgba: 4291412761
+    - serializedVersion: 2
+      rgba: 4289753087
+  chickens: 0
+  comicPictures: 0
+  winnerCutIn: 0

@@ -69,10 +69,10 @@ namespace LOP.UI
             pen.Body(Rival, RivalLight);
         }
 
-        //  과녁 한가운데를 맞힌다 → 상대 머리 위 물풍선이 터진다.
+        //  과녁 한가운데를 맞힌다 → 상대의 발판이 벌어져 바다로 빠진다.
         private static void Archery(WinDemoPen pen, float t)
         {
-            Ground(pen, 620f);
+            Ground(pen, 420f);
             pen.Place(new Vector2(352f, 190f), 0f, 1f + .12f * Bump(t, .42f, .1f));
             pen.Line(Ink, 14f, new Vector2(-14, 60), new Vector2(-30, 130));
             pen.Line(Ink, 14f, new Vector2(14, 60), new Vector2(30, 130));
@@ -91,22 +91,26 @@ namespace LOP.UI
             pen.Place(new Vector2(Mathf.Lerp(166f - pull, 322f, fly), Mathf.Lerp(256f, 190f, fly) - 26f * Mathf.Sin(fly * Mathf.PI)), -10f + 14f * fly, 1f);
             Arrow(pen);
 
-            float pop = Part(t, .5f, .72f);
-            pen.Place(new Vector2(532f, 318f), 0f, 1f - .12f * Bump(t, .56f, .1f));
-            Shadow(pen, 50f);
+            float apart = 34f * Part(t, .46f, .56f);
+            float fall = Part(t, .62f, .84f);
+            pen.Place(new Vector2(532f, 318f + 210f * fall * fall), 0f, 1f + .06f * Bump(t, .56f, .08f));
             pen.Body(Rival, RivalLight);
-            if (pop <= 0f)
+            pen.Place(new Vector2(532f, 318f), 0f, 1f);
+            foreach (float side in new[] { -1f, 1f })
             {
-                pen.Ellipse(new Color32(120, 200, 255, 235), new Vector2(0, -212), 46, 52);
-                pen.Ellipse(new Color32(230, 248, 255, 220), new Vector2(-16, -232), 11, 14);
+                float x = side * (27f + apart);
+                pen.Box(Clay, new Rect(x - 6f, 12f, 12f, 140f));
+                pen.RoundRect(Red, new Rect(x - 26f, 0f, 52f, 16f), 6);
             }
-            else if (pop < 1f)
+            pen.Box(Blue, new Rect(-92f, 112f, 200f, 40f));
+            float splash = Part(t, .78f, 1f);
+            if (splash > 0f && splash < 1f)
             {
-                for (int i = 0; i < 9; i++)
+                for (int i = 0; i < 7; i++)
                 {
-                    float a = i * 40f * Mathf.Deg2Rad;
-                    var p = new Vector2(Mathf.Cos(a) * (40f + 70f * pop), -205f + Mathf.Sin(a) * (40f + 45f * pop) + 150f * pop * pop);
-                    pen.Ellipse(new Color32(120, 200, 255, 255), p, 13f * (1f - .5f * pop), 16f * (1f - .5f * pop));
+                    float spread = (i - 3) * 22f;
+                    float rise = (110f - Mathf.Abs(spread)) * Mathf.Sin(splash * Mathf.PI);
+                    pen.Ellipse(new Color32(170, 222, 255, 255), new Vector2(spread * (.5f + splash), 112f - rise), 10f * (1f - .5f * splash), 13f * (1f - .5f * splash));
                 }
             }
         }

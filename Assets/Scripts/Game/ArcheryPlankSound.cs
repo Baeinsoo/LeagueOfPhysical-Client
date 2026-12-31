@@ -1,0 +1,119 @@
+using System.Collections.Generic;
+using UnityEngine;
+using VContainer.Unity;
+
+namespace LOP
+{
+    /// <summary>절벽 양궁의 소리와 진동 — 쭈욱, 툭, 다다다, 휘이익, 풍덩, 꽥. 내 것은 크게, 남의 것은 작게.</summary>
+    public sealed class ArcheryPlankSound : IStartable, ITickable, System.IDisposable
+    {
+        private const float OthersVolume = 0.4f;
+
+        private static readonly ArcherySfx[] Stretches = { ArcherySfx.Stretch1, ArcherySfx.Stretch2, ArcherySfx.Stretch3 };
+        private static readonly (float at, ArcherySfx sfx)[] FallSounds =
+        {
+            (ArcheryPlankShow.SnapAt, ArcherySfx.Snap),
+            (ArcheryPlankShow.SnapAt + 0.02f, ArcherySfx.Patter),
+            (ArcheryPlankShow.DropAt, ArcherySfx.Whistle),
+            (ArcheryPlankShow.SurfaceAt + 0.03f, ArcherySfx.Quack),
+        };
+
+        private readonly ArcheryCourse course;
+        private readonly ArcheryPlankBoard board;
+        private readonly IArcherySound sound;
+        private readonly IHaptics haptics;
+        private readonly IGameDataStore gameDataStore;
+        //  떨어지는 사람마다 다음에 낼 소리 번호.
+        private readonly Dictionary<string, int> falling = new Dictionary<string, int>();
+        private readonly List<string> done = new List<string>();
+        private readonly List<string> names = new List<string>();
+        private bool listening;
+
+        public ArcheryPlankSound(ArcheryCourse course, ArcheryPlankBoard board, IArcherySound sound, IHaptics haptics,
+                                 IGameDataStore gameDataStore)
+        {
+            this.course = course; this.board = board; this.sound = sound; this.haptics = haptics; this.gameDataStore = gameDataStore;
+        }
+
+        public void Start()
+        {
+            if (course.IsShootOff == false)
+            {
+                return;
+            }
+            listening = true;
+            board.Stepped += OnStepped;
+            board.Fell += OnFell;
+            board.Splashed += OnSplashed;
+            board.Decided += OnDecided;
+        }
+
+        public void Dispose()
+        {
+            if (listening == false)
+            {
+                return;
+            }
+            board.Stepped -= OnStepped;
+            board.Fell -= OnFell;
+            board.Splashed -= OnSplashed;
+            board.Decided -= OnDecided;
+        }
+
+        public void Tick()
+        {
+            if (listening == false)
+            {
+                return;
+            }
+            board.Refresh(Time.time);
+            if (falling.Count == 0)
+            {
+                return;
+            }
+            names.Clear();
+            names.AddRange(falling.Keys);
+            foreach (var id in names)
+            {
+                int next = falling[id];
+                bool alive = board.TryGet(id, out var line) && line.Fallen;
+                while (alive && next < FallSounds.Length && line.FallAge >= FallSounds[next].at)
+                {
+                    sound.Play(FallSounds[next].sfx, VolumeOf(id));
+                    next++;
+                }
+                falling[id] = next;
+                if (alive == false || next >= FallSounds.Length) { done.Add(id); }
+            }
+            foreach (var id in done) { falling.Remove(id); }
+            done.Clear();
+        }
+
+        private bool IsMe(string id) => id == gameDataStore.userEntityId;
+
+        private float VolumeOf(string id) => IsMe(id) ? 1f : OthersVolume;
+
+        private void OnStepped(int index)
+        {
+            bool mine = board.TryGet(gameDataStore.userEntityId, out var line) && line.InShow && line.Loss > index;
+            sound.Play(Stretches[Mathf.Min(index, Stretches.Length - 1)], mine ? 1f : OthersVolume);
+            if (mine)
+            {
+                haptics.Play(HapticPulse.Light);
+            }
+        }
+
+        private void OnFell(string id) => falling[id] = 0;
+
+        private void OnSplashed(string id)
+        {
+            sound.Play(ArcherySfx.Splash, IsMe(id) ? 1f : 0.7f);
+            if (IsMe(id))
+            {
+                haptics.Play(HapticPulse.DoubleTap);
+            }
+        }
+
+        private void OnDecided(string champion) => sound.Play(board.Wipeout ? ArcherySfx.Boo : ArcherySfx.TaDa);
+    }
+}

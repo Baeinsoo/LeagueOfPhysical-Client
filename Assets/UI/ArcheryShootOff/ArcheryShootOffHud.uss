@@ -1,206 +1,106 @@
-.shootoff-root {
+/* 시안(세로 780px)의 크기를 1080 기준으로 1.4배 했다. */
+.shootoff-root, .shootoff-layer {
     position: absolute;
     left: 0; right: 0; top: 0; bottom: 0;
 }
-
 .shootoff-flash {
     position: absolute;
     left: 0; right: 0; top: 0; bottom: 0;
     -unity-background-image-tint-color: rgb(255, 226, 90);
     opacity: 0;
 }
-.shootoff-bull-popups {
-    position: absolute;
-    left: 0; right: 0; top: 0; bottom: 0;
-}
-.shootoff-bull-popup {
-    position: absolute;
-    font-size: 40px;
-    -unity-font-style: bold;
-    -unity-text-align: middle-center;
-    -unity-text-outline-width: 2px;
-    -unity-text-outline-color: rgb(255, 255, 255);
-    width: 360px;
-    margin-left: -180px;
-}
 
-.shootoff-score-popup {
-    position: absolute;
-    font-size: 26px;
-    -unity-font-style: bold;
-    -unity-text-align: middle-center;
-    -unity-text-outline-width: 1px;
-    -unity-text-outline-color: rgb(255, 255, 255);
-    width: 260px;
-    margin-left: -130px;
+/* 몇 번째 화살인지와 남은 시간. */
+.shootoff-top-row { position: absolute; left: 0; right: 0; top: 14px; align-items: center; }
+.shootoff-top {
+    width: 330px;
+    padding: 10px 20px;
+    align-items: center;
+    background-color: rgba(20, 38, 77, 0.6);
+    border-top-left-radius: 22px; border-top-right-radius: 22px; border-bottom-left-radius: 22px; border-bottom-right-radius: 22px;
 }
+.shootoff-round { font-size: 25px; color: rgb(255, 255, 255); -unity-text-align: middle-center; }
+.shootoff-time {
+    width: 100%; height: 14px;
+    margin-top: 6px;
+    background-color: rgba(20, 38, 77, 0.4);
+    overflow: hidden;
+    border-top-left-radius: 7px; border-top-right-radius: 7px; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px;
+}
+.shootoff-time-fill { height: 100%; width: 100%; background-color: rgb(255, 210, 62); }
+
+/* 모두의 남은 칸. */
+.shootoff-board {
+    position: absolute;
+    left: 17px; top: 17px;
+    padding: 11px 17px;
+    background-color: rgba(20, 38, 77, 0.8);
+    border-top-left-radius: 17px; border-top-right-radius: 17px; border-bottom-left-radius: 17px; border-bottom-right-radius: 17px;
+}
+.shootoff-row { flex-direction: row; align-items: center; height: 34px; min-width: 210px; }
+.shootoff-row-dot { width: 17px; height: 17px; margin-right: 10px; border-top-left-radius: 9px; border-top-right-radius: 9px; border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
+.shootoff-row Label { padding: 0; margin: 0; color: rgb(255, 255, 255); font-size: 24px; }
+.shootoff-row .shootoff-row-name { flex-grow: 1; max-width: 190px; white-space: nowrap; }
+.shootoff-row .shootoff-row-shot { font-size: 18px; opacity: 0.75; margin-left: 8px; margin-right: 10px; }
+.shootoff-row.is-me Label { color: rgb(255, 226, 90); }
+.shootoff-row.is-low .shootoff-row-steps { color: rgb(255, 138, 122); }
+.shootoff-row.is-out { opacity: 0.45; }
+
+/* 결과 화면에서 머리 위 이름표 — 아래 가운데가 그 자리에 온다. */
+.shootoff-tag {
+    position: absolute;
+    translate: -50% -100%;
+    align-items: center;
+    padding: 5px 13px;
+    background-color: rgba(20, 38, 77, 0.8);
+    border-bottom-width: 6px;
+    border-top-left-radius: 11px; border-top-right-radius: 11px; border-bottom-left-radius: 11px; border-bottom-right-radius: 11px;
+}
+.shootoff-tag-text { padding: 0; margin: 0; font-size: 25px; color: rgb(255, 255, 255); -unity-text-align: middle-center; white-space: nowrap; }
+.shootoff-tag.is-me .shootoff-tag-text { color: rgb(255, 226, 90); }
+.shootoff-tag.is-danger { background-color: rgb(232, 57, 47); }
+.shootoff-tag.is-danger .shootoff-tag-text { color: rgb(255, 255, 255); }
+
+/* 가운데 알림. 결과 화면에서는 사람들을 안 가리게 맨 아래로. */
+.shootoff-toast {
+    position: absolute;
+    left: 0; right: 0; top: 33%;
+    font-size: 48px;
+    text-shadow: 0 3px 3px rgba(20, 38, 77, 0.75);
+    color: rgb(255, 255, 255);
+    -unity-text-align: middle-center;
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.2s;
+}
+.shootoff-toast.is-on { opacity: 1; }
+.is-stage .shootoff-toast { top: auto; bottom: 2.5%; }
+.is-stage .shootoff-top, .is-stage .shootoff-board { display: none; }
+
+/* 내 점수. */
 .shootoff-big-hit {
     position: absolute;
     left: 0; right: 0; bottom: 15%;
     font-size: 84px;
+    text-shadow: 0 4px 3px rgba(20, 38, 77, 0.75);
     -unity-text-align: middle-center;
     color: rgb(255, 255, 255);
     display: none;
 }
-.shootoff-big-hit.is-bull {
-    font-size: 118px;
-    color: rgb(255, 226, 90);
-}
-.shootoff-big-hit.is-miss {
-    color: rgb(255, 179, 171);
-}
+.shootoff-big-hit.is-bull { font-size: 118px; color: rgb(255, 226, 90); }
+.shootoff-big-hit.is-miss { color: rgb(255, 179, 171); }
 
-/* 내 바늘이 코앞일 때 가장자리가 붉게 뛴다(그림은 코드가 만든 둥근 번짐). */
-.shootoff-danger {
-    position: absolute;
-    left: 0; right: 0; top: 0; bottom: 0;
-    -unity-background-image-tint-color: rgb(243, 30, 60);
-    opacity: 0;
-}
-.shootoff-shout {
+/* 남의 화살이 꽂힌 자리의 "이름 9". */
+.shootoff-popup {
     position: absolute;
     width: 400px;
     margin-left: -200px;
-    font-size: 96px;
-    -unity-font-style: bold;
+    font-size: 36px;
     -unity-text-align: middle-center;
     color: rgb(255, 255, 255);
-    -unity-text-outline-width: 4px;
+    text-shadow: 0 3px 3px rgb(20, 38, 77);
 }
-
-/* 라운드 · 남은 시간 · 내 바늘. */
-.shootoff-top {
-    position: absolute;
-    top: 22px;
-    left: 0; right: 0;
-    align-items: center;
-}
-.shootoff-round-row { flex-direction: row; align-items: center; height: 30px; }
-.shootoff-round {
-    font-size: 24px;
-    -unity-font-style: bold;
-    color: rgb(255, 236, 150);
-    margin-right: 14px;
-}
-.shootoff-time {
-    width: 220px;
-    height: 10px;
-    background-color: var(--arena-track);
-    border-top-left-radius: 5px; border-top-right-radius: 5px; border-bottom-left-radius: 5px; border-bottom-right-radius: 5px;
-    overflow: hidden;
-}
-.shootoff-time-fill { height: 100%; width: 100%; background-color: var(--arena-gold); }
-.shootoff-gauge {
-    flex-direction: row;
-    align-items: center;
-    margin-top: 6px;
-    padding: 5px 18px;
-    background-color: var(--arena-glass);
-    border-top-left-radius: 20px; border-top-right-radius: 20px; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px;
-}
-.shootoff-gauge-text { font-size: 24px; -unity-font-style: bold; color: rgb(255, 255, 255); }
-.shootoff-gauge.is-danger .shootoff-gauge-text { color: rgb(255, 110, 120); }
-.shootoff-pips { flex-direction: row; margin-left: 12px; }
-.shootoff-pip {
-    width: 12px; height: 22px; margin-left: 3px;
-    background-color: rgba(255, 255, 255, 0.16);
-    border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-left-radius: 4px; border-bottom-right-radius: 4px;
-}
-.shootoff-pip.is-left { background-color: var(--arena-cyan); }
-.shootoff-pip.is-left.is-last { background-color: var(--arena-red); }
-
-/* 머리 위 표시 — 아래 끝이 바늘 위에 온다. */
-.shootoff-tags { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
-.shootoff-tag {
-    position: absolute;
-    width: 180px; height: 150px;
-    margin-left: -90px; margin-top: -150px;
-    align-items: center;
-    justify-content: flex-end;
-}
-.shootoff-tag-score {
-    font-size: 26px;
-    -unity-font-style: bold;
-    color: rgb(35, 23, 70);
-    background-color: rgb(255, 255, 255);
-    padding: 1px 12px;
-    margin-bottom: 1px;
-    border-top-left-radius: 14px; border-top-right-radius: 14px; border-bottom-left-radius: 14px; border-bottom-right-radius: 14px;
-}
-.shootoff-tag-score.is-ten { background-color: var(--arena-gold); font-size: 34px; }
-.shootoff-tag-row { flex-direction: row; align-items: center; height: 54px; }
-.shootoff-tag-count {
-    font-size: 52px;
-    -unity-font-style: bold;
-    color: rgb(255, 255, 255);
-    -unity-text-outline-width: 2px;
-    -unity-text-outline-color: rgb(33, 22, 66);
-}
-.shootoff-tag.is-danger .shootoff-tag-count { color: rgb(255, 92, 104); }
-.shootoff-tag-drop {
-    font-size: 30px;
-    -unity-font-style: bold;
-    color: rgb(255, 92, 104);
-    -unity-text-outline-width: 2px;
-    -unity-text-outline-color: rgb(255, 255, 255);
-    margin-left: 4px;
-}
-.shootoff-tag-name {
-    font-size: 20px;
-    -unity-font-style: bold;
-    -unity-text-outline-width: 1px;
-    -unity-text-outline-color: rgb(33, 22, 66);
-}
-
-/* 해설 자막 — 중계 자막처럼 한 줄. 비었으면 View가 감춘다. */
-.shootoff-caption {
-    position: absolute;
-    bottom: 40px;
-    align-self: center;
-    padding: 8px 22px;
-    font-size: 28px;
-    -unity-font-style: bold;
-    color: rgb(255, 255, 255);
-    background-color: var(--arena-glass);
-    border-top-left-radius: 24px; border-top-right-radius: 24px; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
-}
-.shootoff-caption.is-high { bottom: 27%; }
-
-/* 이번 라운드 과녁 — 누가 어디 맞혔나. 구석에 작게 두어 사람들의 바늘을 안 가린다. */
-.shootoff-result {
-    position: absolute;
-    top: 90px;
-    left: 40px;
-    padding: 8px;
-    background-color: var(--arena-glass);
-    border-top-left-radius: 116px; border-top-right-radius: 116px; border-bottom-left-radius: 116px; border-bottom-right-radius: 116px;
-}
-.shootoff-result-face { width: 200px; height: 200px; }
-
-/* 라운드 소개 — 화면을 덮지 않는 가벼운 띠. */
-.shootoff-intro {
-    position: absolute;
-    left: 0; right: 0; top: 118px;
-    align-items: center;
-    opacity: 0;
-    display: none;
-}
-.shootoff-intro-title {
-    font-size: 56px;
-    -unity-font-style: bold;
-    color: rgb(255, 236, 150);
-    -unity-text-align: middle-center;
-    -unity-text-outline-width: 2px;
-    -unity-text-outline-color: rgb(33, 22, 66);
-}
-.shootoff-intro-detail {
-    font-size: 28px;
-    -unity-font-style: bold;
-    color: rgb(255, 255, 255);
-    -unity-text-align: middle-center;
-    -unity-text-outline-width: 1px;
-    -unity-text-outline-color: rgb(33, 22, 66);
-}
+.shootoff-popup.is-bull { font-size: 56px; color: rgb(255, 226, 90); }
 
 /* 정색 컷인 — 띠는 -7도, 안쪽은 +7도로 되돌려 똑바로. 얼굴 너비는 코드가 높이에 맞춘다(USS에 aspect-ratio가 없다). */
 .cutin { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: none; }

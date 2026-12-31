@@ -94,6 +94,27 @@ namespace LOP
             return mesh;
         }
 
+        /// <summary>절벽 양궁의 장난감 화살 길이(꼬리에서 과녁 면까지). 촉은 과녁 속에 있다.</summary>
+        public const float ToyLength = 1f;
+
+        /// <summary>절벽 양궁의 장난감 화살 — 통통한 대, 둥근 빨간 촉, 사람 색 깃. 부분 순서와 방향은 <see cref="Build"/>와 같다.</summary>
+        public static Mesh BuildToy()
+        {
+            const float k = 1.25f;
+            return new ArcheryShapeBuilder()
+                .Add(ArcheryShape.Drum, ToyShaft, new Vector3(0f, 0f, 0.45f * k - ToyLength), new Vector3(0.016f, 0.9f, 0.016f) * k, Quaternion.Euler(90f, 0f, 0f))
+                .Add(ArcheryShape.Ball, ToyHead, new Vector3(0f, 0f, 0.92f * k - ToyLength), new Vector3(0.05f, 0.05f, 0.04f) * k)
+                .Add(ArcheryShape.Box, Color.white, new Vector3(0f, 0f, 0.06f * k - ToyLength), new Vector3(0.13f, 0.012f, 0.14f) * k)
+                .Add(ArcheryShape.Box, Color.white, new Vector3(0f, 0f, 0.06f * k - ToyLength), new Vector3(0.012f, 0.13f, 0.14f) * k)
+                .Bake("ArcheryToyArrow");
+        }
+
+        public static Material[] BuildToyMaterials(Color fletch)
+            => new[] { LOPToonMaterials.Create(ToyShaft), LOPToonMaterials.Create(ToyHead), LOPToonMaterials.Create(fletch) };
+
+        private static readonly Color ToyShaft = ArcheryShapeBuilder.Hex("#E9C48A");
+        private static readonly Color ToyHead = ArcheryShapeBuilder.Hex("#E8392F");
+
         private static Vector3 Ring(int i, float radius)
         {
             float angle = i * Mathf.PI * 2f / Sides;

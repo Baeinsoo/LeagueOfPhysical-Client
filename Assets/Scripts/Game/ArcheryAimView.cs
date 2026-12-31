@@ -28,25 +28,21 @@ namespace LOP
         private const float CatapultDrawnFov = 30f;
 
         /// <summary>
-        /// 만작일 때의 화각(물풍선 양궁은 <see cref="ArcheryFeelSettings"/>에 따로 있다). 화면만 바뀐다 — 조준은 카메라가 보는 방향(각도)이라 시뮬·판정은 화각을 모른다.
+        /// 만작일 때의 화각(절벽 양궁은 <see cref="ArcheryFeelSettings"/>에 따로 있다). 화면만 바뀐다 — 조준은 카메라가 보는 방향(각도)이라 시뮬·판정은 화각을 모른다.
         /// </summary>
         public static float DrawnFovFor(ArcheryCourseKind kind)
             => kind == ArcheryCourseKind.Catapult ? CatapultDrawnFov : DrawnFov;
-
-        /// <summary>물풍선 양궁: 머리 위 바늘을 볼 때, 바다까지 볼 때의 화각.</summary>
-        public const float NeedleFov = 40f;
-        public const float SeaFov = 60f;
 
         /// <summary>반높이 <paramref name="halfHeight"/>(m)가 이 거리에서 화면에 꽉 차는 화각(도).</summary>
         public static float FovFor(float halfHeight, float distance)
             => 2f * Mathf.Atan2(halfHeight, distance) * Mathf.Rad2Deg;
 
-        /// <summary>물풍선 양궁의 화각. 겨눔 → 쏜 뒤 과녁 바라보기 → 결과 순서로 뒤의 것이 이긴다.</summary>
-        public static float ShootOffFov(ArcheryFeelSettings feel, float draw, float look, float lookFov, float wide, float sea)
+        /// <summary>절벽 양궁의 화각. 겨눔 → 쏜 뒤 과녁 바라보기 → 결과 순서로 뒤의 것이 이긴다.</summary>
+        public static float ShootOffFov(ArcheryFeelSettings feel, float draw, float look, float lookFov, float wide)
         {
             float fov = Mathf.Lerp(feel.wideFov, feel.drawnFov, draw);
             fov = Mathf.Lerp(fov, lookFov, look);
-            return Mathf.Lerp(fov, Mathf.Lerp(NeedleFov, SeaFov, sea), wide);
+            return Mathf.Lerp(fov, feel.stageFov, wide);
         }
 
         private const float FovLerpPerSecond = 8f;
@@ -123,7 +119,7 @@ namespace LOP
 
             bool shootOff = config.CourseKind == ArcheryCourseKind.ShootOff;
             float fov = shootOff
-                ? ShootOffFov(feel, shownDrawRatio, rig.Look, rig.LookFov, rig.Wide, rig.Sea01)
+                ? ShootOffFov(feel, shownDrawRatio, rig.Look, rig.LookFov, rig.Wide)
                 : Mathf.Lerp(WideFov, DrawnFovFor(config.CourseKind), shownDrawRatio);
             camera.fieldOfView = Mathf.Lerp(
                 camera.fieldOfView,

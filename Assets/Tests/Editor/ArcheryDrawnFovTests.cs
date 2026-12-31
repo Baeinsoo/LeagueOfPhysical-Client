@@ -4,7 +4,7 @@ using UnityEngine;
 namespace LOP.Tests
 {
     //  당겼을 때의 화각. 투석기만 덜 좁힌다 — 과녁이 넓게 퍼져 있어 22°면 다음 과녁이 화면 밖이다.
-    //  물풍선 양궁은 과녁 자체가 커서 덜 좁혀도 크게 보인다.
+    //  절벽 양궁은 과녁 자체가 커서 덜 좁혀도 크게 보인다.
     public class ArcheryDrawnFovTests
     {
         [Test]
@@ -21,14 +21,13 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 물풍선_양궁의_화각은_겨눔_쏜_뒤_결과_순서로_넘어간다()
+        public void 절벽_양궁의_화각은_겨눔_쏜_뒤_결과_순서로_넘어간다()
         {
             var feel = ScriptableObject.CreateInstance<ArcheryFeelSettings>();
-            Assert.AreEqual(54f, ArcheryAimView.ShootOffFov(feel, 0f, 0f, 15f, 0f, 1f), 1e-4f);
-            Assert.AreEqual(28f, ArcheryAimView.ShootOffFov(feel, 1f, 0f, 15f, 0f, 1f), 1e-4f);
-            Assert.AreEqual(15f, ArcheryAimView.ShootOffFov(feel, 1f, 1f, 15f, 0f, 1f), 1e-4f);
-            Assert.AreEqual(ArcheryAimView.NeedleFov, ArcheryAimView.ShootOffFov(feel, 0f, 1f, 15f, 1f, 0f), 1e-4f);
-            Assert.AreEqual(ArcheryAimView.SeaFov, ArcheryAimView.ShootOffFov(feel, 0f, 1f, 15f, 1f, 1f), 1e-4f);
+            Assert.AreEqual(54f, ArcheryAimView.ShootOffFov(feel, 0f, 0f, 15f, 0f), 1e-4f);
+            Assert.AreEqual(28f, ArcheryAimView.ShootOffFov(feel, 1f, 0f, 15f, 0f), 1e-4f);
+            Assert.AreEqual(15f, ArcheryAimView.ShootOffFov(feel, 1f, 1f, 15f, 0f), 1e-4f);
+            Assert.AreEqual(feel.stageFov, ArcheryAimView.ShootOffFov(feel, 0f, 1f, 15f, 1f), 1e-4f);
         }
 
         //  당긴 화각은 안 당긴 화각보다 좁아야 한다 — 넓으면 당겼는데 오히려 멀어진다.

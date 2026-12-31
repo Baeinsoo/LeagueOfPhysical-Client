@@ -28,20 +28,24 @@ namespace LOP
         private readonly List<Light> dimmed = new List<Light>();
         private readonly List<Skybox> hiddenBoxes = new List<Skybox>();
         private readonly string mainSceneName;
+        private readonly bool festival;
         private bool listening;
         private Light mainSun;
         private Color mainColor;
+        private LightShadows mainShadows;
         private Material sky;
         private bool applied;
 
         [VContainer.Inject]
-        public ArcheryAtmosphere() : this("Archery")
+        public ArcheryAtmosphere(ArcheryCourse course) : this("Archery", course != null && course.IsShootOff)
         {
         }
 
         /// <param name="mainSceneName">주인공 해가 있는 씬(게임 씬). 시험은 열린 씬 이름을 준다.</param>
-        public ArcheryAtmosphere(string mainSceneName)
+        /// <param name="festival">절벽 양궁의 맑은 축제 하늘인가.</param>
+        public ArcheryAtmosphere(string mainSceneName = "Archery", bool festival = false)
         {
+            this.festival = festival;
             this.mainSceneName = mainSceneName;
             fog = RenderSettings.fog;
             fogMode = RenderSettings.fogMode;
@@ -81,6 +85,17 @@ namespace LOP
             RenderSettings.fogColor = Hex("#A9D6F0");
             RenderSettings.fogStartDistance = FogStart;
             RenderSettings.fogEndDistance = FogEnd;
+            if (festival)
+            {
+                //  구름은 배경이 따로 띄운다(ArcheryFestivalWorld).
+                sky.SetColor("_TopColor", Hex("#3F9FE6"));
+                sky.SetColor("_HorizonColor", Hex("#E4F5F6"));
+                sky.SetColor("_BottomColor", Hex("#FDF3D8"));
+                sky.SetFloat("_CloudCover", 0f);
+                RenderSettings.fogColor = Hex("#CFEAF0");
+                RenderSettings.fogStartDistance = 80f;
+                RenderSettings.fogEndDistance = 300f;
+            }
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = Hex("#FFF4E0");
             RenderSettings.ambientEquatorColor = Hex("#C8D8F0");
@@ -132,6 +147,7 @@ namespace LOP
             if (mainSun != null)
             {
                 mainSun.color = mainColor;
+                mainSun.shadows = mainShadows;
                 mainSun = null;
             }
             if (sky != null)
@@ -166,6 +182,8 @@ namespace LOP
                 }
                 mainColor = mainSun.color;
                 mainSun.color = Hex("#FFF1D8");
+                mainShadows = mainSun.shadows;
+                if (festival) { mainSun.shadows = LightShadows.None; }   // 바다 위 선수들의 그림자가 절벽 면에 크게 진다
                 RenderSettings.sun = mainSun;
             }
             var main = mainSun;

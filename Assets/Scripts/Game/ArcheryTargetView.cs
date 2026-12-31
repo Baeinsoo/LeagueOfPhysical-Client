@@ -20,7 +20,7 @@ namespace LOP
         private readonly IUserDataStore userDataStore;
         private readonly LOP.MasterData.LOPMasterData md;
         private readonly ArcheryFestivalKit kit;
-        private readonly ArcheryNeedleBoard board;
+        private readonly ArcheryPlankBoard board;
         private readonly ArcheryShootOffCameraRig cameraRig;
         private readonly ArcheryTargetWobble wobble;
         private readonly ArcheryFeelSettings feel;
@@ -36,6 +36,13 @@ namespace LOP
         private Mesh _rimMesh;
         private Material _rimMaterial;
 
+        //  절벽 양궁 — 나무 통에 그림을 붙인 과녁과, 움직이는 과녁이 타는 받침 나무.
+        private const string DrumName = "drum-face";
+        private Mesh _drumMesh, _faceMesh, _railMesh;
+        private Material[] _drumMaterials;
+        private Material _faceMaterial;
+        private GameObject _rail;
+
         //  색깔당 한 장. 흐린 판(남의 것)은 같은 색을 어둡게 만든 별도 한 장이다 —
         //  불투명 재질에 알파만 낮추면 아무 변화가 없어서(투명 모드가 아니다) 명도로 가른다.
         private readonly Dictionary<(Color color, bool dimmed), Material> _bandMaterials
@@ -50,7 +57,7 @@ namespace LOP
                                  IUserDataStore userDataStore,
                                  LOP.MasterData.LOPMasterData md,
                                  ArcheryFestivalKit kit,
-                                 ArcheryNeedleBoard board,
+                                 ArcheryPlankBoard board,
                                  ArcheryShootOffCameraRig cameraRig,
                                  ArcheryTargetWobble wobble, ArcheryFeelSettings feel)
         {
@@ -68,7 +75,7 @@ namespace LOP
         }
 
         /// <summary>
-        /// 지금 그릴 단계. 물풍선 양궁은 결과 화면이 닫히면 다음 과녁을 미리 세워 둔다 — 지난 과녁이 남아 있으면
+        /// 지금 그릴 단계. 절벽 양궁은 결과 화면이 닫히면 다음 과녁을 미리 세워 둔다 — 지난 과녁이 남아 있으면
         /// 거기에 맞춰 겨누다가 라운드가 열리는 순간 과녁이 바뀐다.
         /// </summary>
         public static int DrawnStep(ArcheryCourse course, long tick, long start)
@@ -139,14 +146,14 @@ namespace LOP
                     }
                     else if (targets[i].Shape == ArcheryTargetShape.Face)
                     {
-                        visual = BuildFace(targets[i]);
+                        visual = course.IsShootOff && feel.targetFace != null ? BuildDrum(targets[i].Radius) : BuildFace(targets[i]);
                     }
                     else
                     {
                         visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                         Object.Destroy(visual.GetComponent<Collider>());   // 그림일 뿐이다 — 판정은 서버가 한다
                     }
-                    if (targets[i].PointsMultiplier > 1)
+                    if (targets[i].PointsMultiplier > 1 && visual.name != DrumName)
                     {
                         AddGoldenRim(visual, targets[i].Radius);
                     }
@@ -161,6 +168,15 @@ namespace LOP
                     visual.transform.position = ArcheryTargetMotion.PositionAt(target, renderTick, (float)interval);
                     //  접시는 판정과 같은 각으로 돌고 종·피냐타는 흔들린다 — 조합은 한 곳(RotationAt)에만 둔다.
                     visual.transform.rotation = ArcheryCatapultLooks.RotationAt(target, CodeOf(target), renderTick, (float)interval);
+                    continue;
+                }
+
+                if (visual.name == DrumName)
+                {
+                    visual.transform.SetPositionAndRotation(
+                        ArcheryTargetMotion.PositionAt(targets[i], renderTick, (float)interval),
+                        wobble.RotationOf(targets[i].WaveIndex, targets[i].Facing, feel.wobbleYaw, feel.wobbleRoll)
+                        * Quaternion.LookRotation(targets[i].Facing));
                     continue;
                 }
 
@@ -207,12 +223,59 @@ namespace LOP
                 DestroyDrawn(drawn[stale[i]]);
                 drawn.Remove(stale[i]);
             }
-            bool shown = cameraRig.FocusOnNeedles == false;
+            bool shown = cameraRig.HidesTarget == false;
             foreach (var visual in drawn.Values)
             {
                 if (visual.activeSelf != shown) { visual.SetActive(shown); }
             }
+            PlaceRail(shown && alive.Count > 0);
         }
+
+        //  반지름 1로 만들어 두고 과녁 크기만큼 키운다. 사수 쪽이 +Z다.
+        private GameObject BuildDrum(float radius)
+        {
+            if (_drumMesh == null)
+            {
+                var builder = new ArcheryShapeBuilder()
+                    .Lined(ArcheryShape.Drum, ArcheryShapeBuilder.Hex("#D9B36A"), new Vector3(0f, 0f, -0.2f), new Vector3(1.08f, 0.34f, 1.08f), 0.03f,
+                           Quaternion.Euler(90f, 0f, 0f));
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    builder.Add(ArcheryShape.Box, WoodBrown, new Vector3(side * 0.55f, -1.05f, -0.3f), new Vector3(0.1f, 1.7f, 0.1f),
+                                Quaternion.Euler(0f, 0f, side * 0.22f * Mathf.Rad2Deg));
+                }
+                _drumMesh = builder.Bake("ArcheryDrum");
+                _drumMaterials = new Material[builder.Colors.Count];
+                for (int i = 0; i < _drumMaterials.Length; i++) { _drumMaterials[i] = LOPToonMaterials.Create(builder.Colors[i]); }
+                _faceMesh = ArcheryShapeBuilder.Disc(64);
+                _faceMaterial = new Material(Shader.Find("Sprites/Default")) { mainTexture = feel.targetFace };
+            }
+            var root = ArcheryShapeBuilder.Place(DrumName, null, _drumMesh, _drumMaterials);
+            ArcheryShapeBuilder.Place("face", root.transform, _faceMesh, _faceMaterial).transform.localPosition = Vector3.forward * 0.01f;
+            root.transform.localScale = Vector3.one * radius;
+            return root;
+        }
+
+        private void PlaceRail(bool shown)
+        {
+            shown = shown && course.IsShootOff && targets.Count > 0 && targets[0].LateralSpan > 0f && course.SharedLane.HasValue;
+            if (_rail == null)
+            {
+                if (shown == false) { return; }
+                _railMesh = new ArcheryShapeBuilder().Add(ArcheryShape.Box, WoodBrown, Vector3.zero, Vector3.one).Bake("ArcheryRail");
+                _rail = ArcheryShapeBuilder.Place("ArcheryRail", null, _railMesh, LOPToonMaterials.Create(WoodBrown));
+            }
+            if (_rail.activeSelf != shown) { _rail.SetActive(shown); }
+            if (shown)
+            {
+                Vector3 at = targets[0].Origin - targets[0].Facing * 0.3f;
+                at.y = course.SharedLane.Value.ShooterPosition.y + 0.12f;
+                _rail.transform.SetPositionAndRotation(at, Quaternion.LookRotation(targets[0].Facing));
+                _rail.transform.localScale = new Vector3(targets[0].LateralSpan + 3f, 0.16f, 0.5f);
+            }
+        }
+
+        private static readonly Color WoodBrown = ArcheryShapeBuilder.Hex("#8A5A34");
 
         //  표적 종류 id → 데이터 code. 투석기가 아니면 null(웨이브·사거리·한 발 승부 과녁은 생김새가 없다).
         private string CodeOf(in ArcheryTarget target)
@@ -248,6 +311,11 @@ namespace LOP
         //  재질을 스스로 만든 그림을 지울 때 여럿이 같이 쓰는 테두리 재질까지 지우지 않게 먼저 뗀다.
         private static void DestroyDrawn(GameObject visual)
         {
+            if (visual != null && visual.name == DrumName)
+            {
+                Object.Destroy(visual);
+                return;
+            }
             var rim = visual != null ? visual.transform.Find("golden-rim") : null;
             if (rim != null)
             {
@@ -371,6 +439,22 @@ namespace LOP
                 Object.Destroy(_rimMaterial);
                 _rimMesh = null;
                 _rimMaterial = null;
+            }
+
+            if (_drumMesh != null)
+            {
+                Object.Destroy(_drumMesh);
+                Object.Destroy(_faceMesh);
+                Object.Destroy(_faceMaterial);
+                foreach (var material in _drumMaterials) { Object.Destroy(material); }
+                _drumMesh = null;
+            }
+            if (_rail != null)
+            {
+                Object.Destroy(_rail.GetComponent<MeshRenderer>().sharedMaterial);
+                Object.Destroy(_railMesh);
+                Object.Destroy(_rail);
+                _rail = null;
             }
 
             foreach (var pair in _bandMaterials)

@@ -18,6 +18,7 @@ namespace LOP
         private readonly ArcheryConfig config;
         private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryArrowLandings landings;
+        private readonly ArcheryFeelSettings feel;
 
         private ArcheryChickenDriver driver;
         private Material material;
@@ -37,8 +38,10 @@ namespace LOP
         public event System.Action<string> Scared;
 
         public ArcheryChickenView(ArcheryCourse course, ArcheryWorld world, ArcheryConfig config,
-                                  GameFramework.Runner.IRunner runner, ArcheryArrowLandings landings)
+                                  GameFramework.Runner.IRunner runner, ArcheryArrowLandings landings,
+                                  ArcheryFeelSettings feel)
         {
+            this.feel = feel;
             this.course = course;
             this.world = world;
             this.config = config;
@@ -76,7 +79,7 @@ namespace LOP
             UpdateFeathers();
             state = default;
             var lane = course.SharedLane;
-            if (course.IsShootOff == false || lane.HasValue == false
+            if (feel.chickens == false || course.IsShootOff == false || lane.HasValue == false
                 || runner?.tickUpdater == null || runner.tickUpdater.interval <= 0d)
             {
                 Hide();

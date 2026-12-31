@@ -22,6 +22,7 @@ namespace LOP
         private readonly ArcheryArrowLandings landings;
         private readonly ArcheryChickenView chickenView;
         private readonly CameraController cameraController;
+        private readonly ArcheryFeelSettings feel;
         private readonly Dictionary<string, float> surprisedUntil = new Dictionary<string, float>();
 
         private ArcheryComicFxPool pool;
@@ -31,8 +32,9 @@ namespace LOP
         public ArcheryComicFxView(ArcheryCourse course, ActorRegistry actorRegistry,
                                   ISubscriber<WorldEventBatchToC> batchSubscriber,
                                   ArcheryArrowLandings landings, ArcheryChickenView chickenView,
-                                  CameraController cameraController)
+                                  CameraController cameraController, ArcheryFeelSettings feel)
         {
+            this.feel = feel;
             this.course = course;
             this.actorRegistry = actorRegistry;
             this.batchSubscriber = batchSubscriber;
@@ -43,7 +45,7 @@ namespace LOP
 
         public void Start()
         {
-            if (course.IsShootOff == false)
+            if (course.IsShootOff == false || feel.comicPictures == false)
             {
                 return;
             }
@@ -149,7 +151,7 @@ namespace LOP
             position = head != null
                 ? ChibiHeadSpots.Crown(animator.transform, head) - Vector3.up * BelowCrown
                 : visual.transform.position + Vector3.up * FallbackHeight;
-            //  머리 위는 물풍선 자리다 — 오른쪽 옆에 띄운다.
+            //  오른쪽 옆에 띄운다.
             var camera = cameraController != null ? cameraController.MainCamera : null;
             position += (camera != null ? camera.transform.right : Vector3.right) * 0.62f;
             return true;

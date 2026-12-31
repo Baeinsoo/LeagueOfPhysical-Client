@@ -6,7 +6,7 @@ namespace LOP
 {
     /// <summary>
     /// 내 화면에만 보이는 활과 손(1인칭). 당기면 활대가 휘고 시위 잡은 손이 물러나며, 놓으면 시위가 떨린다.
-    /// 판정은 읽기만 한다. 투석기는 평소 3인칭이라 당겨서 1인칭이 된 동안만, 물풍선 양궁은 쏘기 전까지 늘 올라와 있다.
+    /// 판정은 읽기만 한다. 투석기는 평소 3인칭이라 당겨서 1인칭이 된 동안만, 절벽 양궁은 쏘기 전까지 늘 올라와 있다(생김새는 <see cref="ArcheryToyBow"/>).
     /// </summary>
     public sealed class ArcheryBowView : ILateTickable, System.IDisposable
     {
@@ -32,6 +32,7 @@ namespace LOP
         private readonly Vector3[] stringPoints = new Vector3[3];
         private readonly float[] stringRadii = { 0.0045f, 0.0045f, 0.0045f };
 
+        private ArcheryToyBow toy;
         private GameObject root;
         private Transform drawArm, arrow;
         private ArcheryTubeMesh limb, bowString;
@@ -59,7 +60,15 @@ namespace LOP
             if (root == null)
             {
                 Release();   // 카메라가 갈렸으면 앞서 만든 것부터 치운다
-                Build(camera.transform);
+                if (course.IsShootOff)
+                {
+                    toy = new ArcheryToyBow(camera.transform);
+                    root = toy.Root;
+                }
+                else
+                {
+                    Build(camera.transform);
+                }
             }
 
             bool drawing = aim.Drawing;
@@ -81,7 +90,8 @@ namespace LOP
             if (root.activeSelf != visible) { root.SetActive(visible); }
             if (visible)
             {
-                Pose(camera.fieldOfView, draw, Time.time - releasedAt, raised);
+                if (toy != null) { toy.Pose(camera.fieldOfView, camera.aspect, draw, Time.time - releasedAt, raised); }
+                else { Pose(camera.fieldOfView, draw, Time.time - releasedAt, raised); }
             }
         }
 
@@ -205,6 +215,8 @@ namespace LOP
         //  활은 카메라에 매달려 있어 카메라가 먼저 사라지면 그림만 없어진다 — 메시와 재질은 따로 지운다.
         private void Release()
         {
+            toy?.Dispose();
+            toy = null;
             DestroyObject(root);
             root = null;
             DestroyObject(limb?.Mesh);

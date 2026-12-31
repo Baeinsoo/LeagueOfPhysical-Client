@@ -121,7 +121,7 @@ namespace LOP.UI
         }
 
         /// <summary>
-        /// 화면 오른쪽 절반 아무 데나 활 버튼인 조작(과녁 팡팡·물풍선 양궁)의 판정. 왼쪽 절반은 <see cref="HitTest"/> 그대로라
+        /// 화면 오른쪽 절반 아무 데나 활 버튼인 조작(과녁 팡팡·절벽 양궁)의 판정. 왼쪽 절반은 <see cref="HitTest"/> 그대로라
         /// 거기서 끌면 활을 안 들고 둘러보기만 한다.
         /// </summary>
         public Hit HitTestRightSideDraws(Vector2 p, bool drawing)

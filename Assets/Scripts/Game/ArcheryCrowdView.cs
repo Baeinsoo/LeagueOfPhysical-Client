@@ -8,7 +8,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 한 발 승부·투석기 사냥의 관중석 — 사대 양옆에 코드 인형 관중을 세우고, 경기에 반응하게 한다.
+    /// 절벽 양궁·투석기 사냥의 관중석 — 양옆에 코드 인형 관중을 세우고, 경기에 반응하게 한다.
     /// 화살이 관중석에 실제로 꽂히면 가장 가까운 관객 머리에 화살을 붙인다. 모두 연출이다(판정 무관).
     /// 맵 씬이 뜬 뒤(<see cref="ArcheryCourse.SharedLane"/>이 생긴 뒤) 처음 도는 프레임에 만든다.
     /// </summary>
@@ -23,7 +23,7 @@ namespace LOP
         private readonly ISubscriber<WorldEventBatchToC> batchSubscriber;
         private readonly ArcheryArrowLandings landings;
         private readonly IPlayerContext playerContext;
-        private readonly ArcheryNeedleBoard board;
+        private readonly ArcheryPlankBoard board;
         private readonly ArcheryShootOffNarrator narrator = new ArcheryShootOffNarrator();
 
         private ArcheryCrowdDriver driver;
@@ -53,7 +53,7 @@ namespace LOP
 
         public ArcheryCrowdView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
                                 ISubscriber<WorldEventBatchToC> batchSubscriber, ArcheryArrowLandings landings,
-                                IPlayerContext playerContext, ArcheryNeedleBoard board)
+                                IPlayerContext playerContext, ArcheryPlankBoard board)
         {
             this.course = course;
             this.world = world;
@@ -68,8 +68,8 @@ namespace LOP
         {
             subscription = batchSubscriber.Subscribe(OnWorldEventBatch);
             landings.Landed += OnLanded;
-            board.Clunked += OnClunked;
-            board.Popped += OnPopped;
+            board.Stepped += OnStepped;
+            board.Fell += OnFell;
             board.Decided += OnDecided;
             driver = new GameObject(nameof(ArcheryCrowdDriver)).AddComponent<ArcheryCrowdDriver>();
             driver.View = this;
@@ -79,8 +79,8 @@ namespace LOP
         {
             subscription?.Dispose();
             landings.Landed -= OnLanded;
-            board.Clunked -= OnClunked;
-            board.Popped -= OnPopped;
+            board.Stepped -= OnStepped;
+            board.Fell -= OnFell;
             board.Decided -= OnDecided;
             if (driver != null)
             {
@@ -170,14 +170,16 @@ namespace LOP
             {
                 return false;
             }
-            layout = ArcheryCrowdLayout.Build(lane.Value.ShooterPosition, lane.Value.Forward,
-                                              course.IsCatapult ? ArcheryCrowdLayout.CatapultSideOffset : ArcheryCrowdLayout.SideOffset);
+            layout = course.IsShootOff
+                ? ArcheryCrowdLayout.BuildFestival(lane.Value.ShooterPosition, lane.Value.Forward)
+                : ArcheryCrowdLayout.Build(lane.Value.ShooterPosition, lane.Value.Forward, ArcheryCrowdLayout.CatapultSideOffset);
             director = new ArcheryCrowdDirector(layout.Seats.Count, () => Random.value);
             root = new GameObject("ArcheryCrowd");
 
             foreach (var step in layout.Steps)
             {
-                var box = Part(PrimitiveType.Cube, root.transform, step.Size, new Color(0.55f, 0.47f, 0.4f), keepCollider: true);
+                var box = Part(PrimitiveType.Cube, root.transform, step.Size, course.IsShootOff ? ArcheryShapeBuilder.Hex(step.Size.y > 2f && step.Size.y < 3f || step.Size.y < 1f ? "#B07A45" : "#C38C54")
+                               : new Color(0.55f, 0.47f, 0.4f), keepCollider: true);
                 box.SetPositionAndRotation(step.Center, step.Rotation);
                 var collider = box.GetComponent<Collider>();
                 colliders.Add(collider);
@@ -197,8 +199,8 @@ namespace LOP
 
             for (int i = 0; i < layout.Seats.Count; i++)
             {
-                fans.Add(BuildFan(layout.Seats[i], lane.Value.ShooterPosition));
-                heads.Add(layout.Seats[i].Position + Vector3.up * (1.3f * layout.Seats[i].Scale));
+                fans.Add(course.IsShootOff ? BuildFestivalFan(layout.Seats[i], i) : BuildFan(layout.Seats[i], lane.Value.ShooterPosition));
+                heads.Add(layout.Seats[i].Position + Vector3.up * (HeadHeight * layout.Seats[i].Scale));
             }
             return true;
         }
@@ -232,6 +234,24 @@ namespace LOP
                 BuildSign(fanRoot, signWorldPosition, shooterPosition, SignText(seat.Sign, course.RosterCount));
             }
             return fan;
+        }
+
+        private float HeadHeight => course.IsShootOff ? 1.65f : 1.3f;
+
+        //  동글동글한 몸에 모자를 쓴 관객.
+        private Fan BuildFestivalFan(ArcheryCrowdSeat seat, int index)
+        {
+            var fanRoot = new GameObject("Fan").transform;
+            fanRoot.SetParent(root.transform, false);
+            fanRoot.SetPositionAndRotation(seat.Position, seat.Facing);
+            Color shirt = ArcheryCrowdLayout.FestivalShirts[seat.Shirt];
+            Color skin = ArcheryCrowdLayout.FestivalSkins[seat.Skin];
+            var hats = ArcheryCrowdLayout.FestivalHats;
+            var body = Part(PrimitiveType.Sphere, fanRoot, new Vector3(1f, 1.44f, 0.92f), shirt);
+            body.localPosition = new Vector3(0f, 0.7f, 0f);
+            Part(PrimitiveType.Sphere, fanRoot, Vector3.one * 0.88f, skin).localPosition = new Vector3(0f, HeadHeight, 0f);
+            Part(PrimitiveType.Sphere, fanRoot, new Vector3(0.96f, 0.6f, 0.96f), hats[index * 7 % hats.Length]).localPosition = new Vector3(0f, 1.9f, 0f);
+            return new Fan { Root = fanRoot, LeftArm = Arm(fanRoot, -0.5f, skin), RightArm = Arm(fanRoot, 0.5f, skin), Body = body.GetComponent<Renderer>(), Shirt = shirt };
         }
 
         //  팔은 어깨를 축으로 돈다(0도 = 아래). 막대는 축에서 아래로 매달린다.
@@ -341,7 +361,10 @@ namespace LOP
                         }
                         continue;   // 같은 묶음의 다음 사건도 봐야 한다
                     }
-                    director.OnBandHit(hit.points, Time.time);
+                    if (hit.shooterId == playerContext.entityId)
+                    {
+                        director.OnBandHit(hit.points, Time.time);   // 남의 점수는 화살을 보여 줄 때까지 비밀이다
+                    }
                 }
                 else if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryRoundResult)
                 {
@@ -357,10 +380,10 @@ namespace LOP
             }
         }
 
-        //  바늘이 내려올 때마다 숨을 들이켜고, 터지면 배꼽을 잡는다.
-        private void OnClunked(int index) => director?.React(ArcheryCrowdMood.Gasp, 0.35f, 0.6f, Time.time);
+        //  발판이 벌어질 때마다 숨을 들이켜고, 떨어지면 배꼽을 잡는다.
+        private void OnStepped(int index) => director?.React(ArcheryCrowdMood.Gasp, 0.35f, 0.6f, Time.time);
 
-        private void OnPopped(string id) => director?.React(ArcheryCrowdMood.Laugh, 0.85f, 1.8f, Time.time);
+        private void OnFell(string id) => director?.React(ArcheryCrowdMood.Laugh, 0.85f, 1.8f, Time.time);
 
         private void OnDecided(string champion) => director?.OnMatchEnd(Time.time);
 
@@ -401,7 +424,7 @@ namespace LOP
             }
             var go = new GameObject("HeadArrow");
             go.transform.SetParent(fanRoot, false);
-            go.transform.localPosition = new Vector3(0.05f, 1.4f, 0f);
+            go.transform.localPosition = new Vector3(0.05f, HeadHeight + 0.1f, 0f);
             go.transform.localRotation = Quaternion.LookRotation(new Vector3(0.3f, -0.4f, -1f));
             go.AddComponent<MeshFilter>().sharedMesh = arrowMesh;
             var renderer = go.AddComponent<MeshRenderer>();

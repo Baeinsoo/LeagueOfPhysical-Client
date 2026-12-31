@@ -24,7 +24,7 @@ namespace LOP
         private const float SlamRange = 17f;         // 이 안에서 덮쳐야 흔들리고 소리가 난다
         private const float SlamTrauma = 0.5f;
         private const float BlinkHz = 7f, CrowdHz = 1.6f, CrowdHop = 0.16f;
-        private const int WindLines = 12;
+        private const int WindLines = 18, WideEvery = 3, Chevrons = 3, LinePixels = 16;   // 셋에 하나는 굵고 옅은 띠 — 바람이 부는 자리가 한눈에 보이게
         /// <summary>움직이기 직전 바퀴 그림이 좌우로 떠는 폭(m, 한쪽). 판정은 안 떨므로 눈에 띌 만큼만 — 크면 안 닿았는데 맞은 것처럼 보인다.</summary>
         internal const float ShakeAmplitude = 0.08f;
         private const float ShakeHz = 14f;
@@ -275,11 +275,24 @@ namespace LOP
         //  바람 줄은 판정과 같은 띠(FlappyTailWind)에만 그린다 — 줄이 보이는 곳이 곧 빨라지는 곳이다.
         private void UpdateWind(float view)
         {
-            int used = 0;
+            int used = 0, arrows = 0;
             foreach (FlappyPathMover m in windy)
             {
                 float rear = m.transform.position.x - m.RearOffset;
                 if (rear < m.WindFromX || rear > m.WindToX || Mathf.Abs(rear - view) > ViewHalf + FlappyTailWind.Length) { continue; }
+                //  » 표시가 열차 쪽으로 흐른다 — 대시 버튼과 같은 모양이라 "여기 들어가면 빨라진다"로 읽힌다.
+                for (int i = 0; i < Chevrons; i++, arrows++)
+                {
+                    float behind = FlappyTailWind.Length - Mathf.Repeat(clock * 5f + i * FlappyTailWind.Length / Chevrons, FlappyTailWind.Length);
+                    float x = rear - behind;
+                    FlappyTailWind.Band(behind, out float low, out float high);
+                    float slope = Mathf.Atan2(m.Path.HeightAt(x + 0.5f) - m.Path.HeightAt(x - 0.5f), 1f) * Mathf.Rad2Deg;
+                    SpriteRenderer arrow = Chevron(arrows);
+                    arrow.transform.SetPositionAndRotation(new Vector3(x, m.Path.HeightAt(x) + (low + high) * 0.5f, 0.38f), Quaternion.Euler(0f, 0f, slope));
+                    float edge = Mathf.Min(1f, Mathf.Min(behind / 1.2f, (FlappyTailWind.Length - behind) / 1.8f));
+                    arrow.color = new Color(0.72f, 0.95f, 1f, 0.75f * edge);
+                    arrow.enabled = true;
+                }
                 for (int i = 0; i < WindLines; i++, used++)
                 {
                     SpriteRenderer line = Line(used);
@@ -289,13 +302,15 @@ namespace LOP
                     float above = Mathf.Lerp(low + 0.25f, high - 0.25f, i * 0.618f % 1f);
                     float slope = Mathf.Atan2(m.Path.HeightAt(x + 0.5f) - m.Path.HeightAt(x - 0.5f), 1f) * Mathf.Rad2Deg;
                     line.transform.SetPositionAndRotation(new Vector3(x, m.Path.HeightAt(x) + above, 0.4f), Quaternion.Euler(0f, 0f, slope));
-                    line.transform.localScale = new Vector3(1.5f, 0.075f, 1f);
+                    bool wide = i % WideEvery == 0;
+                    line.transform.localScale = wide ? new Vector3(3.4f, 0.5f * LinePixels, 1f) : new Vector3(1.9f, 0.09f * LinePixels, 1f);   // (길이, 두께) m
                     float fade = Mathf.Min(1f, behind / 0.8f);
-                    line.color = new Color(1f, 1f, 1f, 0.85f * fade * FlappyTailWind.Strength(Mathf.Max(0.01f, behind), above));
+                    line.color = (wide ? new Color(0.6f, 0.9f, 1f, 0.3f) : new Color(1f, 1f, 1f, 0.8f)) * new Color(1f, 1f, 1f, 0.9f * fade * FlappyTailWind.Strength(Mathf.Max(0.01f, behind), above));
                     line.enabled = true;
                 }
             }
             for (int i = used; i < lines.Count; i++) { lines[i].enabled = false; }
+            for (int i = arrows; i < chevrons.Count; i++) { chevrons[i].enabled = false; }
         }
 
         //  묶인 쪽은 가만히 있고 풀린 쪽(양쪽이 묶였으면 가운데)이 크게 물결친다.
@@ -368,6 +383,45 @@ namespace LOP
             return root.transform;
         }
 
+        private readonly List<SpriteRenderer> chevrons = new List<SpriteRenderer>();
+        private Texture2D chevronTexture;
+        private Sprite chevronSprite;
+
+        private SpriteRenderer Chevron(int i)
+        {
+            Root();
+            if (chevronSprite == null)
+            {
+                //  » 한 개(가로 1.6 m, 세로 1.6 m). 가장자리는 한두 점에 걸쳐 옅게 해 계단이 안 보인다.
+                const int size = 64;
+                chevronTexture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "FlappyWindChevron" };
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float u = (x + 0.5f) / size, v = Mathf.Abs((y + 0.5f) / size * 2f - 1f);
+                        float a = 0f;
+                        foreach (float tip in new[] { 0.55f, 0.95f })
+                        {
+                            float d = Mathf.Abs(u - (tip - 0.1f - v * 0.36f));   // 꺾인 띠 한가운데까지의 가로 거리
+                            a = Mathf.Max(a, Mathf.Clamp01((0.085f - d) * size / 1.5f));
+                        }
+                        chevronTexture.SetPixel(x, y, new Color(1f, 1f, 1f, a * Mathf.Clamp01((0.94f - v) * size / 3f)));
+                    }
+                }
+                chevronTexture.Apply();
+                chevronSprite = Sprite.Create(chevronTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size / 1.6f);
+            }
+            while (chevrons.Count <= i)
+            {
+                var r = new GameObject("WindChevron").AddComponent<SpriteRenderer>();
+                r.transform.SetParent(root.transform, false);
+                r.sprite = chevronSprite;
+                chevrons.Add(r);
+            }
+            return chevrons[i];
+        }
+
         private SpriteRenderer Line(int i)
         {
             Root();
@@ -401,8 +455,9 @@ namespace LOP
 
         public void Dispose()
         {
-            foreach (Object o in new Object[] { root, lineSprite, lineTexture, puffSprite, puffTexture }) { Drop(o); }
+            foreach (Object o in new Object[] { root, chevronSprite, chevronTexture, lineSprite, lineTexture, puffSprite, puffTexture }) { Drop(o); }
             lines.Clear();
+            chevrons.Clear();
             puffs.Clear();
             Forget();
         }

@@ -27,6 +27,7 @@ namespace LOP
         Clack,
         Tap,
         Hiss,
+        Whoosh,
     }
 
     /// <summary>

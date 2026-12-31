@@ -18,6 +18,7 @@ namespace LOP
         private const float ShakeAmplitude = 0.35f;
         private const float ShakeFrequency = 55f;   // 라디안/초 — 0.15초에 한두 번 흔들린다
         private const float LineFadeSeconds = 0.15f;
+        private const float WindLineAlpha = 0.6f;
         private const int LineCount = 16;
         private const float LineSpeed = 2600f;       // 화면 픽셀/초
         private const float TrailSeconds = 0.25f;
@@ -40,6 +41,10 @@ namespace LOP
         internal System.Action<Vector3> applyShake;
         internal int ShakeCount { get; private set; }
         internal float SpeedLineAlpha => lineAlpha;
+        private float wind;
+
+        /// <summary>내가 열차 꼬리 바람을 얼마나 받고 있나(0~1). 대시보다 옅은 속도선이 흐른다.</summary>
+        public void SetWind(float strength) => wind = Mathf.Clamp01(strength);
         internal TrailRenderer TrailOf(string entityId) => trails.TryGetValue(entityId, out var t) ? t : null;
 
         public FlappyDashFx(IPlayerContext playerContext, GameFramework.World.EntityRegistry entityRegistry,
@@ -109,7 +114,7 @@ namespace LOP
 
         private void UpdateLines(float deltaTime, bool dashing)
         {
-            lineAlpha = dashing ? 1f : Mathf.MoveTowards(lineAlpha, 0f, deltaTime / LineFadeSeconds);
+            lineAlpha = dashing ? 1f : Mathf.MoveTowards(lineAlpha, wind * WindLineAlpha, deltaTime / LineFadeSeconds);
             if (lineAlpha <= 0f)
             {
                 if (overlay != null) { overlay.SetActive(false); }
@@ -206,7 +211,7 @@ namespace LOP
             return gradient;
         }
 
-        private static UnityEngine.Transform DefaultViewLookup(string entityId)
+        internal static UnityEngine.Transform DefaultViewLookup(string entityId)
         {
             foreach (var view in Object.FindObjectsByType<LOPEntityView>(FindObjectsSortMode.None))
             {

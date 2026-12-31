@@ -30,6 +30,8 @@ MonoBehaviour:
   seaSeconds: 0.5
   plankStiffness: 520
   plankDamping: 11
+  bodyStiffness: 210
+  bodyDamping: 11
   targetFace: {fileID: 2800000, guid: 36824f98d9ec5481380616f8a7671cb6, type: 3}
   meadowGrass: {fileID: 2800000, guid: b69d7f6ef6d884a17b4bae1eda5bb3b9, type: 3}
   reticleCalmScale: 0.62

@@ -12,6 +12,10 @@ namespace LOP.UI
         public string Id;
         public string Name;
         public string Value;
+        /// <summary>이번에 잃는 칸("-2칸"). 없으면 빈 글자.</summary>
+        public string Loss;
+        /// <summary>이번 라운드 1등 — 금색.</summary>
+        public bool Top;
         public Color Color;
         public Vector3 World;
         public bool IsMe;
@@ -30,6 +34,8 @@ namespace LOP.UI
         public bool Out;
         /// <summary>한 발에 떨어질 수 있다.</summary>
         public bool Low;
+        /// <summary>방금 벌어졌다.</summary>
+        public bool Hurt;
         public bool Shot;
     }
 
@@ -45,6 +51,8 @@ namespace LOP.UI
         private static readonly string[] pointTexts = Enumerable.Range(0, 11).Select(n => n + "점").ToArray();
 
         public static string StepText(int steps) => steps >= 0 && steps < stepTexts.Length ? stepTexts[steps] : steps + "칸";
+        private static readonly string[] lossTexts = Enumerable.Range(0, 9).Select(n => "-" + n + "칸").ToArray();
+        private static string LossText(int steps) => steps < lossTexts.Length ? lossTexts[steps] : "-" + steps + "칸";
         private static string PointText(int points) => points >= 0 && points < pointTexts.Length ? pointTexts[points] : points + "점";
 
         private readonly GameFramework.Runner.IRunner runner;
@@ -71,8 +79,7 @@ namespace LOP.UI
         private float splashedAt = float.NegativeInfinity;
         private float steppedAt = float.NegativeInfinity;
         private float tenPushedAt = float.NegativeInfinity;
-        /// <summary>발판이 벌어지기 시작하면 이름표가 점수에서 남은 칸으로 바뀐다.</summary>
-        private const float ScoreSeconds = 0.6f;
+        private const float HurtSeconds = 0.45f;
         private const float FallTagSeconds = 0.9f;
 
         private string toast = string.Empty;
@@ -101,6 +108,9 @@ namespace LOP.UI
 
         /// <summary>결과 화면인가 — 위 막대와 순위표를 감추고 알림을 아래로 내린다.</summary>
         public bool OnStage => cameraRig.HidesTarget;
+
+        /// <summary>과녁을 가리지 않게 아래에 띄우는 알림인가.</summary>
+        public bool ToastLow { get; private set; }
 
         public string Toast => now < toastUntil ? toast : string.Empty;
 
@@ -215,7 +225,8 @@ namespace LOP.UI
         private int lastSeatRound = -1;
         private int labelledRound = -1;
 
-        private bool Moves(int round) => config.Range.Stands[round].LateralSpan > 0f;
+        private bool Moves(int round) => course.RoundStandAt(round).LateralSpan > 0f || Rises(round);
+        private bool Rises(int round) => course.RoundStandAt(round).VerticalSpan > 0f;
 
         //  새 라운드의 과녁이 서면 조준을 그 옆에 놓고, 알릴 것이 있으면 알린다.
         private void UpdateRound(long tick, long start)
@@ -237,21 +248,22 @@ namespace LOP.UI
             if (round == 0) { Say("1등보다 못 쏜 만큼 발판이 벌어져요!", 2.2f); }
             else if (round == 1 && board.TenPushSteps > 0) { Say($"10점을 쏘면 남들 발판이 {board.TenPushSteps}칸 더!", 1.8f); }
             else if (round == course.StepCount - 1) { Say("마지막 한 발!", 1.3f); }
+            else if (Rises(round) && Rises(round - 1) == false) { Say("과녁이 오르내려요", 1.2f); }
             else if (Moves(round) && Moves(round - 1) == false) { Say("과녁이 움직여요", 1.2f); }
             else if (board.TryGet(gameDataStore.userEntityId, out var line) && line.Danger) { Say("침착해… 아직 괜찮아", 1.3f); }
         }
 
-        //  모두를 보는 화면이 열리면 이번 화살로 내가 어떻게 됐는지 알린다.
+        //  발판 차례가 되면 이번 화살로 내가 어떻게 됐는지 알린다.
         private void UpdateResultToast()
         {
-            if (resultTracker.Version == toastedResult || board.OnStage == false)
+            if (resultTracker.Version == toastedResult || board.CountsSteps == false)
             {
                 return;
             }
             toastedResult = resultTracker.Version;
             string text = ResultToast(resultTracker.ByRank, gameDataStore.userEntityId, board.RosterCount, NameOf,
                                      board.TenPushSteps);
-            if (text != null) { Say(text, 1.6f); }
+            if (text != null) { Say(text, 1.6f, low: true); }
         }
 
         /// <summary>이번 라운드를 한 줄로. <paramref name="nameOf"/>는 이름을 알려 준다.</summary>
@@ -288,10 +300,11 @@ namespace LOP.UI
             return $"1등보다 {best - mine}점 모자라서 {ArcherySteps.LossOf(mine, best)}칸 벌어져요";
         }
 
-        private void Say(string text, float seconds)
+        private void Say(string text, float seconds, bool low = false)
         {
             toast = text;
             toastUntil = now + seconds;
+            ToastLow = low;
         }
 
         //  새 라운드 과녁이 화면에 바로 보이게 돌려 둔다. 결과를 보는 동안 일어나 돌아가는 것이 안 보인다.
@@ -335,7 +348,10 @@ namespace LOP.UI
             {
                 return;
             }
-            bool scores = board.OnStage && board.StageTime < ScoreSeconds;
+            //  벌어지기 전에는 점수와 잃을 칸, 벌어지기 시작하면 남은 칸.
+            bool scores = board.OnStage && board.ShowTime < board.Show.StepAt(0);
+            int best = 0;
+            foreach (var p in resultTracker.ByRank) { best = Mathf.Max(best, p.Points); }
             foreach (var id in board.Ids)
             {
                 if (board.TryGet(id, out var line) == false || line.FallAge > FallTagSeconds
@@ -348,6 +364,8 @@ namespace LOP.UI
                     Id = id, Name = NameOf(id), Color = ColorOf(id), World = at, IsMe = id == gameDataStore.userEntityId,
                     Danger = line.Fallen || line.Danger,
                     Value = line.Fallen ? "어라?" : scores && line.InShow ? PointText(line.Points) : StepText(line.Count),
+                    Loss = scores && line.InShow && line.Loss > 0 ? LossText(line.Loss) : string.Empty,
+                    Top = scores && line.InShow && line.Points == best && best > 0,
                 });
             }
         }
@@ -361,7 +379,7 @@ namespace LOP.UI
                 if (board.TryGet(id, out var line) == false) { continue; }
                 var row = new ArcheryPlankRow
                 {
-                    Id = id, Name = NameOf(id), Color = ColorOf(id), Steps = line.Count, Out = line.Fallen, Low = line.Danger,
+                    Id = id, Name = NameOf(id), Color = ColorOf(id), Steps = line.Count, Out = line.Fallen, Low = line.Danger, Hurt = line.SinceStep < HurtSeconds,
                     IsMe = id == gameDataStore.userEntityId,
                     Shot = line.Fallen == false && board.Showing == false && revealView.HasShot(id, round),
                 };

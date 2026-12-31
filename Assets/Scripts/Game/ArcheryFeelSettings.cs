@@ -40,6 +40,9 @@ namespace LOP
         [Tooltip("고무줄처럼 벌어지는 세기와 잦아드는 빠르기")]
         [Min(1f)] public float plankStiffness = 520f;
         [Min(0f)] public float plankDamping = 11f;
+        [Tooltip("몸이 벌어진 발판을 뒤늦게 따라가는 세기. 작을수록 늦게 따라간다")]
+        [Min(1f)] public float bodyStiffness = 210f;
+        [Min(0f)] public float bodyDamping = 11f;
 
         [Header("절벽 양궁 — 그림")]
         [Tooltip("과녁 면 그림. 비면 띠 색만 칠한 과녁이 선다")]

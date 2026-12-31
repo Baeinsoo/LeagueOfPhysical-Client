@@ -8,6 +8,7 @@ namespace LOP
     public sealed class ArcheryPlankSound : IStartable, ITickable, System.IDisposable
     {
         private const float OthersVolume = 0.4f;
+        private const float HeartbeatEvery = 0.85f;
 
         private static readonly ArcherySfx[] Stretches = { ArcherySfx.Stretch1, ArcherySfx.Stretch2, ArcherySfx.Stretch3 };
         private static readonly (float at, ArcherySfx sfx)[] FallSounds =
@@ -27,12 +28,16 @@ namespace LOP
         private readonly Dictionary<string, int> falling = new Dictionary<string, int>();
         private readonly List<string> done = new List<string>();
         private readonly List<string> names = new List<string>();
+        private readonly GameFramework.World.EntityRegistry entityRegistry;
+        private float nextHeartbeat;
+        private bool hushed;
         private bool listening;
 
         public ArcheryPlankSound(ArcheryCourse course, ArcheryPlankBoard board, IArcherySound sound, IHaptics haptics,
-                                 IGameDataStore gameDataStore)
+                                 IGameDataStore gameDataStore, GameFramework.World.EntityRegistry entityRegistry)
         {
             this.course = course; this.board = board; this.sound = sound; this.haptics = haptics; this.gameDataStore = gameDataStore;
+            this.entityRegistry = entityRegistry;
         }
 
         public void Start()
@@ -67,6 +72,7 @@ namespace LOP
                 return;
             }
             board.Refresh(Time.time);
+            HearHeart(Time.time);
             if (falling.Count == 0)
             {
                 return;
@@ -87,6 +93,26 @@ namespace LOP
             }
             foreach (var id in done) { falling.Remove(id); }
             done.Clear();
+        }
+
+        //  모두의 발판이 벌어지기 직전의 정적에 한 번, 그리고 한 발이면 떨어질 수 있을 때 활을 당기는 동안 두근거린다.
+        private void HearHeart(float now)
+        {
+            if (board.Hush && hushed == false) { sound.Play(ArcherySfx.Heartbeat); }
+            hushed = board.Hush;
+
+            string me = gameDataStore.userEntityId;
+            bool drawing = me != null && entityRegistry.Get(me)?.Get<ArcheryAim>()?.Drawing == true;
+            if (drawing == false || board.TryGet(me, out var line) == false || line.Danger == false)
+            {
+                nextHeartbeat = 0f;
+                return;
+            }
+            if (now >= nextHeartbeat)
+            {
+                nextHeartbeat = now + HeartbeatEvery;
+                sound.Play(ArcherySfx.Heartbeat, 0.6f);
+            }
         }
 
         private bool IsMe(string id) => id == gameDataStore.userEntityId;

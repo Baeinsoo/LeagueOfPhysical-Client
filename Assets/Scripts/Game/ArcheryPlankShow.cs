@@ -19,17 +19,17 @@ namespace LOP
         public const float SurfaceAt = SplashAt + 0.35f;
 
         /// <summary>결과가 열린 뒤 <paramref name="t"/>초까지 벌어진 칸 수(이번에 잃은 만큼까지).</summary>
-        public static int StepsDone(float t, int shooters, int loss, bool tenPush = false)
+        public static int StepsDone(float t, in ArcheryResultShow show, int loss)
         {
             int done = 0;
-            while (done < loss && t >= ArcheryResultShow.StepAt(shooters, done, tenPush)) { done++; }
+            while (done < loss && t >= show.StepAt(done)) { done++; }
             return done;
         }
 
         /// <summary>남은 칸이 0이 되는 때. 안 떨어지면 무한대.</summary>
-        public static float FallAt(int before, int loss, int shooters, bool tenPush = false)
+        public static float FallAt(int before, int loss, in ArcheryResultShow show)
             => loss <= 0 || loss < before ? float.PositiveInfinity
-               : ArcheryResultShow.StepAt(shooters, Mathf.Max(1, before) - 1, tenPush);
+               : show.StepAt(Mathf.Max(1, before) - 1);
     }
 
     /// <summary>

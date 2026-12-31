@@ -71,7 +71,7 @@ namespace LOP.UI
             DrawTags();
 
             string toast = _viewModel.Toast;
-            if (toast.Length > 0) { _toast.text = toast; }   // 사라지는 동안에는 글을 그대로 둔다
+            if (toast.Length > 0) { _toast.text = toast; _toast.EnableInClassList("is-low", _viewModel.ToastLow); }   // 사라지는 동안에는 글을 그대로 둔다
             _toast.EnableInClassList("is-on", toast.Length > 0);
 
             _flash.style.opacity = _viewModel.FlashAlpha;
@@ -156,13 +156,14 @@ namespace LOP.UI
                 view.Root.EnableInClassList("is-me", row.IsMe);
                 view.Root.EnableInClassList("is-out", row.Out);
                 view.Root.EnableInClassList("is-low", row.Low);
+                view.Root.EnableInClassList("is-hurt", row.Hurt);
             }
         }
 
         private sealed class Tag
         {
             public VisualElement Root;
-            public Label Name, Value;
+            public Label Name, Value, Loss;
             public bool Used;
         }
 
@@ -190,6 +191,9 @@ namespace LOP.UI
                 view.Root.EnableInClassList("is-danger", t.Danger);
                 view.Name.text = t.Name;
                 view.Value.text = t.Value;
+                view.Loss.text = t.Loss;
+                view.Loss.style.display = t.Loss.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                view.Root.EnableInClassList("is-top", t.Top);
             }
             foreach (var pair in _tagViews)
             {
@@ -203,6 +207,7 @@ namespace LOP.UI
             tag.Root.AddToClassList("shootoff-tag");
             tag.Name = TagLabel(tag.Root, "shootoff-tag-text");
             tag.Value = TagLabel(tag.Root, "shootoff-tag-text");
+            tag.Loss = TagLabel(tag.Root, "shootoff-tag-loss");
             _tags.Add(tag.Root);
             return tag;
         }

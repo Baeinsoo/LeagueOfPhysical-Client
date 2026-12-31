@@ -44,6 +44,9 @@
 .shootoff-row .shootoff-row-shot { font-size: 18px; opacity: 0.75; margin-left: 8px; margin-right: 10px; }
 .shootoff-row.is-me Label { color: rgb(255, 226, 90); }
 .shootoff-row.is-low .shootoff-row-steps { color: rgb(255, 138, 122); }
+.shootoff-row { transition-property: scale; transition-duration: 0.12s; transform-origin: left; }
+.shootoff-row.is-hurt { scale: 1.16; }
+.shootoff-row.is-hurt Label { color: rgb(255, 96, 82); }
 .shootoff-row.is-out { opacity: 0.45; }
 
 /* 결과 화면에서 머리 위 이름표 — 아래 가운데가 그 자리에 온다. */
@@ -58,6 +61,9 @@
 }
 .shootoff-tag-text { padding: 0; margin: 0; font-size: 25px; color: rgb(255, 255, 255); -unity-text-align: middle-center; white-space: nowrap; }
 .shootoff-tag.is-me .shootoff-tag-text { color: rgb(255, 226, 90); }
+.shootoff-tag-loss { padding: 0 8px; margin: 3px 0 0 0; font-size: 23px; color: rgb(255, 255, 255); background-color: rgb(232, 57, 47); -unity-text-align: middle-center; white-space: nowrap; border-top-left-radius: 8px; border-top-right-radius: 8px; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+.shootoff-tag.is-top { background-color: rgb(255, 196, 38); scale: 1.12; }
+.shootoff-tag.is-top .shootoff-tag-text { color: rgb(74, 44, 8); }
 .shootoff-tag.is-danger { background-color: rgb(232, 57, 47); }
 .shootoff-tag.is-danger .shootoff-tag-text { color: rgb(255, 255, 255); }
 
@@ -76,7 +82,7 @@
     transition-duration: 0.2s;
 }
 .shootoff-toast.is-on { opacity: 1; }
-.is-stage .shootoff-toast { top: auto; bottom: 2.5%; }
+.shootoff-toast.is-low, .is-stage .shootoff-toast { top: auto; bottom: 2.5%; }
 .is-stage .shootoff-top, .is-stage .shootoff-board { display: none; }
 
 /* 내 점수. */

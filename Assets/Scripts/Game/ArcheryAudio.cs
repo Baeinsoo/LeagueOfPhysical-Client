@@ -12,7 +12,7 @@ namespace LOP
     public enum ArcherySfx
     {
         Splash, Stretch1, Stretch2, Stretch3, Snap, Patter, Whistle, Quack,
-        CliffShot, CliffThunk, CliffBull, CliffMiss, CliffTimeUp, CliffWin,
+        CliffShot, CliffThunk, CliffBull, CliffMiss, CliffTimeUp, CliffWin, Heartbeat,
         Release, Balloon, Melon, Plate, Rocket, Bell, Pinata, Thunk, Crunch, Suction, Wrong,
         Nice, Combo1, Combo2, Combo3, Combo4, Golden,
         Draw, Cue, Pop, Whoops, TaDa, Cheer, CliffRoar, Boo, RoundStart, RoundEnd,
@@ -155,6 +155,8 @@ namespace LOP
                 case ArcherySfx.CliffThunk: return new[] { Hiss(0.05f, 1900, 0.55f), Hiss(0.14f, 240, 0.88f), T(150, 55, 0.16f, Wave.Sine, 0.38f), T(300, 140, 0.09f, Wave.Triangle, 0.2f) };
                 //  10점에 겹치는 종소리 셋.
                 case ArcherySfx.CliffBull: return new[] { T(1046, 1046, 0.5f, Wave.Sine, 0.13f, 0.04f), T(1568, 1568, 0.5f, Wave.Sine, 0.13f, 0.095f), T(2093, 2093, 0.5f, Wave.Sine, 0.13f, 0.15f) };
+                //  두근. 낮은 음만으로는 폰 스피커에서 안 들려 한 옥타브 위를 섞는다.
+                case ArcherySfx.Heartbeat: return new[] { T(95, 55, 0.13f, Wave.Sine, 0.6f), T(190, 110, 0.09f, Wave.Triangle, 0.22f), T(80, 48, 0.15f, Wave.Sine, 0.45f, 0.2f), T(160, 95, 0.1f, Wave.Triangle, 0.16f, 0.2f) };
                 case ArcherySfx.CliffMiss: return new[] { Hiss(0.1f, 700, 0.2f) };
                 case ArcherySfx.CliffTimeUp: return new[] { T(170, 90, 0.45f, Wave.Square, 0.08f) };
                 case ArcherySfx.CliffWin: return new[] { Hiss(0.4f, 700, 0.9f), T(659, 659, 0.25f, Wave.Square, 0.05f), T(880, 880, 0.25f, Wave.Square, 0.05f, 0.07f), T(1175, 1175, 0.25f, Wave.Square, 0.05f, 0.14f) };

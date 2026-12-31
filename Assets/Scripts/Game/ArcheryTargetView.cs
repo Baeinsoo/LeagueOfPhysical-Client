@@ -260,7 +260,7 @@ namespace LOP
 
         private void PlaceRail(bool shown)
         {
-            shown = shown && course.IsShootOff && targets.Count > 0 && targets[0].LateralSpan > 0f && course.SharedLane.HasValue;
+            shown = shown && course.IsShootOff && targets.Count > 0 && (targets[0].LateralSpan > 0f || targets[0].BobAmplitude > 0f) && course.SharedLane.HasValue;
             if (_rail == null)
             {
                 if (shown == false) { return; }
@@ -271,7 +271,17 @@ namespace LOP
             if (shown)
             {
                 Vector3 at = targets[0].Origin - targets[0].Facing * 0.3f;
-                at.y = course.SharedLane.Value.ShooterPosition.y + 0.12f;
+                float ground = course.SharedLane.Value.ShooterPosition.y;
+                if (targets[0].BobAmplitude > 0f)
+                {
+                    //  오르내리는 과녁은 뒤에 세운 기둥을 탄다.
+                    float top = at.y + targets[0].BobAmplitude + targets[0].Radius + 0.5f;
+                    at.y = (ground + top) * 0.5f;
+                    _rail.transform.SetPositionAndRotation(at, Quaternion.LookRotation(targets[0].Facing));
+                    _rail.transform.localScale = new Vector3(0.34f, top - ground, 0.24f);
+                    return;
+                }
+                at.y = ground + 0.12f;
                 _rail.transform.SetPositionAndRotation(at, Quaternion.LookRotation(targets[0].Facing));
                 _rail.transform.localScale = new Vector3(targets[0].LateralSpan + 3f, 0.16f, 0.5f);
             }

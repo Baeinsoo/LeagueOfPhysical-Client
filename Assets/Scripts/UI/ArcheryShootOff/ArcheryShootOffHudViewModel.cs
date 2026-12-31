@@ -28,6 +28,8 @@ namespace LOP.UI
         public int Steps;
         public bool IsMe;
         public bool Out;
+        /// <summary>한 발에 떨어질 수 있다.</summary>
+        public bool Low;
         public bool Shot;
     }
 
@@ -68,6 +70,7 @@ namespace LOP.UI
         private float now;
         private float splashedAt = float.NegativeInfinity;
         private float steppedAt = float.NegativeInfinity;
+        private float tenPushedAt = float.NegativeInfinity;
         /// <summary>발판이 벌어지기 시작하면 이름표가 점수에서 남은 칸으로 바뀐다.</summary>
         private const float ScoreSeconds = 0.6f;
         private const float FallTagSeconds = 0.9f;
@@ -168,12 +171,14 @@ namespace LOP.UI
         {
             this.now = now;
             board.Refresh(now);
-            FlashAlpha = ArcheryBullseyeFx.FlashAlpha(now - hitView.BullAt, feel.flashSeconds, feel.flashPeak);
+            FlashAlpha = Mathf.Max(ArcheryBullseyeFx.FlashAlpha(now - hitView.BullAt, feel.flashSeconds, feel.flashPeak),
+                                   ArcheryBullseyeFx.FlashAlpha(now - tenPushedAt, feel.flashSeconds, feel.flashTenPushPeak));
             if (cameraController != null)
             {
                 //  모두 내가 쏜 뒤의 일이라 조준을 안 흔든다.
                 cameraController.ShakeRollDegrees = Roll(hitView.ShakeAt, feel.shakeBullSeconds)
-                                                    + Roll(steppedAt, feel.shakeStepSeconds) + Roll(splashedAt, feel.shakeSplashSeconds);
+                                                    + Roll(steppedAt, feel.shakeStepSeconds)
+                                                    + Roll(tenPushedAt, feel.shakeTenPushSeconds) + Roll(splashedAt, feel.shakeSplashSeconds);
             }
             if (runner?.tickUpdater == null || runner.tickUpdater.interval <= 0d)
             {
@@ -230,6 +235,7 @@ namespace LOP.UI
             }
             toastedRound = round;
             if (round == 0) { Say("1등보다 못 쏜 만큼 발판이 벌어져요!", 2.2f); }
+            else if (round == 1 && course.TenPushSteps > 0) { Say($"10점을 쏘면 남들 발판이 {course.TenPushSteps}칸 더!", 1.8f); }
             else if (round == course.StepCount - 1) { Say("마지막 한 발!", 1.3f); }
             else if (Moves(round) && Moves(round - 1) == false) { Say("과녁이 움직여요", 1.2f); }
             else if (board.TryGet(gameDataStore.userEntityId, out var line) && line.Danger) { Say("침착해… 아직 괜찮아", 1.3f); }
@@ -243,31 +249,40 @@ namespace LOP.UI
                 return;
             }
             toastedResult = resultTracker.Version;
-            string text = ResultToast(resultTracker.ByRank, gameDataStore.userEntityId, board.RosterCount, NameOf);
+            string text = ResultToast(resultTracker.ByRank, gameDataStore.userEntityId, board.RosterCount, NameOf,
+                                     course.TenPushSteps);
             if (text != null) { Say(text, 1.6f); }
         }
 
         /// <summary>이번 라운드를 한 줄로. <paramref name="nameOf"/>는 이름을 알려 준다.</summary>
-        public static string ResultToast(IReadOnlyList<ArcheryRoundPlacement> placements, string me, int rosterCount, Func<string, string> nameOf)
+        public static string ResultToast(IReadOnlyList<ArcheryRoundPlacement> placements, string me, int rosterCount, Func<string, string> nameOf,
+                                         int tenPushSteps = 0)
         {
             if (placements.Count == 0)
             {
                 return null;
             }
             int best = ArcherySteps.BestOf(placements, rosterCount);
+            int tenPush = ArcherySteps.TenPushOf(placements, rosterCount, tenPushSteps);
             int mine = -1, tops = 0, mostLost = 0;
             string top = null;
             foreach (var p in placements)
             {
                 if (p.ShooterId == me) { mine = p.Points; }
                 if (p.Points == best) { tops++; top ??= p.ShooterId; }
-                mostLost = Mathf.Max(mostLost, ArcherySteps.LossOf(p.Points, best));
+                mostLost = Mathf.Max(mostLost, ArcherySteps.LossOf(p.Points, best, tenPush));
             }
             if (rosterCount <= 1)
             {
                 return mostLost == 0 ? "좋아요! 발판이 그대로예요" : $"{best - mine}점 모자라서 {mostLost}칸 벌어져요";
             }
             if (mostLost == 0) { return "모두 똑같이 쐈어요. 모두 무사해요!"; }
+            if (tenPush > 0)
+            {
+                if (mine == best) { return tops == 1 ? $"나의 10점! 모두 {tenPush}칸 더!" : $"10점! 못 쏜 사람은 {tenPush}칸 더!"; }
+                string who = tops == 1 ? $"{nameOf(top)} 10점!" : $"10점이 {tops}명!";
+                return mine < 0 ? $"{who} 모두 {tenPush}칸 더!" : $"{who} 나는 {ArcherySteps.LossOf(mine, best, tenPush)}칸 벌어져요";
+            }
             if (mine < 0) { return $"{nameOf(top)} 1등!"; }
             if (mine == best) { return tops == 1 ? "내가 1등! 못 따라온 사람은 큰일!" : "공동 1등! 나는 그대로"; }
             return $"1등보다 {best - mine}점 모자라서 {ArcherySteps.LossOf(mine, best)}칸 벌어져요";
@@ -346,7 +361,7 @@ namespace LOP.UI
                 if (board.TryGet(id, out var line) == false) { continue; }
                 var row = new ArcheryPlankRow
                 {
-                    Id = id, Name = NameOf(id), Color = ColorOf(id), Steps = line.Count, Out = line.Fallen,
+                    Id = id, Name = NameOf(id), Color = ColorOf(id), Steps = line.Count, Out = line.Fallen, Low = line.Danger,
                     IsMe = id == gameDataStore.userEntityId,
                     Shot = line.Fallen == false && board.Showing == false && revealView.HasShot(id, round),
                 };
@@ -379,7 +394,8 @@ namespace LOP.UI
 
         private void OnStepped(int index)
         {
-            if (board.IsStepping(gameDataStore.userEntityId, index)) { steppedAt = now; }
+            if (board.IsTenPush(index)) { tenPushedAt = now; }
+            else if (board.IsStepping(gameDataStore.userEntityId, index)) { steppedAt = now; }
         }
 
         private void OnSplashed(string id)

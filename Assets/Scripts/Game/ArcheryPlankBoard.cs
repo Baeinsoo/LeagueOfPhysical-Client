@@ -20,11 +20,12 @@ namespace LOP
         public readonly float FallAge;
 
         public bool Fallen => FallAge >= 0f;
-        public bool Danger => Fallen == false && Count <= ArcheryPlankShow.DangerSteps;
+        /// <summary>한 발에 떨어질 수 있다.</summary>
+        public readonly bool Danger;
 
-        public ArcheryPlankLine(int count, bool inShow, bool hit, int points, int loss, float sinceStep, float fallAge)
+        public ArcheryPlankLine(int count, bool inShow, bool hit, int points, int loss, float sinceStep, float fallAge, bool danger)
         {
-            Count = count; InShow = inShow; Hit = hit; Points = points; Loss = loss; SinceStep = sinceStep; FallAge = fallAge;
+            Count = count; InShow = inShow; Hit = hit; Points = points; Loss = loss; SinceStep = sinceStep; FallAge = fallAge; Danger = danger;
         }
     }
 
@@ -61,6 +62,7 @@ namespace LOP
         private int seen;           // 지금까지 함께 있던 사수 수. 코스가 명단 수를 모를 때만 쓴다
         private int seenVersion;
         private int stepsHeard;
+        private int tenPush;        // 이번 라운드에 누가 10점을 쏘아 모두가 더 잃는 칸
         private float openedAt = float.NegativeInfinity;
         private float showSeconds;
         private bool lastRound;
@@ -115,6 +117,12 @@ namespace LOP
 
         public int RosterCount => course != null && course.RosterCount > 0 ? course.RosterCount : Mathf.Max(1, seen);
         public int StartSteps => ArcherySteps.StartSteps(RosterCount);
+
+        /// <summary>한 라운드에 잃을 수 있는 가장 많은 칸.</summary>
+        private int MostLoss => ArcherySteps.MaxLossPerArrow + (course != null ? course.TenPushSteps : 0);
+
+        /// <summary>이 박자가 누군가의 10점 때문에 못 쏜 사람 모두가 함께 벌어지는 박자인가.</summary>
+        public bool IsTenPush(int index) => index < tenPush;
         /// <summary>엔티티 id 순서로 늘 정렬돼 있다.</summary>
         public List<string> Ids => ids;
 
@@ -166,10 +174,10 @@ namespace LOP
         private void Skip(float now)
         {
             openedAt = now - LongAgo;
-            stepsHeard = ArcherySteps.MaxLossPerArrow;
+            stepsHeard = MostLoss;
             foreach (var e in entries.Values)
             {
-                float fallAt = ArcheryPlankShow.FallAt(Before(e), e.Loss, Shooters);
+                float fallAt = ArcheryPlankShow.FallAt(Before(e), e.Loss, Shooters, tenPush > 0);
                 if (float.IsNaN(e.FellAt) && float.IsInfinity(fallAt) == false)
                 {
                     e.FellAt = openedAt + fallAt;
@@ -253,6 +261,7 @@ namespace LOP
                 e.InRound = false;
             }
             int best = ArcherySteps.BestOf(result.placements, RosterCount);
+            tenPush = ArcherySteps.TenPushOf(result.placements, RosterCount, course != null ? course.TenPushSteps : 0);
             foreach (var p in result.placements)
             {
                 if (entries.TryGetValue(p.ShooterId, out var e) == false)
@@ -262,7 +271,7 @@ namespace LOP
                 e.InRound = true;
                 e.Hit = p.Hit;
                 e.Points = p.Points;
-                e.Loss = float.IsNaN(e.FellAt) ? ArcherySteps.LossOf(p.Points, best) : 0;
+                e.Loss = float.IsNaN(e.FellAt) ? ArcherySteps.LossOf(p.Points, best, tenPush) : 0;
                 //  스냅샷을 보고 이미 깎아 둔 칸이면 되돌려 놓고 연출로 다시 깎는다 — 두 번 깎지 않는다.
                 int already = Mathf.Min(e.Adopted, e.Loss);
                 e.Lost -= already;
@@ -275,7 +284,7 @@ namespace LOP
                 most = Mathf.Max(most, Mathf.Min(e.Loss, Before(e)));   // 서버도 남은 칸까지만 센다
                 someoneFalls |= e.Loss > 0 && e.Loss >= Before(e);
             }
-            showSeconds = ArcheryResultShow.Length(Shooters, most, someoneFalls);
+            showSeconds = ArcheryResultShow.Length(Shooters, most, someoneFalls, tenPush > 0);
         }
 
         //  첫 결과 전에는 지난 시간이 무한대라, 안 떨어지는 사람(무한대)과도 "지났다"가 돼 버린다.
@@ -286,7 +295,7 @@ namespace LOP
         private void Advance(float now)
         {
             float t = now - openedAt;
-            int steps = ArcheryPlankShow.StepsDone(t, Shooters, ArcherySteps.MaxLossPerArrow);
+            int steps = ArcheryPlankShow.StepsDone(t, Shooters, MostLoss, tenPush > 0);
             while (stepsHeard < steps)
             {
                 int index = stepsHeard++;
@@ -302,7 +311,7 @@ namespace LOP
             foreach (var pair in entries)
             {
                 var e = pair.Value;
-                float fallAt = ArcheryPlankShow.FallAt(Before(e), e.Loss, Shooters);
+                float fallAt = ArcheryPlankShow.FallAt(Before(e), e.Loss, Shooters, tenPush > 0);
                 if (float.IsNaN(e.FellAt) && IsAfter(t, fallAt))
                 {
                     e.FellAt = openedAt + fallAt;
@@ -398,10 +407,12 @@ namespace LOP
             }
             float t = ShowTime;
             bool fallen = float.IsNaN(e.FellAt) == false;
-            int done = ArcheryPlankShow.StepsDone(t, Shooters, Mathf.Min(e.Loss, Before(e)));
-            float sinceStep = done > 0 ? t - ArcheryResultShow.StepAt(Shooters, done - 1) : float.PositiveInfinity;
-            line = new ArcheryPlankLine(fallen ? 0 : Mathf.Max(0, Before(e) - done), Showing && e.InRound, e.Hit, e.Points,
-                                        e.Loss, sinceStep, fallen ? Mathf.Max(0f, lastNow - e.FellAt) : -1f);
+            int done = ArcheryPlankShow.StepsDone(t, Shooters, Mathf.Min(e.Loss, Before(e)), tenPush > 0);
+            float sinceStep = done > 0 ? t - ArcheryResultShow.StepAt(Shooters, done - 1, tenPush > 0) : float.PositiveInfinity;
+            int count = fallen ? 0 : Mathf.Max(0, Before(e) - done);
+            line = new ArcheryPlankLine(count, Showing && e.InRound, e.Hit, e.Points,
+                                        e.Loss, sinceStep, fallen ? Mathf.Max(0f, lastNow - e.FellAt) : -1f,
+                                        danger: fallen == false && count <= MostLoss);
             return true;
         }
 

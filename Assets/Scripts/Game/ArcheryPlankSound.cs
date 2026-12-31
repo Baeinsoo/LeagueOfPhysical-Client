@@ -96,6 +96,14 @@ namespace LOP
         private void OnStepped(int index)
         {
             bool mine = board.IsStepping(gameDataStore.userEntityId, index);
+            //  누가 10점을 쏴서 모두 함께 벌어지는 박자는 내 것이 아니어도 크게 — 뚝 소리를 겹쳐 "쾅"으로 들리게 한다.
+            if (board.IsTenPush(index))
+            {
+                sound.Play(ArcherySfx.Snap);
+                sound.Play(ArcherySfx.Stretch3);
+                if (mine) { haptics.Play(HapticPulse.DoubleTap); }
+                return;
+            }
             sound.Play(Stretches[Mathf.Min(index, Stretches.Length - 1)], mine ? 1f : OthersVolume);
             if (mine)
             {

@@ -155,7 +155,7 @@ namespace LOP.UI
                 view.Steps.text = row.Out ? "탈락" : ArcheryShootOffHudViewModel.StepText(row.Steps);
                 view.Root.EnableInClassList("is-me", row.IsMe);
                 view.Root.EnableInClassList("is-out", row.Out);
-                view.Root.EnableInClassList("is-low", row.Out == false && row.Steps <= ArcheryPlankShow.DangerSteps);
+                view.Root.EnableInClassList("is-low", row.Low);
             }
         }
 

@@ -97,11 +97,14 @@ namespace LOP
         [Tooltip("화면이 좌우로 갸웃거리며 떠는 시간(초) — 내 10점, 내 발판이 벌어질 때, 내가 바다에 빠질 때. 길수록 크게 떤다")]
         [Min(0f)] public float shakeBullSeconds = 0.16f;
         [Min(0f)] public float shakeStepSeconds = 0.1f;
+        [Tooltip("누가 10점을 쏴서 못 쏜 사람 발판이 한꺼번에 벌어질 때")]
+        [Min(0f)] public float shakeTenPushSeconds = 0.3f;
         [Min(0f)] public float shakeSplashSeconds = 0.25f;
         [Tooltip("남은 시간 1초당 기우는 각(도)")]
         [Min(0f)] public float shakeRollDegrees = 2.9f;
         [Min(0f)] public float flashSeconds = 0.5f;
         [Range(0f, 1f)] public float flashPeak = 0.75f;
+        [Range(0f, 1f)] public float flashTenPushPeak = 0.35f;
 
         [Header("절벽 양궁 — 내 점수를 알리는 큰 글자")]
         [Min(0.1f)] public float bigTextSeconds = 1.3f;

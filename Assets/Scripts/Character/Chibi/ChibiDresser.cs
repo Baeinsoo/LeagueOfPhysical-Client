@@ -25,6 +25,13 @@ namespace LOP
             return false;
         }
 
+        /// <summary>고른 캐릭터의 몸을 보인다. 옷을 입히지 않는 모드도 이것은 부른다.</summary>
+        public static void ShowBody(GameObject visual, ChibiBodyStyle style)
+        {
+            ChibiBodyStyles.Apply(visual, style);
+            ChibiShoulders.AttachTo(visual);
+        }
+
         /// <summary>
         /// 얼굴(판 또는 몸의 얼굴 그림)·옷 색을 입힌다. 이미 얼굴이 있으면 새로 붙이지 않는다. <paramref name="look"/>이 있으면
         /// 색·표정·모자·장식에 룩을 반영한다 — 없으면 전부 기본값.
@@ -32,7 +39,7 @@ namespace LOP
         public static void Dress(GameObject visual, Material faceMaterial,
             PlayerLook look, CosmeticCatalog catalog, AppearanceColorPalette palette)
         {
-            ChibiBodyStyles.Apply(visual, ChibiLookApplier.StyleFor(look));
+            ShowBody(visual, ChibiLookApplier.StyleFor(look));
             ChibiOutfit.Apply(visual, ChibiLookApplier.ColorsFor(look, catalog, palette));
 
             //  선수 몸처럼 얼굴 그림이 몸에 들어 있으면 판 재질 없이도 표정을 고를 수 있다.

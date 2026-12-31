@@ -39,6 +39,7 @@ namespace LOP.EditorTools
                     var idle = AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Characters/Chibi/Anim/Idle.anim");
                     if (idle != null) idle.SampleAnimation(ChibiRig.AnimatorOf(body).gameObject, 0f);
                     if (ChibiDresser.IsChibi(body)) ChibiDresser.Dress(body, face, null, null, null);
+                    if (body.TryGetComponent<ChibiShoulders>(out var shoulders)) shoulders.Tick();
                 }
 
                 var camGo = new GameObject("PreviewCamera");

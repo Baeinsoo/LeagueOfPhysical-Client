@@ -68,6 +68,7 @@ namespace LOP
         public BrickJarLook Look => shared.Look;
         public BrickJarFx Pieces => shared.Fx;
         public BrickWallStunFx Stun { get; private set; }
+        internal BrickJarWarmUp WarmUp => warmUp;
 
         public BrickJarSeat SeatOf(string entityId) =>
             entityId != null && places.TryGetValue(entityId, out var place) ? place.Seat : null;
@@ -157,7 +158,7 @@ namespace LOP
             }
             shared.Fx.Step(drawn, camera, my != null ? my.Root : null, state.Me != null && state.Me.Done);
             RemoveGone();
-            if (players.Count > 0) warmUp.Step(camera, shared.Look, shared.Fx, world.transform);
+            if (players.Count > 0) warmUp.Step(camera, shared, world.transform, Mine);
         }
 
         private GameObject VisualOf(string entityId) =>

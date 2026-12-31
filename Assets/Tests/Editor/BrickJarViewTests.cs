@@ -725,55 +725,66 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 판_도중에_처음_그리는_모양과_재질이_없다()
+        public void 판_도중에_그리는_것은_모두_미리_그려_둔_종류다()
         {
-            using var s = AtBigJar(out var me);
+            var state = StateWith(2, 0, 42);
+            var me = state.Me;
+            me.Idx = 20;
+            me.BigHp = BrickConfig.BigHits;
+            var eye = new GameObject("Eye").AddComponent<CameraController>();
             var camera = new GameObject("Camera").AddComponent<Camera>();
-            var warm = new BrickJarWarmUp();
-            var ready = new HashSet<Object>();
-            Seen(ready);
-            for (int i = 0; i < 5; i++) warm.Step(camera, s.View.Look, s.View.Pieces, s.View.Mine.Root.parent);
-            Assert.IsTrue(warm.Done);
-            foreach (var (mesh, material) in warm.Pairs)
-            {
-                ready.Add(mesh);
-                ready.Add(material);
-            }
-
-            var later = new HashSet<Object>();
+            camera.transform.SetParent(eye.transform, false);
+            var fields = new UnityEditor.SerializedObject(eye);
+            fields.FindProperty("mainCamera").objectReferenceValue = camera;
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            using var view = new BrickJarView(state, eye);
+            view.Start();
+            double tick = 10;
+            float now = 1f;
+            var later = new HashSet<string>();
             void Play(float seconds)
             {
                 for (float t = 0f; t < seconds; t += Dt)
                 {
-                    s.Run(Dt);
-                    Seen(later);
+                    tick += 1;
+                    now += Dt;
+                    view.Refresh(now, Dt, tick, tick);
+                    Drawn(later);
                 }
             }
-            while (me.Idx == 20) { s.Strike(me, true); Play(0.12f); }
-            Play(1f);
-            while (me.Megas < 3)
+            void Strike(bool right)
             {
-                s.Strike(me, true);
-                Play(0.9f);
+                int answer = state.Match.Sequence.At(me).Answer;
+                BrickMatch.ApplyStrike(state.Match.Sequence, me, right ? answer : 1 - answer, (long)tick, (long)tick);
             }
-            s.Strike(me, false);
+
+            Play(0.2f);
+            var ready = new HashSet<string>();
+            foreach (var (mesh, material) in view.WarmUp.Pairs) ready.Add(KindOf(mesh, material));
+            while (me.Idx == 20) { Strike(true); Play(0.12f); }
+            Play(1f);
+            while (me.Megas < 3) { Strike(true); Play(0.9f); }
+            Strike(false);
             Play(2f);
-            Object.DestroyImmediate(camera.gameObject);
-            Assert.Greater(later.Count, 60, "양성 대조: 실제로 훑었다");
+            Object.DestroyImmediate(eye.gameObject);
+            Assert.Greater(later.Count, 4, "양성 대조: 실제로 훑었다");
             later.ExceptWith(ready);
             Assert.IsEmpty(later);
         }
 
-        //  지금 켜져 있는 장독 물건의 모양과 재질을 모은다.
-        private static void Seen(HashSet<Object> into)
+        //  지금 켜져 있는 장독 물건의 종류를 모은다.
+        private static void Drawn(HashSet<string> into)
         {
             foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
             {
                 if (!f.transform.root.name.StartsWith("BrickJar") || f.sharedMesh == null) continue;
-                into.Add(f.sharedMesh);
-                foreach (var m in f.GetComponent<MeshRenderer>().sharedMaterials) into.Add(m);
+                foreach (var m in f.GetComponent<MeshRenderer>().sharedMaterials) into.Add(KindOf(f.sharedMesh, m));
             }
         }
+
+        //  그래픽 장치가 그리는 방법을 따로 준비하는 단위: 꼭짓점 구성 + 셰이더 + 섞는 방식.
+        private static string KindOf(Mesh mesh, Material m) =>
+            string.Join(",", mesh.GetVertexAttributes()) + " / " + m.shader.name + " " + (m.HasProperty("_Dst") ? m.GetFloat("_Dst") : 0f) + " " + (m.HasProperty("_Cull") ? m.GetFloat("_Cull") : 0f);
 
         //  큰 장독 조각들이 제자리에서 벌어진 거리의 합.
         private static float Spread(Stage s)

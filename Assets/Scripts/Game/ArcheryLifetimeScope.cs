@@ -106,7 +106,15 @@ namespace LOP
             //  한 발 승부에서만 일한다(사거리·원형 맵에선 공용 사대가 없어 아무것도 안 한다).
             builder.RegisterEntryPoint<ArcheryShootOffReactionView>().AsSelf();
             //  절벽 양궁 — 발판이 몇 칸 남았는지(board), 모두의 지금 자세(cast), 그 그림·소리, 남의 화살 공개.
-            builder.Register<ArcheryPlankBoard>(Lifetime.Singleton);
+            builder.Register(c =>
+            {
+                var tracker = c.Resolve<ArcheryShootOffResultTracker>();
+                var clock = c.Resolve<GameFramework.Runner.IRunner>();
+                return new ArcheryPlankBoard(c.Resolve<ArcheryCourse>(), c.Resolve<GameFramework.World.EntityRegistry>(), tracker,
+                                             c.Resolve<PlayerPresenceStore>(),
+                                             () => clock.tickUpdater != null && clock.tickUpdater.interval > 0d
+                                                   && tracker.IsShowing(clock.tickUpdater.elapsedTime / clock.tickUpdater.interval - 1d) == false);
+            }, Lifetime.Singleton);
             builder.Register<ArcheryPlankCast>(Lifetime.Singleton);
             builder.RegisterEntryPoint<ArcheryPlankView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryPlankSound>();

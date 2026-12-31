@@ -12,6 +12,7 @@ namespace LOP.Tests
         private PlayerPresenceStore presence;
         private readonly List<string> log = new List<string>();
         private bool sendsSnapshot;
+        private bool nextRoundIsOn;
 
         [SetUp]
         public void SetUp()
@@ -27,7 +28,8 @@ namespace LOP.Tests
         private void Listen(ArcheryCourse course)
         {
             log.Clear();
-            board = new ArcheryPlankBoard(course, registry, tracker, presence);
+            nextRoundIsOn = false;
+            board = new ArcheryPlankBoard(course, registry, tracker, presence, () => nextRoundIsOn);
             board.Stepped += i => log.Add("step" + i);
             board.Fell += id => log.Add("fall " + id);
             board.Splashed += id => log.Add("splash " + id);
@@ -332,6 +334,47 @@ namespace LOP.Tests
             Assert.IsFalse(board.ShowsSea, "허공을 달리는 동안은 얼굴을 본다");
             Run(1f + ArcheryResultShow.StepAt(2, 1) + 0.12f, 1f + ArcheryResultShow.StepAt(2, 1) + ArcheryPlankShow.DropAt);
             Assert.IsTrue(board.ShowsSea);
+        }
+
+        [Test]
+        public void 소식이_늦어_다음_라운드가_시작됐으면_연출을_건너뛰어_화면을_안_가린다()
+        {
+            Add("a"); Add("b", lost: 7); Add("c");
+            Run(0f, 1f);
+            nextRoundIsOn = true;
+            Round(1f, ("a", 10), ("b", 1), ("c", 8));
+            board.Refresh(1.02f);
+            Assert.IsFalse(board.Showing);
+            Assert.IsFalse(board.OnStage);
+            Assert.AreEqual(8, CountOf("c"), "칸은 그대로 반영한다");
+            Assert.IsTrue(board.IsOut("b"));
+        }
+
+        [Test]
+        public void 연출_도중에_다음_라운드가_시작되면_거기서_끝낸다()
+        {
+            Add("a"); Add("b"); Add("c");
+            Run(0f, 1f);
+            Round(1f, ("a", 10), ("b", 8), ("c", 8));
+            Run(1f, 1f + ArcheryResultShow.StepAt(3, 0) + 0.05f);
+            Assert.IsTrue(board.OnStage);
+            nextRoundIsOn = true;
+            board.Refresh(4f);
+            Assert.IsFalse(board.OnStage);
+            Assert.AreEqual(8, CountOf("b"));
+        }
+
+        [Test]
+        public void 남은_칸보다_많이_모자라도_연출_길이는_서버와_같다()
+        {
+            Add("a"); Add("b", lost: 9); Add("c");
+            Run(0f, 1f);
+            Round(1f, ("a", 10), ("b", 0), ("c", 10));   // b는 한 칸만 남았다
+            float length = ArcheryResultShow.Length(3, 1, someoneFalls: true);
+            Run(1.02f, 1f + length - 0.03f);
+            Assert.IsTrue(board.Showing);
+            board.Refresh(1f + length + 0.01f);
+            Assert.IsFalse(board.Showing);
         }
 
         [Test]

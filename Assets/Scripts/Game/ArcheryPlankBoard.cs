@@ -56,6 +56,7 @@ namespace LOP
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly ArcheryShootOffResultTracker tracker;
         private readonly PlayerPresenceStore presence;
+        private readonly System.Func<bool> nextRoundIsOn;
         private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
         private int seen;           // 지금까지 함께 있던 사수 수. 코스가 명단 수를 모를 때만 쓴다
         private int seenVersion;
@@ -76,9 +77,12 @@ namespace LOP
         /// <summary>승부가 났다. 우승자가 하나로 안 갈리면 null(남은 사람이 없는지는 <see cref="Wipeout"/>).</summary>
         public event System.Action<string> Decided;
 
+        /// <param name="nextRoundIsOn">마지막 결과를 보여 줄 시간이 지나 다음 라운드로 넘어갔나.</param>
         public ArcheryPlankBoard(ArcheryCourse course, GameFramework.World.EntityRegistry entityRegistry,
-                                  ArcheryShootOffResultTracker tracker, PlayerPresenceStore presence)
+                                  ArcheryShootOffResultTracker tracker, PlayerPresenceStore presence,
+                                 System.Func<bool> nextRoundIsOn)
         {
+            this.nextRoundIsOn = nextRoundIsOn;
             this.presence = presence;
             this.course = course;
             this.entityRegistry = entityRegistry;
@@ -151,7 +155,39 @@ namespace LOP
                 seenVersion = tracker.Version;
                 Open(tracker.Current, tracker.OpenedAt);
             }
+            if (Showing && nextRoundIsOn() && Decides() == false)
+            {
+                Skip(now);
+            }
             Advance(now);
+        }
+
+        //  결과가 늦게 닿았거나 화면이 멈췄다 돌아왔다. 다음 라운드를 쏘는 동안 연출이 화면을 가리면 안 되므로 다 본 것으로 친다.
+        private void Skip(float now)
+        {
+            openedAt = now - LongAgo;
+            stepsHeard = ArcherySteps.MaxLossPerArrow;
+            foreach (var e in entries.Values)
+            {
+                float fallAt = ArcheryPlankShow.FallAt(Before(e), e.Loss, Shooters);
+                if (float.IsNaN(e.FellAt) && float.IsInfinity(fallAt) == false)
+                {
+                    e.FellAt = openedAt + fallAt;
+                }
+                e.Splashed |= float.IsNaN(e.FellAt) == false;
+            }
+        }
+
+        //  이번 결과로 승부가 나는가. 그러면 다음 라운드가 없으니 끝까지 보여 준다.
+        private bool Decides()
+        {
+            int alive = 0;
+            foreach (var pair in entries)
+            {
+                var e = pair.Value;
+                if (float.IsNaN(e.FellAt) && e.Loss < Before(e) && IsPresent(pair.Key)) { alive++; }
+            }
+            return lastRound || alive == 0 || (RosterCount > 1 && alive <= 1);
         }
 
         //  판 중간에 들어와 아직 새로 끝난 라운드가 없다 — 달라진 값은 올 결과가 없는 지난 일이라 곧장 따른다.
@@ -236,7 +272,7 @@ namespace LOP
             bool someoneFalls = false;
             foreach (var e in entries.Values)
             {
-                most = Mathf.Max(most, e.Loss);
+                most = Mathf.Max(most, Mathf.Min(e.Loss, Before(e)));   // 서버도 남은 칸까지만 센다
                 someoneFalls |= e.Loss > 0 && e.Loss >= Before(e);
             }
             showSeconds = ArcheryResultShow.Length(Shooters, most, someoneFalls);

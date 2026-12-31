@@ -50,6 +50,7 @@ namespace LOP
             public Vector3 VisualScale;
             public Limb LeftLeg, RightLeg, LeftArm, RightArm;
             public Transform Head;
+            public Quaternion NoddedHead;
             public float Crown;
             public bool BodyHidden;
         }
@@ -220,7 +221,12 @@ namespace LOP
             }
             if (pose.Nod != 0f && rig.Head != null)
             {
-                rig.Head.rotation = Quaternion.AngleAxis(pose.Nod, body.right) * rig.Head.rotation;
+                //  화면 밖 몸은 애니메이션이 머리를 되돌려 놓지 않는다 — 그대로 또 숙이면 계속 쌓인다.
+                if (rig.Head.localRotation != rig.NoddedHead)
+                {
+                    rig.Head.rotation = Quaternion.AngleAxis(pose.Nod, body.right) * rig.Head.rotation;
+                    rig.NoddedHead = rig.Head.localRotation;
+                }
             }
         }
 

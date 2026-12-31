@@ -541,9 +541,9 @@ namespace LOP.EditorTools
             });
 
             Toon("Palette", Color.white, palette);
-            Toon("PaletteDrill", Hex("ddd0cc"), palette);
+            Toon("PaletteDrill", Hex("fbf0e8"), palette);
             materials["PaletteDrill"].SetFloat("_DepthScale", DrillFlat);
-            materials["PaletteDrill"].SetColor("_ShadowColor", Hex("9c8c98"));
+            materials["PaletteDrill"].SetColor("_ShadowColor", Hex("a898a6"));
             //  위 드릴은 옆면이 아래를 봐서 그대로면 통째로 그늘이다 — 밝은 단을 넓혀 쇠가 하얗게 보이게 한다.
             materials["PaletteDrill"].SetFloat("_MidThreshold", 0.24f);
             materials["PaletteDrill"].SetFloat("_LightThreshold", 0.42f);
@@ -563,16 +563,18 @@ namespace LOP.EditorTools
             Unlit("Air", Color.white, air);
             Unlit("Signs", Color.white, signs, order: -2);
             Unlit("Timber", Hex("5a3022"));
-            Unlit("WorkFar", Hex("d8c8c0"), Texture(TextureDir + "/grand_prix_wall.png", FilterMode.Trilinear, true, painted: true), order: -19);
-            Unlit("WorkMid", Hex("574b48"), kit, order: -18);
-            Unlit("WorkNear", Hex("8a7770"), kit, order: -17);
-            Unlit("WorkWinch", Hex("c0aaa2"), kit, order: -16);
-            Unlit("WorkWheel", Hex("c8b2aa"), kit, order: -15);
+            Unlit("WorkFar", Lifted("d8c8c0", 5f), Texture(TextureDir + "/grand_prix_wall.png", FilterMode.Trilinear, true, painted: true), order: -20);
+            Unlit("WorkMid", Lifted("574b48", 4f), kit, order: -19);
+            Unlit("WorkNear", Lifted("8a7770", 2.6f), kit, order: -18);
+            Unlit("WorkWinch", Lifted("c0aaa2", 1.9f), kit, order: -17);
+            Unlit("WorkWheel", Lifted("c8b2aa", 1.9f), kit, order: -16);
             Unlit("WorkLamp", Hex("e8dcd4"), kit, order: -14);
-            Unlit("WorkTrestle", Hex("b99a8c"), kit, order: -4);
-            Unlit("LampGlow", Hex("ff9a3c", 0.32f), glow, order: -13);
+            Unlit("WorkTrestle", Hex("d0b0a0"), kit, order: -4);
+            //  굴 안의 흙먼지 — 검은 바탕을 흙빛으로 올리고 먼 구조물을 물러나게 한다. 양 끝은 바깥 풍경으로 옅어진다.
+            Unlit("Haze", Hex("96522f"), Paint(TextureDir + "/grand_prix_haze.png", 256, 4, (u, v) => new Color(1f, 1f, 1f, HazeDensity * Mathf.SmoothStep(0f, 1f, Mathf.Min(u, 1f - u) * (HazeTo - HazeFrom) / HazeFade))), order: -15);
+            Unlit("LampGlow", Hex("ff9a3c", 0.5f), glow, order: -13);
             Texture2D props = Texture(TextureDir + "/grand_prix_props.png", FilterMode.Trilinear, true, painted: true);
-            Unlit("Outdoors", Color.white, Texture(TextureDir + "/grand_prix_outdoors.png", FilterMode.Trilinear, true, painted: true), order: -20);
+            Unlit("Outdoors", Color.white, Texture(TextureDir + "/grand_prix_outdoors.png", FilterMode.Trilinear, true, painted: true), order: -21);
             Unlit("PropBack", Hex("d8ccc8"), props, order: -5);
             Unlit("PropFar", Hex("a0908c"), props, order: -6);   // 부딪히지 않는 바퀴 — 장애물보다 한 걸음 물러나 보이게
             Unlit("SignBoard", Hex("d8ccc8"), props, order: -3);   // 선로 다리를 그린 다음에 그려 안내판이 가려지지 않게
@@ -590,6 +592,16 @@ namespace LOP.EditorTools
             while (i < Air.Length - 1 && Air[i].x < x) { i++; }
             float t = Mathf.Clamp01((x - Air[i - 1].x) / (Air[i].x - Air[i - 1].x));
             return Color.Lerp(Color.Lerp(Hex(Air[i - 1].bottom), Hex(Air[i].bottom), t), Color.Lerp(Hex(Air[i - 1].top), Hex(Air[i].top), t), v);
+        }
+
+        private const float HazeFrom = 20f, HazeTo = 508f, HazeFade = 24f, HazeDensity = 0.24f;
+
+        //  어두운 그림을 밝혀 쓰는 색. 1을 넘을 수 있다.
+        private static Color Lifted(string hex, float times)
+        {
+            Color c = Hex(hex).linear * times;
+            c.a = 1f;
+            return c.gamma;
         }
 
         private static void Toon(string name, Color color, Texture2D map = null)

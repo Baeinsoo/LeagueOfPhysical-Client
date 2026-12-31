@@ -54,6 +54,9 @@ namespace LOP.EditorTools
                 }
             }
             foreach (float x in Winches) { Winch(t, x); }
+            var haze = new Quads();
+            Card(haze, new Rect(0f, 0f, 1f, 1f), new Vector2(HazeFrom, -190f), new Vector2(HazeTo, -190f), 320f, BackdropZ - 1.6f);
+            Mesh(t, "Haze", haze, "Haze", Vector3.zero);
         }
 
         //  가장 먼 벽: 어두운 구조물 그림을 벽돌처럼 어긋나게 깐다.

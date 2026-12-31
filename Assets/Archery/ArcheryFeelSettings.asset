@@ -92,10 +92,12 @@ MonoBehaviour:
       rgba: 4294967295
   shakeBullSeconds: 0.16
   shakeStepSeconds: 0.1
+  shakeTenPushSeconds: 0.3
   shakeSplashSeconds: 0.25
   shakeRollDegrees: 2.9
   flashSeconds: 0.5
   flashPeak: 0.75
+  flashTenPushPeak: 0.35
   bigTextSeconds: 1.3
   bigTextStartScale: 1.7
   deadCenter: 0.04

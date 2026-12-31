@@ -30,6 +30,24 @@ namespace LOP.Tests
             => Assert.AreEqual("[a] 1등!", Say("z", 3, ("a", 9), ("b", 7)));
 
         [Test]
+        public void 누가_10점을_쏘면_한_칸_더라고_말한다()
+        {
+            string Push(string me, params (string id, int points)[] shots)
+            {
+                var list = new List<ArcheryRoundPlacement>();
+                foreach (var s in shots) { list.Add(new ArcheryRoundPlacement(s.id, s.points > 0, Vector2.zero, 0f, 0, s.points)); }
+                return ArcheryShootOffHudViewModel.ResultToast(list, me, 3, id => "[" + id + "]", tenPushSteps: 1);
+            }
+            Assert.AreEqual("나의 10점! 모두 1칸 더!", Push("a", ("a", 10), ("b", 9), ("c", 7)));
+            Assert.AreEqual("10점! 못 쏜 사람은 1칸 더!", Push("a", ("a", 10), ("b", 10), ("c", 7)));
+            Assert.AreEqual("[a] 10점! 나는 2칸 벌어져요", Push("b", ("a", 10), ("b", 9), ("c", 7)));
+            Assert.AreEqual("10점이 2명! 나는 4칸 벌어져요", Push("c", ("a", 10), ("b", 10), ("c", 0)));
+            Assert.AreEqual("[a] 10점! 모두 1칸 더!", Push("z", ("a", 10), ("b", 9)));
+            Assert.AreEqual("모두 똑같이 쐈어요. 모두 무사해요!", Push("a", ("a", 10), ("b", 10), ("c", 10)));
+            Assert.AreEqual("내가 1등! 못 따라온 사람은 큰일!", Push("a", ("a", 9), ("b", 8)), "10점이 아니면 예전 그대로");
+        }
+
+        [Test]
         public void 혼자면_10점과_견준다()
         {
             Assert.AreEqual("좋아요! 발판이 그대로예요", Say("a", 1, ("a", 10)));

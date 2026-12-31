@@ -88,16 +88,48 @@ namespace LOP.Tests
 
         private sealed class Seed : IMatchSeed { public ulong Value => 1UL; }
 
-        private static ArcheryCourse Course(int players, int rounds, ArcheryRangeLayout layout = null)
+        private static ArcheryCourse Course(int players, int rounds, ArcheryRangeLayout layout = null, int tenPush = 0)
         {
             var stands = new List<ArcheryRangeStand>();
             for (int i = 0; i < rounds; i++) { stands.Add(new ArcheryRangeStand(0, 10f, 250, 0f, 0f)); }
             var config = new ArcheryConfig(120, 3, 5, 3.5f, 0.3f, 0.6f, 1.2f, 0f, 1f, 1.2f, 2.5f, 0f, 1.2f, 2.4f, 12, 20,
                                            new List<ArcheryTargetKind>(), ArcheryCourseKind.ShootOff, 0,
-                                           new ArcheryRangeSettings(default, stands, 200));
+                                           new ArcheryRangeSettings(default, stands, 200), tenPushSteps: tenPush);
             var course = new ArcheryCourse(config, new Seed(), new string[0], 0.02f, () => layout);
             course.SetRosterCount(players);
             return course;
+        }
+
+        [Test]
+        public void 누가_10점을_쏘면_못_쏜_사람이_첫_박자에_함께_벌어진다()
+        {
+            sendsSnapshot = false;
+            Listen(Course(3, 9, tenPush: 1));
+            Add("a"); Add("b"); Add("c");
+            board.Refresh(0.5f);
+            Round(1f, ("a", 10), ("b", 9), ("c", 8));
+            Run(1f, 1f + ArcheryResultShow.StepAt(3, 0) + 0.05f);
+            Assert.AreEqual(10, CountOf("a"));
+            Assert.AreEqual(9, CountOf("b"));
+            Assert.AreEqual(9, CountOf("c"));
+            Assert.IsTrue(board.IsTenPush(0));
+            Assert.IsFalse(board.IsTenPush(1));
+
+            Run(1f + ArcheryResultShow.StepAt(3, 1), 1f + ArcheryResultShow.StepAt(3, 1) + 0.05f);
+            Assert.AreEqual(9, CountOf("b"), "뜸을 들인 뒤에 각자 모자란 만큼 벌어진다");
+            Run(1f + ArcheryResultShow.StepAt(3, 1) + 0.07f, 1f + ArcheryResultShow.StepAt(3, 2, tenPush: true) + 0.05f);
+            Assert.AreEqual(8, CountOf("b"));
+            Assert.AreEqual(7, CountOf("c"));
+        }
+
+        [Test]
+        public void 네_칸이면_이제_한_발에_떨어질_수_있다()
+        {
+            Listen(Course(2, 9, tenPush: 1));
+            Add("a", lost: 5); Add("b", lost: 4);
+            board.Refresh(0.5f);
+            Assert.IsTrue(board.TryGet("a", out var a) && a.Danger);
+            Assert.IsTrue(board.TryGet("b", out var b) && b.Danger == false);
         }
 
         private void Away(string id)

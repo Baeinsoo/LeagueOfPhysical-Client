@@ -379,6 +379,37 @@ namespace LOP
             s.Body.gameObject.SetActive(true);
         }
 
+        /// <summary>엽전을 위로 뿌린다. <paramref name="side"/>가 0이면 양옆으로.</summary>
+        public void Coins(Transform root, bool mine, Vector3 at, int side, int count, float up)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float to = side != 0 ? side : Random.value < 0.5f ? -1f : 1f;
+                Throw(root, mine, look.Coin, root.TransformPoint(at + Random.insideUnitSphere * 0.25f), look.Gold,
+                    root.TransformDirection(new Vector3(to * Random.Range(1.2f, 5f), Random.Range(0.5f, 1f) * up, Random.Range(-1.6f, 1f))),
+                    2.4f, Random.Range(0.85f, 1.15f));
+            }
+        }
+
+        /// <summary>큰 장독의 잔조각. <paramref name="side"/>가 0이면 양옆으로.</summary>
+        public void Crumbs(Transform root, Vector3 at, int side, int count, float up)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float to = side != 0 ? side : i % 2 * 2f - 1f;
+                Throw(root, true, look.SmallPieces[i % look.SmallPieces.Length].Mesh, root.TransformPoint(at + Random.insideUnitSphere * 0.4f), look.BigGlaze,
+                    root.TransformDirection(new Vector3(to * Random.Range(2f, 8f), Random.Range(0.35f, 1f) * up, Random.Range(-1f, 2f))),
+                    1.4f, Random.Range(0.4f, 0.8f));
+            }
+        }
+
+        /// <summary>화면 가장자리 집중선만 잠깐.</summary>
+        public void Focus(float strength)
+        {
+            linesAlpha = Mathf.Max(linesAlpha, strength);
+            linesFade = 4.2f;
+        }
+
         //  떨어질 자리를 먼저 고르고 거기 닿게 던진다.
         private static Vector3 Toss(Vector3 from, float side, float up)
         {

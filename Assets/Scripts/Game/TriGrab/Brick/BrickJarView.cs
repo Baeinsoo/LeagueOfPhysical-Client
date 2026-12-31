@@ -113,7 +113,7 @@ namespace LOP
             var eye = camera != null ? camera.transform.rotation : Quaternion.identity;
             dt = Mathf.Min(dt, 0.05f);
             var my = Mine;
-            float drawn = shared.Feel.Step(dt, my != null && my.Hyped);
+            float drawn = shared.Feel.Step(dt, my != null && my.Hyped, my != null ? my.BigClose : 0f);
             if (match == null)
             {
                 Stun.HideAll();

@@ -53,7 +53,7 @@ namespace LOP
             int n = state.Match.Players.Count;
             float intro = BrickWallIntro.Progress(state, tick);
             var feel = view?.Feel;
-            float hype = 0f, punch = 0f;
+            float hype = 0f, punch = 0f, close = 0f;
             Vector3 position;
             Quaternion rotation;
             if (alive != null && alive.FinaleSeat >= 0 && alive.FinaleSeat < n)
@@ -68,11 +68,12 @@ namespace LOP
                     if (!shakeOff) shake = BrickWallCameraPose.ShakeOffset(feel.Shake, feel.Kick, now);
                     hype = feel.Hype;
                     punch = feel.Punch;
+                    close = feel.Close;
                 }
                 float tension = alive != null && live ? alive.Tension : 0f;
                 BrickWallCameraPose.Place(me.Seat, n, shake, tension, hype, out position, out rotation);
             }
-            camera.fieldOfView = BrickWallCameraPose.FieldOfViewFor(camera.aspect, hype, punch);
+            camera.fieldOfView = BrickWallCameraPose.FieldOfViewFor(camera.aspect, hype, punch, close);
             camera.transform.SetPositionAndRotation(position, rotation);
         }
 

@@ -142,5 +142,74 @@ namespace LOP
             float a = d < 0.88f ? Mathf.Pow(d / 0.88f, 13f) : Mathf.Clamp01(1f - (d - 0.88f) / 0.06f);
             return White(a * (0.55f + 0.6f * Mathf.PerlinNoise(Mathf.Cos(angle) * 3f + 7f, Mathf.Sin(angle) * 3f + 7f)));
         });
+
+        // ── 콤보 표시(장독 뚜껑) ───────────────────────────
+
+        private static float Sharp(float inside) => Mathf.Clamp01(inside * 90f);
+
+        /// <summary>위에서 본 장독 뚜껑.</summary>
+        public static Texture2D Lid()
+        {
+            Color rimLine = BrickWallLook.Hex("#24140f"), rim = BrickWallLook.Hex("#8a4a26"), groove = BrickWallLook.Hex("#3b2016");
+            Color face = BrickWallLook.Hex("#6d3820"), line = BrickWallLook.Hex("#4a2618"), middle = BrickWallLook.Hex("#5d301c"), light = BrickWallLook.Hex("#ffd9a8");
+            return Paint("JarLid", 256, (x, y) =>
+            {
+                float d = Mathf.Sqrt(x * x + y * y);
+                var c = d > 0.95f ? rimLine : d > 0.80f ? rim : d > 0.775f ? groove : d > 0.50f ? face : d > 0.48f ? line : middle;
+                float shine = d > 0.80f && d < 0.95f ? 0.55f : d < 0.775f ? 0.22f : 0f;
+                c = Color.Lerp(c, light, Mathf.Clamp01((y - x * 0.5f) * 0.9f) * shine);
+                c.a = Sharp(1f - d);
+                return c;
+            });
+        }
+
+        /// <summary>뚜껑 둘레의 꼰 심지.</summary>
+        public static Texture2D Cord() => Paint("JarCord", 256, (x, y) =>
+        {
+            float d = Mathf.Sqrt(x * x + y * y), angle = Mathf.Atan2(y, x);
+            float half = 0.055f * (1f + 0.22f * Mathf.Cos(angle * 34f + (d - 0.92f) * 60f));
+            return White(Sharp(half - Mathf.Abs(d - 0.92f)));
+        });
+
+        /// <summary>심지가 타고 남은 자리.</summary>
+        public static Texture2D CordBed() => Paint("JarCordBed", 128, (x, y) =>
+            White(Sharp(0.075f - Mathf.Abs(Mathf.Sqrt(x * x + y * y) - 0.92f))));
+
+        /// <summary>뚜껑의 금. <paramref name="step"/>(0~2)이 클수록 여러 갈래.</summary>
+        public static Texture2D LidCrack(int step)
+        {
+            const int Size = 192;
+            var random = new System.Random(4 + step);
+            //  선 하나 = (시작, 끝, 굵기)
+            var cuts = new System.Collections.Generic.List<(Vector2 From, Vector2 To, float Width)>();
+            for (int branch = 0; branch < 2 + step; branch++)
+            {
+                float angle = Range(random, 0f, 0.7f) + branch * Mathf.PI * 2f / (2 + step) + step * 0.9f, width = 0.030f;
+                var at = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 0.93f;
+                for (int i = 0; i < 4; i++)
+                {
+                    angle += Range(random, -0.35f, 0.35f);
+                    var next = at - new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * Range(random, 0.12f, 0.20f);
+                    cuts.Add((at, next, width));
+                    if (i == 1) cuts.Add((next, next - new Vector2(Mathf.Cos(angle + 1.1f), Mathf.Sin(angle + 1.1f)) * 0.16f, width * 0.6f));
+                    at = next;
+                    width *= 0.78f;
+                }
+            }
+            return Paint("JarLidCrack" + step, Size, (x, y) =>
+            {
+                if (x * x + y * y > 0.93f) return Color.clear;
+                var p = new Vector2(x, y);
+                float away = 9f;
+                foreach (var cut in cuts)
+                {
+                    var along = cut.To - cut.From;
+                    float t = Mathf.Clamp01(Vector2.Dot(p - cut.From, along) / along.sqrMagnitude);
+                    away = Mathf.Min(away, (p - cut.From - along * t).magnitude - cut.Width);
+                }
+                float halo = Mathf.Clamp01(1f - away * 9f) * 0.45f;
+                return White(Mathf.Max(Mathf.Clamp01(0.5f - away * 60f), halo * halo));
+            });
+        }
     }
 }

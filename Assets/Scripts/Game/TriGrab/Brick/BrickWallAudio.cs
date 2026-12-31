@@ -22,6 +22,8 @@ namespace LOP
         Beep, Go, Cheer, Finish, Heart, RankUp, RankDown,
         //  콤보를 이은 채 여러 층을 터뜨릴 때 겹치는 반짝임과 낮은 쿵, 식기 직전 똑딱.
         Shine, Boom, Clock,
+        //  큰 장독: 칠 때마다 짤랑 셋, 마지막에 와르르.
+        Coin0, Coin1, Coin2, Coins,
     }
 
     /// <summary>HUD와 생기 연출이 소리 자리를 부르는 창구.</summary>
@@ -230,6 +232,26 @@ namespace LOP
                 case BrickWallSfx.Clock:
                     mix.Add(Part.Tone(1500f, 0.035f, Wave.Triangle, 0.5f, 0f, 0.7f));
                     mix.Add(Part.Noise(0.012f, 0.35f, 3200f, 1f));
+                    break;
+                case BrickWallSfx.Coin0:
+                case BrickWallSfx.Coin1:
+                case BrickWallSfx.Coin2:
+                {
+                    int k = sfx - BrickWallSfx.Coin0;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float at = i * (0.035f + 0.01f * k);
+                        mix.Add(Part.Tone(2500f + k * 330f + i * 190f, 0.22f, Wave.Sine, 0.16f, at));
+                        mix.Add(Part.Tone(4100f + k * 470f, 0.14f, Wave.Sine, 0.10f, at));
+                    }
+                    break;
+                }
+                case BrickWallSfx.Coins:
+                    for (int i = 0; i < 60; i++)
+                    {
+                        float at = Mathf.Pow((float)random.NextDouble(), 1.3f) * 1.2f;
+                        mix.Add(Part.Tone(2300f + (float)random.NextDouble() * 2300f, 0.16f, Wave.Sine, 0.13f * (1.4f - at), at));
+                    }
                     break;
             }
             return mix.ToArray();

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace LOP
 {
     /// <summary>
-    /// 한 발 승부의 지난 라운드 결과와 선수별 마지막 10점 시각을 모아 둔다. HUD·바늘·캐릭터
+    /// 한 발 승부의 지난 라운드 결과와 선수별 마지막 10점 시각을 모아 둔다. HUD·발판·캐릭터
     /// 리액션이 같은 값을 읽는다.
     /// </summary>
     public class ArcheryShootOffResultTracker : MessageHandlerBase

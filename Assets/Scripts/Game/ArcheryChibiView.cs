@@ -17,7 +17,7 @@ namespace LOP
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly ArcheryShootOffResultTracker resultTracker;
         private readonly ArcheryComicFxView comicFx;
-        private readonly ArcheryNeedleBoard board;
+        private readonly ArcheryPlankCast cast;
         private readonly CosmeticCatalog catalog;
         private readonly AppearanceColorPalette palette;
 
@@ -27,7 +27,7 @@ namespace LOP
 
         public ArcheryChibiView(ArcheryCourse course, ActorRegistry actorRegistry,
                                 GameFramework.World.EntityRegistry entityRegistry,
-                                ArcheryShootOffResultTracker resultTracker, ArcheryNeedleBoard board,
+                                ArcheryShootOffResultTracker resultTracker, ArcheryPlankCast cast,
                                 ArcheryComicFxView comicFx, CosmeticCatalog catalog,
                                 AppearanceColorPalette palette)
         {
@@ -36,7 +36,7 @@ namespace LOP
             this.actorRegistry = actorRegistry;
             this.entityRegistry = entityRegistry;
             this.resultTracker = resultTracker;
-            this.board = board;
+            this.cast = cast;
             this.catalog = catalog;
             this.palette = palette;
         }
@@ -66,10 +66,9 @@ namespace LOP
                 return;
             }
             float now = Time.time;
-            bool needles = course.IsShootOff;
-            if (needles)
+            if (course.IsShootOff)
             {
-                board.Refresh(now);
+                cast.Refresh(now);
             }
             foreach (var entity in entityRegistry.All)
             {
@@ -88,19 +87,25 @@ namespace LOP
                     ChibiDresser.Dress(visual, faceMaterial, entity.Get<PlayerLook>(), catalog, palette);
                     last = (visual, ArcheryReactionCue.None);
                 }
-                var cue = needles ? board.CueOf(entity.Id) : ArcheryReactionCue.None;
-                if (cue == ArcheryReactionCue.None && (needles == false || board.IsOut(entity.Id) == false))
-                {
-                    cue = ArcheryReaction.CueAt(now, resultTracker.BullAtOf(entity.Id));
-                }
-                bool surprised = comicFx.IsSurprised(entity.Id, now) || (needles && board.IsScared(entity.Id));
                 bool drawing = entity.Get<ArcheryAim>()?.Drawing ?? false;
+                var face = visual.GetComponent<ChibiFace>();
+                if (course.IsShootOff && cast.TryGet(entity.Id, out var pose))
+                {
+                    //  팔다리는 발판 뷰가 직접 움직인다 — 애니까지 틀면 서로 다툰다. 여기서는 표정만.
+                    if (face != null)
+                    {
+                        face.SetReaction(drawing && pose.Face == ChibiExpression.Normal ? ChibiExpression.Focus : pose.Face);
+                    }
+                    dressed[entity.Id] = last;
+                    continue;
+                }
+                var cue = ArcheryReaction.CueAt(now, resultTracker.BullAtOf(entity.Id));
+                bool surprised = comicFx.IsSurprised(entity.Id, now);
                 string trigger = ChibiReaction.TriggerOnChange(last.cue, cue);
                 if (trigger != null)
                 {
                     ChibiRig.AnimatorOf(visual).SetTrigger(trigger);
                 }
-                var face = visual.GetComponent<ChibiFace>();
                 if (face != null)
                 {
                     face.SetReaction(ChibiReaction.Of(cue, drawing, surprised).Expression);

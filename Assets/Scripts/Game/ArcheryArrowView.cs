@@ -20,6 +20,7 @@ namespace LOP
         private readonly ArcheryTargetWobble wobble;
         private readonly ArcheryFeelSettings feel;
         private readonly ArcheryShootOffCameraRig cameraRig;
+        private readonly IPlayerContext playerContext;
 
         //  로빈 후드로 쪼개진 화살 — 한 화살은 한 번만 쪼개진다.
         private readonly HashSet<(string, long)> split = new HashSet<(string, long)>();
@@ -106,8 +107,10 @@ namespace LOP
         public ArcheryArrowView(GameFramework.Runner.IRunner runner, ArcheryWorld world,
                                 ArcheryConsumed consumed, ArcheryArrowStickSystem stickSystem,
                                 ArcheryCourse course, ArcheryArrowLandings landings,
-                                ArcheryShootOffCameraRig cameraRig, ArcheryTargetWobble wobble, ArcheryFeelSettings feel)
+                                ArcheryShootOffCameraRig cameraRig, ArcheryTargetWobble wobble, ArcheryFeelSettings feel,
+                                IPlayerContext playerContext)
         {
+            this.playerContext = playerContext;
             this.wobble = wobble;
             this.feel = feel;
             this.cameraRig = cameraRig;
@@ -128,7 +131,7 @@ namespace LOP
         {
             if (_arrowMesh == null)
             {
-                _arrowMesh = ArcheryArrowMesh.Build();
+                _arrowMesh = course.IsShootOff ? ArcheryArrowMesh.BuildToy() : ArcheryArrowMesh.Build();
             }
             return _arrowMesh;
         }
@@ -138,7 +141,7 @@ namespace LOP
         {
             if (_arrowMaterials == null)
             {
-                _arrowMaterials = ArcheryArrowMesh.BuildMaterials();
+                _arrowMaterials = course.IsShootOff ? ArcheryArrowMesh.BuildToyMaterials(ArcheryPlankColors.Mine) : ArcheryArrowMesh.BuildMaterials();
             }
             return _arrowMaterials;
         }
@@ -166,7 +169,7 @@ namespace LOP
             foreach (var s in stuck.Values)
             {
                 //  과녁과 같이 치운다 — 지난 라운드 과녁이 내려가면 거기 꽂힌 화살도.
-                bool stuckShown = cameraRig.FocusOnNeedles == false && (course.IsShootOff == false || s.Wave >= drawnStep);
+                bool stuckShown = cameraRig.HidesTarget == false && (course.IsShootOff == false || s.Wave >= drawnStep);
                 if (s.Arrow != null && s.Arrow.activeSelf != stuckShown) { s.Arrow.SetActive(stuckShown); }
             }
 
@@ -179,6 +182,10 @@ namespace LOP
             {
                 var key = (shots[i].ShooterId, shots[i].FireTick);
                 seenKeys.Add(key);
+                if (course.IsShootOff && shots[i].ShooterId != playerContext.entityId)
+                {
+                    continue;   // 남의 화살은 모두 쏜 뒤에 하나씩 보여 준다(ArcheryRevealView)
+                }
 
                 float seconds = (float)((renderTick - shots[i].FireTick) * interval);
                 if (seconds < 0f)
@@ -204,7 +211,11 @@ namespace LOP
                 }
 
                 //  꼬리선: 꽂힌 뒤에도 꼬리가 과녁까지 빨려 들어갈 때까지 그린다.
-                UpdateTrail(key, shots[i], seconds, hasImpact ? impact.Seconds : seconds, firstSeen);
+                //  절벽 양궁은 꼬리 없이 화살만 날아간다.
+                if (course.IsShootOff == false)
+                {
+                    UpdateTrail(key, shots[i], seconds, hasImpact ? impact.Seconds : seconds, firstSeen);
+                }
 
                 if (stuck.ContainsKey(key))
                 {

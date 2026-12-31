@@ -65,14 +65,5 @@ namespace LOP.Tests
             Assert.AreEqual(glyphs.Length, glyphs.Distinct().Count());
             StringAssert.Contains("생", glyphs);
         }
-
-        [Test]
-        public void 사건_대사는_셋_이상()
-        {
-            foreach (var line in new[] { ArcheryLine.Bull, ArcheryLine.RobinHood, ArcheryLine.Chicken, ArcheryLine.CrowdHit, ArcheryLine.Comeback, ArcheryLine.NoHit, ArcheryLine.Pop, ArcheryLine.Danger })
-            {
-                Assert.GreaterOrEqual(ArcheryCommentary.PoolSize(line), 3, line.ToString());
-            }
-        }
     }
 }

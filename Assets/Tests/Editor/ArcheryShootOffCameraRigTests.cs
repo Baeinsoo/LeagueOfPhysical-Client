@@ -37,58 +37,31 @@ namespace LOP.Tests
             Assert.AreEqual(0f, ArcheryShootOffCameraRig.RaiseAt(1f), 1e-5f);
         }
 
-        [TestCase(1)]
-        [TestCase(4)]
-        [TestCase(8)]
-        public void 넓은_화면에_모두의_바늘과_바다에_뜬_사람이_다_들어온다(int count)
+        [TestCase(1, 16f / 9f)]
+        [TestCase(5, 16f / 9f)]
+        [TestCase(8, 19.5f / 9f)]
+        [TestCase(8, 4f / 3f)]
+        public void 무대_화면에_모두의_머리와_발판이_들어오고_물러나면_바다까지_보인다(int count, float aspect)
         {
-            var pose = ArcheryShootOffCameraRig.WidePose(Vector3.zero, Vector3.forward, count);
-            var toView = Quaternion.Inverse(pose.rotation);
-            float tan = Mathf.Tan(30f * Mathf.Deg2Rad);   // 화각 60도
-            float side = (count - 1) * 0.5f * ArcheryShootOffSeats.SpacingMeters;
-            float top = 1.9f + 1.3f + 0.07f * ArcheryNeedle.StartSteps(count);
-            foreach (float x in new[] { -side, side })
+            const float fov = 36f;
+            float tan = Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
+            float side = (count - 1) * 0.5f * ArcheryShootOffSeats.SpacingMeters + 0.5f;   // 벌린 발까지
+            foreach (float sea in new[] { 0f, 1f })
             {
-                foreach (var p in new[] { new Vector3(x, top, 0f), new Vector3(x, ArcheryCliff.SeaLevel + 0.6f, -ArcheryCliff.FloatBack) })
+                var pose = ArcheryShootOffCameraRig.StagePose(Vector3.zero, Vector3.forward, count, sea, fov, aspect);
+                Assert.Less(pose.position.z, 0f, "바다 쪽에서 본다");
+                var toView = Quaternion.Inverse(pose.rotation);
+                foreach (float x in new[] { -side, side })
                 {
-                    Vector3 v = toView * (p - pose.position);
-                    Assert.Greater(v.z, 0f);
-                    Assert.LessOrEqual(Mathf.Abs(v.y / v.z), tan, $"{count}명, {p}: 위아래로 잘린다");
-                    Assert.LessOrEqual(Mathf.Abs(v.x / v.z), tan * 16f / 9f, $"{count}명, {p}: 옆이 잘린다");
+                    foreach (float y in new[] { 1.6f, sea > 0f ? ArcheryCliff.SeaLevel : -0.3f })
+                    {
+                        Vector3 v = toView * (new Vector3(x, y, 0f) - pose.position);
+                        Assert.Greater(v.z, 0f);
+                        Assert.LessOrEqual(Mathf.Abs(v.y / v.z), tan, $"{count}명, 바다 {sea}, ({x}, {y}): 위아래로 잘린다");
+                        Assert.LessOrEqual(Mathf.Abs(v.x / v.z), tan * aspect, $"{count}명, 바다 {sea}, ({x}, {y}): 옆이 잘린다");
+                    }
                 }
             }
-        }
-
-        [TestCase(1)]
-        [TestCase(5)]
-        [TestCase(8)]
-        public void 가까운_화면에_모두의_바늘이_들어오고_위에_점수_자리가_남는다(int count)
-        {
-            var pose = ArcheryShootOffCameraRig.ClosePose(Vector3.zero, Vector3.forward, count, 0f, 0f);
-            var toView = Quaternion.Inverse(pose.rotation);
-            float tan = Mathf.Tan(ArcheryAimView.NeedleFov * 0.5f * Mathf.Deg2Rad);
-            float side = (count - 1) * 0.5f * ArcheryShootOffSeats.SpacingMeters;
-            float top = 1.9f + 1.3f + 0.07f * ArcheryNeedle.StartSteps(count);
-            foreach (float x in new[] { -side, side })
-            {
-                Vector3 needle = toView * (new Vector3(x, top, 0f) - pose.position);
-                Assert.LessOrEqual(needle.y / needle.z, tan * 0.65f, "바늘 위에 점수를 적을 자리가 없다");
-                Vector3 feet = toView * (new Vector3(x, 0.3f, 0f) - pose.position);
-                Assert.LessOrEqual(-feet.y / feet.z, tan, "몸이 잘린다");
-                Assert.LessOrEqual(Mathf.Abs(needle.x / needle.z), tan * 16f / 9f * 0.95f, "옆이 잘린다");
-                //  풍선이 화면을 꽉 채우면 답답하다 — 지름(0.76m)이 화면 세로의 12%를 안 넘는다.
-                Assert.LessOrEqual(0.38f / needle.z / tan, 0.12f, "너무 가깝다");
-            }
-        }
-
-        [Test]
-        public void 바늘이_닿은_사람_쪽으로_다가간다()
-        {
-            var calm = ArcheryShootOffCameraRig.ClosePose(Vector3.zero, Vector3.forward, 5, 0f, 3.2f);
-            var tense = ArcheryShootOffCameraRig.ClosePose(Vector3.zero, Vector3.forward, 5, 1f, 3.2f);
-            Assert.Greater(tense.position.z, calm.position.z);
-            Assert.Greater(tense.position.x, 1f);
-            Assert.AreEqual(0f, calm.position.x, 1e-4f);
         }
     }
 }

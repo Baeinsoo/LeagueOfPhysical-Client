@@ -23,7 +23,7 @@ namespace LOP
         //  1인칭이라 내 이름표가 과녁 앞을 가린다.
         protected override bool ShowOwnNameplate => false;
 
-        //  물풍선 양궁은 머리 위가 풍선과 바늘 자리다 — 이름은 HUD가 바늘 위에 함께 쓴다.
+        //  절벽 양궁은 이름을 결과 화면에서만 HUD가 남은 칸과 함께 쓴다.
         protected override bool ShowNameplates => CurrentMapId != WaterBalloonMapId;
 
         private const int WaterBalloonMapId = 7;
@@ -105,11 +105,13 @@ namespace LOP
             builder.RegisterEntryPoint<ArcheryShootOffResultTracker>().AsSelf();
             //  한 발 승부에서만 일한다(사거리·원형 맵에선 공용 사대가 없어 아무것도 안 한다).
             builder.RegisterEntryPoint<ArcheryShootOffReactionView>().AsSelf();
-            //  물풍선 양궁 — 바늘이 몇 칸인지(board)와 그 그림·소리.
-            builder.Register<ArcheryNeedleBoard>(Lifetime.Singleton);
-            builder.RegisterEntryPoint<ArcheryNeedleView>().AsSelf();
-            builder.RegisterEntryPoint<ArcheryNeedleSound>();
-            //  사대 한 줄 코스 카메라 — 투석기는 당기는 동안만 1인칭, 물풍선 양궁은 쏠 때까지 늘 1인칭.
+            //  절벽 양궁 — 발판이 몇 칸 남았는지(board), 모두의 지금 자세(cast), 그 그림·소리, 남의 화살 공개.
+            builder.Register<ArcheryPlankBoard>(Lifetime.Singleton);
+            builder.Register<ArcheryPlankCast>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<ArcheryPlankView>().AsSelf();
+            builder.RegisterEntryPoint<ArcheryPlankSound>();
+            builder.RegisterEntryPoint<ArcheryRevealView>().AsSelf();
+            //  사대 한 줄 코스 카메라 — 투석기는 당기는 동안만 1인칭, 절벽 양궁은 쏠 때까지 늘 1인칭.
             builder.RegisterEntryPoint<ArcheryShootOffCameraRig>().AsSelf();
             builder.RegisterEntryPoint<ArcheryBowView>().AsSelf();   // 내 화면에만 보이는 활과 손
             builder.RegisterEntryPoint<ArcheryAudio>().As<IArcherySound>();
@@ -130,7 +132,7 @@ namespace LOP
             builder.RegisterEntryPoint<ArcheryTargetView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryCatapultHitFxView>().AsSelf();   // 투석기 표적이 맞으면 표적마다 다르게 터진다
             builder.Register<ArcheryTargetWobble>(Lifetime.Singleton);
-            builder.RegisterEntryPoint<ArcheryShootOffHitView>().AsSelf();   // 물풍선 양궁: 과녁이 휘청이고 점수가 크게 뜬다
+            builder.RegisterEntryPoint<ArcheryShootOffHitView>().AsSelf();   // 절벽 양궁: 과녁이 휘청이고 점수가 크게 뜬다
             builder.Register<ArcheryShouts>(Lifetime.Singleton);
             builder.RegisterEntryPoint<ArcheryAppleManView>().AsSelf();   // 머리에 사과를 인 스턴트 선수
             builder.RegisterEntryPoint<ArcheryCatapultSpawnPopView>().AsSelf();   // 표적이 나오는 자리의 "뿅"(투석기 없이 — 3차)

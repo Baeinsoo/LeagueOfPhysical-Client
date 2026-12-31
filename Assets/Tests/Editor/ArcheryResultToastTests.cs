@@ -1,0 +1,39 @@
+using System.Collections.Generic;
+using LOP.UI;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace LOP.Tests
+{
+    //  결과를 한 줄로 알리는 말. 점수 차이와 벌어지는 칸 수가 규칙과 맞아야 한다.
+    public class ArcheryResultToastTests
+    {
+        private static string Say(string me, int roster, params (string id, int points)[] shots)
+        {
+            var list = new List<ArcheryRoundPlacement>();
+            foreach (var s in shots) { list.Add(new ArcheryRoundPlacement(s.id, s.points > 0, Vector2.zero, 0f, 0, s.points)); }
+            return ArcheryShootOffHudViewModel.ResultToast(list, me, roster, id => "[" + id + "]");
+        }
+
+        [Test]
+        public void 내_자리에_따라_다르게_말한다()
+        {
+            Assert.AreEqual("내가 1등! 못 따라온 사람은 큰일!", Say("a", 2, ("a", 9), ("b", 7)));
+            Assert.AreEqual("공동 1등! 나는 그대로", Say("a", 3, ("a", 9), ("b", 9), ("c", 7)));
+            Assert.AreEqual("1등보다 2점 모자라서 2칸 벌어져요", Say("b", 2, ("a", 9), ("b", 7)));
+            Assert.AreEqual("1등보다 9점 모자라서 3칸 벌어져요", Say("b", 2, ("a", 10), ("b", 1)));
+            Assert.AreEqual("모두 똑같이 쐈어요. 모두 무사해요!", Say("a", 2, ("a", 5), ("b", 5)));
+        }
+
+        [Test]
+        public void 떨어져서_안_쏜_사람에게는_1등만_알린다()
+            => Assert.AreEqual("[a] 1등!", Say("z", 3, ("a", 9), ("b", 7)));
+
+        [Test]
+        public void 혼자면_10점과_견준다()
+        {
+            Assert.AreEqual("좋아요! 발판이 그대로예요", Say("a", 1, ("a", 10)));
+            Assert.AreEqual("2점 모자라서 2칸 벌어져요", Say("a", 1, ("a", 8)));
+        }
+    }
+}

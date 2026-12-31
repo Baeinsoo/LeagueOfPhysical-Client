@@ -56,7 +56,7 @@ namespace LOP.UI
             return entity?.Get<ArcheryAim>()?.DrawRatio ?? 0f;
         }
 
-        /// <summary>활 버튼. 이미 쐈거나, 모두의 바늘을 보는 동안과 바다에 빠진 뒤에는 쏠 수 없으니 치운다.</summary>
+        /// <summary>활 버튼. 이미 쐈거나, 모두를 보는 동안과 바다에 빠진 뒤에는 쏠 수 없으니 치운다.</summary>
         public bool ShowBow => cameraRig.Wide < 0.5f && cameraRig.Look < 0.5f;
 
         /// <summary>지금이 쏘기 좋은 순간인가 — 조준점이 초록으로 알려 준다.</summary>
@@ -67,7 +67,7 @@ namespace LOP.UI
 
         public bool BigReticle => course.IsShootOff;
 
-        /// <summary>물풍선 양궁은 당기기 전에도 보인다 — 어디를 겨누고 있는지 알아야 과녁까지 끌어간다.</summary>
+        /// <summary>절벽 양궁은 당기기 전에도 보인다 — 어디를 겨누고 있는지 알아야 과녁까지 끌어간다.</summary>
         public bool AimVisible => BigReticle ? ShowBow : DrawArmed;
 
         public float ReticleScale => BigReticle ? BigReticleScale(feel, Holding && aimView.MyHeldSeconds > 0f, ShakeRatio) : SmallReticleScale(DrawRatio);
@@ -83,7 +83,7 @@ namespace LOP.UI
         private float ShakeRatio => config.ShakeMaxDegrees <= 0f ? 0f
             : ArcheryShake.AmplitudeDegrees(aimView.MyHeldSeconds, 1f, config) / config.ShakeMaxDegrees;
 
-        /// <summary>점수·남은 화살 글자. 물풍선 양궁은 한 발씩이고 점수 대신 바늘 칸이 전부라 감춘다.</summary>
+        /// <summary>점수·남은 화살 글자. 절벽 양궁은 한 발씩이고 점수 대신 남은 칸이 전부라 감춘다.</summary>
         public bool ShowScoreboard => course.IsShootOff == false;
 
         public ArcheryAimAccel.Strength AimAccel => controls.AimAccel;
@@ -117,7 +117,7 @@ namespace LOP.UI
         /// 그 구석을 스틱이 가져가면 거기서 누른 손가락이 활을 못 든다.</summary>
         public bool ShowMoveStick => course.MoveSpeed > 0f;
 
-        /// <summary>오른쪽 아무 데나 눌러 당기나. 살짝 닿았다 떼면 안 나가므로 한 발씩 쏘는 물풍선 양궁도 괜찮다.</summary>
+        /// <summary>오른쪽 아무 데나 눌러 당기나. 살짝 닿았다 떼면 안 나가므로 한 발씩 쏘는 절벽 양궁도 괜찮다.</summary>
         public static bool RightSideDrawsFor(ArcheryCourseKind kind)
             => kind == ArcheryCourseKind.Catapult || kind == ArcheryCourseKind.ShootOff;
 
@@ -149,7 +149,7 @@ namespace LOP.UI
         public static bool ShowsImpactPlot(ArcheryCourseKind kind)
             => kind != ArcheryCourseKind.ShootOff && kind != ArcheryCourseKind.Catapult;
 
-        /// <summary>맞은 자리에 "+N"을 띄우나. 투석기는 HUD가 누가 맞혔는지까지("OO +3"), 물풍선 양궁은 HUD가 "10점!"을 크게 띄우므로 끈다.</summary>
+        /// <summary>맞은 자리에 "+N"을 띄우나. 투석기는 HUD가 누가 맞혔는지까지("OO +3"), 절벽 양궁은 HUD가 "10점!"을 크게 띄우므로 끈다.</summary>
         public static bool ShowsHitPopups(ArcheryCourseKind kind)
             => kind != ArcheryCourseKind.Catapult && kind != ArcheryCourseKind.ShootOff;
 

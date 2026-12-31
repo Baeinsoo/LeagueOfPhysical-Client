@@ -2,7 +2,9 @@ using System.Collections.Generic;
 
 namespace LOP
 {
-    /// <summary>라운드 결과 → 해설 종류. 연승과 지난 라운드 순위를 기억한다(호출 순서가 곧 라운드 순서).</summary>
+    public enum ArcheryLine { Close, Streak, Comeback, NoHit, Win }
+
+    /// <summary>라운드 결과 → 관중이 반응할 이야깃거리. 연승과 지난 라운드 순위를 기억한다(호출 순서가 곧 라운드 순서).</summary>
     public sealed class ArcheryShootOffNarrator
     {
         private const float CloseMeters = 0.03f;
@@ -14,7 +16,7 @@ namespace LOP
         //  지난 라운드에 아무도 못 맞혔으면 모두가 공동 꼴찌다 — 그걸 "꼴찌에서 1등"으로 읽지 않는다.
         private bool lastAnyHit;
 
-        /// <param name="subjectId">해설의 주인공(1등, 또는 못 맞힌 나).</param>
+        /// <param name="subjectId">이야기의 주인공(1등, 또는 못 맞힌 나).</param>
         /// <param name="number">연승 수 또는 1·2등 차이(cm). 해당 없으면 0.</param>
         public ArcheryLine LineFor(ArcheryRoundResultEvent result, string myEntityId,
                                    out string subjectId, out int number)

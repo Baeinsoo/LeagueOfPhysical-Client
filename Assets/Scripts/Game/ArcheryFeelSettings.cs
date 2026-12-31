@@ -21,7 +21,7 @@ namespace LOP
         [Tooltip("x = 손가락 빠르기(화면 세로/초), y = 곱할 배율. 느린 것부터 차례로")]
         public Vector2[] aimAccelCurve = LOP.UI.ArcheryAimAccel.DefaultCurve();
 
-        [Header("물풍선 양궁 — 화각과 카메라")]
+        [Header("절벽 양궁 — 화각과 카메라")]
         [Range(20f, 90f)] public float wideFov = 54f;
         [Range(5f, 90f)] public float drawnFov = 28f;
         [Tooltip("화면이 목표 화각을 따라가는 빠르기(초당)")]
@@ -30,12 +30,23 @@ namespace LOP
         [Min(0.01f)] public float lookSeconds = 0.35f;
         [Tooltip("다가갔을 때 화면 반높이가 과녁 반지름의 몇 배인가 — 작을수록 크게 보인다")]
         [Min(1f)] public float lookMargin = 1.75f;
-        [Tooltip("결과가 나온 뒤 과녁을 더 보고 있는 시간(초)")]
-        [Min(0f)] public float resultHoldSeconds = 0.4f;
         [Tooltip("결과 화면으로 물러나는 시간(초)")]
-        [Min(0.01f)] public float wideSeconds = 0.45f;
+        [Min(0.01f)] public float wideSeconds = 0.55f;
+        [Tooltip("바다 쪽에서 모두를 보는 결과 화면의 화각과, 떨어지는 사람을 따라 바다까지 넓히는 시간(초)")]
+        [Range(20f, 70f)] public float stageFov = 36f;
+        [Min(0.01f)] public float seaSeconds = 0.5f;
 
-        [Header("물풍선 양궁 — 조준점")]
+        [Header("절벽 양궁 — 벌어지는 발판")]
+        [Tooltip("고무줄처럼 벌어지는 세기와 잦아드는 빠르기")]
+        [Min(1f)] public float plankStiffness = 520f;
+        [Min(0f)] public float plankDamping = 11f;
+
+        [Header("절벽 양궁 — 그림")]
+        [Tooltip("과녁 면 그림. 비면 띠 색만 칠한 과녁이 선다")]
+        public Texture2D targetFace;
+        public Texture2D meadowGrass;
+
+        [Header("절벽 양궁 — 조준점")]
         [Tooltip("떨림이 없을 때 크기, 떨림이 가장 클 때 더해지는 크기")]
         public float reticleCalmScale = 0.62f;
         public float reticleShakeScale = 1.15f;
@@ -45,11 +56,11 @@ namespace LOP
         public Vector2 startAimSide = new Vector2(1.3f, 2f);
         public Vector2 startAimUp = new Vector2(-0.9f, 1.1f);
 
-        [Header("물풍선 양궁 — 맞는 순간 멈칫(초)")]
+        [Header("절벽 양궁 — 맞는 순간 멈칫(초)")]
         [Tooltip("내 화살이 꽂히면 이만큼 멈칫했다가 휘청이고 터진다. 10점이 아니면 점수가 오는 대로 풀린다")]
         [Min(0f)] public float hitStopSeconds = 0.11f;
 
-        [Header("물풍선 양궁 — 과녁 휘청임")]
+        [Header("절벽 양궁 — 과녁 휘청임")]
         [Tooltip("맞은 충격. 내 화살, 내 10점, 남의 화살")]
         public float wobbleKick = 5f;
         public float wobbleBullKick = 9f;
@@ -62,7 +73,7 @@ namespace LOP
         public float wobbleYaw = 0.5f;
         public float wobbleRoll = 0.35f;
 
-        [Header("물풍선 양궁 — 터지는 색종이와 고리")]
+        [Header("절벽 양궁 — 터지는 색종이와 고리")]
         public Confetti bullConfetti = new Confetti
         {
             count = 120, speedMin = 6f, speedMax = 15f, up = 2f, lifeMin = 0.7f, lifeMax = 1.5f, sizeMin = 0.16f, sizeMax = 0.34f,
@@ -81,19 +92,33 @@ namespace LOP
             new Ring { size = 1.8f, seconds = 0.5f, color = Rgb(0xFF, 0xFF, 0xFF) },
         };
 
-        [Header("물풍선 양궁 — 내 10점의 화면 떨림과 번쩍임")]
+        [Header("절벽 양궁 — 내 10점의 화면 떨림과 번쩍임")]
         [Min(0f)] public float shakeSeconds = 0.3f;
         [Min(0f)] public float shakeMeters = 0.06f;
         [Min(0f)] public float flashSeconds = 0.5f;
         [Range(0f, 1f)] public float flashPeak = 0.75f;
 
-        [Header("물풍선 양궁 — 내 점수를 알리는 큰 글자")]
+        [Header("절벽 양궁 — 내 점수를 알리는 큰 글자")]
         [Min(0.1f)] public float bigTextSeconds = 1.3f;
         [Tooltip("이 크기로 나타나 제 크기로 조여든다")]
         [Min(1f)] public float bigTextStartScale = 1.7f;
         [Tooltip("과녁 반지름을 1로 본 거리. 이보다 가까운 10점은 '한가운데!!', 이보다 가까운 9점은 '아깝다!'")]
         [Range(0f, 0.1f)] public float deadCenter = 0.04f;
         [Range(0.1f, 0.2f)] public float nearMiss = 0.135f;
+
+        [Header("절벽 양궁 — 승부가 났을 때 터지는 색종이")]
+        public Confetti winConfetti = new Confetti
+        {
+            count = 160, speedMin = 3f, speedMax = 7f, up = 1.5f, lifeMin = 0.7f, lifeMax = 1.5f, sizeMin = 0.11f, sizeMax = 0.24f,
+            colors = new[] { Rgb(0xFF, 0xD2, 0x3E), Rgb(0xFF, 0x5A, 0x4E), Rgb(0x2F, 0x8D, 0xF0), Rgb(0x36, 0xB8, 0x6A),
+                             Rgb(0xA4, 0x63, 0xE8), Rgb(0xFF, 0x8A, 0x2B), Rgb(0x19, 0xC3, 0xC9), Rgb(0xFF, 0x6F, 0xB0) },
+        };
+
+        [Header("절벽 양궁 — 켜고 끄는 덤")]
+        [Tooltip("과녁 뒤를 지나가는 닭, 머리 옆 만화 그림, 우승자 얼굴 컷")]
+        public bool chickens;
+        public bool comicPictures;
+        public bool winnerCutIn;
 
         private static Color32 Rgb(byte r, byte g, byte b) => new Color32(r, g, b, 255);
 

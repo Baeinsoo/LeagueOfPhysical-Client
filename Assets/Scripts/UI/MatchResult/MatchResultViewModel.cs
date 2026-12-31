@@ -24,7 +24,7 @@ namespace LOP.UI
         public readonly int Gained;
         public readonly int Lost;
 
-        //  Score가 점수가 아니라 바늘까지 남은 칸이다(물풍선 양궁).
+        //  Score가 점수가 아니라 떨어지기까지 남은 칸이다(절벽 양궁).
         public readonly bool ScoreIsSteps;
 
         //  판 도중 나가 끝까지 안 돌아왔다 — 그래서 꼴찌다. 화면이 "나감"이라고 알린다(서버가 자루에 싣는 사실).

@@ -16,7 +16,7 @@ namespace LOP
         private readonly ArcheryWorld world;
         private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryArrowStickSystem stickSystem;
-        private readonly ArcheryNeedleBoard board;
+        private readonly ArcheryPlankBoard board;
 
         private ArcheryTargetFlagDriver driver;
         private GameObject flag;
@@ -26,7 +26,7 @@ namespace LOP
         private Material clothMaterial;
 
         public ArcheryTargetFlagView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
-                                     ArcheryArrowStickSystem stickSystem, ArcheryNeedleBoard board)
+                                     ArcheryArrowStickSystem stickSystem, ArcheryPlankBoard board)
         {
             this.board = board;
             this.course = course;

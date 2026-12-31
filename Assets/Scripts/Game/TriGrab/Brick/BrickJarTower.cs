@@ -141,6 +141,8 @@ namespace LOP
         public int MissHere { get; private set; }
         /// <summary>문제 글자가 지금 보이나.</summary>
         public bool WordsShown => wordsShown;
+        //  세 층 넘게 떠 있으면 가로 화면 위로 벗어난다.
+        public bool WordsInSight => wordsShown && drop <= 2f * H + 0.01f;
 
         /// <summary>글자를 그리는 판의 수(시험용 — 남의 탑은 0이어야 한다).</summary>
         public int WordCount => (word != null ? 1 : 0) + (smallWords[0] != null ? 1 : 0) + (smallWords[1] != null ? 1 : 0);

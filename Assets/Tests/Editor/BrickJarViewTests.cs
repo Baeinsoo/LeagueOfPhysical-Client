@@ -634,6 +634,39 @@ namespace LOP.Tests
             Assert.IsTrue(s.View.Mine.Asks(me));
         }
 
+        // 여섯 층이 빠지면 다음 글자는 화면 위 바깥에서 내려온다. 못 본 문제에 답하게 하면 안 된다.
+        [TestCase(10)]
+        [TestCase(17)]
+        public void 높이서_내려오는_글자가_눈앞에_올_때까지_답을_안_받는다(int combo)
+        {
+            using var s = new Stage();
+            Mega(s, combo);
+            for (int i = 0; i < 60 && s.View.Mine.Tower.Drop <= 0f; i++) s.Run(Dt);
+            Assert.IsTrue(s.View.Mine.Tower.WordsShown);
+            Assert.Greater(s.View.Mine.Tower.Drop, 2.5f, "준비: 글자가 아직 한참 위");
+            Assert.IsFalse(s.View.Mine.Asks(s.State.Me));
+            for (int i = 0; i < 60 && !s.View.Mine.Asks(s.State.Me); i++) s.Run(Dt);
+            Assert.Less(s.View.Mine.Tower.Drop, 1.5f);
+            Assert.Greater(BrickJarRead.FuseSeconds(s.State.Me, s.Tick), BrickConfig.FuseTicks(combo + 1) * Dt - 0.1f, "그동안 식는 시간을 손해 보지 않는다");
+        }
+
+        [Test]
+        public void 서버가_되돌린_콤보에는_쇠테가_날아가지_않는다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            Mega(s, 4);
+            s.Run(0.5f);
+            Assert.AreEqual(2, s.View.Mine.Maul.Bands, "준비");
+            me.FuseUntilTick = 100000;
+            s.Run(6f);
+            int before = s.View.Pieces.ShardsAlive;
+            me.Idx = 0;
+            me.Combo = me.Charge = 3;
+            s.Run(0.1f);
+            Assert.AreEqual((0, before), (s.View.Mine.Maul.Bands, s.View.Pieces.ShardsAlive));
+        }
+
         // 여덟 명 판: 남의 큰 장독을 조각 60개로 그리면 폰이 버티지 못한다.
         [Test]
         public void 멀쩡한_큰_장독과_남의_큰_장독은_통째로_그린다()

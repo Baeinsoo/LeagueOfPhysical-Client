@@ -320,7 +320,7 @@ namespace LOP
                     Flash(c.Dir, true, 0.9f + 0.5f * hurt, now);
                     shared.Sound?.Invoke(BrickWallSfx.Pyong, 0.5f, 0.85f + 0.35f * hurt);
                     shared.Sound?.Invoke(BrickWallSfx.Knock, 0.95f, 0.75f + 0.45f * hurt);
-                    shared.Sound?.Invoke(BrickWallSfx.Coin0 + p.BigHp % 3, 0.5f, 0.95f + 0.3f * hurt);
+                    shared.Sound?.Invoke(BrickWallSfx.Coin0 + p.BigHp % 3, 0.25f, 0.95f + 0.3f * hurt);
                     //  연타하는 동안 화면이 멈추거나 크게 흔들리면 버벅여 보인다 — 센 것은 마지막 한 대에 몰아 둔다.
                     feel.AddShake(0.2f + 0.12f * hurt);
                     feel.AddPunch(0.16f + 0.26f * hurt);

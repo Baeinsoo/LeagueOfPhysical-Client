@@ -686,7 +686,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 큰_장독은_칠수록_엽전이_많이_튀고_마지막에_와르르_쏟아진다()
+        public void 엽전은_칠_때_한두_개만_튀고_마지막에_몰아_쏟아진다()
         {
             using var s = AtBigJar(out var me);
             Assert.AreEqual(0, CoinsOut(), "준비");
@@ -698,11 +698,12 @@ namespace LOP.Tests
             int before = CoinsOut();
             s.Strike(me, true);
             s.Run(0.08f);
-            Assert.Greater(CoinsOut() - before, first, "뒤로 갈수록 많이");
+            Assert.AreEqual(1, first, "첫 대");
+            Assert.AreEqual(2, CoinsOut() - before, "거의 깨졌을 때");
             before = CoinsOut();
             s.Strike(me, true);
             s.Run(BrickJarTiming.BigHush + 0.06f);
-            Assert.Greater(CoinsOut() - before, 50, "마지막");
+            Assert.That(CoinsOut() - before, Is.InRange(30, 40), "마지막");
         }
 
         [Test]

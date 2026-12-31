@@ -23,7 +23,7 @@ namespace LOP.EditorTools
         private const string ModelDir = "Assets/Art/Models/MineGrandPrix", MaterialDir = "Assets/Art/Materials/MineGrandPrix", TextureDir = "Assets/Art/Textures/MineGrandPrix";
 
         //  바위 앞면(카메라 쪽 z)과 뒷면. 새는 z 0에서 나니 뒷모서리가 z 0이면 그려진 선이 곧 판정선이다.
-        private const float RockFront = -1.25f, RockDepth = 46f, ChunkLength = 40f, RimWidth = 0.1f;
+        private const float RockFront = -1.25f, RockDepth = 46f, ChunkLength = 40f, RimWidth = 0.1f, RockTile = 12f;
         private const float HoleFront = RockFront - 0.2f;   // 바위에 박힌 돌·광맥보다 앞 — 구멍 위에 광맥이 떠 보이지 않게
         private const float BackdropZ = 17f, FarZ = 12f, StandZ = 3.2f;
 
@@ -31,7 +31,7 @@ namespace LOP.EditorTools
         //  굴은 새·열차·장애물보다 어둡게 둔다. 밝은 흙색이면 주황 물건이 배경에 묻힌다.
         private static readonly (float x, string top, string bottom)[] Air =
         {
-            (0f, "ffe9bf", "ffc9a0"), (24f, "ffe9bf", "ffc9a0"), (46f, "351e17", "24140f"), (478f, "351e17", "24140f"),
+            (0f, "ffe9bf", "ffc9a0"), (24f, "ffe9bf", "ffc9a0"), (46f, "2b1812", "1c0e0a"), (478f, "2b1812", "1c0e0a"),
             (500f, "fff0c9", "f7c79a"), (512f, "d6f1ff", "ffe9bf"), (600f, "d6f1ff", "ffe9bf"),
         };
         //  땅속 소품(버팀목·등불·먼 바위)이 서는 구간.
@@ -96,7 +96,8 @@ namespace LOP.EditorTools
                 List<Vector2> p = Cut(line, from, Mathf.Min(from + ChunkLength, line[line.Count - 1].x));
                 float midX = (p[0].x + p[p.Count - 1].x) * 0.5f, midY = p.Average(q => q.y);
                 var origin = new Vector3(midX, midY, 0f);
-                var face = new Quads();
+                var face = new Quads { Tile = RockTile, Origin = origin };
+                var shade = new Quads();
                 var rim = new Quads();
                 var ledge = new Quads();
                 Quads dark0 = new Quads(), lip = new Quads(), wall = new Quads();
@@ -117,6 +118,12 @@ namespace LOP.EditorTools
                     Vector3 w = Vector3.up * side * RimWidth * Mathf.Min(2f, slant);
                     rim.Add(a + z + lift, b + z + lift, b + z + lift + w, a + z + lift + w, Vector3.back);
                     ledge.Add(a + z, b + z, b, a, -n);
+                    //  가장자리 바로 안쪽의 그늘 — 테두리가 바위에서 떠 보이게 한다.
+                    Vector3 inward = Vector3.up * side * 2.2f, near = z + Vector3.back * 0.01f;
+                    if (TubTunnel((p[i].x + p[i + 1].x) * 0.5f, up, out _) == false)
+                    {
+                        shade.Add(a + near, b + near, b + near + inward, a + near + inward, Vector3.back, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+                    }
                     //  판정선(z 0)을 밝은 줄로 — 새가 닿는 곳은 앞 모서리가 아니라 여기다.
                     Vector3 up3 = -n * 0.015f, line3 = Vector3.back * 0.22f;
                     rim.Add(a + line3 + up3, b + line3 + up3, b + up3, a + up3, -n);
@@ -128,50 +135,24 @@ namespace LOP.EditorTools
                     Mesh(parent, $"{name}TunnelLip_{from:F0}", lip, "Ledge", origin);
                     Mesh(parent, $"{name}TunnelWall_{from:F0}", wall, "Timber", origin);
                 }
+                if (shade.Any) { Mesh(parent, $"{name}Shade_{from:F0}", shade, "RockShade", origin); }
                 Mesh(parent, $"{name}Rim_{from:F0}", rim, "Rim", origin);
                 Mesh(parent, $"{name}Ledge_{from:F0}", ledge, "Ledge", origin);
 
-                //  바위 면을 채우는 둥근 돌과 광맥. 자리는 x로 정해 굽기마다 같다.
-                Quads stones = new Quads(), mint = new Quads(), gold = new Quads(), shine = new Quads();
+                //  바위에 박힌 보석. 자리는 x로 정해 굽기마다 같다.
+                var gems = new Quads();
                 float seed = up ? 91f : 0f;
                 for (float x = p[0].x + 1.5f; x < p[p.Count - 1].x - 1.5f; x += 3.1f)
                 {
-                    for (int k = 0; k < 6; k++)
-                    {
-                        float h = Hash(x * 3.7f + k * 17.3f + seed), h2 = Hash(x * 1.9f + k * 7.7f + 5f + seed);
-                        float r = 1.25f + h2 * 0.95f, cx = x + (h - 0.5f) * 1.8f, cy = Edge(cx, r * 1.3f, up) + side * (r * 0.95f + 0.3f + k * 2.3f);
-                        if (OnTunnel(cx, cy, r * 1.35f) || Seen(cx, cy, r * 1.3f, RockFront) == false) { continue; }
-                        Stone(stones, new Vector3(cx, cy, RockFront - 0.03f - 0.012f * (int)(h * 7f)) - origin, r, h * 50f);
-                    }
+                    if (Hash(x * 5.3f + seed) > 0.42f) { continue; }
+                    float size = 1.5f + 0.8f * Hash(x * 7f + seed), cx = x + 1.2f, cy = Edge(cx, size * 0.6f, up) + side * (size * 0.55f + 0.5f + Hash(x + seed) * 1.6f);
+                    if (OnTunnel(cx, cy, size * 0.6f)) { continue; }
+                    float turn = ((up ? 180f : 0f) + (Hash(x * 1.3f + seed) - 0.5f) * 50f) * Mathf.Deg2Rad;
+                    Vector3 c = new Vector3(cx, cy, RockFront - 0.05f) - origin, r = new Vector3(Mathf.Cos(turn), Mathf.Sin(turn)) * size * 0.5f, u = new Vector3(-r.y, r.x);
+                    Rect art = Hash(x * 2.3f + seed) < 0.5f ? MintArt : GoldArt;
+                    gems.Add(c - r - u, c + r - u, c + r + u, c - r + u, Vector3.back, new Vector2(art.xMin, art.yMin), new Vector2(art.xMax, art.yMin), new Vector2(art.xMax, art.yMax), new Vector2(art.xMin, art.yMax));
                 }
-                //  큰 돌이 못 닿는 가장자리는 잔돌로 메운다.
-                for (float x = p[0].x + 0.8f; x < p[p.Count - 1].x - 0.8f; x += 1.15f)
-                {
-                    float h = Hash(x * 6.1f + seed), r = 0.38f + 0.34f * Hash(x * 2.9f + seed), cy = Edge(x, r * 1.3f, up) + side * (r + 0.2f + h * 0.35f);
-                    if (h < 0.25f || OnTunnel(x, cy, r * 1.35f) || Seen(x, cy, r * 1.3f, RockFront) == false) { continue; }
-                    Stone(stones, new Vector3(x, cy, RockFront - 0.024f) - origin, r, h * 50f);
-                }
-                for (float x = p[0].x + 1.5f; x < p[p.Count - 1].x - 1.5f; x += 3.1f)
-                {
-                    float edge = Edge(x, 1.5f, up);
-                    if (Hash(x * 5.3f + seed) < 0.42f)
-                    {
-                        Quads ore = Hash(x * 2.3f + seed) < 0.5f ? mint : gold;
-                        var c = new Vector3(x + 1.2f, edge + side * (1.5f + Hash(x + seed) * 1.6f), RockFront - 0.13f) - origin;
-                        if (OnTunnel(x + 1.2f, c.y + origin.y, 1.1f)) { continue; }
-                        for (int g = 0; g < 4; g++)
-                        {
-                            float a = (g * 90f + Hash(x + g) * 60f) * Mathf.Deg2Rad, r = 0.26f + Hash(x * 7f + g) * 0.22f;
-                            Vector3 at = c + new Vector3(Mathf.Cos(a) * 0.62f, Mathf.Sin(a) * 0.5f, -0.01f * g);
-                            Gem(ore, at, r);
-                            Gem(shine, at + new Vector3(-0.22f * r, 0.3f * r, -0.005f), r * 0.38f);
-                        }
-                    }
-                }
-                if (stones.Any) { Mesh(parent, $"{name}Stones_{from:F0}", stones, "RockStone", origin); }
-                if (mint.Any) { Mesh(parent, $"{name}OreMint_{from:F0}", mint, "OreMint", origin); }
-                if (gold.Any) { Mesh(parent, $"{name}OreGold_{from:F0}", gold, "OreGold", origin); }
-                if (shine.Any) { Mesh(parent, $"{name}OreShine_{from:F0}", shine, "OreShine", origin); }
+                if (gems.Any) { Mesh(parent, $"{name}Gems_{from:F0}", gems, "RockGem", origin); }
             }
         }
 
@@ -262,28 +243,6 @@ namespace LOP.EditorTools
             return edge;
         }
 
-        //  둥근 돌 한 덩이. 면은 납작하고 법선만 가장자리로 갈수록 눕혀 둥근 명암을 낸다.
-        private static void Stone(Quads q, Vector3 c, float r, float seed)
-        {
-            int sides = r < 0.8f ? 12 : 20;
-            var ring = new List<Vector3>();
-            float turn = Hash(seed + 3f) * 0.5f - 0.25f;
-            for (int i = 0; i < sides; i++)
-            {
-                float a = i * Mathf.PI * 2f / sides, wide = 1.22f + 0.2f * Hash(seed + 9f);
-                float d = r * (1f + 0.06f * Mathf.Sin(a * 3f + seed) + 0.03f * Mathf.Sin(a * 4f + seed * 2f));
-                ring.Add(Quaternion.Euler(0f, 0f, turn * Mathf.Rad2Deg) * new Vector3(Mathf.Cos(a) * d * wide, Mathf.Sin(a) * d * 0.94f));
-            }
-            q.Dome(c, ring);
-        }
-
-        private static void Gem(Quads q, Vector3 c, float r)
-        {
-            var ring = new List<Vector3>();
-            foreach (var (x, y) in new[] { (0f, 1f), (0.75f, 0.45f), (0.6f, -0.6f), (0f, -1f), (-0.6f, -0.6f), (-0.75f, 0.45f) }) { ring.Add(c + new Vector3(x, y) * r); }
-            q.Fan(c, ring, Vector3.back);
-        }
-
         private static List<Vector2> Cut(List<Vector2> line, float x0, float x1)
         {
             float At(float x)
@@ -323,22 +282,8 @@ namespace LOP.EditorTools
             }
             Mesh(parent, "Air", sky, "Air", Vector3.zero);
 
-            //  먼 바위 — 위아래에서 뾰족하게 나온 동굴 벽.
-            Transform far = Course.Child(parent, "Far", Vector3.zero);
-            var teeth = new Quads();
-            for (float x = 46f; x < 478f; x += 5.2f)     // 햇빛이 드는 출발·결승 하늘에는 안 세운다
-            {
-                float h = Hash(x), h2 = Hash(x + 40f), y = (float)GP.CameraY(x);
-                Tooth(teeth, new Vector3(x, y - 24f, FarZ + 3f), 5f, 14f + h * 7f);
-                Tooth(teeth, new Vector3(x + 2.4f, y + 24f, FarZ + 3f), 4.6f, -(13f + h2 * 7f));
-            }
-            Mesh(far, "Teeth", teeth, "Far", Vector3.zero);
             Workings(parent);
         }
-
-        //  밑변이 넓고 끝이 뭉툭한 바위 이빨. height가 음수면 아래로 매달린다.
-        private static void Tooth(Quads q, Vector3 root, float half, float height)
-            => q.Add(root + Vector3.left * half, root + Vector3.right * half, root + new Vector3(half * 0.28f, height), root + new Vector3(-half * 0.4f, height * 0.94f), Vector3.back);
 
         // ── 파이프 ──
         private static void Pipes(Transform parent)
@@ -367,7 +312,14 @@ namespace LOP.EditorTools
             Transform t = Course.Child(parent, "Rails", Vector3.zero);
             Rail(t, "TrainRail", GP.Rail, 124f, 294f);
             for (float x = 124.5f; x < 292f; x += 1.2f) { Put("Tie", t, new Vector3(x, (float)GP.Rail(x) - 0.06f, 0f), Vector3.one, Slope(GP.Rail, x)); }
-            for (float x = 150f; x < 288f; x += 3f) { Put("Trestle", t, new Vector3(x, (float)GP.Rail(x) - 0.3f, 0f)); }
+            var legs = new Quads();
+            for (float x = 150f; x < 288f; x += 3f)
+            {
+                const float tall = 9f, half = tall * 138f / 557f * 0.5f;
+                float y = (float)GP.Rail(x) - 0.25f - tall;
+                Card(legs, TrestleArt, new Vector2(x - half, y), new Vector2(x + half, y), tall, 0.65f);
+            }
+            Mesh(t, "Trestles", legs, "WorkTrestle", Vector3.zero);
             //  광차 비탈의 레일은 바닥선 위 그림이다 — 광차가 드나드는 급강하(472~478)에서는 끊긴다.
             foreach (var (a, b) in new[] { (455f, 470.5f), (479.5f, 507f) })
             {
@@ -571,17 +523,11 @@ namespace LOP.EditorTools
             materials["PaletteDrill"].SetFloat("_MidThreshold", 0.24f);
             materials["PaletteDrill"].SetFloat("_LightThreshold", 0.42f);
             materials["PaletteDrill"].SetFloat("_Softness", 0.2f);   // 쇠의 둥근 면이 부드럽게 어두워지게
-            Toon("Rock", Hex("5c2f22"));
-            Toon("RockStone", Hex("b4633f"));
-            foreach (string stone in new[] { "Rock", "RockStone" })
-            {
-                materials[stone].SetColor("_ShadowColor", Hex("a5807c"));
-                materials[stone].SetFloat("_Softness", 0.2f);
-                materials[stone].SetFloat("_RimStrength", 0f);
-            }
-            Toon("OreMint", Hex("64cdb9")); Toon("OreGold", Hex("eab85c"));
-            Unlit("OreShine", Hex("fff6dc"));
-            Toon("Ledge", Hex("8a4a35"));
+            Texture2D kit = Texture(TextureDir + "/grand_prix_kit.png", FilterMode.Trilinear, true, painted: true);
+            Unlit("Rock", Hex("fff6f0"), Texture(TextureDir + "/grand_prix_rock.png", FilterMode.Trilinear, true, painted: true, repeat: true));
+            Unlit("RockShade", Hex("2a100a"), Paint(TextureDir + "/grand_prix_shade.png", 4, 64, (u, v) => new Color(1f, 1f, 1f, 0.72f * (1f - v) * (1f - v))), order: 1);
+            Unlit("RockGem", Hex("f0e8e4"), kit, order: 2);
+            Unlit("Ledge", Hex("7d4433"));
             Toon("Flag0", Hex("ff8a3d")); Toon("Flag1", Hex("ffe45c")); Toon("Flag2", Hex("5fd3ff")); Toon("Flag3", Hex("ff8fb1"));
             Toon("Guide", Hex("5a6398"));
             Toon("RailMetal", Hex("fff0cf"));
@@ -591,16 +537,15 @@ namespace LOP.EditorTools
             Unlit("Sun", Hex("fff6c8"));
             Unlit("Air", Color.white, air);
             Unlit("Signs", Color.white, signs);
-            Unlit("Far", Hex("20110d"));
             Unlit("Timber", Hex("5a3022"));
-            foreach (var (layer, color) in new[] { ("WorkFar", "301b15"), ("WorkMid", "44261c"), ("WorkNear", "5a3022"), ("WorkWheel", "774029") })
-            {
-                Toon(layer, Hex(color));
-                materials[layer].SetColor("_ShadowColor", Hex("a08a90"));
-                materials[layer].SetFloat("_RimStrength", 0f);
-            }
-            Unlit("Lamp", Hex("ffc96a"));
-            Unlit("LampGlow", Hex("ff9a3c", 0.4f), glow);
+            Unlit("WorkFar", Hex("d8c8c0"), Texture(TextureDir + "/grand_prix_wall.png", FilterMode.Trilinear, true, painted: true), order: -9);
+            Unlit("WorkMid", Hex("574b48"), kit, order: -8);
+            Unlit("WorkNear", Hex("8a7770"), kit, order: -7);
+            Unlit("WorkWinch", Hex("c0aaa2"), kit, order: -6);
+            Unlit("WorkWheel", Hex("c8b2aa"), kit, order: -5);
+            Unlit("WorkLamp", Hex("e8dcd4"), kit, order: -4);
+            Unlit("WorkTrestle", Hex("b99a8c"), kit, order: -2);
+            Unlit("LampGlow", Hex("ff9a3c", 0.32f), glow, order: -3);
             Unlit("WellUp", Hex("e8936a", 0.3f));
             Unlit("WellDown", Hex("5f7cc8", 0.32f));
             Unlit("FinishStripe", new Color(1f, 1f, 1f, 0.65f));
@@ -625,19 +570,22 @@ namespace LOP.EditorTools
             m.enableInstancing = true;
         }
 
-        private static void Unlit(string name, Color color, Texture2D map = null)
+        //  order를 주면 반투명으로 그린다. 반투명끼리는 거리 대신 이 차례대로 겹친다(작을수록 먼저).
+        private static void Unlit(string name, Color color, Texture2D map = null, int? order = null)
         {
             Material m = Load(name, "Universal Render Pipeline/Unlit");
             m.SetColor("_BaseColor", color);
             m.SetTexture("_BaseMap", map);
-            if (color.a >= 1f) { return; }
+            m.SetShaderPassEnabled("SRPDefaultUnlit", true);
+            if (color.a >= 1f && order == null) { return; }
             m.SetFloat("_Surface", 1f);
+            m.SetFloat("_QueueOffset", order ?? 0);     // URP가 재질을 다시 읽을 때 이 값으로 그리는 차례를 되맞춘다
             m.SetOverrideTag("RenderType", "Transparent");
             m.SetInt("_ZWrite", 0);
             m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
             m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.renderQueue = (int)RenderQueue.Transparent;
+            m.renderQueue = (int)RenderQueue.Transparent + (order ?? 0);
         }
 
         private static Material Load(string name, string shader)
@@ -648,6 +596,12 @@ namespace LOP.EditorTools
             {
                 AssetDatabase.CreateAsset(new Material(Shader.Find(shader)), path);
                 m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            }
+            if (m.shader.name != shader)
+            {
+                //  전에 툰으로 만든 재질은 외곽선 패스를 꺼 두었는데, Unlit은 그 이름의 패스로 그려진다 — 다시 켜야 보인다.
+                m.shader = Shader.Find(shader);
+                m.SetShaderPassEnabled("SRPDefaultUnlit", true);
             }
             EditorUtility.SetDirty(m);
             return materials[name] = m;
@@ -667,16 +621,19 @@ namespace LOP.EditorTools
             return Texture(path, FilterMode.Bilinear, false);
         }
 
-        private static Texture2D Texture(string path, FilterMode filter, bool mipmaps)
+        //  painted = 부품·바위 그림. 크기가 커서 압축한다.
+        private static Texture2D Texture(string path, FilterMode filter, bool mipmaps, bool painted = false, bool repeat = false)
         {
+            var wrap = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+            var compression = painted ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            if (importer.filterMode != filter || importer.mipmapEnabled != mipmaps || importer.wrapMode != TextureWrapMode.Clamp || importer.textureCompression != TextureImporterCompression.Uncompressed)
+            if (importer.filterMode != filter || importer.mipmapEnabled != mipmaps || importer.wrapMode != wrap || importer.textureCompression != compression)
             {
                 importer.filterMode = filter;
                 importer.mipmapEnabled = mipmaps;
-                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.wrapMode = wrap;
                 importer.alphaIsTransparency = true;
-                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.textureCompression = compression;
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -767,6 +724,10 @@ namespace LOP.EditorTools
 
             public bool Any => v.Count > 0;
 
+            /// <summary>0보다 크면 무늬 좌표를 세계 자리에서 잰다 — 무늬 한 장이 덮는 길이(m). Origin은 이 메시가 놓이는 자리.</summary>
+            public float Tile;
+            public Vector3 Origin;
+
             public void Add(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector2 ua = default, Vector2 ub = default, Vector2 uc = default, Vector2 ud = default)
             {
                 int s = v.Count;
@@ -791,41 +752,14 @@ namespace LOP.EditorTools
                 }
             }
 
-            /// <summary>납작한 판을 둥글게 보이게 — 가운데는 앞을, 가장자리는 바깥을 보는 법선을 준다. ring은 가운데에서 잰 자리.</summary>
-            public void Dome(Vector3 center, List<Vector3> ring)
-            {
-                int s = v.Count, m = ring.Count;
-                (float at, float tilt)[] steps = { (0.5f, 0.28f), (0.8f, 0.8f), (1f, 1.35f) };
-                v.Add(center); n.Add(Vector3.back); uv.Add(Vector2.zero);
-                foreach (var (at, tilt) in steps)
-                {
-                    foreach (Vector3 p in ring)
-                    {
-                        v.Add(center + p * at);
-                        n.Add(p.normalized * Mathf.Sin(tilt) + Vector3.back * Mathf.Cos(tilt));
-                        uv.Add(Vector2.zero);
-                    }
-                }
-                //  고리는 반시계로 돈다 — 카메라(−z)에서 보이는 쪽은 그 반대로 감는다.
-                for (int i = 0; i < m; i++)
-                {
-                    int j = (i + 1) % m;
-                    t.AddRange(new[] { s, s + 1 + j, s + 1 + i });
-                    for (int k = 0; k + 1 < steps.Length; k++)
-                    {
-                        int a = s + 1 + k * m + i, b = s + 1 + k * m + j;
-                        t.AddRange(new[] { a, b, b + m, a, b + m, a + m });
-                    }
-                }
-            }
-
             public Mesh ToMesh(string name)
             {
                 var m = new Mesh { name = name };
                 if (v.Count > 65000) { m.indexFormat = IndexFormat.UInt32; }
                 m.SetVertices(v);
                 m.SetNormals(n);
-                if (uv.Exists(p => p != Vector2.zero)) { m.SetUVs(0, uv); }
+                if (Tile > 0f) { m.SetUVs(0, v.Select(p => new Vector2((p.x + Origin.x) / Tile, (p.y + Origin.y) / Tile)).ToList()); }
+                else if (uv.Exists(p => p != Vector2.zero)) { m.SetUVs(0, uv); }
                 m.SetTriangles(t, 0);
                 m.RecalculateBounds();
                 return m;

@@ -119,7 +119,10 @@ namespace LOP
         public int StartSteps => ArcherySteps.StartSteps(RosterCount);
 
         /// <summary>한 라운드에 잃을 수 있는 가장 많은 칸.</summary>
-        private int MostLoss => ArcherySteps.MaxLossPerArrow + (course != null ? course.TenPushSteps : 0);
+        private int MostLoss => ArcherySteps.MaxLossPerArrow + TenPushSteps;
+
+        /// <summary>이 판에서 누가 10점을 쏘면 못 쏜 사람이 더 잃는 칸. 혼자 하는 판에는 없는 규칙이라 0이다.</summary>
+        public int TenPushSteps => course != null && RosterCount > 1 ? course.TenPushSteps : 0;
 
         /// <summary>이 박자가 누군가의 10점 때문에 못 쏜 사람 모두가 함께 벌어지는 박자인가.</summary>
         public bool IsTenPush(int index) => index < tenPush;
@@ -261,7 +264,7 @@ namespace LOP
                 e.InRound = false;
             }
             int best = ArcherySteps.BestOf(result.placements, RosterCount);
-            tenPush = ArcherySteps.TenPushOf(result.placements, RosterCount, course != null ? course.TenPushSteps : 0);
+            tenPush = ArcherySteps.TenPushOf(result.placements, RosterCount, TenPushSteps);
             foreach (var p in result.placements)
             {
                 if (entries.TryGetValue(p.ShooterId, out var e) == false)

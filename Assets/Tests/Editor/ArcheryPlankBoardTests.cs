@@ -132,6 +132,16 @@ namespace LOP.Tests
             Assert.IsTrue(board.TryGet("b", out var b) && b.Danger == false);
         }
 
+        [Test]
+        public void 혼자_하는_판에는_10점_규칙이_없어_네_칸이면_아직_안전하다()
+        {
+            Listen(Course(1, 9, tenPush: 1));
+            Add("a", lost: ArcherySteps.StartSteps(1) - 4);
+            board.Refresh(0.5f);
+            Assert.AreEqual(0, board.TenPushSteps);
+            Assert.IsTrue(board.TryGet("a", out var a) && a.Danger == false);
+        }
+
         private void Away(string id)
         {
             var message = new PlayerPresenceToC { Version = 1 };

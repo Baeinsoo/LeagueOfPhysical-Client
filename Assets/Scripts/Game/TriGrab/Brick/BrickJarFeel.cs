@@ -14,6 +14,9 @@ namespace LOP
         /// <summary>망치가 다 찼을 때 한 걸음 물러서 넓게 보는 정도(0~1).</summary>
         public float Hype { get; private set; }
 
+        /// <summary>큰 장독을 칠수록 화면이 다가가는 정도(0~1).</summary>
+        public float Close { get; private set; }
+
         private float pause;
 
         public void AddKick(float v) => Kick = Mathf.Max(Kick, v);
@@ -24,12 +27,13 @@ namespace LOP
         public void Pause(float seconds) => pause = Mathf.Max(pause, seconds);
 
         /// <summary>한 프레임 줄인다. 그림이 이번 프레임에 나아갈 시간을 돌려준다.</summary>
-        public float Step(float dt, bool full)
+        public float Step(float dt, bool full, float close = 0f)
         {
             Kick = Mathf.Max(0f, Kick - dt * 3.6f);
             Shake = Mathf.Max(0f, Shake - dt * 3.2f);
             Punch = Mathf.Max(0f, Punch - dt * 2.6f);
             Hype += ((full ? 1f : 0f) - Hype) * Mathf.Min(1f, dt * 6f);
+            Close += (close - Close) * Mathf.Min(1f, dt * 8f);
             if (pause <= 0f) return dt;
             pause -= dt;
             return dt * 0.08f;
@@ -37,7 +41,7 @@ namespace LOP
 
         public void Clear()
         {
-            Kick = Shake = Punch = Hype = pause = 0f;
+            Kick = Shake = Punch = Hype = Close = pause = 0f;
         }
     }
 }

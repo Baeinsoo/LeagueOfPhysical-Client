@@ -1,4 +1,4 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements">
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:lop="LOP.UI">
     <Style src="BrickWallHud.uss" />
     <!-- 화면 전체가 치기 영역. 안의 글자는 입력을 받지 않고(Ignore) 포인터가 이 뿌리로 온다. -->
     <ui:VisualElement name="brick-hud-root" class="brick-hud-root">
@@ -34,20 +34,12 @@
             </ui:VisualElement>
             <ui:Label name="overtake-text" class="overtake-text" text="" picking-mode="Ignore" />
         </ui:VisualElement>
-        <!-- 콤보: 큰 숫자와 식는 막대. 끊기면 숫자가 반으로 갈라져 떨어진다. 자리는 코드가 잡는다. -->
+        <!-- 콤보: 장독 뚜껑 위의 숫자. 둘레 심지가 남은 시간만큼 타고, 이어 터뜨릴 때마다 금이 간다. 끊기면 뚜껑은 조각나고 숫자는 떨어진다. 자리는 코드가 잡는다. -->
         <ui:VisualElement name="combo-box" class="combo-box" picking-mode="Ignore">
+            <lop:ComboLidElement name="combo-lid" class="combo-lid" picking-mode="Ignore" />
             <ui:Label name="combo-text" class="combo-text" text="" picking-mode="Ignore" />
-            <ui:VisualElement name="combo-track" class="combo-track" picking-mode="Ignore">
-                <ui:VisualElement name="combo-fuse" class="combo-fuse" picking-mode="Ignore" />
-            </ui:VisualElement>
-            <ui:VisualElement name="combo-lost" class="combo-lost" picking-mode="Ignore">
-                <ui:VisualElement class="combo-half combo-half--left" picking-mode="Ignore">
-                    <ui:Label name="combo-lost-left" class="combo-text combo-text--lost" text="" picking-mode="Ignore" />
-                </ui:VisualElement>
-                <ui:VisualElement class="combo-half combo-half--right" picking-mode="Ignore">
-                    <ui:Label name="combo-lost-right" class="combo-text combo-text--lost combo-text--right" text="" picking-mode="Ignore" />
-                </ui:VisualElement>
-            </ui:VisualElement>
+            <ui:Label name="combo-word" class="combo-word" text="콤보" picking-mode="Ignore" />
+            <ui:Label name="combo-lost" class="combo-text combo-text--lost" text="" picking-mode="Ignore" />
         </ui:VisualElement>
         <!-- 도움 한 줄: 기절 중 정답 색, 큰 장독 앞에서 가만히 있을 때. -->
         <ui:VisualElement name="help" class="help" picking-mode="Ignore">

@@ -23,6 +23,8 @@ namespace LOP.UI
         public const int ShownCombo = 2;
         /// <summary>끊긴 콤보 숫자가 떨어지는 시간, 콤보가 오를 때 튀는 시간.</summary>
         public const float LostSeconds = 0.7f, PopSeconds = 0.18f, SlamSeconds = 0.45f;
+        /// <summary>식기 이만큼 전부터 심지가 달아오르고 뚜껑이 떤다.</summary>
+        private const float HeatSeconds = 0.42f;
         public const string MashText = "마구 누르세요!";
         public const string LongStunText = "막 치면 더 아파요!";
 
@@ -129,6 +131,12 @@ namespace LOP.UI
         public float ComboFuse { get; private set; }
         /// <summary>콤보 숫자를 노랗게: 다음 한 방에 여러 층이거나, 방금 여러 층을 깼다.</summary>
         public bool ComboHot { get; private set; }
+        /// <summary>콤보를 이은 채 터뜨린 횟수(0~3) = 뚜껑에 간 금의 수. 망치가 닿은 때가 아니라 쾅 하는 때 는다.</summary>
+        public int ComboCracks { get; private set; }
+        /// <summary>곧 식는 정도, 막 오른 정도, 막 터뜨린 정도(모두 0~1).</summary>
+        public float ComboHeat { get; private set; }
+        public float ComboHit { get; private set; }
+        public float ComboSlam { get; private set; }
         /// <summary>방금 끊긴 콤보 숫자. 없으면 0. <see cref="LostAge"/>초 동안 깨져 떨어진다.</summary>
         public int LostCombo { get; private set; }
         public float LostAge { get; private set; } = 99f;
@@ -290,12 +298,17 @@ namespace LOP.UI
             LostAge = now - lostAt;
             if (combo > 0 || LostAge >= LostSeconds) LostCombo = 0;
             float since = now - comboAt;
-            float pop = since >= 0f && since < PopSeconds ? 0.45f * Square(1f - since / PopSeconds) : 0f;
+            ComboHit = since >= 0f && since < PopSeconds ? Square(1f - since / PopSeconds) : 0f;
+            float pop = 0.45f * ComboHit;
             int megas = me != null ? me.Megas : 0;
             if (megas > shownMegas) slamAt = now + BrickJarTiming.BoomAt(BrickConfig.FuseStage(me.Combo));
             shownMegas = megas;
             float slam = now - slamAt;
-            if (slam >= 0f && slam < SlamSeconds) pop = Mathf.Max(pop, 0.95f * Square(1f - slam / SlamSeconds));
+            ComboSlam = slam >= 0f && slam < SlamSeconds ? Square(1f - slam / SlamSeconds) : 0f;
+            pop = Mathf.Max(pop, 0.95f * ComboSlam);
+            if (combo == 0) ComboCracks = 0;
+            else if (slam >= 0f) ComboCracks = BrickConfig.FuseStage(combo);
+            ComboHeat = combo > 0 ? Mathf.Clamp01(1f - BrickJarRead.FuseSeconds(me, local) / HeatSeconds) : 0f;
             bool full = me != null && BrickJarRead.IsFull(me, local);
             ComboHot = full || slam < SlamSeconds;
             ComboScale = (1f + pop) * (ComboHot ? 1.12f : 1f);

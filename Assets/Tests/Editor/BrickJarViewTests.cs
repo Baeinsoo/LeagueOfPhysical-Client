@@ -3,6 +3,7 @@ using LOP.TriGrab;
 using LOP.TriGrab.Brick;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace LOP.Tests
 {
@@ -665,6 +666,101 @@ namespace LOP.Tests
             me.Combo = me.Charge = 3;
             s.Run(0.1f);
             Assert.AreEqual((0, before), (s.View.Mine.Maul.Bands, s.View.Pieces.ShardsAlive));
+        }
+
+        private static Stage AtBigJar(out BrickPlayer me)
+        {
+            var s = new Stage();
+            me = s.State.Me;
+            me.Idx = 20;
+            me.BigHp = BrickConfig.BigHits;
+            s.Run(0.5f);
+            return s;
+        }
+
+        private static int CoinsOut()
+        {
+            int n = 0;
+            foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)) if (f.sharedMesh != null && f.sharedMesh.name == "JarCoin") n++;
+            return n;
+        }
+
+        [Test]
+        public void 큰_장독은_칠수록_엽전이_많이_튀고_마지막에_와르르_쏟아진다()
+        {
+            using var s = AtBigJar(out var me);
+            Assert.AreEqual(0, CoinsOut(), "준비");
+            s.Strike(me, true);
+            s.Run(0.04f);
+            int first = CoinsOut();
+            Assert.Greater(first, 0);
+            while (me.BigHp > 2) { s.Strike(me, true); s.Run(0.12f); }
+            int before = CoinsOut();
+            s.Strike(me, true);
+            s.Run(0.08f);
+            Assert.Greater(CoinsOut() - before, first, "뒤로 갈수록 많이");
+            before = CoinsOut();
+            s.Strike(me, true);
+            s.Run(BrickJarTiming.BigHush + 0.06f);
+            Assert.Greater(CoinsOut() - before, 50, "마지막");
+        }
+
+        [Test]
+        public void 큰_장독의_마지막_한_대는_잠깐_숨을_죽였다가_터진다()
+        {
+            using var s = AtBigJar(out var me);
+            while (me.BigHp > 1) { s.Strike(me, true); s.Run(0.12f); }
+            s.Strike(me, true);
+            s.Run(BrickJarTiming.BigHush * 0.5f);
+            Assert.AreEqual(21, me.Idx, "준비: 규칙은 이미 깼다");
+            Assert.AreEqual(0, s.Count(BrickJarHappening.BigBreak));
+            Assert.IsTrue(s.View.Mine.Tower.IsBigFront);
+            s.Run(BrickJarTiming.BigHush);
+            Assert.AreEqual(1, s.Count(BrickJarHappening.BigBreak));
+            Assert.IsFalse(s.View.Mine.Tower.IsBigFront);
+        }
+
+        [Test]
+        public void 큰_장독은_앞쪽_조각부터_떨어지고_화면이_다가간다()
+        {
+            using var s = AtBigJar(out var me);
+            Assert.AreEqual(0f, s.View.Feel.Close, 1e-3f);
+            while (me.BigHp > 4) { s.Strike(me, true); s.Run(0.12f); }
+            Assert.Greater(s.View.Feel.Close, 0.5f);
+            var split = s.View.Mine.Root.Find("Stack/Big/Split");
+            int gone = 0;
+            for (int i = 0; i < split.childCount; i++)
+            {
+                if (split.GetChild(i).gameObject.activeSelf) continue;
+                gone++;
+                Assert.Less(s.View.Look.BigPieces[i].At.z, 0.2f, "뒤쪽 조각");
+            }
+            Assert.Greater(gone, 5);
+            while (me.Idx == 20) { s.Strike(me, true); s.Run(0.12f); }
+            s.Run(1.5f);
+            Assert.AreEqual(0f, s.View.Feel.Close, 0.02f, "깨면 물러난다");
+        }
+
+        [Test]
+        public void 큰_장독이_앞에_오면_앞_문제_글자가_속에_남지_않는다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            me.Idx = 19;
+            s.Run(0.5f);
+            Assert.Greater(WordsDrawn(s), 0, "양성 대조");
+            s.Strike(me, true);
+            s.Run(0.5f);
+            Assert.IsTrue(s.View.Mine.Tower.IsBigFront, "준비");
+            Assert.AreEqual(0, WordsDrawn(s));
+        }
+
+        private static int WordsDrawn(Stage s)
+        {
+            int n = 0;
+            foreach (var d in s.View.Mine.Root.GetComponentsInChildren<UIDocument>())
+                if (d.rootVisualElement.Q("face").style.display != DisplayStyle.None) n++;
+            return n;
         }
 
         // 여덟 명 판: 남의 큰 장독을 조각 60개로 그리면 폰이 버티지 못한다.

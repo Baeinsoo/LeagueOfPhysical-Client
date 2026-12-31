@@ -102,7 +102,7 @@ namespace LOP
             forward.y = 0f;
             forward.Normalize();
             Vector3 right = ArcheryTargetMotion.ShooterRightAxis(-forward);
-            Vector3 stand = lane.Value.Stands[config.Range.Stands[round].StandIndex];
+            Vector3 stand = lane.Value.Stands[course.RoundStandAt(round).StandIndex];
             state = ArcheryChickenPath.At(round, (renderTick - roundStart) * interval, stand, forward, right,
                                           lane.Value.ShooterPosition.y);
             if (state.Visible == false)

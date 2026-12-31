@@ -100,7 +100,8 @@ namespace LOP
                 {
                     stands.Add(new ArcheryRangeStand(row.StandIndex, row.DistanceM, row.ExposureTicks,
                                                      row.LateralSpanM, row.LateralPeriodS, row.FaceRadiusM,
-                                                     row.WindMps2, row.PointsMultiplier));
+                                                     row.WindMps2, row.PointsMultiplier,
+                                                     row.VerticalSpanM, row.VerticalPeriodS, row.ShuffleGroup));
                 }
                 if (stands.Count == 0)
                 {

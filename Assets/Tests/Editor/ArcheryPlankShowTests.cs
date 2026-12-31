@@ -5,30 +5,33 @@ namespace LOP.Tests
 {
     public class ArcheryPlankShowTests
     {
+        private static readonly ArcheryResultShow Four = new ArcheryResultShow(4, 3, false, false, true);
+
         [Test]
         public void 박자마다_한_칸씩_벌어진다()
         {
-            Assert.AreEqual(0, ArcheryPlankShow.StepsDone(ArcheryResultShow.StepAt(4, 0) - 0.01f, 4, 3));
-            Assert.AreEqual(1, ArcheryPlankShow.StepsDone(ArcheryResultShow.StepAt(4, 0) + 0.01f, 4, 3));
-            Assert.AreEqual(3, ArcheryPlankShow.StepsDone(60f, 4, 3));
-            Assert.AreEqual(1, ArcheryPlankShow.StepsDone(60f, 4, 1));
+            Assert.AreEqual(0, ArcheryPlankShow.StepsDone(Four.StepAt(0) - 0.01f, Four, 3));
+            Assert.AreEqual(1, ArcheryPlankShow.StepsDone(Four.StepAt(0) + 0.01f, Four, 3));
+            Assert.AreEqual(3, ArcheryPlankShow.StepsDone(60f, Four, 3));
+            Assert.AreEqual(1, ArcheryPlankShow.StepsDone(60f, Four, 1));
         }
 
         [Test]
         public void 마지막_칸을_잃는_박자에_떨어진다()
         {
-            Assert.AreEqual(ArcheryResultShow.StepAt(4, 1), ArcheryPlankShow.FallAt(2, 3, 4), 1e-4f);
-            Assert.IsTrue(float.IsPositiveInfinity(ArcheryPlankShow.FallAt(4, 3, 4)));
-            Assert.IsTrue(float.IsPositiveInfinity(ArcheryPlankShow.FallAt(1, 0, 4)));
+            Assert.AreEqual(Four.StepAt(1), ArcheryPlankShow.FallAt(2, 3, Four), 1e-4f);
+            Assert.IsTrue(float.IsPositiveInfinity(ArcheryPlankShow.FallAt(4, 3, Four)));
+            Assert.IsTrue(float.IsPositiveInfinity(ArcheryPlankShow.FallAt(1, 0, Four)));
         }
 
         [TestCase(1)]
         [TestCase(8)]
         public void 가장_늦게_떨어져도_다음_과녁_전에_물_위로_솟아_손을_흔든다(int shooters)
         {
-            const int worst = ArcherySteps.MaxLossPerArrow;
-            float surfaced = ArcheryPlankShow.FallAt(worst, worst, shooters) + ArcheryPlankShow.SurfaceAt;
-            Assert.Less(surfaced + 1f, ArcheryResultShow.Length(shooters, worst, someoneFalls: true));
+            const int worst = ArcherySteps.MaxLossPerArrow + 1;
+            var show = new ArcheryResultShow(shooters, worst, someoneFalls: true, tenPush: true, firstOrLast: false);
+            float surfaced = ArcheryPlankShow.FallAt(worst, worst, show) + ArcheryPlankShow.SurfaceAt;
+            Assert.Less(surfaced + 1f, show.Length);
         }
 
         private static ArcheryPlankPose Falling(float age) => ArcheryPlankPoses.At(new ArcheryPlankMoment
@@ -73,5 +76,30 @@ namespace LOP.Tests
             Assert.Less(last.Lift, -0.2f);
             Assert.AreEqual(0f, first.Arms, "겨누는 팔은 건드리지 않는다");
         }
+
+        [Test]
+        public void 정적에는_10점을_쏜_사람만_웃고_나머지는_아래를_본다()
+        {
+            var smug = ArcheryPlankPoses.At(new ArcheryPlankMoment { FallAge = -1f, SinceStep = 9f, Smug = true });
+            var dread = ArcheryPlankPoses.At(new ArcheryPlankMoment { FallAge = -1f, SinceStep = 9f, Dread = true });
+            Assert.AreEqual(ChibiExpression.Grin, smug.Face);
+            Assert.AreEqual(ChibiExpression.Surprise, dread.Face);
+            Assert.Greater(dread.Nod, 20f);
+            Assert.Less(smug.Nod, 0f);
+        }
+
+        [Test]
+        public void 다리가_먼저_벌어지면_몸은_아직_위에_있고_길쭉하다()
+        {
+            var settled = ArcheryPlankPoses.At(new ArcheryPlankMoment { FallAge = -1f, SinceStep = 0.05f, Spread = 0.5f });
+            var late = ArcheryPlankPoses.At(new ArcheryPlankMoment { FallAge = -1f, SinceStep = 0.05f, Spread = 0.5f, BodyLag = 0.1f });
+            Assert.AreEqual(settled.HalfGap, late.HalfGap, 1e-4f);
+            Assert.Greater(late.Lift, settled.Lift);
+            Assert.Greater(late.Stretch.y, settled.Stretch.y);
+        }
+
+        [Test]
+        public void 더_벌어질_칸이_남은_동안은_놀란_자세가_안_풀린다()
+            => Assert.AreEqual(ChibiExpression.Surprise, ArcheryPlankPoses.At(new ArcheryPlankMoment { FallAge = -1f, SinceStep = 0.6f, Pending = true }).Face);
     }
 }

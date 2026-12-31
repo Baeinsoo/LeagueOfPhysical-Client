@@ -45,7 +45,9 @@ namespace LOP.Tests
             return score;
         }
 
-        private void Round(float at, params (string id, int points)[] shots)
+        private void Round(float at, params (string id, int points)[] shots) => Round(at, 0, shots);
+
+        private void Round(float at, int round, params (string id, int points)[] shots)
         {
             var list = new List<ArcheryRoundPlacement>();
             int best = 0;
@@ -56,7 +58,7 @@ namespace LOP.Tests
                 if (sendsSnapshot) { registry.Get(s.id).Get<ArcheryScore>().Lost += ArcherySteps.LossOf(s.points, best); }
                 list.Add(new ArcheryRoundPlacement(s.id, s.points > 0, Vector2.zero, (10 - s.points) * 0.05f, 0, s.points));
             }
-            tracker.OnRoundResult(new ArcheryRoundResultEvent(0, 1, list), at);
+            tracker.OnRoundResult(new ArcheryRoundResultEvent(round, 1, list), at);
         }
 
         private void Run(float from, float to)
@@ -108,16 +110,17 @@ namespace LOP.Tests
             Add("a"); Add("b"); Add("c");
             board.Refresh(0.5f);
             Round(1f, ("a", 10), ("b", 9), ("c", 8));
-            Run(1f, 1f + ArcheryResultShow.StepAt(3, 0) + 0.05f);
+            board.Refresh(1f);
+            Run(1f, 1f + board.Show.StepAt(0) + 0.05f);
             Assert.AreEqual(10, CountOf("a"));
             Assert.AreEqual(9, CountOf("b"));
             Assert.AreEqual(9, CountOf("c"));
             Assert.IsTrue(board.IsTenPush(0));
             Assert.IsFalse(board.IsTenPush(1));
 
-            Run(1f + ArcheryResultShow.StepAt(3, 1), 1f + ArcheryResultShow.StepAt(3, 1) + 0.05f);
+            Run(1f + board.Show.StepAt(1) - 0.1f, 1f + board.Show.StepAt(1) - 0.05f);
             Assert.AreEqual(9, CountOf("b"), "뜸을 들인 뒤에 각자 모자란 만큼 벌어진다");
-            Run(1f + ArcheryResultShow.StepAt(3, 1) + 0.07f, 1f + ArcheryResultShow.StepAt(3, 2, tenPush: true) + 0.05f);
+            Run(1f + board.Show.StepAt(1), 1f + board.Show.StepAt(2) + 0.05f);
             Assert.AreEqual(8, CountOf("b"));
             Assert.AreEqual(7, CountOf("c"));
         }
@@ -140,6 +143,49 @@ namespace LOP.Tests
             board.Refresh(0.5f);
             Assert.AreEqual(0, board.TenPushSteps);
             Assert.IsTrue(board.TryGet("a", out var a) && a.Danger == false);
+        }
+
+        [Test]
+        public void 평범한_라운드는_과녁_앞에_머문_채_칸만_센다()
+        {
+            sendsSnapshot = false;
+            Listen(Course(3, 9, tenPush: 1));
+            Add("a"); Add("b"); Add("c");
+            board.Refresh(0.5f);
+            Round(1f, 1, ("a", 9), ("b", 8), ("c", 7));
+            board.Refresh(1f);
+            Run(1f, 1f + board.Show.StepAt(1) + 0.05f);
+            Assert.IsTrue(board.CountsSteps);
+            Assert.IsFalse(board.OnStage);
+            Assert.AreEqual(9, CountOf("b"));
+            Assert.AreEqual(8, CountOf("c"));
+        }
+
+        [Test]
+        public void 누가_10점을_쏘면_벌어지기_전에_조용해진다()
+        {
+            sendsSnapshot = false;
+            Listen(Course(3, 9, tenPush: 1));
+            Add("a"); Add("b"); Add("c");
+            board.Refresh(0.5f);
+            Round(1f, 1, ("a", 10), ("b", 8), ("c", 7));
+            board.Refresh(1f);
+            Run(1f, 1f + board.Show.StepAt(0) - 0.05f);
+            Assert.IsTrue(board.OnStage && board.Hush);
+            Run(1f + board.Show.StepAt(0), 1f + board.Show.StepAt(0) + 0.05f);
+            Assert.IsFalse(board.Hush);
+        }
+
+        [Test]
+        public void 이미_떨어지는_사람에게는_남은_박자가_더_안_온다()
+        {
+            Add("a"); Add("b", lost: 8); Add("c");
+            Run(0f, 1f);
+            Round(1f, ("a", 10), ("b", 0), ("c", 0));
+            board.Refresh(1f);
+            Run(1f, 1f + board.Show.StepAt(2) + 0.05f);
+            Assert.IsTrue(board.IsStepping("c", 2));
+            Assert.IsFalse(board.IsStepping("b", 2));
         }
 
         private void Away(string id)
@@ -186,10 +232,10 @@ namespace LOP.Tests
             Run(0f, 1f);
             sendsSnapshot = false;
             Round(1f, ("a", 10), ("b", 1));   // 서버 스냅샷은 7칸 그대로다
-            Run(1f, 8.2f);
+            Run(1f, 7.2f);
             Assert.IsTrue(board.IsDecided);
             b.Lost = 6;
-            Run(8.2f, 12f);
+            Run(7.2f, 12f);
             Assert.IsFalse(board.IsOut("b"));
             Assert.IsFalse(board.IsDecided);
             Assert.IsNull(board.Champion);
@@ -270,9 +316,10 @@ namespace LOP.Tests
             Run(0f, 1f);
             Assert.AreEqual(9, CountOf("a"));
             Round(1f, ("a", 10), ("b", 8));
-            Run(1f, 1f + ArcheryResultShow.StepAt(2, 0) - 0.05f);
+            board.Refresh(1f);
+            Run(1f, 1f + board.Show.StepAt(0) - 0.05f);
             Assert.AreEqual(9, CountOf("b"), "화살을 보는 동안엔 아직 안 벌어진다");
-            Run(1f + ArcheryResultShow.StepAt(2, 0), 5f);
+            Run(1f + board.Show.StepAt(0), 5f);
             Assert.AreEqual(9, CountOf("a"));
             Assert.AreEqual(7, CountOf("b"));
             CollectionAssert.AreEqual(new[] { "step0", "step1" }, log);
@@ -368,13 +415,14 @@ namespace LOP.Tests
             Add("a"); Add("b", lost: 7);
             Run(0f, 1f);
             Round(1f, ("a", 10), ("b", 1));
-            Run(1f, 1f + ArcheryResultShow.PushAt(2) - 0.05f);
+            board.Refresh(1f);
+            Run(1f, 1f + board.Show.PushAt - 0.05f);
             Assert.IsFalse(board.OnStage);
-            Run(1f + ArcheryResultShow.PushAt(2) + 0.01f, 1f + ArcheryResultShow.StepAt(2, 1) + 0.1f);
+            Run(1f + board.Show.PushAt + 0.01f, 1f + board.Show.StepAt(1) + 0.1f);
             Assert.IsTrue(board.OnStage);
             Assert.IsTrue(board.IsOut("b"));
             Assert.IsFalse(board.ShowsSea, "허공을 달리는 동안은 얼굴을 본다");
-            Run(1f + ArcheryResultShow.StepAt(2, 1) + 0.12f, 1f + ArcheryResultShow.StepAt(2, 1) + ArcheryPlankShow.DropAt);
+            Run(1f + board.Show.StepAt(1) + 0.12f, 1f + board.Show.StepAt(1) + ArcheryPlankShow.DropAt);
             Assert.IsTrue(board.ShowsSea);
         }
 
@@ -398,7 +446,8 @@ namespace LOP.Tests
             Add("a"); Add("b"); Add("c");
             Run(0f, 1f);
             Round(1f, ("a", 10), ("b", 8), ("c", 8));
-            Run(1f, 1f + ArcheryResultShow.StepAt(3, 0) + 0.05f);
+            board.Refresh(1f);
+            Run(1f, 1f + board.Show.StepAt(0) + 0.05f);
             Assert.IsTrue(board.OnStage);
             nextRoundIsOn = true;
             board.Refresh(4f);
@@ -412,7 +461,8 @@ namespace LOP.Tests
             Add("a"); Add("b", lost: 9); Add("c");
             Run(0f, 1f);
             Round(1f, ("a", 10), ("b", 0), ("c", 10));   // b는 한 칸만 남았다
-            float length = ArcheryResultShow.Length(3, 1, someoneFalls: true);
+            board.Refresh(1f);
+            float length = new ArcheryResultShow(3, 1, someoneFalls: true, tenPush: false, firstOrLast: true).Length;
             Run(1.02f, 1f + length - 0.03f);
             Assert.IsTrue(board.Showing);
             board.Refresh(1f + length + 0.01f);

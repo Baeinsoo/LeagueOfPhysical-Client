@@ -384,7 +384,7 @@ namespace LOP
                     //  화살이 다 공개되기 전에 반응하면 결과가 샌다.
                     resultLine = line;
                     resultIsFinal = result.multiplier >= 2;
-                    reactAt = Time.time + ArcheryResultShow.PushAt(result.placements.Count);
+                    reactAt = Time.time + ArcheryResultShow.RevealedAt(result.placements.Count) + 0.4f;
                 }
             }
         }

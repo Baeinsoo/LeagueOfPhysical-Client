@@ -13,11 +13,11 @@ namespace LOP.EditorTools
     internal static partial class FlappyGrandPrixDressing
     {
         //  grand_prix_props.png(2048×2048) 안의 자리: 왼쪽 위에서 잰 화소.
-        private static readonly Rect PadArt = Prop(8, 8, 840, 800), LocoArt = Prop(864, 8, 430, 297), CarArt = Prop(1306, 8, 310, 238), CageArt = Prop(1628, 8, 390, 236),
-            BinArt = Prop(864, 320, 540, 239), BoothArt = Prop(1416, 320, 624, 270), TubArt = Prop(864, 612, 270, 305), BasketArt = Prop(1150, 612, 270, 233),
+        private static readonly Rect PadArt = Prop(8, 8, 840, 800), LocoArt = Prop(864, 8, 430, 297), CarArt = Prop(1306, 8, 310, 238), WeightArt = Prop(1628, 8, 390, 236),
+            OreBoxArt = Prop(864, 320, 540, 239), BoothArt = Prop(1416, 320, 624, 270), TubArt = Prop(864, 612, 270, 305), BasketArt = Prop(1150, 612, 270, 233),
             BoulderArt = Prop(1436, 612, 340, 340), WheelSteelArt = Prop(1792, 612, 240, 240), StandArt = Prop(8, 830, 330, 66), InkArt = Prop(360, 836, 40, 40),
             PipeArt = Prop(8, 921, 230, 308), LipArt = Prop(8, 1250, 230, 73), PostArt = Prop(254, 920, 200, 560), ArmArt = Prop(470, 920, 160, 560),
-            GateArt = Prop(690, 1230, 432, 702), HeadframeArt = Prop(1140, 1230, 420, 600),
+            FinishTowerArt = Prop(690, 1230, 150, 702), FinishClothArt = Prop(1580, 1540, 460, 136), FinishFlagArt = Prop(1580, 1690, 140, 100), WheelWoodArt = Prop(1790, 1690, 240, 240), HeadframeArt = Prop(1140, 1230, 420, 600),
             BigBaseArt = Prop(8, 1500, 672, 427), SmallBaseArt = Prop(1590, 980, 300, 383), TitleArt = Prop(690, 1940, 800, 100), BoardArt = Prop(1590, 1380, 440, 147);
         private const int FanCount = 5;
         private static Rect FanArt(int i) => Prop(690 + i * 170, 980, 156, 208);
@@ -109,6 +109,39 @@ namespace LOP.EditorTools
                 Face(q, TubArt, -r, -1.7f, r, r);
             }
             Painted(m.transform, m.name.Split('_')[0], q);
+            if (m.name.StartsWith("Loco") == false) { return; }
+            Course.Child(m.transform, LOP.FlappyGrandPrixFx.SmokePrefix + m.name, ChimneyTop);
+            var lamp = new Quads();
+            Face(lamp, new Rect(0f, 0f, 1f, 1f), Headlamp.x - 1.1f, Headlamp.y - 1.1f, Headlamp.x + 1.1f, Headlamp.y + 1.1f, 0f);
+            Mesh(m.transform, "Headlamp", lamp, "TrainGlow", Vector3.zero);
+        }
+
+        //  기관차 그림 속 굴뚝 끝과 앞등(m, 칸 가운데 아래 기준).
+        private static readonly Vector3 ChimneyTop = new Vector3(0.88f, 2.9f, 0.6f);
+        private static readonly Vector2 Headlamp = new Vector2(1.87f, 1.76f);
+
+        // ── 결승 ──
+        //  권양탑과 같은 나무 탑 둘 사이에 체크무늬 천. 천과 깃발은 연출이 물결치게 한다.
+        private static void Finish(Transform parent, float x, float ground)
+        {
+            const float span = 4.3f, half = 1.3f, tall = 12.2f, z = 0.3f;
+            var towers = new Quads();
+            foreach (float side in new[] { -span, span }) { Face(towers, FinishTowerArt, x + side - half, ground - 0.2f, x + side + half, ground - 0.2f + tall, z); }
+            Painted(parent, "FinishTowers", towers, "PropBack");
+            Cloth("both_Finish", FinishClothArt, x - span + 0.35f, ground + 8.1f, x + span - 0.35f, ground + 10.5f, z + 0.05f);
+            foreach (float side in new[] { -span, span }) { Cloth($"left_{side:F0}", FinishFlagArt, x + side + 0.05f, ground + 10.95f, x + side + 1.55f, ground + 12f, z - 0.02f); }
+
+            void Cloth(string name, Rect art, float x0, float y0, float x1, float y1, float depth)
+            {
+                const int cells = 16;
+                var q = new Quads();
+                for (int i = 0; i < cells; i++)
+                {
+                    float a = i / (float)cells, b = (i + 1f) / cells;
+                    Face(q, new Rect(art.x + art.width * a, art.y, art.width / cells, art.height), Mathf.Lerp(x0, x1, a), y0, Mathf.Lerp(x0, x1, b), y1, depth);
+                }
+                Painted(parent, LOP.FlappyGrandPrixFx.WavePrefix + name, q, "PropBack");
+            }
         }
 
         // ── 관중 ──

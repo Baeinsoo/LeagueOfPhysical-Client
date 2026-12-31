@@ -66,11 +66,12 @@ namespace LOP.EditorTools
                 else { Digger(m); }
             }
             foreach (var r in root.GetComponentsInChildren<LOP.FlappyRockfall>()) { Rockfall(r, still); }
+            ShaftRopes(still);
             TrainExit(still);
             foreach (var m in root.GetComponentsInChildren<LOP.FlappyPathMover>()) { Runner(m); }
             foreach (Transform t in still.GetComponentsInChildren<Transform>())
             {
-                if (t.name.StartsWith(SpinPrefix) == false && t.name.StartsWith(BeaconPrefix) == false && t.GetComponentInParent<Animator>() == null)
+                if (t.name.StartsWith(SpinPrefix) == false && t.name.StartsWith(BeaconPrefix) == false && t.name.StartsWith(LOP.FlappyGrandPrixFx.WavePrefix) == false && t.GetComponentInParent<Animator>() == null)
                 {
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);
                 }
@@ -349,33 +350,56 @@ namespace LOP.EditorTools
             foreach (Transform cage in m.Body)
             {
                 var box = new Quads();
-                Face(box, s.Up ? BinArt : CageArt, -s.HalfWidth, GP.SlabBottom, s.HalfWidth, GP.SlabTop);
+                Face(box, s.Up ? OreBoxArt : WeightArt, -s.HalfWidth, GP.SlabBottom, s.HalfWidth, GP.SlabTop);
                 Painted(cage, s.Up ? "LiftUp" : "LiftDown", box);
-                Put("Rope", cage, new Vector3(0f, GP.SlabTop - 0.05f, 0.1f), new Vector3(1f, s.Spacing - GP.SlabTop + GP.SlabBottom + 0.1f, 1f));
-                foreach (float x in new[] { -s.HalfWidth + 0.36f, s.HalfWidth - 0.36f }) { Beacon(cage, $"{m.name}_{cage.name}_{x:F0}", new Vector3(x, GP.SlabTop - 0.36f, -0.12f)); }
+                //  다음 칸까지 이어지는 줄 두 가닥 — 도르래보다도 뒤에 두어 몸과 바퀴에 가려진다.
+                var rope = new Quads();
+                foreach (float x in new[] { -0.28f, 0.28f }) { Box(rope, new Vector3(x, s.Spacing * 0.5f, 0.8f), 0.05f, s.Spacing * 0.5f); }
+                Mesh(cage, "Ropes", rope, "Cable", Vector3.zero);
+                foreach (float x in new[] { -s.HalfWidth + 0.3f, s.HalfWidth - 0.3f })
+                {
+                    Put("Beacon", cage, new Vector3(x, s.Up ? 0f : GP.SlabTop - 0.62f, -0.05f), Vector3.one * 0.5f).name = $"{BeaconPrefix}{m.name}_{cage.name}_{x:F0}";
+                }
             }
             float mid = (float)GP.Mid(s.X), edge = s.HalfWidth + 0.35f;
             Transform t = Course.Child(still, $"ShaftLook_{s.X:F0}", new Vector3(s.X, mid, 0f));
-            Quad(t, "Well", s.Up ? "WellUp" : "WellDown", new Vector3(0f, 0f, 2.4f), new Vector2(edge * 2f, 30f), new Rect(0, 0, 1, 1));
+            Quad(t, "Well", "Well", new Vector3(0f, 0f, 2.4f), new Vector2(edge * 2f, 30f), new Rect(0, 0, 1, 1));
             var guide = new Quads();
             foreach (float x in new[] { -edge, edge })
             {
-                guide.Add(new Vector3(x - 0.14f, -15f, 1.1f), new Vector3(x + 0.14f, -15f, 1.1f), new Vector3(x + 0.14f, 15f, 1.1f), new Vector3(x - 0.14f, 15f, 1.1f), Vector3.back);
-                for (float y = -14.4f; y < 15f; y += 1.2f)
-                {
-                    guide.Add(new Vector3(x - 0.26f, y, 1.08f), new Vector3(x + 0.26f, y, 1.08f), new Vector3(x + 0.26f, y + 0.12f, 1.08f), new Vector3(x - 0.26f, y + 0.12f, 1.08f), Vector3.back);
-                }
+                Box(guide, new Vector3(x, 0f, 1.1f), 0.13f, 15f);
+                for (float y = -14.4f; y < 15f; y += 2.4f) { Box(guide, new Vector3(x, y, 1.08f), 0.22f, 0.13f); }
             }
-            Mesh(t, "Guides", guide, "Guide", new Vector3(s.X, mid, 0f), local: true);
-            Transform spin = Course.Child(t, $"{SpinPrefix}Sheave_{(s.Up ? "+" : "-")}150_{s.X:F0}", new Vector3(0f, 6.2f, 1.6f));
-            Sheave(spin, 1.5f);
+            Mesh(t, "Guides", guide, "ShaftRail", new Vector3(s.X, mid, 0f), local: true);
+            Transform spin = Course.Child(t, $"{SpinPrefix}Sheave_{(s.Up ? "+" : "-")}150_{s.X:F0}", new Vector3(0f, WheelHeight, 0.7f));
+            Sheave(spin, 1.9f, WheelWoodArt, "PropFar");
         }
 
-        private static void Sheave(Transform spin, float radius)
+        private const float WheelHeight = 6f;
+
+        //  도르래끼리 이은 밧줄 — 추가 떨어지는 힘으로 옆 상자가 올라가는 것이 보인다.
+        private static void ShaftRopes(Transform still)
         {
             var q = new Quads();
-            Face(q, WheelSteelArt, -radius, -radius, radius, radius, 0f);
-            Painted(spin, "Sheave", q, "PropBack");
+            for (int i = 1; i < GP.Shafts.Length; i++)
+            {
+                float x0 = GP.Shafts[i - 1].X, x1 = GP.Shafts[i].X, y0 = (float)GP.Mid(x0) + WheelHeight + 1.8f, y1 = (float)GP.Mid(x1) + WheelHeight + 1.8f;
+                const int steps = 14;
+                for (int k = 0; k < steps; k++)
+                {
+                    Vector3 a = At(k / (float)steps), b = At((k + 1f) / steps), up = Vector3.up * 0.09f;
+                    q.Add(a - up, b - up, b + up, a + up, Vector3.back);
+                }
+                Vector3 At(float u) => new Vector3(Mathf.Lerp(x0, x1, u), Mathf.Lerp(y0, y1, u) - Mathf.Sin(u * Mathf.PI) * 0.9f, 0.8f);
+            }
+            Mesh(still, "ShaftRopes", q, "Cable", Vector3.zero);
+        }
+
+        private static void Sheave(Transform spin, float radius, Rect art, string material = "PropBack")
+        {
+            var q = new Quads();
+            Face(q, art, -radius, -radius, radius, radius, 0f);
+            Painted(spin, "Sheave", q, material);
         }
 
         // ── 낙석 ──
@@ -465,7 +489,7 @@ namespace LOP.EditorTools
             {
                 var q = new Quads();
                 Face(q, art, x - halfW, y - halfH, x + halfW, y + halfH, z);
-                Painted(t, name, q, "PropBack");
+                Painted(t, name, q, "SignBoard");
             }
         }
 
@@ -477,20 +501,13 @@ namespace LOP.EditorTools
             Quad(t, "BoothSign", "Signs", new Vector3(133f, -23.2f + 2.6f, 2.3f), new Vector2(6.2f, 0.775f), Cell(0, 192, 1024, 128));
 
             float gate = (float)GP.Floor(GP.Length);
-            var arch = new Quads();
-            Face(arch, GateArt, GP.Length - 3.6f, gate - 0.2f, GP.Length + 3.6f, gate + 12.2f, 0.3f);
-            Painted(t, "Arch", arch, "PropBack");
-            Quad(t, "ArchSign", "Signs", new Vector3(GP.Length, gate + 9.35f, 0.2f), new Vector2(4.2f, 1.26f), Cell(0, 320, 640, 192));
-            //  결승선: 반투명 줄무늬.
-            var line = new Quads();
-            for (int i = 0; i < 9; i++) { Box(line, new Vector3(GP.Length, gate + 0.3f + i * 0.9f, 0.3f), 0.25f, 0.24f); }
-            Mesh(t, "FinishStripe", line, "FinishStripe", Vector3.zero);
+            Finish(t, GP.Length, gate);
 
             float tower = Mathf.Min((float)GP.Floor(511), (float)GP.Floor(521)) - 1.2f;
             Face(scenery, HeadframeArt, 516f - 3.8f, tower - 0.6f, 516f + 3.8f, tower + 10.4f, 5f);
             Painted(t, "Scenery", scenery, "PropBack");
             Transform spin = Course.Child(t, $"{SpinPrefix}Headframe_+75_0", new Vector3(516f, tower + 9.85f, 4.6f));
-            Sheave(spin, 2.1f);
+            Sheave(spin, 2.1f, WheelSteelArt);
 
             Bunting(t, -9f, 26f, x => 6.9f);
             Bunting(t, 520f, 552f, x => (float)GP.Mid(534) + 7.0f);
@@ -524,17 +541,17 @@ namespace LOP.EditorTools
             });
 
             Toon("Palette", Color.white, palette);
-            Toon("PaletteDrill", Color.white, palette);
+            Toon("PaletteDrill", Hex("ddd0cc"), palette);
             materials["PaletteDrill"].SetFloat("_DepthScale", DrillFlat);
-            materials["PaletteDrill"].SetColor("_ShadowColor", Hex("b4a8b6"));
+            materials["PaletteDrill"].SetColor("_ShadowColor", Hex("9c8c98"));
             //  위 드릴은 옆면이 아래를 봐서 그대로면 통째로 그늘이다 — 밝은 단을 넓혀 쇠가 하얗게 보이게 한다.
             materials["PaletteDrill"].SetFloat("_MidThreshold", 0.24f);
             materials["PaletteDrill"].SetFloat("_LightThreshold", 0.42f);
             materials["PaletteDrill"].SetFloat("_Softness", 0.2f);   // 쇠의 둥근 면이 부드럽게 어두워지게
             Texture2D kit = Texture(TextureDir + "/grand_prix_kit.png", FilterMode.Trilinear, true, painted: true);
             Unlit("Rock", Hex("fff6f0"), Texture(TextureDir + "/grand_prix_rock.png", FilterMode.Trilinear, true, painted: true, repeat: true));
-            Unlit("RockShade", Hex("2a100a"), Paint(TextureDir + "/grand_prix_shade.png", 4, 64, (u, v) => new Color(1f, 1f, 1f, 0.72f * (1f - v) * (1f - v))), order: -6);
-            Unlit("RockGem", Hex("f0e8e4"), kit, order: -5);
+            Unlit("RockShade", Hex("2a100a"), Paint(TextureDir + "/grand_prix_shade.png", 4, 64, (u, v) => new Color(1f, 1f, 1f, 0.72f * (1f - v) * (1f - v))), order: -7);
+            Unlit("RockGem", Hex("f0e8e4"), kit, order: -6);
             Unlit("Ledge", Hex("7d4433"));
             Toon("Flag0", Hex("ff8a3d")); Toon("Flag1", Hex("ffe45c")); Toon("Flag2", Hex("5fd3ff")); Toon("Flag3", Hex("ff8fb1"));
             Toon("Guide", Hex("5a6398"));
@@ -544,7 +561,7 @@ namespace LOP.EditorTools
             Unlit("HoleRock", Hex("4a3a36"), materials["Rock"].GetTexture("_BaseMap") as Texture2D);
             Unlit("Beacon", Hex("7a2a30"));
             Unlit("Air", Color.white, air);
-            Unlit("Signs", Color.white, signs, order: -3);
+            Unlit("Signs", Color.white, signs, order: -2);
             Unlit("Timber", Hex("5a3022"));
             Unlit("WorkFar", Hex("d8c8c0"), Texture(TextureDir + "/grand_prix_wall.png", FilterMode.Trilinear, true, painted: true), order: -19);
             Unlit("WorkMid", Hex("574b48"), kit, order: -18);
@@ -552,15 +569,18 @@ namespace LOP.EditorTools
             Unlit("WorkWinch", Hex("c0aaa2"), kit, order: -16);
             Unlit("WorkWheel", Hex("c8b2aa"), kit, order: -15);
             Unlit("WorkLamp", Hex("e8dcd4"), kit, order: -14);
-            Unlit("WorkTrestle", Hex("b99a8c"), kit, order: -2);
+            Unlit("WorkTrestle", Hex("b99a8c"), kit, order: -4);
             Unlit("LampGlow", Hex("ff9a3c", 0.32f), glow, order: -13);
             Texture2D props = Texture(TextureDir + "/grand_prix_props.png", FilterMode.Trilinear, true, painted: true);
             Unlit("Outdoors", Color.white, Texture(TextureDir + "/grand_prix_outdoors.png", FilterMode.Trilinear, true, painted: true), order: -20);
-            Unlit("PropBack", Hex("d8ccc8"), props, order: -4);
+            Unlit("PropBack", Hex("d8ccc8"), props, order: -5);
+            Unlit("PropFar", Hex("a0908c"), props, order: -6);   // 부딪히지 않는 바퀴 — 장애물보다 한 걸음 물러나 보이게
+            Unlit("SignBoard", Hex("d8ccc8"), props, order: -3);   // 선로 다리를 그린 다음에 그려 안내판이 가려지지 않게
             Unlit("Prop", Color.white, props, order: -1);
-            Unlit("WellUp", Hex("e8936a", 0.3f), order: -10);
-            Unlit("WellDown", Hex("5f7cc8", 0.32f), order: -10);
-            Unlit("FinishStripe", new Color(1f, 1f, 1f, 0.65f));
+            Unlit("TrainGlow", Hex("ffc766", 0.5f), glow, order: 0);
+            Unlit("Well", Hex("150b08", 0.6f), order: -10);
+            Unlit("ShaftRail", Hex("6a5a66"));
+            Unlit("Cable", Hex("a89078"));
         }
 
         private static Color AirAt(float u, float v)

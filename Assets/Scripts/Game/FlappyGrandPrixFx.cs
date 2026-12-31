@@ -8,15 +8,16 @@ namespace LOP
 {
     /// <summary>
     /// 광산 그랑프리의 살아 있는 그림: 굴착기가 덮치기 직전의 빨간 등·우르르·바퀴 떨림, 덮친 순간의 쿵(흔들림·먼지), 승강기·낙석의 경고등,
-    /// 열차 꼬리의 바람 줄, 도는 도르래, 들썩이는 관중.
+    /// 열차 꼬리의 바람 줄, 기관차의 증기, 도는 도르래, 들썩이는 관중, 펄럭이는 결승 천.
     ///
     /// <para><b>그림·소리만이다.</b> 박자는 시뮬과 같은 식을 내 예측 틱으로 읽는다 — 판정이 그 틱으로 서 있으므로 등이 꺼지는 순간이 곧 움직이는 순간이다.
-    /// 맵 그림과의 약속은 이름 앞머리 넷뿐이다(굽기 <c>FlappyGrandPrixDressing</c>). 그런 이름이 없는 맵에서는 아무 일도 하지 않는다.</para>
+    /// 맵 그림과의 약속은 이름 앞머리뿐이다(굽기 <c>FlappyGrandPrixDressing</c>). 그런 이름이 없는 맵에서는 아무 일도 하지 않는다.</para>
     /// </summary>
     public class FlappyGrandPrixFx : ITickable, IDisposable
     {
-        /// <summary>"Crowd_…" 관중 한 명 · "Beacon_…" 경고등 · "Spin_이름_±도/초_번호" 제자리에서 도는 장식 · "DrillSpin_이름_±도/초" 제 축으로 도는 드릴 날.</summary>
-        public const string CrowdPrefix = "Crowd_", BeaconPrefix = "Beacon_", SpinPrefix = "Spin_", DrillPrefix = "DrillSpin_";
+        /// <summary>"Crowd_…" 관중 한 명 · "Beacon_…" 경고등 · "Spin_이름_±도/초_번호" 제자리에서 도는 장식 · "DrillSpin_이름_±도/초" 제 축으로 도는 드릴 날
+        /// · "Wave_both|left_이름" 물결치는 천(양쪽 또는 왼쪽만 묶임) · "Smoke_이름" 증기가 나오는 굴뚝 끝.</summary>
+        public const string WavePrefix = "Wave_", SmokePrefix = "Smoke_", CrowdPrefix = "Crowd_", BeaconPrefix = "Beacon_", SpinPrefix = "Spin_", DrillPrefix = "DrillSpin_";
         /// <summary>움직이기 몇 초 전부터 등이 깜박이나. 굴착기가 멈칫하는 시간(0.9초)의 뒤쪽 절반이다.</summary>
         internal const float AlarmSeconds = 0.45f;
         private const float ViewHalf = 26f;          // 화면 밖(카메라에서 이보다 먼 것)은 건너뛴다
@@ -47,6 +48,14 @@ namespace LOP
         private readonly List<FlappyPathMover> windy = new List<FlappyPathMover>();
         private readonly Dictionary<FlappyCycleMover, bool> wasMoving = new Dictionary<FlappyCycleMover, bool>(), wasAlarmed = new Dictionary<FlappyCycleMover, bool>();
         private readonly List<SpriteRenderer> lines = new List<SpriteRenderer>();
+        private sealed class Cloth { public Transform T; public Mesh Mesh; public Vector3[] Home, Now; public float X0, Width; public bool BothEnds; }
+        private readonly List<Cloth> cloths = new List<Cloth>();
+        private readonly List<Transform> chimneys = new List<Transform>();
+        private readonly List<SpriteRenderer> puffs = new List<SpriteRenderer>();
+        private const int PuffsPerChimney = 5;
+        private const float PuffSeconds = 0.9f, WaveHeight = 0.13f;
+        private Texture2D puffTexture;
+        private Sprite puffSprite;
         private MaterialPropertyBlock block;
         private GameObject root;
         private Texture2D lineTexture;
@@ -75,6 +84,7 @@ namespace LOP
         }
 
         internal int LitBeacons { get { int n = 0; foreach (var b in beacons) { if (b.Lit == true) { n++; } } return n; } }
+        internal int VisiblePuffs { get { int n = 0; foreach (var p in puffs) { if (p.enabled) { n++; } } return n; } }
         internal int VisibleWindLines { get { int n = 0; foreach (var l in lines) { if (l.enabled) { n++; } } return n; } }
 
         /// <summary>
@@ -111,6 +121,8 @@ namespace LOP
             UpdateBeacons(view.Value, tick, (float)spt);
             UpdateDiggers(view.Value, tick, (float)spt);
             UpdateWind(view.Value);
+            UpdateSmoke(view.Value);
+            UpdateCloths(view.Value);
             foreach (var (t, home, beat) in crowd)
             {
                 if (Mathf.Abs(t.position.x - view.Value) > ViewHalf) { continue; }
@@ -164,6 +176,21 @@ namespace LOP
                     (t.name.StartsWith(DrillPrefix, StringComparison.Ordinal) ? drillSpins : spins).Add((t, speed));
                     probe = t;
                 }
+            }
+            else if (t.name.StartsWith(WavePrefix, StringComparison.Ordinal) && t.TryGetComponent(out MeshFilter filter) && filter.sharedMesh != null && filter.sharedMesh.isReadable)
+            {
+                //  맵의 메시를 고치지 않게 복사본을 물결치게 한다.
+                Mesh mesh = Object.Instantiate(filter.sharedMesh);
+                filter.sharedMesh = mesh;
+                Vector3[] home = mesh.vertices;
+                cloths.Add(new Cloth { T = t, Mesh = mesh, Home = home, Now = (Vector3[])home.Clone(), X0 = mesh.bounds.min.x, Width = Mathf.Max(0.01f, mesh.bounds.size.x),
+                    BothEnds = t.name.StartsWith(WavePrefix + "both", StringComparison.Ordinal) });
+                probe = t;
+            }
+            else if (t.name.StartsWith(SmokePrefix, StringComparison.Ordinal))
+            {
+                chimneys.Add(t);
+                probe = t;
             }
             else if (t.name.StartsWith(BeaconPrefix, StringComparison.Ordinal) && t.TryGetComponent(out MeshRenderer r))
             {
@@ -271,11 +298,81 @@ namespace LOP
             for (int i = used; i < lines.Count; i++) { lines[i].enabled = false; }
         }
 
+        //  묶인 쪽은 가만히 있고 풀린 쪽(양쪽이 묶였으면 가운데)이 크게 물결친다.
+        private void UpdateCloths(float view)
+        {
+            foreach (Cloth c in cloths)
+            {
+                if (Mathf.Abs(c.T.position.x + c.X0 - view) > ViewHalf + 10f) { continue; }
+                for (int i = 0; i < c.Home.Length; i++)
+                {
+                    float u = (c.Home[i].x - c.X0) / c.Width, loose = c.BothEnds ? Mathf.Sin(u * Mathf.PI) : u;
+                    c.Now[i].y = c.Home[i].y + Mathf.Sin(clock * 5f - c.Home[i].x * 1.7f) * WaveHeight * loose;
+                }
+                c.Mesh.vertices = c.Now;
+            }
+        }
+
+        //  증기는 그 자리에 남고 기관차만 앞으로 간다 — 뒤로 길게 눕는다. 새보다 뒤에 그려 새를 가리지 않는다.
+        private void UpdateSmoke(float view)
+        {
+            int used = 0;
+            foreach (Transform chimney in chimneys)
+            {
+                Vector3 at = chimney.position;
+                if (Mathf.Abs(at.x - view) > ViewHalf) { continue; }
+                for (int i = 0; i < PuffsPerChimney; i++, used++)
+                {
+                    SpriteRenderer puff = Puff(used);
+                    float age = Mathf.Repeat(clock / PuffSeconds + i / (float)PuffsPerChimney, 1f);
+                    puff.transform.position = new Vector3(at.x - age * 3.2f, at.y + 0.1f + age * 0.9f, at.z);
+                    puff.transform.localScale = Vector3.one * Mathf.Lerp(0.35f, 1.1f, age);
+                    puff.color = new Color(0.93f, 0.89f, 0.86f, 0.6f * (1f - age));
+                    puff.enabled = true;
+                }
+            }
+            for (int i = used; i < puffs.Count; i++) { puffs[i].enabled = false; }
+        }
+
+        private SpriteRenderer Puff(int i)
+        {
+            Root();
+            if (puffSprite == null)
+            {
+                const int size = 32;
+                puffTexture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "FlappySteam" };
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float r = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), Vector2.one * size * 0.5f) / (size * 0.5f);
+                        puffTexture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01((1f - r) * 4f)));
+                    }
+                }
+                puffTexture.Apply();
+                puffSprite = Sprite.Create(puffTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            }
+            while (puffs.Count <= i)
+            {
+                var r = new GameObject("Steam").AddComponent<SpriteRenderer>();
+                r.transform.SetParent(root.transform, false);
+                r.sprite = puffSprite;
+                puffs.Add(r);
+            }
+            return puffs[i];
+        }
+
+        private Transform Root()
+        {
+            if (root == null) { root = new GameObject("FlappyGrandPrixFx"); }
+            return root.transform;
+        }
+
         private SpriteRenderer Line(int i)
         {
-            if (root == null)
+            Root();
+            if (lineSprite == null)
             {
-                root = new GameObject("FlappyGrandPrixFx");
                 //  양 끝이 옅어지는 가로줄 한 칸(가로 1 m).
                 lineTexture = new Texture2D(16, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "FlappyWindLine" };
                 for (int x = 0; x < 16; x++) { lineTexture.SetPixel(x, 0, new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Sin((x + 0.5f) / 16f * Mathf.PI) * 1.6f))); }
@@ -294,6 +391,8 @@ namespace LOP
 
         private void Forget()
         {
+            foreach (Cloth c in cloths) { Drop(c.Mesh); }
+            cloths.Clear(); chimneys.Clear();
             beacons.Clear(); crowd.Clear(); spins.Clear(); drillSpins.Clear(); diggers.Clear(); wheelLooks.Clear(); windy.Clear(); wasMoving.Clear(); wasAlarmed.Clear();
             probe = null;
             searches = 0;
@@ -302,13 +401,16 @@ namespace LOP
 
         public void Dispose()
         {
-            foreach (Object o in new Object[] { root, lineSprite, lineTexture })
-            {
-                if (o == null) { continue; }
-                if (UnityEngine.Application.isPlaying) { Object.Destroy(o); } else { Object.DestroyImmediate(o); }
-            }
+            foreach (Object o in new Object[] { root, lineSprite, lineTexture, puffSprite, puffTexture }) { Drop(o); }
             lines.Clear();
+            puffs.Clear();
             Forget();
+        }
+
+        private static void Drop(Object o)
+        {
+            if (o == null) { return; }
+            if (UnityEngine.Application.isPlaying) { Object.Destroy(o); } else { Object.DestroyImmediate(o); }
         }
     }
 }

@@ -12,26 +12,26 @@ namespace LOP.EditorTools
 {
     /// <summary>
     /// 광산 그랑프리의 옷(그림 전용 — 콜라이더 없음). 판정은 <see cref="FlappyGrandPrixCourseBuilder"/>가 세운다.
-    /// 부품은 <c>Tools/Blender/grand_prix_parts.py</c>가 판정 크기에 맞춰 뽑은 FBX이고, 색은 팔레트 그림 한 장이다.
+    /// 앞에 서는 물건과 배경은 그림 판(Props·Workings)이고, 도는 드릴 날처럼 입체여야 하는 것만 <c>Tools/Blender/grand_prix_parts.py</c>의 FBX다.
     ///
     /// <para><b>움직이는 그림은 움직이는 Transform의 자식</b>으로 두고 정적 배칭을 걸지 않는다. 클라 연출(<c>FlappyGrandPrixFx</c>)이
     /// 찾는 것은 이름 앞머리로 약속한다(<see cref="LOP.FlappyGrandPrixFx"/>).</para>
     /// </summary>
-    internal static class FlappyGrandPrixDressing
+    internal static partial class FlappyGrandPrixDressing
     {
         private const string CrowdPrefix = LOP.FlappyGrandPrixFx.CrowdPrefix, BeaconPrefix = LOP.FlappyGrandPrixFx.BeaconPrefix, SpinPrefix = LOP.FlappyGrandPrixFx.SpinPrefix;
         private const string ModelDir = "Assets/Art/Models/MineGrandPrix", MaterialDir = "Assets/Art/Materials/MineGrandPrix", TextureDir = "Assets/Art/Textures/MineGrandPrix";
 
         //  바위 앞면(카메라 쪽 z)과 뒷면. 새는 z 0에서 나니 뒷모서리가 z 0이면 그려진 선이 곧 판정선이다.
-        private const float RockFront = -1.25f, RockDepth = 46f, ChunkLength = 40f, RimWidth = 0.1f;
-        private const float HoleFront = RockFront - 0.14f;   // 바위에 박힌 돌·광맥보다 앞 — 구멍 위에 광맥이 떠 보이지 않게
-        private const float BackdropZ = 14f, FarZ = 9f, StandZ = 3.2f;
+        private const float RockFront = -1.25f, RockDepth = 46f, ChunkLength = 40f, RimWidth = 0.1f, RockTile = 12f;
+        private const float HoleFront = RockFront - 0.2f;   // 바위에 박힌 돌·광맥보다 앞 — 구멍 위에 광맥이 떠 보이지 않게
+        private const float BackdropZ = 17f, FarZ = 12f, StandZ = 3.2f;
 
         //  막마다 공기 색(x, 위, 아래) — 출발과 결승만 지상의 햇빛, 그 사이는 등불 켠 흙빛 굴이다.
         //  굴은 새·열차·장애물보다 어둡게 둔다. 밝은 흙색이면 주황 물건이 배경에 묻힌다.
         private static readonly (float x, string top, string bottom)[] Air =
         {
-            (0f, "ffe9bf", "ffc9a0"), (24f, "ffe9bf", "ffc9a0"), (46f, "7d5a4c", "543c3d"), (478f, "7d5a4c", "543c3d"),
+            (0f, "ffe9bf", "ffc9a0"), (24f, "ffe9bf", "ffc9a0"), (46f, "2b1812", "1c0e0a"), (478f, "2b1812", "1c0e0a"),
             (500f, "fff0c9", "f7c79a"), (512f, "d6f1ff", "ffe9bf"), (600f, "d6f1ff", "ffe9bf"),
         };
         //  땅속 소품(버팀목·등불·먼 바위)이 서는 구간.
@@ -61,19 +61,17 @@ namespace LOP.EditorTools
 
             foreach (var m in root.GetComponentsInChildren<LOP.FlappyCycleMover>())
             {
-                if (m.name.StartsWith("Pad_")) { Put("Pad", m.Body, Vector3.zero); }
+                if (m.name.StartsWith("Pad_")) { Pad(m.Body); }
                 else if (m.name.StartsWith("Shaft_")) { Shaft(m, still); }
                 else { Digger(m); }
             }
             foreach (var r in root.GetComponentsInChildren<LOP.FlappyRockfall>()) { Rockfall(r, still); }
+            ShaftRopes(still);
             TrainExit(still);
-            foreach (var m in root.GetComponentsInChildren<LOP.FlappyPathMover>())
-            {
-                Put(m.name.StartsWith("Loco") ? "Loco" : m.name.StartsWith("Car") ? "OreCar" : m.name.StartsWith("TubHanging") ? "TubHanging" : "Tub", m.transform, Vector3.zero);
-            }
+            foreach (var m in root.GetComponentsInChildren<LOP.FlappyPathMover>()) { Runner(m); }
             foreach (Transform t in still.GetComponentsInChildren<Transform>())
             {
-                if (t.name.StartsWith(SpinPrefix) == false && t.name.StartsWith(BeaconPrefix) == false && t.GetComponentInParent<Animator>() == null)
+                if (t.name.StartsWith(SpinPrefix) == false && t.name.StartsWith(BeaconPrefix) == false && t.name.StartsWith(LOP.FlappyGrandPrixFx.WavePrefix) == false && t.GetComponentInParent<Animator>() == null)
                 {
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);
                 }
@@ -96,10 +94,11 @@ namespace LOP.EditorTools
                 List<Vector2> p = Cut(line, from, Mathf.Min(from + ChunkLength, line[line.Count - 1].x));
                 float midX = (p[0].x + p[p.Count - 1].x) * 0.5f, midY = p.Average(q => q.y);
                 var origin = new Vector3(midX, midY, 0f);
-                var face = new Quads();
+                var face = new Quads { Tile = RockTile, Origin = origin };
+                var shade = new Quads();
                 var rim = new Quads();
                 var ledge = new Quads();
-                Quads dark0 = new Quads(), lip = new Quads(), wall = new Quads();
+                Quads dark0 = new Quads { Tile = RockTile, Origin = origin }, lip = new Quads(), wall = new Quads();
                 for (int i = 0; i + 1 < p.Count; i++)
                 {
                     Vector3 a = (Vector3)p[i] - origin, b = (Vector3)p[i + 1] - origin;
@@ -117,6 +116,12 @@ namespace LOP.EditorTools
                     Vector3 w = Vector3.up * side * RimWidth * Mathf.Min(2f, slant);
                     rim.Add(a + z + lift, b + z + lift, b + z + lift + w, a + z + lift + w, Vector3.back);
                     ledge.Add(a + z, b + z, b, a, -n);
+                    //  가장자리 바로 안쪽의 그늘 — 테두리가 바위에서 떠 보이게 한다.
+                    Vector3 inward = Vector3.up * side * 2.2f, near = z + Vector3.back * 0.01f;
+                    if (TubTunnel((p[i].x + p[i + 1].x) * 0.5f, up, out _) == false)
+                    {
+                        shade.Add(a + near, b + near, b + near + inward, a + near + inward, Vector3.back, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+                    }
                     //  판정선(z 0)을 밝은 줄로 — 새가 닿는 곳은 앞 모서리가 아니라 여기다.
                     Vector3 up3 = -n * 0.015f, line3 = Vector3.back * 0.22f;
                     rim.Add(a + line3 + up3, b + line3 + up3, b + up3, a + up3, -n);
@@ -124,48 +129,28 @@ namespace LOP.EditorTools
                 Mesh(parent, $"{name}_{from:F0}", face, "Rock", origin);
                 if (dark0.Any)
                 {
-                    Mesh(parent, $"{name}Tunnel_{from:F0}", dark0, "Hole", origin);
+                    Mesh(parent, $"{name}Tunnel_{from:F0}", dark0, "HoleRock", origin);
                     Mesh(parent, $"{name}TunnelLip_{from:F0}", lip, "Ledge", origin);
                     Mesh(parent, $"{name}TunnelWall_{from:F0}", wall, "Timber", origin);
                 }
+                if (shade.Any) { Mesh(parent, $"{name}Shade_{from:F0}", shade, "RockShade", origin); }
                 Mesh(parent, $"{name}Rim_{from:F0}", rim, "Rim", origin);
                 Mesh(parent, $"{name}Ledge_{from:F0}", ledge, "Ledge", origin);
 
-                //  바위 면의 각진 돌과 광맥. 자리는 x로 정해 굽기마다 같다.
-                Quads dark = new Quads(), light = new Quads(), mint = new Quads(), gold = new Quads(), shine = new Quads();
+                //  바위에 박힌 보석. 자리는 x로 정해 굽기마다 같다.
+                var gems = new Quads();
+                float seed = up ? 91f : 0f;
                 for (float x = p[0].x + 1.5f; x < p[p.Count - 1].x - 1.5f; x += 3.1f)
                 {
-                    float seed = up ? 91f : 0f;
-                    float edge = up ? (float)System.Math.Max(GP.Ceil(x - 1.5), GP.Ceil(x + 1.5)) : (float)System.Math.Min(GP.Floor(x - 1.5), GP.Floor(x + 1.5));
-                    for (int k = 0; k < 5; k++)
-                    {
-                        float h = Hash(x * 3.7f + k * 17.3f + seed), h2 = Hash(x * 1.9f + k * 7.7f + 5f + seed);
-                        if (h < 0.2f) { continue; }
-                        float r = 0.9f + h2 * 0.9f;
-                        if (OnTunnel(x + (h2 - 0.5f) * 1.6f, edge + side * (r + 0.5f + k * 2.7f), r * 1.35f)) { continue; }
-                        Vector3 at = new Vector3(x + (h2 - 0.5f) * 1.6f, edge + side * (r + 0.5f + k * 2.7f), RockFront - 0.03f) - origin;
-                        Shard(dark, at, r, h * 50f);
-                        Shard(light, at + new Vector3(-0.12f, 0.16f, -0.01f) * r, r * 0.72f, h * 50f);
-                    }
-                    if (Hash(x * 5.3f + seed) < 0.42f)
-                    {
-                        Quads ore = Hash(x * 2.3f + seed) < 0.5f ? mint : gold;
-                        var c = new Vector3(x + 1.2f, edge + side * (1.5f + Hash(x + seed) * 1.6f), RockFront - 0.06f) - origin;
-                        if (OnTunnel(x + 1.2f, c.y + origin.y, 1.1f)) { continue; }
-                        for (int g = 0; g < 4; g++)
-                        {
-                            float a = (g * 90f + Hash(x + g) * 60f) * Mathf.Deg2Rad, r = 0.26f + Hash(x * 7f + g) * 0.22f;
-                            Vector3 at = c + new Vector3(Mathf.Cos(a) * 0.62f, Mathf.Sin(a) * 0.5f, -0.01f * g);
-                            Gem(ore, at, r);
-                            Gem(shine, at + new Vector3(-0.22f * r, 0.3f * r, -0.005f), r * 0.38f);
-                        }
-                    }
+                    if (Hash(x * 5.3f + seed) > 0.42f) { continue; }
+                    float size = 1.5f + 0.8f * Hash(x * 7f + seed), cx = x + 1.2f, cy = Edge(cx, size * 0.6f, up) + side * (size * 0.55f + 0.5f + Hash(x + seed) * 1.6f);
+                    if (OnTunnel(cx, cy, size * 0.6f)) { continue; }
+                    float turn = ((up ? 180f : 0f) + (Hash(x * 1.3f + seed) - 0.5f) * 50f) * Mathf.Deg2Rad;
+                    Vector3 c = new Vector3(cx, cy, RockFront - 0.05f) - origin, r = new Vector3(Mathf.Cos(turn), Mathf.Sin(turn)) * size * 0.5f, u = new Vector3(-r.y, r.x);
+                    Rect art = Hash(x * 2.3f + seed) < 0.5f ? MintArt : GoldArt;
+                    gems.Add(c - r - u, c + r - u, c + r + u, c - r + u, Vector3.back, new Vector2(art.xMin, art.yMin), new Vector2(art.xMax, art.yMin), new Vector2(art.xMax, art.yMax), new Vector2(art.xMin, art.yMax));
                 }
-                Mesh(parent, $"{name}Patch_{from:F0}", dark, "RockPatch", origin);
-                Mesh(parent, $"{name}Light_{from:F0}", light, "RockLight", origin);
-                if (mint.Any) { Mesh(parent, $"{name}OreMint_{from:F0}", mint, "OreMint", origin); }
-                if (gold.Any) { Mesh(parent, $"{name}OreGold_{from:F0}", gold, "OreGold", origin); }
-                if (shine.Any) { Mesh(parent, $"{name}OreShine_{from:F0}", shine, "OreShine", origin); }
+                if (gems.Any) { Mesh(parent, $"{name}Gems_{from:F0}", gems, "RockGem", origin); }
             }
         }
 
@@ -234,23 +219,26 @@ namespace LOP.EditorTools
             }
         }
 
-        //  각진 돌 한 장: 반지름이 들쭉날쭉한 칠각형.
-        private static void Shard(Quads q, Vector3 c, float r, float seed)
+        //  이 높이가 코스를 나는 동안 한 번이라도 화면에 드나 — 안 보이는 그림은 맵 용량만 키운다.
+        private static bool Seen(float x, float y, float reach, float z)
         {
-            var ring = new List<Vector3>();
-            for (int i = 0; i < 7; i++)
+            for (float d = -26f; d <= 26f; d += 2f)
             {
-                float a = (i + (Hash(seed + i) - 0.5f) * 0.5f) / 7f * Mathf.PI * 2f, d = r * (0.72f + 0.32f * Hash(seed * 1.7f + i));
-                ring.Add(c + new Vector3(Mathf.Cos(a) * d * 1.25f, Mathf.Sin(a) * d));
+                float away = 23f + (float)GP.CameraExtra(x + d) + z, half = away * 0.27f;     // 세로 화각 30도의 절반
+                if (Mathf.Abs(d) < half * 2.4f + reach + 4f && Mathf.Abs(y - (float)GP.CameraY(x + d)) < half + reach + 1.5f) { return true; }
             }
-            q.Fan(c, ring, Vector3.back);
+            return false;
         }
 
-        private static void Gem(Quads q, Vector3 c, float r)
+        //  x 둘레에서 바위 쪽으로 가장 물러난 통로 선 — 여기부터 재면 돌이 통로로 비어져 나오지 않는다.
+        private static float Edge(float x, float reach, bool up)
         {
-            var ring = new List<Vector3>();
-            foreach (var (x, y) in new[] { (0f, 1f), (0.75f, 0.45f), (0.6f, -0.6f), (0f, -1f), (-0.6f, -0.6f), (-0.75f, 0.45f) }) { ring.Add(c + new Vector3(x, y) * r); }
-            q.Fan(c, ring, Vector3.back);
+            float edge = up ? float.MinValue : float.MaxValue;
+            for (float d = -reach; d <= reach + 0.01f; d += reach * 0.25f)
+            {
+                edge = up ? Mathf.Max(edge, (float)GP.Ceil(x + d)) : Mathf.Min(edge, (float)GP.Floor(x + d));
+            }
+            return edge;
         }
 
         private static List<Vector2> Cut(List<Vector2> line, float x0, float x1)
@@ -292,88 +280,8 @@ namespace LOP.EditorTools
             }
             Mesh(parent, "Air", sky, "Air", Vector3.zero);
 
-            //  먼 바위 — 위아래에서 뾰족하게 나온 동굴 벽.
-            Transform far = Course.Child(parent, "Far", Vector3.zero);
-            var teeth = new Quads();
-            for (float x = 46f; x < 478f; x += 5.2f)     // 햇빛이 드는 출발·결승 하늘에는 안 세운다
-            {
-                float h = Hash(x), h2 = Hash(x + 40f), y = (float)GP.CameraY(x);
-                Tooth(teeth, new Vector3(x, y - 24f, FarZ + 3f), 5f, 14f + h * 7f);
-                Tooth(teeth, new Vector3(x + 2.4f, y + 24f, FarZ + 3f), 4.6f, -(13f + h2 * 7f));
-            }
-            Mesh(far, "Teeth", teeth, "Far", Vector3.zero);
-            Timbers(far);
-        }
-
-        //  밑변이 넓고 끝이 뭉툭한 바위 이빨. height가 음수면 아래로 매달린다.
-        private static void Tooth(Quads q, Vector3 root, float half, float height)
-            => q.Add(root + Vector3.left * half, root + Vector3.right * half, root + new Vector3(half * 0.28f, height), root + new Vector3(-half * 0.4f, height * 0.94f), Vector3.back);
-
-        // ── 갱도 버팀목과 등불 ──
-        //  새가 나는 면(z 0)보다 한참 뒤에, 장애물보다 흐린 나무색으로 세운다.
-        private static void Timbers(Transform parent)
-        {
-            const float z = 6f, halfSpan = 4.6f, post = 0.55f;
-            Quads wood = new Quads(), edge = new Quads(), lamp = new Quads(), glow = new Quads();
-            for (float x = CaveFrom + 6f; x < CaveTo - 6f; x += 15.5f)
-            {
-                float x0 = x - halfSpan, x1 = x + halfSpan;
-                float top0 = (float)GP.Ceil(x0) - 1.3f, top1 = (float)GP.Ceil(x1) - 1.3f, low0 = (float)GP.Floor(x0) - 5f, low1 = (float)GP.Floor(x1) - 5f;
-                Plank(new Vector2(x0, low0), new Vector2(x0, top0), post);
-                Plank(new Vector2(x1, low1), new Vector2(x1, top1), post);
-                Plank(new Vector2(x0, top0 - 3.2f), Vector2.Lerp(new Vector2(x0, top0), new Vector2(x1, top1), 0.3f), 0.34f);
-                Plank(new Vector2(x1, top1 - 3.2f), Vector2.Lerp(new Vector2(x0, top0), new Vector2(x1, top1), 0.7f), 0.34f);
-                Vector2 along = (new Vector2(x1, top1) - new Vector2(x0, top0)).normalized * 1.3f;
-                Plank(new Vector2(x0, top0) - along, new Vector2(x1, top1) + along, 0.7f);
-
-                //  등불은 파이프·승강기와 겹쳐 보이지 않는 자리에만, 들보 바로 밑에 단다 — 틈에 걸치면 피할 물건으로 읽힌다.
-                float lampX = new[] { 0f, 1.6f, -1.6f, 3f, -3f }.Select(d => x + d).FirstOrDefault(LampClear);
-                if (lampX == 0f) { continue; }
-                var hang = new Vector3(lampX, Mathf.Lerp(top0, top1, (lampX - x0) / (x1 - x0)), z - 0.3f);
-                edge.Add(hang + new Vector3(-0.05f, -1f), hang + new Vector3(0.05f, -1f), hang + new Vector3(0.05f, 0f), hang + new Vector3(-0.05f, 0f), Vector3.back);
-                Vector3 bulb = hang + new Vector3(0f, -1.55f, 0f);
-                RoundedBox(lamp, bulb, 0.32f, 0.44f, 0.24f);
-                Box(edge, bulb + new Vector3(0f, 0.5f, -0.02f), 0.4f, 0.11f);
-                Vector3 g = bulb + Vector3.back * 0.05f;
-                const float r = 5.2f;
-                glow.Add(g + new Vector3(-r, -r), g + new Vector3(r, -r), g + new Vector3(r, r), g + new Vector3(-r, r), Vector3.back, Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
-            }
-            Mesh(parent, "Timber", wood, "Timber", Vector3.zero);
-            Mesh(parent, "TimberEdge", edge, "TimberLight", Vector3.zero);
-            Mesh(parent, "Lamp", lamp, "Lamp", Vector3.zero);
-            Mesh(parent, "LampGlow", glow, "LampGlow", Vector3.zero);
-
-            bool LampClear(float at) => GP.Pipes().All(p => Mathf.Abs(p.X - at) > 4.5f) && GP.Shafts.All(q => Mathf.Abs(q.X - at) > 5.5f);
-
-            void Plank(Vector2 a, Vector2 b, float half)
-            {
-                Vector2 d = (b - a).normalized, n = new Vector2(-d.y, d.x) * half;
-                if (n.y < 0f || (Mathf.Abs(n.y) < 0.01f && n.x > 0f)) { n = -n; }     // 밝은 모서리는 늘 위·왼쪽
-                Vector3 P(Vector2 p, float dz) => new Vector3(p.x, p.y, z - dz);
-                wood.Add(P(a - n, 0f), P(b - n, 0f), P(b + n, 0f), P(a + n, 0f), Vector3.back);
-                edge.Add(P(a + n * 0.55f, 0.02f), P(b + n * 0.55f, 0.02f), P(b + n, 0.02f), P(a + n, 0.02f), Vector3.back);
-            }
-        }
-
-        // ── 파이프 ──
-        private static void Pipes(Transform parent)
-        {
-            foreach (GP.Pipe p in GP.Pipes())
-            {
-                Transform t = Course.Child(parent, $"PipeLook_{p.X:F1}", new Vector3(p.X, 0f, 0f));
-                if (p.HasLow) { One(p.Low, -1f, (float)GP.Floor(p.X)); }
-                One(p.High, 1f, (float)GP.Ceil(p.X));
-
-                void One(float end, float dir, float wall)
-                {
-                    //  통로 벽 속까지만 — 벽이 기울어 있으니 넉넉히 묻는다.
-                    float length = Mathf.Max(1.5f, (wall - end) * dir + 4f);
-                    var flip = new Vector3(1f, -dir, 1f);
-                    Put("PipeLip", t, new Vector3(0f, end, 0f), flip);
-                    Put("PipeBody", t, new Vector3(0f, end + dir * 0.3f, 0f), new Vector3(1.29f, dir * (length - 0.3f), 1.29f));   // 몸통 반지름 0.8 → 1.03: 판정(1.1)과 테에 맞춘다
-                    for (float d = 2.6f; d < length - 0.4f; d += 3.1f) { Put("PipeRib", t, new Vector3(0f, end + dir * d, 0f), new Vector3(1.19f, 1f, 1.19f)); }
-                }
-            }
+            Outdoors(parent);
+            Workings(parent);
         }
 
         // ── 레일 ──
@@ -382,7 +290,14 @@ namespace LOP.EditorTools
             Transform t = Course.Child(parent, "Rails", Vector3.zero);
             Rail(t, "TrainRail", GP.Rail, 124f, 294f);
             for (float x = 124.5f; x < 292f; x += 1.2f) { Put("Tie", t, new Vector3(x, (float)GP.Rail(x) - 0.06f, 0f), Vector3.one, Slope(GP.Rail, x)); }
-            for (float x = 150f; x < 288f; x += 3f) { Put("Trestle", t, new Vector3(x, (float)GP.Rail(x) - 0.3f, 0f)); }
+            var legs = new Quads();
+            for (float x = 150f; x < 288f; x += 3f)
+            {
+                const float tall = 9f, half = tall * 138f / 557f * 0.5f;
+                float y = (float)GP.Rail(x) - 0.25f - tall;
+                Card(legs, TrestleArt, new Vector2(x - half, y), new Vector2(x + half, y), tall, 0.65f);
+            }
+            Mesh(t, "Trestles", legs, "WorkTrestle", Vector3.zero);
             //  광차 비탈의 레일은 바닥선 위 그림이다 — 광차가 드나드는 급강하(472~478)에서는 끊긴다.
             foreach (var (a, b) in new[] { (455f, 470.5f), (479.5f, 507f) })
             {
@@ -419,11 +334,12 @@ namespace LOP.EditorTools
             {
                 bool big = drill.name == "Drill";
                 Transform shape = drill.Find("Shape");
-                GameObject bit = Put(big ? "DrillBit" : "DrillBitSmall", shape, Vector3.zero), body = Put(big ? "DrillBase" : "DrillBaseSmall", shape, Vector3.zero);
+                GameObject bit = Put(big ? "DrillBit" : "DrillBitSmall", shape, Vector3.zero);
+                if (big) { DrillBase(shape, GP.BigDrill, BigBaseArt, 8f, 2f); } else { DrillBase(shape, GP.SmallDrill, SmallBaseArt, 6f, 1.5f); }
                 bit.name = LOP.FlappyGrandPrixFx.DrillPrefix + (big ? $"Big_{BigDrillDegrees:F0}" : $"Small_{SmallDrillDegrees:F0}");
-                foreach (GameObject part in new[] { bit, body }) { part.GetComponent<MeshRenderer>().sharedMaterial = materials["PaletteDrill"]; }
+                bit.GetComponent<MeshRenderer>().sharedMaterial = materials["PaletteDrill"];
                 if (big == false) { continue; }
-                foreach (float x in new[] { -3.1f, 3.1f }) { Beacon(shape, $"{m.name}_{x:F0}", new Vector3(x, GP.BigDrill.Length + 3.8f, -1.15f)); }
+                foreach (float x in new[] { -3.1f, 3.1f }) { Beacon(shape, $"{m.name}_{x:F0}", new Vector3(x, GP.BigDrill.Length + 4.2f, -0.2f)); }
             }
         }
 
@@ -433,37 +349,75 @@ namespace LOP.EditorTools
             GP.Shaft s = GP.Shafts.First(q => Mathf.Abs(q.X - m.transform.position.x) < 0.1f);
             foreach (Transform cage in m.Body)
             {
-                Put(s.Up ? "LiftUp" : "LiftDown", cage, Vector3.zero);
-                Put("Rope", cage, new Vector3(0f, GP.SlabTop - 0.05f, 0.1f), new Vector3(1f, s.Spacing - GP.SlabTop + GP.SlabBottom + 0.1f, 1f));
-                foreach (float x in new[] { -s.HalfWidth + 0.05f, s.HalfWidth - 0.05f }) { Beacon(cage, $"{m.name}_{cage.name}_{x:F0}", new Vector3(x, 0.2f, -0.85f)); }
+                var box = new Quads();
+                Face(box, s.Up ? OreBoxArt : WeightArt, -s.HalfWidth, GP.SlabBottom, s.HalfWidth, GP.SlabTop);
+                Painted(cage, s.Up ? "LiftUp" : "LiftDown", box);
+                //  다음 칸까지 이어지는 줄 두 가닥 — 도르래보다도 뒤에 두어 몸과 바퀴에 가려진다.
+                var rope = new Quads();
+                foreach (float x in new[] { -0.28f, 0.28f }) { Box(rope, new Vector3(x, s.Spacing * 0.5f, 0.8f), 0.05f, s.Spacing * 0.5f); }
+                Mesh(cage, "Ropes", rope, "Cable", Vector3.zero);
+                foreach (float x in new[] { -s.HalfWidth + 0.3f, s.HalfWidth - 0.3f })
+                {
+                    Put("Beacon", cage, new Vector3(x, s.Up ? 0f : GP.SlabTop - 0.62f, -0.05f), Vector3.one * 0.5f).name = $"{BeaconPrefix}{m.name}_{cage.name}_{x:F0}";
+                }
             }
             float mid = (float)GP.Mid(s.X), edge = s.HalfWidth + 0.35f;
             Transform t = Course.Child(still, $"ShaftLook_{s.X:F0}", new Vector3(s.X, mid, 0f));
-            Quad(t, "Well", s.Up ? "WellUp" : "WellDown", new Vector3(0f, 0f, 2.4f), new Vector2(edge * 2f, 30f), new Rect(0, 0, 1, 1));
+            Quad(t, "Well", "Well", new Vector3(0f, 0f, 2.4f), new Vector2(edge * 2f, 30f), new Rect(0, 0, 1, 1));
             var guide = new Quads();
             foreach (float x in new[] { -edge, edge })
             {
-                guide.Add(new Vector3(x - 0.14f, -15f, 1.1f), new Vector3(x + 0.14f, -15f, 1.1f), new Vector3(x + 0.14f, 15f, 1.1f), new Vector3(x - 0.14f, 15f, 1.1f), Vector3.back);
-                for (float y = -14.4f; y < 15f; y += 1.2f)
-                {
-                    guide.Add(new Vector3(x - 0.26f, y, 1.08f), new Vector3(x + 0.26f, y, 1.08f), new Vector3(x + 0.26f, y + 0.12f, 1.08f), new Vector3(x - 0.26f, y + 0.12f, 1.08f), Vector3.back);
-                }
+                Box(guide, new Vector3(x, 0f, 1.1f), 0.13f, 15f);
+                for (float y = -14.4f; y < 15f; y += 2.4f) { Box(guide, new Vector3(x, y, 1.08f), 0.22f, 0.13f); }
             }
-            Mesh(t, "Guides", guide, "Guide", new Vector3(s.X, mid, 0f), local: true);
-            Transform spin = Course.Child(t, $"{SpinPrefix}Sheave_{(s.Up ? "+" : "-")}150_{s.X:F0}", new Vector3(0f, 6.2f, 1.6f));
-            Put("Sheave", spin, Vector3.zero, Vector3.one * 1.5f);
+            Mesh(t, "Guides", guide, "ShaftRail", new Vector3(s.X, mid, 0f), local: true);
+            Transform spin = Course.Child(t, $"{SpinPrefix}Sheave_{(s.Up ? "+" : "-")}150_{s.X:F0}", new Vector3(0f, WheelHeight, 0.7f));
+            Sheave(spin, 1.9f, WheelWoodArt, "PropFar");
+        }
+
+        private const float WheelHeight = 6f;
+
+        //  도르래끼리 이은 밧줄 — 추가 떨어지는 힘으로 옆 상자가 올라가는 것이 보인다.
+        private static void ShaftRopes(Transform still)
+        {
+            var q = new Quads();
+            for (int i = 1; i < GP.Shafts.Length; i++)
+            {
+                float x0 = GP.Shafts[i - 1].X, x1 = GP.Shafts[i].X, y0 = (float)GP.Mid(x0) + WheelHeight + 1.8f, y1 = (float)GP.Mid(x1) + WheelHeight + 1.8f;
+                const int steps = 14;
+                for (int k = 0; k < steps; k++)
+                {
+                    Vector3 a = At(k / (float)steps), b = At((k + 1f) / steps), up = Vector3.up * 0.09f;
+                    q.Add(a - up, b - up, b + up, a + up, Vector3.back);
+                }
+                Vector3 At(float u) => new Vector3(Mathf.Lerp(x0, x1, u), Mathf.Lerp(y0, y1, u) - Mathf.Sin(u * Mathf.PI) * 0.9f, 0.8f);
+            }
+            Mesh(still, "ShaftRopes", q, "Cable", Vector3.zero);
+        }
+
+        private static void Sheave(Transform spin, float radius, Rect art, string material = "PropBack")
+        {
+            var q = new Quads();
+            Face(q, art, -radius, -radius, radius, radius, 0f);
+            Painted(spin, "Sheave", q, material);
         }
 
         // ── 낙석 ──
         private static void Rockfall(LOP.FlappyRockfall r, Transform still)
         {
-            Put("Boulder", r.Rock, Vector3.zero, Vector3.one * (r.Size * 0.5f)).name = "Look";   // 낙석 예고(FlappyRockfallWarnFx)가 이 이름을 복사해 쓴다
+            var rock = new Quads();
+            float radius = r.Size * 0.5f;
+            Face(rock, BoulderArt, -radius, -radius, radius, radius, 0f);
+            Painted(r.Rock, "Look", rock);   // 낙석 예고(FlappyRockfallWarnFx)가 이 이름을 복사해 쓴다
             float x = r.transform.position.x, half = r.Size * 0.5f + 0.35f;
+            var rim = new Quads();
             foreach (float s in new[] { -1f, 1f })
             {
-                float px = x + s * (half + 0.25f);
-                Put("ChuteRim", still, new Vector3(px, (float)GP.Ceil(px), RockFront + 1.0f));
+                //  구멍 양옆의 경고 띠. 천장 기울기를 따라 눕힌다.
+                float near = x + s * half, far = x + s * (half + 1.5f), left = Mathf.Min(near, far), right = Mathf.Max(near, far);
+                Card(rim, LipArt, new Vector2(left, (float)GP.Ceil(left)), new Vector2(right, (float)GP.Ceil(right)), 0.48f, HoleFront - 0.05f);
             }
+            Painted(still, $"ChuteRim_{x:F0}", rim);
             //  천장 구멍 — 바위 앞면에 어두운 굴뚝을 그려, 돌이 어디서 나오는지 보인다.
             var hole = new Quads();
             float y0 = (float)GP.Ceil(x - half), y1 = (float)GP.Ceil(x + half);
@@ -487,19 +441,25 @@ namespace LOP.EditorTools
         private static void Stands(Transform root)
         {
             const float gap = 0.98f, size = 0.8f;
-            string[] fans = { "FanRed", "FanBlue", "FanGreen" };
-            foreach (var (name, x0, count, dy, rows) in new[] { ("start", 1f, 15, -1.9f, 2), ("cave", 286f, 9, 2.6f, 1), ("lift", 366f, 6, 1.6f, 1), ("end", 522f, 22, -4.6f, 2) })
+            foreach (var (name, x0, count, dy, rows) in new[] { ("start", 1f, 15, -3.4f, 2), ("cave", 286f, 9, 2.6f, 1), ("lift", 366f, 6, 1.6f, 1), ("end", 522f, 22, -4.6f, 2) })
             {
                 float y0 = (float)GP.Mid(x0 + count * 0.5f) + dy;
                 for (int r = 0; r < rows; r++)
                 {
                     float y = y0 + r * 1.35f, z = StandZ + r * 0.9f;
                     Transform row = Course.Child(root, $"Stand_{name}_{r}", new Vector3(x0, y, z));
-                    for (float x = 1.5f; x < count * gap + 1f; x += 3f) { Put("Stand", row, new Vector3(x - 0.5f, 0f, 0f)); }
+                    var planks = new Quads();
+                    for (float x = 1.5f; x < count * gap + 1f; x += 3f)
+                    {
+                        //  다리는 바닥 속까지 — 짧으면 공중에 떠 보인다.
+                        for (float leg = -0.3f; y + leg > (float)GP.Floor(x0 + x) - 1f; leg -= 1.9f) { Face(planks, PostArt, x - 1.55f, leg - 1.9f, x - 1.05f, leg, 0.1f); }
+                        Face(planks, StandArt, x - 2f, -0.6f, x + 1f, 0f, 0f);
+                    }
+                    Painted(row, "Planks", planks, "PropBack");
                     for (int i = 0; i < count; i++)
                     {
                         Transform fan = Course.Child(row, $"{CrowdPrefix}{name}_{r}_{i}", new Vector3(i * gap + (r % 2) * 0.45f, 0f, -0.1f));
-                        Put(fans[(i * 2 + r + (int)(Hash(i + r * 9) * 3)) % 3], fan, Vector3.zero, Vector3.one * size);
+                        Fan(fan, (i * 2 + r * 3 + (int)(Hash(i + r * 9) * 2f)) % FanCount, size);
                     }
                 }
             }
@@ -516,39 +476,41 @@ namespace LOP.EditorTools
             Arrow(207f, (float)GP.Rail(207) - 3.4f, upward, 0.3f);
             Arrow(300f, (float)GP.Mid(300) + 3.6f, down);
             Arrow(325f, (float)GP.Mid(325) + 4.6f, upward);
-            Arrow(463f, (float)GP.Ceil(463) + 2.6f, dive, RockFront - 0.1f);
-            Quad(t, "Title", "Signs", new Vector3(5.2f, 4.6f, 2.4f), new Vector2(12f, 2.25f), Cell(0, 0, 1024, 192));
+            Arrow(463f, (float)GP.Ceil(463) + 2.6f, dive, RockFront - 0.22f);
+            Board("TitleBoard", TitleArt, 5.2f, 4.6f, 6.4f, 1.35f, 2.42f);
+            Quad(t, "Title", "Signs", new Vector3(5.2f, 4.6f, 2.4f), new Vector2(10f, 1.875f), Cell(0, 0, 1024, 192));
 
-            void Arrow(float x, float y, Rect cell, float z = 2.2f) => Quad(t, $"Sign_{x:F0}", "Signs", new Vector3(x, y, z), small, cell);
+            void Arrow(float x, float y, Rect cell, float z = 2.2f)
+            {
+                Board($"Board_{x:F0}", BoardArt, x, y, 2.35f, 0.78f, z + 0.02f);
+                Quad(t, $"Sign_{x:F0}", "Signs", new Vector3(x, y, z), small, cell);
+            }
+            void Board(string name, Rect art, float x, float y, float halfW, float halfH, float z)
+            {
+                var q = new Quads();
+                Face(q, art, x - halfW, y - halfH, x + halfW, y + halfH, z);
+                Painted(t, name, q, "SignBoard");
+            }
         }
 
         private static void Landmarks(Transform still, Transform root)
         {
             Transform t = Course.Child(still, "Landmarks", Vector3.zero);
-            Put("Booth", t, new Vector3(133f, -23.2f, 2.4f));
-            Quad(t, "BoothSign", "Signs", new Vector3(133f, -23.2f + 2.76f, 1.5f), new Vector2(5.4f, 0.675f), Cell(0, 192, 1024, 128));
+            var scenery = new Quads();
+            Face(scenery, BoothArt, 133f - 4.4f, -23.2f - 0.55f, 133f + 4.4f, -23.2f + 3.25f, 2.4f);
+            Quad(t, "BoothSign", "Signs", new Vector3(133f, -23.2f + 2.6f, 2.3f), new Vector2(6.2f, 0.775f), Cell(0, 192, 1024, 128));
 
             float gate = (float)GP.Floor(GP.Length);
-            Put("Arch", t, new Vector3(GP.Length, gate, 0f));
-            Quad(t, "ArchSign", "Signs", new Vector3(GP.Length, gate + 10.25f, 0.05f), new Vector2(3.4f, 1.02f), Cell(0, 320, 640, 192));
-            //  결승선: 반투명 줄무늬.
-            var line = new Quads();
-            for (int i = 0; i < 10; i++) { Box(line, new Vector3(GP.Length, gate + 0.3f + i * 0.9f, 0.3f), 0.25f, 0.24f); }
-            Mesh(t, "FinishStripe", line, "FinishStripe", Vector3.zero);
+            Finish(t, GP.Length, gate);
 
-            float tower = (float)GP.Floor(518);
-            Put("Headframe", t, new Vector3(516f, tower, 5f));
-            Transform spin = Course.Child(t, $"{SpinPrefix}Headframe_+75_0", new Vector3(516f, tower + 10.6f, 4.6f));
-            Put("Sheave", spin, Vector3.zero, Vector3.one * 2.1f);
+            float tower = Mathf.Min((float)GP.Floor(511), (float)GP.Floor(521)) - 1.2f;
+            Face(scenery, HeadframeArt, 516f - 3.8f, tower - 0.6f, 516f + 3.8f, tower + 10.4f, 5f);
+            Painted(t, "Scenery", scenery, "PropBack");
+            Transform spin = Course.Child(t, $"{SpinPrefix}Headframe_+75_0", new Vector3(516f, tower + 9.85f, 4.6f));
+            Sheave(spin, 2.1f, WheelSteelArt);
 
             Bunting(t, -9f, 26f, x => 6.9f);
             Bunting(t, 520f, 552f, x => (float)GP.Mid(534) + 7.0f);
-            foreach (var (x, y) in new[] { (22f, 5.4f), (541f, (float)GP.Mid(534) + 8.2f) })
-            {
-                var sun = new Quads();
-                RoundedBox(sun, new Vector3(x, y, FarZ + 3f), 2.6f, 2.6f, 2.6f);
-                Mesh(t, $"Sun_{x:F0}", sun, "Sun", Vector3.zero);
-            }
         }
 
         private static void Bunting(Transform parent, float from, float to, System.Func<float, float> height)
@@ -579,36 +541,48 @@ namespace LOP.EditorTools
             });
 
             Toon("Palette", Color.white, palette);
-            Toon("PaletteDrill", Color.white, palette);
+            Toon("PaletteDrill", Hex("fbf0e8"), palette);
             materials["PaletteDrill"].SetFloat("_DepthScale", DrillFlat);
-            materials["PaletteDrill"].SetColor("_ShadowColor", Hex("b4a8b6"));
+            materials["PaletteDrill"].SetColor("_ShadowColor", Hex("a898a6"));
             //  위 드릴은 옆면이 아래를 봐서 그대로면 통째로 그늘이다 — 밝은 단을 넓혀 쇠가 하얗게 보이게 한다.
             materials["PaletteDrill"].SetFloat("_MidThreshold", 0.24f);
             materials["PaletteDrill"].SetFloat("_LightThreshold", 0.42f);
             materials["PaletteDrill"].SetFloat("_Softness", 0.2f);   // 쇠의 둥근 면이 부드럽게 어두워지게
-            Toon("Rock", Hex("2f2228"));
-            Toon("RockPatch", Hex("261b21"));
-            Toon("RockLight", Hex("4a363a"));
-            Toon("OreMint", Hex("64cdb9")); Toon("OreGold", Hex("eab85c"));
-            Unlit("OreShine", Hex("fff6dc"));
-            Toon("Ledge", Hex("8d6450"));
+            Texture2D kit = Texture(TextureDir + "/grand_prix_kit.png", FilterMode.Trilinear, true, painted: true);
+            Unlit("Rock", Hex("fff6f0"), Texture(TextureDir + "/grand_prix_rock.png", FilterMode.Trilinear, true, painted: true, repeat: true));
+            Unlit("RockShade", Hex("2a100a"), Paint(TextureDir + "/grand_prix_shade.png", 4, 64, (u, v) => new Color(1f, 1f, 1f, 0.72f * (1f - v) * (1f - v))), order: -7);
+            Unlit("RockGem", Hex("f0e8e4"), kit, order: -6);
+            Unlit("Ledge", Hex("7d4433"));
             Toon("Flag0", Hex("ff8a3d")); Toon("Flag1", Hex("ffe45c")); Toon("Flag2", Hex("5fd3ff")); Toon("Flag3", Hex("ff8fb1"));
             Toon("Guide", Hex("5a6398"));
             Toon("RailMetal", Hex("fff0cf"));
-            Unlit("Rim", Hex("ffd9a3"));
+            Unlit("Rim", Hex("ffe8c4"));
             Unlit("Hole", Hex("160f13"));
+            Unlit("HoleRock", Hex("4a3a36"), materials["Rock"].GetTexture("_BaseMap") as Texture2D);
             Unlit("Beacon", Hex("7a2a30"));
-            Unlit("Sun", Hex("fff6c8"));
             Unlit("Air", Color.white, air);
-            Unlit("Signs", Color.white, signs);
-            Unlit("Far", Hex("3b2a2f", 0.4f));
-            Unlit("Timber", Hex("684838"));
-            Unlit("TimberLight", Hex("845d46"));
-            Unlit("Lamp", Hex("d59a55"));
-            Unlit("LampGlow", Hex("ffb45c", 0.5f), glow);
-            Unlit("WellUp", Hex("e8936a", 0.3f));
-            Unlit("WellDown", Hex("5f7cc8", 0.32f));
-            Unlit("FinishStripe", new Color(1f, 1f, 1f, 0.65f));
+            Unlit("Signs", Color.white, signs, order: -2);
+            Unlit("Timber", Hex("5a3022"));
+            Unlit("WorkFar", Lifted("d8c8c0", 5f), Texture(TextureDir + "/grand_prix_wall.png", FilterMode.Trilinear, true, painted: true), order: -20);
+            Unlit("WorkMid", Lifted("574b48", 4f), kit, order: -19);
+            Unlit("WorkNear", Lifted("8a7770", 2.6f), kit, order: -18);
+            Unlit("WorkWinch", Lifted("c0aaa2", 1.9f), kit, order: -17);
+            Unlit("WorkWheel", Lifted("c8b2aa", 1.9f), kit, order: -16);
+            Unlit("WorkLamp", Hex("e8dcd4"), kit, order: -14);
+            Unlit("WorkTrestle", Hex("d0b0a0"), kit, order: -4);
+            //  굴 안의 흙먼지 — 검은 바탕을 흙빛으로 올리고 먼 구조물을 물러나게 한다. 양 끝은 바깥 풍경으로 옅어진다.
+            Unlit("Haze", Hex("96522f"), Paint(TextureDir + "/grand_prix_haze.png", 256, 4, (u, v) => new Color(1f, 1f, 1f, HazeDensity * Mathf.SmoothStep(0f, 1f, Mathf.Min(u, 1f - u) * (HazeTo - HazeFrom) / HazeFade))), order: -15);
+            Unlit("LampGlow", Hex("ff9a3c", 0.5f), glow, order: -13);
+            Texture2D props = Texture(TextureDir + "/grand_prix_props.png", FilterMode.Trilinear, true, painted: true);
+            Unlit("Outdoors", Color.white, Texture(TextureDir + "/grand_prix_outdoors.png", FilterMode.Trilinear, true, painted: true), order: -21);
+            Unlit("PropBack", Hex("d8ccc8"), props, order: -5);
+            Unlit("PropFar", Hex("a0908c"), props, order: -6);   // 부딪히지 않는 바퀴 — 장애물보다 한 걸음 물러나 보이게
+            Unlit("SignBoard", Hex("d8ccc8"), props, order: -3);   // 선로 다리를 그린 다음에 그려 안내판이 가려지지 않게
+            Unlit("Prop", Color.white, props, order: -1);
+            Unlit("TrainGlow", Hex("ffc766", 0.5f), glow, order: 0);
+            Unlit("Well", Hex("150b08", 0.6f), order: -10);
+            Unlit("ShaftRail", Hex("6a5a66"));
+            Unlit("Cable", Hex("a89078"));
         }
 
         private static Color AirAt(float u, float v)
@@ -618,6 +592,16 @@ namespace LOP.EditorTools
             while (i < Air.Length - 1 && Air[i].x < x) { i++; }
             float t = Mathf.Clamp01((x - Air[i - 1].x) / (Air[i].x - Air[i - 1].x));
             return Color.Lerp(Color.Lerp(Hex(Air[i - 1].bottom), Hex(Air[i].bottom), t), Color.Lerp(Hex(Air[i - 1].top), Hex(Air[i].top), t), v);
+        }
+
+        private const float HazeFrom = 20f, HazeTo = 508f, HazeFade = 24f, HazeDensity = 0.24f;
+
+        //  어두운 그림을 밝혀 쓰는 색. 1을 넘을 수 있다.
+        private static Color Lifted(string hex, float times)
+        {
+            Color c = Hex(hex).linear * times;
+            c.a = 1f;
+            return c.gamma;
         }
 
         private static void Toon(string name, Color color, Texture2D map = null)
@@ -630,19 +614,22 @@ namespace LOP.EditorTools
             m.enableInstancing = true;
         }
 
-        private static void Unlit(string name, Color color, Texture2D map = null)
+        //  order를 주면 반투명으로 그린다. 반투명끼리는 거리 대신 이 차례대로 겹친다(작을수록 먼저).
+        private static void Unlit(string name, Color color, Texture2D map = null, int? order = null)
         {
             Material m = Load(name, "Universal Render Pipeline/Unlit");
             m.SetColor("_BaseColor", color);
             m.SetTexture("_BaseMap", map);
-            if (color.a >= 1f) { return; }
+            m.SetShaderPassEnabled("SRPDefaultUnlit", true);
+            if (color.a >= 1f && order == null) { return; }
             m.SetFloat("_Surface", 1f);
+            m.SetFloat("_QueueOffset", order ?? 0);     // URP가 재질을 다시 읽을 때 이 값으로 그리는 차례를 되맞춘다
             m.SetOverrideTag("RenderType", "Transparent");
             m.SetInt("_ZWrite", 0);
             m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
             m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.renderQueue = (int)RenderQueue.Transparent;
+            m.renderQueue = (int)RenderQueue.Transparent + (order ?? 0);
         }
 
         private static Material Load(string name, string shader)
@@ -653,6 +640,12 @@ namespace LOP.EditorTools
             {
                 AssetDatabase.CreateAsset(new Material(Shader.Find(shader)), path);
                 m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            }
+            if (m.shader.name != shader)
+            {
+                //  전에 툰으로 만든 재질은 외곽선 패스를 꺼 두었는데, Unlit은 그 이름의 패스로 그려진다 — 다시 켜야 보인다.
+                m.shader = Shader.Find(shader);
+                m.SetShaderPassEnabled("SRPDefaultUnlit", true);
             }
             EditorUtility.SetDirty(m);
             return materials[name] = m;
@@ -672,16 +665,19 @@ namespace LOP.EditorTools
             return Texture(path, FilterMode.Bilinear, false);
         }
 
-        private static Texture2D Texture(string path, FilterMode filter, bool mipmaps)
+        //  painted = 부품·바위 그림. 크기가 커서 압축한다.
+        private static Texture2D Texture(string path, FilterMode filter, bool mipmaps, bool painted = false, bool repeat = false)
         {
+            var wrap = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+            var compression = painted ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            if (importer.filterMode != filter || importer.mipmapEnabled != mipmaps || importer.wrapMode != TextureWrapMode.Clamp || importer.textureCompression != TextureImporterCompression.Uncompressed)
+            if (importer.filterMode != filter || importer.mipmapEnabled != mipmaps || importer.wrapMode != wrap || importer.textureCompression != compression)
             {
                 importer.filterMode = filter;
                 importer.mipmapEnabled = mipmaps;
-                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.wrapMode = wrap;
                 importer.alphaIsTransparency = true;
-                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.textureCompression = compression;
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -772,6 +768,10 @@ namespace LOP.EditorTools
 
             public bool Any => v.Count > 0;
 
+            /// <summary>0보다 크면 무늬 좌표를 세계 자리에서 잰다 — 무늬 한 장이 덮는 길이(m). Origin은 이 메시가 놓이는 자리.</summary>
+            public float Tile;
+            public Vector3 Origin;
+
             public void Add(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector2 ua = default, Vector2 ub = default, Vector2 uc = default, Vector2 ud = default)
             {
                 int s = v.Count;
@@ -802,7 +802,8 @@ namespace LOP.EditorTools
                 if (v.Count > 65000) { m.indexFormat = IndexFormat.UInt32; }
                 m.SetVertices(v);
                 m.SetNormals(n);
-                m.SetUVs(0, uv);
+                if (Tile > 0f) { m.SetUVs(0, v.Select(p => new Vector2((p.x + Origin.x) / Tile, (p.y + Origin.y) / Tile)).ToList()); }
+                else if (uv.Exists(p => p != Vector2.zero)) { m.SetUVs(0, uv); }
                 m.SetTriangles(t, 0);
                 m.RecalculateBounds();
                 return m;

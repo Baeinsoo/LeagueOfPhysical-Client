@@ -156,6 +156,58 @@ public class FlappyGrandPrixSceneTests
     }
 
     [Test]
+    public void 광차와_바구니의_기둥은_칠해진_폭이_판정_폭과_같다()
+    {
+        //  판의 크기만 재면 그림 속 투명한 여백을 못 잡는다 — 그림의 화소로 잰다.
+        var art = new Texture2D(2, 2);
+        art.LoadImage(System.IO.File.ReadAllBytes("Assets/Art/Textures/MineGrandPrix/grand_prix_props.png"));
+        Scene scene = SceneManager.GetSceneByPath(ScenePath);
+        bool opened = scene.isLoaded == false;
+        if (opened) { scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive); }
+        try
+        {
+            FlappyPathMover[] tubs = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<FlappyPathMover>()).Where(m => m.name.StartsWith("Tub")).ToArray();
+            Assert.AreEqual(GrandPrixCourse.TubCount, tubs.Length);
+            foreach (FlappyPathMover tub in tubs)
+            {
+                Mesh drawn = tub.GetComponentsInChildren<MeshFilter>().Single(f => f.name.StartsWith("Tub")).sharedMesh;
+                float side = tub.name.StartsWith("TubHanging") ? 1f : -1f;
+                for (float along = 2f; along < 12f; along += 0.23f)
+                {
+                    foreach (int k in new[] { -1, 1 })
+                    {
+                        Assert.IsTrue(Inked(drawn, art, new Vector2(k * (GrandPrixCourse.TubRadius - 0.12f), side * along)), $"{tub.name} {along:F1} m: 판정 안쪽인데 그림이 비었다");
+                        Assert.IsFalse(Inked(drawn, art, new Vector2(k * (GrandPrixCourse.TubRadius + 0.12f), side * along)), $"{tub.name} {along:F1} m: 판정 바깥인데 그림이 있다");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(art);
+            if (opened) { EditorSceneManager.CloseScene(scene, true); }
+        }
+
+        static bool Inked(Mesh mesh, Texture2D art, Vector2 at)
+        {
+            Vector3[] v = mesh.vertices;
+            Vector2[] uv = mesh.uv;
+            int[] t = mesh.triangles;
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                Vector2 a = v[t[i]], ab = (Vector2)v[t[i + 1]] - a, ac = (Vector2)v[t[i + 2]] - a, p = at - a;
+                float area = ab.x * ac.y - ab.y * ac.x;
+                if (Mathf.Abs(area) < 1e-6f) { continue; }
+                float s = (p.x * ac.y - p.y * ac.x) / area, u = (ab.x * p.y - ab.y * p.x) / area;
+                if (s < 0f || u < 0f || s + u > 1f) { continue; }
+                Vector2 q = uv[t[i]] + (uv[t[i + 1]] - uv[t[i]]) * s + (uv[t[i + 2]] - uv[t[i]]) * u;
+                if (art.GetPixelBilinear(q.x, q.y).a > 0.5f) { return true; }
+            }
+            return false;
+        }
+    }
+
+    [Test]
     public void 광차와_바구니는_부딪히기_0_9초_전부터_화면에_보인다()
     {
         //  선수(4.5 m/s)와 마주 오는 광차가 겹치기 직전까지 이어서 보인 시간. 화면은 세로 시야각 40도, 가로는 폰(19.5:9).

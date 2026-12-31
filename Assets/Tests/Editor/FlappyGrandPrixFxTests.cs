@@ -140,6 +140,41 @@ public class FlappyGrandPrixFxTests
         Assert.AreEqual(0f, Quaternion.Angle(Quaternion.Euler(0f, -150f, 0f), bit.localRotation), 0.1f);
     }
 
+    [TestCase("both", 0f)]
+    [TestCase("left", 1f)]
+    public void 천은_묶인_쪽이_가만히_있고_맵의_메시는_안_바뀐다(string tied, float rightMoves)
+    {
+        Transform map = Make<FlappyCorridorLine>("Map", null, new Vector3(Far, 0f, 0f)).transform;
+        var source = new Mesh { vertices = new[] { Vector3.zero, new Vector3(1f, 0f, 0f), new Vector3(2f, 0f, 0f) } };
+        source.RecalculateBounds();
+        spawned.Add(source);
+        var cloth = Make<MeshFilter>(FlappyGrandPrixFx.WavePrefix + tied + "_a", map, Vector3.zero);
+        cloth.sharedMesh = source;
+        float[] most = new float[3];
+        for (int i = 0; i < 100; i++)
+        {
+            fx.Tick(Dt);
+            for (int k = 0; k < 3; k++) { most[k] = Mathf.Max(most[k], Mathf.Abs(cloth.sharedMesh.vertices[k].y)); }
+        }
+        Assert.AreEqual(0f, most[0], 0.001f);
+        Assert.Greater(most[1], 0.03f);
+        Assert.AreEqual(rightMoves > 0f, most[2] > 0.03f);
+        Assert.AreEqual(0f, source.vertices[1].y);
+        Assert.AreNotSame(source, cloth.sharedMesh);
+    }
+
+    [Test]
+    public void 증기는_화면_안의_기관차에서만_난다()
+    {
+        Transform map = Make<FlappyCorridorLine>("Map", null, Vector3.zero).transform;
+        Make<Transform>(FlappyGrandPrixFx.SmokePrefix + "a", map, new Vector3(Far, 0f, 0f));
+        fx.Tick(Dt);
+        Assert.Greater(fx.VisiblePuffs, 0);
+        view = Far - 60f;
+        fx.Tick(Dt);
+        Assert.AreEqual(0, fx.VisiblePuffs);
+    }
+
     [Test]
     public void 맵이_늦게_떠도_연출이_나온다()
     {

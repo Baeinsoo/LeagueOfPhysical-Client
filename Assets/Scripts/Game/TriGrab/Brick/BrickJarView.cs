@@ -37,6 +37,7 @@ namespace LOP
         private GameObject world;
         private Material padMaterial;
         private Mesh padRing;
+        private readonly BrickJarWarmUp warmUp = new BrickJarWarmUp();
         private KnockbackLateUpdateDriver driver;
 
         public BrickJarView(BrickWallClientState state, CameraController cameraController = null, BrickWallArenaDecor decor = null,
@@ -156,6 +157,7 @@ namespace LOP
             }
             shared.Fx.Step(drawn, camera, my != null ? my.Root : null, state.Me != null && state.Me.Done);
             RemoveGone();
+            if (players.Count > 0) warmUp.Step(camera, shared.Look, shared.Fx, world.transform);
         }
 
         private GameObject VisualOf(string entityId) =>

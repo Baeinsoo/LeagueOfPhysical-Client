@@ -634,6 +634,12 @@ namespace LOP
 
         // ── 연기·불꽃 ─────────────────────────────────────
 
+        /// <summary>알갱이를 종류마다 하나씩 아주 작게 띄운다(미리 그려 두기용).</summary>
+        public void WarmUp(Vector3 at, float size)
+        {
+            foreach (var system in new[] { dust, sparks, chips, confetti }) Emit(system, at, Vector3.zero, size, 0.1f, Color.white);
+        }
+
         public void Puff(Vector3 at, Vector3 velocity, float size, float life) =>
             Emit(dust, at, velocity, size, life, Color.Lerp(SmokeLight, SmokeWarm, Random.value));
 

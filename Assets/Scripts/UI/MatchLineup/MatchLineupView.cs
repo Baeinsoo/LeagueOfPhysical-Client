@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace LOP.UI
 {
     /// <summary>
-    /// 선수 소개 자막 — 왼쪽 위 "오늘의 선수들", 왼쪽 아래 번호와 이름. 소개하는 동안 같은 층의 다른 창
+    /// 선수 소개 자막 — 왼쪽 위 "오늘의 선수들", 두 선수의 발밑에 번호와 이름. 소개하는 동안 같은 층의 다른 창
     /// (조작판·HUD·대기 문구)을 가리고, 끝나거나 닫히면 되돌린다.
     /// </summary>
     public sealed class MatchLineupView : UIView
@@ -15,9 +15,15 @@ namespace LOP.UI
         private readonly MatchLineupViewModel viewModel;
         private readonly List<VisualElement> covered = new List<VisualElement>();
         private IVisualElementScheduledItem tick;
-        private VisualElement root, plate, flash;
-        private Label number, playerName;
+        private readonly PlateParts[] plates = new PlateParts[2];
+        private VisualElement root, flash;
         private int shown = -1;
+
+        private sealed class PlateParts
+        {
+            public VisualElement Slot, Plate;
+            public Label Number, Name;
+        }
 
         public MatchLineupView(MatchLineupViewModel viewModel)
         {
@@ -30,10 +36,15 @@ namespace LOP.UI
         {
             base.OnOpen();
             root = Root.Q("lineup-root");
-            plate = Root.Q("lineup-plate");
             flash = Root.Q("lineup-flash");
-            number = Root.Q<Label>("lineup-number");
-            playerName = Root.Q<Label>("lineup-name");
+            for (int i = 0; i < plates.Length; i++)
+            {
+                var slot = Root.Q("lineup-slot-" + i);
+                plates[i] = new PlateParts
+                {
+                    Slot = slot, Plate = slot.Q("lineup-plate"), Number = slot.Q<Label>("lineup-number"), Name = slot.Q<Label>("lineup-name"),
+                };
+            }
             Draw();
             tick = Root.schedule.Execute(Draw).Every(0);
         }
@@ -57,16 +68,34 @@ namespace LOP.UI
             }
             Cover();
             root.AddToClassList(InClass);
-            if (shown == viewModel.Index) return;
-            shown = viewModel.Index;
-            number.text = viewModel.Number;
-            KitEllipsis.SetText(playerName, viewModel.Name);
-            plate.EnableInClassList("lineup-plate--me", viewModel.IsMe);
-            plate.EnableInClassList("lineup-plate--ours", !viewModel.IsMe && viewModel.Side == 1);
-            plate.EnableInClassList("lineup-plate--theirs", viewModel.Side == 2);
+            PlaceAtFeet();
+            if (shown == viewModel.Pair) return;
+            shown = viewModel.Pair;
+            for (int i = 0; i < plates.Length; i++) Fill(plates[i], viewModel.Plate(i));
+        }
+
+        private void PlaceAtFeet()
+        {
+            float width = root.layout.width, height = root.layout.height;
+            if (float.IsNaN(width) || height <= 0f) return;
+            float Feet(float x) => width * 0.5f + height * LineupSet.FeetOnScreen(x, width / height);
+            plates[0].Slot.style.left = Feet(viewModel.Alone ? 0f : -LineupTimeline.HalfPair);
+            plates[1].Slot.style.left = Feet(LineupTimeline.HalfPair);
+        }
+
+        private static void Fill(PlateParts parts, LineupPlate? shown)
+        {
+            parts.Slot.style.display = shown.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!shown.HasValue) return;
+            var value = shown.Value;
+            parts.Number.text = value.Number;
+            KitEllipsis.SetText(parts.Name, value.Name);
+            parts.Plate.EnableInClassList("lineup-plate--me", value.IsMe);
+            parts.Plate.EnableInClassList("lineup-plate--ours", !value.IsMe && value.Side == 1);
+            parts.Plate.EnableInClassList("lineup-plate--theirs", value.Side == 2);
             //  이름이 아래에서 올라오는 움직임을 다시 건다 — 같은 프레임에 뺐다 넣으면 전환이 안 생긴다.
-            playerName.RemoveFromClassList(NameInClass);
-            playerName.schedule.Execute(() => playerName.AddToClassList(NameInClass)).StartingIn(16);
+            parts.Name.RemoveFromClassList(NameInClass);
+            parts.Name.schedule.Execute(() => parts.Name.AddToClassList(NameInClass)).StartingIn(16);
         }
 
         //  소개 도중에 열린 창도 가려야 해서 매 프레임 본다.

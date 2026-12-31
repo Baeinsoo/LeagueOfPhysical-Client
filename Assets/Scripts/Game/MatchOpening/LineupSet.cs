@@ -14,7 +14,29 @@ namespace LOP
         private const float CameraDistance = 2.5f;
         private const float CameraSide = -0.25f;
         private const float LookHeight = 0.88f;
+        private const float LegHeight = 0.2f;
         private const float FieldOfView = 36f;
+
+        //  화면이 이보다 좁으면(태블릿) 두 사람이 옆으로 잘린다.
+        private const float NarrowestAspect = 1.7f;
+
+        /// <summary>좁은 화면에서 옆이 잘리지 않게 넓혀 보는 배율. 보통 폰은 1.</summary>
+        public static float Widen(float aspect) => aspect > 0f ? Mathf.Max(1f, NarrowestAspect / aspect) : 1f;
+
+        /// <summary>그 화면 비율에서의 세로 화각(도).</summary>
+        public static float FieldOfViewFor(float aspect)
+            => 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad) * Widen(aspect));
+
+        /// <summary>
+        /// 쌍의 가운데에서 옆으로 x(m)만큼 떨어진 선수의 다리가 화면 가운데에서 얼마나 옆에 보이나 — 화면 높이에 대한 비율.
+        /// </summary>
+        public static float FeetOnScreen(float x, float aspect)
+        {
+            var from = new Vector3(LineupTimeline.RestingCameraX + CameraSide, CameraHeight, -CameraDistance);
+            var look = Quaternion.LookRotation(new Vector3(LineupTimeline.RestingCameraX, LookHeight, 0f) - from);
+            var seen = Quaternion.Inverse(look) * (new Vector3(x, LegHeight, 0f) - from);
+            return seen.x / seen.z / (2f * Mathf.Tan(FieldOfViewFor(aspect) * 0.5f * Mathf.Deg2Rad));
+        }
 
         private readonly IMatchLineupStage stage;
         private readonly IReadOnlyList<LineupPlayer> players;
@@ -59,7 +81,7 @@ namespace LOP
             figure.transform.SetParent(root.transform, false);
             figure.SmilesAtRest = true;
             figure.Init(catalog, palette);
-            figure.Stand(FigurePosition(stage, built, figures.Length), stage.FacingYaw, 1f);
+            figure.Stand(FigurePosition(stage, built, figures.Length), stage.FacingYaw + LineupTimeline.PlayerTurn(built, figures.Length), 1f);
             figure.SetLook(players[built].Look);
             figures[built++] = figure;
         }
@@ -83,8 +105,17 @@ namespace LOP
             if (stage.Camera != null) Hide(stage.Camera.gameObject);
         }
 
-        /// <summary>첫 선수의 몸이 붙어 첫 장면을 보여 줘도 되는가.</summary>
-        public bool FirstReady => built > 0 && figures[0].HasBody;
+        /// <summary>첫 쌍의 몸이 붙어 첫 장면을 보여 줘도 되는가.</summary>
+        public bool FirstReady
+        {
+            get
+            {
+                int first = Mathf.Min(2, figures.Length);
+                if (first == 0 || built < first) return false;
+                for (int i = 0; i < first; i++) if (!figures[i].HasBody) return false;
+                return true;
+            }
+        }
 
         public void Pose(double secondsIn)
         {
@@ -99,7 +130,7 @@ namespace LOP
             }
             var yaw = CameraYaw;
             camera.Aim(stage.Center + yaw * new Vector3(frame.CameraX + CameraSide, CameraHeight, -CameraDistance),
-                       stage.Center + yaw * new Vector3(frame.CameraX, LookHeight, 0f), FieldOfView);
+                       stage.Center + yaw * new Vector3(frame.CameraX, LookHeight, 0f), FieldOfViewFor(stage.Camera != null ? stage.Camera.aspect : 0f));
         }
 
         public void Dispose()

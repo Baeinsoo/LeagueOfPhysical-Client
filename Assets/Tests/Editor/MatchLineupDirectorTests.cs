@@ -105,6 +105,7 @@ namespace LOP.Tests
             _camera = new GameObject("cam");
             _cam = _camera.AddComponent<Camera>();
             _cam.fieldOfView = 50f;
+            _cam.aspect = 16f / 9f;
             _sun = new GameObject("sun");
             _sun.AddComponent<Light>().type = LightType.Directional;
             _sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
@@ -185,7 +186,7 @@ namespace LOP.Tests
         {
             At(19.0);
             Assert.IsFalse(_state.Active, "출발이 안 정해졌다");
-            _start.Update(1525, 1, 1);
+            _start.Update(1465, 1, 1);
             At(19.9);
             Assert.IsFalse(_state.Active, "아직 이르다");
             At(20.1);
@@ -194,12 +195,12 @@ namespace LOP.Tests
             Assert.AreEqual(1, _windows.Opened);
             if (CanDraw) Assert.AreEqual(36f, DrawnView().fov, 1e-3);
             At(22.5);
-            Assert.AreEqual(2, _state.Index);
+            Assert.AreEqual(1, _state.Pair);
             if (CanDraw) Assert.AreEqual(17.5f, DrawnView().position.z, 1e-3, "선수 앞 2.5m");
-            At(27.52);
+            At(26.32);
             AssertRestored();
             Assert.Greater(_state.Flash, 0f, "하얀 덮개는 잠깐 더 남는다");
-            At(27.8);
+            At(26.6);
             Assert.AreEqual(0f, _state.Flash);
         }
 
@@ -210,7 +211,7 @@ namespace LOP.Tests
             var controller = _camera.AddComponent<CameraController>();
             typeof(CameraController).GetField("mainCamera", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 .SetValue(controller, _cam);
-            _start.Update(1525, 1, 1);
+            _start.Update(1465, 1, 1);
             At(20.5);
             if (CanDraw) DrawnView();
             controller.SetTarget(_body.transform);
@@ -221,7 +222,7 @@ namespace LOP.Tests
         [Test]
         public void 소개_중에_판이_닫혀도_돌려놓는다()
         {
-            _start.Update(1525, 1, 1);
+            _start.Update(1465, 1, 1);
             At(21.0);
             Assert.IsTrue(_state.Active);
             _director.Dispose();
@@ -233,7 +234,7 @@ namespace LOP.Tests
         {
             At(19.0);
             Assert.IsTrue(_loading.IsLoading.CurrentValue, "출발이 정해지기를 기다리는 동안");
-            _start.Update(1525, 1, 1);
+            _start.Update(1465, 1, 1);
             At(20.1);
             Assert.IsTrue(_loading.IsLoading.CurrentValue, "첫 선수의 몸이 아직 안 붙었다");
             At(20.5);
@@ -247,7 +248,7 @@ namespace LOP.Tests
             _now = 1.6;
             At(19.0);
             Assert.IsFalse(_loading.IsLoading.CurrentValue);
-            _start.Update(1525, 1, 1);
+            _start.Update(1465, 1, 1);
             At(20.1);
             Assert.IsTrue(_state.Active);
         }
@@ -255,7 +256,7 @@ namespace LOP.Tests
         [Test]
         public void 소개를_건너뛰면_로딩판도_바로_걷는다()
         {
-            _start.Update(1525, 1, 1);
+            _start.Update(1465, 1, 1);
             At(23.0);
             Assert.IsFalse(_loading.IsLoading.CurrentValue);
         }
@@ -263,7 +264,7 @@ namespace LOP.Tests
         [Test]
         public void 늦게_들어오면_소개하지_않는다()
         {
-            _start.Update(1525, 1, 1);
+            _start.Update(1465, 1, 1);
             At(23.0);
             Assert.IsFalse(_state.Active);
             Assert.AreEqual(0, _windows.Opened);
@@ -274,12 +275,12 @@ namespace LOP.Tests
         [Test]
         public void 소개_중에_선수가_나가도_명단은_그대로다()
         {
-            _start.Update(1525, 1, 1);
+            _start.Update(1465, 1, 1);
             At(20.5);
             _registry.Remove("3");
             At(24.1);
             Assert.AreEqual(8, _state.Players.Count);
-            Assert.AreEqual(4, _state.Index);
+            Assert.AreEqual(2, _state.Pair);
         }
 
         [Test]
@@ -307,15 +308,57 @@ namespace LOP.Tests
             view.OnOpen();
             Assert.AreEqual(Visibility.Hidden, hud.style.visibility.value);
             Assert.AreEqual(new StyleFloat(0f), hud.style.opacity, "스스로 보임을 켜 둔 조각(활 버튼, 진행 막대)까지 안 보여야 한다");
-            Assert.AreEqual("1", root.Q<Label>("lineup-number").text);
-            Assert.AreEqual("선수0", root.Q<Label>("lineup-name").text);
-            Assert.IsTrue(root.Q("lineup-plate").ClassListContains("lineup-plate--me"));
-            _state.Index = 1;
+            VisualElement left = root.Q("lineup-slot-0"), right = root.Q("lineup-slot-1");
+            Assert.AreEqual("1", left.Q<Label>("lineup-number").text);
+            Assert.AreEqual("선수0", left.Q<Label>("lineup-name").text);
+            Assert.AreEqual("2", right.Q<Label>("lineup-number").text);
+            Assert.AreEqual("선수1", right.Q<Label>("lineup-name").text);
+            Assert.IsTrue(left.Q("lineup-plate").ClassListContains("lineup-plate--me"));
+            Assert.IsFalse(right.Q("lineup-plate").ClassListContains("lineup-plate--me"));
+            _state.Pair = 1;
             view.Draw();
-            Assert.IsFalse(root.Q("lineup-plate").ClassListContains("lineup-plate--me"));
+            Assert.IsFalse(left.Q("lineup-plate").ClassListContains("lineup-plate--me"));
+            Assert.AreEqual("선수3", right.Q<Label>("lineup-name").text);
             view.OnClose();
             Assert.AreEqual(StyleKeyword.Null, hud.style.visibility.keyword);
             Assert.AreEqual(StyleKeyword.Null, hud.style.opacity.keyword);
+        }
+
+        [Test]
+        public void 홀수면_마지막_이름표는_하나만_뜬다()
+        {
+            _state.Active = true;
+            _state.Players = LineupRoster.Build(_registry.All, "0", _ => 0).GetRange(0, 7);
+            _state.Pair = 3;
+            var viewModel = new MatchLineupViewModel(_state);
+            Assert.IsTrue(viewModel.Alone);
+            Assert.AreEqual("선수6", viewModel.Plate(0).Value.Name);
+            Assert.IsNull(viewModel.Plate(1));
+        }
+
+        [TestCase(-LineupTimeline.HalfPair, 20f / 9f)]
+        [TestCase(LineupTimeline.HalfPair, 20f / 9f)]
+        [TestCase(LineupTimeline.HalfPair, 4f / 3f)]
+        [TestCase(0f, 16f / 9f)]
+        public void 이름표는_화면에_보이는_다리_아래에_온다(float x, float aspect)
+        {
+            _cam.aspect = aspect;
+            _cam.fieldOfView = LineupSet.FieldOfViewFor(aspect);
+            float c = LineupTimeline.RestingCameraX;
+            _camera.transform.position = new Vector3(c - 0.25f, 0.98f, -2.5f);
+            _camera.transform.LookAt(new Vector3(c, 0.88f, 0f));
+            float seen = (_cam.WorldToViewportPoint(new Vector3(x, 0.2f, 0f)).x - 0.5f) * aspect;
+            Assert.AreEqual(seen, LineupSet.FeetOnScreen(x, aspect), 0.002f);
+        }
+
+        [TestCase(20f / 9f)]
+        [TestCase(16f / 9f)]
+        [TestCase(4f / 3f)]
+        [TestCase(1.1f)]
+        public void 화면이_좁아도_두_사람이_다_보인다(float aspect)
+        {
+            float halfWidth = 2.5f * Mathf.Tan(LineupSet.FieldOfViewFor(aspect) * 0.5f * Mathf.Deg2Rad) * aspect;
+            Assert.Greater(halfWidth, LineupTimeline.HalfPair + 0.14f + 0.45f, "차례 끝까지 흐른 카메라에서도 어깨까지");
         }
 
         [Test]

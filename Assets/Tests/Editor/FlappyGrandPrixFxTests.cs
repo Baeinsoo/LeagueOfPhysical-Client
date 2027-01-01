@@ -100,6 +100,71 @@ public class FlappyGrandPrixFxTests
     }
 
     [Test]
+    public void 경고등의_빛무리는_등과_함께_켜지고_꺼진다()
+    {
+        FlappyCycleMover m = Digger();
+        var glow = Make<MeshRenderer>(FlappyGrandPrixFx.GlowName, m.transform.Find(FlappyGrandPrixFx.BeaconPrefix + "a"), Vector3.zero);
+        glow.enabled = false;
+        int together = 0;
+        for (; tick < 120; tick++)
+        {
+            fx.Tick(Dt);
+            Assert.AreEqual(fx.LitBeacons == 1, glow.enabled, $"틱 {tick}");
+            if (glow.enabled) { together++; }
+        }
+        Assert.Greater(together, 50);
+    }
+
+    [Test]
+    public void 나오는_자리의_등은_그_길의_것이_다가올_때만_깜박인다()
+    {
+        Transform map = Make<FlappyCorridorLine>("Map", null, Vector3.zero).transform;
+        var material = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = "Beacon" };
+        spawned.Add(material);
+        Make<MeshRenderer>(FlappyGrandPrixFx.BeaconPrefix + FlappyGrandPrixFx.ExitLamp + "Tub_6", map, new Vector3(Far, 0f, 0f)).sharedMaterial = material;
+        var path = Make<FlappyRailPath>("Path", map, Vector3.zero);
+        path.Heights = new float[3];
+        FlappyPathMover Runner(string name)
+        {
+            var m = Make<FlappyPathMover>(name, map, new Vector3(Far + 20f, 0f, 0f));
+            m.Path = path;
+            m.Speed = -3.5f;
+            Make<Transform>(FlappyGrandPrixFx.RollPrefix + "0.44", m.transform, Vector3.zero);
+            return m;
+        }
+        FlappyPathMover cart = Runner("Tub_0"), basket = Runner("TubHanging_1");
+        int Lit() { int n = 0; for (int i = 0; i < 50; i++) { fx.Tick(Dt); n += fx.LitBeacons; } return n; }
+        Assert.AreEqual(0, Lit(), "멀리 있을 때");
+        basket.transform.position = new Vector3(Far + 3f, 0f, 0f);
+        Assert.AreEqual(0, Lit(), "다른 길의 바구니가 올 때");
+        cart.transform.position = new Vector3(Far + 5f, 0f, 0f);
+        Assert.That(Lit(), Is.InRange(20, 35), "광차가 오면 깜박인다");
+        cart.transform.position = new Vector3(Far - 0.5f, 0f, 0f);
+        Assert.AreEqual(0, Lit(), "지나가면 꺼진다");
+    }
+
+    [Test]
+    public void 바퀴는_달린_거리만큼_구르고_도르래만_길의_기울기로_눕는다()
+    {
+        Transform map = Make<FlappyCorridorLine>("Map", null, Vector3.zero).transform;
+        var path = Make<FlappyRailPath>("Path", map, Vector3.zero);
+        path.StartX = Far - 10f;
+        path.Step = 0.5f;
+        path.Heights = new float[41];
+        for (int i = 0; i < 41; i++) { path.Heights[i] = i * 0.5f * 0.75f; }     // 오르막 3:4 — 가로 4 m에 길은 5 m
+        var m = Make<FlappyPathMover>("Tub", map, new Vector3(Far, 7.5f, 0f));
+        m.Path = path;
+        Transform tilt = Make<Transform>(FlappyGrandPrixFx.TiltPrefix + "T", m.transform, Vector3.up), wheel = Make<Transform>(FlappyGrandPrixFx.RollPrefix + "0.50", tilt, Vector3.right);
+        fx.Tick(Dt);
+        float before = wheel.localEulerAngles.z;
+        m.transform.position += new Vector3(0.4f, 0.3f, 0f);
+        fx.Tick(Dt);
+        Assert.AreEqual(-0.5f / 0.5f * Mathf.Rad2Deg, Mathf.DeltaAngle(before, wheel.localEulerAngles.z), 0.05f, "길을 0.5 m 달리면 반지름 0.5 m 바퀴는 시계 방향으로 1라디안 돈다");
+        Assert.AreEqual(Mathf.Atan2(3f, 4f) * Mathf.Rad2Deg, tilt.eulerAngles.z, 0.05f, "막대는 줄을 따라 눕는다");
+        Assert.AreEqual(0f, m.transform.eulerAngles.z, 1e-4f, "바구니는 똑바로 선다");
+    }
+
+    [Test]
     public void 덮치고_멈춘_순간_한_번_쿵_하고_먼지가_난다()
     {
         Digger();

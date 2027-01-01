@@ -26,7 +26,7 @@ namespace LOP.EditorTools
         private const float SpawnWindow = 3.75f;
         //  판정 상자의 깊이(z). 새는 z 0 평면에서만 난다.
         private const float Depth = 2.5f;
-        internal const float PipeReach = 26f, PadDepth = 16f, DrillReach = 18f, TubLength = 14f;
+        internal const float PipeReach = 26f, PadDepth = 16f, DrillReach = 18f;
 
         //  깊은 낙하(사용자 결정 12-27): 날갯짓을 오래 참을수록 게이지가 빨리 찬다. 막 떨어지면 초당 0.05칸, 0.8초 이어 떨어지면 2.2칸 —
         //  10 m쯤 한 번에 떨어지면 거의 한 칸이다. 안전하게 날기만 해도 차던 연속 날갯짓 보상은 이 맵에서 뺀다.
@@ -280,11 +280,16 @@ namespace LOP.EditorTools
                 LOP.FlappyRailPath path = Path(root, $"TubPath_{i}", GP.TubStartX - 1f, GP.TubStartX + GP.TubLoop + 1f, x => GP.TubY(n, x));
                 LOP.FlappyPathMover m = Runner(root, GP.TubHangs(i) ? $"TubHanging_{i}" : $"Tub_{i}", path, GP.TubStartX, GP.TubLoop,
                     i * GP.TubGap, GP.TubSpeed, GP.TubLoop / -GP.TubSpeed);
-                var c = Part(m.transform, "Hull").gameObject.AddComponent<CapsuleCollider>();
-                c.radius = GP.TubRadius;
-                c.height = TubLength;
-                //  둥근 끝(원)의 가운데가 마커 자리, 몸은 바위 쪽으로 길게.
-                c.center = new Vector3(0f, (GP.TubHangs(i) ? 1f : -1f) * (TubLength * 0.5f - GP.TubRadius), 0f);
+                if (GP.TubHangs(i) == false)
+                {
+                    m.Axle = GP.CarAxle;
+                    Box(m.transform, "Hull", -GP.CarLength * 0.5f, 0f, GP.CarLength * 0.5f, GP.CarHeight);
+                    continue;
+                }
+                //  바구니 그림을 따라 위가 넓은 통 + 밧줄과 걸이. 통 위 틈으로 새가 끼어들지 못하게 줄까지 막는다.
+                Box(m.transform, "Bucket", -1f, -1.4f, 1f, -0.3f);
+                Box(m.transform, "BucketRim", -1.28f, -0.3f, 1.28f, 0.65f);
+                Box(m.transform, "Rope", -0.5f, 0.65f, 0.5f, GP.BasketDrop + 0.3f);
             }
         }
 

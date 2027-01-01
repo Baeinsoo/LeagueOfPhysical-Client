@@ -41,7 +41,7 @@ namespace LOP.MapTools
         private static readonly double[] DownPoints =
         {
             -60, -5, 22, -5, 27, -9, 74, -9, 80, -7.4, 120, -7.4, 124, -3, 146, -3, 146.6, -6, 284, -6, 300, -6, 305, -7, 321, -8, 326, -11, 341, -11,
-            349, -4.2, 364, -4.2, 372, -7.4, 427, -7.4, 433, -4.5, 446, -5, 454, -5.2, 508, -5.2, 518, -6, 640, -6,
+            349, -4.2, 364, -4.2, 372, -7.4, 427, -7.4, 433, -4.5, 446, -5, 454, -3.3, 508, -3.3, 518, -6, 640, -6,
         };
         private static readonly double[] RailPoints =
         {
@@ -260,29 +260,43 @@ namespace LOP.MapTools
         public static double SlabY(Shaft s, int k) => Mid(s.X) - 13 + (k - 1) * s.Spacing;
 
         // ── 광차 비탈 ──
-        public const float TubSpeed = -3.5f, TubGap = 10.5f, TubRadius = 1.35f, TubStartX = 446f;
+        //  바닥의 광차는 열차 칸과 같은 것이 같은 레일 위를 구르고, 바구니는 천장 아래 줄에 걸린 두 바퀴 도르래에 매달려 간다.
+        public const float TubSpeed = -3.5f, TubGap = 10.5f, TubStartX = 446f;
         public const int TubCount = 6;
         public const float TubLoop = TubGap * TubCount;
-        //  (매달린 바구니인가, 통로 가운데로 내민 정도)
-        private static readonly (bool hanging, double reach)[] TubPattern = { (false, 1.1), (true, 1.4), (false, 0.5), (true, 1.1), (true, 0.6), (false, 1.4) };
-        private const double DropFrom = 472, DropTo = 478;   // 급강하 — 이 사이에서는 광차가 바위 속으로 들어간다
+        private static readonly bool[] TubPattern = { false, true, false, true, true, false };
+        public static bool TubHangs(int i) => TubPattern[i];
 
-        //  시안 그대로면 초당 3.3번으로는 지나갈 길이 없는 출발 박자가 대부분이다(통과 검사 12-26: 180개 중 161개).
-        //  0.4배로 줄이고, 가장 가파른 첫 오르막에서는 0.8 m 더 물려야 막힘이 0이 된다(0.5배에서 다시 막힌다).
-        private const double TubReachScale = 0.4, TubSteepCut = 0.8;
-        public static bool TubHangs(int i) => TubPattern[i].hanging;
+        /// <summary>광차의 앞뒤 바퀴 · 도르래의 앞뒤 바퀴가 가운데에서 떨어진 거리(m).</summary>
+        public const float CarAxle = 0.71f, TrolleyAxle = 0.52f;
+        /// <summary>도르래 회전 핀이 줄에서 올라간 높이, 핀에서 바구니 가운데까지의 길이(m).</summary>
+        public const float TrolleyPin = 0.36f, BasketDrop = 2.88f;
+        /// <summary>광차와 바구니가 바위에서 나오는 자리(경고등이 서는 x)와, 등이 미리 깜박이기 시작하는 거리(m) — 1.7초 전이다.</summary>
+        public const float TubExitX = 500.5f, TubExitLead = 6f;
+        private const double RailTop = 0.12, CableGap = 0.85;
 
-        /// <summary>i번째 광차의 끝 원(통로 쪽) 가운데 높이.</summary>
-        public static double TubY(int i, double x)
+        /// <summary>양 끝에서 레일은 땅속으로, 줄은 천장 속으로 들어가는 깊이 — 되돌아가는 순간이 바위에 가린다.</summary>
+        private static double TubHide(double x) => 9 * (1 - Smooth((x - 454) / 6)) + 9 * Smooth((x - 500) / 6);
+
+        /// <summary>광차가 구르는 레일 윗면.</summary>
+        public static double TubRail(double x) => Floor(x) + RailTop - TubHide(x);
+
+        /// <summary>바구니 도르래가 구르는 줄.</summary>
+        public static double Cable(double x) => Ceil(x) - CableGap + TubHide(x);
+
+        /// <summary>i번째 길의 높이: 광차는 레일 윗면, 바구니는 바구니 가운데.</summary>
+        public static double TubY(int i, double x) => TubHangs(i) ? BasketY(x) : TubRail(x);
+
+        //  두 바퀴가 줄에 얹힌 막대의 핀에서 곧장 아래로 매달린다. 막대가 기울면 핀이 옆으로 밀리므로, 핀이 x에 오는 막대 자리를 되풀이해 맞춘다.
+        private static double BasketY(double x)
         {
-            var (hanging, reach) = TubPattern[i];
-            //  바구니는 천장 속에 얕게 숨는다 — 깊이 숨으면 화면 위 밖에서 1초 만에 떨어져 피할 틈이 없다(12-28 사용자).
-            double hide = hanging ? 6.5 : 9;
-            double sink = hide * Smooth((x - DropFrom + 4.5) / 4) * (1 - Smooth((x - DropTo - 0.5) / 4)) + 9 * (1 - Smooth((x - 454) / 6)) + hide * Smooth((x - 500) / 6);
-            //  되돌아와 나타나는 자리(509)는 천장이 치솟아 있어 그만큼 더 올려 숨긴다.
-            if (hanging) { sink += 10 * Smooth((x - 506) / 2.5); }
-            reach = reach * TubReachScale - TubSteepCut * (1 - Smooth((x - 468) / 8));
-            return hanging ? Mid(x) - reach + TubRadius + sink : Mid(x) + reach - TubRadius - sink;
+            double at = x, tilt = 0;
+            for (int n = 0; n < 4; n++)
+            {
+                tilt = Math.Atan((Cable(at + TrolleyAxle) - Cable(at - TrolleyAxle)) / (2 * TrolleyAxle));
+                at = x + TrolleyPin * Math.Sin(tilt);
+            }
+            return (Cable(at + TrolleyAxle) + Cable(at - TrolleyAxle)) / 2 + TrolleyPin * Math.Cos(tilt) - BasketDrop;
         }
 
         // ── 식 ──

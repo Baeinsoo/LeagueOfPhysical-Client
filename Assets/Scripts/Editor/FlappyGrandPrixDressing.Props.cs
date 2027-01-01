@@ -14,10 +14,9 @@ namespace LOP.EditorTools
     {
         //  grand_prix_props.png(2048×2048) 안의 자리: 왼쪽 위에서 잰 화소.
         private static readonly Rect PadArt = Prop(8, 8, 840, 800), LocoArt = Prop(864, 8, 430, 297), CarArt = Prop(1306, 8, 310, 238), WeightArt = Prop(1628, 8, 390, 236),
-            OreBoxArt = Prop(864, 320, 540, 239), BoothArt = Prop(1416, 320, 624, 270), TubArt = Prop(864, 612, 270, 305), BasketArt = Prop(1150, 612, 270, 233),
+            OreBoxArt = Prop(864, 320, 540, 239), BoothArt = Prop(1416, 320, 624, 270), BucketOnRopeArt = Prop(864, 612, 262, 342), RollArt = Prop(1150, 612, 120, 120), TrolleyBarArt = Prop(1150, 745, 278, 48), HangerArt = Prop(1150, 800, 44, 160),
             BoulderArt = Prop(1436, 612, 340, 340), WheelSteelArt = Prop(1792, 612, 240, 240), StandArt = Prop(8, 830, 330, 66), InkArt = Prop(360, 836, 40, 40),
-            PipeArt = Prop(8, 921, 230, 308), LipArt = Prop(8, 1250, 230, 73), PostArt = Prop(21, 406, 241, 335), ArmArt = Prop(492, 1000, 116, 214),   // 둘 다 옆 여백 없이 꽉 찬 자리(발판 나무 틀 한 칸, 띠무늬 두 번)
-           
+            PipeArt = Prop(8, 921, 230, 308), LipArt = Prop(8, 1250, 230, 73), PostArt = Prop(21, 406, 241, 335),   // PostArt는 옆 여백 없이 꽉 찬 자리(발판 나무 틀 한 칸)
             FinishTowerArt = Prop(690, 1230, 150, 702), FinishClothArt = Prop(1580, 1540, 460, 136), FinishFlagArt = Prop(1580, 1690, 140, 100), WheelWoodArt = Prop(1790, 1690, 240, 240), HeadframeArt = Prop(1140, 1230, 420, 600),
             BigBaseArt = Prop(8, 1500, 672, 427), SmallBaseArt = Prop(1590, 980, 300, 383), TitleArt = Prop(690, 1940, 800, 100), BoardArt = Prop(1590, 1380, 440, 147);
         private const int FanCount = 5;
@@ -92,29 +91,51 @@ namespace LOP.EditorTools
         private static void Runner(LOP.FlappyPathMover m)
         {
             var q = new Quads();
-            float r = GP.TubRadius;
-            if (m.name.StartsWith("Loco")) { Face(q, LocoArt, -GP.LocoLength * 0.5f, 0f, GP.LocoLength * 0.5f, GP.LocoHeight); }
-            else if (m.name.StartsWith("Car"))
+            bool hangs = m.name.StartsWith("TubHanging"), loco = m.name.StartsWith("Loco");
+            if (loco) { Face(q, LocoArt, -GP.LocoLength * 0.5f, 0f, GP.LocoLength * 0.5f, GP.LocoHeight); }
+            else if (hangs)
             {
-                Face(q, InkArt, GP.CarLength * 0.5f - 0.35f, 0.62f, GP.CarLength * 0.5f + GP.CarLink + 0.1f, 0.8f);
-                Face(q, CarArt, -GP.CarLength * 0.5f, 0f, GP.CarLength * 0.5f, GP.CarHeight);
-            }
-            else if (m.name.StartsWith("TubHanging"))
-            {
-                for (float y = 0.8f; y < Course.TubLength; y += 4.9f) { Face(q, ArmArt, -r, y, r, y + 4.9f); }
-                Face(q, BasketArt, -r, -r, r, 0.98f);
+                const float perPixel = 2.7f / 262f, bottom = -1.4f;
+                Face(q, BucketOnRopeArt, -1.35f, bottom, 1.35f, bottom + 342f * perPixel);
+                Trolley(m.transform);
             }
             else
             {
-                for (float y = -1.5f; y > -Course.TubLength; y -= 3.75f) { Face(q, PostArt, -r, y - 3.75f, r, y); }
-                Face(q, TubArt, -r, -1.7f, r, r);
+                if (m.name.StartsWith("Car")) { Face(q, InkArt, GP.CarLength * 0.5f - 0.35f, 0.62f, GP.CarLength * 0.5f + GP.CarLink + 0.1f, 0.8f); }
+                Face(q, CarArt, -GP.CarLength * 0.5f, 0f, GP.CarLength * 0.5f, GP.CarHeight);
+                foreach (float side in new[] { -GP.CarAxle, GP.CarAxle }) { Roll(m.transform, new Vector3(side, CarWheel, 0f), CarWheel); }
             }
             Painted(m.transform, m.name.Split('_')[0], q);
-            if (m.name.StartsWith("Loco") == false) { return; }
+            if (loco == false) { return; }
             Course.Child(m.transform, LOP.FlappyGrandPrixFx.SmokePrefix + m.name, ChimneyTop);
             var lamp = new Quads();
             Face(lamp, new Rect(0f, 0f, 1f, 1f), Headlamp.x - 1.1f, Headlamp.y - 1.1f, Headlamp.x + 1.1f, Headlamp.y + 1.1f, 0f);
             Mesh(m.transform, "Headlamp", lamp, "TrainGlow", Vector3.zero);
+        }
+
+        private const float CarWheel = 0.44f, TrolleyWheel = 0.42f;
+
+        //  굴러간 거리만큼 도는 바퀴(FlappyGrandPrixFx). 이름에 반지름을 적는다.
+        private static void Roll(Transform parent, Vector3 at, float radius)
+        {
+            Transform spin = Course.Child(parent, LOP.FlappyGrandPrixFx.RollPrefix + radius.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), at);
+            var q = new Quads();
+            Face(q, RollArt, -radius, -radius, radius, radius);
+            Painted(spin, "Wheel", q, "PropRoll");
+        }
+
+        //  도르래: 두 바퀴와 막대는 줄 기울기를 따라 눕고(연출이 기울인다), 걸이는 핀에서 늘 곧장 아래로 내려온다.
+        private static void Trolley(Transform basket)
+        {
+            Transform tilt = Course.Child(basket, LOP.FlappyGrandPrixFx.TiltPrefix + "Trolley", Vector3.up * GP.BasketDrop);
+            foreach (float side in new[] { -GP.TrolleyAxle, GP.TrolleyAxle }) { Roll(tilt, new Vector3(side, TrolleyWheel + 0.05f - GP.TrolleyPin, 0f), TrolleyWheel); }
+            var bar = new Quads();
+            Face(bar, TrolleyBarArt, -0.7f, -0.12f + 0.06f, 0.7f, 0.12f + 0.06f);
+            Painted(tilt, "Bar", bar, "PropBar");
+            var hanger = new Quads();
+            const float half = 0.19f, tall = half * 2f * 160f / 44f;
+            Face(hanger, HangerArt, -half, GP.BasketDrop + half - tall, half, GP.BasketDrop + half);
+            Painted(basket, "Hanger", hanger, "PropHanger");
         }
 
         //  기관차 그림 속 굴뚝 끝과 앞등(m, 칸 가운데 아래 기준).

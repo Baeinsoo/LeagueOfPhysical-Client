@@ -8,23 +8,29 @@ namespace LOP
 {
     /// <summary>
     /// 낙석 예고(10-24 사람 판). 바위는 예고 없이 천장에서 나와 초속 9 m로 떨어져, 통로 위쪽 약 3 m에선 보고 반응할 틈이 없었다.
-    /// 두 단계로 알린다(11-01 사용자 "가볍게" — 붉은 띠·천장 등은 안 넣는다).
+    /// 두 단계로 알린다.
     /// <list type="number">
-    /// <item>떨어지기 <see cref="WarnSeconds"/> 전부터 그 줄의 천장 균열 아래로 먼지·돌가루가 점점 세게 떨어진다.</item>
+    /// <item>떨어지기 <see cref="WarnSeconds"/> 전부터 바위가 지나갈 폭이 붉은 띠(<see cref="BandName"/>, 맵에 구워 둔 그림)로 켜지고,
+    /// 천장 균열 아래로 먼지·돌가루가 점점 세게 떨어진다. 띠는 바위가 나오면 <see cref="BandOutSeconds"/> 만에 사라진다.</item>
     /// <item>마지막 <see cref="PeekSeconds"/> 동안 그림용 바위(판정 없는 복사본)가 균열에서 <see cref="PeekDepthMax"/>까지 비집고 나오며
     /// 좌우로 떨고, 내 새 바로 다음 줄이 <see cref="RumbleRange"/> 안이면 그 줄만 우르르(<see cref="FlappySfx.Rumble"/>)를 낙하마다 한 번 낸다.</item>
     /// </list>
     ///
     /// <para><b>그림·소리만이다.</b> 판정·박자(<see cref="FlappyRockfallCurve"/>)는 그대로고, 박자는 시뮬과 같은 곡선을 내 예측 틱으로 읽는다
     /// (바위도 그 틱으로 서 있다). 그래서 예고가 끝나는 틱에 바위가 정확히 나온다. 진짜 바위(<see cref="FlappyRockfall.Rock"/>)는
-    /// 건드리지 않는다 — 복사본은 이 연출의 뿌리 아래에 따로 있다.</para>
+    /// 건드리지 않는다 — 복사본은 이 연출의 뿌리 아래에 따로 있다. 둥근 바위는 떨어지는 동안 그림("Look")만 돌린다.</para>
     /// </summary>
     public class FlappyRockfallWarnFx : ITickable, IDisposable
     {
         /// <summary>떨어지기 몇 초 전부터 예고하나. 숨는 시간(0.24초)보다 길어 앞 바위가 바닥 근처일 때 시작한다 — 균열은 천장이라 겹쳐 보이지 않는다.
         /// 0.45 → 0.7초(11-01 공정성 분석, 진짜 맵·판정, 당시 위상 90° — Logs/rockfall-fairness/telegraph.txt. 11-02 들쭉날쭉 표에서도 예고+0.2초 사각지대 ≈0%): 예고 시작(낙하 0.70초 전)과
-        /// 예고를 보고 0.2초 뒤(0.50초 전) 모두, 모든 높이에서 이미 못 피하는 상태가 0%였다. 0.45초 예고 + 0.2초(0.24초 전)엔 천장 띠의 7.1%가 못 피했다.</summary>
-        public const float WarnSeconds = 0.7f;
+        /// 예고를 보고 0.2초 뒤(0.50초 전) 모두, 모든 높이에서 이미 못 피하는 상태가 0%였다. 지금은 확정 시안대로 0.8초. 0.45초 예고 + 0.2초(0.24초 전)엔 천장 띠의 7.1%가 못 피했다.</summary>
+        public const float WarnSeconds = 0.8f;
+        /// <summary>맵에 구워 둔 붉은 띠의 이름(낙석 마커의 자식). 없는 맵에서는 먼지만 난다.</summary>
+        public const string BandName = "DangerBand";
+        internal const float BandInSeconds = 0.12f, BandOutSeconds = 0.2f;
+        /// <summary>떨어지는 바위 그림이 도는 빠르기(도/초).</summary>
+        internal const float RockSpin = 43f;
         /// <summary>그림용 바위가 비집고 나와 떠는 시간(떨어지기 직전 몇 초).</summary>
         public const float PeekSeconds = 0.35f;
         /// <summary>그림용 바위 아랫면이 천장선 밑으로 나오는 최대 깊이(m). 판정 없는 그림이라 얕게 — 11-01 리뷰: 0.45 m면 천장에 붙어 나는 새가
@@ -64,6 +70,10 @@ namespace LOP
         private readonly Dictionary<FlappyRockfall, float> spawnDebt = new Dictionary<FlappyRockfall, float>();
         private readonly Dictionary<FlappyRockfall, GameObject> peeks = new Dictionary<FlappyRockfall, GameObject>();
         private readonly Dictionary<FlappyRockfall, long> windowSeen = new Dictionary<FlappyRockfall, long>();
+        private readonly Dictionary<FlappyRockfall, (Transform t, Quaternion home)> looks = new Dictionary<FlappyRockfall, (Transform, Quaternion)>();
+        private readonly Dictionary<FlappyRockfall, MeshRenderer> bands = new Dictionary<FlappyRockfall, MeshRenderer>();
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private MaterialPropertyBlock block;
         private readonly List<float> rowXs = new List<float>();
         private readonly List<Mote> pool = new List<Mote>();
         private System.Random random = new System.Random(1013);
@@ -237,6 +247,7 @@ namespace LOP
             {
                 //  게임 정보 전·잃음(재접속 등) — 박자를 모른다. 엿보던 그림 바위가 통로에 얼어 있지 않게 숨긴다(11-01 리뷰 M4).
                 foreach (var copy in peeks.Values) { if (copy != null) { copy.SetActive(false); } }
+                foreach (var band in bands.Values) { if (band != null) { band.enabled = false; } }
                 return;
             }
             if (HasDestroyed())
@@ -263,6 +274,7 @@ namespace LOP
                 {
                     return;
                 }
+                foreach (var rf in rockfalls) { Remember(rf); }
             }
             long tick = currentTick();
             FlappyRockfall rumbleRow = null;
@@ -282,6 +294,8 @@ namespace LOP
                 {
                     continue;
                 }
+                UpdateBand(rf, tick, (float)spt);
+                SpinRock(rf, tick, (float)spt);
                 bool peeking = UpdatePeek(rf, tick, (float)spt);
                 //  우르르: 그 줄 엿보기가 시작될 때(처음 본 창 틱) 그 줄이 내 새 바로 다음 줄이면 한 번 울린다. 결정은 그 낙하 동안 잠근다 —
                 //  창 중간에 다음 줄이 바뀌어도 울리지 않는다(낙하 직전 뒷북 방지, 11-01 리뷰 I3).
@@ -314,6 +328,42 @@ namespace LOP
         }
 
         private static float RowX(FlappyRockfall rf) => rf.Rock != null ? rf.Rock.position.x : rf.transform.position.x;
+
+        private void Remember(FlappyRockfall rf)
+        {
+            if (rf == null) { return; }
+            Transform look = rf.Rock != null ? rf.Rock.Find("Look") : null, band = rf.transform.Find(BandName);
+            if (look != null && rf.Rock.GetComponentInChildren<SphereCollider>() != null) { looks[rf] = (look, look.localRotation); }   // 네모 판정은 돌리면 그림과 어긋난다
+            if (band != null && band.TryGetComponent(out MeshRenderer r)) { bands[rf] = r; }
+        }
+
+        /// <summary>붉은 띠의 진하기 0~1: 예고가 시작되면 금세 켜져 그대로 있다가, 바위가 나오면 금세 사라진다.</summary>
+        internal static float BandLevel(float periodSeconds, float phaseDegrees, long tick, float tickSeconds)
+        {
+            if (UntilFall(periodSeconds, phaseDegrees, tick, tickSeconds, out double until, out _) == false) { return 0f; }
+            float left = (float)until, since = periodSeconds - left;
+            return left <= WarnSeconds ? Mathf.Clamp01((WarnSeconds - left + tickSeconds) / BandInSeconds) : Mathf.Clamp01(1f - since / BandOutSeconds);
+        }
+
+        private void UpdateBand(FlappyRockfall rf, long tick, float tickSeconds)
+        {
+            if (bands.TryGetValue(rf, out MeshRenderer band) == false || band == null) { return; }
+            float level = BandLevel(rf.Period, rf.Phase, tick, tickSeconds);
+            band.enabled = level > 0f;
+            if (band.enabled == false) { return; }
+            block ??= new MaterialPropertyBlock();
+            block.SetColor(BaseColor, new Color(1f, 1f, 1f, level));
+            band.SetPropertyBlock(block);
+        }
+
+        //  그림만 돈다. 처음 기운 쪽의 반대로 돌아, 떨어지는 동안 거꾸로 뒤집히지 않는다.
+        private void SpinRock(FlappyRockfall rf, long tick, float tickSeconds)
+        {
+            if (looks.TryGetValue(rf, out var look) == false || look.t == null) { return; }
+            bool falling = FlappyRockfallCurve.FallingAt(rf.Period, rf.Speed, rf.Drop, rf.Phase, tick, tickSeconds, out float fallen);
+            float way = Mathf.DeltaAngle(0f, look.home.eulerAngles.z) >= 0f ? -1f : 1f;
+            look.t.localRotation = falling ? look.home * Quaternion.Euler(0f, 0f, way * RockSpin * fallen / rf.Speed) : look.home;
+        }
 
         //  그림용 바위를 자세대로 놓는다(진짜 바위의 그림 "Look"을 판정 없이 복사 — 굽기가 이미 콜라이더를 뺐지만 한 번 더 뺀다).
         //  돌려주는 값 = 지금 보이나.
@@ -352,7 +402,7 @@ namespace LOP
             float z = look != null ? look.position.z + PeekBehindZ : copy.transform.position.z;
             copy.transform.SetPositionAndRotation(
                 new Vector3(RowX(rf) + shake, rf.transform.position.y + rf.Size * 0.5f - depth, z),
-                rf.Rock.rotation);
+                looks.TryGetValue(rf, out var known) ? rf.Rock.rotation * known.home : rf.Rock.rotation);
             return true;
         }
 
@@ -362,6 +412,10 @@ namespace LOP
             peeks.Clear();
             windowSeen.Clear();
             spawnDebt.Clear();
+            foreach (var look in looks.Values) { if (look.t != null) { look.t.localRotation = look.home; } }
+            foreach (var band in bands.Values) { if (band != null) { band.enabled = false; } }
+            looks.Clear();
+            bands.Clear();
         }
 
         private bool HasDestroyed()

@@ -73,6 +73,8 @@ namespace LOP.Tests
         }
 
         private FixedRenderClock clock;
+        private readonly FakeFlappyBirdLooks crashLooks = new FakeFlappyBirdLooks();
+        private FlappyCrashReactions crashes;
 
         private void Build(Dictionary<string, string> slots)
         {
@@ -108,7 +110,7 @@ namespace LOP.Tests
             world = new FakeWorld();
             clock = new FixedRenderClock(new FakePlayerContext { entityId = "1" });
             view = new FlappyWingMountView(actors, registry, world, clock,
-                                           catalog, palette, config, assets);
+                                           catalog, palette, config, assets, crashes = new FlappyCrashReactions(crashLooks, config));
         }
 
         [TearDown]
@@ -738,7 +740,7 @@ namespace LOP.Tests
             looks = new FakeLooks { Mine = mine, Visual = () => visual.transform };
             var registry = (GameFramework.World.EntityRegistry)typeof(FlappyWingMountView)
                 .GetField("entityRegistry", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(view);
-            faceView = new FlappyMountFaceView(registry, world, clock, looks, FaceConfig, new FlappyMapRulesField());
+            faceView = new FlappyMountFaceView(registry, world, clock, looks, FaceConfig, new FlappyMapRulesField(), crashes);
             Frames(2);
         }
 
@@ -834,17 +836,88 @@ namespace LOP.Tests
             return m.MultiplyPoint3x4(tip).y;
         }
 
+        //  둥근 새는 몸짓·표정·별로 기절을 보여 준다 — 잿빛이 덮으면 표정이 안 읽힌다. 무적 깜빡임은 그대로.
         [Test]
-        public void 기절_중_바뀐_얼굴도_기절색()
+        public void 둥근_새는_기절해도_제_색이고_무적이면_깜빡인다()
         {
             RideFace();
+            var body = BodyRenderer();
+            var original = body.sharedMaterial;
             appearance.SetState(StunVisual.Stunned);
             looks.Stunned = true;
             Frames(30);
-            foreach (var r in Mount.GetComponentsInChildren<Renderer>(false))
+            Assert.AreSame(original, body.sharedMaterial);
+            Assert.AreEqual(StunVisual.Stunned, appearance.State, "남의 새 기절을 읽는 창구라 상태는 그대로 남아야 한다");
+            appearance.SetState(StunVisual.Invulnerable);
+            Assert.AreNotSame(original, body.sharedMaterial);
+        }
+
+        private Renderer BodyRenderer()
+        {
+            foreach (var r in Mount.GetComponentsInChildren<Renderer>(true)) if (r.name == "Body") return r;
+            return null;
+        }
+
+        private void CrashFrames(bool stunned, int n)
+        {
+            crashLooks.Birds.Clear();
+            crashLooks.Birds.Add(new FlappyBirdLook("1", true, stunned, visual.transform));
+            for (int i = 0; i < n; i++)
             {
-                if (r.name.StartsWith("FaceDizzy_EyeWhite")) Assert.AreEqual(StunColor.r, r.sharedMaterial.color.r, 1e-3f, r.name);
+                crashes.LateTick(1f / 60f);
+                view.LateTick(1f / 60f);
             }
+        }
+
+        [Test]
+        public void 부딪히면_새와_기수가_함께_요동치고_풀리면_돌아온다()
+        {
+            RideRound(started: true);
+            CrashFrames(false, 2);
+            var rest = Mount.localScale;
+            var hips = RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
+
+            CrashFrames(true, 12);
+            Assert.Less(Mount.localScale.x, rest.x * 0.8f, "벽에 박은 새는 앞뒤로 납작해진다");
+            Assert.Greater(Vector3.Distance(hips, RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position), 0.05f);
+
+            CrashFrames(true, 60);
+            CrashFrames(false, 20);
+            Assert.Less(Vector3.Distance(rest, Mount.localScale), 1e-3f);
+            Assert.Less(Vector3.Distance(hips, RiderAnimator.GetBoneTransform(HumanBodyBones.Hips).position), 0.01f);
+        }
+
+        [Test]
+        public void 바위에_맞으면_혹이_났다가_사라진다()
+        {
+            RideRound(started: true);
+            CrashFrames(false, 2);
+            var rock = new GameObject("Rock");
+            try
+            {
+                rock.AddComponent<FlappyRockfall>();
+                rock.AddComponent<SphereCollider>().radius = 0.5f;
+                rock.transform.position = visual.transform.position + new Vector3(0f, 1.3f, 0f);
+                Physics.SyncTransforms();
+                CrashFrames(true, 45);
+                var bump = Find(visual.transform, "CrashBump");
+                Assert.IsNotNull(bump);
+                Assert.IsTrue(bump.gameObject.activeSelf);
+                Assert.IsNull(bump.GetComponent<Collider>(), "그림뿐이라 판정이 있으면 안 된다");
+                CrashFrames(true, 27);
+                CrashFrames(false, 20);
+                Assert.IsFalse(bump.gameObject.activeSelf);
+            }
+            finally
+            {
+                Object.DestroyImmediate(rock);
+            }
+        }
+
+        private static Transform Find(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+            return null;
         }
 
         //  남의 새는 그린 움직임으로 — 꾸준히 빨리 떨어지면 당황, 한 프레임에 튄 높이(스냅 교정)는 속도로 치지 않는다.

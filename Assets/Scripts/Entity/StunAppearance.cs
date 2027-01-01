@@ -92,6 +92,9 @@ namespace LOP
         /// </summary>
         public StunVisual State => state;
 
+        /// <summary>기절해도 원래 색 그대로 둔다 — 기절을 몸짓으로 보여 주는 그림용. 무적 깜빡임은 그대로다.</summary>
+        public bool KeepColorsWhileStunned { get; set; }
+
         public void SetEntity(LOPActor actor)
         {
             this.actor = actor;
@@ -213,7 +216,7 @@ namespace LOP
             switch (state)
             {
                 case StunVisual.Stunned:
-                    Show(StunMaterials());
+                    Show(KeepColorsWhileStunned ? BaseMaterials() : StunMaterials());
                     break;
 
                 case StunVisual.Invulnerable:

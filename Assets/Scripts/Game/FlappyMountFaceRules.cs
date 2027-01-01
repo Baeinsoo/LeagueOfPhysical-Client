@@ -7,6 +7,7 @@ namespace LOP
     public struct MountFaceInput
     {
         public bool Stunned, Dashing, BeforeStart, Finished, DiveOn;
+        public float ExtraShock;   // 놀란 얼굴을 기본보다 더 끄는 시간(초)
         public int Placement, Racers;   // 등수(0 = 모름), 판의 인원
         public float Vy, Dt, MaxFallSpeed, FlapImpulse, DiveMinFallRatio;
     }
@@ -60,7 +61,7 @@ namespace LOP
     /// </summary>
     public static class FlappyMountFaceRules
     {
-        internal const float ShockSeconds = 0.15f;
+        internal const float ShockSeconds = 0.28f;
         internal const float PanicEnter = 0.55f;
         internal const float PanicExit = 0.40f;
         internal const float FlapRise = 0.5f;          // 최근 가장 낮던 세로 속도에서 날갯짓 힘의 이만큼 오르고
@@ -86,10 +87,10 @@ namespace LOP
                 if (s.WasStunned == false)
                 {
                     // 처음 본 새가 이미 기절 중이면(늦은 로드·재접속) 지난 충돌을 다시 연기하지 않는다.
-                    s.StunElapsed = firstLook ? ShockSeconds : 0f;
+                    s.StunElapsed = firstLook ? float.MaxValue : 0f;
                 }
                 s.WasStunned = true;
-                var face = s.StunElapsed < ShockSeconds ? MountFace.Shock : MountFace.Dizzy;
+                var face = s.StunElapsed < ShockSeconds + input.ExtraShock ? MountFace.Shock : MountFace.Dizzy;
                 s.StunElapsed += dt;
                 return Settle(s, face, dt, ChibiFor(face, input));
             }

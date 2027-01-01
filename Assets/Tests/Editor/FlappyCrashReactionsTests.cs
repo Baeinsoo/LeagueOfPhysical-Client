@@ -1,0 +1,137 @@
+using NUnit.Framework;
+using UnityEngine;
+
+namespace LOP.Tests
+{
+    /// <summary>무엇에 부딪혔는지 고르기와, 당하는 동작이 언제 시작하고 끝나는지.</summary>
+    public class FlappyCrashReactionsTests
+    {
+        private static readonly FlappyConfig Config = new FlappyConfig(forwardSpeed: 4.5f, flapImpulse: 10.125f, gravity: 33.75f, maxFallSpeed: 11.25f,
+            bodyRadius: 0.45f, bodyHeight: 0.9f, restitution: 0.35f, stunTime: 1.2f, invulnTime: 1.2f,
+            dashMult: 2.2f, dashDuration: 0.48f, dashChargeBase: 0f, dashChargeDive: 1.3f);
+        //  열린 씬의 콜라이더와 섞이지 않게 먼 곳에서 잰다.
+        private static readonly Vector3 Far = new Vector3(0f, 5000f, 0f);
+
+        private GameObject root;
+        private Transform bird;
+        private FakeFlappyBirdLooks looks;
+        private FlappyCrashReactions reactions;
+
+        [SetUp]
+        public void SetUp()
+        {
+            root = new GameObject("CrashTest");
+            bird = new GameObject("Bird").transform;
+            bird.SetParent(root.transform);
+            bird.position = Far;
+            looks = new FakeFlappyBirdLooks();
+            reactions = new FlappyCrashReactions(looks, Config);
+        }
+
+        [TearDown]
+        public void TearDown() => Object.DestroyImmediate(root);
+
+        private void Step(bool stunned, float seconds = 0.02f)
+        {
+            looks.Birds.Clear();
+            looks.Birds.Add(new FlappyBirdLook("a", true, stunned, bird));
+            reactions.LateTick(seconds);
+        }
+
+        //  새 몸 표면에서 앞으로 gap만큼 떨어진 상자.
+        private GameObject Box(float gap)
+        {
+            var mover = new GameObject("Obstacle");
+            mover.transform.SetParent(root.transform);
+            mover.transform.position = Far + new Vector3(0.45f + gap + 0.5f, 0.45f, 0f);
+            var body = new GameObject("Hull");
+            body.transform.SetParent(mover.transform, false);
+            body.AddComponent<BoxCollider>();
+            Physics.SyncTransforms();
+            return mover;
+        }
+
+        private FlappyCrashKind Crash()
+        {
+            Step(false);
+            Step(true);
+            Assert.IsTrue(reactions.TryGet("a", out var kind, out float elapsed));
+            Assert.AreEqual(0f, elapsed);
+            return kind;
+        }
+
+        [Test]
+        public void 움직임_표시가_없으면_벽이다()
+        {
+            Box(0.02f);
+            Assert.AreEqual(FlappyCrashKind.Wall, Crash());
+        }
+
+        [Test]
+        public void 둘레에_아무것도_없어도_벽으로_친다() => Assert.AreEqual(FlappyCrashKind.Wall, Crash());
+
+        [Test]
+        public void 바위()
+        {
+            Box(0.1f).AddComponent<FlappyRockfall>();
+            Assert.AreEqual(FlappyCrashKind.Rock, Crash());
+        }
+
+        [Test]
+        public void 광차와_열차()
+        {
+            Box(0.1f).AddComponent<FlappyPathMover>();
+            Assert.AreEqual(FlappyCrashKind.Cart, Crash());
+        }
+
+        [TestCase(true, FlappyCrashKind.Drill)]
+        [TestCase(false, FlappyCrashKind.Lift)]
+        public void 도는_날이_있으면_드릴_없으면_승강기(bool spins, FlappyCrashKind expected)
+        {
+            var go = Box(0.1f);
+            var mover = go.AddComponent<FlappyCycleMover>();
+            mover.Wheels = spins ? new[] { go.transform } : new Transform[0];
+            Assert.AreEqual(expected, Crash());
+        }
+
+        //  남의 새는 늦은 화면이라 지나간 열차가 벌써 떠나 있다 — 닿은 벽이 없으면 그 열차에 치인 것이다.
+        [TestCase(false, FlappyCrashKind.Cart)]
+        [TestCase(true, FlappyCrashKind.Wall)]
+        public void 떠난_장애물은_닿은_벽이_없을_때만_고른다(bool wallTouching, FlappyCrashKind expected)
+        {
+            Box(1f).AddComponent<FlappyPathMover>();
+            if (wallTouching) Box(0.02f);
+            Assert.AreEqual(expected, Crash());
+        }
+
+        [Test]
+        public void 기절이_풀리고_몸을_턴_뒤_끝난다()
+        {
+            Crash();
+            for (int i = 0; i < 60; i++) Step(true);   // 1.2초
+            Step(false);
+            Assert.IsTrue(reactions.TryGet("a", out _, out float elapsed), "풀린 직후엔 몸을 턴다");
+            Assert.GreaterOrEqual(elapsed, 1.2f);
+            for (int i = 0; i < 12; i++) Step(false);
+            Assert.IsFalse(reactions.TryGet("a", out _, out _));
+        }
+
+        [Test]
+        public void 기절이_일찍_풀리면_남은_동작을_건너뛴다()
+        {
+            Crash();
+            for (int i = 0; i < 10; i++) Step(true);
+            Step(false);
+            Assert.IsTrue(reactions.TryGet("a", out _, out float elapsed));
+            Assert.AreEqual(1.2f, elapsed, 1e-3f);
+        }
+
+        [Test]
+        public void 처음_본_새가_이미_기절_중이면_다시_연기하지_않는다()
+        {
+            Step(true);
+            Step(true);
+            Assert.IsFalse(reactions.TryGet("a", out _, out _));
+        }
+    }
+}

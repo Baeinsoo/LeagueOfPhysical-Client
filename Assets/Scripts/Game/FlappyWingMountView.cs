@@ -557,6 +557,10 @@ namespace LOP
             foreach (var pair in seats)
             {
                 Release(pair.Value);
+                if (pair.Value.Bump != null)
+                {
+                    Object.DestroyImmediate(pair.Value.Bump.gameObject);
+                }
                 if (pair.Value.Bird == null)
                 {
                     continue;

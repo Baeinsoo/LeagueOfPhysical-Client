@@ -110,7 +110,7 @@ namespace LOP.Tests
             world = new FakeWorld();
             clock = new FixedRenderClock(new FakePlayerContext { entityId = "1" });
             view = new FlappyWingMountView(actors, registry, world, clock,
-                                           catalog, palette, config, assets, crashes = new FlappyCrashReactions(crashLooks, config));
+                                           catalog, palette, config, assets, crashes = new FlappyCrashReactions(crashLooks, registry, config));
         }
 
         [TearDown]

@@ -139,6 +139,12 @@ namespace LOP
         {
             Vector3 center = bird.Visual.position + Vector3.up * bodyRadius;
             Vector2 at = RuntimePanelUtils.CameraTransformWorldToPanel(root.panel, center, view);
+            //  화면 밖에서 박은 새의 글자가 가장자리에 혼자 뜨지 않게.
+            if (root.panel.visualTree.layout.Contains(at) == false)
+            {
+                label.style.display = DisplayStyle.None;
+                return;
+            }
             float meter = Vector2.Distance(at, RuntimePanelUtils.CameraTransformWorldToPanel(root.panel, center + view.transform.up, view));
             float font = FontMeters * meter * (bird.Mine ? 1f : OthersScale);
             float fade = Mathf.Clamp01((Life - elapsed) / FadeSeconds);

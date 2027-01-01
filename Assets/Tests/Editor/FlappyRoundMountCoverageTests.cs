@@ -160,6 +160,23 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 당하는_동안에도_기절_별은_카메라_쪽에_있다([Values] FlappyCrashKind kind)
+        {
+            var model = rider.transform.Find(ChibiRig.ModelChildName);
+            var pose = new HumanPose();
+            float nearest = float.MaxValue;
+            for (float t = 0f; t < 1.2f; t += 0.1f)
+            {
+                var crash = FlappyCrashPose.At(kind, t, 1.2f);
+                FlappyRoundMountPose.PlaceBird(bird.transform, Center, 0f, crash);
+                FlappyRoundMountPose.PoseRider(model, modelRest, handler, ref pose, animator, Center, 0f, crash);
+                nearest = Mathf.Min(nearest, MountSilhouette.NearestZ(new[] { rider }) - Center.z);
+            }
+            Debug.Log($"[RoundMount] {kind} nearest z {nearest:F3}");
+            Assert.Less(FlappyStunStars.FrontZ, nearest);
+        }
+
+        [Test]
         public void 부딪혀_요동친_뒤에도_처음_자세로_돌아온다([Values] FlappyCrashKind kind)
         {
             Pose(0f);

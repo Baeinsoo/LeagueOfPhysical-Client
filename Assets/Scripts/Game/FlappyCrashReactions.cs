@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using GameFramework;
 using UnityEngine;
 using VContainer.Unity;
 
@@ -11,8 +12,10 @@ namespace LOP
     /// </summary>
     public class FlappyCrashReactions : ILateTickable
     {
-        //  내 새는 거의 닿은 자리에 그려지지만, 남의 새는 조금 늦은 화면이라 움직이는 장애물이 그새 1 m쯤 떠났을 수 있다.
-        internal const float TouchGap = 0.35f, WallGap = 0.12f, LeftGap = 1.3f;
+        //  내 새는 시뮬 위치로 재므로 닿은 것이 바로 곁에 있다.
+        internal const float MyTouchGap = 0.15f, MyWallGap = 0.12f;
+        //  남의 새는 조금 늦은 화면의 자리라, 벽에도 아직 덜 닿았고 움직이는 장애물은 그새 1 m쯤 떠났을 수 있다.
+        internal const float TouchGap = 0.35f, WallGap = 0.6f, LeftGap = 1.3f;
 
         private sealed class Bird
         {
@@ -23,6 +26,7 @@ namespace LOP
         }
 
         private readonly IFlappyBirdLooks looks;
+        private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly FlappyConfig config;
         private readonly Dictionary<string, Bird> birds = new Dictionary<string, Bird>();
         private readonly List<FlappyBirdLook> buffer = new List<FlappyBirdLook>();
@@ -30,9 +34,10 @@ namespace LOP
         private readonly List<string> gone = new List<string>();
         private readonly Collider[] touching = new Collider[32];
 
-        public FlappyCrashReactions(IFlappyBirdLooks looks, FlappyConfig config)
+        public FlappyCrashReactions(IFlappyBirdLooks looks, GameFramework.World.EntityRegistry entityRegistry, FlappyConfig config)
         {
             this.looks = looks;
+            this.entityRegistry = entityRegistry;
             this.config = config;
         }
 
@@ -57,7 +62,7 @@ namespace LOP
                 {
                     bird.Reacting = true;
                     bird.Elapsed = 0f;
-                    bird.Kind = KindAt(look.Visual.position + Vector3.up * config.BodyRadius);
+                    bird.Kind = KindOfCrash(look);
                     continue;
                 }
                 if (bird.Reacting == false)
@@ -97,7 +102,17 @@ namespace LOP
             return false;
         }
 
-        private FlappyCrashKind KindAt(Vector3 center)
+        private FlappyCrashKind KindOfCrash(in FlappyBirdLook look)
+        {
+            var entity = entityRegistry.Get(look.Id);
+            var simulated = entity != null && entity.Has<GameFramework.World.Simulated>() ? entity.Get<GameFramework.World.Transform>() : null;
+            var up = Vector3.up * config.BodyRadius;
+            return simulated != null
+                ? KindAt(simulated.Position.ToUnity() + up, MyTouchGap, MyWallGap)
+                : KindAt(look.Visual.position + up, TouchGap, WallGap);
+        }
+
+        private FlappyCrashKind KindAt(Vector3 center, float touchGap, float touchedWallGap)
         {
             float radius = config.BodyRadius;
             int count = Physics.OverlapSphereNonAlloc(center, radius + LeftGap, touching,
@@ -122,11 +137,11 @@ namespace LOP
                     mover = kind;
                 }
             }
-            if (moverGap <= TouchGap)
+            if (moverGap <= touchGap)
             {
                 return mover;
             }
-            return wallGap <= WallGap ? FlappyCrashKind.Wall : mover;
+            return wallGap <= touchedWallGap ? FlappyCrashKind.Wall : mover;
         }
 
         internal static FlappyCrashKind KindOf(Collider collider)

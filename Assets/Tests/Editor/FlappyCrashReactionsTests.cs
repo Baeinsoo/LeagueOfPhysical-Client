@@ -16,6 +16,7 @@ namespace LOP.Tests
         private Transform bird;
         private FakeFlappyBirdLooks looks;
         private FlappyCrashReactions reactions;
+        private GameFramework.World.EntityRegistry registry;
 
         [SetUp]
         public void SetUp()
@@ -25,7 +26,7 @@ namespace LOP.Tests
             bird.SetParent(root.transform);
             bird.position = Far;
             looks = new FakeFlappyBirdLooks();
-            reactions = new FlappyCrashReactions(looks, Config);
+            reactions = new FlappyCrashReactions(looks, registry = new GameFramework.World.EntityRegistry(), Config);
         }
 
         [TearDown]
@@ -100,8 +101,22 @@ namespace LOP.Tests
         public void 떠난_장애물은_닿은_벽이_없을_때만_고른다(bool wallTouching, FlappyCrashKind expected)
         {
             Box(1f).AddComponent<FlappyPathMover>();
-            if (wallTouching) Box(0.02f);
+            if (wallTouching) Box(0.5f);   // 남의 새 그림은 벽에 닿기 조금 전 자리에 있다
             Assert.AreEqual(expected, Crash());
+        }
+
+        //  내 새는 그림이 한 틱 늦다 — 시뮬 위치로 재야 빠르게 떨어져 박은 벽을 알아본다.
+        [Test]
+        public void 내_새는_그림이_아니라_시뮬_위치로_고른다()
+        {
+            var me = new GameFramework.World.Entity("a");
+            me.Add(new GameFramework.World.Simulated());
+            me.Add(new GameFramework.World.Transform { Position = new System.Numerics.Vector3(1f, 5000f, 0f) });
+            registry.Add(me);
+            Box(1.02f);
+            Box(0.1f).AddComponent<FlappyPathMover>().transform.position += Vector3.up * 1.9f;
+            Physics.SyncTransforms();
+            Assert.AreEqual(FlappyCrashKind.Wall, Crash());
         }
 
         [Test]

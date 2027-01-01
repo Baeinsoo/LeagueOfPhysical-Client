@@ -394,7 +394,7 @@ namespace LOP.UI
             {
                 if (row.Out) { continue; }
                 alive++;
-                if (revealView.ShotCount(row.Id, round) < course.ArrowsPerStand)
+                if (ShotsOf(row.Id, round) < course.ArrowsPerStand)
                 {
                     unfinished++;
                     last = row.Id;
@@ -513,11 +513,18 @@ namespace LOP.UI
 
         private static readonly string[] shotMarks = { "○○○", "●○○", "●●○", "●●●" };
 
+        //  세트에서 이 라운드에 쏜 화살 수. 돌아온 사람은 그 전에 쏜 화살을 못 봤으므로 화살통에서 센다.
+        private int ShotsOf(string id, int round)
+        {
+            var quiver = entityRegistry.Get(id)?.Get<ArcheryQuiver>();
+            return quiver != null && quiver.RefilledWave == round ? course.ArrowsPerStand - quiver.Remaining : 0;
+        }
+
         private string ShotMark(string id, int round, in ArcheryPlankLine line)
         {
             if (line.Fallen || round < 0) { return string.Empty; }
             if (board.IsSet == false) { return board.Showing == false && revealView.HasShot(id, round) ? "쐈음" : string.Empty; }
-            int shot = revealView.ShotCount(id, round), all = course.ArrowsPerStand;
+            int shot = ShotsOf(id, round), all = course.ArrowsPerStand;
             return all == 3 ? shotMarks[Mathf.Min(shot, 3)] : $"{shot}/{all}";
         }
 

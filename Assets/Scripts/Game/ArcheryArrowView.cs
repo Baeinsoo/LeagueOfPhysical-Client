@@ -124,6 +124,7 @@ namespace LOP
             this.stickSystem = stickSystem;
             this.course = course;
             this.landings = landings;
+            landings.Withdrawn += Withdraw;
         }
 
 
@@ -554,6 +555,17 @@ namespace LOP
             }
         }
 
+        private void Withdraw(string shooterId, long fireTick)
+        {
+            var key = (shooterId, fireTick);
+            if (stuck.TryGetValue(key, out var s))
+            {
+                Object.Destroy(s.Arrow);
+                stuck.Remove(key);
+                split.Remove(key);
+            }
+        }
+
         private void RemoveExpiredLandedArrows()
         {
             if (landed.Count == 0)
@@ -583,6 +595,7 @@ namespace LOP
         // 아무도 대신 지워 주지 않는다.
         public void Dispose()
         {
+            landings.Withdrawn -= Withdraw;
             foreach (var pair in drawn)
             {
                 Object.Destroy(pair.Value);

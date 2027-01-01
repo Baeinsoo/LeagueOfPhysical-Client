@@ -20,6 +20,7 @@ namespace LOP.Tests
         [TestCase(23)]
         [TestCase(24)]
         [TestCase(27)]
+        [TestCase(28)]
         public void 맵마다_소개_자리가_있다(int mapId) => Assert.IsTrue(LineupSpots.Has(mapId));
 
         [Test]

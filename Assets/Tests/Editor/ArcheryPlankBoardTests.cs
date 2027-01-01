@@ -163,6 +163,18 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 막판에_돌아와도_막판_벌칙을_말한다()
+        {
+            var course = Course(3, 12, set: true);
+            Listen(course);
+            Add("a"); Add("b"); Add("c");
+            board.Refresh(0.5f);   // 지난 라운드 소식은 접속한 뒤에야 온다
+            course.ApplyClosedTicks(new long[] { 100, 400, 700, 1000 }, new[] { 195, 195, 195, 195 });
+            board.Refresh(0.6f);
+            Assert.AreEqual(4, board.ExtraLoss);
+        }
+
+        [Test]
         public void 아슬아슬하게_버틴_한_명을_비춘다()
         {
             Listen(Course(3, 12, set: true));

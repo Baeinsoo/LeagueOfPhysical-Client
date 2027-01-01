@@ -18,6 +18,7 @@ namespace LOP.UI
 
         public PlayableGameProvider(LOP.MasterData.LOPMasterData md)
         {
+            //  맵은 맵 표에 적힌 순서대로 뜬다 — 첫 줄이 그 종목의 기본 맵이다.
             var mapsByGameMode = new Dictionary<int, List<MapChoice>>();
             foreach (var map in md.Tables.TbMap.DataList)
             {
@@ -28,12 +29,6 @@ namespace LOP.UI
                 }
 
                 maps.Add(new MapChoice(map.Id, map.Name));
-            }
-
-            //  화면에 뜨는 순서가 실행 때마다 달라지지 않도록 id로 정렬해 둔다.
-            foreach (var maps in mapsByGameMode.Values)
-            {
-                maps.Sort((left, right) => left.MapId.CompareTo(right.MapId));
             }
 
             var casual = md.Tables.TbQueue.GetOrDefault(QueueChoice.QueueId(QueueKind.Casual, md.Tables.TbQueue));

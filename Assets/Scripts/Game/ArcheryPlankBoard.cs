@@ -14,19 +14,28 @@ namespace LOP
         public readonly int Points;
         /// <summary>이번 라운드에 잃는 칸(아직 안 벌어진 것까지).</summary>
         public readonly int Loss;
+        /// <summary>그중 실제로 벌어지는 칸 — 남은 칸까지만.</summary>
+        public readonly int Losing;
+        /// <summary>벌어질 칸이 더 남았나.</summary>
+        public readonly bool Pending;
         /// <summary>마지막으로 발판이 벌어진 뒤 지난 시간(초). 이번 결과에서 아직이면 무한대.</summary>
         public readonly float SinceStep;
         /// <summary>마지막 칸을 잃은 뒤 지난 시간(초). 아직 버티고 있으면 −1.</summary>
         public readonly float FallAge;
 
         public bool Fallen => FallAge >= 0f;
-        public bool Danger => Fallen == false && Count <= ArcheryPlankShow.DangerSteps;
+        /// <summary>다음 라운드에 떨어질 수 있다.</summary>
+        public readonly bool Danger;
 
-        public ArcheryPlankLine(int count, bool inShow, bool hit, int points, int loss, float sinceStep, float fallAge)
+        public ArcheryPlankLine(int count, bool inShow, bool hit, int points, int loss, float sinceStep, float fallAge, bool danger,
+                                int losing, bool pending)
         {
-            Count = count; InShow = inShow; Hit = hit; Points = points; Loss = loss; SinceStep = sinceStep; FallAge = fallAge;
+            Count = count; InShow = inShow; Hit = hit; Points = points; Loss = loss; SinceStep = sinceStep; FallAge = fallAge; Danger = danger; Losing = losing; Pending = pending;
         }
     }
+
+    /// <summary>다음 세트 앞에 보여 주는 예고.</summary>
+    public enum ArcheryHeadsUp { None, Duel, Final }
 
     /// <summary>
     /// 절벽 양궁 — 모두의 발판이 화면에서 몇 칸 남았는지 세고, 쭈욱·어라·풍덩이 일어나는 순간을 알린다.
@@ -38,6 +47,8 @@ namespace LOP
         private const float AdoptSeconds = 1f;
         /// <summary>판 중간에 들어와 본 적 없는 탈락자 — 이미 바다에 떠 있는 것으로 그린다.</summary>
         private const float LongAgo = 60f;
+        /// <summary>세트는 떨어지는 장면을 이만큼 빠르게 돌린다.</summary>
+        private const float SetFallSpeed = 1.5f;
 
         private sealed class Entry
         {
@@ -53,6 +64,7 @@ namespace LOP
         }
 
         private readonly ArcheryCourse course;
+        private readonly ArcherySteps rules;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly ArcheryShootOffResultTracker tracker;
         private readonly PlayerPresenceStore presence;
@@ -61,8 +73,11 @@ namespace LOP
         private int seen;           // 지금까지 함께 있던 사수 수. 코스가 명단 수를 모를 때만 쓴다
         private int seenVersion;
         private int stepsHeard;
+        private int tenPush;        // 이번 라운드에 누가 10점을 쏘아 모두가 더 잃는 칸
+        private int shownRound = -1;
+        private ArcheryHeadsUp headsUp;
         private float openedAt = float.NegativeInfinity;
-        private float showSeconds;
+        private bool opened;        // 결과를 하나라도 받았나
         private bool lastRound;
         private bool decidedTold;
         private float lastNow = float.NaN;
@@ -85,24 +100,34 @@ namespace LOP
             this.nextRoundIsOn = nextRoundIsOn;
             this.presence = presence;
             this.course = course;
+            rules = course?.Steps ?? new ArcherySteps();
             this.entityRegistry = entityRegistry;
             this.tracker = tracker;
         }
 
         public float ShowTime => lastNow - openedAt;
-        public bool Showing => ShowTime < showSeconds;
+        public bool Showing => opened && ShowTime < Show.Length;
 
-        /// <summary>이번 라운드를 쏜 사람 수. 결과 시간표가 여기서 나온다.</summary>
-        public int Shooters { get; private set; }
+        /// <summary>이번 결과의 시간표. 서버가 다음 과녁을 세우는 때와 같은 값이다.</summary>
+        public ArcheryResultShow Show { get; private set; }
 
         /// <summary>남의 화살을 다 보여 준 뒤 지난 시간(초). 그 전에는 음수.</summary>
-        public float StageTime => ShowTime - ArcheryResultShow.PushAt(Shooters);
+        public float StageTime => ShowTime - Show.PushAt;
 
-        /// <summary>발판을 보여 주는 중인가 — 카메라가 바다 쪽에서 모두를 본다.</summary>
-        public bool OnStage => Showing && StageTime >= 0f;
+        /// <summary>남의 화살을 다 보고 발판 차례인가. 평범한 라운드에서는 과녁 앞에 머문 채다.</summary>
+        public bool CountsSteps => Showing && StageTime >= 0f;
+
+        /// <summary>카메라가 바다 쪽에서 모두를 보는 중인가 — 큰일이 난 라운드만.</summary>
+        public bool OnStage => CountsSteps && Show.Full;
+
+        /// <summary>누가 10점을 쏴서, 모두의 발판이 벌어지기 직전의 정적인가.</summary>
+        public bool Hush => OnStage && Show.TenPush && ShowTime < Show.StepAt(0);
 
         /// <summary>마지막 결과까지 봤고 승부가 났다 — 카메라가 넓은 화면에 머문다.</summary>
         public bool IsDecided => decidedTold;
+
+        /// <summary>세트: 모두의 합계가 드러났나.</summary>
+        public bool SumsShown => ShowTime >= ArcheryResultShow.SumAt(Show.Shooters - 1, Show.Shooters);
 
         /// <summary>승부가 난 뒤의 우승자. 아직이거나, 비겼거나, 아무도 안 남았으면 null.</summary>
         public string Champion { get; private set; }
@@ -114,7 +139,43 @@ namespace LOP
         public bool HidesTarget(int round) => decidedTold && course != null && round >= course.ClosedTicks.Count;
 
         public int RosterCount => course != null && course.RosterCount > 0 ? course.RosterCount : Mathf.Max(1, seen);
-        public int StartSteps => ArcherySteps.StartSteps(RosterCount);
+        public int StartSteps => rules.StartSteps(RosterCount);
+
+        /// <summary>저마다 제 과녁에 세 발씩 쏘고 합계로 겨루는 맵인가.</summary>
+        public bool IsSet => course != null && course.IsSetLanes;
+
+        /// <summary>다음에 쏠(또는 지금 쏘는) 라운드. 막 끝나 결과를 기다리는 라운드는 아직 지금 라운드다.</summary>
+        private int ComingRound => shownRound >= 0 || course == null ? shownRound + 1 : course.ClosedTicks.Count;
+
+        /// <summary>그 라운드에 한 사람이 잃을 수 있는 가장 많은 칸.</summary>
+        private int MostLossAt(int round) => rules.MaxLoss + TenPushSteps + rules.ExtraAt(round);
+
+        /// <summary>지금 쏘는 라운드에 1등이 아니면 더 잃는 칸. 막판이 아니면 0.</summary>
+        public int ExtraLoss => rules.ExtraAt(ComingRound);
+
+        /// <summary>그 사람이 다음 라운드에 잃을 수 있는 가장 많은 칸을 잃으면 떨어지나.</summary>
+        private bool IsInDanger(int steps) => steps <= MostLossAt(ComingRound);
+
+        private float FallSpeed => IsSet ? SetFallSpeed : 1f;
+
+        /// <summary>떨어지기 시작한 뒤 지난 시간(장면 시간표의 초). 안 떨어졌으면 NaN.</summary>
+        private float FallAgeOf(Entry e) => (lastNow - e.FellAt) * FallSpeed;
+
+        /// <summary>아슬아슬하게 버텨 카메라가 크게 비추는 한 명. 없으면 null.</summary>
+        public string Star { get; private set; }
+
+        /// <summary>그 한 명을 비추는 중인가. 발판이 다 벌어지고 잠깐 뒤부터 예고가 나오기 전까지.</summary>
+        public bool OnStar => Star != null && ShowTime >= Show.StepsDoneAt + 0.15f && ShowTime < StarEnd;
+        private float StarEnd => Show.Length - (headsUp == ArcheryHeadsUp.None ? 0f : ArcheryResultShow.HeadsUpSeconds);
+
+        /// <summary>지금 보여 줄 다음 세트 예고.</summary>
+        public ArcheryHeadsUp HeadsUp => Showing && ShowTime >= Show.Length - ArcheryResultShow.HeadsUpSeconds ? headsUp : ArcheryHeadsUp.None;
+
+        /// <summary>이 판에서 누가 10점을 쏘면 못 쏜 사람이 더 잃는 칸. 혼자 하는 판에는 없는 규칙이라 0이다.</summary>
+        public int TenPushSteps => course != null && RosterCount > 1 ? rules.TenPush : 0;
+
+        /// <summary>이 박자가 누군가의 10점 때문에 못 쏜 사람 모두가 함께 벌어지는 박자인가.</summary>
+        public bool IsTenPush(int index) => index < tenPush;
         /// <summary>엔티티 id 순서로 늘 정렬돼 있다.</summary>
         public List<string> Ids => ids;
 
@@ -166,10 +227,10 @@ namespace LOP
         private void Skip(float now)
         {
             openedAt = now - LongAgo;
-            stepsHeard = ArcherySteps.MaxLossPerArrow;
+            stepsHeard = MostLossAt(shownRound);
             foreach (var e in entries.Values)
             {
-                float fallAt = ArcheryPlankShow.FallAt(Before(e), e.Loss, Shooters);
+                float fallAt = ArcheryPlankShow.FallAt(Before(e), e.Loss, Show);
                 if (float.IsNaN(e.FellAt) && float.IsInfinity(fallAt) == false)
                 {
                     e.FellAt = openedAt + fallAt;
@@ -198,7 +259,7 @@ namespace LOP
             if (entries.TryGetValue(id, out var e) == false)
             {
                 e = new Entry { Lost = snapshotLost };
-                if (ArcherySteps.IsOut(RosterCount, snapshotLost))
+                if (rules.IsOut(RosterCount, snapshotLost))
                 {
                     e.FellAt = now - LongAgo;
                     e.Splashed = true;
@@ -221,7 +282,7 @@ namespace LOP
                 e.Lost = snapshotLost;
                 e.Loss = 0;
                 e.DiffersSince = float.NaN;
-                bool isOut = ArcherySteps.IsOut(RosterCount, snapshotLost);
+                bool isOut = rules.IsOut(RosterCount, snapshotLost);
                 e.FellAt = isOut == false ? float.NaN : float.IsNaN(e.FellAt) ? now - LongAgo : e.FellAt;
                 e.Splashed = isOut;
                 if (decidedTold && IsOver() == false)
@@ -244,7 +305,7 @@ namespace LOP
         {
             openedAt = at;
             stepsHeard = 0;
-            Shooters = result.placements.Count;
+            shownRound = result.roundIndex;
             lastRound = course != null && result.roundIndex >= course.StepCount - 1;
             foreach (var e in entries.Values)
             {
@@ -252,7 +313,8 @@ namespace LOP
                 e.Loss = 0;
                 e.InRound = false;
             }
-            int best = ArcherySteps.BestOf(result.placements, RosterCount);
+            int best = rules.BestOf(result.placements, RosterCount);
+            tenPush = rules.TenPushOf(result.placements, RosterCount);
             foreach (var p in result.placements)
             {
                 if (entries.TryGetValue(p.ShooterId, out var e) == false)
@@ -262,7 +324,7 @@ namespace LOP
                 e.InRound = true;
                 e.Hit = p.Hit;
                 e.Points = p.Points;
-                e.Loss = float.IsNaN(e.FellAt) ? ArcherySteps.LossOf(p.Points, best) : 0;
+                e.Loss = float.IsNaN(e.FellAt) ? rules.LossOf(p.Points, best, shownRound, tenPush) : 0;
                 //  스냅샷을 보고 이미 깎아 둔 칸이면 되돌려 놓고 연출로 다시 깎는다 — 두 번 깎지 않는다.
                 int already = Mathf.Min(e.Adopted, e.Loss);
                 e.Lost -= already;
@@ -275,18 +337,51 @@ namespace LOP
                 most = Mathf.Max(most, Mathf.Min(e.Loss, Before(e)));   // 서버도 남은 칸까지만 센다
                 someoneFalls |= e.Loss > 0 && e.Loss >= Before(e);
             }
-            showSeconds = ArcheryResultShow.Length(Shooters, most, someoneFalls);
+            Star = null;
+            headsUp = ArcheryHeadsUp.None;
+            Show = IsSet ? SetShow(result, most, someoneFalls)
+                 : new ArcheryResultShow(result.placements.Count, most, someoneFalls, tenPush,
+                                         firstOrLast: lastRound || result.roundIndex == 0);
+            opened = true;
+        }
+
+        //  서버(ArcheryRoundSystem)와 같은 재료로 셈해야 다음 과녁이 서는 때와 연출이 끝나는 때가 맞는다.
+        private ArcheryResultShow SetShow(ArcheryRoundResultEvent result, int most, bool someoneFalls)
+        {
+            int alive = 0;
+            int starLeft = 0, starLoss = 0;
+            string star = null;
+            foreach (var p in result.placements)
+            {
+                var e = entries[p.ShooterId];
+                int loss = Mathf.Min(e.Loss, Before(e));
+                int left = Before(e) - loss;
+                if (left > 0) { alive++; }
+                //  가장 적게 남은 사람, 같으면 더 많이 잃은 사람.
+                if (rules.IsCloseCall(left, loss) && (star == null || left < starLeft || (left == starLeft && loss > starLoss)))
+                {
+                    (star, starLeft, starLoss) = (p.ShooterId, left, loss);
+                }
+            }
+            int shooters = result.placements.Count;
+            bool decided = lastRound || alive == 0 || (RosterCount > 1 && alive <= 1);
+            if (decided == false && rules.NeedsHeadsUp(result.roundIndex, shooters, alive))
+            {
+                headsUp = alive == 2 && shooters > 2 ? ArcheryHeadsUp.Duel : ArcheryHeadsUp.Final;
+            }
+            if (someoneFalls == false) { Star = star; }   // 떨어지는 사람이 있으면 그쪽을 본다
+            return ArcheryResultShow.ForSet(shooters, most, someoneFalls, star != null, headsUp != ArcheryHeadsUp.None);
         }
 
         //  첫 결과 전에는 지난 시간이 무한대라, 안 떨어지는 사람(무한대)과도 "지났다"가 돼 버린다.
         private static bool IsAfter(float t, float at) => float.IsInfinity(at) == false && t >= at;
 
-        private int Before(Entry e) => ArcherySteps.StepsLeft(RosterCount, e.Lost);
+        private int Before(Entry e) => rules.StepsLeft(RosterCount, e.Lost);
 
         private void Advance(float now)
         {
             float t = now - openedAt;
-            int steps = ArcheryPlankShow.StepsDone(t, Shooters, ArcherySteps.MaxLossPerArrow);
+            int steps = ArcheryPlankShow.StepsDone(t, Show, MostLossAt(shownRound));
             while (stepsHeard < steps)
             {
                 int index = stepsHeard++;
@@ -302,19 +397,19 @@ namespace LOP
             foreach (var pair in entries)
             {
                 var e = pair.Value;
-                float fallAt = ArcheryPlankShow.FallAt(Before(e), e.Loss, Shooters);
+                float fallAt = ArcheryPlankShow.FallAt(Before(e), e.Loss, Show);
                 if (float.IsNaN(e.FellAt) && IsAfter(t, fallAt))
                 {
                     e.FellAt = openedAt + fallAt;
                     Fell?.Invoke(pair.Key);
                 }
-                if (e.Splashed == false && now - e.FellAt >= ArcheryPlankShow.SplashAt)
+                if (e.Splashed == false && FallAgeOf(e) >= ArcheryPlankShow.SplashAt)
                 {
                     e.Splashed = true;
                     Splashed?.Invoke(pair.Key);
                 }
             }
-            if (decidedTold == false && seenVersion > 0 && t >= showSeconds && IsOver())
+            if (decidedTold == false && seenVersion > 0 && t >= Show.Length && IsOver())
             {
                 decidedTold = true;
                 Champion = FindChampion(out bool anyoneLeft);
@@ -322,6 +417,9 @@ namespace LOP
                 Decided?.Invoke(Champion);
             }
         }
+
+        /// <summary>판 도중에 끊겨 있나. 서버는 이 사람을 기다리지 않는다.</summary>
+        public bool IsAway(string id) => presence != null && presence.IsAway(id);
 
         //  판 중간에 나간 사람은 남은 사람으로 세지 않는다.
         private bool IsPresent(string id) => entityRegistry.Get(id) != null;
@@ -336,13 +434,14 @@ namespace LOP
             return lastRound || alive == 0 || (RosterCount > 1 && alive <= 1);
         }
 
-        //  서버의 등수와 같은 순서(ArcheryStandings.Compare): 버틴 사람 중 남은 칸이 많고, 같으면 마지막 화살이 가까운 사람.
+        //  서버의 등수와 같은 순서(ArcheryStandings.Compare): 버틴 사람 중 남은 칸이 많고, 같으면 마지막 점수가 높고, 그것도 같으면 가까이 맞힌 사람.
         //  끊긴 사람은 서버가 맨 뒤로 보내므로 우승자로 부르지 않는다.
         private string FindChampion(out bool anyoneLeft)
         {
             anyoneLeft = false;
             string best = null;
             int bestSteps = -1;
+            int bestPoints = -1;
             float bestDistance = float.PositiveInfinity;
             bool tied = false;
             foreach (var pair in entries)
@@ -353,20 +452,23 @@ namespace LOP
                     continue;
                 }
                 anyoneLeft = true;
-                if (presence != null && presence.IsAway(pair.Key))
+                if (IsAway(pair.Key))
                 {
                     continue;
                 }
-                int steps = ArcherySteps.StepsLeft(RosterCount, e.Lost + e.Loss);
+                int steps = rules.StepsLeft(RosterCount, e.Lost + e.Loss);
                 float distance = DistanceOf(pair.Key);
-                if (steps > bestSteps || (steps == bestSteps && distance < bestDistance))
+                int order = steps != bestSteps ? steps.CompareTo(bestSteps)
+                          : e.Points != bestPoints ? e.Points.CompareTo(bestPoints) : bestDistance.CompareTo(distance);
+                if (order > 0)
                 {
                     best = pair.Key;
                     bestSteps = steps;
+                    bestPoints = e.Points;
                     bestDistance = distance;
                     tied = false;
                 }
-                else if (steps == bestSteps && distance == bestDistance)
+                else if (order == 0)
                 {
                     tied = true;
                 }
@@ -387,7 +489,7 @@ namespace LOP
         }
 
         /// <summary>그 사람의 발판도 이번 <paramref name="index"/>번째(0부터) 벌어짐에 걸리나.</summary>
-        public bool IsStepping(string id, int index) => TryGet(id, out var line) && line.InShow && line.Loss > index;
+        public bool IsStepping(string id, int index) => TryGet(id, out var line) && line.InShow && line.Losing > index;
 
         public bool TryGet(string id, out ArcheryPlankLine line)
         {
@@ -398,10 +500,13 @@ namespace LOP
             }
             float t = ShowTime;
             bool fallen = float.IsNaN(e.FellAt) == false;
-            int done = ArcheryPlankShow.StepsDone(t, Shooters, Mathf.Min(e.Loss, Before(e)));
-            float sinceStep = done > 0 ? t - ArcheryResultShow.StepAt(Shooters, done - 1) : float.PositiveInfinity;
-            line = new ArcheryPlankLine(fallen ? 0 : Mathf.Max(0, Before(e) - done), Showing && e.InRound, e.Hit, e.Points,
-                                        e.Loss, sinceStep, fallen ? Mathf.Max(0f, lastNow - e.FellAt) : -1f);
+            int done = ArcheryPlankShow.StepsDone(t, Show, Mathf.Min(e.Loss, Before(e)));
+            float sinceStep = done > 0 ? t - Show.StepAt(done - 1) : float.PositiveInfinity;
+            int count = fallen ? 0 : Mathf.Max(0, Before(e) - done);
+            line = new ArcheryPlankLine(count, Showing && e.InRound, e.Hit, e.Points,
+                                        e.Loss, sinceStep, fallen ? Mathf.Max(0f, FallAgeOf(e)) : -1f,
+                                        danger: fallen == false && IsInDanger(count),
+                                        losing: Mathf.Min(e.Loss, Before(e)), pending: Showing && done < Mathf.Min(e.Loss, Before(e)));
             return true;
         }
 
@@ -427,7 +532,7 @@ namespace LOP
                 foreach (var e in entries.Values)
                 {
                     //  한참 전에 빠진 사람까지 볼 필요는 없다 — 이번 결과에서 떨어진 사람만.
-                    if (e.Loss > 0 && lastNow - e.FellAt > ArcheryPlankShow.DropAt - 0.25f) { return true; }
+                    if (e.Loss > 0 && FallAgeOf(e) > ArcheryPlankShow.DropAt - 0.25f) { return true; }
                 }
                 return false;
             }

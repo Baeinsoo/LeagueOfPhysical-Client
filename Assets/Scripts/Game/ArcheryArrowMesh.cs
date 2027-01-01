@@ -109,6 +109,10 @@ namespace LOP
                 .Bake("ArcheryToyArrow");
         }
 
+        /// <summary>멀리서도 누구 화살인지 보이게 꽁무니에 다는 공.</summary>
+        public static Mesh BuildToyTail()
+            => new ArcheryShapeBuilder().Add(ArcheryShape.Ball, Color.white, new Vector3(0f, 0f, -ToyLength), Vector3.one * 0.2f).Bake("ArcheryToyTail");
+
         public static Material[] BuildToyMaterials(Color fletch)
             => new[] { LOPToonMaterials.Create(ToyShaft), LOPToonMaterials.Create(ToyHead), LOPToonMaterials.Create(fletch) };
 

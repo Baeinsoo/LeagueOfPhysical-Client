@@ -30,6 +30,8 @@ MonoBehaviour:
   seaSeconds: 0.5
   plankStiffness: 520
   plankDamping: 11
+  bodyStiffness: 210
+  bodyDamping: 11
   targetFace: {fileID: 2800000, guid: 36824f98d9ec5481380616f8a7671cb6, type: 3}
   meadowGrass: {fileID: 2800000, guid: b69d7f6ef6d884a17b4bae1eda5bb3b9, type: 3}
   reticleCalmScale: 0.62
@@ -92,10 +94,12 @@ MonoBehaviour:
       rgba: 4294967295
   shakeBullSeconds: 0.16
   shakeStepSeconds: 0.1
+  shakeTenPushSeconds: 0.3
   shakeSplashSeconds: 0.25
   shakeRollDegrees: 2.9
   flashSeconds: 0.5
   flashPeak: 0.75
+  flashTenPushPeak: 0.35
   bigTextSeconds: 1.3
   bigTextStartScale: 1.7
   deadCenter: 0.04

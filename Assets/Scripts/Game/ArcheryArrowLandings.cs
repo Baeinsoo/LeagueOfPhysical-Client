@@ -36,6 +36,11 @@ namespace LOP
 
         public void Publish(in ArcheryArrowLanding landing) => Landed?.Invoke(landing);
 
+        /// <summary>서버에는 없는 화살이라 화면에서 거둔다.</summary>
+        public event System.Action<string, long> Withdrawn;
+
+        public void Withdraw(string shooterId, long fireTick) => Withdrawn?.Invoke(shooterId, fireTick);
+
         public void AddCrowdCollider(Collider c) => crowd.Add(c);
 
         public void RemoveCrowdCollider(Collider c) => crowd.Remove(c);

@@ -40,6 +40,9 @@ namespace LOP
         [Tooltip("고무줄처럼 벌어지는 세기와 잦아드는 빠르기")]
         [Min(1f)] public float plankStiffness = 520f;
         [Min(0f)] public float plankDamping = 11f;
+        [Tooltip("몸이 벌어진 발판을 뒤늦게 따라가는 세기. 작을수록 늦게 따라간다")]
+        [Min(1f)] public float bodyStiffness = 210f;
+        [Min(0f)] public float bodyDamping = 11f;
 
         [Header("절벽 양궁 — 그림")]
         [Tooltip("과녁 면 그림. 비면 띠 색만 칠한 과녁이 선다")]
@@ -97,11 +100,14 @@ namespace LOP
         [Tooltip("화면이 좌우로 갸웃거리며 떠는 시간(초) — 내 10점, 내 발판이 벌어질 때, 내가 바다에 빠질 때. 길수록 크게 떤다")]
         [Min(0f)] public float shakeBullSeconds = 0.16f;
         [Min(0f)] public float shakeStepSeconds = 0.1f;
+        [Tooltip("누가 10점을 쏴서 못 쏜 사람 발판이 한꺼번에 벌어질 때")]
+        [Min(0f)] public float shakeTenPushSeconds = 0.3f;
         [Min(0f)] public float shakeSplashSeconds = 0.25f;
         [Tooltip("남은 시간 1초당 기우는 각(도)")]
         [Min(0f)] public float shakeRollDegrees = 2.9f;
         [Min(0f)] public float flashSeconds = 0.5f;
         [Range(0f, 1f)] public float flashPeak = 0.75f;
+        [Range(0f, 1f)] public float flashTenPushPeak = 0.35f;
 
         [Header("절벽 양궁 — 내 점수를 알리는 큰 글자")]
         [Min(0.1f)] public float bigTextSeconds = 1.3f;

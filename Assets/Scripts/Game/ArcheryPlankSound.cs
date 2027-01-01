@@ -8,6 +8,7 @@ namespace LOP
     public sealed class ArcheryPlankSound : IStartable, ITickable, System.IDisposable
     {
         private const float OthersVolume = 0.4f;
+        private const float HeartbeatEvery = 0.85f;
 
         private static readonly ArcherySfx[] Stretches = { ArcherySfx.Stretch1, ArcherySfx.Stretch2, ArcherySfx.Stretch3 };
         private static readonly (float at, ArcherySfx sfx)[] FallSounds =
@@ -27,12 +28,16 @@ namespace LOP
         private readonly Dictionary<string, int> falling = new Dictionary<string, int>();
         private readonly List<string> done = new List<string>();
         private readonly List<string> names = new List<string>();
+        private readonly GameFramework.World.EntityRegistry entityRegistry;
+        private float nextHeartbeat;
+        private bool hushed;
         private bool listening;
 
         public ArcheryPlankSound(ArcheryCourse course, ArcheryPlankBoard board, IArcherySound sound, IHaptics haptics,
-                                 IGameDataStore gameDataStore)
+                                 IGameDataStore gameDataStore, GameFramework.World.EntityRegistry entityRegistry)
         {
             this.course = course; this.board = board; this.sound = sound; this.haptics = haptics; this.gameDataStore = gameDataStore;
+            this.entityRegistry = entityRegistry;
         }
 
         public void Start()
@@ -67,6 +72,7 @@ namespace LOP
                 return;
             }
             board.Refresh(Time.time);
+            HearHeart(Time.time);
             if (falling.Count == 0)
             {
                 return;
@@ -89,6 +95,26 @@ namespace LOP
             done.Clear();
         }
 
+        //  모두의 발판이 벌어지기 직전의 정적에 한 번, 그리고 한 발이면 떨어질 수 있을 때 활을 당기는 동안 두근거린다.
+        private void HearHeart(float now)
+        {
+            if (board.Hush && hushed == false) { sound.Play(ArcherySfx.Heartbeat); }
+            hushed = board.Hush;
+
+            string me = gameDataStore.userEntityId;
+            bool drawing = me != null && entityRegistry.Get(me)?.Get<ArcheryAim>()?.Drawing == true;
+            if (drawing == false || board.TryGet(me, out var line) == false || line.Danger == false)
+            {
+                nextHeartbeat = 0f;
+                return;
+            }
+            if (now >= nextHeartbeat)
+            {
+                nextHeartbeat = now + HeartbeatEvery;
+                sound.Play(ArcherySfx.Heartbeat, 0.6f);
+            }
+        }
+
         private bool IsMe(string id) => id == gameDataStore.userEntityId;
 
         private float VolumeOf(string id) => IsMe(id) ? 1f : OthersVolume;
@@ -96,6 +122,14 @@ namespace LOP
         private void OnStepped(int index)
         {
             bool mine = board.IsStepping(gameDataStore.userEntityId, index);
+            //  누가 10점을 쏴서 모두 함께 벌어지는 박자는 내 것이 아니어도 크게 — 뚝 소리를 겹쳐 "쾅"으로 들리게 한다.
+            if (board.IsTenPush(index))
+            {
+                sound.Play(ArcherySfx.Snap);
+                sound.Play(ArcherySfx.Stretch3);
+                if (mine) { haptics.Play(HapticPulse.DoubleTap); }
+                return;
+            }
             sound.Play(Stretches[Mathf.Min(index, Stretches.Length - 1)], mine ? 1f : OthersVolume);
             if (mine)
             {

@@ -120,24 +120,24 @@ namespace LOP.Tests
         public void 맞은_과녁만_휘청이다_멎는다()
         {
             var wobble = new ArcheryTargetWobble();
-            wobble.Kick(3, 9f);
+            wobble.Kick(3, 0, 9f);
             wobble.Step(0.08f, 190f, 7f);
-            Assert.Greater(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(3, Vector3.back, 0.5f, 0.35f)), 5f);
-            Assert.AreEqual(Quaternion.identity, wobble.RotationOf(4, Vector3.back, 0.5f, 0.35f));
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(3, 0, Vector3.back, 0.5f, 0.35f)), 5f);
+            Assert.AreEqual(Quaternion.identity, wobble.RotationOf(4, 0, Vector3.back, 0.5f, 0.35f));
             for (int i = 0; i < 180; i++) { wobble.Step(1f / 60f, 190f, 7f); }
-            Assert.Less(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(3, Vector3.back, 0.5f, 0.35f)), 0.1f);
+            Assert.Less(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(3, 0, Vector3.back, 0.5f, 0.35f)), 0.1f);
         }
 
         [Test]
         public void 멈칫하는_동안은_안_움직인다()
         {
             var wobble = new ArcheryTargetWobble();
-            wobble.Kick(0, 9f);
-            wobble.Hold(0.11f);
+            wobble.Kick(0, 0, 9f);
+            wobble.Hold(0, 0, 0.11f);
             wobble.Step(0.1f, 190f, 7f);
-            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, Vector3.back, 0.5f, 0.35f)), 1e-3f);
+            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, 0, Vector3.back, 0.5f, 0.35f)), 1e-3f);
             wobble.Step(0.05f, 190f, 7f);
-            Assert.Greater(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, Vector3.back, 0.5f, 0.35f)), 1f);
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, 0, Vector3.back, 0.5f, 0.35f)), 1f);
         }
 
         [TestCase(0f)]
@@ -149,14 +149,14 @@ namespace LOP.Tests
             float Peak(bool bull)
             {
                 var wobble = new ArcheryTargetWobble();
-                wobble.Kick(0, 5f);
+                wobble.Kick(0, 0, 5f);
                 wobble.Step(late, 190f, 7f);
-                if (bull) { wobble.Boost(0, 9f); }
+                if (bull) { wobble.Boost(0, 0, 9f); }
                 float peak = 0f;
                 for (int i = 0; i < 60; i++)
                 {
                     wobble.Step(1f / 60f, 190f, 7f);
-                    peak = Mathf.Max(peak, Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, Vector3.back, 0.5f, 0f)));
+                    peak = Mathf.Max(peak, Quaternion.Angle(Quaternion.identity, wobble.RotationOf(0, 0, Vector3.back, 0.5f, 0f)));
                 }
                 return peak;
             }
@@ -182,7 +182,8 @@ namespace LOP.Tests
         public void 서버가_다_썼다는_라운드에는_더_못_쏜다(int myRound, int mine, int spent, int round, int remaining)
         {
             var archer = new GameFramework.World.Entity("me");
-            var quiver = new ArcheryQuiver { Remaining = mine, RefilledWave = myRound };
+            archer.Add(new GameFramework.World.Simulated());
+            var quiver = new ArcheryQuiver { Remaining = mine, RefilledWave = myRound, LastShotTick = 100 };
             archer.Add(quiver);
             var proto = global::EntitySnap.Parser.ParseFrom(
                 Google.Protobuf.MessageExtensions.ToByteArray(new global::EntitySnap { ArcherySpentRound = spent }));
@@ -205,13 +206,117 @@ namespace LOP.Tests
             => Assert.AreEqual(expected, ArcheryShootOffHitView.JustRanOut(tick, 100, arrows, 0));
 
         [Test]
+        public void 과녁이_여럿이면_맞은_것만_휘청인다()
+        {
+            var wobble = new ArcheryTargetWobble();
+            wobble.Kick(3, 0, 9f);
+            wobble.Kick(3, 1, 9f);
+            wobble.Hold(3, 1, 1f);
+            wobble.Step(0.08f, 190f, 7f);
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, wobble.RotationOf(3, 0, Vector3.back, 0.5f, 0.35f)), 5f, "옆 과녁을 쏴도 내 과녁은 계속 휘청인다");
+            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, wobble.RotationOf(3, 1, Vector3.back, 0.5f, 0.35f)), 1e-3f);
+            Assert.AreEqual(Quaternion.identity, wobble.RotationOf(3, 2, Vector3.back, 0.5f, 0.35f));
+        }
+
+        [Test]
+        public void 세_발의_점수를_쏜_순서대로_모으고_고친다()
+        {
+            var set = new ArcherySetScores();
+            set.Put(0, 100, 9);
+            set.Put(0, 160, 10);
+            set.Put(0, 100, 8);   // 서버 점수가 달랐다
+            CollectionAssert.AreEqual(new[] { 8, 10 }, set.Points);
+            Assert.AreEqual(18, set.Sum);
+            set.Put(1, 900, 7);
+            set.Put(0, 160, 3);   // 지난 세트 소식은 늦었다
+            CollectionAssert.AreEqual(new[] { 7 }, set.Points);
+        }
+
+        [Test]
+        public void 서버가_말이_없는_화살은_빗나감이나_안_쏜_것으로_바로잡는다()
+        {
+            var set = new ArcherySetScores();
+            set.Put(0, 100, 9, now: 1f);
+            set.Put(0, 160, 10, now: 2f);
+            set.Hear(160);
+            Assert.IsFalse(set.TrySettle(1.9f, fired: 2, out _, out _), "아직 기다린다");
+            Assert.IsTrue(set.TrySettle(2.1f, fired: 2, out long tick, out bool lost));
+            Assert.AreEqual((100L, false), (tick, lost));
+            CollectionAssert.AreEqual(new[] { 0, 10 }, set.Points);
+            Assert.IsFalse(set.TrySettle(2.2f, fired: 2, out _, out _), "두 번 고치지 않는다");
+            Assert.IsTrue(set.TrySettle(2.3f, fired: 1, out tick, out lost), "서버가 화살을 돌려줬다");
+            Assert.AreEqual((100L, true), (tick, lost));
+            CollectionAssert.AreEqual(new[] { 10 }, set.Points);
+            Assert.IsFalse(set.TrySettle(9f, fired: 0, out _, out _), "서버가 점수를 준 화살은 안 건드린다");
+        }
+
+        [Test]
+        public void 다음_화살을_쏜_뒤에_앞_화살의_점수가_와도_다시_알리지_않는다()
+        {
+            var scores = new ArcheryShotScores();
+            scores.TryShow("a", 1, round: 0, points: 9);
+            scores.TryShow("a", 2, round: 0, points: 7);
+            Assert.IsTrue(scores.IsShown("a", 1, 9));
+        }
+
+        [TestCase(2, 3, 3, 1, 1)]   // 두 발 쏘고 나갔다 돌아왔다
+        [TestCase(2, 1, 3, 2, 1)]   // 방금 쏜 화살을 서버가 아직 모른다
+        [TestCase(3, 3, 3, 1, 3)]   // 지난 라운드 소식
+        public void 돌아오면_서버에_남은_만큼만_든다(int myRound, int mine, int serverRound, int left, int remaining)
+        {
+            var archer = new GameFramework.World.Entity("me");
+            archer.Add(new GameFramework.World.Simulated());
+            var quiver = new ArcheryQuiver { Remaining = mine, RefilledWave = myRound, LastShotTick = 100 };
+            archer.Add(quiver);
+            var proto = new global::EntitySnap { ArcheryArrowsRound = serverRound, ArcheryArrowsLeft = left };
+            var snap = MapperConfig.mapper.Map<EntitySnap>(proto);
+            snap.tick = 104;
+            GameEntityMessageHandler.ApplyServerOnlyValues(archer, snap);
+            Assert.AreEqual((myRound, remaining), (quiver.RefilledWave, quiver.Remaining));
+        }
+
+        [Test]
+        public void 서버가_끝내_못_받은_화살은_돌려받는다()
+        {
+            var archer = new GameFramework.World.Entity("me");
+            archer.Add(new GameFramework.World.Simulated());
+            var quiver = new ArcheryQuiver { Remaining = 2, RefilledWave = 1, LastShotTick = 100 };
+            archer.Add(quiver);
+            var snap = new EntitySnap { archeryArrowsRound = 2, archeryArrowsLeft = 3, tick = 100 + ArcheryAimSystem.LateInputTicks };
+            GameEntityMessageHandler.ApplyServerOnlyValues(archer, snap);
+            Assert.AreEqual(2, quiver.Remaining, "아직 늦게 닿을 수 있다");
+            snap.tick++;
+            GameEntityMessageHandler.ApplyServerOnlyValues(archer, snap);
+            Assert.AreEqual(3, quiver.Remaining);
+        }
+
+        [Test]
+        public void 남의_화살통은_서버_그대로_따른다()
+        {
+            var rival = new GameFramework.World.Entity("b");
+            var quiver = new ArcheryQuiver { Remaining = 3 };
+            rival.Add(quiver);
+            GameEntityMessageHandler.ApplyServerOnlyValues(rival, new EntitySnap { archeryArrowsRound = 5, archeryArrowsLeft = 1, tick = 10 });
+            Assert.AreEqual((4, 1), (quiver.RefilledWave, quiver.Remaining));
+        }
+
+        [Test]
+        public void 결과로_고친_점수는_뒤이어_온_같은_점수에_다시_알리지_않는다()
+        {
+            var scores = new ArcheryShotScores();
+            scores.TryShow("a", 1, round: 0, points: 9);
+            Assert.IsTrue(scores.TryFixByResult(0, 10));
+            Assert.IsTrue(scores.IsShown("a", 1, 10));
+        }
+
+        [Test]
         public void 맞은_쪽이_뒤로_밀린다()
         {
             var wobble = new ArcheryTargetWobble();
-            wobble.Kick(0, -5f);   // 오른쪽에 맞았을 때의 부호
+            wobble.Kick(0, 0, -5f);   // 오른쪽에 맞았을 때의 부호
             wobble.Step(0.05f, 190f, 7f);
             //  사수는 앞(+z)을 본다. 과녁 오른쪽 끝이 사수에게서 멀어져야(+z) 한다.
-            Assert.Greater((wobble.RotationOf(0, Vector3.back, 0.5f, 0f) * Vector3.right).z, 0f);
+            Assert.Greater((wobble.RotationOf(0, 0, Vector3.back, 0.5f, 0f) * Vector3.right).z, 0f);
         }
 
         [Test]

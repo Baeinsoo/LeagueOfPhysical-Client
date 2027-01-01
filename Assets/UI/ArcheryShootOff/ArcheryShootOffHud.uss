@@ -29,6 +29,20 @@
 }
 .shootoff-time-fill { height: 100%; width: 100%; background-color: rgb(255, 210, 62); }
 
+/* 세트 맵 — 화살마다의 점수 칸 셋과 합계. */
+.shootoff-shots { flex-direction: row; align-items: center; justify-content: center; margin-top: 8px; height: 44px; }
+.shootoff-shot {
+    width: 44px; height: 44px;
+    margin: 0 5px; padding: 0;
+    font-size: 24px; color: rgb(20, 38, 77); -unity-text-align: middle-center;
+    background-color: rgba(255, 255, 255, 0.18);
+    border-width: 3px; border-color: rgba(255, 255, 255, 0.55); border-radius: 22px;
+}
+.shootoff-shot.is-shot { background-color: rgb(255, 255, 255); border-color: rgb(255, 255, 255); }
+.shootoff-shot.is-bull { background-color: rgb(255, 210, 62); border-color: rgb(255, 243, 192); }
+.shootoff-sum { width: 88px; margin: 0 0 0 8px; padding: 0; font-size: 30px; color: rgb(255, 255, 255); -unity-text-align: middle-left; white-space: nowrap; }
+.shootoff-risk { margin: 6px 0 0 0; padding: 0; font-size: 22px; color: rgb(255, 160, 146); -unity-text-align: middle-center; white-space: nowrap; }
+
 /* 모두의 남은 칸. */
 .shootoff-board {
     position: absolute;
@@ -44,6 +58,9 @@
 .shootoff-row .shootoff-row-shot { font-size: 18px; opacity: 0.75; margin-left: 8px; margin-right: 10px; }
 .shootoff-row.is-me Label { color: rgb(255, 226, 90); }
 .shootoff-row.is-low .shootoff-row-steps { color: rgb(255, 138, 122); }
+.shootoff-row { transition-property: scale; transition-duration: 0.12s; transform-origin: left; }
+.shootoff-row.is-hurt { scale: 1.16; }
+.shootoff-row.is-hurt Label { color: rgb(255, 96, 82); }
 .shootoff-row.is-out { opacity: 0.45; }
 
 /* 결과 화면에서 머리 위 이름표 — 아래 가운데가 그 자리에 온다. */
@@ -58,8 +75,12 @@
 }
 .shootoff-tag-text { padding: 0; margin: 0; font-size: 25px; color: rgb(255, 255, 255); -unity-text-align: middle-center; white-space: nowrap; }
 .shootoff-tag.is-me .shootoff-tag-text { color: rgb(255, 226, 90); }
+.shootoff-tag-loss { padding: 0 8px; margin: 3px 0 0 0; font-size: 23px; color: rgb(255, 255, 255); background-color: rgb(232, 57, 47); -unity-text-align: middle-center; white-space: nowrap; border-top-left-radius: 8px; border-top-right-radius: 8px; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
 .shootoff-tag.is-danger { background-color: rgb(232, 57, 47); }
 .shootoff-tag.is-danger .shootoff-tag-text { color: rgb(255, 255, 255); }
+.shootoff-tag.is-danger .shootoff-tag-loss { background-color: rgb(122, 20, 16); }
+.shootoff-tag.is-top { background-color: rgb(255, 196, 38); scale: 1.12; }
+.shootoff-tag.is-top .shootoff-tag-text { color: rgb(74, 44, 8); }
 
 /* 그림자 번짐이 넓은 글자는 여백이 넉넉한 Overhead 글꼴을 쓴다 — 보통 글꼴은 옆 글자 조각이 새어 나온다. */
 /* 가운데 알림. 결과 화면에서는 사람들을 안 가리게 맨 아래로. */
@@ -76,7 +97,7 @@
     transition-duration: 0.2s;
 }
 .shootoff-toast.is-on { opacity: 1; }
-.is-stage .shootoff-toast { top: auto; bottom: 2.5%; }
+.shootoff-toast.is-low, .is-stage .shootoff-toast { top: auto; bottom: 2.5%; }
 .is-stage .shootoff-top, .is-stage .shootoff-board { display: none; }
 
 /* 내 점수. */

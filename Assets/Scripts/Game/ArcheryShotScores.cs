@@ -15,7 +15,8 @@ namespace LOP
             = new Dictionary<(string, long), (int, float)>();
         private readonly HashSet<(string, long)> landed = new HashSet<(string, long)>();
         private readonly HashSet<(string, long)> told = new HashSet<(string, long)>();
-        private (string shooterId, long fireTick) shown;
+        private readonly Dictionary<(string shooterId, long fireTick), int> shown = new Dictionary<(string, long), int>();
+        private (string, long) lastShown;
         private int shownRound = -1;
         private int shownPoints;
         private int resultRound = -1;
@@ -45,14 +46,18 @@ namespace LOP
 
         public void Show(string shooterId, long fireTick, int round, int points)
         {
-            shown = (shooterId, fireTick);
+            lastShown = (shooterId, fireTick);
+            shown[lastShown] = points;
             shownRound = round;
             shownPoints = points;
         }
 
-        public bool IsShown(string shooterId, long fireTick) => shownRound >= 0 && shown == (shooterId, fireTick);
+        /// <summary>보여 준 점수를 무른다. 뒤늦게 서버 점수가 오면 처음 보는 것처럼 다시 알린다.</summary>
+        public void Forget(string shooterId, long fireTick) => shown.Remove((shooterId, fireTick));
 
-        public bool IsShown(string shooterId, long fireTick, int points) => IsShown(shooterId, fireTick) && shownPoints == points;
+        public bool IsShown(string shooterId, long fireTick) => shown.ContainsKey((shooterId, fireTick));
+
+        public bool IsShown(string shooterId, long fireTick, int points) => shown.TryGetValue((shooterId, fireTick), out int told) && told == points;
 
         /// <summary>꽂힌 자리로 셈한 점수 대신 보여 줄 점수. 그 라운드 결과가 이미 왔으면 결과가 맞다.</summary>
         public int PointsToShow(int round, int points) => round == resultRound ? resultPoints : points;
@@ -67,6 +72,7 @@ namespace LOP
                 return false;
             }
             shownPoints = points;
+            shown[lastShown] = points;
             return true;
         }
 

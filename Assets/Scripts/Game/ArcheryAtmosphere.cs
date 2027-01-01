@@ -12,7 +12,7 @@ namespace LOP
     /// <para>맵(과 그 흰 해)은 스코프 시작 뒤에 뜬다 — 씬이 뜰 때마다 해를 다시 고른다. 카메라의 Skybox 컴포넌트는
     /// RenderSettings.skybox를 덮으므로 있는 동안 꺼 둔다.</para>
     /// </summary>
-    public class ArcheryAtmosphere : IStartable, System.IDisposable
+    public class ArcheryAtmosphere : IStartable, ITickable, System.IDisposable
     {
         public const float FogStart = 70f;
         public const float FogEnd = 260f;
@@ -36,9 +36,15 @@ namespace LOP
         private Material sky;
         private bool applied;
 
+        //  막판 세트의 노을.
+        private const float DuskSeconds = 1.2f;
+        private readonly ArcheryPlankBoard board;
+        private float dusk;
+
         [VContainer.Inject]
-        public ArcheryAtmosphere(ArcheryCourse course) : this("Archery", course != null && course.IsShootOff)
+        public ArcheryAtmosphere(ArcheryCourse course, ArcheryPlankBoard board) : this("Archery", course != null && course.IsShootOff)
         {
+            this.board = board;
         }
 
         /// <param name="mainSceneName">주인공 해가 있는 씬(게임 씬). 시험은 열린 씬 이름을 준다.</param>
@@ -88,11 +94,8 @@ namespace LOP
             if (festival)
             {
                 //  구름은 배경이 따로 띄운다(ArcheryFestivalWorld).
-                sky.SetColor("_TopColor", Hex("#3F9FE6"));
-                sky.SetColor("_HorizonColor", Hex("#E4F5F6"));
-                sky.SetColor("_BottomColor", Hex("#FDF3D8"));
+                PaintFestivalSky(dusk);
                 sky.SetFloat("_CloudCover", 0f);
-                RenderSettings.fogColor = Hex("#CFEAF0");
                 RenderSettings.fogStartDistance = 80f;
                 RenderSettings.fogEndDistance = 300f;
             }
@@ -104,6 +107,29 @@ namespace LOP
             HideCameraSkyboxes();
             DynamicGI.UpdateEnvironment();
             applied = true;
+        }
+
+        //  막판 예고가 뜨거나 막판 세트에 들어서면 하늘이 노을로 물들고, 그대로 끝까지 간다.
+        public void Tick()
+        {
+            if (applied == false || board == null || board.IsSet == false || dusk >= 1f)
+            {
+                return;
+            }
+            bool final = board.HeadsUp == ArcheryHeadsUp.Final || (board.ExtraLoss > 0 && board.Showing == false);
+            if (final || dusk > 0f)
+            {
+                dusk = Mathf.MoveTowards(dusk, 1f, Time.deltaTime / DuskSeconds);
+                PaintFestivalSky(dusk);
+            }
+        }
+
+        private void PaintFestivalSky(float t)
+        {
+            sky.SetColor("_TopColor", Color.Lerp(Hex("#3F9FE6"), Hex("#5B4B9E"), t));
+            sky.SetColor("_HorizonColor", Color.Lerp(Hex("#E4F5F6"), Hex("#FFB067"), t));
+            sky.SetColor("_BottomColor", Color.Lerp(Hex("#FDF3D8"), Hex("#FF8F6B"), t));
+            RenderSettings.fogColor = Color.Lerp(Hex("#CFEAF0"), Hex("#F6B48A"), t);
         }
 
         public void Dispose()

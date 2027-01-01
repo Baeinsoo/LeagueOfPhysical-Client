@@ -8,9 +8,6 @@ namespace LOP
     /// </summary>
     public static class ArcheryPlankShow
     {
-        /// <summary>남은 칸이 이 이하면 한 발에 떨어질 수 있다.</summary>
-        public const int DangerSteps = ArcherySteps.MaxLossPerArrow;
-
         /// <summary>발판이 아래로 꺾이는 때. 그다음 허공에서 "다다다" 달린다.</summary>
         public const float SnapAt = 0.3f;
         /// <summary>달리기를 멈추고 손을 흔드는 때.</summary>
@@ -22,17 +19,17 @@ namespace LOP
         public const float SurfaceAt = SplashAt + 0.35f;
 
         /// <summary>결과가 열린 뒤 <paramref name="t"/>초까지 벌어진 칸 수(이번에 잃은 만큼까지).</summary>
-        public static int StepsDone(float t, int shooters, int loss)
+        public static int StepsDone(float t, in ArcheryResultShow show, int loss)
         {
             int done = 0;
-            while (done < loss && t >= ArcheryResultShow.StepAt(shooters, done)) { done++; }
+            while (done < loss && t >= show.StepAt(done)) { done++; }
             return done;
         }
 
         /// <summary>남은 칸이 0이 되는 때. 안 떨어지면 무한대.</summary>
-        public static float FallAt(int before, int loss, int shooters)
+        public static float FallAt(int before, int loss, in ArcheryResultShow show)
             => loss <= 0 || loss < before ? float.PositiveInfinity
-               : ArcheryResultShow.StepAt(shooters, Mathf.Max(1, before) - 1);
+               : show.StepAt(Mathf.Max(1, before) - 1);
     }
 
     /// <summary>

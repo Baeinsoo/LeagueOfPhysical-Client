@@ -93,7 +93,7 @@ namespace LOP.Tests
         {
             foreach (ArcheryCourseKind kind in System.Enum.GetValues(typeof(ArcheryCourseKind)))
             {
-                Assert.AreEqual(kind == ArcheryCourseKind.Catapult || kind == ArcheryCourseKind.ShootOff, LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(kind), kind.ToString());
+                Assert.AreEqual(kind == ArcheryCourseKind.Catapult || kind.IsShootOff(), LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(kind), kind.ToString());
             }
         }
 

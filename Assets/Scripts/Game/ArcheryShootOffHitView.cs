@@ -48,6 +48,7 @@ namespace LOP
     {
         //  과녁 면을 이만큼 지나치면 빗나간 것으로 본다(m).
         private const float PassedMeters = 0.5f;
+        private const float OthersThunk = 0.2f;
 
         private readonly ArcheryCourse course;
         private readonly ArcheryWorld world;
@@ -65,6 +66,7 @@ namespace LOP
         private readonly ArcheryHaptics haptics;
 
         private readonly ArcheryShotScores scores = new ArcheryShotScores();
+        private readonly ArcherySetScores set = new ArcherySetScores();
         private IDisposable subscription;
         private int timeUpRound = -1;
         private long watchedFrom = -1;
@@ -94,6 +96,25 @@ namespace LOP
 
         /// <summary>내 화살의 마지막 결과. 아직 없으면 글이 null.</summary>
         public ArcheryBigHit Big { get; private set; }
+
+        /// <summary>이번 세트에 내가 쏜 화살들의 점수(세트 맵에서만 채운다).</summary>
+        public ArcherySetScores Set => set;
+
+        /// <summary>그 라운드에 내가 나가기 전에 쏜 화살 수. 몇 점이었는지는 모른다. 안 나갔으면 0.</summary>
+        public int ShotsBeforeLeaving(int round) => round == leftRound ? leftShots : 0;
+        private int leftRound = -1, leftShots;
+
+        //  이 화면에서 아직 한 발도 안 쐈는데 화살통이 줄어 있으면, 나가기 전에 쏜 것이다.
+        private void CountShotsBeforeLeaving()
+        {
+            var quiver = entityRegistry.Get(gameDataStore.userEntityId)?.Get<ArcheryQuiver>();
+            if (quiver == null || quiver.RefilledWave < 0 || quiver.LastShotTick >= course.RoundStartTick(quiver.RefilledWave, world.GameplayStartTick))
+            {
+                return;
+            }
+            leftRound = quiver.RefilledWave;
+            leftShots = course.ArrowsPerStand - quiver.Remaining;
+        }
 
         /// <summary>내 10점이 터지는 시각. 번쩍임이 여기서 시작한다.</summary>
         public float BullAt { get; private set; } = float.NegativeInfinity;
@@ -160,11 +181,36 @@ namespace LOP
             FindTimeUp();
             while (scores.TryTake(now, out string shooterId, out long fireTick, out int points))
             {
+                set.Hear(fireTick);
                 if (scores.IsShown(shooterId, fireTick, points) == false)
                 {
                     Correct(shooterId, fireTick, points, now);
                 }
             }
+            SettleSet(now);
+        }
+
+        //  서버에 없는 화살(늦어서 못 받았거나 서버 계산으로는 빗나갔다)의 점수를 무른다.
+        private void SettleSet(float now)
+        {
+            if (course.IsSetLanes == false)
+            {
+                return;
+            }
+            CountShotsBeforeLeaving();
+            string me = gameDataStore.userEntityId;
+            var quiver = entityRegistry.Get(me)?.Get<ArcheryQuiver>();
+            int fired = quiver != null && quiver.RefilledWave == set.Round ? course.ArrowsPerStand - quiver.Remaining : course.ArrowsPerStand;
+            fired -= ShotsBeforeLeaving(set.Round);   // 그 화살들은 이 화면의 점수에 없다
+            if (set.TrySettle(now, fired, out long fireTick, out bool lost) == false)
+            {
+                return;
+            }
+            scores.Forget(me, fireTick);
+            world.CancelShots(me, fireTick - 1, fireTick);
+            landings.Withdraw(me, fireTick);
+            if (lost) { Big = new ArcheryBigHit("다시!", ArcheryHitTone.Miss, now); }
+            else { ShowMiss(); }
         }
 
         private void OnBatch(WorldEventBatchToC msg)
@@ -180,7 +226,8 @@ namespace LOP
                     }
                     scores.Score(hit.shooterId, hit.fireTick, hit.points, Time.time);
                 }
-                else if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryRoundResult)
+                //  세트의 결과는 세 발 합계라 한 발의 점수와 견줄 수 없다. 합계는 이름표가 보여 준다.
+                else if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryRoundResult && course.IsSetLanes == false)
                 {
                     FixByResult((ArcheryRoundResultEvent)WorldEventWire.FromWire(rec));
                 }
@@ -213,16 +260,26 @@ namespace LOP
             {
                 return;   // 빗나감은 FindMisses가 알린다
             }
+            if (landing.ShooterId != gameDataStore.userEntityId)
+            {
+                if (TryFaceOffset(landing.ShooterId, landing.FireTick, out int theirWave, out var theirs, out var theirTarget))
+                {
+                    wobble.Kick(theirWave, theirTarget.SlotIndex, Side(theirs) * feel.wobbleOtherKick);
+                    sound.Play(ArcherySfx.CliffThunk, OthersThunk);
+                }
+                return;
+            }
             scores.Land(landing.ShooterId, landing.FireTick);
             if (TryFaceOffset(landing.ShooterId, landing.FireTick, out int wave, out var offset, out var target))
             {
                 int points = scores.PointsToShow(wave, PointsAt(target, offset));
                 bool bull = points >= 10;
                 float stop = bull ? feel.hitStopSeconds : feel.hitStopOtherSeconds;
-                wobble.Kick(wave, Side(offset) * (bull ? feel.wobbleBullKick : feel.wobbleKick));
-                wobble.Hold(stop);
+                wobble.Kick(wave, target.SlotIndex, Side(offset) * (bull ? feel.wobbleBullKick : feel.wobbleKick));
+                wobble.Hold(wave, target.SlotIndex, stop);
                 if (scores.TryShow(landing.ShooterId, landing.FireTick, wave, points))
                 {
+                    Record(landing.FireTick, points);
                     Tell(landing.ShooterId, landing.FireTick, points, offset.magnitude, Time.time, stop);
                 }
             }
@@ -259,6 +316,7 @@ namespace LOP
             }
             double interval = runner.tickUpdater.interval;
             double renderTick = (runner.tickUpdater.elapsedTime - interval) / interval;
+            int seat = ArcheryLanes.SeatOf(entityRegistry, gameDataStore.userEntityId);
             var shots = world.Shots;
             for (int i = 0; i < shots.Count; i++)
             {
@@ -267,7 +325,8 @@ namespace LOP
                 {
                     continue;
                 }
-                var center = course.ShootOffCenterAt(course.IndexAt(shot.FireTick, world.GameplayStartTick));
+                int round = course.IndexAt(shot.FireTick, world.GameplayStartTick);
+                var center = course.ShootOffCenterAt(round, seat);
                 float seconds = (float)((renderTick - shot.FireTick) * interval);
                 if (center.HasValue == false || seconds <= 0f
                     || stickSystem.HasPassedUntouched(shot.ShooterId, shot.FireTick, (long)Math.Ceiling(renderTick)) == false)
@@ -275,7 +334,7 @@ namespace LOP
                     continue;
                 }
                 Vector3 at = ArcheryTrajectory.PositionAt(shot, seconds);
-                if (Vector3.Dot(at - center.Value, lane.Value.Forward) > PassedMeters)
+                if (Vector3.Dot(at - center.Value, course.ShootOffForwardAt(round, seat)) > PassedMeters)
                 {
                     Miss(shot.ShooterId, shot.FireTick);
                 }
@@ -288,7 +347,13 @@ namespace LOP
             {
                 return;
             }
+            Record(fireTick, 0);
             ShowMiss();
+        }
+
+        private void Record(long fireTick, int points)
+        {
+            if (course.IsSetLanes) { set.Put(course.IndexAt(fireTick, world.GameplayStartTick), fireTick, points, Time.time); }
         }
 
         private void ShowMiss()
@@ -301,15 +366,17 @@ namespace LOP
         private void Correct(string shooterId, long fireTick, int points, float now)
         {
             bool wasShown = scores.IsShown(shooterId, fireTick);
-            bool known = TryFaceOffset(shooterId, fireTick, out int wave, out var offset, out _);
+            bool known = TryFaceOffset(shooterId, fireTick, out int wave, out var offset, out var target);
             float offCenter = known ? offset.magnitude : 1f;
+            Record(fireTick, points);
+            set.Hear(fireTick);
             scores.Show(shooterId, fireTick, course.IndexAt(fireTick, world.GameplayStartTick), points);
             if (wasShown && points < 10)
             {
                 Big = new ArcheryBigHit(BigTextOf(points, offCenter, feel), ArcheryHitTone.Hit, now);
                 return;
             }
-            if (known && points >= 10) { wobble.Boost(wave, Side(offset) * feel.wobbleBullKick); }
+            if (known && points >= 10) { wobble.Boost(wave, target.SlotIndex, Side(offset) * feel.wobbleBullKick); }
             Tell(shooterId, fireTick, points, offCenter, now, 0f);
         }
 

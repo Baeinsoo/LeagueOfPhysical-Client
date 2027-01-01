@@ -38,12 +38,24 @@ namespace LOP
         public float Phase;
         /// <summary>발판이 벌어진 정도(0 = 처음, 1 = 마지막 칸까지)와 그 빠르기.</summary>
         public float Spread, SpreadSpeed;
+        /// <summary>몸이 발판보다 늦게 따라가는 만큼(벌어진 정도로). 양수면 다리만 먼저 벌어졌다.</summary>
+        public float BodyLag;
         public float Yaw;
         public float SinceStep, FallAge;
+        /// <summary>이번에 더 벌어질 칸이 남았다.</summary>
+        public bool Pending;
         public bool Danger;
         /// <summary>한 칸도 안 잃고 구경하는 중.</summary>
         public bool Safe;
         public bool Champion;
+        /// <summary>모두의 발판이 벌어지기 직전의 정적 — 10점을 쏜 사람은 씩 웃고, 못 쏜 사람은 제 발판을 내려다본다.</summary>
+        public bool Smug, Dread;
+        /// <summary>합계가 드러나기 전 — 서로 눈치를 본다.</summary>
+        public bool Waiting;
+        /// <summary>아슬아슬하게 버텨 카메라가 다가온 사람.</summary>
+        public bool Star;
+        /// <summary>둘만 남아 상대를 노려본다.</summary>
+        public bool Duel;
     }
 
     public static class ArcheryPlankPoses
@@ -60,13 +72,15 @@ namespace LOP
         {
             float k = Mathf.Max(-0.02f, m.Spread);
             float squash = Mathf.Clamp(m.SpreadSpeed * 0.035f, -0.18f, 0.18f);
+            //  다리가 먼저 벌어지고 몸이 위에 남은 동안 길쭉해졌다가, 뒤늦게 뚝 내려앉는다.
+            float lag = Mathf.Clamp(m.BodyLag * 1.4f, -0.12f, 0.2f);
             var pose = new ArcheryPlankPose
             {
                 OnPlanks = true,
                 HalfGap = (ClosedGap + (OpenGap - ClosedGap) * k) * Scale,
-                Lift = LiftOf(k),
+                Lift = LiftOf(k - m.BodyLag),
                 Yaw = m.Yaw,
-                Stretch = new Vector3(1f + squash * 0.6f, 1f - squash, 1f),
+                Stretch = new Vector3(1f + (squash - lag) * 0.6f, 1f - squash + lag, 1f),
                 Face = ChibiExpression.Normal,
             };
             if (m.Champion)
@@ -81,20 +95,64 @@ namespace LOP
             {
                 Fall(ref pose, m);
             }
-            else if (m.SinceStep < 0.55f)
+            else if (m.Smug)
+            {
+                pose.Face = ChibiExpression.Grin;
+                pose.Nod = -10f;
+                pose.Roll = 5f;
+                pose.Arms = 1f;
+                pose.ArmLeft = 0.75f * Rad;   // 한 손은 허리에, 한 손은 번쩍
+                pose.ArmRight = -1.25f * Rad;
+            }
+            else if (m.Waiting)
+            {
+                //  좌우를 힐끔거린다.
+                float look = Mathf.Sin(m.Now * 4.5f + m.Phase * 1.3f);
+                pose.Yaw += look * 32f;
+                pose.Face = look > 0f ? ChibiExpression.Normal : ChibiExpression.Surprise;
+                Raise(ref pose, 0.9f);
+            }
+            else if (m.Duel)
+            {
+                pose.Face = ChibiExpression.Grin;
+                pose.Nod = 8f;
+                pose.Roll = Mathf.Sin(m.Now * 6f + m.Phase) * 2f;
+                Raise(ref pose, 0.55f);
+            }
+            else if (m.Star && m.SinceStep > 0.95f)
+            {
+                //  휴… 이마를 쓸어내린다.
+                pose.Face = ChibiExpression.Joy;
+                pose.Nod = 14f;
+                pose.Arms = 1f;
+                pose.ArmLeft = 0.9f * Rad;
+                pose.ArmRight = -0.95f * Rad;
+            }
+            else if (m.Dread)
+            {
+                pose.Face = ChibiExpression.Surprise;
+                pose.Nod = 30f;
+                pose.HalfGap += Mathf.Sin(m.Now * 38f + m.Phase) * 0.012f * Scale;
+                Raise(ref pose, 0.55f);
+            }
+            else if (m.SinceStep < 0.55f || (m.Pending && m.SinceStep < 5f))
             {
                 //  쭈욱! 팔을 파닥인다.
                 pose.Face = ChibiExpression.Surprise;
-                Raise(ref pose, -(0.2f + Mathf.Sin(m.Now * 34f) * 0.9f));
+                pose.Roll = Wobble(m);
+                //  한 팔씩 번갈아 허우적댄다.
+                pose.Arms = 1f;
+                pose.ArmLeft = -(0.2f + Mathf.Sin(m.Now * 34f) * 0.9f) * Rad;
+                pose.ArmRight = -(0.2f - Mathf.Sin(m.Now * 34f) * 0.9f) * Rad;
             }
             else if (m.Danger)
             {
                 //  아래를 힐끔 보고 아무렇지 않은 척한다.
                 float t = Mathf.Repeat(m.Now * 0.8f + m.Phase * 0.37f, 2f);
-                pose.HalfGap += Mathf.Sin(m.Now * 16f + m.Phase) * 0.015f * Scale;
+                pose.HalfGap += Mathf.Sin(m.Now * 16f + m.Phase) * Mathf.Lerp(0.01f, 0.035f, k) * Scale;   // 많이 벌어질수록 후들거린다
                 pose.Nod = t < 0.7f ? 26f : 0f;
                 pose.Face = t < 0.7f ? ChibiExpression.Surprise : ChibiExpression.Grin;
-                pose.Roll = Mathf.Sin(m.Now * 5f + m.Phase) * 0.045f * Rad;
+                pose.Roll = Mathf.Sin(m.Now * 5f + m.Phase) * 0.045f * Rad + Wobble(m);
                 Raise(ref pose, 0.05f + Mathf.Sin(m.Now * 7f + m.Phase) * 0.16f);
             }
             else if (m.Safe)
@@ -106,6 +164,11 @@ namespace LOP
             }
             return pose;
         }
+
+        /// <summary>벌어진 직후 좌우로 휘청이다 잦아드는 기울기(도). 많이 벌어졌을수록 크다.</summary>
+        private static float Wobble(in ArcheryPlankMoment m)
+            => m.SinceStep > 2f ? 0f
+               : Mathf.Sin(m.SinceStep * 17f + m.Phase) * Mathf.Exp(-3.2f * m.SinceStep) * Mathf.Lerp(5f, 15f, m.Spread);
 
         /// <summary>다리가 벌어진 만큼 엉덩이가 내려간 높이(m, 음수).</summary>
         private static float LiftOf(float spread)

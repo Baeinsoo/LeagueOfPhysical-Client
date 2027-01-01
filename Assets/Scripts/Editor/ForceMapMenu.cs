@@ -7,8 +7,11 @@ namespace LOP.EditorTools
     {
         private const string Key = "LOP.Debug.ForceMapId";
 
-        [MenuItem("LOP/Debug/다음 매치 맵 강제/절벽 양궁(7)")]
-        public static void WaterBalloon() => EditorPrefs.SetInt(Key, 7);
+        [MenuItem("LOP/Debug/다음 매치 맵 강제/절벽 양궁(28)")]
+        public static void ArcherySets() => EditorPrefs.SetInt(Key, 28);
+
+        [MenuItem("LOP/Debug/다음 매치 맵 강제/절벽 양궁 한 발(7)")]
+        public static void ArcheryOneShot() => EditorPrefs.SetInt(Key, 7);
 
         [MenuItem("LOP/Debug/다음 매치 맵 강제/장독 와장창(24)")]
         public static void BrickWall()

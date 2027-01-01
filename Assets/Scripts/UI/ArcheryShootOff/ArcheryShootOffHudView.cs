@@ -8,7 +8,9 @@ namespace LOP.UI
     public class ArcheryShootOffHudView : UIView
     {
         private readonly ArcheryShootOffHudViewModel _viewModel;
-        private Label _round;
+        private Label _round, _risk, _sum;
+        private VisualElement _shots;
+        private readonly List<Label> _shotViews = new List<Label>();
         private VisualElement _timeFill;
         private VisualElement _shootOff, _top, _board, _tags;
         private readonly Dictionary<string, Tag> _tagViews = new Dictionary<string, Tag>();
@@ -39,6 +41,9 @@ namespace LOP.UI
 
             _round = Root.Q<Label>("round");
             _timeFill = Root.Q<VisualElement>("time-fill");
+            _risk = Root.Q<Label>("risk");
+            _sum = Root.Q<Label>("sum");
+            _shots = Root.Q<VisualElement>("shots");
             _shootOff = Root.Q<VisualElement>("shootoff-root");
             _top = Root.Q<VisualElement>("top");
             _board = Root.Q<VisualElement>("board");
@@ -67,11 +72,12 @@ namespace LOP.UI
             _top.style.visibility = string.IsNullOrEmpty(_viewModel.RoundLabel) ? Visibility.Hidden : Visibility.Visible;
             _round.text = _viewModel.RoundLabel;
             _timeFill.style.width = new StyleLength(new Length(_viewModel.TimeLeft01 * 100f, LengthUnit.Percent));
+            DrawSet();
             DrawRows();
             DrawTags();
 
             string toast = _viewModel.Toast;
-            if (toast.Length > 0) { _toast.text = toast; }   // 사라지는 동안에는 글을 그대로 둔다
+            if (toast.Length > 0) { _toast.text = toast; _toast.EnableInClassList("is-low", _viewModel.ToastLow); }   // 사라지는 동안에는 글을 그대로 둔다
             _toast.EnableInClassList("is-on", toast.Length > 0);
 
             _flash.style.opacity = _viewModel.FlashAlpha;
@@ -119,6 +125,32 @@ namespace LOP.UI
             _cutInHair.style.unityBackgroundImageTintColor = _viewModel.CutInHair;
         }
 
+        //  내 세 발의 점수 칸과 합계, 걸린 위험 한 줄.
+        private void DrawSet()
+        {
+            int arrows = _viewModel.SetArrows;
+            _shots.style.display = arrows > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            while (_shotViews.Count < arrows)
+            {
+                var made = new Label { pickingMode = PickingMode.Ignore };
+                made.AddToClassList("shootoff-shot");
+                _shots.Insert(_shotViews.Count, made);
+                _shotViews.Add(made);
+            }
+            var points = _viewModel.SetPoints;
+            for (int i = 0; i < _shotViews.Count; i++)
+            {
+                int at = i - _viewModel.SetUnknown;   // 나가기 전에 쏜 화살은 앞자리에 "?"로
+                bool shot = at >= 0 && at < points.Count;
+                _shotViews[i].text = shot ? ArcheryShootOffHudViewModel.NumberText(points[at]) : at < 0 ? "?" : string.Empty;
+                _shotViews[i].EnableInClassList("is-shot", shot || at < 0);
+                _shotViews[i].EnableInClassList("is-bull", shot && points[at] >= 10);
+            }
+            _sum.text = _viewModel.SetSum;
+            _risk.text = _viewModel.Risk;
+            _risk.style.display = _viewModel.Risk.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         private sealed class Row
         {
             public VisualElement Root, Dot;
@@ -137,7 +169,6 @@ namespace LOP.UI
                 made.Root.Add(made.Dot);
                 made.Name = TagLabel(made.Root, "shootoff-row-name");
                 made.Shot = TagLabel(made.Root, "shootoff-row-shot");
-                made.Shot.text = "쐈음";
                 made.Steps = TagLabel(made.Root, "shootoff-row-steps");
                 _board.Add(made.Root);
                 _rowViews.Add(made);
@@ -151,18 +182,22 @@ namespace LOP.UI
                 var row = rows[i];
                 view.Dot.style.backgroundColor = row.Color;
                 if (view.Shown != row.Name) { view.Shown = row.Name; KitEllipsis.SetText(view.Name, row.Name); }
-                view.Shot.style.visibility = row.Shot ? Visibility.Visible : Visibility.Hidden;
+                view.Shot.text = row.Shot;
                 view.Steps.text = row.Out ? "탈락" : ArcheryShootOffHudViewModel.StepText(row.Steps);
                 view.Root.EnableInClassList("is-me", row.IsMe);
                 view.Root.EnableInClassList("is-out", row.Out);
-                view.Root.EnableInClassList("is-low", row.Out == false && row.Steps <= ArcheryPlankShow.DangerSteps);
+                view.Root.EnableInClassList("is-low", row.Low);
+                view.Root.EnableInClassList("is-hurt", row.Hurt);
             }
         }
+
+        /// <summary>이름표가 많을 때 하나 걸러 올리는 높이(px).</summary>
+        private const float RaisedBy = 92f;
 
         private sealed class Tag
         {
             public VisualElement Root;
-            public Label Name, Value;
+            public Label Name, Value, Loss;
             public bool Used;
         }
 
@@ -184,12 +219,15 @@ namespace LOP.UI
                 view.Used = true;
                 view.Root.style.display = DisplayStyle.Flex;
                 view.Root.style.left = at.x;
-                view.Root.style.top = at.y;
+                view.Root.style.top = t.Raised ? at.y - RaisedBy : at.y;
                 view.Root.style.borderBottomColor = t.Color;
                 view.Root.EnableInClassList("is-me", t.IsMe);
                 view.Root.EnableInClassList("is-danger", t.Danger);
                 view.Name.text = t.Name;
                 view.Value.text = t.Value;
+                view.Loss.text = t.Loss;
+                view.Loss.style.display = t.Loss.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                view.Root.EnableInClassList("is-top", t.Top);
             }
             foreach (var pair in _tagViews)
             {
@@ -203,6 +241,7 @@ namespace LOP.UI
             tag.Root.AddToClassList("shootoff-tag");
             tag.Name = TagLabel(tag.Root, "shootoff-tag-text");
             tag.Value = TagLabel(tag.Root, "shootoff-tag-text");
+            tag.Loss = TagLabel(tag.Root, "shootoff-tag-loss");
             _tags.Add(tag.Root);
             return tag;
         }

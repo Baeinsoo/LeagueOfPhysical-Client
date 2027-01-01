@@ -384,13 +384,13 @@ namespace LOP
                     //  화살이 다 공개되기 전에 반응하면 결과가 샌다.
                     resultLine = line;
                     resultIsFinal = result.multiplier >= 2;
-                    reactAt = Time.time + ArcheryResultShow.PushAt(result.placements.Count);
+                    reactAt = Time.time + ArcheryResultShow.RevealedAt(result.placements.Count) + 0.4f;
                 }
             }
         }
 
         //  발판이 벌어질 때마다 숨을 들이켜고, 떨어지면 배꼽을 잡는다.
-        private void OnStepped(int index) => director?.React(ArcheryCrowdMood.Gasp, 0.35f, 0.6f, Time.time);
+        private void OnStepped(int index) => director?.React(ArcheryCrowdMood.Gasp, board.IsTenPush(index) ? 0.9f : 0.35f, 0.6f, Time.time);
 
         //  화면에 내 점수가 뜨는 순간 같이 반응한다.
         private void OnMyScore(int points) => director?.OnBandHit(points, Time.time);

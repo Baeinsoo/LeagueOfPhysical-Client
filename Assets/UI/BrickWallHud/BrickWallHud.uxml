@@ -5,17 +5,17 @@
         <!-- 막판 가장자리 어둠: 화면 가장자리 띠에만 칠한다. 맨 뒤에 둔다. -->
         <ui:VisualElement name="vignette" class="vignette" picking-mode="Ignore" />
         <ui:VisualElement name="end-pill" class="end-pill" picking-mode="Ignore">
+            <lop:ScoreFrame class="frame--alert" />
             <ui:Label name="end-text" class="end-text" text="" picking-mode="Ignore" />
         </ui:VisualElement>
         <!-- 아이폰 카메라 쪽 여백·홈 막대를 피한다. 윈도우 매니저가 이 틀을 안전 영역만큼 들인다. -->
         <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
-            <ui:VisualElement name="stats" class="hud-box stats" picking-mode="Ignore">
+            <ui:VisualElement name="stats" class="stats" picking-mode="Ignore">
+                <lop:ScoreFrame />
                 <ui:VisualElement class="stat-row" picking-mode="Ignore">
+                    <lop:JarIconElement class="jar-icon" />
                     <ui:Label name="remaining-text" class="remaining-text" text="" picking-mode="Ignore" />
-                    <ui:VisualElement class="stat-caption-col" picking-mode="Ignore">
-                        <ui:Label name="remaining-caption" class="stat-caption" text="남은 장독" picking-mode="Ignore" />
-                        <ui:Label name="total-text" class="stat-total" text="" picking-mode="Ignore" />
-                    </ui:VisualElement>
+                    <ui:Label name="total-text" class="stat-total" text="" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:VisualElement name="progress-track" class="progress-track" picking-mode="Ignore">
                     <ui:VisualElement name="progress-fill" class="progress-fill" picking-mode="Ignore" />
@@ -28,8 +28,8 @@
                     <ui:Label name="rank-text" class="rank-text" text="" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement name="rank-box" class="hud-box rank-box" picking-mode="Ignore">
-                <ui:Label class="stat-caption" text="순위" picking-mode="Ignore" />
+            <ui:VisualElement name="rank-box" class="rank-box" picking-mode="Ignore">
+                <lop:ScoreFrame />
                 <ui:VisualElement name="rank-rows" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:Label name="overtake-text" class="overtake-text" text="" picking-mode="Ignore" />
@@ -43,7 +43,10 @@
         </ui:VisualElement>
         <!-- 도움 한 줄: 기절 중 정답 색, 큰 장독 앞에서 가만히 있을 때. -->
         <ui:VisualElement name="help" class="help" picking-mode="Ignore">
-            <ui:Label name="help-text" class="help-text" text="" picking-mode="Ignore" />
+            <ui:VisualElement class="help-plate" picking-mode="Ignore">
+                <lop:ScoreFrame />
+                <ui:Label name="help-text" class="help-text" text="" picking-mode="Ignore" />
+            </ui:VisualElement>
             <ui:Label name="help-extra" class="help-extra" text="" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:Label name="count-text" class="count-text" text="" picking-mode="Ignore" />
@@ -51,7 +54,10 @@
         <!-- 선수 입장: 위 제목, 가운데 예시, 아래 자리 순서 이름표. 입장 중에만 보인다. -->
         <ui:VisualElement name="intro" class="intro" picking-mode="Ignore">
             <ui:Label name="intro-title" class="kit-title intro-title" text="장독 와장창" picking-mode="Ignore" />
-            <ui:Label name="intro-sub" class="intro-sub" text="선수 입장" picking-mode="Ignore" />
+            <ui:VisualElement name="intro-sub-plate" class="intro-sub-plate" picking-mode="Ignore">
+                <lop:ScoreFrame />
+                <ui:Label name="intro-sub" class="intro-sub" text="선수 입장" picking-mode="Ignore" />
+            </ui:VisualElement>
             <!-- 되풀이하는 예시: 코드가 작은 탑을 따로 찍어 그림으로 넣는다. -->
             <ui:VisualElement name="lesson" class="lesson" picking-mode="Ignore">
                 <ui:VisualElement name="lesson-image" class="lesson-image" picking-mode="Ignore" />
@@ -59,7 +65,12 @@
             </ui:VisualElement>
             <ui:VisualElement name="intro-chips" class="intro-chips" picking-mode="Ignore" />
         </ui:VisualElement>
-        <ui:Label name="notice-text" class="notice-text" text="" picking-mode="Ignore" />
+        <ui:VisualElement name="notice" class="notice" picking-mode="Ignore">
+            <ui:VisualElement class="notice-plate" picking-mode="Ignore">
+                <lop:ScoreFrame />
+                <ui:Label name="notice-text" class="notice-text" text="" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
         <!-- 아이폰 카메라 쪽 여백·홈 막대를 피한다. 윈도우 매니저가 이 틀을 안전 영역만큼 들인다. -->
         <ui:VisualElement name="safe-area" class="safe-area" picking-mode="Ignore">
             <ui:Button name="leave-button" class="leave-button" text="나가기" />

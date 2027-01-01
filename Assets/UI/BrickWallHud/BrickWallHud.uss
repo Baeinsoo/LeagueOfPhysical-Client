@@ -3,69 +3,72 @@
     left: 0; right: 0; top: 0; bottom: 0;
 }
 
+/* 점수판 틀은 공용(Kit/ScoreFrame)이다. 여기서는 자리와 글씨만 정한다. */
+.score-frame { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.frame--alert { --frame-face: rgb(168, 36, 52); --frame-rim: rgb(240, 120, 120); }
+
 .end-pill {
-    position: absolute; top: 14px; left: 50%; margin-left: -62px; width: 124px; height: 36px;
-    border-radius: 12px; background-color: rgba(120, 20, 40, 0.85); align-items: center; justify-content: center; display: none;
+    position: absolute; top: 10px; left: 50%; margin-left: -78px; width: 156px; height: 40px;
+    align-items: center; justify-content: center; display: none;
 }
-.end-text {
-    color: rgb(255, 255, 255); font-size: 20px; -unity-text-align: middle-center; white-space: nowrap;
-    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
-}
+.end-text { color: rgb(255, 255, 255); font-size: 22px; -unity-text-align: middle-center; white-space: nowrap; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
 
-.hud-box { position: absolute; background-color: var(--arena-glass); border-radius: 16px; padding: 8px 12px; }
 /* 왼쪽 위 — 나가기 버튼(108, 8, 높이 44)·디버그 손잡이(8, 8) 아래. */
-.stats { left: 14px; top: 60px; width: 122px; transform-origin: left top; }
+.stats { left: 12px; top: 60px; width: 176px; position: absolute; transform-origin: left top; padding: 8px 20px 10px 22px; }
 .stat-row { flex-direction: row; align-items: center; justify-content: space-between; }
-.stat-row--bottom { margin-top: 4px; }
-.stat-caption-col { align-items: flex-end; }
+.stat-row--bottom { margin-top: 5px; padding: 0 6px 0 0; }
+.jar-icon { width: 40px; height: 42px; flex-shrink: 0; }
 .remaining-text {
-    color: rgb(255, 255, 255); font-size: 40px; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); -unity-text-outline-width: 3px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+    flex-grow: 1; padding: 0; margin: 0; color: rgb(255, 248, 232); font-size: 46px; -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
+    -unity-text-outline-width: 3px; -unity-text-outline-color: rgb(13, 15, 46);
 }
-.stat-caption { color: rgb(165, 156, 196); font-size: 12px; }
-.stat-total { color: rgb(141, 130, 181); font-size: 12px; }
-.time-text { color: rgb(207, 198, 239); font-size: 14px; }
-.rank-text { color: rgb(255, 255, 255); font-size: 18px; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95); }
+.stat-total { color: rgb(176, 186, 240); font-size: 15px; padding: 0; margin: 14px 0 0 0; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
+.time-text { color: rgb(207, 214, 250); font-size: 16px; padding: 0; margin: 0; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
+.rank-text { color: rgb(255, 248, 232); font-size: 20px; padding: 0; margin: 0 0 0 auto; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
 .rank-text--first { color: rgb(255, 210, 63); }
-.progress-track { height: 12px; border-radius: 6px; background-color: var(--arena-track); margin-top: 4px; }
-.progress-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; min-width: 12px; border-radius: 6px; background-color: var(--arena-gold); }
-.progress-tick { position: absolute; top: 0; bottom: 0; width: 2px; background-color: rgba(0, 0, 0, 0.35); }
+.progress-track { height: 14px; border-radius: 7px; background-color: rgb(13, 15, 46); margin-top: 2px; border-width: 2px; border-color: rgb(94, 107, 200); }
+.progress-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; min-width: 10px; border-radius: 5px; background-color: rgb(255, 197, 49); border-top-width: 3px; border-top-color: rgb(255, 226, 130); }
+.progress-tick { position: absolute; top: 0; bottom: 0; width: 2px; background-color: rgba(13, 15, 46, 0.45); }
 
-.rank-box { right: 18px; top: 18px; width: 172px; transform-origin: right top; padding: 8px 10px; }
-.rank-row { flex-direction: row; align-items: center; height: 22px; border-radius: 8px; padding: 0 4px; }
-.rank-row--me { background-color: rgba(255, 159, 28, 0.16); }
-.rank-num { width: 14px; color: rgb(207, 198, 239); font-size: 13px; -unity-text-align: middle-center; }
+.rank-box { position: absolute; right: 14px; top: 14px; width: 250px; transform-origin: right top; padding: 10px 25px 10px 25px; }
+.rank-row { flex-direction: row; align-items: center; height: 26px; border-radius: 13px; padding: 0 9px 0 7px; border-width: 2px; border-color: rgba(255, 197, 49, 0); }
+.rank-row--me { background-color: rgb(92, 68, 44); border-color: rgb(255, 197, 49); }
+.rank-num { width: 18px; padding: 0; margin: 0; color: rgb(207, 214, 250); font-size: 17px; -unity-text-align: middle-center; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
 .rank-num--first { color: rgb(255, 210, 63); }
-.rank-dot { flex-shrink: 0; width: 10px; height: 10px; border-radius: 5px; margin-left: 4px; margin-right: 4px; }
-.rank-name { width: 40px; max-width: 40px; color: rgb(255, 255, 255); font-size: 12px; overflow: hidden; white-space: nowrap; }
-.rank-bar { width: 38px; height: 8px; border-radius: 4px; background-color: var(--arena-track); margin-left: 2px; }
-.rank-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; min-width: 8px; border-radius: 4px; }
-.rank-count { width: 22px; color: rgb(207, 198, 239); font-size: 12px; -unity-text-align: middle-right; }
-.rank-star { color: rgb(255, 224, 102); font-size: 12px; width: 12px; }
+.rank-dot { flex-shrink: 0; width: 13px; height: 13px; border-radius: 7px; margin: 0 7px 0 6px; border-width: 1px; border-color: rgba(255, 255, 255, 0.55); }
+.rank-name { flex-grow: 1; flex-basis: 0; max-width: 92px; padding: 0; margin: 0; color: rgb(255, 255, 255); font-size: 16px; overflow: hidden; white-space: nowrap; -unity-text-align: middle-left; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
+.rank-star { width: 16px; padding: 0; margin: 0; color: rgb(255, 224, 102); font-size: 15px; -unity-text-align: middle-center; }
+.rank-count { width: 28px; padding: 0; margin: 0; color: rgb(255, 248, 232); font-size: 18px; -unity-text-align: middle-right; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
+.rank-count--done { color: rgb(255, 210, 63); font-size: 14px; }
+/* 여섯 명부터는 줄을 낮춰 아래 신호 표시와 겹치지 않게 한다. */
+.rank-box--many .rank-row { height: 18px; border-radius: 9px; border-width: 1px; }
+.rank-box--many .rank-num, .rank-box--many .rank-count { font-size: 14px; }
+.rank-box--many .rank-name { font-size: 13px; }
+.rank-box--many .rank-dot { width: 10px; height: 10px; border-radius: 5px; }
 
 .count-text {
     position: absolute; left: 0; right: 0; height: 140px; margin-top: -70px; display: none;
-    font-size: 110px; -unity-text-align: middle-center; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); -unity-text-outline-width: 8px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
+    font-size: 110px; -unity-text-align: middle-center; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); -unity-text-outline-width: 9px; -unity-text-outline-color: rgb(31, 37, 110);
 }
 .count-text--waiting { font-size: 28px; -unity-text-outline-width: 3px; }
 
 .tags { position: absolute; left: 0; top: 0; }
 .tag {
     position: absolute; padding: 3px 10px; border-radius: 10px;
-    background-color: var(--arena-glass); border-width: 2px;
+    background-color: rgb(31, 37, 110); border-width: 2px;
     color: rgb(255, 255, 255); font-size: 16px; white-space: nowrap;
     translate: -50% -50%;
 }
 
-.notice-text {
-    position: absolute; top: 150px; left: 0; transform-origin: left top;
-    font-size: 24px; -unity-font-style: bold; -unity-text-align: middle-center;
-    -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
-}
+.notice { position: absolute; top: 150px; left: 0; transform-origin: left top; align-items: center; }
+.notice-plate { height: 50px; padding: 0 38px; align-items: center; justify-content: center; }
+.notice-text { padding: 0; margin: 0; font-size: 27px; -unity-text-align: middle-center; white-space: nowrap; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
 
 .leave-button {
     position: absolute; left: 108px; top: 8px; height: 44px; padding: 0 16px;
-    font-size: 20px; color: white; background-color: var(--arena-glass);
-    border-radius: 22px; border-width: 0;
+    font-size: 20px; color: white; background-color: rgb(31, 37, 110);
+    border-radius: 22px; border-width: 2px; border-color: rgb(94, 107, 200);
 }
 
 /* 선수 입장(시안 drawIntro): 위 제목 "장독 와장창"(64, 노랑, 살짝 기울임)·"선수 입장"(20), 아래 이름표(118 x 44, 자리 색 테두리). */
@@ -74,28 +77,28 @@
     position: absolute; top: 30px; left: 0; right: 0; height: 80px;
     color: rgb(255, 210, 63); font-size: 64px; -unity-text-align: middle-center; white-space: nowrap;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
-    -unity-text-outline-width: 4px; -unity-text-outline-color: rgb(13, 11, 22);
+    -unity-text-outline-width: 4px; -unity-text-outline-color: rgb(13, 15, 46);
     rotate: -1.7deg;
     opacity: 0;
 }
+.intro-sub-plate { position: absolute; top: 102px; left: 50%; margin-left: -80px; width: 160px; height: 34px; align-items: center; justify-content: center; }
 .intro-sub {
-    opacity: 0;
-    position: absolute; top: 104px; left: 0; right: 0; height: 28px;
-    color: rgb(207, 198, 239); font-size: 20px; -unity-text-align: middle-center; white-space: nowrap;
-    -unity-text-outline-width: 1px; -unity-text-outline-color: rgb(13, 11, 22);
+    opacity: 0; padding: 0; margin: 0;
+    color: rgb(255, 248, 232); font-size: 20px; -unity-text-align: middle-center; white-space: nowrap;
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
 }
 .intro-chips {
     position: absolute; left: 0; right: 0; bottom: 34px;
     flex-direction: row; justify-content: center; flex-wrap: wrap;
 }
 .intro-chip {
-    width: 118px; height: 44px; margin: 4px 5px; border-radius: 14px;
-    background-color: var(--arena-board); border-width: 3px; border-color: rgb(255, 255, 255);
+    width: 132px; height: 46px; margin: 4px 5px; border-radius: 12px;
+    background-color: rgb(31, 37, 110); border-width: 3px; border-color: rgb(255, 255, 255);
     flex-direction: row; align-items: center; padding-left: 12px;
 }
 .intro-chip-dot { width: 16px; height: 16px; border-radius: 8px; flex-shrink: 0; }
 .intro-chip-name {
-    flex-grow: 1; color: rgb(255, 255, 255); font-size: 22px; -unity-text-align: middle-center; white-space: nowrap; overflow: hidden; max-width: 84px;
+    flex-grow: 1; color: rgb(255, 255, 255); font-size: 22px; -unity-text-align: middle-center; white-space: nowrap; overflow: hidden; max-width: 96px;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
     -unity-text-outline-width: 2px; -unity-text-outline-color: rgb(13, 11, 22);
 }
@@ -108,7 +111,7 @@
 
 /* 추월 알림: 순위표 아래 가운데. 자리·크기·기울기는 코드가 잡는다. */
 .overtake-text {
-    position: absolute; right: 18px; width: 160px; top: 0; transform-origin: right top;
+    position: absolute; right: 150px; width: 160px; top: 0; transform-origin: right top;
     font-size: 30px; -unity-font-style: bold; -unity-text-align: middle-center;
     -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(13, 11, 22, 0.95);
 }
@@ -130,20 +133,17 @@
 .combo-lid { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; }
 
 .help { position: absolute; left: 0; transform-origin: left top; top: 64px; align-items: center; display: none; }
-.help-text {
-    height: 54px; padding: 0 28px; border-radius: 27px; background-color: rgba(45, 33, 80, 0.92);
-    color: rgb(255, 255, 255); font-size: 32px; -unity-text-align: middle-center; white-space: nowrap;
-    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
-}
+.help-plate { height: 56px; padding: 0 40px; align-items: center; justify-content: center; }
+.help-text { padding: 0; margin: 0; color: rgb(255, 255, 255); font-size: 32px; -unity-text-align: middle-center; white-space: nowrap; -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic"); }
 .help-extra {
     margin-top: 6px; height: 36px; padding: 0 18px; border-radius: 18px; background-color: rgba(120, 20, 40, 0.9);
     color: rgb(255, 255, 255); font-size: 21px; -unity-text-align: middle-center; white-space: nowrap; display: none;
     -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Dynamic.asset?fileID=11400000&guid=da5712ebc3331f74c927a6ca7626e5e2&type=2#BlackHanSans-Regular SDF Dynamic");
 }
 
-.lesson { position: absolute; left: 0; right: 0; top: 140px; align-items: center; display: none; }
+.lesson { position: absolute; left: 0; right: 0; top: 146px; align-items: center; display: none; }
 .lesson-image {
-    width: 400px; height: 250px; border-radius: 20px; border-width: 4px; border-color: rgb(90, 77, 133); background-color: rgb(45, 33, 80);
+    width: 400px; height: 250px; border-radius: 16px; border-width: 5px; border-color: rgb(255, 197, 49); background-color: rgb(31, 37, 110);
 }
 .lesson-text {
     margin-top: 8px; color: rgb(255, 255, 255); font-size: 38px; -unity-text-align: middle-center; white-space: nowrap;

@@ -505,7 +505,7 @@ namespace LOP
             }
         }
 
-        /// <summary>큰 장독을 두드렸다: 맞은 쪽 앞 조각부터 떨어지고, 칠수록 크게 기울며 엽전이 많이 튄다.</summary>
+        /// <summary>큰 장독을 두드렸다: 맞은 쪽 앞 조각부터 떨어지고, 칠수록 크게 기운다. 엽전은 한두 개만 튄다.</summary>
         public void HitBig(int dir, float hurt)
         {
             int side = BrickJarShape.Side(dir);

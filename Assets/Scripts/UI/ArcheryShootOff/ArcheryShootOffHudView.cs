@@ -8,7 +8,9 @@ namespace LOP.UI
     public class ArcheryShootOffHudView : UIView
     {
         private readonly ArcheryShootOffHudViewModel _viewModel;
-        private Label _round;
+        private Label _round, _risk, _sum;
+        private VisualElement _shots;
+        private readonly List<Label> _shotViews = new List<Label>();
         private VisualElement _timeFill;
         private VisualElement _shootOff, _top, _board, _tags;
         private readonly Dictionary<string, Tag> _tagViews = new Dictionary<string, Tag>();
@@ -39,6 +41,9 @@ namespace LOP.UI
 
             _round = Root.Q<Label>("round");
             _timeFill = Root.Q<VisualElement>("time-fill");
+            _risk = Root.Q<Label>("risk");
+            _sum = Root.Q<Label>("sum");
+            _shots = Root.Q<VisualElement>("shots");
             _shootOff = Root.Q<VisualElement>("shootoff-root");
             _top = Root.Q<VisualElement>("top");
             _board = Root.Q<VisualElement>("board");
@@ -67,6 +72,7 @@ namespace LOP.UI
             _top.style.visibility = string.IsNullOrEmpty(_viewModel.RoundLabel) ? Visibility.Hidden : Visibility.Visible;
             _round.text = _viewModel.RoundLabel;
             _timeFill.style.width = new StyleLength(new Length(_viewModel.TimeLeft01 * 100f, LengthUnit.Percent));
+            DrawSet();
             DrawRows();
             DrawTags();
 
@@ -119,6 +125,31 @@ namespace LOP.UI
             _cutInHair.style.unityBackgroundImageTintColor = _viewModel.CutInHair;
         }
 
+        //  내 세 발의 점수 칸과 합계, 걸린 위험 한 줄.
+        private void DrawSet()
+        {
+            int arrows = _viewModel.SetArrows;
+            _shots.style.display = arrows > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            while (_shotViews.Count < arrows)
+            {
+                var made = new Label { pickingMode = PickingMode.Ignore };
+                made.AddToClassList("shootoff-shot");
+                _shots.Insert(_shotViews.Count, made);
+                _shotViews.Add(made);
+            }
+            var points = _viewModel.SetPoints;
+            for (int i = 0; i < _shotViews.Count; i++)
+            {
+                bool shot = i < points.Count;
+                _shotViews[i].text = shot ? points[i].ToString() : string.Empty;
+                _shotViews[i].EnableInClassList("is-shot", shot);
+                _shotViews[i].EnableInClassList("is-bull", shot && points[i] >= 10);
+            }
+            _sum.text = _viewModel.SetSum;
+            _risk.text = _viewModel.Risk;
+            _risk.style.display = _viewModel.Risk.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         private sealed class Row
         {
             public VisualElement Root, Dot;
@@ -137,7 +168,6 @@ namespace LOP.UI
                 made.Root.Add(made.Dot);
                 made.Name = TagLabel(made.Root, "shootoff-row-name");
                 made.Shot = TagLabel(made.Root, "shootoff-row-shot");
-                made.Shot.text = "쐈음";
                 made.Steps = TagLabel(made.Root, "shootoff-row-steps");
                 _board.Add(made.Root);
                 _rowViews.Add(made);
@@ -151,7 +181,7 @@ namespace LOP.UI
                 var row = rows[i];
                 view.Dot.style.backgroundColor = row.Color;
                 if (view.Shown != row.Name) { view.Shown = row.Name; KitEllipsis.SetText(view.Name, row.Name); }
-                view.Shot.style.visibility = row.Shot ? Visibility.Visible : Visibility.Hidden;
+                view.Shot.text = row.Shot;
                 view.Steps.text = row.Out ? "탈락" : ArcheryShootOffHudViewModel.StepText(row.Steps);
                 view.Root.EnableInClassList("is-me", row.IsMe);
                 view.Root.EnableInClassList("is-out", row.Out);
@@ -159,6 +189,9 @@ namespace LOP.UI
                 view.Root.EnableInClassList("is-hurt", row.Hurt);
             }
         }
+
+        /// <summary>이름표가 많을 때 하나 걸러 올리는 높이(px).</summary>
+        private const float RaisedBy = 92f;
 
         private sealed class Tag
         {
@@ -185,7 +218,7 @@ namespace LOP.UI
                 view.Used = true;
                 view.Root.style.display = DisplayStyle.Flex;
                 view.Root.style.left = at.x;
-                view.Root.style.top = at.y;
+                view.Root.style.top = t.Raised ? at.y - RaisedBy : at.y;
                 view.Root.style.borderBottomColor = t.Color;
                 view.Root.EnableInClassList("is-me", t.IsMe);
                 view.Root.EnableInClassList("is-danger", t.Danger);

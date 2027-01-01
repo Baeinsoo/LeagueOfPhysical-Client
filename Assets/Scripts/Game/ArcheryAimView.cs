@@ -122,7 +122,7 @@ namespace LOP
             shownDrawRatio = Mathf.MoveTowards(
                 shownDrawRatio, target, ratePerSecond * Time.deltaTime);
 
-            bool shootOff = config.CourseKind == ArcheryCourseKind.ShootOff;
+            bool shootOff = config.CourseKind.IsShootOff();
             float fov = shootOff
                 ? ShootOffFov(feel, shownDrawRatio, rig.Look, rig.LookFov, rig.Wide)
                 : Mathf.Lerp(WideFov, DrawnFovFor(config.CourseKind), shownDrawRatio);

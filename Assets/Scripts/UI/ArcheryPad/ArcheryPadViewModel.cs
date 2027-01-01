@@ -119,7 +119,7 @@ namespace LOP.UI
 
         /// <summary>오른쪽 아무 데나 눌러 당기나. 살짝 닿았다 떼면 안 나가므로 한 발씩 쏘는 절벽 양궁도 괜찮다.</summary>
         public static bool RightSideDrawsFor(ArcheryCourseKind kind)
-            => kind == ArcheryCourseKind.Catapult || kind == ArcheryCourseKind.ShootOff;
+            => kind == ArcheryCourseKind.Catapult || kind.IsShootOff();
 
         public bool RightSideDraws => RightSideDrawsFor(config.CourseKind);
 
@@ -140,18 +140,18 @@ namespace LOP.UI
         /// 발당 점수 앞에 "+"를 붙이나. 한 발 승부에서 그 값은 <b>띠 점수</b>(1~10)이고 점수로 더해지지
         /// 않는다(라운드 순위 점수만 더한다) — "+10"으로 쓰면 10점을 얻은 것처럼 읽힌다.
         /// </summary>
-        public string PointsPrefix => config.CourseKind == ArcheryCourseKind.ShootOff ? "" : "+";
+        public string PointsPrefix => config.CourseKind.IsShootOff() ? "" : "+";
 
         /// <summary>맞은 자리에 띄우는 글.</summary>
         public string PopupText(int points) => "+" + points;
 
         /// <summary>착탄 기록판을 보이나. 한 발 승부는 결과 화면의 큰 과녁이, 투석기는 띠가 없어 숨긴다.</summary>
         public static bool ShowsImpactPlot(ArcheryCourseKind kind)
-            => kind != ArcheryCourseKind.ShootOff && kind != ArcheryCourseKind.Catapult;
+            => kind.IsShootOff() == false && kind != ArcheryCourseKind.Catapult;
 
         /// <summary>맞은 자리에 "+N"을 띄우나. 투석기는 HUD가 누가 맞혔는지까지("OO +3"), 절벽 양궁은 HUD가 "10점!"을 크게 띄우므로 끈다.</summary>
         public static bool ShowsHitPopups(ArcheryCourseKind kind)
-            => kind != ArcheryCourseKind.Catapult && kind != ArcheryCourseKind.ShootOff;
+            => kind != ArcheryCourseKind.Catapult && kind.IsShootOff() == false;
 
         public bool ShowImpactPlot => ShowsImpactPlot(config.CourseKind);
 

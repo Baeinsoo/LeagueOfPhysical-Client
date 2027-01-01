@@ -71,14 +71,14 @@ namespace LOP
             //  모르는 값을 그냥 두면 캐스트가 조용히 통과해 웨이브로 굴러간다 — 사거리 맵이
             //  원형처럼 돌면서 에러는 하나도 안 난다. 여기서 크게 터뜨린다.
             if (courseKind != ArcheryCourseKind.Wave && courseKind != ArcheryCourseKind.Range
-                && courseKind != ArcheryCourseKind.ShootOff && courseKind != ArcheryCourseKind.Catapult)
+                && courseKind.IsShootOff() == false && courseKind != ArcheryCourseKind.Catapult)
             {
                 throw new System.InvalidOperationException(
-                    $"맵 {mapId}의 course_kind({r.CourseKind})를 모른다 — 0(웨이브)·1(사거리)·2(한 발 승부)·3(투석기)여야 한다");
+                    $"맵 {mapId}의 course_kind({r.CourseKind})를 모른다 — 0(웨이브)·1(사거리)·2(한 발 승부)·3(투석기)·4(세 발 세트)여야 한다");
             }
 
             var range = ArcheryRangeSettings.None;
-            if (courseKind == ArcheryCourseKind.Range || courseKind == ArcheryCourseKind.ShootOff)
+            if (courseKind == ArcheryCourseKind.Range || courseKind.IsShootOff())
             {
                 var faceRow = md.Tables.TbArcheryTarget.GetOrDefault(r.RangeTargetId);
                 if (faceRow == null)
@@ -91,7 +91,7 @@ namespace LOP
                 //  줄 순서 = 라운드 순서다), 사거리는 자리 번호 오름차순(코스가 이 차례를 그대로 쓴다).
                 var rows = System.Linq.Enumerable.Where(md.Tables.TbArcheryRange.DataList,
                                                         x => x.MapId == mapId);
-                var ordered = courseKind == ArcheryCourseKind.ShootOff
+                var ordered = courseKind.IsShootOff()
                     ? System.Linq.Enumerable.OrderBy(rows, x => x.Id)
                     : System.Linq.Enumerable.OrderBy(rows, x => x.StandIndex);
 
@@ -149,7 +149,8 @@ namespace LOP
                     ? new ArcheryAppleMan(apple.Value, body.Value) : null,
                 r.ShakeSettleDegrees, r.ShakeSettleFromS, r.ShakeSettleEndS,
                 r.ShakeYawHz, r.ShakePitchHz, r.ShakePitchRatio, r.ShakeFaceDegrees,
-                r.TenPushSteps);
+                new ArcherySteps(r.StartStepsBase, r.MaxLossSteps, r.TenPushSteps, r.FinalFromRound, r.FinalExtraSteps,
+                                 r.SoloTargetPoints));
         }
 
         //  그 과녁 종류의 띠를 중심에서 바깥 순서로 모은다. 순서가 뒤집히면 바깥 띠가 먼저

@@ -50,6 +50,12 @@ namespace LOP
         public bool Champion;
         /// <summary>모두의 발판이 벌어지기 직전의 정적 — 10점을 쏜 사람은 씩 웃고, 못 쏜 사람은 제 발판을 내려다본다.</summary>
         public bool Smug, Dread;
+        /// <summary>합계가 드러나기 전 — 서로 눈치를 본다.</summary>
+        public bool Waiting;
+        /// <summary>아슬아슬하게 버텨 카메라가 다가온 사람.</summary>
+        public bool Star;
+        /// <summary>둘만 남아 상대를 노려본다.</summary>
+        public bool Duel;
     }
 
     public static class ArcheryPlankPoses
@@ -97,6 +103,30 @@ namespace LOP
                 pose.Arms = 1f;
                 pose.ArmLeft = 0.75f * Rad;   // 한 손은 허리에, 한 손은 번쩍
                 pose.ArmRight = -1.25f * Rad;
+            }
+            else if (m.Waiting)
+            {
+                //  좌우를 힐끔거린다.
+                float look = Mathf.Sin(m.Now * 4.5f + m.Phase * 1.3f);
+                pose.Yaw += look * 32f;
+                pose.Face = look > 0f ? ChibiExpression.Normal : ChibiExpression.Surprise;
+                Raise(ref pose, 0.9f);
+            }
+            else if (m.Duel)
+            {
+                pose.Face = ChibiExpression.Grin;
+                pose.Nod = 8f;
+                pose.Roll = Mathf.Sin(m.Now * 6f + m.Phase) * 2f;
+                Raise(ref pose, 0.55f);
+            }
+            else if (m.Star && m.SinceStep > 0.95f)
+            {
+                //  휴… 이마를 쓸어내린다.
+                pose.Face = ChibiExpression.Joy;
+                pose.Nod = 14f;
+                pose.Arms = 1f;
+                pose.ArmLeft = 0.9f * Rad;
+                pose.ArmRight = -0.95f * Rad;
             }
             else if (m.Dread)
             {

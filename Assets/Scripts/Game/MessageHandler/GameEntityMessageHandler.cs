@@ -206,6 +206,11 @@ namespace LOP
                 quiver.RefilledWave = spentRound;
                 quiver.Remaining = 0;
             }
+            //  같은 라운드인데 서버에 덜 남았으면 나가기 전에 쏜 몫이다. 내가 방금 쏜 화살은 서버가 아직 몰라 더 많이 오므로 적은 쪽을 쓴다.
+            else if (quiver != null && entitySnap.archeryArrowsRound == quiver.RefilledWave + 1)
+            {
+                quiver.Remaining = Mathf.Min(quiver.Remaining, entitySnap.archeryArrowsLeft);
+            }
 
             //  카드 러시 "연속 무사 통과 최고" 기록은 서버가 확정한 연속만 센다(예측 최고는 서버가 버린 탭으로 부풀 수 있다).
             CardRushServerStreak.Observe(targetEntity, entitySnap.cardCleanStreak);

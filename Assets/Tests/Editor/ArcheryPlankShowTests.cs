@@ -5,7 +5,7 @@ namespace LOP.Tests
 {
     public class ArcheryPlankShowTests
     {
-        private static readonly ArcheryResultShow Four = new ArcheryResultShow(4, 3, false, false, true);
+        private static readonly ArcheryResultShow Four = new ArcheryResultShow(4, 3, false, 0, true);
 
         [Test]
         public void 박자마다_한_칸씩_벌어진다()
@@ -29,7 +29,7 @@ namespace LOP.Tests
         public void 가장_늦게_떨어져도_다음_과녁_전에_물_위로_솟아_손을_흔든다(int shooters)
         {
             const int worst = 4;   // 한 발 맵에서 한 번에 벌어지는 최대
-            var show = new ArcheryResultShow(shooters, worst, someoneFalls: true, tenPush: true, firstOrLast: false);
+            var show = new ArcheryResultShow(shooters, worst, someoneFalls: true, tenPush: 1, firstOrLast: false);
             float surfaced = ArcheryPlankShow.FallAt(worst, worst, show) + ArcheryPlankShow.SurfaceAt;
             Assert.Less(surfaced + 1f, show.Length);
         }
@@ -107,7 +107,7 @@ namespace LOP.Tests
         public void 카메라가_물러난_뒤_이름표의_점수와_잃을_칸을_읽을_틈이_있다(bool tenPush)
         {
             var feel = UnityEditor.AssetDatabase.LoadAssetAtPath<ArcheryFeelSettings>("Assets/Archery/ArcheryFeelSettings.asset");
-            var show = new ArcheryResultShow(5, 3, false, tenPush, true);
+            var show = new ArcheryResultShow(5, 3, false, tenPush ? 1 : 0, true);
             Assert.GreaterOrEqual(show.StepAt(0) - show.PushAt - 0.85f * feel.wideSeconds, 0.6f);
         }
     }

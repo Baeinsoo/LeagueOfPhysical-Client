@@ -281,7 +281,7 @@ namespace LOP
             int count = 0;
             foreach (var target in targets)
             {
-                string owner = watching ? ArcheryLanes.OwnerOf(entityRegistry, target.SlotIndex) : null;
+                string owner = watching ? ArcheryLanes.OwnerOf(entityRegistry, board.Ids, target.SlotIndex) : null;
                 if (watching ? owner == null || board.IsOut(owner) : target.SlotIndex != mySeat)
                 {
                     continue;

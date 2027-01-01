@@ -22,8 +22,9 @@ namespace LOP
                 return Mine;
             }
             int at = 0;
-            foreach (var other in roster)
+            for (int i = 0; i < roster.Count; i++)   // 매 프레임 여러 번 불린다 — foreach는 부를 때마다 메모리를 쓴다
             {
+                string other = roster[i];
                 if (other == id)
                 {
                     return Others[at % Others.Length];

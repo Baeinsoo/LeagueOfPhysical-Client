@@ -419,6 +419,9 @@ namespace LOP
         }
 
         //  판 중간에 나간 사람은 남은 사람으로 세지 않는다.
+        /// <summary>판 도중에 끊겨 있나. 서버는 이 사람을 기다리지 않는다.</summary>
+        public bool IsAway(string id) => presence != null && presence.IsAway(id);
+
         private bool IsPresent(string id) => entityRegistry.Get(id) != null;
 
         private bool IsOver()
@@ -449,7 +452,7 @@ namespace LOP
                     continue;
                 }
                 anyoneLeft = true;
-                if (presence != null && presence.IsAway(pair.Key))
+                if (IsAway(pair.Key))
                 {
                     continue;
                 }

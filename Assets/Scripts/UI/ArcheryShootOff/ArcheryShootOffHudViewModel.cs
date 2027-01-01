@@ -394,7 +394,7 @@ namespace LOP.UI
             {
                 if (row.Out) { continue; }
                 alive++;
-                if (ShotsOf(row.Id, round) < course.ArrowsPerStand)
+                if (board.IsAway(row.Id) == false && ShotsOf(row.Id, round) < course.ArrowsPerStand)
                 {
                     unfinished++;
                     last = row.Id;

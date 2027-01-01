@@ -20,7 +20,7 @@ namespace LOP
             return b.Build("BrickWall_Cylinder");
         }
 
-        private static void AddCylinder(Builder b, Matrix4x4 m, float rt, float rb, float h, int seg)
+        internal static void AddCylinder(Builder b, Matrix4x4 m, float rt, float rb, float h, int seg)
         {
             float y0 = -h * 0.5f, y1 = h * 0.5f;
             float slope = (rb - rt) / h;
@@ -163,36 +163,6 @@ namespace LOP
             return b.Build("BrickWall_Disc");
         }
 
-        /// <summary>
-        /// (반지름, 높이) 단면을 y축으로 돌린 메시 — 계단식 관중석. 면은 단면 진행 방향의 왼쪽(안쪽·위)을 본다.
-        /// 계단이 또렷하게 보이게 칸마다 정점을 따로 둔다.
-        /// </summary>
-        public static Mesh LatheMesh(Vector2[] profile, int segments = 72)
-        {
-            var b = new Builder();
-            for (int k = 0; k < profile.Length - 1; k++)
-            {
-                var p0 = profile[k];
-                var p1 = profile[k + 1];
-                var d = (p1 - p0).normalized;
-                var n2 = new Vector2(-d.y, d.x);
-                for (int i = 0; i < segments; i++)
-                {
-                    float a0 = i * Mathf.PI * 2f / segments, a1 = (i + 1) * Mathf.PI * 2f / segments;
-                    var r0 = new Vector3(Mathf.Sin(a0), 0f, Mathf.Cos(a0));
-                    var r1 = new Vector3(Mathf.Sin(a1), 0f, Mathf.Cos(a1));
-                    var rm = ((r0 + r1) * 0.5f).normalized;
-                    var n = (rm * n2.x + Vector3.up * n2.y).normalized;
-                    int s = b.Vertex(r0 * p0.x + Vector3.up * p0.y, n, Vector2.zero);
-                    b.Vertex(r1 * p0.x + Vector3.up * p0.y, n, Vector2.right);
-                    b.Vertex(r1 * p1.x + Vector3.up * p1.y, n, Vector2.one);
-                    b.Vertex(r0 * p1.x + Vector3.up * p1.y, n, Vector2.up);
-                    b.Quad(s, s + 1, s + 2, s + 3, n);
-                }
-            }
-            return b.Build("BrickWall_Lathe");
-        }
-
         /// <summary>툰 재질 영역(정점 색 빨강 = 번호/5) — 관중 한 메시를 몇 가지 색으로 칠할 때. 셰이더의 LookDevRegions 규칙 그대로.</summary>
         public enum Region { Skin = 0, Top = 1, Sleeve = 2, Bottom = 3, Shoe = 4, Hair = 5 }
 
@@ -247,7 +217,7 @@ namespace LOP
             b.Paint = Color.white;
         }
 
-        private static void AddBox(Builder b, Matrix4x4 m, Vector3 size)
+        internal static void AddBox(Builder b, Matrix4x4 m, Vector3 size)
         {
             var h = size * 0.5f;
             for (int axis = 0; axis < 3; axis++)
@@ -269,44 +239,6 @@ namespace LOP
                     b.Quad(s, s + 1, s + 2, s + 3, m.MultiplyVector(n));
                 }
             }
-        }
-
-        /// <summary>깃발 줄의 삼각 깃발 하나(꼭대기 줄 위 점에서 아래로). 양면이 보이게 뒷면도 넣는다.</summary>
-        public static void AddPennant(Builder b, Vector3 at, Vector3 along, float width = 0.22f, float height = 0.25f)
-        {
-            along = along.normalized;
-            var face = Vector3.Cross(along, Vector3.up).normalized;
-            int s = b.Vertex(at - along * width * 0.5f, face, Vector2.zero);
-            b.Vertex(at + along * width * 0.5f, face, Vector2.right);
-            b.Vertex(at + Vector3.down * height, face, Vector2.up);
-            b.Tri(s, s + 1, s + 2, face);
-            int t = b.Vertex(at - along * width * 0.5f, -face, Vector2.zero);
-            b.Vertex(at + along * width * 0.5f, -face, Vector2.right);
-            b.Vertex(at + Vector3.down * height, -face, Vector2.up);
-            b.Tri(t, t + 1, t + 2, -face);
-        }
-
-        // ---------------------------------------------------------------- 텍스처
-
-        /// <summary>나무 코트 바닥: 세로 판자 + 이음 자국, 흰 원 둘, 가운데 주황 원(시안 그대로, 가운데 '벽' 글자는 뺐다).</summary>
-        public static Texture2D CourtTexture(int size = 512)
-        {
-            var px = Canvas(size, size, Color.white);
-            int plank = size / 21;
-            for (int x = 0; x < size; x += plank)
-            {
-                var c = (x / plank) % 2 == 1 ? Hex("#7c5a44") : Hex("#866250");
-                FillRect(px, size, size, x, 0, plank, size, c);
-                for (int y = (x * 37) % (size * 300 / 1024); y < size; y += size * 300 / 1024) FillRect(px, size, size, x, y, plank, 2, new Color(0f, 0f, 0f, 0.18f));
-            }
-            FillRect(px, size, size, 0, 0, size, size, new Color(30 / 255f, 20 / 255f, 40 / 255f, 0.25f));
-            float cx = size * 0.5f;
-            foreach (float r in new[] { 470f / 1024f, 300f / 1024f })
-            {
-                Annulus(px, size, size, cx, cx, r * size - 2.5f, r * size + 2.5f, new Color(1f, 240 / 255f, 220 / 255f, 0.55f));
-            }
-            Disc(px, size, size, cx, cx, 150f / 1024f * size, new Color(1f, 159 / 255f, 28 / 255f, 0.35f), true);
-            return Texture(px, size, size, "BrickWall_Court", TextureWrapMode.Clamp);
         }
 
         // ---------------------------------------------------------------- 재질·도우미
@@ -334,9 +266,6 @@ namespace LOP
             if (m.HasProperty("_RimStrength")) m.SetFloat("_RimStrength", strength);
             if (m.HasProperty("_RimPower")) m.SetFloat("_RimPower", power);
         }
-
-        /// <summary>뒤쪽 테두리 빛(받침대·관중석) — 은은한 보랏빛.</summary>
-        public static readonly Color RimLight = new Color(0.86f, 0.82f, 1f);
 
         /// <summary>
         /// <paramref name="root"/> 아래 렌더러들의 그림자 드리우기·받기. 실제로 그림자가 생기는지는 해(주 조명)가 정한다
@@ -437,11 +366,14 @@ namespace LOP
 
             private Color paint = Color.white;
 
+            /// <summary>색판 그림의 칸. 정하면 이제부터 넣는 정점이 모두 이 자리의 색을 쓴다.</summary>
+            public Vector2? Swatch { get; set; }
+
             public int Vertex(Vector3 position, Vector3 normal, Vector2 texcoord)
             {
                 v.Add(position);
                 n.Add(normal);
-                uv.Add(texcoord);
+                uv.Add(Swatch ?? texcoord);
                 col.Add(paint);
                 return v.Count - 1;
             }
@@ -476,60 +408,12 @@ namespace LOP
 
         // ---------------------------------------------------------------- 픽셀 그리기 (y는 아래가 0 — 텍스처 그대로)
 
-        private static Color[] Canvas(int w, int h, Color c)
-        {
-            var px = new Color[w * h];
-            for (int i = 0; i < px.Length; i++) px[i] = c;
-            return px;
-        }
-
         private static Texture2D Texture(Color[] px, int w, int h, string name, TextureWrapMode wrap)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = name, wrapMode = wrap, hideFlags = HideFlags.DontSave, anisoLevel = 4 };
             tex.SetPixels(px);
             tex.Apply(true, true);
             return tex;
-        }
-
-        private static void Blend(Color[] px, int w, int h, int x, int y, Color c)
-        {
-            if (x < 0 || y < 0 || x >= w || y >= h) return;
-            int i = y * w + x;
-            var d = px[i];
-            float a = c.a;
-            px[i] = new Color(d.r + (c.r - d.r) * a, d.g + (c.g - d.g) * a, d.b + (c.b - d.b) * a, 1f);
-        }
-
-        private static void FillRect(Color[] px, int w, int h, int x, int y, int rw, int rh, Color c)
-        {
-            for (int j = y; j < y + rh; j++)
-                for (int i = x; i < x + rw; i++) Blend(px, w, h, i, j, c);
-        }
-
-        private static void Disc(Color[] px, int w, int h, float cx, float cy, float r, Color c, bool blend)
-        {
-            for (int j = Mathf.FloorToInt(cy - r); j <= Mathf.CeilToInt(cy + r); j++)
-            {
-                for (int i = Mathf.FloorToInt(cx - r); i <= Mathf.CeilToInt(cx + r); i++)
-                {
-                    float dx = i + 0.5f - cx, dy = j + 0.5f - cy;
-                    if (dx * dx + dy * dy > r * r) continue;
-                    if (blend) Blend(px, w, h, i, j, c);
-                    else if (i >= 0 && j >= 0 && i < w && j < h) px[j * w + i] = c;
-                }
-            }
-        }
-
-        private static void Annulus(Color[] px, int w, int h, float cx, float cy, float r0, float r1, Color c)
-        {
-            for (int j = Mathf.FloorToInt(cy - r1); j <= Mathf.CeilToInt(cy + r1); j++)
-            {
-                for (int i = Mathf.FloorToInt(cx - r1); i <= Mathf.CeilToInt(cx + r1); i++)
-                {
-                    float dx = i + 0.5f - cx, dy = j + 0.5f - cy, d2 = dx * dx + dy * dy;
-                    if (d2 >= r0 * r0 && d2 <= r1 * r1) Blend(px, w, h, i, j, c);
-                }
-            }
         }
     }
 }

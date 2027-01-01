@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using LOP.TriGrab;
 using LOP.TriGrab.Brick;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -361,10 +362,10 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 판이_끝나면_깃발줄과_장대를_거둬_1등_탑을_가리지_않는다()
+        public void 판이_끝나면_1등_탑을_가리는_돌문을_거둔다()
         {
-            //  실제 판(12-06): 장식은 내 자리 쪽만 비워 두어, 끝 카메라가 간 1등 자리 앞을 깃발·장대가 가렸다.
-            var state = StateWith(4, 0);
+            //  셋이 하는 판에서 자리 2는 돌문 바로 앞이라, 끝 카메라가 돌문 뒤에 선다.
+            var state = StateWith(3, 0);
             var decor = new BrickWallArenaDecor(state);
             var fx = new BrickWallAliveFx(state, decor: decor);
             try
@@ -373,21 +374,13 @@ namespace LOP.Tests
                 fx.Start();
                 decor.Refresh();
                 fx.Refresh(1f, 0.02f, 50d);
-                int Shown(string name)
-                {
-                    int c = 0;
-                    foreach (var r in decor.Root.GetComponentsInChildren<Renderer>(true))
-                        if (r.name == name && r.enabled && r.gameObject.activeInHierarchy) c++;
-                    return c;
-                }
-                Assert.Greater(Shown("Pennants"), 0, "양성 대조: 판 중엔 깃발이 있다");
-                Assert.Greater(Shown("Pole"), 0, "양성 대조: 판 중엔 장대가 있다");
+                bool Gate() => decor.Root.GetComponentsInChildren<Transform>(true).Single(t => t.name == "GateGroup").gameObject.activeSelf;
+                Assert.IsTrue(Gate(), "양성 대조: 판 중엔 돌문이 있다");
                 Finish(state.Match.Get("p2"), 40);
                 state.Match.Restore(BrickPhase.Over, state.Match.StartTick, state.Match.EndTick, state.Match.Version + 1);
                 fx.Refresh(2f, 0.02f, 60d);
                 decor.Refresh();
-                Assert.AreEqual(0, Shown("Pennants"), "깃발 거둠");
-                Assert.AreEqual(0, Shown("Pole"), "장대 거둠");
+                Assert.IsFalse(Gate(), "돌문을 거둔다");
             }
             finally
             {
@@ -574,7 +567,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 장식을_다시_지어도_관중_재질이_새지_않고_숨긴_깃발이_돌아오지_않는다()
+        public void 장식을_다시_지어도_관중_재질이_새지_않는다()
         {
             var state = StateWith(4, 0);
             var decor = new BrickWallArenaDecor(state);
@@ -585,12 +578,9 @@ namespace LOP.Tests
                 int Crowd() { int c = 0; foreach (var m in Resources.FindObjectsOfTypeAll<Material>()) if (m.name.StartsWith("BrickWall_Crowd")) c++; return c; }
                 int before = Crowd();
                 Assert.Greater(before, 0, "준비: 관중 재질이 있다");
-                decor.FlagsHidden = true;
                 typeof(BrickWallArenaDecor).GetField("builtFor", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(decor, -1);
                 decor.Refresh();
                 Assert.AreEqual(before, Crowd(), "다시 지어도 재질이 늘지 않는다");
-                foreach (Transform c in decor.Root.transform)
-                    if (c.name == "Pennants" || c.name == "Pole") Assert.IsFalse(c.gameObject.activeSelf, c.name + " 숨김 유지");
             }
             finally
             {

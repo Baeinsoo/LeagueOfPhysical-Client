@@ -44,7 +44,7 @@ namespace LOP
     public sealed class BrickJarLook : IDisposable
     {
         public Mesh Jar, SmallJar, Plate, SmallPlate, Core, Quad, Rays;
-        public Mesh PedestalBase, PedestalColumn, PedestalBand, PedestalTop, PedestalRim, Cube;
+        public Mesh PedestalBase, PedestalStep, PedestalColumn, PedestalBand, PedestalTop, PedestalRim, Cube;
         public Mesh HammerBody, HammerBellows, HammerCap, HammerBand, Stick, Grip, Knob, Star;
         /// <summary>큰 장독에서 쏟아지는 엽전(가운데 구멍).</summary>
         public Mesh Coin;
@@ -62,6 +62,7 @@ namespace LOP
 
         private readonly List<Object> owned = new List<Object>();
         private readonly Dictionary<string, Material> tints = new Dictionary<string, Material>();
+        private Material carved;
         private readonly Shader glazeShader, fxShader, frameShader;
 
         public BrickJarLook()
@@ -127,12 +128,11 @@ namespace LOP
             Core.colors = white;
 
             Cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
-            PedestalBase = Own(Drum("PedestalBase", 1.05f, 0.18f, 0.05f));
-            PedestalColumn = Own(BrickJarMeshes.Lathe("PedestalColumn", new[]
-            {
-                new Vector2(0.92f, 0f), new Vector2(0.80f, 0.12f), new Vector2(0.74f, 0.4f), new Vector2(0.80f, 0.72f), new Vector2(0.86f, 0.82f),
-            }, 36, true));
-            PedestalBand = Own(Drum("PedestalBand", 0.80f, 0.1f, 0.02f));
+            PedestalBase = Own(Drum("PedestalBase", 1.05f, 0.17f, 0.05f));
+            PedestalStep = Own(Drum("PedestalStep", 0.93f, 0.13f, 0.04f));
+            //  구름 무늬를 두르는 몸통 — 옆선이 곧아야 무늬가 늘어나지 않는다.
+            PedestalColumn = Own(BrickJarMeshes.Lathe("PedestalColumn", new[] { new Vector2(0.80f, 0f), new Vector2(0.76f, 1f) }, 40, false));
+            PedestalBand = Own(Drum("PedestalBand", 0.81f, 0.1f, 0.02f));
             PedestalTop = Own(Drum("PedestalTop", 0.96f, 0.16f, 0.05f));
             PedestalRim = Own(Drum("PedestalRim", 0.90f, 0.08f, 0.02f));
 
@@ -237,6 +237,16 @@ namespace LOP
             m.SetFloat("_Gloss", gloss);
             tints[key] = m;
             return m;
+        }
+
+        /// <summary>구름 무늬를 새긴 받침대 몸통.</summary>
+        public Material Carved()
+        {
+            if (carved != null) return carved;
+            carved = Own(new Material(Toon(Color.white)) { name = "JarStandCarved" });
+            carved.SetTexture("_BaseMap", BrickStagePlace.Picture("Carve"));
+            carved.SetTextureScale("_BaseMap", new Vector2(3f, 1f));
+            return carved;
         }
 
         /// <summary>받침대용 툰 재질.</summary>

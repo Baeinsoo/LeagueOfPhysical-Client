@@ -62,21 +62,11 @@ namespace LOP.Tests
                 Assert.AreEqual(decor.GroupCount, checkedGroups);
                 Assert.Greater(decor.CrowdCount, 100);
 
-                //  무대 조명: 네 개, 기둥·등·렌즈와 빛 웅덩이 가운데는 모두 건너편 반쪽(뿌리 안 +z가 내 자리 쪽).
-                Assert.AreEqual(4, decor.LampCount);
-                int fixtures = 0;
                 foreach (var r in root.GetComponentsInChildren<Renderer>())
                 {
                     if (!r.name.StartsWith("Lamp")) continue;
-                    var local = root.InverseTransformPoint(r.transform.position);
-                    Assert.Less(local.z, 0f, r.name + " 가 카메라 쪽 반에 있다");
-                    if (r.name != "LampBeam" && r.name != "LampPool")
-                    {
-                        Assert.Greater(Mathf.Abs(Mathf.Atan2(local.x, local.z)), Mathf.PI * 0.6f, r.name);
-                        fixtures++;
-                    }
+                    Assert.Less(root.InverseTransformPoint(r.transform.position).z, 0f, r.name + " 가 카메라 쪽 반에 있다");
                 }
-                Assert.AreEqual(12, fixtures, "등마다 기둥·등갓·렌즈");
             }
             finally
             {

@@ -116,6 +116,13 @@ namespace LOP
             return match.rounds[MatchSceneResolver.CurrentRoundIndex(match.rounds.Length)].mapId;
         }
 
+        //  장독 경기장은 내 자리에 맞춰 돌므로 소개 자리도 함께 돈다.
+        protected override void RegisterLineupStage(IContainerBuilder builder)
+        {
+            if (IsBrickWallMap) builder.Register<IMatchLineupStage, BrickWallLineupStage>(Lifetime.Singleton);
+            else base.RegisterLineupStage(builder);
+        }
+
         private void ConfigureBrickWall(IContainerBuilder builder)
         {
             //  판이 열리는 때는 서버 Live 상태가 아니라 월드의 출발 틱으로 안다(왕복 시간만큼 먼저 안다).

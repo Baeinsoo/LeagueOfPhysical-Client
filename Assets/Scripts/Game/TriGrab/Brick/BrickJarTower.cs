@@ -175,10 +175,10 @@ namespace LOP
             return face;
         }
 
-        //  나무 평상 + 돌 받침. 자리 색 띠를 두른다.
+        //  나무 평상 + 구름 무늬 돌 받침. 자리 색 띠를 두른다.
         private void BuildStand(bool shadows)
         {
-            Material stone = look.Toon(BrickWallLook.Hex("#8d8798")), stoneDark = look.Toon(BrickWallLook.Hex("#6f6a80"));
+            Material stone = look.Toon(BrickWallLook.Hex("#8b95bf") * BrickStagePlace.MoonlitStone), stoneLight = look.Toon(BrickWallLook.Hex("#a4add2") * BrickStagePlace.MoonlitStone);
             Material wood = look.Toon(BrickWallLook.Hex("#c98b52")), woodDark = look.Toon(BrickWallLook.Hex("#8a5630"));
             void Put(Mesh mesh, Material material, Vector3 at, Vector3 scale, float roll = 0f)
             {
@@ -187,8 +187,9 @@ namespace LOP
                 t.localRotation = Quaternion.Euler(0f, 0f, roll);
                 t.localScale = scale;
             }
-            Put(look.PedestalBase, stoneDark, Vector3.zero, Vector3.one);
-            Put(look.PedestalColumn, stone, new Vector3(0f, 0.16f, 0f), new Vector3(1f, (Ped - 0.30f) / 0.82f, 1f));
+            Put(look.PedestalBase, stone, Vector3.zero, Vector3.one);
+            Put(look.PedestalStep, stoneLight, new Vector3(0f, 0.17f, 0f), Vector3.one);
+            Put(look.PedestalColumn, look.Carved(), new Vector3(0f, 0.30f, 0f), new Vector3(1f, Ped - 0.46f, 1f));
             Put(look.PedestalBand, look.Toon(seatColor), new Vector3(0f, Ped - 0.50f, 0f), Vector3.one);
             Put(look.PedestalTop, wood, new Vector3(0f, Ped - 0.16f, 0f), Vector3.one);
             Put(look.PedestalRim, woodDark, new Vector3(0f, Ped - 0.19f, 0f), Vector3.one);

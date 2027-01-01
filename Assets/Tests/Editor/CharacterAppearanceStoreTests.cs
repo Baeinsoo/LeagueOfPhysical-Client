@@ -98,6 +98,21 @@ namespace LOP.Tests
             Assert.AreEqual(new CharacterAppearance(105, 204), store.Current.CurrentValue);
         }
 
+        //  변경 응답을 잃으면 서버 값을 다시 받는다 — 변경 전에 떠난 조회가 그보다 늦게 와도 덮지 않는다.
+        [Test]
+        public void 다시_받은_값을_먼저_떠난_조회가_덮지_않는다()
+        {
+            var old = new UniTaskCompletionSource<CharacterAppearanceResponse>();
+            int asked = 0;
+            var store = NewStore((_, __) => asked++ == 0 ? old.Task : UniTask.FromResult(Ok(105, 204)));
+
+            store.RefreshAsync(CancellationToken.None).Forget();
+            store.ReloadAsync().Forget();
+            old.TrySetResult(Ok(101, 201));
+
+            Assert.AreEqual(new CharacterAppearance(105, 204), store.Current.CurrentValue);
+        }
+
         [TestCase(false, true)]
         [TestCase(true, false)]
         [TestCase(null, false, Description = "이 칸이 없는 옛 서버 — 고르기 화면을 띄우지 않는다")]

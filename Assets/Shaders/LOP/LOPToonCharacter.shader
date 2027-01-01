@@ -11,7 +11,7 @@ Shader "LOP/ToonCharacter"
         [Toggle] _UseFace ("Draw Face", Float) = 0
         _FaceMap ("Face Atlas (this cell draws the mouth)", 2D) = "black" {}
         [HideInInspector] _FaceEyes_ST ("Cell For The Eyes", Vector) = (0.3333333, 0.3333333, 0, 0.6666667)
-        [HideInInspector] _EyeMove ("Eye Scale, Gap, Up, Mouth Border", Vector) = (0, 0, 0, 0.271)
+        [HideInInspector] _EyeMove ("Eye Scale, Gap, Up, Mouth Border", Vector) = (0, 0, 0, 0.2725)
         [HideInInspector] _MouthMove ("Mouth Scale, -, Up, -", Vector) = (0, 0, 0, 0)
         [NoScaleOffset] _FaceMask ("Face Atlas Mask (R skin, G hair and brows)", 2D) = "black" {}
         _SkinColor ("Skin", Color) = (0.988, 0.729, 0.604, 1)
@@ -122,9 +122,9 @@ Shader "LOP/ToonCharacter"
             float side = f.x < 0.5 ? -1.0 : 1.0;
             float2 eye = f + (f - float2(0.5 + side * 0.205, 0.4)) * _EyeMove.x - float2(side * _EyeMove.y, _EyeMove.z);
             float2 mouth = f + (f - float2(0.5, 0.22)) * _MouthMove.x - float2(0.0, _MouthMove.z);
-            bool onEye = abs(eye.x - 0.5) > 0.2 ? eye.y > 0.24 : f.y > _EyeMove.w;
+            bool onEye = abs(eye.x - 0.5) > 0.2 ? eye.y > 0.235 : f.y > _EyeMove.w;
             bool empty = onEye ? (eye.x - 0.5) * side < 0.0
-                               : mouth.y > (abs(mouth.x - 0.5) > 0.2 ? 0.24 : 0.271);
+                               : mouth.y > (abs(mouth.x - 0.5) > 0.2 ? 0.235 : 0.2725);
             at = onEye ? eye : mouth;
             st = onEye ? _FaceEyes_ST : _FaceMap_ST;
             return empty ? 0.0h : 1.0h;

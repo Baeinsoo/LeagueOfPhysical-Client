@@ -28,7 +28,6 @@ namespace LOP.Tests
             var (eyes, mouth) = ChibiFacePlacement.For(default);
             Assert.AreEqual(new Vector3(0f, 0f, 0f), (Vector3)eyes);
             Assert.AreEqual(Vector4.zero, mouth);
-            Assert.AreEqual(0.271f, eyes.w, 1e-5f);
             //  값을 안 넣은 재질(모드 밖의 몸)도 같은 그림이다.
             var material = ChibiFace.ModelFaceRenderer(body).sharedMaterial;
             Assert.Less(Vector4.Distance(eyes, material.GetVector("_EyeMove")), 1e-5f);
@@ -46,7 +45,7 @@ namespace LOP.Tests
                 var (e, m) = ChibiFacePlacement.For(default(HeadShape).With(HeadShapeItem.EyeSize, eye).With(HeadShapeItem.EyeHeight, eyeUp)
                     .With(HeadShapeItem.MouthSize, mouth).With(HeadShapeItem.MouthHeight, mouthUp));
                 //  셰이더가 하는 계산을 거꾸로 풀어, 눈의 맨 아래와 입의 맨 위가 그려지는 높이.
-                float eyeBottom = (0.278f + 0.4f * e.x + e.z) / (1f + e.x), mouthTop = (0.264f + 0.22f * m.x + m.z) / (1f + m.x);
+                float eyeBottom = (ChibiFacePlacement.EyeBottom + 0.4f * e.x + e.z) / (1f + e.x), mouthTop = (ChibiFacePlacement.MouthTop + 0.22f * m.x + m.z) / (1f + m.x);
                 Assert.Greater(eyeBottom, e.w, $"{eye} {eyeUp} {mouth} {mouthUp}");
                 Assert.Less(mouthTop, e.w, $"{eye} {eyeUp} {mouth} {mouthUp}");
             }

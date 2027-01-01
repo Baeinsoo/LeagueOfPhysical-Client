@@ -573,6 +573,12 @@ namespace LOP.Tests
             private readonly Func<LockerViewModel> open;
             public readonly EconomyStore Store;
             public bool RefuseLoadout, RefuseAppearance;
+            /// <summary>서버는 저장했는데 응답만 잃어버린다.</summary>
+            public bool LoseAppearanceResponse;
+            /// <summary>서버에 저장돼 있는 외형 — 조회가 이것을 돌려준다.</summary>
+            private CharacterAppearance onServer;
+            private CharacterAppearanceResponse Saved() => AppearanceOk(onServer.SkinColorId, onServer.HairColorId, onServer.BodyStyleId,
+                onServer.HeadShapeId, onServer.FaceStyleId, onServer.HairStyleId);
             /// <summary>있으면 첫 요청의 응답을 이것이 풀릴 때까지 붙든다.</summary>
             public UniTaskCompletionSource Hold;
 
@@ -597,8 +603,8 @@ namespace LOP.Tests
                     owned = owned.ToArray(),
                 }));
                 Store.RefreshAsync(CancellationToken.None).Forget();
-                Appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(
-                    AppearanceOk(start.SkinColorId, start.HairColorId, start.BodyStyleId, start.HeadShapeId, start.FaceStyleId, start.HairStyleId)));
+                onServer = start;
+                Appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(Saved()));
                 Appearance.RefreshAsync(CancellationToken.None).Forget();
                 open = () => new LockerViewModel(Store, Catalog, users, Appearance, Palette, async (userId, request, ct) =>
                 {
@@ -614,8 +620,10 @@ namespace LOP.Tests
                 {
                     Sent.Add($"{r.bodyStyleId}/{r.headShapeId}/{r.faceStyleId}/{r.hairStyleId}");
                     await WaitAsync();
-                    return RefuseAppearance ? new CharacterAppearanceResponse { code = ResponseCode.ACCOUNT_FROZEN }
-                        : AppearanceOk(r.skinColorId, r.hairColorId, r.bodyStyleId ?? 0, r.headShapeId, r.faceStyleId, r.hairStyleId);
+                    if (RefuseAppearance) return new CharacterAppearanceResponse { code = ResponseCode.ACCOUNT_FROZEN };
+                    onServer = new CharacterAppearance(r.skinColorId, r.hairColorId, r.bodyStyleId ?? 0, r.headShapeId ?? 0, r.faceStyleId ?? 0, r.hairStyleId ?? 0);
+                    if (LoseAppearanceResponse) { LoseAppearanceResponse = false; throw new Exception("응답 유실"); }
+                    return Saved();
                 });
                 Vm = open();
             }
@@ -762,6 +770,21 @@ namespace LOP.Tests
             hold.TrySetException(new Exception("망 끊김"));
 
             Assert.IsFalse(w.Vm.Busy.CurrentValue);
+        }
+
+        [Test]
+        public void 저장은_됐는데_응답을_잃고_화면까지_다시_열어도_앞_선택이_남는다()
+        {
+            var hold = new UniTaskCompletionSource();
+            var w = new Wardrobe(Look(1), "hat_none") { Hold = hold, LoseAppearanceResponse = true };
+            w.Pick(LockerViewModel.FaceRowId, 402);
+            w.Reopen();
+            hold.TrySetResult();
+
+            Assert.IsFalse(w.Vm.Busy.CurrentValue);
+            w.Pick(LockerViewModel.HairStyleRowId, 502);
+
+            Assert.AreEqual("1/0/402/502", w.Sent[w.Sent.Count - 1]);
         }
 
         [TestCase(LockerViewModel.BodyRowId)]

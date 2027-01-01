@@ -10,7 +10,10 @@ namespace LOP
     {
         private const float EyeCenter = 0.4f, MouthCenter = 0.22f;
         //  표정 아홉 칸을 통틀어 눈 그림의 맨 아래와 입 그림의 맨 위.
-        private const float EyeBottom = 0.278f, MouthTop = 0.264f, MinGap = 0.006f;
+        public const float EyeBottom = 0.275f, MouthTop = 0.27f;
+        /// <summary>얼굴 옆쪽에서 눈을 따라가는 것(볼의 홍조까지)의 맨 아래.</summary>
+        public const float BlushBottom = 0.235f;
+        private const float MinGap = 0.003f;
         private const float EyeGrow = 0.15f, EyeApart = 0.025f, EyeRise = 0.03f, MouthGrow = 0.2f, MouthRise = 0.025f;
 
         private static readonly int EyeMove = Shader.PropertyToID("_EyeMove"), MouthMove = Shader.PropertyToID("_MouthMove");

@@ -313,7 +313,7 @@ namespace LOP.Tests
                     float low = Mathf.Min(u[a].y, u[b].y, u[c].y), high = Mathf.Max(u[a].y, u[b].y, u[c].y);
                     bool front = (p[a].z + p[b].z + p[c].z) / 3f > 0.03f;
                     bool eye = front && Mathf.Abs(Mathf.Abs(middle.x - 0.5f) - 0.219f) < 0.11f && low > 0.285f && middle.y < 0.563f;
-                    bool mouth = front && Mathf.Abs(middle.x - 0.5f) < 0.15f && low > 0.08f && high < 0.262f;   // 입 그림의 위 끝은 0.264
+                    bool mouth = front && Mathf.Abs(middle.x - 0.5f) < 0.15f && low > 0.08f && high < 0.262f;   // 입 그림의 위 끝은 0.27
                     if (mouth) mouths++;
                     if (!eye && !mouth || u0[a].x < 0f || u0[b].x < 0f || u0[c].x < 0f) continue;
                     Vector2 ab = p[b] - p[a], ac = p[c] - p[a], ub = u[b] - u[a], uc = u[c] - u[a];

@@ -326,10 +326,10 @@ namespace LOP.UI
             catch (Exception e)
             {
                 Debug.LogWarning($"[LockerViewModel] Failed to set loadout. error: {e.Message}");
-                if (_disposed) return false;
-                _message.Value = EconomyMessages.For(0);
-                //  서버는 바꿨는데 응답만 잃었을 수 있다 — 진실은 다시 물어봐야 안다.
-                RefreshStore();
+                if (!_disposed) _message.Value = EconomyMessages.For(0);
+                //  서버는 바꿨는데 응답만 잃었을 수 있다 — 진실은 다시 물어봐야 안다. 받을 때까지 저장 중으로 두어,
+                //  다시 연 화면이 낡은 값을 실어 보내지 않게 한다.
+                await _store.RefreshAsync(CancellationToken.None);
                 return false;
             }
 
@@ -340,9 +340,8 @@ namespace LOP.UI
                 return true;   // 닫혔어도 성공은 성공 — 이어서 보낼 요청이 남아 있으면 마저 보낸다
             }
 
-            if (_disposed) return false;
-            _message.Value = EconomyMessages.For(response?.code ?? 0);
-            RefreshStore();
+            if (!_disposed) _message.Value = EconomyMessages.For(response?.code ?? 0);
+            await _store.RefreshAsync(CancellationToken.None);
             return false;
         }
 
@@ -363,9 +362,8 @@ namespace LOP.UI
             catch (Exception e)
             {
                 Debug.LogWarning($"[LockerViewModel] Failed to set appearance. error: {e.Message}");
-                if (_disposed) return false;
-                _message.Value = EconomyMessages.For(0);
-                _appearance.RefreshAsync(_cts.Token).Forget();
+                if (!_disposed) _message.Value = EconomyMessages.For(0);
+                await _appearance.ReloadAsync();
                 return false;
             }
 
@@ -376,9 +374,8 @@ namespace LOP.UI
                 return true;
             }
 
-            if (_disposed) return false;
-            _message.Value = EconomyMessages.For(response?.code ?? 0);
-            _appearance.RefreshAsync(_cts.Token).Forget();
+            if (!_disposed) _message.Value = EconomyMessages.For(response?.code ?? 0);
+            await _appearance.ReloadAsync();
             return false;
         }
 

@@ -70,6 +70,14 @@ namespace LOP
             }
         }
 
+        /// <summary>변경이 됐는지 모를 때(응답을 잃음) 서버 값을 다시 받는다. 변경보다 먼저 떠난 조회가 뒤늦게 덮지 않게 버리고,
+        /// 화면이 닫혀도 끝까지 받는다.</summary>
+        public UniTask<bool> ReloadAsync()
+        {
+            _changes++;
+            return RefreshAsync(CancellationToken.None);
+        }
+
         /// <summary>변경 응답 반영. 거절 응답이면 아무것도 안 바뀐다.</summary>
         public void Apply(CharacterAppearanceResponse response)
         {

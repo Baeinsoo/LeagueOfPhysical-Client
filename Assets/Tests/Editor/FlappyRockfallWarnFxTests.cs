@@ -249,11 +249,14 @@ public class FlappyRockfallWarnFxTests
         tick = 0; fx.Tick(0.016f);
         Assert.AreEqual(30f, look.localEulerAngles.z, 0.01f);
         tick = 50; fx.Tick(0.016f);
-        Assert.AreEqual(30f + FlappyRockfallWarnFx.RockSpin, look.localEulerAngles.z, 0.1f, "1초에 43도");
+        Assert.AreEqual(30f - FlappyRockfallWarnFx.RockSpin, Mathf.DeltaAngle(0f, look.localEulerAngles.z), 0.1f, "1초에 43도, 기운 쪽의 반대로 — 거꾸로 뒤집히지 않는다");
         Assert.AreEqual(0f, ball.transform.eulerAngles.z, 1e-4f, "판정은 그대로");
         tick = 95; fx.Tick(0.016f);
         Assert.AreEqual(30f, look.localEulerAngles.z, 0.01f, "숨은 동안 처음 자세");
         Assert.AreEqual(30f, fx.PeekOf(rf).transform.eulerAngles.z, 0.01f, "비집고 나온 그림도 떨어질 때와 같은 자세");
+        tick = 150; fx.Tick(0.016f);
+        fx.Dispose();
+        Assert.AreEqual(30f, look.localEulerAngles.z, 0.01f, "연출이 사라지면 처음 자세로 돌려놓는다");
     }
 
     [Test]

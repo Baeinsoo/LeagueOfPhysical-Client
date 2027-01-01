@@ -51,7 +51,7 @@ namespace LOP
         private readonly List<(Transform t, float speed)> spins = new List<(Transform, float)>(), drillSpins = new List<(Transform, float)>();
         private readonly List<FlappyCycleMover> diggers = new List<FlappyCycleMover>();
         private readonly Dictionary<FlappyCycleMover, List<(Transform t, Vector3 home)>> wheelLooks = new Dictionary<FlappyCycleMover, List<(Transform, Vector3)>>();
-        private sealed class Runner { public FlappyPathMover Mover; public float[] Travelled; public readonly List<(Transform t, float radius)> Wheels = new List<(Transform, float)>(); public readonly List<Transform> Tilts = new List<Transform>(); }
+        private sealed class Runner { public FlappyPathMover Mover; public string Name; public float[] Travelled; public readonly List<(Transform t, float radius)> Wheels = new List<(Transform, float)>(); public readonly List<Transform> Tilts = new List<Transform>(); }
         private readonly Dictionary<FlappyPathMover, Runner> runners = new Dictionary<FlappyPathMover, Runner>();
         private readonly List<FlappyPathMover> windy = new List<FlappyPathMover>();
         private readonly Dictionary<FlappyCycleMover, bool> wasMoving = new Dictionary<FlappyCycleMover, bool>(), wasAlarmed = new Dictionary<FlappyCycleMover, bool>();
@@ -200,7 +200,7 @@ namespace LOP
             {
                 var mover = t.GetComponentInParent<FlappyPathMover>();
                 if (mover == null || mover.Path == null) { return; }
-                if (runners.TryGetValue(mover, out Runner runner) == false) { runners[mover] = runner = new Runner { Mover = mover, Travelled = Travelled(mover.Path) }; }
+                if (runners.TryGetValue(mover, out Runner runner) == false) { runners[mover] = runner = new Runner { Mover = mover, Name = mover.name, Travelled = Travelled(mover.Path) }; }
                 if (t.name.StartsWith(TiltPrefix, StringComparison.Ordinal)) { runner.Tilts.Add(t); }
                 else if (float.TryParse(t.name.Substring(RollPrefix.Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float radius) && radius > 0f) { runner.Wheels.Add((t, radius)); }
                 probe = t;
@@ -252,10 +252,10 @@ namespace LOP
         private bool Approaching(Beacon b)
         {
             float lamp = b.Renderer.transform.position.x;
-            foreach (FlappyPathMover m in runners.Keys)
+            foreach (Runner r in runners.Values)
             {
-                float ahead = m.transform.position.x - lamp;
-                if (ahead > 0f && ahead < b.Lead && m.Speed < 0f && m.name.StartsWith(b.Coming, StringComparison.Ordinal)) { return true; }
+                float ahead = r.Mover.transform.position.x - lamp;
+                if (ahead > 0f && ahead < b.Lead && r.Mover.Speed < 0f && r.Name.StartsWith(b.Coming, StringComparison.Ordinal)) { return true; }
             }
             return false;
         }

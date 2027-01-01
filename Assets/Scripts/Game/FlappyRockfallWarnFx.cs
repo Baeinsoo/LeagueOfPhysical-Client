@@ -333,7 +333,7 @@ namespace LOP
         {
             if (rf == null) { return; }
             Transform look = rf.Rock != null ? rf.Rock.Find("Look") : null, band = rf.transform.Find(BandName);
-            if (look != null) { looks[rf] = (look, look.localRotation); }
+            if (look != null && rf.Rock.GetComponentInChildren<SphereCollider>() != null) { looks[rf] = (look, look.localRotation); }   // 네모 판정은 돌리면 그림과 어긋난다
             if (band != null && band.TryGetComponent(out MeshRenderer r)) { bands[rf] = r; }
         }
 
@@ -356,12 +356,12 @@ namespace LOP
             band.SetPropertyBlock(block);
         }
 
-        //  그림만 돈다. 판정이 공인 바위만 — 네모 판정은 돌리면 그림과 어긋난다.
+        //  그림만 돈다. 처음 기운 쪽의 반대로 돌아, 떨어지는 동안 거꾸로 뒤집히지 않는다.
         private void SpinRock(FlappyRockfall rf, long tick, float tickSeconds)
         {
-            if (looks.TryGetValue(rf, out var look) == false || look.t == null || rf.Rock.GetComponentInChildren<SphereCollider>() == null) { return; }
+            if (looks.TryGetValue(rf, out var look) == false || look.t == null) { return; }
             bool falling = FlappyRockfallCurve.FallingAt(rf.Period, rf.Speed, rf.Drop, rf.Phase, tick, tickSeconds, out float fallen);
-            float way = Mathf.DeltaAngle(0f, look.home.eulerAngles.z) >= 0f ? 1f : -1f;
+            float way = Mathf.DeltaAngle(0f, look.home.eulerAngles.z) >= 0f ? -1f : 1f;
             look.t.localRotation = falling ? look.home * Quaternion.Euler(0f, 0f, way * RockSpin * fallen / rf.Speed) : look.home;
         }
 
@@ -412,6 +412,8 @@ namespace LOP
             peeks.Clear();
             windowSeen.Clear();
             spawnDebt.Clear();
+            foreach (var look in looks.Values) { if (look.t != null) { look.t.localRotation = look.home; } }
+            foreach (var band in bands.Values) { if (band != null) { band.enabled = false; } }
             looks.Clear();
             bands.Clear();
         }

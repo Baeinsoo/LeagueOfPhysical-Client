@@ -35,27 +35,44 @@ namespace LOP
             var fit = visual.GetComponent<ChibiHeadFit>();
             if (fit == null)
             {
-                if (shape.IsDefault) return;
+                if (!NeedsFit(visual, shape)) return;
                 fit = visual.AddComponent<ChibiHeadFit>();
             }
-            fit.Shape = shape;
-            if (fit.set != null)
+            fit.Remember(shape);
+            if (fit.set != null) fit.Refresh();
+            else fit.LoadThenRefresh();
+        }
+
+        /// <summary>만든 그대로 보여도 되는 몸이면 false — 자료를 불러올 필요도 없다.</summary>
+        public static bool NeedsFit(GameObject visual, HeadShape shape)
+        {
+            if (!shape.IsDefault) return true;
+            bool overHair = false, otherHair = false;
+            foreach (var r in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                fit.Refresh();
-                return;
+                if (!r.gameObject.activeSelf) continue;
+                overHair |= r.name.StartsWith(HeadFitSet.OverHairPrefix, StringComparison.Ordinal);
+                otherHair |= r.name.StartsWith(HeadFitSet.HairPrefix, StringComparison.Ordinal) && r.name != HeadFitSet.ReferenceHair;
             }
-            if (fit.loading.IsValid()) return;   // 불러온 뒤 마지막 얼굴형으로 맞춘다
-            fit.loading = Addressables.LoadAssetAsync<HeadFitSet>(HeadFitSet.Address);
-            fit.loading.Completed += h =>
+            return overHair && otherHair;
+        }
+
+        private void LoadThenRefresh()
+        {
+            if (loading.IsValid()) return;   // 불러온 뒤 마지막 얼굴형으로 맞춘다
+            loading = Addressables.LoadAssetAsync<HeadFitSet>(HeadFitSet.Address);
+            loading.Completed += h =>
             {
-                if (fit == null) return;
+                if (this == null) return;
                 if (h.Status != AsyncOperationStatus.Succeeded)
                 {
-                    Debug.LogWarning("[HeadFit] 얼굴형 자료를 못 받았다 — 기본 얼굴로 둔다: " + HeadFitSet.Address);
+                    Debug.LogWarning("[HeadFit] 얼굴형 자료를 못 받았다 — 다음에 입힐 때 다시 받는다: " + HeadFitSet.Address);
+                    loading = default;
+                    Addressables.Release(h);
                     return;
                 }
-                fit.set = h.Result;
-                fit.Refresh();
+                set = h.Result;
+                Refresh();
             };
         }
 
@@ -65,18 +82,18 @@ namespace LOP
             var fit = visual.GetComponent<ChibiHeadFit>();
             if (fit == null) fit = visual.AddComponent<ChibiHeadFit>();
             fit.set = set;
-            fit.Shape = shape;
+            fit.Remember(shape);
             fit.Refresh();
             return fit;
         }
 
+        //  복제본만 적힌 얼굴형을 들고 깨어난다.
         private void Awake()
         {
-            if (shapeValues.Length == 0 || set == null) return;
+            if (shapeValues.Length == 0) return;
             var shape = default(HeadShape);
             for (int i = 0; i < shapeValues.Length; i++) shape = shape.With((HeadShapeItem)i, shapeValues[i]);
-            Shape = shape;
-            Refresh();
+            Apply(gameObject, shape);
         }
 
         private void OnDestroy()
@@ -85,16 +102,37 @@ namespace LOP
             if (loading.IsValid()) Addressables.Release(loading);
         }
 
+        private void Remember(HeadShape shape)
+        {
+            Shape = shape;
+            shapeValues = new int[HeadShape.ItemCount];
+            for (int i = 0; i < shapeValues.Length; i++) shapeValues[i] = shape[(HeadShapeItem)i];
+        }
+
         private void Refresh()
         {
-            shapeValues = new int[HeadShape.ItemCount];
-            for (int i = 0; i < shapeValues.Length; i++) shapeValues[i] = Shape[(HeadShapeItem)i];
-
             //  새것을 잡은 뒤에 놓는다 — 먼저 놓으면 그대로 쓸 메시까지 지웠다 다시 만든다.
             var old = new List<HeadFitMeshCache.Key>(held);
             held.Clear();
-
             var renderers = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            try
+            {
+                Wear(renderers);
+                MoveSpots(renderers, Shape);
+            }
+            catch (InvalidOperationException e)
+            {
+                //  묶은 자료와 몸이 어긋났다. 일부만 맞추면 머리카락이 어긋나 보이니 통째로 기본 얼굴로 둔다.
+                Debug.LogError(e.Message);
+                foreach (var r in renderers) if (set.BindingOf(r.name) != null) r.sharedMesh = SourceOf(r);
+                MoveSpots(renderers, default);
+                Release(held);
+            }
+            Release(old);
+        }
+
+        private void Wear(SkinnedMeshRenderer[] renderers)
+        {
             string hair = Array.Find(renderers, r => r.gameObject.activeSelf && set.HairCageOf(r.name) != null)?.name;
             foreach (var r in renderers)
             {
@@ -112,8 +150,6 @@ namespace LOP
                 r.sharedMesh = HeadFitMeshCache.Shared.Acquire(key, () => BuildMesh(source, r.bones, under));
                 held.Add(key);
             }
-            MoveSpots(renderers);
-            Release(old);
         }
 
         private Mesh BuildMesh(Mesh source, Transform[] bones, string hair)
@@ -130,19 +166,25 @@ namespace LOP
             return r.sharedMesh;
         }
 
-        private void MoveSpots(SkinnedMeshRenderer[] renderers)
+        private void MoveSpots(SkinnedMeshRenderer[] renderers, HeadShape shape)
         {
             foreach (var r in renderers)
             {
                 if (set.BindingOf(r.name) == null) continue;
                 int bone = Array.FindIndex(r.bones, b => b.name == "Head");
                 if (bone < 0) continue;
+                var head = r.bones[bone];
                 var toHead = SourceOf(r).bindposes[bone];
-                var moved = HeadFitMeshBuilder.MoveSpots(set, Shape);
+                var moved = HeadFitMeshBuilder.MoveSpots(set, shape);
                 for (int i = 0; i < moved.Length; i++)
                 {
-                    var spot = r.bones[bone].Find(set.spots[i].name);
-                    if (spot != null) spot.localPosition = toHead.MultiplyPoint3x4(moved[i]);
+                    var spot = head.Find(set.spots[i].name);
+                    if (spot == null) continue;
+                    var to = toHead.MultiplyPoint3x4(moved[i]);
+                    //  모자는 얹을 때 정수리 자리를 한 번 베껴 간다(ChibiLookApplier) — 이미 얹혀 있으면 같이 옮긴다.
+                    var hat = spot.name == ChibiHeadSpots.HatAnchorName ? head.Find(ChibiLookApplier.HatChildName) : null;
+                    if (hat != null) hat.localPosition += to - spot.localPosition;
+                    spot.localPosition = to;
                 }
                 return;
             }

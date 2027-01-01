@@ -15,17 +15,19 @@ namespace LOP
             public readonly Mesh Source;
             public readonly string Hair;
             public readonly HeadShape Shape;
+            private readonly int hash;   // 원본이 먼저 내려가도 놓을 때 같은 항목을 찾게 만들 때 정해 둔다
 
             public Key(Mesh source, string hair, HeadShape shape)
             {
                 Source = source;
                 Hair = hair;
                 Shape = shape;
+                hash = HashCode.Combine(source.GetInstanceID(), hair, shape);
             }
 
             public bool Equals(Key other) => ReferenceEquals(Source, other.Source) && Hair == other.Hair && Shape == other.Shape;
             public override bool Equals(object obj) => obj is Key other && Equals(other);
-            public override int GetHashCode() => HashCode.Combine(Source != null ? Source.GetInstanceID() : 0, Hair, Shape);
+            public override int GetHashCode() => hash;
         }
 
         private sealed class Entry

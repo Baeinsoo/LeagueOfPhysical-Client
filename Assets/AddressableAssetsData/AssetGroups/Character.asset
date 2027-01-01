@@ -40,6 +40,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e43238f93117f5e45ad5ad53f5f0e462
+    m_Address: Assets/Characters/Chibi/HeadFitSet.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e6ec86200e220489fba7ff3587c15653
     m_Address: Assets/Art/Mounts/WingBird/WingBirdBlue.prefab
     m_ReadOnly: 0

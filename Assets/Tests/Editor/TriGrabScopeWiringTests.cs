@@ -82,7 +82,7 @@ namespace LOP.Tests
             builder.RegisterInstance<LOP.UI.IWindowManager>(new FakeWindowManager());
             builder.RegisterInstance<GameFramework.Runner.IRunner>(new FakeRunnerForWiring());
             builder.RegisterInstance(new CosmeticCatalog(md));
-            builder.RegisterInstance(new AppearanceColorPalette(md));
+            builder.RegisterInstance(new AppearanceCatalog(md));
             builder.RegisterInstance<MessagePipe.ISubscriber<LOP.Event.Entity.EntityCreated>>(new FakeSubscriber<LOP.Event.Entity.EntityCreated>());
             builder.RegisterInstance<MessagePipe.ISubscriber<TriGrabRingStateToC>>(new FakeSubscriber<TriGrabRingStateToC>());
             builder.RegisterInstance<MessagePipe.ISubscriber<LeaveMatchToC>>(new FakeSubscriber<LeaveMatchToC>());
@@ -143,7 +143,7 @@ namespace LOP.Tests
             builder.RegisterInstance<LOP.UI.IWindowManager>(new FakeWindowManager());
             builder.RegisterInstance<GameFramework.Runner.IRunner>(new FakeRunnerForWiring());
             builder.RegisterInstance(new CosmeticCatalog(md));
-            builder.RegisterInstance(new AppearanceColorPalette(md));
+            builder.RegisterInstance(new AppearanceCatalog(md));
             builder.RegisterInstance<MessagePipe.ISubscriber<LOP.Event.Entity.EntityCreated>>(new FakeSubscriber<LOP.Event.Entity.EntityCreated>());
             builder.RegisterInstance<MessagePipe.ISubscriber<BrickWallStateToC>>(new FakeSubscriber<BrickWallStateToC>());
             builder.RegisterInstance(new MatchRecordSheet(() => (13, 24), new FakePersonalRecordStore()));
@@ -191,7 +191,7 @@ namespace LOP.Tests
             builder.RegisterInstance<LOP.UI.IWindowManager>(new FakeWindowManager());
             builder.RegisterInstance<GameFramework.Runner.IRunner>(new FakeRunnerForWiring());
             builder.RegisterInstance(new CosmeticCatalog(md));
-            builder.RegisterInstance(new AppearanceColorPalette(md));
+            builder.RegisterInstance(new AppearanceCatalog(md));
             builder.RegisterInstance<MessagePipe.ISubscriber<LOP.Event.Entity.EntityCreated>>(new FakeSubscriber<LOP.Event.Entity.EntityCreated>());
             builder.RegisterInstance<MessagePipe.ISubscriber<PalmTrainingStateToC>>(new FakeSubscriber<PalmTrainingStateToC>());
             builder.RegisterInstance(new MatchRecordSheet(() => (14, 27), new FakePersonalRecordStore()));

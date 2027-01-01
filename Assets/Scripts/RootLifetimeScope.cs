@@ -78,7 +78,7 @@ namespace LOP
             // 주입받는 쪽(Lobby/Room/게임 스코프)은 전부 Entrance가 끝난 뒤에만 생기므로 테이블은
             // 이미 차 있다 — Root가 뜨는 시점엔 아무도 resolve하지 않는다.
             builder.Register<CosmeticCatalog>(Lifetime.Singleton);
-            builder.Register<AppearanceColorPalette>(Lifetime.Singleton);
+            builder.Register<AppearanceCatalog>(Lifetime.Singleton);
             //  경기 씬이 맡긴 한 번짜리 안내(예: 끊긴 사이 판이 끝남) — 로비 홈이 꺼내 보여 준다.
             builder.Register<LobbyNotice>(Lifetime.Singleton);
             //  끊김 한 번이 이어지는 동안의 재접속 기록 — 경기 씬을 다시 띄워도 이어서 센다.

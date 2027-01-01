@@ -20,6 +20,8 @@ namespace LOP.Tests
 
         public static LOP.MasterData.TbAppearanceColor AppearanceColors => new LOP.MasterData.TbAppearanceColor(Read("tbappearancecolor"));
 
+        public static LOP.MasterData.TbAppearancePart AppearanceParts => new LOP.MasterData.TbAppearancePart(Read("tbappearancepart"));
+
         private static ByteBuf Read(string file) => new ByteBuf(File.ReadAllBytes(Path.GetFullPath(Folder + file + ".bytes")));
     }
 }

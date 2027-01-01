@@ -18,6 +18,8 @@ namespace LOP
         [Inject] private EntityRenderClock renderClock;
         [Inject] private AbilityDataProvider abilityDataProvider;
         [Inject] private LOP.MasterData.LOPMasterData masterData;
+        [Inject] private CosmeticCatalog cosmeticCatalog;
+        [Inject] private AppearanceCatalog appearanceCatalog;
 
         public void SetEntityId(string entityId)
         {
@@ -232,7 +234,7 @@ namespace LOP
             visualGameObject = Instantiate(handle.Result, transform);
             var worldEntity = entityRegistry.Get(entityId);
             //  옷·색을 입히지 않는 모드(넉백·카드 러시·말 활쏘기)에서도 고른 캐릭터로 보이게 여기서 고른다.
-            ChibiDresser.ShowBody(visualGameObject, ChibiBodyStyles.Resolve(worldEntity?.Get<PlayerLook>()?.CharacterAppearance.BodyStyleId ?? 0));
+            ChibiDresser.ShowBody(visualGameObject, ChibiLookApplier.PartsFor(worldEntity?.Get<PlayerLook>(), cosmeticCatalog, appearanceCatalog));
             if (worldEntity != null)
             {
                 visualGameObject.transform.position = GameFramework.World.EntityMotionExtensions.GetPosition(worldEntity);

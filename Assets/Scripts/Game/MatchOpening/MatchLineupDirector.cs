@@ -21,7 +21,7 @@ namespace LOP
         private readonly IGameDataStore gameDataStore;
         private readonly IRoomDataStore room;
         private readonly CosmeticCatalog catalog;
-        private readonly AppearanceColorPalette palette;
+        private readonly AppearanceCatalog appearanceCatalog;
         private readonly IMatchLineupStage stage;
         private readonly MatchLineupState state;
         private readonly IWindowManager windows;
@@ -35,7 +35,7 @@ namespace LOP
         private double? playingSince;
 
         public MatchLineupDirector(MatchStartState start, GameFramework.Runner.IRunner runner, GameFramework.World.EntityRegistry registry,
-            ActorRegistry actors, IGameDataStore gameDataStore, IRoomDataStore room, CosmeticCatalog catalog, AppearanceColorPalette palette,
+            ActorRegistry actors, IGameDataStore gameDataStore, IRoomDataStore room, CosmeticCatalog catalog, AppearanceCatalog appearanceCatalog,
             IMatchLineupStage stage, MatchLineupState state, IWindowManager windows, MatchLoadingViewModel loading)
         {
             this.loading = loading;
@@ -46,7 +46,7 @@ namespace LOP
             this.gameDataStore = gameDataStore;
             this.room = room;
             this.catalog = catalog;
-            this.palette = palette;
+            this.appearanceCatalog = appearanceCatalog;
             this.stage = stage;
             this.state = state;
             this.windows = windows;
@@ -121,7 +121,7 @@ namespace LOP
                 return;
             }
             state.Pair = LineupTimeline.At(secondsIn, players).NamedPair;
-            set.BuildNext(catalog, palette);
+            set.BuildNext(catalog, appearanceCatalog);
             foreach (var actor in actors.All) set.Hide(actor.visualGameObject);
             set.HideHeldByCamera();
             set.Pose(secondsIn);

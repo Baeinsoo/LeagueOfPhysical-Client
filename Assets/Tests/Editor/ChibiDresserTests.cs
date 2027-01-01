@@ -13,7 +13,7 @@ namespace LOP.Tests
         private static CosmeticCatalog Catalog() =>
             new CosmeticCatalog(TestEconomyTables.Cosmetics, TestEconomyTables.CosmeticSlots, TestEconomyTables.Currencies);
 
-        private static AppearanceColorPalette Palette() => new AppearanceColorPalette(TestEconomyTables.AppearanceColors);
+        private static AppearanceCatalog Palette() => new AppearanceCatalog(TestEconomyTables.AppearanceColors, TestEconomyTables.AppearanceParts);
 
         private static void AssertTop(GameObject go, Color want)
         {

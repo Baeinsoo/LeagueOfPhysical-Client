@@ -5,7 +5,7 @@ using UnityEngine;
 namespace LOP
 {
     /// <summary>
-    /// 장독 와장창 관중 — 도깨비 마을 주민 열 종. 앞 두 줄은 자세한 모델, 뒤 두 줄은 단순한 모델로 앉힌다.
+    /// 장독 와장창 관중 — 도깨비 마을 주민 열 종. 앞줄은 가장 매끈한 모델, 둘째 줄은 중간, 그 뒤는 단순한 모델로 앉힌다.
     /// 부채꼴마다 두 패로 합쳐 한 번에 그리고 패마다 들썩 박자가 다르다. 저승사자는 앞줄에만 띄엄띄엄 앉아, 뛰지 않고 그 자리에서 손뼉만 친다.
     /// </summary>
     public sealed class BrickStageCrowd : IDisposable
@@ -32,7 +32,6 @@ namespace LOP
         /// <summary>둘레를 나눈 부채꼴 수. 파도(폭 약 0.24 라디안)가 묶음 하나보다 넓게.</summary>
         private const int Groups = 30;
         private const int ReaperArcs = 6;
-        private const int DetailedRows = 2;
         private const float Spacing = 0.8f, CameraGap = BrickStagePlace.CameraGap + 0.06f;
         /// <summary>돌문이 맨 앞줄에서 차지하는 반폭(m, 사람 반폭까지). 둘째 줄부터는 문 뒤로 앉는다.</summary>
         private const float GateHalfWidth = 1.9f;
@@ -106,6 +105,11 @@ namespace LOP
             if (material == null)
             {
                 material = BrickStagePlace.Calm("BrickStage_Crowd", Resources.Load<Texture2D>(Folder + "Crowd"), new Color(1f, 1.03f, 1.14f));
+                //  명암은 그림에 이미 그려져 있어 게임 빛은 옅게만 더한다.
+                if (material.HasProperty("_ShadowColor")) material.SetColor("_ShadowColor", BrickWallLook.Hex("#d3d4f0"));
+                if (material.HasProperty("_Softness")) material.SetFloat("_Softness", 0.2f);
+                if (material.HasProperty("_Gloss")) material.SetFloat("_Gloss", 0f);
+                if (material.HasProperty("_RimStrength")) material.SetFloat("_RimStrength", 0.12f);
                 foreach (var m in Resources.LoadAll<Mesh>(Folder + "Crowd")) models[m.name] = m;
             }
             var seats = Plan(standRadius);
@@ -182,7 +186,7 @@ namespace LOP
         /// <summary>지금 저승사자들의 모양(0 막대, 1 손 벌림, 2 손 모음. 시험용).</summary>
         public int ReaperPose(int arc) => Array.FindIndex(reapers[arc], g => g.activeSelf);
 
-        public static string ModelName(Kind kind, int row, string pose) => row < DetailedRows ? $"{kind}_{pose}_Near" : $"{kind}_Up_Far";
+        public static string ModelName(Kind kind, int row, string pose) => row == 0 ? $"{kind}_{pose}_Near" : row == 1 ? $"{kind}_{pose}_Mid" : $"{kind}_Up_Far";
 
         private Mesh ModelOf(Seat s, string pose) => models.TryGetValue(ModelName(s.Kind, s.Row, pose), out var m) ? m : null;
 

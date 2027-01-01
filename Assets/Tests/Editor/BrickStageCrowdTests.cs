@@ -54,7 +54,7 @@ namespace LOP.Tests
         {
             var models = Resources.LoadAll<Mesh>(BrickStageCrowd.Folder + "Crowd").ToDictionary(m => m.name);
             foreach (BrickStageCrowd.Kind k in Enum.GetValues(typeof(BrickStageCrowd.Kind)))
-                foreach (int row in k == BrickStageCrowd.Kind.Reaper ? new[] { 0 } : new[] { 0, 3 })
+                foreach (int row in k == BrickStageCrowd.Kind.Reaper ? new[] { 0 } : new[] { 0, 1, 3 })
                     foreach (string pose in k == BrickStageCrowd.Kind.Reaper ? new[] { "Up", "Rest", "Clap" } : new[] { "Up", "Rest" })
                     {
                         string name = BrickStageCrowd.ModelName(k, row, pose);
@@ -62,7 +62,7 @@ namespace LOP.Tests
                         Assert.IsTrue(m.isReadable, name + " 를 합치려면 읽을 수 있어야 한다");
                         Assert.AreEqual(0f, m.bounds.min.y, 0.04f, name + " 발");
                         Assert.That(m.bounds.max.y, Is.InRange(0.65f, 1.1f), name + " 키");
-                        Assert.Less(m.triangles.Length / 3, name.EndsWith("Far") ? 1000 : 2900, name + " 삼각형");
+                        Assert.Less(m.triangles.Length / 3, name.EndsWith("Far") ? 900 : name.EndsWith("Mid") ? 2000 : 4000, name + " 삼각형");
                     }
             Assert.IsNotNull(Resources.Load<Texture2D>(BrickStageCrowd.Folder + "Crowd"));
         }

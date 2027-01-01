@@ -6,6 +6,7 @@ namespace LOP
 {
     /// <summary>
     /// 절벽 양궁 — 모두 쏘고 나면 남의 화살을 못 쏜 순서로 하나씩 보여 준다. 활에서 날아와 꽂히고 "이름 점수"가 뜬다.
+    /// 세트 맵은 남의 화살이 바로 보이므로(<see cref="ArcheryArrowView"/>) 여기서는 몇 발 쐈는지만 센다.
     /// 언제 꽂히는지는 서버와 같은 시간표(<see cref="ArcheryResultShow"/>)를 따른다. 점수는 이미 정해져 있고 그림만 그린다.
     /// </summary>
     public sealed class ArcheryRevealView : ILateTickable, System.IDisposable
@@ -39,7 +40,8 @@ namespace LOP
         private readonly Queue<ArcheryScorePop> pops = new Queue<ArcheryScorePop>();
         private readonly Dictionary<Color, Material[]> materials = new Dictionary<Color, Material[]>();
         private readonly List<ArcheryTarget> targets = new List<ArcheryTarget>();
-        private readonly HashSet<(string shooter, int round)> shots = new HashSet<(string, int)>();
+        private readonly HashSet<(string shooter, long fireTick)> seen = new HashSet<(string, long)>();
+        private readonly Dictionary<(string shooter, int round), int> shots = new Dictionary<(string, int), int>();
         private Mesh mesh;
         private int seenVersion;
 
@@ -59,7 +61,10 @@ namespace LOP
         public bool TryTakePop(out ArcheryScorePop pop) => pops.TryDequeue(out pop);
 
         /// <summary>그 라운드에 화살을 쐈나.</summary>
-        public bool HasShot(string id, int round) => shots.Contains((id, round));
+        public bool HasShot(string id, int round) => ShotCount(id, round) > 0;
+
+        /// <summary>그 라운드에 몇 발을 쐈나.</summary>
+        public int ShotCount(string id, int round) => shots.TryGetValue((id, round), out int count) ? count : 0;
 
         public void LateTick()
         {
@@ -72,7 +77,15 @@ namespace LOP
             long start = world.GameplayStartTick;
             foreach (var shot in world.Shots)
             {
-                shots.Add((shot.ShooterId, course.IndexAt(shot.FireTick, start)));
+                if (seen.Add((shot.ShooterId, shot.FireTick)))
+                {
+                    int round = course.IndexAt(shot.FireTick, start);
+                    shots[(shot.ShooterId, round)] = Mathf.Min(course.ArrowsPerStand, ShotCount(shot.ShooterId, round) + 1);
+                }
+            }
+            if (course.IsSetLanes)
+            {
+                return;
             }
             if (tracker.Version != seenVersion)
             {
@@ -164,7 +177,7 @@ namespace LOP
             if (a.Arrow.activeSelf != visible) { a.Arrow.SetActive(visible); }
             if (a.Landed)
             {
-                Quaternion swing = wobble.RotationOf(a.Wave, target.Facing, feel.wobbleYaw, feel.wobbleRoll);
+                Quaternion swing = wobble.RotationOf(a.Wave, target.SlotIndex, target.Facing, feel.wobbleYaw, feel.wobbleRoll);
                 a.Arrow.transform.SetPositionAndRotation(center + swing * offset, swing * a.Rotation);
                 return;
             }
@@ -182,7 +195,7 @@ namespace LOP
                                              at + facing * 0.2f + Vector3.up * 0.25f));
             if (a.Placement.Hit)
             {
-                wobble.Kick(a.Wave, (a.Offset.x > 0f ? -1f : 1f) * feel.wobbleOtherKick);
+                wobble.Kick(a.Wave, 0, (a.Offset.x > 0f ? -1f : 1f) * feel.wobbleOtherKick);
                 sound.Play(ArcherySfx.CliffThunk, 0.33f);
             }
             else if (a.Arrow != null)

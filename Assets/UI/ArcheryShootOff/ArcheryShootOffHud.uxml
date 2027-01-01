@@ -10,6 +10,11 @@
                 <ui:VisualElement class="shootoff-time" picking-mode="Ignore">
                     <ui:VisualElement name="time-fill" class="shootoff-time-fill" picking-mode="Ignore" />
                 </ui:VisualElement>
+                <!-- 세트 맵만 — 내가 쏜 화살마다의 점수와 합계, 걸린 위험. -->
+                <ui:VisualElement name="shots" class="shootoff-shots" picking-mode="Ignore">
+                    <ui:Label name="sum" class="shootoff-sum" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="risk" class="shootoff-risk" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
         <!-- 내 화살의 점수 — "10점!", "아깝다! 9점", "빗나감". -->

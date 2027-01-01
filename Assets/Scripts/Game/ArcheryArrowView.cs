@@ -22,6 +22,7 @@ namespace LOP
         private readonly ArcheryFeelSettings feel;
         private readonly ArcheryShootOffCameraRig cameraRig;
         private readonly IPlayerContext playerContext;
+        private readonly ArcheryPlankBoard board;
 
         //  로빈 후드로 쪼개진 화살 — 한 화살은 한 번만 쪼개진다.
         private readonly HashSet<(string, long)> split = new HashSet<(string, long)>();
@@ -109,8 +110,9 @@ namespace LOP
                                 ArcheryConsumed consumed, ArcheryArrowStickSystem stickSystem,
                                 ArcheryCourse course, ArcheryArrowLandings landings,
                                 ArcheryShootOffCameraRig cameraRig, ArcheryTargetWobble wobble, ArcheryTargetClock targetClock,
-                                ArcheryFeelSettings feel, IPlayerContext playerContext)
+                                ArcheryFeelSettings feel, IPlayerContext playerContext, ArcheryPlankBoard board)
         {
+            this.board = board;
             this.targetClock = targetClock;
             this.playerContext = playerContext;
             this.wobble = wobble;
@@ -146,6 +148,22 @@ namespace LOP
                 _arrowMaterials = course.IsShootOff ? ArcheryArrowMesh.BuildToyMaterials(ArcheryPlankColors.Mine) : ArcheryArrowMesh.BuildMaterials();
             }
             return _arrowMaterials;
+        }
+
+        //  세트 맵은 모두의 화살이 나란한 레인에 바로 보인다. 누구 것인지는 깃과 꽁무니 공의 색으로 안다.
+        private readonly Dictionary<Color, Material[]> _ownerMaterials = new Dictionary<Color, Material[]>();
+        private Mesh _tailMesh;
+
+        private void DressByOwner(GameObject arrow, MeshRenderer renderer, string shooterId)
+        {
+            Color color = ArcheryPlankColors.Of(board.Ids, shooterId, playerContext.entityId);
+            if (_ownerMaterials.TryGetValue(color, out var materials) == false)
+            {
+                _ownerMaterials[color] = materials = ArcheryArrowMesh.BuildToyMaterials(color);
+            }
+            renderer.sharedMaterials = materials;
+            _tailMesh = _tailMesh != null ? _tailMesh : ArcheryArrowMesh.BuildToyTail();
+            ArcheryShapeBuilder.Place("tail", arrow.transform, _tailMesh, materials[materials.Length - 1]);
         }
 
         public void LateTick()
@@ -184,9 +202,10 @@ namespace LOP
             {
                 var key = (shots[i].ShooterId, shots[i].FireTick);
                 seenKeys.Add(key);
-                if (course.IsShootOff && shots[i].ShooterId != playerContext.entityId)
+                bool mine = shots[i].ShooterId == playerContext.entityId;
+                if (course.IsShootOff && course.IsSetLanes == false && mine == false)
                 {
-                    continue;   // 남의 화살은 모두 쏜 뒤에 하나씩 보여 준다(ArcheryRevealView)
+                    continue;   // 한 발 맵: 남의 화살은 모두 쏜 뒤에 하나씩 보여 준다(ArcheryRevealView)
                 }
 
                 float seconds = (float)((renderTick - shots[i].FireTick) * interval);
@@ -233,6 +252,7 @@ namespace LOP
                     var renderer = arrow.AddComponent<MeshRenderer>();
                     renderer.sharedMaterials = ArrowMaterials();
                     renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    if (course.IsSetLanes) { DressByOwner(arrow, renderer, shots[i].ShooterId); }
                     drawn[key] = arrow;
                 }
 
@@ -269,7 +289,7 @@ namespace LOP
                             AddSuctionCup(arrow);
                         }
                         //  몸에 나란히 붙은 두 발은 벌점이다 — 화살 쪼개기로 치면 관중이 환호한다.
-                        bool didSplit = target.StaysOnHit == false && TrySplitEarlier(impact.Wave, impact.Slot, impact.OffsetFromTarget);
+                        bool didSplit = target.StaysOnHit == false && (course.IsSetLanes == false || mine) && TrySplitEarlier(impact.Wave, impact.Slot, impact.OffsetFromTarget);
                         stuck[key] = new StuckArrow(arrow, target, impact.Wave, impact.Slot, impact.OffsetFromTarget);
                         landings.Publish(new ArcheryArrowLanding(shots[i].ShooterId, shots[i].FireTick, ArcheryLandingKind.Target,
                                                                  arrow.transform.position, didSplit));
@@ -519,7 +539,7 @@ namespace LOP
                     continue;
                 }
                 //  과녁이 휘청이면 꽂힌 화살도 같이 휘청인다.
-                Quaternion swing = wobble.RotationOf(s.Wave, s.Target.Facing, feel.wobbleYaw, feel.wobbleRoll);
+                Quaternion swing = wobble.RotationOf(s.Wave, s.Slot, s.Target.Facing, feel.wobbleYaw, feel.wobbleRoll);
                 s.Arrow.transform.SetPositionAndRotation(
                     ArcheryTargetMotion.PositionAt(s.Target, targetClock.At(s.Wave, renderTick), interval) + swing * s.OffsetFromTarget, swing * s.Rotation);
             }
@@ -605,6 +625,13 @@ namespace LOP
                 Object.Destroy(_cupMaterial);
                 _cupMaterial = null;
             }
+
+            foreach (var set in _ownerMaterials.Values)
+            {
+                foreach (var material in set) { Object.Destroy(material); }
+            }
+            _ownerMaterials.Clear();
+            if (_tailMesh != null) { Object.Destroy(_tailMesh); _tailMesh = null; }
 
             if (_arrowMaterials != null)
             {

@@ -68,14 +68,28 @@ namespace LOP
             }
             bool hush = board.Hush && board.StageTime > TurnAfter;
             bool faces = (board.OnStage && board.StageTime > TurnAfter) || board.IsDecided;
-            a.Yaw = Mathf.Lerp(a.Yaw, faces ? 180f : 0f, 1f - Mathf.Exp(-TurnPerSecond * dt));
+            float yaw = faces == false ? 0f : board.HeadsUp == ArcheryHeadsUp.Duel && line.Fallen == false ? 180f + TowardRival(index) * 65f : 180f;
+            a.Yaw = Mathf.Lerp(a.Yaw, yaw, 1f - Mathf.Exp(-TurnPerSecond * dt));
             a.Pose = ArcheryPlankPoses.At(new ArcheryPlankMoment
             {
                 Now = now, Phase = index, Spread = a.Spread, SpreadSpeed = a.BodySpeed, BodyLag = a.Spread - a.Body, Yaw = a.Yaw,
                 SinceStep = line.SinceStep, FallAge = line.FallAge, Danger = line.Danger, Champion = champion, Pending = line.Pending,
                 Smug = hush && line.InShow && line.Loss == 0, Dread = hush && line.Losing > 0,
                 Safe = line.InShow && line.Loss == 0 && board.OnStage && hush == false && board.StageTime > DanceAfter,
+                Waiting = board.IsSet && line.InShow && board.OnStage && board.StageTime > TurnAfter && board.SumsShown == false,
+                Star = id == board.Star, Duel = board.HeadsUp == ArcheryHeadsUp.Duel && line.Fallen == false,
             });
+        }
+
+        //  바다 쪽(180도)을 보던 몸을 상대 쪽으로 튼다. 번호가 작은 사람이 과녁을 볼 때 왼쪽이다.
+        private float TowardRival(int index)
+        {
+            var ids = board.Ids;
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (i != index && board.IsOut(ids[i]) == false) { return i > index ? -1f : 1f; }
+            }
+            return 0f;
         }
 
         public bool TryGet(string id, out ArcheryPlankPose pose)

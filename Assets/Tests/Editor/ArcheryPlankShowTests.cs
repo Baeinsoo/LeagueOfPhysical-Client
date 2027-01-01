@@ -28,7 +28,7 @@ namespace LOP.Tests
         [TestCase(8)]
         public void 가장_늦게_떨어져도_다음_과녁_전에_물_위로_솟아_손을_흔든다(int shooters)
         {
-            const int worst = ArcherySteps.MaxLossPerArrow + 1;
+            const int worst = 4;   // 한 발 맵에서 한 번에 벌어지는 최대
             var show = new ArcheryResultShow(shooters, worst, someoneFalls: true, tenPush: true, firstOrLast: false);
             float surfaced = ArcheryPlankShow.FallAt(worst, worst, show) + ArcheryPlankShow.SurfaceAt;
             Assert.Less(surfaced + 1f, show.Length);

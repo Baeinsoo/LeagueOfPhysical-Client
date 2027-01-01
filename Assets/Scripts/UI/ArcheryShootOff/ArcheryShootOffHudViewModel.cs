@@ -19,8 +19,10 @@ namespace LOP.UI
         public Color Color;
         public Vector3 World;
         public bool IsMe;
-        /// <summary>떨어지는 중이거나 한 발에 떨어질 수 있다.</summary>
+        /// <summary>떨어지는 중이거나 다음에 떨어질 수 있다.</summary>
         public bool Danger;
+        /// <summary>사람이 많아 겹치지 않게 한 줄 올린다.</summary>
+        public bool Raised;
     }
 
     /// <summary>왼쪽 위 순위표의 한 줄.</summary>
@@ -36,7 +38,8 @@ namespace LOP.UI
         public bool Low;
         /// <summary>방금 벌어졌다.</summary>
         public bool Hurt;
-        public bool Shot;
+        /// <summary>이번 라운드에 쏜 표시 — "쐈음" 또는 "●●○". 안 쐈으면 빈 글자.</summary>
+        public string Shot;
     }
 
     /// <summary>
@@ -48,10 +51,10 @@ namespace LOP.UI
     {
         //  매 프레임 새 글자를 만들지 않게 미리 만들어 둔다.
         private static readonly string[] stepTexts = Enumerable.Range(0, 21).Select(n => n + "칸").ToArray();
-        private static readonly string[] pointTexts = Enumerable.Range(0, 11).Select(n => n + "점").ToArray();
+        private static readonly string[] pointTexts = Enumerable.Range(0, 31).Select(n => n + "점").ToArray();
 
         public static string StepText(int steps) => steps >= 0 && steps < stepTexts.Length ? stepTexts[steps] : steps + "칸";
-        private static readonly string[] lossTexts = Enumerable.Range(0, 9).Select(n => "-" + n + "칸").ToArray();
+        private static readonly string[] lossTexts = Enumerable.Range(0, 21).Select(n => "-" + n + "칸").ToArray();
         private static string LossText(int steps) => steps < lossTexts.Length ? lossTexts[steps] : "-" + steps + "칸";
         private static string PointText(int points) => points >= 0 && points < pointTexts.Length ? pointTexts[points] : points + "점";
 
@@ -102,6 +105,19 @@ namespace LOP.UI
         public float FlashAlpha { get; private set; }
 
         public string RoundLabel { get; private set; } = string.Empty;
+
+        /// <summary>한 세트에 쏘는 화살 수. 한 발 맵이면 0 — 화살마다의 점수 칸을 안 보인다.</summary>
+        public int SetArrows => board.IsSet ? course.ArrowsPerStand : 0;
+
+        /// <summary>이번 세트에 내가 쏜 화살들의 점수(쏜 순서).</summary>
+        public IList<int> SetPoints => hitView.Set.Round == labelledRound ? hitView.Set.Points : NoPoints;
+        private static readonly int[] NoPoints = new int[0];
+
+        /// <summary>그 합계. 아직 안 쐈으면 빈 글자.</summary>
+        public string SetSum => SetPoints.Count > 0 ? PointText(hitView.Set.Sum) : string.Empty;
+
+        /// <summary>지금 걸린 위험 한 줄. 없으면 빈 글자.</summary>
+        public string Risk { get; private set; } = string.Empty;
 
         /// <summary>이 라운드에 쏠 수 있는 시간이 얼마나 남았나(1 → 0).</summary>
         public float TimeLeft01 { get; private set; }
@@ -214,9 +230,11 @@ namespace LOP.UI
             {
                 labelledRound = shown;
                 RoundLabel = shown < 0 ? string.Empty
+                    : board.IsSet ? $"{shown + 1}세트 · {Mathf.RoundToInt(course.StandDistanceAt(shown))}m{(Slides(shown) ? " · 좌우" : Rises(shown) ? " · 위아래" : string.Empty)}"
                     : $"{shown + 1} / {course.StepCount}발 · {Mathf.RoundToInt(course.StandDistanceAt(shown))}m{(Moves(shown) ? " · 움직임" : string.Empty)}";
             }
             UpdateRows(index);
+            UpdateSet(inRound ? index : -1);
             TimeLeft01 = inRound ? TimeLeftOf(index, start, renderTick) : 0f;
         }
 
@@ -247,7 +265,9 @@ namespace LOP.UI
                 return;   // 지난 결과 알림을 다 읽은 다음에
             }
             toastedRound = round;
-            if (round == 0) { Say("1등보다 못 쏜 만큼 발판이 벌어져요!", 2.2f); }
+            if (board.IsSet && round == 0) { Say("세 발 합계로 겨뤄요. 1등보다 모자란 만큼 벌어져요!", 2.4f); }
+            else if (board.ExtraLoss > 0) { Say($"1등이 아니면 {board.ExtraLoss}칸 더!", 1.5f); }
+            else if (round == 0) { Say("1등보다 못 쏜 만큼 발판이 벌어져요!", 2.2f); }
             else if (round == 1 && board.TenPushSteps > 0) { Say($"10점을 쏘면 남들 발판이 {board.TenPushSteps}칸 더!", 1.8f); }
             else if (round == course.StepCount - 1) { Say("마지막 한 발!", 1.3f); }
             else if (Rises(round) && Rises(round - 1) == false) { Say("과녁이 오르내려요", 1.2f); }
@@ -258,33 +278,35 @@ namespace LOP.UI
         //  발판 차례가 되면 이번 화살로 내가 어떻게 됐는지 알린다.
         private void UpdateResultToast()
         {
-            if (resultTracker.Version == toastedResult || board.CountsSteps == false)
+            if (resultTracker.Version == toastedResult || board.CountsSteps == false || (board.IsSet && board.SumsShown == false))
             {
                 return;
             }
             toastedResult = resultTracker.Version;
-            string text = ResultToast(resultTracker.ByRank, gameDataStore.userEntityId, board.RosterCount, NameOf,
-                                     board.TenPushSteps);
+            int round = resultTracker.Current.roundIndex;
+            string text = board.IsSet
+                ? SetToast(resultTracker.ByRank, gameDataStore.userEntityId, board.RosterCount, NameOf, course.Steps, round)
+                : ResultToast(resultTracker.ByRank, gameDataStore.userEntityId, board.RosterCount, NameOf, course.Steps, round);
             if (text != null) { Say(text, 1.6f, low: true); }
         }
 
         /// <summary>이번 라운드를 한 줄로. <paramref name="nameOf"/>는 이름을 알려 준다.</summary>
         public static string ResultToast(IReadOnlyList<ArcheryRoundPlacement> placements, string me, int rosterCount, Func<string, string> nameOf,
-                                         int tenPushSteps = 0)
+                                         ArcherySteps rules, int round)
         {
             if (placements.Count == 0)
             {
                 return null;
             }
-            int best = ArcherySteps.BestOf(placements, rosterCount);
-            int tenPush = ArcherySteps.TenPushOf(placements, rosterCount, tenPushSteps);
+            int best = rules.BestOf(placements, rosterCount);
+            int tenPush = rules.TenPushOf(placements, rosterCount);
             int mine = -1, tops = 0, mostLost = 0;
             string top = null;
             foreach (var p in placements)
             {
                 if (p.ShooterId == me) { mine = p.Points; }
                 if (p.Points == best) { tops++; top ??= p.ShooterId; }
-                mostLost = Mathf.Max(mostLost, ArcherySteps.LossOf(p.Points, best, tenPush));
+                mostLost = Mathf.Max(mostLost, rules.LossOf(p.Points, best, round, tenPush));
             }
             if (rosterCount <= 1)
             {
@@ -295,11 +317,90 @@ namespace LOP.UI
             {
                 if (mine == best) { return tops == 1 ? $"나의 10점! 모두 {tenPush}칸 더!" : $"10점! 못 쏜 사람은 {tenPush}칸 더!"; }
                 string who = tops == 1 ? $"{nameOf(top)} 10점!" : $"10점이 {tops}명!";
-                return mine < 0 ? $"{who} 모두 {tenPush}칸 더!" : $"{who} 나는 {ArcherySteps.LossOf(mine, best, tenPush)}칸 벌어져요";
+                return mine < 0 ? $"{who} 모두 {tenPush}칸 더!" : $"{who} 나는 {rules.LossOf(mine, best, round, tenPush)}칸 벌어져요";
             }
             if (mine < 0) { return $"{nameOf(top)} 1등!"; }
             if (mine == best) { return tops == 1 ? "내가 1등! 못 따라온 사람은 큰일!" : "공동 1등! 나는 그대로"; }
-            return $"1등보다 {best - mine}점 모자라서 {ArcherySteps.LossOf(mine, best)}칸 벌어져요";
+            return $"1등보다 {best - mine}점 모자라서 {rules.LossOf(mine, best, round)}칸 벌어져요";
+        }
+
+        /// <summary>세트 합계를 한 줄로.</summary>
+        public static string SetToast(IReadOnlyList<ArcheryRoundPlacement> placements, string me, int rosterCount, Func<string, string> nameOf,
+                                      ArcherySteps rules, int round)
+        {
+            if (placements.Count == 0)
+            {
+                return null;
+            }
+            int best = rules.BestOf(placements, rosterCount);
+            int mine = -1, tops = 0;
+            string top = null;
+            foreach (var p in placements)
+            {
+                if (p.ShooterId == me) { mine = p.Points; }
+                if (p.Points == best) { tops++; top ??= p.ShooterId; }
+            }
+            if (rosterCount <= 1)
+            {
+                return mine >= best ? "좋아요! 발판이 그대로예요" : $"{best}점보다 {best - mine}점 모자라서 {rules.LossOf(mine, best, round)}칸 벌어져요";
+            }
+            if (tops == placements.Count) { return "모두 같은 점수! 모두 무사해요"; }
+            if (mine < 0) { return tops == 1 ? $"{nameOf(top)} 1등!" : $"공동 1등이 {tops}명!"; }
+            if (mine == best) { return tops == 1 ? "내가 1등! 나는 무사해!" : "공동 1등! 나는 무사해!"; }
+            return $"1등 {best}점, 나 {mine}점 · {rules.LossOf(mine, best, round)}칸 벌어져요";
+        }
+
+        private int lastOneRound = -1;
+        private int toastedStar, toastedHeadsUp;
+
+        //  세트 맵에서만 나오는 알림과 위험 한 줄. round는 쏘는 중인 라운드, 아니면 −1.
+        private void UpdateSet(int round)
+        {
+            Risk = string.Empty;
+            if (board.IsSet == false)
+            {
+                return;
+            }
+            string me = gameDataStore.userEntityId;
+            if (round >= 0 && board.TryGet(me, out var mine) && mine.Fallen == false)
+            {
+                int extra = board.ExtraLoss;
+                Risk = extra > 0 ? mine.Danger ? $"1등이 아니면 {extra}칸 더 · 위험!" : $"1등이 아니면 {extra}칸 더"
+                     : mine.Danger ? "크게 지면 탈락!" : string.Empty;
+            }
+            if (board.OnStar && toastedStar != resultTracker.Version && board.TryGet(board.Star, out var star))
+            {
+                toastedStar = resultTracker.Version;
+                Say(star.Count <= 2 ? $"{NameOf(board.Star)}, {star.Count}칸 남기고 버텼다!" : $"{NameOf(board.Star)}, 한 번에 {star.Losing}칸!", 1.5f, low: true);
+            }
+            if (board.HeadsUp != ArcheryHeadsUp.None && toastedHeadsUp != resultTracker.Version)
+            {
+                toastedHeadsUp = resultTracker.Version;
+                Say(board.HeadsUp == ArcheryHeadsUp.Duel ? "둘만 남았다!" : $"막판! 1등이 아니면 {board.ExtraLoss}칸 더 벌어져요", 1.6f, low: true);
+            }
+            if (round >= 0 && round != lastOneRound && TryFindLastShooter(round, out string last))
+            {
+                lastOneRound = round;
+                if (last != me) { Say($"{NameOf(last)}만 남았다!", 1.2f, low: true); }
+            }
+        }
+
+        //  셋 넘게 남은 판에서 한 사람만 아직 덜 쐈나.
+        private bool TryFindLastShooter(int round, out string last)
+        {
+            last = null;
+            int alive = 0, unfinished = 0;
+            foreach (var row in rows)
+            {
+                if (row.Out) { continue; }
+                alive++;
+                if (revealView.ShotCount(row.Id, round) < course.ArrowsPerStand)
+                {
+                    unfinished++;
+                    last = row.Id;
+                }
+            }
+            return alive > 2 && unfinished == 1;
         }
 
         private void Say(string text, float seconds, bool low = false)
@@ -312,7 +413,7 @@ namespace LOP.UI
         //  새 라운드 과녁이 화면에 바로 보이게 돌려 둔다. 결과를 보는 동안 일어나 돌아가는 것이 안 보인다.
         private bool FaceTarget(int round)
         {
-            var center = course.ShootOffCenterAt(round);
+            var center = course.ShootOffCenterAt(round, ArcheryLanes.SeatOf(entityRegistry, gameDataStore.userEntityId));
             if (cameraController == null || cameraController.Target == null || center.HasValue == false)
             {
                 return false;   // 맵이나 내 몸이 아직 없다 — 다음 프레임에 다시(카메라는 몸이 붙을 때 각을 새로 잡는다)
@@ -368,8 +469,11 @@ namespace LOP.UI
             bool scores = board.OnStage && board.ShowTime < board.Show.StepAt(0);
             int best = 0;
             foreach (var p in resultTracker.ByRank) { best = Mathf.Max(best, p.Points); }
-            foreach (var id in board.Ids)
+            bool sumsShown = board.IsSet == false || board.SumsShown;
+            bool crowded = board.IsSet && board.Ids.Count > 5;
+            for (int i = 0; i < board.Ids.Count; i++)
             {
+                string id = board.Ids[i];
                 if (board.TryGet(id, out var line) == false || line.FallAge > FallTagSeconds
                     || plankView.TryGetTagPoint(id, out var at) == false)
                 {
@@ -378,12 +482,43 @@ namespace LOP.UI
                 tags.Add(new ArcheryPlankTag
                 {
                     Id = id, Name = NameOf(id), Color = ColorOf(id), World = at, IsMe = id == gameDataStore.userEntityId,
-                    Danger = line.Fallen || line.Danger,
-                    Value = line.Fallen ? "어라?" : scores && line.InShow ? PointText(line.Points) : StepText(line.Count),
-                    Loss = scores && line.Losing > 0 ? LossText(line.Losing) : string.Empty,
-                    Top = scores && line.InShow && line.Points == best && best > 0,
+                    Danger = line.Fallen || (line.Danger && (board.IsSet && scores) == false), Raised = crowded && i % 2 == 1,
+                    Value = board.IsSet ? SetValueOf(id, line, scores)
+                          : line.Fallen ? "어라?" : scores && line.InShow ? PointText(line.Points) : StepText(line.Count),
+                    Loss = scores && sumsShown && line.Losing > 0 ? LossText(line.Losing) : string.Empty,
+                    Top = scores && sumsShown && line.InShow && line.Points == best && best > 0,
                 });
             }
+        }
+
+        //  세트: 낮은 합계부터 하나씩 드러나고("…" → 점수), 벌어지는 동안은 비명, 그다음 남은 칸.
+        private string SetValueOf(string id, in ArcheryPlankLine line, bool scores)
+        {
+            if (line.Fallen) { return "어라?"; }
+            if (scores && line.InShow)
+            {
+                int count = resultTracker.ByRank.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    if (resultTracker.ByRank[i].ShooterId == id)
+                    {
+                        return board.ShowTime >= ArcheryResultShow.SumAt(count - 1 - i, count) ? PointText(line.Points) : "…";
+                    }
+                }
+            }
+            if (line.InShow && line.Loss > 0 && line.SinceStep < 0.45f) { return line.Losing >= 3 ? "쭈우욱!" : "휘청!"; }
+            if (board.OnStar && id == board.Star) { return line.SinceStep < 0.95f ? "휘청휘청" : "휴…"; }
+            return StepText(line.Count);
+        }
+
+        private static readonly string[] shotMarks = { "○○○", "●○○", "●●○", "●●●" };
+
+        private string ShotMark(string id, int round, in ArcheryPlankLine line)
+        {
+            if (line.Fallen || round < 0) { return string.Empty; }
+            if (board.IsSet == false) { return board.Showing == false && revealView.HasShot(id, round) ? "쐈음" : string.Empty; }
+            int shot = revealView.ShotCount(id, round), all = course.ArrowsPerStand;
+            return all == 3 ? shotMarks[Mathf.Min(shot, 3)] : $"{shot}/{all}";
         }
 
         //  많이 남은 사람부터. 같으면 내가 위, 그다음은 명단 순서.
@@ -397,7 +532,7 @@ namespace LOP.UI
                 {
                     Id = id, Name = NameOf(id), Color = ColorOf(id), Steps = line.Count, Out = line.Fallen, Low = line.Danger, Hurt = line.SinceStep < HurtSeconds,
                     IsMe = id == gameDataStore.userEntityId,
-                    Shot = line.Fallen == false && board.Showing == false && revealView.HasShot(id, round),
+                    Shot = ShotMark(id, round, line),
                 };
                 int at = rows.Count;
                 while (at > 0 && (rows[at - 1].Steps < row.Steps || (rows[at - 1].Steps == row.Steps && row.IsMe))) { at--; }

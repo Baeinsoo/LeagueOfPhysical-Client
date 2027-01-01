@@ -7,7 +7,8 @@ namespace LOP
     /// <summary>
     /// 사대 한 줄 코스의 카메라. 투석기는 평소 내 캐릭터 뒤 3인칭, 활을 당기는 동안만 눈 앞 1인칭으로 들어간다.
     /// 절벽 양궁은 쏠 때까지 늘 1인칭이고, 쏘고 나면 과녁을 크게 바라보며 남의 화살까지 본다. 그다음 바다 쪽으로
-    /// 물러나 모두의 얼굴과 발판을 담고, 누가 떨어지면 바다까지 한 번 더 물러난다. 조준은 카메라의 각도만 읽으므로(위치 아님) 3인칭이어도
+    /// 물러나 모두의 얼굴과 발판을 담고, 누가 떨어지면 바다까지 한 번 더 물러난다. 세트 맵은 세 발을 다 쏘면 제 과녁을 잠깐 본 뒤
+    /// 넓어져 옆 레인을 구경하고, 결과에서 아슬아슬하게 버틴 한 명에게 다가간다. 조준은 카메라의 각도만 읽으므로(위치 아님) 3인칭이어도
     /// 조준 감각은 그대로다. 내 몸의 리액션(튕김)은 카메라 중심에서 빼서 시야가 출렁이지 않게 한다.
     /// <para>리액션을 얹은 뒤(2900)·카메라가 그리기 전(3000)에 돈다 — <see cref="ArcheryShootOffCameraRigDriver"/>.</para>
     /// </summary>
@@ -37,6 +38,14 @@ namespace LOP
         private float look;
         private float lookFov;
         private Vector3 lookAt;
+        private float star;
+        private Vector3 starSeat;
+        private int doneRound = -1;
+        private float doneAt;
+        private const float StarSeconds = 0.3f;
+        /// <summary>세 발을 다 쏘고 제 과녁을 보는 시간(화살이 날아가는 시간 포함), 그 뒤 옆 레인까지 넓히는 시간.</summary>
+        private const float OwnTargetSeconds = 1.3f;
+        private const float SpreadSeconds = 0.5f;
         private readonly List<ArcheryTarget> targets = new List<ArcheryTarget>();
         private float firstPersonDistance = float.NaN;
 
@@ -71,16 +80,17 @@ namespace LOP
 
         /// <summary>
         /// 바다 쪽에서 모두의 얼굴과 발판을 담는 자리. 사람이 많을수록 물러나고, <paramref name="sea"/>(0→1)만큼 아래로
-        /// 바다까지 넓혀 담는다. 화각 <paramref name="fov"/>, 화면 가로세로 비 <paramref name="aspect"/>에 맞춘다.
+        /// 바다까지 넓혀 담는다. <paramref name="top"/>과 <paramref name="bottom"/>은 담을 위아래 끝(시안 치수). 화각 <paramref name="fov"/>, 화면 가로세로 비 <paramref name="aspect"/>에 맞춘다.
         /// </summary>
-        public static Pose StagePose(Vector3 center, Vector3 forward, int count, float sea, float fov, float aspect)
+        public static Pose StagePose(Vector3 center, Vector3 forward, int count, float sea, float fov, float aspect,
+                                     float top = 4.4f, float bottom = -1.3f)
         {
             forward.y = 0f;
             forward = forward.sqrMagnitude > 1e-8f ? forward.normalized : Vector3.forward;
             const float k = ArcheryCliff.Scale;
             float tan = Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
-            float top = 4.4f * k;
-            float bottom = -1.3f * k + (ArcheryCliff.SeaLevel - 0.1f * k) * sea;
+            top *= k;
+            bottom = bottom * k + (ArcheryCliff.SeaLevel - 0.1f * k) * sea;
             float width = count * ArcheryShootOffSeats.SpacingMeters + 0.5f * k;
             float back = Mathf.Max(width * 0.5f / (tan * Mathf.Max(0.1f, aspect)), (top - bottom) * 0.5f / tan) + 0.8f * k;
             float middle = (top + bottom) * 0.5f;
@@ -165,6 +175,15 @@ namespace LOP
                 var camera = cameraController.MainCamera;
                 Pose result = StagePose(lane.Value.ShooterPosition, lane.Value.Forward, board.RosterCount, Ease(sea), feel.stageFov,
                                         camera != null ? camera.aspect : 16f / 9f);
+                //  아슬아슬하게 버틴 한 명에게 다가갔다가 물러난다.
+                bool onStar = board.OnStar && reactionView.TryGetSeat(board.Star, out starSeat);
+                star = Mathf.MoveTowards(star, onStar ? 1f : 0f, Time.deltaTime / StarSeconds);
+                if (star > 0f)
+                {
+                    Pose near = StagePose(starSeat, lane.Value.Forward, 1, 0f, feel.stageFov, camera != null ? camera.aspect : 16f / 9f, 3.1f, -0.9f);
+                    float k = Ease(star);
+                    result = new Pose(Vector3.Lerp(result.position, near.position, k), Quaternion.Slerp(result.rotation, near.rotation, k));
+                }
                 float w = Ease(wide);
                 movedBack = cameraController.Target == null ? 0f : w * Vector3.Distance(result.position, cameraController.Target.position);
                 if (look <= 0f || cameraController.Target == null)
@@ -229,7 +248,12 @@ namespace LOP
                 return false;
             }
             Vector3 at = ArcheryTargetMotion.PositionAt(targets[0], targetClock.At(round, renderTick), (float)interval);
-            float fov = ArcheryAimView.FovFor(targets[0].Radius * feel.lookMargin, course.StandDistanceAt(round));
+            float halfHeight = targets[0].Radius * feel.lookMargin;
+            if (course.IsSetLanes && TryFrameLanes(round, watching, renderTick, (float)interval, ref at, ref halfHeight) == false)
+            {
+                return false;
+            }
+            float fov = ArcheryAimView.FovFor(halfHeight, course.StandDistanceAt(round));
             //  구경하는 사람은 계속 과녁을 보고 있다 — 다음 과녁으로 바뀔 때 화면이 튀지 않게 옮겨 간다.
             if (round != lookRound)
             {
@@ -245,6 +269,44 @@ namespace LOP
             float turned = Settled(turnAge, feel.lookSeconds);
             lookAt = Vector3.Lerp(turnFrom, at, turned);
             lookFov = Mathf.Lerp(turnFromFov, fov, turned);
+            return true;
+        }
+
+        //  세트 맵: 쏘는 사람은 제 과녁을 보다가 옆 레인까지, 떨어진 사람은 남은 과녁을 모두 담는다.
+        private bool TryFrameLanes(int round, bool watching, double renderTick, float interval, ref Vector3 at, ref float halfHeight)
+        {
+            float aspect = cameraController.MainCamera != null ? cameraController.MainCamera.aspect : 16f / 9f;
+            int mySeat = ArcheryLanes.SeatOf(entityRegistry, playerContext.entityId);
+            Vector3 first = default, last = default;
+            int count = 0;
+            foreach (var target in targets)
+            {
+                string owner = watching ? ArcheryLanes.OwnerOf(entityRegistry, target.SlotIndex) : null;
+                if (watching ? owner == null || board.IsOut(owner) : target.SlotIndex != mySeat)
+                {
+                    continue;
+                }
+                last = ArcheryTargetMotion.PositionAt(target, targetClock.At(round, renderTick), interval);
+                if (count++ == 0) { first = last; }
+            }
+            if (count == 0)
+            {
+                return false;
+            }
+            at = (first + last) * 0.5f;
+            if (watching)
+            {
+                float halfWidth = Vector3.Distance(first, last) * 0.5f + ArcheryShootOffSeats.LaneSpacingMeters * 0.6f;
+                halfHeight = Mathf.Max(halfHeight, halfWidth / aspect);
+                return true;
+            }
+            if (round != doneRound)
+            {
+                doneRound = round;
+                doneAt = Time.time;
+            }
+            float spread = Settled(Time.time - doneAt - OwnTargetSeconds, SpreadSeconds);
+            halfHeight = Mathf.Lerp(halfHeight, Mathf.Max(halfHeight, ArcheryShootOffSeats.LaneSpacingMeters * 1.6f / aspect), spread);
             return true;
         }
 

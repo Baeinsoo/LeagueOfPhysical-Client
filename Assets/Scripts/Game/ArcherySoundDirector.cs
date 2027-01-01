@@ -82,9 +82,9 @@ namespace LOP
                     continue;
                 }
                 lastFire[shot.ShooterId] = shot.FireTick;
-                if (course.IsShootOff && shot.ShooterId != me)
+                if (course.IsShootOff && course.IsSetLanes == false && shot.ShooterId != me)
                 {
-                    continue;   // 절벽 양궁은 남의 화살을 나중에 보여 준다 — 소리로 먼저 들키지 않게
+                    continue;   // 한 발 맵은 남의 화살을 나중에 보여 준다 — 소리로 먼저 들키지 않게
                 }
                 sound.Play(course.IsShootOff ? ArcherySfx.CliffShot : ArcherySfx.Release, ArcherySoundRules.VolumeOf(shot.ShooterId == me));
             }

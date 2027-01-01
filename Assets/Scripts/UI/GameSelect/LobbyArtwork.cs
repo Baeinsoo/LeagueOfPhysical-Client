@@ -16,7 +16,7 @@ namespace LOP.UI
         //  찍어 둔 장면이 없는 경기장은 null — 종목 그림으로 대신한다.
         private static string SceneKey(int mapId) => mapId switch
         {
-            2 => "Flappy", 3 => "Coin", 7 => "Archery", 8 => "Dodge", 12 => "Sky",
+            2 => "Flappy", 3 => "Coin", 7 or 28 => "Archery", 8 => "Dodge", 12 => "Sky",
             15 or 16 => "Lava", 20 => "Cards", 21 or 22 => "Crack", 23 => "Spin",
             24 => "Jar", 25 or 26 => "Arcade", 27 => "Palm", _ => null
         };

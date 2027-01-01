@@ -34,6 +34,7 @@ namespace LOP
         // 서로의 내용을 지운다. 같은 웨이브를 다시 물으면 새로 안 채우고 이걸 재사용한다.
         private readonly List<ArcheryTarget> queryTargets = new List<ArcheryTarget>();
         private int queryWave = -1;
+        private int queryRoster = -1;
 
         public readonly struct Impact
         {
@@ -99,8 +100,10 @@ namespace LOP
         /// <summary>그 웨이브 그 자리의 과녁. 뷰가 꽂힌 화살을 과녁에 붙여 그리는 데 쓴다.</summary>
         public bool TryGetTarget(int wave, int slot, out ArcheryTarget target)
         {
-            if (wave != queryWave)
+            //  레인 수는 사람 수를 안 뒤에 정해진다 — 그 전에 만든 목록은 다시 채운다.
+            if (wave != queryWave || course.RosterCount != queryRoster)
             {
+                queryRoster = course.RosterCount;
                 queryTargets.Clear();
                 if (wave >= 0 && (course.StepCount == 0 || wave < course.StepCount))
                 {
@@ -187,12 +190,17 @@ namespace LOP
         {
             Vector3 from = ArcheryTrajectory.PositionAt(shot, fromSeconds);
             Vector3 to = ArcheryTrajectory.PositionAt(shot, toSeconds);
+            int seat = ArcheryLanes.SeatOf(world.EntityRegistry, shot.ShooterId);
             for (int i = 0; i < targets.Count; i++)
             {
                 //  이미 먹힌 과녁에는 안 꽂힌다 — 서버가 사라졌다고 한 자리다.
                 if (consumed.IsTargetGone(wave, targets[i].SlotIndex))
                 {
                     continue;
+                }
+                if (course.MayHit(targets[i], seat) == false)
+                {
+                    continue;   // 남의 레인 과녁
                 }
                 //  서버와 같은 규칙: 한 발 승부 과녁은 그 라운드에 쏜 화살만 받는다.
                 if (targets[i].IsShared

@@ -29,6 +29,20 @@
 }
 .shootoff-time-fill { height: 100%; width: 100%; background-color: rgb(255, 210, 62); }
 
+/* 세트 맵 — 화살마다의 점수 칸 셋과 합계. */
+.shootoff-shots { flex-direction: row; align-items: center; justify-content: center; margin-top: 8px; height: 44px; }
+.shootoff-shot {
+    width: 44px; height: 44px;
+    margin: 0 5px; padding: 0;
+    font-size: 24px; color: rgb(20, 38, 77); -unity-text-align: middle-center;
+    background-color: rgba(255, 255, 255, 0.18);
+    border-width: 3px; border-color: rgba(255, 255, 255, 0.55); border-radius: 22px;
+}
+.shootoff-shot.is-shot { background-color: rgb(255, 255, 255); border-color: rgb(255, 255, 255); }
+.shootoff-shot.is-bull { background-color: rgb(255, 210, 62); border-color: rgb(255, 243, 192); }
+.shootoff-sum { width: 88px; margin: 0 0 0 8px; padding: 0; font-size: 30px; color: rgb(255, 255, 255); -unity-text-align: middle-left; white-space: nowrap; }
+.shootoff-risk { margin: 6px 0 0 0; padding: 0; font-size: 22px; color: rgb(255, 160, 146); -unity-text-align: middle-center; white-space: nowrap; }
+
 /* 모두의 남은 칸. */
 .shootoff-board {
     position: absolute;

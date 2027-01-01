@@ -24,9 +24,10 @@ namespace LOP
         protected override bool ShowOwnNameplate => false;
 
         //  절벽 양궁은 이름을 결과 화면에서만 HUD가 남은 칸과 함께 쓴다.
-        protected override bool ShowNameplates => CurrentMapId != WaterBalloonMapId;
+        protected override bool ShowNameplates => CurrentMapId != CliffSetsMapId && CurrentMapId != CliffOneShotMapId;
 
-        private const int WaterBalloonMapId = 7;
+        private const int CliffOneShotMapId = 7;
+        private const int CliffSetsMapId = 28;
 
         //  컨테이너를 만들기 전이라 부모(Room)에서 방 데이터를 직접 읽는다. 못 읽으면 0(이름표를 켠 채 간다).
         private int CurrentMapId

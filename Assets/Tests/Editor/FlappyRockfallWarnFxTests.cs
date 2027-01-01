@@ -222,6 +222,41 @@ public class FlappyRockfallWarnFxTests
     }
 
     [Test]
+    public void 붉은_띠는_예고_동안_켜졌다가_바위가_나오면_곧_사라진다()
+    {
+        var rf = MakeRockfall(10f, 5f, withLook: true);
+        var band = new GameObject(FlappyRockfallWarnFx.BandName).AddComponent<MeshRenderer>();
+        band.transform.SetParent(rf.transform, false);
+        band.enabled = false;
+        fx = new FlappyRockfallWarnFx(() => tick, () => Dt, () => new[] { rf });
+        var on = new List<long>();
+        for (tick = 20; tick < 120; tick++) { fx.Tick(0.016f); if (band.enabled) { on.Add(tick); } }
+        Assert.AreEqual(60, on[0], "떨어지기 0.8초(40틱) 전에 켜진다");
+        Assert.AreEqual(109, on[on.Count - 1], "떨어지기 시작하고 0.2초 안에 꺼진다");
+        Assert.AreEqual(50, on.Count, "그 사이엔 끊기지 않는다");
+        Assert.AreEqual(1f, FlappyRockfallWarnFx.BandLevel(2f, 0f, 80, Dt));
+    }
+
+    [Test]
+    public void 떨어지는_둥근_바위는_그림만_돌고_다음_박자엔_처음_자세로_돌아온다()
+    {
+        var rf = MakeRockfall(10f, 5f, withLook: true);
+        Transform look = rf.Rock.Find("Look");
+        look.localRotation = Quaternion.Euler(0f, 0f, 30f);
+        var ball = new GameObject("Ball").AddComponent<SphereCollider>();
+        ball.transform.SetParent(rf.Rock, false);
+        fx = new FlappyRockfallWarnFx(() => tick, () => Dt, () => new[] { rf });
+        tick = 0; fx.Tick(0.016f);
+        Assert.AreEqual(30f, look.localEulerAngles.z, 0.01f);
+        tick = 50; fx.Tick(0.016f);
+        Assert.AreEqual(30f + FlappyRockfallWarnFx.RockSpin, look.localEulerAngles.z, 0.1f, "1초에 43도");
+        Assert.AreEqual(0f, ball.transform.eulerAngles.z, 1e-4f, "판정은 그대로");
+        tick = 95; fx.Tick(0.016f);
+        Assert.AreEqual(30f, look.localEulerAngles.z, 0.01f, "숨은 동안 처음 자세");
+        Assert.AreEqual(30f, fx.PeekOf(rf).transform.eulerAngles.z, 0.01f, "비집고 나온 그림도 떨어질 때와 같은 자세");
+    }
+
+    [Test]
     public void 우르르는_내_앞_줄에서_낙하마다_한_번()
     {
         var near = MakeRockfall(110f, 5f);

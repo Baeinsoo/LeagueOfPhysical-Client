@@ -8,7 +8,7 @@ namespace LOP
 {
     /// <summary>
     /// 광산 그랑프리의 살아 있는 그림: 굴착기가 덮치기 직전의 빨간 등·우르르·바퀴 떨림, 덮친 순간의 쿵(흔들림·먼지), 승강기·낙석의 경고등,
-    /// 열차 꼬리의 바람 줄, 기관차의 증기, 도는 도르래, 들썩이는 관중, 펄럭이는 결승 천.
+    /// 열차 꼬리의 바람 줄, 기관차의 증기, 굴러가는 수레바퀴와 줄을 타는 도르래, 제자리에서 도는 바퀴, 들썩이는 관중, 펄럭이는 결승 천.
     ///
     /// <para><b>그림·소리만이다.</b> 박자는 시뮬과 같은 식을 내 예측 틱으로 읽는다 — 판정이 그 틱으로 서 있으므로 등이 꺼지는 순간이 곧 움직이는 순간이다.
     /// 맵 그림과의 약속은 이름 앞머리뿐이다(굽기 <c>FlappyGrandPrixDressing</c>). 그런 이름이 없는 맵에서는 아무 일도 하지 않는다.</para>
@@ -16,8 +16,13 @@ namespace LOP
     public class FlappyGrandPrixFx : ITickable, IDisposable
     {
         /// <summary>"Crowd_…" 관중 한 명 · "Beacon_…" 경고등 · "Spin_이름_±도/초_번호" 제자리에서 도는 장식 · "DrillSpin_이름_±도/초" 제 축으로 도는 드릴 날
-        /// · "Wave_both|left_이름" 물결치는 천(양쪽 또는 왼쪽만 묶임) · "Smoke_이름" 증기가 나오는 굴뚝 끝.</summary>
-        public const string WavePrefix = "Wave_", SmokePrefix = "Smoke_", CrowdPrefix = "Crowd_", BeaconPrefix = "Beacon_", SpinPrefix = "Spin_", DrillPrefix = "DrillSpin_";
+        /// · "Wave_both|left_이름" 물결치는 천(양쪽 또는 왼쪽만 묶임) · "Smoke_이름" 증기가 나오는 굴뚝 끝
+        /// · "Roll_반지름" 달린 거리만큼 구르는 바퀴 · "Tilt_이름" 길의 기울기를 따라 눕는 도르래(둘 다 <see cref="FlappyPathMover"/>의 자식).</summary>
+        public const string RollPrefix = "Roll_", TiltPrefix = "Tilt_", WavePrefix = "Wave_", SmokePrefix = "Smoke_", CrowdPrefix = "Crowd_", BeaconPrefix = "Beacon_", SpinPrefix = "Spin_", DrillPrefix = "DrillSpin_";
+        /// <summary>"Beacon_Exit_달리는 것의 이름_거리" — 그런 이름의 <see cref="FlappyPathMover"/>가 등 오른쪽 이 거리 안에서 다가오면 깜박인다.</summary>
+        public const string ExitLamp = "Exit_";
+        /// <summary>경고등이 켜졌을 때만 보이는 빛무리(경고등의 자식).</summary>
+        public const string GlowName = "Glow";
         /// <summary>움직이기 몇 초 전부터 등이 깜박이나. 굴착기가 멈칫하는 시간(0.9초)의 뒤쪽 절반이다.</summary>
         internal const float AlarmSeconds = 0.45f;
         private const float ViewHalf = 26f;          // 화면 밖(카메라에서 이보다 먼 것)은 건너뛴다
@@ -28,7 +33,8 @@ namespace LOP
         /// <summary>움직이기 직전 바퀴 그림이 좌우로 떠는 폭(m, 한쪽). 판정은 안 떨므로 눈에 띌 만큼만 — 크면 안 닿았는데 맞은 것처럼 보인다.</summary>
         internal const float ShakeAmplitude = 0.08f;
         private const float ShakeHz = 14f;
-        private static readonly Color DustColor = new Color(0.86f, 0.72f, 0.55f, 0.9f), BeaconOff = new Color(0.48f, 0.16f, 0.19f), BeaconOn = new Color(1.6f, 0.28f, 0.24f);
+        private static readonly Color DustColor = new Color(0.86f, 0.72f, 0.55f, 0.9f), BeaconOff = new Color(0.48f, 0.16f, 0.19f), BeaconOn = new Color(1.6f, 0.28f, 0.24f),
+            BulbOn = new Color(1.6f, 0.95f, 0.8f);   // 빨간 띠 위의 전구 — 가운데가 하얗게 달아야 띠에 묻히지 않는다
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         private readonly Func<long> currentTick;
@@ -39,12 +45,14 @@ namespace LOP
         private readonly IFlappyAudio audio;
         private readonly Func<bool> mapArrived;
 
-        private sealed class Beacon { public MeshRenderer Renderer; public int Slot; public FlappyCycleMover Mover; public FlappyRockfall Rockfall; public bool? Lit; }
+        private sealed class Beacon { public MeshRenderer Renderer, Glow; public Color On; public int Slot; public FlappyCycleMover Mover; public FlappyRockfall Rockfall; public string Coming; public float Lead; public bool? Lit; }
         private readonly List<Beacon> beacons = new List<Beacon>();
         private readonly List<(Transform t, Vector3 home, float beat)> crowd = new List<(Transform, Vector3, float)>();
         private readonly List<(Transform t, float speed)> spins = new List<(Transform, float)>(), drillSpins = new List<(Transform, float)>();
         private readonly List<FlappyCycleMover> diggers = new List<FlappyCycleMover>();
         private readonly Dictionary<FlappyCycleMover, List<(Transform t, Vector3 home)>> wheelLooks = new Dictionary<FlappyCycleMover, List<(Transform, Vector3)>>();
+        private sealed class Runner { public FlappyPathMover Mover; public float[] Travelled; public readonly List<(Transform t, float radius)> Wheels = new List<(Transform, float)>(); public readonly List<Transform> Tilts = new List<Transform>(); }
+        private readonly Dictionary<FlappyPathMover, Runner> runners = new Dictionary<FlappyPathMover, Runner>();
         private readonly List<FlappyPathMover> windy = new List<FlappyPathMover>();
         private readonly Dictionary<FlappyCycleMover, bool> wasMoving = new Dictionary<FlappyCycleMover, bool>(), wasAlarmed = new Dictionary<FlappyCycleMover, bool>();
         private readonly List<SpriteRenderer> lines = new List<SpriteRenderer>();
@@ -121,6 +129,7 @@ namespace LOP
             UpdateBeacons(view.Value, tick, (float)spt);
             UpdateDiggers(view.Value, tick, (float)spt);
             UpdateWind(view.Value);
+            UpdateRunners(view.Value);
             UpdateSmoke(view.Value);
             UpdateCloths(view.Value);
             foreach (var (t, home, beat) in crowd)
@@ -187,6 +196,15 @@ namespace LOP
                     BothEnds = t.name.StartsWith(WavePrefix + "both", StringComparison.Ordinal) });
                 probe = t;
             }
+            else if (t.name.StartsWith(RollPrefix, StringComparison.Ordinal) || t.name.StartsWith(TiltPrefix, StringComparison.Ordinal))
+            {
+                var mover = t.GetComponentInParent<FlappyPathMover>();
+                if (mover == null || mover.Path == null) { return; }
+                if (runners.TryGetValue(mover, out Runner runner) == false) { runners[mover] = runner = new Runner { Mover = mover, Travelled = Travelled(mover.Path) }; }
+                if (t.name.StartsWith(TiltPrefix, StringComparison.Ordinal)) { runner.Tilts.Add(t); }
+                else if (float.TryParse(t.name.Substring(RollPrefix.Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float radius) && radius > 0f) { runner.Wheels.Add((t, radius)); }
+                probe = t;
+            }
             else if (t.name.StartsWith(SmokePrefix, StringComparison.Ordinal))
             {
                 chimneys.Add(t);
@@ -194,9 +212,13 @@ namespace LOP
             }
             else if (t.name.StartsWith(BeaconPrefix, StringComparison.Ordinal) && t.TryGetComponent(out MeshRenderer r))
             {
-                int slot = Array.FindIndex(r.sharedMaterials, m => m != null && m.name == "Beacon");
+                int slot = Array.FindIndex(r.sharedMaterials, m => m != null && m.name.StartsWith("Beacon", StringComparison.Ordinal));
                 if (slot < 0) { return; }
-                beacons.Add(new Beacon { Renderer = r, Slot = slot, Mover = t.GetComponentInParent<FlappyCycleMover>(), Rockfall = t.GetComponentInParent<FlappyRockfall>() });
+                Transform glow = t.Find(GlowName);
+                string[] exit = t.name.StartsWith(BeaconPrefix + ExitLamp, StringComparison.Ordinal) ? t.name.Split('_') : null;
+                float lead = 0f;
+                if (exit != null && (exit.Length < 4 || float.TryParse(exit[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lead) == false)) { exit = null; }
+                beacons.Add(new Beacon { Coming = exit != null ? exit[2] + "_" : null, Lead = lead, Renderer = r, Glow = glow != null ? glow.GetComponent<MeshRenderer>() : null, Slot = slot, On = r.sharedMaterials[slot].name == "BeaconBulb" ? BulbOn : BeaconOn, Mover = t.GetComponentInParent<FlappyCycleMover>(), Rockfall = t.GetComponentInParent<FlappyRockfall>() });
                 probe = t;
             }
         }
@@ -213,6 +235,7 @@ namespace LOP
                     FlappyRockfall r = b.Rockfall;
                     on = blink && FlappyRockfallWarnFx.WarnLevel(r.Period, r.Speed, r.Drop, r.Phase, tick, spt, FlappyRockfallWarnFx.WarnSeconds) > 0f;
                 }
+                else if (b.Coming != null) { on = blink && Approaching(b); }
                 else
                 {
                     on = b.Mover != null && (Moving(b.Mover, tick, spt, out float until) || (until <= AlarmSeconds && blink));
@@ -220,9 +243,21 @@ namespace LOP
                 if (b.Lit == on) { continue; }
                 b.Lit = on;
                 block ??= new MaterialPropertyBlock();
-                block.SetColor(BaseColor, on ? BeaconOn : BeaconOff);
+                block.SetColor(BaseColor, on ? b.On : BeaconOff);
                 b.Renderer.SetPropertyBlock(block, b.Slot);
+                if (b.Glow != null) { b.Glow.enabled = on; }
             }
+        }
+
+        private bool Approaching(Beacon b)
+        {
+            float lamp = b.Renderer.transform.position.x;
+            foreach (FlappyPathMover m in runners.Keys)
+            {
+                float ahead = m.transform.position.x - lamp;
+                if (ahead > 0f && ahead < b.Lead && m.Speed < 0f && m.name.StartsWith(b.Coming, StringComparison.Ordinal)) { return true; }
+            }
+            return false;
         }
 
         private void UpdateDiggers(float view, long tick, float spt)
@@ -257,6 +292,7 @@ namespace LOP
             {
                 foreach (MeshRenderer r in wheel.GetComponentsInChildren<MeshRenderer>())
                 {
+                    if (r.transform.parent.GetComponent<MeshRenderer>() != null) { continue; }   // 그림에 딸린 그림(빛무리)은 부모를 따라 떤다
                     if (r.GetComponentInChildren<Collider>() == null) { looks.Add((r.transform, r.transform.localPosition)); }
                 }
             }
@@ -311,6 +347,32 @@ namespace LOP
             }
             for (int i = used; i < lines.Count; i++) { lines[i].enabled = false; }
             for (int i = arrows; i < chevrons.Count; i++) { chevrons[i].enabled = false; }
+        }
+
+        //  길의 처음부터 각 점까지 실제로 달린 거리 — 비탈에서는 가로 거리보다 길다.
+        private static float[] Travelled(FlappyRailPath path)
+        {
+            var sum = new float[Mathf.Max(1, path.Heights.Length)];
+            for (int i = 1; i < sum.Length; i++) { sum[i] = sum[i - 1] + Mathf.Sqrt(path.Step * path.Step + Mathf.Pow(path.Heights[i] - path.Heights[i - 1], 2f)); }
+            return sum;
+        }
+
+        //  바퀴는 미끄러지지 않고 구른다: 달린 거리 ÷ 반지름만큼 돈다(오른쪽으로 가면 시계 방향).
+        private void UpdateRunners(float view)
+        {
+            foreach (Runner r in runners.Values)
+            {
+                float x = r.Mover.transform.position.x;
+                if (Mathf.Abs(x - view) > ViewHalf) { continue; }
+                FlappyRailPath path = r.Mover.Path;
+                float u = Mathf.Clamp((x - path.StartX) / path.Step, 0f, r.Travelled.Length - 1f);
+                int i = Mathf.Min((int)u, Mathf.Max(0, r.Travelled.Length - 2));
+                float metres = Mathf.Lerp(r.Travelled[i], r.Travelled[Mathf.Min(i + 1, r.Travelled.Length - 1)], u - i);
+                foreach (var (t, radius) in r.Wheels) { t.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Repeat(metres / radius * Mathf.Rad2Deg, 360f)); }
+                if (r.Tilts.Count == 0) { continue; }
+                float slope = Mathf.Atan2(path.HeightAt(x + 0.5f) - path.HeightAt(x - 0.5f), 1f) * Mathf.Rad2Deg;
+                foreach (Transform t in r.Tilts) { t.rotation = Quaternion.Euler(0f, 0f, slope); }
+            }
         }
 
         //  묶인 쪽은 가만히 있고 풀린 쪽(양쪽이 묶였으면 가운데)이 크게 물결친다.
@@ -447,7 +509,7 @@ namespace LOP
         {
             foreach (Cloth c in cloths) { Drop(c.Mesh); }
             cloths.Clear(); chimneys.Clear();
-            beacons.Clear(); crowd.Clear(); spins.Clear(); drillSpins.Clear(); diggers.Clear(); wheelLooks.Clear(); windy.Clear(); wasMoving.Clear(); wasAlarmed.Clear();
+            beacons.Clear(); crowd.Clear(); spins.Clear(); drillSpins.Clear(); diggers.Clear(); wheelLooks.Clear(); windy.Clear(); runners.Clear(); wasMoving.Clear(); wasAlarmed.Clear();
             probe = null;
             searches = 0;
             nextSearchAt = 0f;

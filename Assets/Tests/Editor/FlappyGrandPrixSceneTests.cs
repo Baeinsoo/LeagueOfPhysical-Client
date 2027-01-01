@@ -158,7 +158,7 @@ public class FlappyGrandPrixSceneTests
     }
 
     [Test]
-    public void 광차와_바구니의_기둥은_칠해진_폭이_판정_폭과_같다()
+    public void 광차와_바구니의_판정은_그린_모양과_같다()
     {
         //  판의 크기만 재면 그림 속 투명한 여백을 못 잡는다 — 그림의 화소로 잰다.
         var art = new Texture2D(2, 2);
@@ -173,15 +173,23 @@ public class FlappyGrandPrixSceneTests
             foreach (FlappyPathMover tub in tubs)
             {
                 Mesh drawn = tub.GetComponentsInChildren<MeshFilter>().Single(f => f.name.StartsWith("Tub")).sharedMesh;
-                float side = tub.name.StartsWith("TubHanging") ? 1f : -1f;
-                for (float along = 2f; along < 12f; along += 0.23f)
+                BoxCollider[] boxes = tub.GetComponentsInChildren<BoxCollider>();
+                bool Hit(Vector2 p) => boxes.Any(b => Mathf.Abs(p.x - b.center.x) <= b.size.x * 0.5f && Mathf.Abs(p.y - b.center.y) <= b.size.y * 0.5f);
+                bool hangs = tub.name.StartsWith("TubHanging");
+                //  (높이, 그려진 반폭) — 통의 몸 전체와 광차의 가장 넓은 테두리
+                foreach (float y in hangs ? new[] { -1.2f, -0.9f, -0.5f, 0f, 0.2f } : new[] { 1.55f })
                 {
-                    foreach (int k in new[] { -1, 1 })
-                    {
-                        Assert.IsTrue(Inked(drawn, art, new Vector2(k * (GrandPrixCourse.TubRadius - 0.12f), side * along)), $"{tub.name} {along:F1} m: 판정 안쪽인데 그림이 비었다");
-                        Assert.IsFalse(Inked(drawn, art, new Vector2(k * (GrandPrixCourse.TubRadius + 0.12f), side * along)), $"{tub.name} {along:F1} m: 판정 바깥인데 그림이 있다");
-                    }
+                    float half = 0f;
+                    for (float x = 0f; x < 1.8f; x += 0.02f) { if (Inked(drawn, art, new Vector2(x, y)) || Inked(drawn, art, new Vector2(-x, y))) { half = x; } }
+                    Assert.Greater(half, 0.5f, $"{tub.name} {y} m: 그림이 있다");
+                    Assert.IsTrue(Hit(new Vector2(half - 0.15f, y)) && Hit(new Vector2(0.15f - half, y)), $"{tub.name} {y} m: 그림(반폭 {half:F2})이 있는데 안 막힌다");
+                    Assert.IsFalse(Hit(new Vector2(half + 0.15f, y)) || Hit(new Vector2(-half - 0.15f, y)), $"{tub.name} {y} m: 그림(반폭 {half:F2}) 밖인데 막힌다");
                 }
+                float top = boxes.Where(b => b.name != "Rope").Max(b => b.center.y + b.size.y * 0.5f), bottom = boxes.Min(b => b.center.y - b.size.y * 0.5f);
+                bool Row(float y) { for (float x = -1.4f; x <= 1.4f; x += 0.02f) { if (Inked(drawn, art, new Vector2(x, y))) { return true; } } return false; }
+                Assert.IsTrue(Row(top - 0.1f), $"{tub.name} 윗면");
+                //  광차의 바퀴는 따로 도는 그림이라 통 그림에는 어두운 축판만 있다.
+                Assert.IsTrue(Row(bottom + 0.1f), $"{tub.name} 아랫면");
             }
         }
         finally
@@ -210,7 +218,7 @@ public class FlappyGrandPrixSceneTests
     }
 
     [Test]
-    public void 광차와_바구니는_부딪히기_0_9초_전부터_화면에_보인다()
+    public void 광차와_바구니는_부딪히기_0_9초_전부터_보이거나_경고등이_깜박인다()
     {
         //  선수(4.5 m/s)와 마주 오는 광차가 겹치기 직전까지 이어서 보인 시간. 화면은 세로 시야각 40도, 가로는 폰(19.5:9).
         const float forward = 4.5f, dt = 0.05f;
@@ -219,7 +227,7 @@ public class FlappyGrandPrixSceneTests
         int met = 0;
         for (int i = 0; i < GrandPrixCourse.TubCount; i++)
         {
-            float side = GrandPrixCourse.TubHangs(i) ? 1f : -1f;
+            float side = GrandPrixCourse.TubHangs(i) ? 1f : -1f, reach = side > 0f ? 1.4f : GrandPrixCourse.CarHeight;
             for (float phase = 0f; phase < 18f; phase += 0.75f)
             {
                 float seen = -1f, before = float.MaxValue;
@@ -230,9 +238,11 @@ public class FlappyGrandPrixSceneTests
                     before = dx;
                     float half = (23f + (float)GrandPrixCourse.CameraExtra(px)) * Mathf.Tan(20f * Mathf.Deg2Rad), wide = half * 19.5f / 9f;
                     if (dx < 0f || dx > wide + 2f) { continue; }
-                    float tip = side * (float)GrandPrixCourse.TubY(i, x) - GrandPrixCourse.TubRadius, wall = side * (float)(side > 0f ? GrandPrixCourse.Ceil(x) : GrandPrixCourse.Floor(x));
-                    bool open = tip < wall - 0.5f, tunnel = FlappyGrandPrixDressing.TubTunnel(x, side > 0f, out _);
-                    if (dx < wide && tip < side * (float)GrandPrixCourse.CameraY(px) + half - 0.7f && (open || tunnel)) { if (seen < 0f) { seen = t; } }
+                    float tip = side * (float)GrandPrixCourse.TubY(i, x) - reach, wall = side * (float)(side > 0f ? GrandPrixCourse.Ceil(x) : GrandPrixCourse.Floor(x));
+                    bool open = tip < wall - 0.5f, coming = x > GrandPrixCourse.TubExitX && x < GrandPrixCourse.TubExitX + GrandPrixCourse.TubExitLead;
+                    float lampY = (float)(side > 0f ? GrandPrixCourse.Ceil(GrandPrixCourse.TubExitX) : GrandPrixCourse.Floor(GrandPrixCourse.TubExitX)) + side * 0.6f;
+                    bool lamp = coming && Mathf.Abs(GrandPrixCourse.TubExitX - px) < wide && Mathf.Abs(lampY - (float)GrandPrixCourse.CameraY(px)) < half;
+                    if (lamp || (open && dx < wide && tip < side * (float)GrandPrixCourse.CameraY(px) + half - 0.7f)) { if (seen < 0f) { seen = t; } }
                     else if (dx > 1.8f) { seen = -1f; }
                     if (open && dx <= 1.8f && dx > 1.35f)
                     {
@@ -248,80 +258,37 @@ public class FlappyGrandPrixSceneTests
     }
 
     [Test]
-    public void 바위_속을_지나는_광차는_나오기_전부터_굴_안에_보인다()
-    {
-        //  바위에 가리면 코앞에서 갑자기 튀어나온다(12-28 사용자). 나오는 자리는 둘: 급강하 왼쪽(467)과 오른쪽 끝(500).
-        int hidden = 0;
-        for (int i = 0; i < GrandPrixCourse.TubCount; i++)
-        {
-            bool up = GrandPrixCourse.TubHangs(i);
-            float side = up ? 1f : -1f;
-            foreach (var (from, to) in new[] { (467f, 484f), (499f, 504.4f) })
-            {
-                for (float x = from; x <= to; x += 0.25f)
-                {
-                    float y = (float)GrandPrixCourse.TubY(i, x), edge = (float)(up ? GrandPrixCourse.Ceil(x) : GrandPrixCourse.Floor(x));
-                    if (side * (y - edge) < GrandPrixCourse.TubRadius) { continue; }   // 아직 통로에 나와 있다
-                    hidden++;
-                    foreach (float dx in new[] { -1.3f, 0f, 1.3f })
-                    {
-                        Assert.IsTrue(FlappyGrandPrixDressing.TubTunnel(x + dx, up, out var band), $"광차 {i} x={x} 굴이 없다");
-                        Assert.GreaterOrEqual(side * band.far, side * y + 1f, $"광차 {i} x={x} 굴이 얕다");
-                        float wallHere = side * (float)(up ? GrandPrixCourse.Ceil(x + dx) : GrandPrixCourse.Floor(x + dx));
-                        Assert.LessOrEqual(side * band.near, Mathf.Max(side * y - GrandPrixCourse.TubRadius, wallHere) + 1e-3f, $"광차 {i} x={x} 통로 쪽이 가린다");
-                    }
-                }
-            }
-        }
-        Assert.Greater(hidden, 100, "바위 속 자리를 실제로 쟀다");
-    }
-
-    [Test]
-    public void 저장된_맵의_바위_앞면은_숨은_광차를_가리지_않는다()
+    public void 경고등은_모두_빛무리를_달고_꺼진_채로_저장되고_낙석마다_붉은_띠가_있다()
     {
         Scene scene = SceneManager.GetSceneByPath(ScenePath);
         bool opened = scene.isLoaded == false;
         if (opened) { scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive); }
         try
         {
-            var faces = new List<Vector3[]>();
-            foreach (MeshFilter f in scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<MeshFilter>()).Where(f => System.Text.RegularExpressions.Regex.IsMatch(f.name, @"^(Floor|Ceiling)Rock_-?\d+$")))
+            Transform[] all = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray();
+            Transform[] lamps = all.Where(t => t.name.StartsWith(FlappyGrandPrixFx.BeaconPrefix)).ToArray();
+            Assert.Greater(lamps.Length, 70, "승강기 칸마다 둘, 낙석마다 하나, 드릴마다 한 벌");
+            Assert.AreEqual(2, lamps.Count(t => t.name.StartsWith(FlappyGrandPrixFx.BeaconPrefix + FlappyGrandPrixFx.ExitLamp)), "광차와 바구니가 바위에서 나오는 자리");
+            foreach (Transform lamp in lamps)
             {
-                Vector3[] v = f.sharedMesh.vertices.Select(f.transform.TransformPoint).ToArray();
-                int[] t = f.sharedMesh.triangles;
-                for (int k = 0; k < t.Length; k += 3)
-                {
-                    var tri = new[] { v[t[k]], v[t[k + 1]], v[t[k + 2]] };
-                    if (tri.Max(q => q.x) > 460f && tri.Min(q => q.x) < 510f) { faces.Add(tri); }
-                }
+                var glow = lamp.Find(FlappyGrandPrixFx.GlowName)?.GetComponent<MeshRenderer>();
+                Assert.IsNotNull(glow, lamp.name);
+                Assert.IsFalse(glow.enabled, $"{lamp.name}: 처음엔 꺼져 있다");
             }
-            Assert.Greater(faces.Count, 100, "바위 앞면을 찾았다");
-            Assert.IsTrue(Covered(faces, new Vector2(490f, (float)GrandPrixCourse.Floor(490) - 4f)), "굴이 없는 데는 막혀 있다(재는 법 확인)");
-            for (int i = 0; i < GrandPrixCourse.TubCount; i++)
+            FlappyRockfall[] rocks = all.Select(t => t.GetComponent<FlappyRockfall>()).Where(r => r != null).ToArray();
+            Assert.AreEqual(GrandPrixCourse.Chutes.Length, rocks.Length);
+            foreach (FlappyRockfall r in rocks)
             {
-                foreach (var (from, to) in new[] { (467.5f, 483.5f), (499.5f, 505.5f) })
-                {
-                    for (float x = from; x <= to; x += 0.5f)
-                    {
-                        Assert.IsFalse(Covered(faces, new Vector2(x, (float)GrandPrixCourse.TubY(i, x))), $"광차 {i} x={x}가 바위에 가린다 — 다시 구워라");
-                    }
-                }
+                var band = r.transform.Find(FlappyRockfallWarnFx.BandName).GetComponent<MeshRenderer>();
+                Assert.IsFalse(band.enabled, $"{r.name}: 처음엔 꺼져 있다");
+                Assert.AreEqual(r.Size, band.bounds.size.x, 0.02f, $"{r.name}: 띠의 폭 = 바위 판정의 폭");
+                Assert.Less(band.bounds.min.y, (float)GrandPrixCourse.Floor(r.transform.position.x) + 0.05f, $"{r.name}: 바닥까지 닿는다");
             }
         }
         finally
         {
             if (opened) { EditorSceneManager.CloseScene(scene, true); }
         }
-    }
-
-    private static bool Covered(List<Vector3[]> faces, Vector2 p)
-    {
-        float Side(Vector2 a, Vector2 b) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-        return faces.Any(t =>
-        {
-            float a = Side(t[0], t[1]), b = Side(t[1], t[2]), c = Side(t[2], t[0]);
-            return Mathf.Abs(a + b + c) > 1e-4f && ((a >= 0f && b >= 0f && c >= 0f) || (a <= 0f && b <= 0f && c <= 0f));
-        });
     }
 
     //  이름·자리·값을 글로 적어 비교한다. 이름이 같은 장애물끼리는 값으로 갈린다.

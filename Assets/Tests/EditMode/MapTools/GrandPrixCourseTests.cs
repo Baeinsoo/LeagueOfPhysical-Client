@@ -11,7 +11,7 @@ public class GrandPrixCourseTests
 {
     const float Dt = 0.02f, Tol = 0.002f;
 
-    //  x, 가운데, 레일, 바닥, 천장 (시안 값)
+    //  x, 가운데, 레일, 바닥, 천장 (시안 값. 바닥은 446~518만 나중에 올렸다 — 광차가 구르는 레일이 새가 나는 데까지 올라온다)
     static readonly double[] Golden =
     {
         -10, 0, -31.4, -5, 8,
@@ -83,16 +83,16 @@ public class GrandPrixCourseTests
         432.2, -53, -73.1869, -57.8867, -47.68,
         438.9, -57.794, -72.4139, -62.5209, -51.794,
         445.6, -66.0395, -71.76, -71.0241, -60.0395,
-        452.3, -67, -71.4958, -72.1575, -61.63,
-        459, -63.3889, -69.8394, -68.5889, -58.1889,
-        465.7, -58.55, -67.4429, -63.75, -53.35,
-        472.4, -55.0815, -67.7814, -60.2815, -49.8815,
-        479.1, -61.2394, -70.7309, -66.4394, -56.0394,
-        485.8, -57.5091, -72.76, -62.7091, -52.3091,
-        492.5, -53.6515, -75.9747, -58.8515, -48.4515,
-        499.2, -49.7939, -74.6038, -54.9939, -44.5939,
-        505.9, -45.9364, -73.0005, -51.1364, -40.7364,
-        512.6, -43, -73, -48.568, -13.4,
+        452.3, -67, -71.4958, -70.6612, -61.63,
+        459, -63.3889, -69.8394, -66.6889, -58.1889,
+        465.7, -58.55, -67.4429, -61.85, -53.35,
+        472.4, -55.0815, -67.7814, -58.3815, -49.8815,
+        479.1, -61.2394, -70.7309, -64.5394, -56.0394,
+        485.8, -57.5091, -72.76, -60.8091, -52.3091,
+        492.5, -53.6515, -75.9747, -56.9515, -48.4515,
+        499.2, -49.7939, -74.6038, -53.0939, -44.5939,
+        505.9, -45.9364, -73.0005, -49.2364, -40.7364,
+        512.6, -43, -73, -47.542, -13.4,
         519.3, -43, -73, -49, -5,
         526, -43, -73, -49, -5,
         532.7, -43, -73, -49, -5,
@@ -178,12 +178,31 @@ public class GrandPrixCourseTests
         }
         for (int i = 0; i < GrandPrixCourse.TubCount; i++)
         {
-            foreach (double x in new double[] { GrandPrixCourse.TubStartX, GrandPrixCourse.TubStartX + GrandPrixCourse.TubLoop, 475 })
+            foreach (double x in new double[] { GrandPrixCourse.TubStartX, GrandPrixCourse.TubStartX + GrandPrixCourse.TubLoop })
             {
-                double y = GrandPrixCourse.TubY(i, x), r = GrandPrixCourse.TubRadius;
-                if (GrandPrixCourse.TubHangs(i)) { Assert.Greater(y - r, GrandPrixCourse.Ceil(x), $"바구니 {i} x={x}"); }
-                else { Assert.Less(y + r, GrandPrixCourse.Floor(x), $"광차 {i} x={x}"); }
+                double y = GrandPrixCourse.TubY(i, x);
+                if (GrandPrixCourse.TubHangs(i)) { Assert.Greater(y - 1.4, GrandPrixCourse.Ceil(x), $"바구니 {i} x={x}"); }
+                else { Assert.Less(y + GrandPrixCourse.CarHeight, GrandPrixCourse.Floor(x), $"광차 {i} x={x}"); }
             }
+        }
+    }
+
+    [Test]
+    public void 비탈의_광차는_레일에_얹히고_바구니는_줄에_매달려_있다()
+    {
+        int cart = Enumerable.Range(0, GrandPrixCourse.TubCount).First(i => GrandPrixCourse.TubHangs(i) == false), basket = Enumerable.Range(0, GrandPrixCourse.TubCount).First(GrandPrixCourse.TubHangs);
+        for (double x = 461; x <= 499; x += 0.25)
+        {
+            Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}");
+            //  핀은 바구니 바로 위에 있고, 거기서 막대를 따라 줄까지의 거리는 늘 같다.
+            double pin = GrandPrixCourse.TubY(basket, x) + GrandPrixCourse.BasketDrop, near = double.MaxValue;
+            for (double d = -1; d <= 1; d += 0.01)
+            {
+                double at = x + d, a = GrandPrixCourse.Cable(at - GrandPrixCourse.TrolleyAxle), b = GrandPrixCourse.Cable(at + GrandPrixCourse.TrolleyAxle);
+                near = Math.Min(near, Math.Sqrt(d * d + Math.Pow(pin - (a + b) / 2, 2)));
+            }
+            Assert.AreEqual(GrandPrixCourse.TrolleyPin, near, 0.02, $"바구니 x={x}");
+            Assert.Less(GrandPrixCourse.Cable(x), GrandPrixCourse.Ceil(x) - 0.5, "줄은 천장 바위 아래에 있다");
         }
     }
 

@@ -116,7 +116,7 @@ namespace LOP.UI
         private static readonly int[] NoPoints = new int[0];
 
         /// <summary>나갔다 돌아온 사람이 이번 세트에 나가기 전에 쏜 화살 수. 몇 점이었는지는 모른다.</summary>
-        public int SetUnknown { get; private set; }
+        public int SetUnknown => hitView.ShotsBeforeLeaving(labelledRound);
 
         /// <summary>그 합계. 아직 안 쐈거나 점수를 모르는 화살이 있으면 빈 글자.</summary>
         public string SetSum => SetPoints.Count > 0 && SetUnknown == 0 ? PointText(hitView.Set.Sum) : string.Empty;
@@ -240,7 +240,7 @@ namespace LOP.UI
             }
             UpdateRows(index);
             UpdateSet(inRound ? index : -1);
-            TimeLeft01 = inRound ? TimeLeftOf(index, start, renderTick) : 0f;
+            TimeLeft01 = inRound && index >= course.ClosedTicks.Count ? TimeLeftOf(index, start, renderTick) : 0f;
         }
 
         private float Roll(float from, float seconds) => ArcheryBullseyeFx.RollDegrees(now - from, seconds, feel.shakeRollDegrees);
@@ -289,7 +289,7 @@ namespace LOP.UI
         /// <summary>다음 세트 예고. 둘만 남은 것과 막판이 겹치면 함께 알린다.</summary>
         public static string HeadsUpToast(ArcheryHeadsUp headsUp, int extraLoss)
             => headsUp != ArcheryHeadsUp.Duel ? $"막판! 1등이 아니면 {extraLoss}칸 더 벌어져요"
-             : extraLoss > 0 ? $"둘만 남았다! 이제 막판, 지면 {extraLoss}칸 더" : "둘만 남았다!";
+             : extraLoss > 0 ? $"둘만 남았다! 막판이라 지면 {extraLoss}칸 더" : "둘만 남았다!";
 
         //  발판 차례가 되면 이번 화살로 내가 어떻게 됐는지 알린다.
         private void UpdateResultToast()
@@ -366,6 +366,8 @@ namespace LOP.UI
             return $"1등 {best}점, 나 {mine}점 · {rules.LossOf(mine, best, round)}칸 벌어져요";
         }
 
+        private const float LastOneAfter = 0.6f;
+        private float lastOneSince;
         private int lastOneRound = -1;
         private int riskExtra = -1;
         private string riskText, riskDangerText;
@@ -392,7 +394,6 @@ namespace LOP.UI
                 Risk = extra > 0 ? mine.Danger ? riskDangerText : riskText
                      : mine.Danger ? "크게 지면 탈락!" : string.Empty;
             }
-            UpdateUnknown(round, me);
             if (board.OnStar && toastedStar != resultTracker.Version && board.TryGet(board.Star, out var star))
             {
                 toastedStar = resultTracker.Version;
@@ -403,20 +404,15 @@ namespace LOP.UI
                 toastedHeadsUp = resultTracker.Version;
                 Say(HeadsUpToast(board.HeadsUp, board.ExtraLoss), 1.6f, low: true);
             }
-            if (round >= 0 && round != lastOneRound && TryFindLastShooter(round, out string last))
+            if (round < 0 || round == lastOneRound || TryFindLastShooter(round, out string last) == false)
+            {
+                lastOneSince = now;
+            }
+            //  안 들어온 사람은 여기서는 모른다. 서버가 안 기다리고 곧 닫으므로 잠깐 두고 본다.
+            else if (now - lastOneSince >= LastOneAfter)
             {
                 lastOneRound = round;
                 if (last != me) { Say($"{NameOf(last)}만 남았다!", 1.2f, low: true); }
-            }
-        }
-
-        //  이 화면에서 이번 세트에 아직 한 발도 안 쐈는데 화살통이 줄어 있으면, 나가기 전에 쏜 것이다.
-        private void UpdateUnknown(int round, string me)
-        {
-            var quiver = entityRegistry.Get(me)?.Get<ArcheryQuiver>();
-            if (round < 0 || quiver == null || quiver.LastShotTick < course.RoundStartTick(round, world.GameplayStartTick))
-            {
-                SetUnknown = round < 0 ? 0 : ShotsOf(me, round);
             }
         }
 

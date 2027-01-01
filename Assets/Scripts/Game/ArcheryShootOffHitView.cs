@@ -100,6 +100,22 @@ namespace LOP
         /// <summary>이번 세트에 내가 쏜 화살들의 점수(세트 맵에서만 채운다).</summary>
         public ArcherySetScores Set => set;
 
+        /// <summary>그 라운드에 내가 나가기 전에 쏜 화살 수. 몇 점이었는지는 모른다. 안 나갔으면 0.</summary>
+        public int ShotsBeforeLeaving(int round) => round == leftRound ? leftShots : 0;
+        private int leftRound = -1, leftShots;
+
+        //  이 화면에서 아직 한 발도 안 쐈는데 화살통이 줄어 있으면, 나가기 전에 쏜 것이다.
+        private void CountShotsBeforeLeaving()
+        {
+            var quiver = entityRegistry.Get(gameDataStore.userEntityId)?.Get<ArcheryQuiver>();
+            if (quiver == null || quiver.RefilledWave < 0 || quiver.LastShotTick >= course.RoundStartTick(quiver.RefilledWave, world.GameplayStartTick))
+            {
+                return;
+            }
+            leftRound = quiver.RefilledWave;
+            leftShots = course.ArrowsPerStand - quiver.Remaining;
+        }
+
         /// <summary>내 10점이 터지는 시각. 번쩍임이 여기서 시작한다.</summary>
         public float BullAt { get; private set; } = float.NegativeInfinity;
 
@@ -181,9 +197,11 @@ namespace LOP
             {
                 return;
             }
+            CountShotsBeforeLeaving();
             string me = gameDataStore.userEntityId;
             var quiver = entityRegistry.Get(me)?.Get<ArcheryQuiver>();
             int fired = quiver != null && quiver.RefilledWave == set.Round ? course.ArrowsPerStand - quiver.Remaining : course.ArrowsPerStand;
+            fired -= ShotsBeforeLeaving(set.Round);   // 그 화살들은 이 화면의 점수에 없다
             if (set.TrySettle(now, fired, out long fireTick, out bool lost) == false)
             {
                 return;

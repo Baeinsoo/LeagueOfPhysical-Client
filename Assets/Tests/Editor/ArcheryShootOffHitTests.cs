@@ -182,7 +182,8 @@ namespace LOP.Tests
         public void 서버가_다_썼다는_라운드에는_더_못_쏜다(int myRound, int mine, int spent, int round, int remaining)
         {
             var archer = new GameFramework.World.Entity("me");
-            var quiver = new ArcheryQuiver { Remaining = mine, RefilledWave = myRound };
+            archer.Add(new GameFramework.World.Simulated());
+            var quiver = new ArcheryQuiver { Remaining = mine, RefilledWave = myRound, LastShotTick = 100 };
             archer.Add(quiver);
             var proto = global::EntitySnap.Parser.ParseFrom(
                 Google.Protobuf.MessageExtensions.ToByteArray(new global::EntitySnap { ArcherySpentRound = spent }));
@@ -232,6 +233,24 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 서버가_말이_없는_화살은_빗나감이나_안_쏜_것으로_바로잡는다()
+        {
+            var set = new ArcherySetScores();
+            set.Put(0, 100, 9, now: 1f);
+            set.Put(0, 160, 10, now: 2f);
+            set.Hear(160);
+            Assert.IsFalse(set.TrySettle(1.9f, fired: 2, out _, out _), "아직 기다린다");
+            Assert.IsTrue(set.TrySettle(2.1f, fired: 2, out long tick, out bool lost));
+            Assert.AreEqual((100L, false), (tick, lost));
+            CollectionAssert.AreEqual(new[] { 0, 10 }, set.Points);
+            Assert.IsFalse(set.TrySettle(2.2f, fired: 2, out _, out _), "두 번 고치지 않는다");
+            Assert.IsTrue(set.TrySettle(2.3f, fired: 1, out tick, out lost), "서버가 화살을 돌려줬다");
+            Assert.AreEqual((100L, true), (tick, lost));
+            CollectionAssert.AreEqual(new[] { 10 }, set.Points);
+            Assert.IsFalse(set.TrySettle(9f, fired: 0, out _, out _), "서버가 점수를 준 화살은 안 건드린다");
+        }
+
+        [Test]
         public void 다음_화살을_쏜_뒤에_앞_화살의_점수가_와도_다시_알리지_않는다()
         {
             var scores = new ArcheryShotScores();
@@ -246,11 +265,48 @@ namespace LOP.Tests
         public void 돌아오면_서버에_남은_만큼만_든다(int myRound, int mine, int serverRound, int left, int remaining)
         {
             var archer = new GameFramework.World.Entity("me");
-            var quiver = new ArcheryQuiver { Remaining = mine, RefilledWave = myRound };
+            archer.Add(new GameFramework.World.Simulated());
+            var quiver = new ArcheryQuiver { Remaining = mine, RefilledWave = myRound, LastShotTick = 100 };
             archer.Add(quiver);
             var proto = new global::EntitySnap { ArcheryArrowsRound = serverRound, ArcheryArrowsLeft = left };
-            GameEntityMessageHandler.ApplyServerOnlyValues(archer, MapperConfig.mapper.Map<EntitySnap>(proto));
+            var snap = MapperConfig.mapper.Map<EntitySnap>(proto);
+            snap.tick = 104;
+            GameEntityMessageHandler.ApplyServerOnlyValues(archer, snap);
             Assert.AreEqual((myRound, remaining), (quiver.RefilledWave, quiver.Remaining));
+        }
+
+        [Test]
+        public void 서버가_끝내_못_받은_화살은_돌려받는다()
+        {
+            var archer = new GameFramework.World.Entity("me");
+            archer.Add(new GameFramework.World.Simulated());
+            var quiver = new ArcheryQuiver { Remaining = 2, RefilledWave = 1, LastShotTick = 100 };
+            archer.Add(quiver);
+            var snap = new EntitySnap { archeryArrowsRound = 2, archeryArrowsLeft = 3, tick = 100 + ArcheryAimSystem.LateInputTicks };
+            GameEntityMessageHandler.ApplyServerOnlyValues(archer, snap);
+            Assert.AreEqual(2, quiver.Remaining, "아직 늦게 닿을 수 있다");
+            snap.tick++;
+            GameEntityMessageHandler.ApplyServerOnlyValues(archer, snap);
+            Assert.AreEqual(3, quiver.Remaining);
+        }
+
+        [Test]
+        public void 남의_화살통은_서버_그대로_따른다()
+        {
+            var rival = new GameFramework.World.Entity("b");
+            var quiver = new ArcheryQuiver { Remaining = 3 };
+            rival.Add(quiver);
+            GameEntityMessageHandler.ApplyServerOnlyValues(rival, new EntitySnap { archeryArrowsRound = 5, archeryArrowsLeft = 1, tick = 10 });
+            Assert.AreEqual((4, 1), (quiver.RefilledWave, quiver.Remaining));
+        }
+
+        [Test]
+        public void 결과로_고친_점수는_뒤이어_온_같은_점수에_다시_알리지_않는다()
+        {
+            var scores = new ArcheryShotScores();
+            scores.TryShow("a", 1, round: 0, points: 9);
+            Assert.IsTrue(scores.TryFixByResult(0, 10));
+            Assert.IsTrue(scores.IsShown("a", 1, 10));
         }
 
         [Test]

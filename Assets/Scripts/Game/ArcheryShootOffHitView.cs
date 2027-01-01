@@ -165,11 +165,34 @@ namespace LOP
             FindTimeUp();
             while (scores.TryTake(now, out string shooterId, out long fireTick, out int points))
             {
+                set.Hear(fireTick);
                 if (scores.IsShown(shooterId, fireTick, points) == false)
                 {
                     Correct(shooterId, fireTick, points, now);
                 }
             }
+            SettleSet(now);
+        }
+
+        //  서버에 없는 화살(늦어서 못 받았거나 서버 계산으로는 빗나갔다)의 점수를 무른다.
+        private void SettleSet(float now)
+        {
+            if (course.IsSetLanes == false)
+            {
+                return;
+            }
+            string me = gameDataStore.userEntityId;
+            var quiver = entityRegistry.Get(me)?.Get<ArcheryQuiver>();
+            int fired = quiver != null && quiver.RefilledWave == set.Round ? course.ArrowsPerStand - quiver.Remaining : course.ArrowsPerStand;
+            if (set.TrySettle(now, fired, out long fireTick, out bool lost) == false)
+            {
+                return;
+            }
+            scores.Forget(me, fireTick);
+            world.CancelShots(me, fireTick - 1, fireTick);
+            landings.Withdraw(me, fireTick);
+            if (lost) { Big = new ArcheryBigHit("다시!", ArcheryHitTone.Miss, now); }
+            else { ShowMiss(); }
         }
 
         private void OnBatch(WorldEventBatchToC msg)
@@ -312,7 +335,7 @@ namespace LOP
 
         private void Record(long fireTick, int points)
         {
-            if (course.IsSetLanes) { set.Put(course.IndexAt(fireTick, world.GameplayStartTick), fireTick, points); }
+            if (course.IsSetLanes) { set.Put(course.IndexAt(fireTick, world.GameplayStartTick), fireTick, points, Time.time); }
         }
 
         private void ShowMiss()
@@ -328,6 +351,7 @@ namespace LOP
             bool known = TryFaceOffset(shooterId, fireTick, out int wave, out var offset, out var target);
             float offCenter = known ? offset.magnitude : 1f;
             Record(fireTick, points);
+            set.Hear(fireTick);
             scores.Show(shooterId, fireTick, course.IndexAt(fireTick, world.GameplayStartTick), points);
             if (wasShown && points < 10)
             {

@@ -36,7 +36,7 @@ namespace LOP
         {
             2 => new LineupSpot(new Vector3(0f, 1.6f, -14f), 180f),        // 그랑프리 현수막과 광부 응원단
             3 => new LineupSpot(new Vector3(0f, 0f, -3.5f), 180f),         // 동전이 놓인 판
-            7 or 13 => new LineupSpot(new Vector3(0f, 0f, 1f), 180f),      // 과녁과 양옆 응원석
+            7 or 13 or 28 => new LineupSpot(new Vector3(0f, 0f, 1f), 180f),      // 과녁과 양옆 응원석
             8 => new LineupSpot(new Vector3(0f, 0f, 0f), 180f),            // 체육관 한가운데
             12 => new LineupSpot(new Vector3(0f, 1601.5f, 18.5f), 0f),     // 뛰어내릴 구멍
             14 => new LineupSpot(new Vector3(-11.6f, 0f, 25.6f), 90f),     // 들판

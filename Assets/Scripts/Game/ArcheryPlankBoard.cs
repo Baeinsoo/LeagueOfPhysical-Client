@@ -145,7 +145,7 @@ namespace LOP
         public bool IsSet => course != null && course.IsSetLanes;
 
         /// <summary>다음에 쏠(또는 지금 쏘는) 라운드. 막 끝나 결과를 기다리는 라운드는 아직 지금 라운드다.</summary>
-        private int ComingRound => Mathf.Max(shownRound + 1, closedAtJoin);
+        private int ComingRound => shownRound >= 0 || course == null ? shownRound + 1 : course.ClosedTicks.Count;
 
         /// <summary>그 라운드에 한 사람이 잃을 수 있는 가장 많은 칸.</summary>
         private int MostLossAt(int round) => rules.MaxLoss + TenPushSteps + rules.ExtraAt(round);

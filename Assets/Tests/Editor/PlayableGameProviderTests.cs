@@ -49,6 +49,13 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 활쏘기는_세_발_맵이_먼저다()
+        {
+            var archery = new PlayableGameProvider(RealMasterData()).Games.First(g => g.GameModeId == 5);
+            CollectionAssert.AreEqual(new[] { 28, 7 }, archery.Maps.Select(m => m.MapId).ToArray());
+        }
+
+        [Test]
         public void 카드_러시는_장애물_복도_하나()
         {
             //  돌다리(맵 19)를 로비에서 뺐다(#Map에서 행 삭제) — 카드 러시(모드 13)는 장애물 복도(맵 20) 하나만 남는다.

@@ -15,7 +15,7 @@ namespace LOP
         private readonly ActorRegistry actorRegistry;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly CosmeticCatalog catalog;
-        private readonly AppearanceColorPalette palette;
+        private readonly AppearanceCatalog appearanceCatalog;
         private readonly Dictionary<string, GameObject> dressed = new Dictionary<string, GameObject>();
         //  옛 원격 에셋의 치비엔 Falling·자세 파라미터가 없다 — 없는 파라미터를 매 프레임 부르면 경고가 쌓인다. 몸마다 한 번 확인.
         private readonly Dictionary<GameObject, HashSet<string>> parameterNames = new Dictionary<GameObject, HashSet<string>>();
@@ -24,12 +24,12 @@ namespace LOP
         private Material faceMaterial;
 
         public SkydiveChibiView(ActorRegistry actorRegistry, GameFramework.World.EntityRegistry entityRegistry, CosmeticCatalog catalog,
-                                AppearanceColorPalette palette)
+                                AppearanceCatalog appearanceCatalog)
         {
             this.actorRegistry = actorRegistry;
             this.entityRegistry = entityRegistry;
             this.catalog = catalog;
-            this.palette = palette;
+            this.appearanceCatalog = appearanceCatalog;
         }
 
         public void Start()
@@ -62,7 +62,7 @@ namespace LOP
                 }
                 if (dressed.TryGetValue(entity.Id, out var last) == false || last != visual)
                 {
-                    ChibiDresser.Dress(visual, faceMaterial, entity.Get<PlayerLook>(), catalog, palette);
+                    ChibiDresser.Dress(visual, faceMaterial, entity.Get<PlayerLook>(), catalog, appearanceCatalog);
                     dressed[entity.Id] = visual;
                 }
 

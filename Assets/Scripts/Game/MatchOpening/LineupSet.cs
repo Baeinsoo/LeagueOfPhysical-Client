@@ -74,13 +74,13 @@ namespace LOP
             => stage.Center + Quaternion.Euler(0f, stage.FacingYaw + 180f, 0f) * new Vector3(LineupTimeline.PlayerX(index, count), 0f, 0f);
 
         /// <summary>한 프레임에 한 명씩 세운다 — 여덟 명을 한꺼번에 만들면 첫 화면이 멈칫한다.</summary>
-        public void BuildNext(CosmeticCatalog catalog, AppearanceColorPalette palette)
+        public void BuildNext(CosmeticCatalog catalog, AppearanceCatalog appearanceCatalog)
         {
             if (built >= figures.Length) return;
             var figure = new GameObject("LineupPlayer").AddComponent<LobbyPlayer>();
             figure.transform.SetParent(root.transform, false);
             figure.SmilesAtRest = true;
-            figure.Init(catalog, palette);
+            figure.Init(catalog, appearanceCatalog);
             figure.Stand(FigurePosition(stage, built, figures.Length), stage.FacingYaw + LineupTimeline.PlayerTurn(built, figures.Length), 1f);
             figure.SetLook(players[built].Look);
             figures[built++] = figure;

@@ -101,8 +101,8 @@ namespace LOP.Tests
         public void 옷을_안_입히는_모드에서도_어깨_보조_뼈가_붙는다()
         {
             Object.DestroyImmediate(go.GetComponent<ChibiShoulders>());
-            ChibiDresser.ShowBody(go, ChibiBodyStyle.Girl);
-            ChibiDresser.ShowBody(go, ChibiBodyStyle.Boy);
+            ChibiDresser.ShowBody(go, ChibiBodyStyles.OriginalParts(ChibiBodyStyle.Girl));
+            ChibiDresser.ShowBody(go, ChibiBodyStyles.OriginalParts(ChibiBodyStyle.Boy));
             Assert.AreEqual(1, go.GetComponents<ChibiShoulders>().Length);
             Assert.IsTrue(Part("Head_Boy").gameObject.activeInHierarchy);
             Assert.IsFalse(Part("Head_Girl").gameObject.activeInHierarchy);

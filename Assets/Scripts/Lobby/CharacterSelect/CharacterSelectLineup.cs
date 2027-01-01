@@ -21,7 +21,7 @@ namespace LOP
         public IReadOnlyList<LobbyPlayer> Players => _players;
         public GameObject Glow => _glow;
 
-        public void Init(Camera cam, IReadOnlyList<ChibiBodyStyle> styles, CosmeticCatalog catalog, AppearanceColorPalette palette,
+        public void Init(Camera cam, IReadOnlyList<ChibiBodyStyle> styles, CosmeticCatalog catalog, AppearanceCatalog appearanceCatalog,
             LobbyBackdrop backdrop = null)
         {
             _camera = cam;
@@ -32,7 +32,7 @@ namespace LOP
                 var player = new GameObject("Candidate" + style).AddComponent<LobbyPlayer>();
                 player.transform.SetParent(transform, false);
                 player.SmilesAtRest = true;
-                player.Init(catalog, palette);
+                player.Init(catalog, appearanceCatalog);
                 _players.Add(player);
                 _scales.Add(0f);
             }

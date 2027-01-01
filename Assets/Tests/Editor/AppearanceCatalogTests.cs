@@ -5,9 +5,9 @@ using UnityEngine;
 namespace LOP.Tests
 {
     /// <summary>외형 색표 — 번호를 색으로. 0(모름)·없는 번호·다른 부위 번호는 그 부위 기본색.</summary>
-    public class AppearanceColorPaletteTests
+    public class AppearanceCatalogTests
     {
-        private static AppearanceColorPalette Palette() => new AppearanceColorPalette(TestEconomyTables.AppearanceColors);
+        private static AppearanceCatalog Palette() => new AppearanceCatalog(TestEconomyTables.AppearanceColors, TestEconomyTables.AppearanceParts);
 
         private static Color Hex(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c; }
 
@@ -36,17 +36,17 @@ namespace LOP.Tests
         [Test]
         public void 부위별_선택지는_표시_순서대로()
         {
-            var skins = Palette().Options(AppearanceColorPalette.SkinPart);
+            var skins = Palette().Options(AppearanceCatalog.SkinPart);
             CollectionAssert.AreEqual(new[] { 101, 102, 103, 104, 105 }, skins.Select(o => o.Id).ToArray());
             Assert.AreEqual("밝은 살구", skins[0].Name);
-            Assert.AreEqual(4, Palette().Options(AppearanceColorPalette.HairPart).Count);
+            Assert.AreEqual(4, Palette().Options(AppearanceCatalog.HairPart).Count);
         }
 
         [Test]
         public void 기본값은_부위마다_하나()
         {
-            Assert.AreEqual(101, Palette().DefaultId(AppearanceColorPalette.SkinPart));
-            Assert.AreEqual(201, Palette().DefaultId(AppearanceColorPalette.HairPart));
+            Assert.AreEqual(101, Palette().DefaultId(AppearanceCatalog.SkinPart));
+            Assert.AreEqual(201, Palette().DefaultId(AppearanceCatalog.HairPart));
             foreach (var part in new[] { "skin", "hair" })
             {
                 Assert.AreEqual(1, TestEconomyTables.AppearanceColors.DataList.Count(r => r.Part == part && r.IsDefault), part);

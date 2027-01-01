@@ -16,9 +16,7 @@ namespace LOP
         public static PlayerLook From(IEnumerable<KeyValuePair<string, string>> look, string displayName, int accountLevel,
             CharacterAppearanceInfo appearanceInfo = null)
         {
-            var appearance = appearanceInfo != null
-                ? new CharacterAppearance(appearanceInfo.SkinColorId, appearanceInfo.HairColorId, appearanceInfo.BodyStyleId)
-                : default;
+            var appearance = CharacterAppearanceWire.FromInfo(appearanceInfo);
             var slots = new Dictionary<string, string>();
             if (look != null)
             {

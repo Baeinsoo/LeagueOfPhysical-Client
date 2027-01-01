@@ -10,8 +10,8 @@ namespace LOP
     }
 
     /// <summary>
-    /// 프리팹 하나에 두 캐릭터의 부위(머리·머리카락·살·윗옷·바지·신발·고글)가 함께 들어 있고, 고른 쪽만 켠다 — 뼈대·크기·판정은 같다.
-    /// 어느 쪽 그림인지는 렌더러 이름 끝(_Boy / _Girl)으로 가른다. 프리팹은 서버도 로드해서 스크립트를 붙일 수 없기 때문이다.
+    /// 프리팹 하나에 두 캐릭터의 부위(머리·머리카락·살·윗옷·바지·신발·고글)가 함께 들어 있고, 고른 것만 켠다 — 뼈대·크기·판정은 같다.
+    /// 어느 부위의 어느 것인지는 렌더러 이름(Head_Boy, Hair_Girl …)으로 가른다. 프리팹은 서버도 로드해서 스크립트를 붙일 수 없기 때문이다.
     /// </summary>
     public static class ChibiBodyStyles
     {
@@ -21,7 +21,16 @@ namespace LOP
         /// <summary>0(모름)·없는 번호는 소년 — 프리팹이 켜 둔 기본과 같다.</summary>
         public static ChibiBodyStyle Resolve(int id) => id == (int)ChibiBodyStyle.Girl ? ChibiBodyStyle.Girl : ChibiBodyStyle.Boy;
 
-        public static string SuffixOf(ChibiBodyStyle style) => style == ChibiBodyStyle.Girl ? "_Girl" : "_Boy";
+        public static string AssetNameOf(ChibiBodyStyle style) => style == ChibiBodyStyle.Girl ? "Girl" : "Boy";
+
+        public static string SuffixOf(ChibiBodyStyle style) => "_" + AssetNameOf(style);
+
+        /// <summary>그 캐릭터의 원래 부위들. 고글은 소년만 쓴다.</summary>
+        public static ChibiParts OriginalParts(ChibiBodyStyle style)
+        {
+            string name = AssetNameOf(style);
+            return new ChibiParts(name, name, name, style == ChibiBodyStyle.Boy ? name : null);
+        }
 
         public static string NameOf(ChibiBodyStyle style) => style == ChibiBodyStyle.Girl ? "소녀" : "소년";
 
@@ -31,24 +40,66 @@ namespace LOP
         /// </summary>
         public static ChibiColors DefaultColors(ChibiBodyStyle style) => style == ChibiBodyStyle.Girl ? GirlColors : BoyColors;
 
+        /// <summary>그 머리 모양 그림에 칠해진 머리색. 모르는 모양이면 null.</summary>
+        public static Color? DefaultHairColor(string hairAsset)
+        {
+            foreach (var style in All) if (AssetNameOf(style) == hairAsset) return DefaultColors(style).Hair;
+            return null;
+        }
+
         private static readonly ChibiColors BoyColors = new ChibiColors(
             top: Rgb(49, 67, 205), skin: Rgb(249, 191, 174), hair: Rgb(45, 46, 139), bottom: Rgb(45, 64, 197));
 
         private static readonly ChibiColors GirlColors = new ChibiColors(
             top: Rgb(228, 214, 239), skin: Rgb(249, 193, 178), hair: Rgb(175, 93, 69), bottom: Rgb(96, 67, 174));
 
-        public static void Apply(GameObject visual, ChibiBodyStyle style)
+        public static void Apply(GameObject visual, ChibiBodyStyle style) => Apply(visual, OriginalParts(style));
+
+        /// <summary>그 부위들만 켠다. 이 몸에 없는 얼굴·머리 모양이면 몸의 원래 것을 켠다 — 머리 없는 몸이 되지 않게.</summary>
+        public static void Apply(GameObject visual, ChibiParts parts)
         {
-            string on = SuffixOf(style);
-            string off = SuffixOf(style == ChibiBodyStyle.Girl ? ChibiBodyStyle.Boy : ChibiBodyStyle.Girl);
-            foreach (var r in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            var renderers = visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            string face = Has(renderers, "Head_" + parts.Face) ? parts.Face : parts.Body;
+            string hair = Has(renderers, "Hair_" + parts.Hair) ? parts.Hair : parts.Body;
+            foreach (var r in renderers)
             {
-                if (r.name.EndsWith(on, System.StringComparison.Ordinal)) r.gameObject.SetActive(true);
-                else if (r.name.EndsWith(off, System.StringComparison.Ordinal)) r.gameObject.SetActive(false);
+                int split = r.name.IndexOf('_');
+                if (split < 0) continue;
+                string want;
+                switch (r.name.Substring(0, split))
+                {
+                    case "Head": want = face; break;
+                    case "Hair": want = hair; break;
+                    case "Goggles": want = parts.Goggles; break;
+                    case "Skin": case "Top": case "Bottom": case "Shoes": want = parts.Body; break;
+                    default: continue;
+                }
+                r.gameObject.SetActive(r.name.Substring(split + 1) == want);
+            }
+            MatchBrowsToHair(renderers, face, hair);
+        }
+
+        //  눈썹은 머리 재질이 칠한다 — 다른 캐릭터의 머리카락을 얹으면 그 머리카락 색으로 맞춘다. 색을 입히는 모드는 뒤이어 덮어쓴다.
+        private static void MatchBrowsToHair(SkinnedMeshRenderer[] renderers, string face, string hair)
+        {
+            if (!(DefaultHairColor(hair) is Color color)) return;
+            foreach (var r in renderers)
+            {
+                if (r.name != "Head_" + face) continue;
+                var block = new MaterialPropertyBlock();
+                r.GetPropertyBlock(block);
+                block.SetColor("_HairColor", color);
+                r.SetPropertyBlock(block);
             }
         }
 
-        /// <summary>그 캐릭터의 부위(머리는 "Head"). 켜져 있으면(<c>activeSelf</c>) 지금 입은 캐릭터다. 없는 몸이면 null.</summary>
+        private static bool Has(SkinnedMeshRenderer[] renderers, string name)
+        {
+            foreach (var r in renderers) if (r.name == name) return true;
+            return false;
+        }
+
+        /// <summary>그 캐릭터의 부위(머리는 "Head"). 켜져 있으면(<c>activeSelf</c>) 지금 쓰는 것이다. 없는 몸이면 null.</summary>
         public static Transform PartOf(GameObject visual, string part, ChibiBodyStyle style)
         {
             string name = part + SuffixOf(style);

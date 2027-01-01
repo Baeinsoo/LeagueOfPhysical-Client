@@ -18,7 +18,7 @@ namespace LOP
         private readonly DodgeConfig config;
         private readonly DodgePropKit kit;
         private readonly CosmeticCatalog catalog;
-        private readonly AppearanceColorPalette palette;
+        private readonly AppearanceCatalog appearanceCatalog;
         private readonly List<DodgeShape> shapes = new List<DodgeShape>();
         private readonly Dictionary<string, List<Transform>> pools = new Dictionary<string, List<Transform>>();
         private readonly Dictionary<string, int> used = new Dictionary<string, int>();
@@ -31,14 +31,14 @@ namespace LOP
             new Dictionary<string, string> { ["top"] = "top_tint_gold" }, "", 1, new CharacterAppearance(105, 204));
 
         public DodgePropView(GameFramework.Runner.IRunner runner, DodgeClientState state, DodgeConfig config, DodgePropKit kit,
-                             CosmeticCatalog catalog, AppearanceColorPalette palette)
+                             CosmeticCatalog catalog, AppearanceCatalog appearanceCatalog)
         {
             this.runner = runner;
             this.state = state;
             this.config = config;
             this.kit = kit;
             this.catalog = catalog;
-            this.palette = palette;
+            this.appearanceCatalog = appearanceCatalog;
         }
 
         public void Start()
@@ -179,8 +179,8 @@ namespace LOP
                 g.name = "DodgeGiant";
                 //  뿌리 크기를 곱한다 — 새 치비는 1이지만 옛 원격 프리팹(3)이 와도 거인 크기가 맞게.
                 g.transform.localScale = chibiPrefab.transform.localScale * DodgePropPose.GiantScale;
-                ChibiDresser.ShowBody(g, ChibiLookApplier.StyleFor(GiantLook));
-                ChibiOutfit.Apply(g, ChibiLookApplier.ColorsFor(GiantLook, catalog, palette));
+                ChibiDresser.ShowBody(g, ChibiLookApplier.PartsFor(GiantLook, catalog, appearanceCatalog));
+                ChibiOutfit.Apply(g, ChibiLookApplier.ColorsFor(GiantLook, catalog, appearanceCatalog));
                 giants.Add(g);
             }
             var giant = giants[index];

@@ -14,7 +14,7 @@ namespace LOP
         [Inject] private IWindowManager _windows;
         [Inject] private AppStateMachine _app;
         [Inject] private CosmeticCatalog _catalog;
-        [Inject] private AppearanceColorPalette _palette;
+        [Inject] private AppearanceCatalog _appearanceCatalog;
         [Inject] private LOP.MasterData.LOPMasterData _masterData;
 
         private ResultDirector _director;
@@ -45,7 +45,7 @@ namespace LOP
             {
                 var player = new GameObject($"PodiumPlayer_{userId}").AddComponent<LobbyPlayer>();
                 player.transform.SetParent(parent, false);
-                player.Init(_catalog, _palette);
+                player.Init(_catalog, _appearanceCatalog);
                 return player;
             });
             _director.Begin(transform, result, ranked);

@@ -14,7 +14,7 @@ namespace LOP.Tests
         private static CosmeticCatalog NewCatalog() =>
             new CosmeticCatalog(TestEconomyTables.Cosmetics, TestEconomyTables.CosmeticSlots, TestEconomyTables.Currencies);
 
-        private static AppearanceColorPalette NewPalette() => new AppearanceColorPalette(TestEconomyTables.AppearanceColors);
+        private static AppearanceCatalog NewPalette() => new AppearanceCatalog(TestEconomyTables.AppearanceColors, TestEconomyTables.AppearanceParts);
 
         private static PlayerLook LookWith(params (string slot, string item)[] entries)
         {
@@ -128,16 +128,16 @@ namespace LOP.Tests
         public void 기본_품목과_기본_색은_고른_캐릭터의_처음_색이다()
         {
             var catalog = NewCatalog();
-            var palette = NewPalette();
+            var appearanceCatalog = NewPalette();
             var slots = new Dictionary<string, string>
             {
                 ["top"] = catalog.DefaultOf(catalog.SlotByCode("top").Id).Code,
                 ["bottom"] = catalog.DefaultOf(catalog.SlotByCode("bottom").Id).Code,
             };
-            int skin = palette.DefaultId(AppearanceColorPalette.SkinPart), hair = palette.DefaultId(AppearanceColorPalette.HairPart);
+            int skin = appearanceCatalog.DefaultId(AppearanceCatalog.SkinPart), hair = appearanceCatalog.DefaultId(AppearanceCatalog.HairPart);
 
-            Assert.AreEqual(Girl, ChibiLookApplier.ColorsFor(new PlayerLook(slots, "Kim", 1, new CharacterAppearance(skin, hair, 2)), catalog, palette));
-            Assert.AreEqual(Boy, ChibiLookApplier.ColorsFor(new PlayerLook(slots, "Kim", 1, new CharacterAppearance(skin, hair, 1)), catalog, palette));
+            Assert.AreEqual(Girl, ChibiLookApplier.ColorsFor(new PlayerLook(slots, "Kim", 1, new CharacterAppearance(skin, hair, 2)), catalog, appearanceCatalog));
+            Assert.AreEqual(Boy, ChibiLookApplier.ColorsFor(new PlayerLook(slots, "Kim", 1, new CharacterAppearance(skin, hair, 1)), catalog, appearanceCatalog));
         }
 
         [TestCase(0, ChibiBodyStyle.Boy)]

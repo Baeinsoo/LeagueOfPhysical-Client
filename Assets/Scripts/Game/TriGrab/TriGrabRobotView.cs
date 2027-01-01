@@ -44,7 +44,7 @@ namespace LOP
         private readonly ActorRegistry actors;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly CosmeticCatalog catalog;
-        private readonly AppearanceColorPalette palette;
+        private readonly AppearanceCatalog appearanceCatalog;
 
         private readonly Dictionary<string, Robot> robots = new Dictionary<string, Robot>();
         private readonly Dictionary<string, GameObject> dressed = new Dictionary<string, GameObject>();
@@ -57,7 +57,7 @@ namespace LOP
 
         public TriGrabRobotView(GameFramework.Runner.IRunner runner, EntityRenderClock renderClock, TriGrabClientState state, TriGrabMyHook myHook, TriGrabAim aim,
                                 IPlayerContext playerContext, ActorRegistry actors, GameFramework.World.EntityRegistry entityRegistry,
-                                CosmeticCatalog catalog, AppearanceColorPalette palette)
+                                CosmeticCatalog catalog, AppearanceCatalog appearanceCatalog)
         {
             this.runner = runner;
             this.renderClock = renderClock;
@@ -68,7 +68,7 @@ namespace LOP
             this.actors = actors;
             this.entityRegistry = entityRegistry;
             this.catalog = catalog;
-            this.palette = palette;
+            this.appearanceCatalog = appearanceCatalog;
         }
 
         /// <summary>팔이 볼 방향(바닥 xz). 손이 나가 있으면 그 방향, 끄는 중이면 조준 방향, 아니면 원판 가운데 쪽.</summary>
@@ -120,7 +120,7 @@ namespace LOP
 
                 if (ChibiDresser.IsChibi(visual) && (!dressed.TryGetValue(id, out var last) || last != visual))
                 {
-                    ChibiDresser.Dress(visual, faceMaterial, entityRegistry.Get(id)?.Get<PlayerLook>(), catalog, palette);
+                    ChibiDresser.Dress(visual, faceMaterial, entityRegistry.Get(id)?.Get<PlayerLook>(), catalog, appearanceCatalog);
                     dressed[id] = visual;
                 }
 

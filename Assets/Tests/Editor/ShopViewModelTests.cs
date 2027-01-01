@@ -391,6 +391,7 @@ namespace LOP.Tests
             buf.WriteInt(1);
             buf.WriteBool(false);   // purchasable
             buf.WriteBool(false);   // is_default
+            buf.WriteBool(false);   // is_starter
             buf.WriteString("primitive");
             buf.WriteString("cube:#000000:0.2");
             buf.WriteSize(1);

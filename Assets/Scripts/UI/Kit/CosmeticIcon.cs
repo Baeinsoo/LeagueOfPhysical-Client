@@ -8,6 +8,7 @@ namespace LOP.UI
     {
         private readonly string _shape;
         private readonly Color _color;
+        private readonly bool _wornAsOriginal;
         private static readonly Color Ink = new Color32(32, 19, 69, 255);
 
         public CosmeticIcon(LOP.MasterData.Cosmetic item)
@@ -16,6 +17,8 @@ namespace LOP.UI
             AddToClassList("cosmetic-icon");
             string key = item.AssetKey ?? "";
             _shape = item.AssetKind;
+            //  모자 칸의 기본은 "없음"이 아니라 "캐릭터가 원래 쓴 것"이다.
+            _wornAsOriginal = item.Code == "hat_none";
             _color = new Color32(255, 195, 56, 255);
             if (_shape == "primitive" || _shape == "tint")
             {
@@ -111,6 +114,16 @@ namespace LOP.UI
                     Shape(light,3, 36,50, 4,27, 13,56, 36,69, 64,69, 87,56, 96,27, 64,50);
                     Dot(50,52,29,c,4); Dot(40,46,4,Ink); Dot(60,46,4,Ink);
                     Shape(new Color32(255,128,35,255),2, 41,54, 59,54, 50,62);
+                    break;
+                case "part":
+                    Shape(dark,3, 6,40, 94,40, 94,56, 6,56);
+                    Dot(31,49,21,c,4); Dot(69,49,21,c,4);
+                    Dot(31,49,12,new Color32(64,176,255,255)); Dot(69,49,12,new Color32(64,176,255,255));
+                    Dot(27,44,4,Color.white); Dot(65,44,4,Color.white);
+                    break;
+                case "none" when _wornAsOriginal:
+                    Dot(50,38,18,light,4);
+                    Shape(c,4, 18,88, 24,68, 38,60, 62,60, 76,68, 82,88);
                     break;
                 default:
                     Dot(50,50,30,light,4); Shape(Ink,1, 27,68, 68,27, 73,32, 32,73);

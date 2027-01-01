@@ -103,14 +103,14 @@ namespace LOP.Tests
             assets = new FakeAssets { Prefab = birdPrefab };
 
             var catalog = new CosmeticCatalog(TestEconomyTables.Cosmetics, TestEconomyTables.CosmeticSlots, TestEconomyTables.Currencies);
-            var palette = new AppearanceColorPalette(TestEconomyTables.AppearanceColors);
+            var appearanceCatalog = new AppearanceCatalog(TestEconomyTables.AppearanceColors, TestEconomyTables.AppearanceParts);
             var config = new FlappyConfig(forwardSpeed: 4.5f, flapImpulse: 10.125f, gravity: 33.75f, maxFallSpeed: 11.25f,
                                           bodyRadius: 0.45f, bodyHeight: 0.9f, restitution: 0.35f, stunTime: 1.2f, invulnTime: 0.6f,
                                           dashMult: 2.2f, dashDuration: 0.48f, dashChargeBase: 0f, dashChargeDive: 1.3f);
             world = new FakeWorld();
             clock = new FixedRenderClock(new FakePlayerContext { entityId = "1" });
             view = new FlappyWingMountView(actors, registry, world, clock,
-                                           catalog, palette, config, assets, crashes = new FlappyCrashReactions(crashLooks, registry, config));
+                                           catalog, appearanceCatalog, config, assets, crashes = new FlappyCrashReactions(crashLooks, registry, config));
         }
 
         [TearDown]
@@ -649,10 +649,12 @@ namespace LOP.Tests
         [TestCase(false, 0f)]
         [TestCase(false, 0.6f)]
         [TestCase(false, -0.6f)]
-        public void 소녀여도_머리_꼭대기_높이가_실제_머리와_맞는다(bool round, float step)
+        [TestCase(true, 0f, "Boy", "Girl")]
+        [TestCase(true, 0f, "Girl", "Boy")]
+        public void 머리_모양이_무엇이든_머리_꼭대기_높이가_실제_머리와_맞는다(bool round, float step, string face = "Girl", string hair = "Girl")
         {
             Build(new Dictionary<string, string> { { "wing_mount", "wing_bird_blue" } });
-            ChibiBodyStyles.Apply(visual, ChibiBodyStyle.Girl);
+            ChibiBodyStyles.Apply(visual, new ChibiParts("Girl", face, hair, null));
             world.GameplayStartTick = 0;
             if (round) assets.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Blue);
             assets.State[Blue] = MountLoad.Ready;

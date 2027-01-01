@@ -6,7 +6,7 @@ using R3;
 namespace LOP
 {
     /// <summary>
-    /// "내 캐릭터 외형"(피부·머리 색 번호, 캐릭터 번호). 앱 범위 — 입장 때 받고 라커룸 변경 응답을 반영한다(ADR 0021).
+    /// "내 캐릭터 외형"(피부·머리 색 번호, 캐릭터 번호, 부위 번호). 앱 범위 — 입장 때 받고 라커룸 변경 응답을 반영한다(ADR 0021).
     /// 조회가 실패하면 이전 값을 그대로 둔다. 받기 전엔 0(모름) — 그리는 쪽이 기본값으로 그린다.
     /// </summary>
     public class CharacterAppearanceStore : IDisposable
@@ -23,6 +23,9 @@ namespace LOP
 
         /// <summary>캐릭터를 직접 고른 적이 없다고 서버가 알려 줬나. 모르면(못 받음·옛 백엔드) false — 고르기 화면을 띄우지 않는다.</summary>
         public ReadOnlyReactiveProperty<bool> NeedsBodyStyleChoice => _needsBodyStyleChoice;
+
+        /// <summary>백엔드가 얼굴형·눈코입·머리 모양 칸을 아는가. 모르는 백엔드에 그 칸을 보내면 거절당한다.</summary>
+        public bool KnowsParts { get; private set; }
 
         [VContainer.Inject]
         public CharacterAppearanceStore(IUserDataStore users) : this(users, WebAPI.GetCharacterAppearance)
@@ -72,8 +75,10 @@ namespace LOP
         private bool TrySet(CharacterAppearanceResponse response)
         {
             if (response == null || response.code != ResponseCode.SUCCESS || response.characterAppearance == null) return false;
-            _current.Value = new CharacterAppearance(response.characterAppearance.skinColorId, response.characterAppearance.hairColorId,
-                response.characterAppearance.bodyStyleId);
+            var dto = response.characterAppearance;
+            KnowsParts = dto.headShapeId.HasValue && dto.faceStyleId.HasValue && dto.hairStyleId.HasValue;
+            _current.Value = new CharacterAppearance(dto.skinColorId, dto.hairColorId, dto.bodyStyleId,
+                dto.headShapeId ?? 0, dto.faceStyleId ?? 0, dto.hairStyleId ?? 0);
             _needsBodyStyleChoice.Value = response.bodyStyleChosen == false;
             return true;
         }

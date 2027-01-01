@@ -25,11 +25,12 @@ namespace LOP
             return false;
         }
 
-        /// <summary>고른 캐릭터의 몸을 보인다. 옷을 입히지 않는 모드도 이것은 부른다.</summary>
-        public static void ShowBody(GameObject visual, ChibiBodyStyle style)
+        /// <summary>고른 얼굴·머리 모양·몸·고글을 보인다. 옷을 입히지 않는 모드도 이것은 부른다.</summary>
+        public static void ShowBody(GameObject visual, ChibiParts parts)
         {
-            ChibiBodyStyles.Apply(visual, style);
+            ChibiBodyStyles.Apply(visual, parts);
             ChibiShoulders.AttachTo(visual);
+            ChibiHeadFit.Apply(visual, default);   // 켜진 머리카락·고글이 바뀌었을 수 있다
         }
 
         /// <summary>
@@ -37,10 +38,10 @@ namespace LOP
         /// 색·표정·모자·장식에 룩을 반영한다 — 없으면 전부 기본값.
         /// </summary>
         public static void Dress(GameObject visual, Material faceMaterial,
-            PlayerLook look, CosmeticCatalog catalog, AppearanceColorPalette palette)
+            PlayerLook look, CosmeticCatalog catalog, AppearanceCatalog appearanceCatalog)
         {
-            ShowBody(visual, ChibiLookApplier.StyleFor(look));
-            ChibiOutfit.Apply(visual, ChibiLookApplier.ColorsFor(look, catalog, palette));
+            ShowBody(visual, ChibiLookApplier.PartsFor(look, catalog, appearanceCatalog));
+            ChibiOutfit.Apply(visual, ChibiLookApplier.ColorsFor(look, catalog, appearanceCatalog));
 
             //  선수 몸처럼 얼굴 그림이 몸에 들어 있으면 판 재질 없이도 표정을 고를 수 있다.
             bool canShowFace = faceMaterial != null || ChibiFace.ModelFaceRenderer(visual) != null;
@@ -59,7 +60,6 @@ namespace LOP
                 existingFace.Build();   // 캐릭터를 바꿔 입으면 얼굴을 그리는 렌더러도 바뀐다
             }
 
-            ChibiHeadFit.Apply(visual, default);   // 켜진 머리카락·고글이 바뀌었을 수 있다
             ChibiHairSway.AttachTo(visual);
             ChibiLookApplier.ApplyPrimitives(visual, look, catalog);
         }

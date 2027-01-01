@@ -21,7 +21,7 @@ namespace LOP
         private readonly DodgePropKit kit;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly CosmeticCatalog catalog;
-        private readonly AppearanceColorPalette palette;
+        private readonly AppearanceCatalog appearanceCatalog;
         private readonly Dictionary<string, Vector2> lastSeen = new Dictionary<string, Vector2>();
         private readonly Dictionary<string, PlayerLook> lastLook = new Dictionary<string, PlayerLook>();
         private readonly HashSet<string> gone = new HashSet<string>();
@@ -33,14 +33,14 @@ namespace LOP
 
         public DodgeStretcherView(DodgeClientState state, ActorRegistry actorRegistry, DodgePropKit kit,
                                   GameFramework.World.EntityRegistry entityRegistry, CosmeticCatalog catalog,
-                                  AppearanceColorPalette palette)
+                                  AppearanceCatalog appearanceCatalog)
         {
             this.state = state;
             this.actorRegistry = actorRegistry;
             this.kit = kit;
             this.entityRegistry = entityRegistry;
             this.catalog = catalog;
-            this.palette = palette;
+            this.appearanceCatalog = appearanceCatalog;
         }
 
         public void Start()
@@ -111,7 +111,7 @@ namespace LOP
                 var animator = ChibiRig.AnimatorOf(body);
                 if (animator != null) animator.enabled = false;
                 // 룩은 몸이 살아 있을 때 기억해 둔다 — 탈락과 디스폰이 같이 와서 순서에 따라 엔티티가 먼저 사라진다.
-                ChibiDresser.Dress(body, faceMaterial, lastLook.TryGetValue(id, out var look) ? look : null, catalog, palette);
+                ChibiDresser.Dress(body, faceMaterial, lastLook.TryGetValue(id, out var look) ? look : null, catalog, appearanceCatalog);
             }
             rides.Add((root, from, exit, 0f));
         }

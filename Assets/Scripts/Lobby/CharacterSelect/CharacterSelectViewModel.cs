@@ -109,13 +109,10 @@ namespace LOP.UI
             try
             {
                 var stored = _appearance.Current.CurrentValue;
-                response = await _setAppearance(userId, new SetCharacterAppearanceRequest
-                {
-                    skinColorId = stored.SkinColorId,
-                    hairColorId = stored.HairColorId,
-                    bodyStyleId = (int)style,
-                    bodyStyleChosen = true,
-                }, CancellationToken.None);
+                var request = SetCharacterAppearanceRequest.From(
+                    new CharacterAppearance(stored.SkinColorId, stored.HairColorId, (int)style), _appearance.KnowsParts);
+                request.bodyStyleChosen = true;
+                response = await _setAppearance(userId, request, CancellationToken.None);
             }
             catch (Exception e)
             {

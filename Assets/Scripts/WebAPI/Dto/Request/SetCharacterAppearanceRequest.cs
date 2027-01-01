@@ -12,8 +12,27 @@ namespace LOP
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public int? bodyStyleId;
 
+        /// <summary>얼굴형·눈코입·머리 모양. 0은 몸의 원래 것. 모르는 옛 백엔드면 null — 빼고 보낸다.</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? headShapeId;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? faceStyleId;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? hairStyleId;
+
         /// <summary>첫 고르기 화면에서 골랐을 때만 true. 그 밖에는 빼고 보낸다 — 저장된 표시가 그대로 남는다.</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public bool? bodyStyleChosen;
+
+        /// <param name="knowsParts">백엔드가 부위 칸을 아는가(<see cref="CharacterAppearanceStore.KnowsParts"/>).</param>
+        public static SetCharacterAppearanceRequest From(CharacterAppearance a, bool knowsParts) => new SetCharacterAppearanceRequest
+        {
+            skinColorId = a.SkinColorId,
+            hairColorId = a.HairColorId,
+            bodyStyleId = a.BodyStyleId == 0 ? (int?)null : a.BodyStyleId,
+            headShapeId = knowsParts ? a.HeadShapeId : (int?)null,
+            faceStyleId = knowsParts ? a.FaceStyleId : (int?)null,
+            hairStyleId = knowsParts ? a.HairStyleId : (int?)null,
+        };
     }
 }

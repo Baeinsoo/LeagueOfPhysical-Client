@@ -27,6 +27,17 @@
     white-space: nowrap;
 }
 
+/* 부딪힌 순간의 한마디("퍽!"). 테두리가 두꺼워 글꼴 여백이 넓은 쪽을 쓴다 — 좁으면 글자 옆에 점이 묻어 나온다. */
+.crash-text {
+    -unity-font-definition: url("project://database/Assets/UI/Kit/Fonts/BlackHanSans-Regular%20SDF%20Overhead.asset?fileID=11400000&guid=02d1a4f4bdc97463d997df2405e4b23c&type=2#BlackHanSans-Regular SDF Overhead");
+    -unity-text-align: middle-center;
+    -unity-text-outline-color: #4A1230;
+    translate: -50% -50%;
+    transform-origin: center;
+    rotate: -8deg;
+    color: #FFE14D;
+}
+
 .combo-feather {
     position: absolute;
     translate: -50% -50%;

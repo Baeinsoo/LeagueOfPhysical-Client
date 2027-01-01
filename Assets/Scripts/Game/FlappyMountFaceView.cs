@@ -37,6 +37,7 @@ namespace LOP
         private readonly IFlappyBirdLooks looks;
         private readonly FlappyConfig config;
         private readonly FlappyMapRulesField rules;
+        private readonly FlappyCrashReactions crashes;
 
         private readonly Dictionary<string, Bird> birds = new Dictionary<string, Bird>();
         private readonly List<FlappyBirdLook> scratch = new List<FlappyBirdLook>();
@@ -45,7 +46,8 @@ namespace LOP
         private int maxRacers;
 
         public FlappyMountFaceView(GameFramework.World.EntityRegistry entityRegistry, GameFramework.World.IWorld world,
-                                   EntityRenderClock renderClock, IFlappyBirdLooks looks, FlappyConfig config, FlappyMapRulesField rules)
+                                   EntityRenderClock renderClock, IFlappyBirdLooks looks, FlappyConfig config, FlappyMapRulesField rules,
+                                   FlappyCrashReactions crashes)
         {
             this.entityRegistry = entityRegistry;
             this.world = world;
@@ -53,6 +55,7 @@ namespace LOP
             this.looks = looks;
             this.config = config;
             this.rules = rules;
+            this.crashes = crashes;
         }
 
         public void LateTick() => LateTick(Time.deltaTime);
@@ -89,6 +92,7 @@ namespace LOP
                 var input = new MountFaceInput
                 {
                     Stunned = look.Stunned,
+                    ExtraShock = crashes.TryGet(look.Id, out var kind, out _) ? ExtraShockOf(kind) : 0f,
                     Dashing = (entity.Get<FlappyDash>()?.DashRemaining ?? 0f) > 0f,
                     BeforeStart = renderClock.TickFor(entity.Id) < world.GameplayStartTick,
                     Finished = finish != null && finish.Finished,
@@ -112,6 +116,10 @@ namespace LOP
             }
             foreach (var id in gone) birds.Remove(id);
         }
+
+        // 펄럭이거나 통통 튀는 동안은 계속 놀란 얼굴이다.
+        private static float ExtraShockOf(FlappyCrashKind kind)
+            => kind == FlappyCrashKind.Cart ? 0.57f : kind == FlappyCrashKind.Lift ? 0.47f : 0f;
 
         // 그림 뿌리의 세로 속도. 스냅 교정·외삽 되돌림으로 한 프레임에 튀면(최고 낙하의 1.5배 넘게) 속도로 치지 않는다(FlappyDiveFx와 같다).
         private float TrackRenderVy(Bird bird, float dt)

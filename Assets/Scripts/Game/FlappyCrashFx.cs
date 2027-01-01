@@ -101,13 +101,16 @@ namespace LOP
             }
         }
 
+        //  가루는 새 몸 뒤에서 터진다 — 앞에서 터지면 납작해지는 순간을 가린다.
+        private const float BehindZ = 0.8f;
+
         private Vector3 Center(FlappyBirdLook bird) => bird.Visual.position + Vector3.up * config.BodyRadius;
 
         private void OnMyCrash(Vector3 at)
         {
             shake.AddTrauma(TraumaKick);
-            bursts.Burst(at, Dust, 22, 9f, 0.6f, 0.2f);
-            bursts.Burst(at, Spark, 8, 6f, 0.4f, 0.14f);
+            bursts.Burst(at, Dust, 22, 9f, 0.6f, 0.2f, BehindZ);
+            bursts.Burst(at, Spark, 8, 6f, 0.4f, 0.14f, BehindZ);
             audio.Play(FlappySfx.Crash);
             audio.DuckMusic();
         }
@@ -117,7 +120,7 @@ namespace LOP
         //  볼 사람이 아예 없으면) 소리는 내지 않는다 — 기준점이 없다.
         private void OnOtherCrash(Vector3 at, Vector3? watched)
         {
-            bursts.Burst(at, Dust, 10, 6f, 0.45f, 0.14f);
+            bursts.Burst(at, Dust, 10, 6f, 0.45f, 0.14f, BehindZ);
             if (watched.HasValue && Mathf.Abs(at.x - watched.Value.x) < FarSoundRange)
             {
                 audio.Play(FlappySfx.CrashFar);

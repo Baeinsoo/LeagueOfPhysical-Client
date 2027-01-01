@@ -5,7 +5,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 치비 밑에 날개 탈것(새)을 붙이고 치비를 태운다 — 둥근 새면 등에 엎드려 목을 안고(<see cref="FlappyRoundMountPose"/>),
+    /// 치비 밑에 날개 탈것(새)을 붙이고 치비를 태운다 — 둥근 새면 등에 엎드려 손바닥으로 짚고(<see cref="FlappyRoundMountPose"/>),
     /// 뼈대 없는 옛 새(대체 새)면 등에 걸터앉는다. 새는 그림일 뿐이다 —
     /// 판정은 시뮬의 공(지름 0.9 m)이 하고, 여기서는 위치를 하나도 바꾸지 않는다(회전·자리만 그림 안에서).
     /// <para>뿌리(visual)는 보간기가 매 프레임 덮어쓰므로 건드리지 않는다. 새는 뿌리의 자식, 기수는 뿌리 아래
@@ -106,7 +106,8 @@ namespace LOP
         public const string MountName = "WingMount";
         //  날개가 쉼 자세에서 벌어지는 최대 각. 위로는 조금만 — 더 올리면 날개 끝이 판정 원 밖으로 25% 넘게 나간다(10°에서 25%).
         internal const float WingUp = 8f;
-        internal const float WingDown = 28f;
+        //  아래로 더 내리면 가까운 날개가 기수 얼굴을 가린다.
+        internal const float WingDown = 11f;
         private static readonly Quaternion BirdFacing = Quaternion.Euler(0f, -90f, 0f);   // 새 +x(앞) → 틀의 +z
         private static readonly Quaternion RaceFrame = Quaternion.Euler(0f, 90f, 0f);     // 틀의 +z → 월드 진행 방향 +x
         /// <summary>고른 새를 못 불러올 때 대신 태우는 새(이미 배포된 옛 플래피 새).</summary>
@@ -139,6 +140,7 @@ namespace LOP
             public Transform Hips;
             public FlappyMountHead Head;
             public Transform GirlHead;   // 켜져 있으면 소녀 — 머리 꼭대기 점을 고른다
+            public Transform Bump;   // 바위에 맞아 솟은 혹
             public Transform Crown;   // 몸의 정수리 자리. 없는 몸이면 머리 높이를 자세별 고정값으로
         }
 
@@ -150,6 +152,8 @@ namespace LOP
         private readonly AppearanceColorPalette palette;
         private readonly FlappyConfig config;
         private readonly IWingMountAssets assets;
+        private readonly FlappyCrashReactions crashes;
+        private Material bumpMaterial;
 
         private readonly Dictionary<string, Seat> seats = new Dictionary<string, Seat>();
         private readonly List<string> scratch = new List<string>();
@@ -161,7 +165,7 @@ namespace LOP
         public FlappyWingMountView(ActorRegistry actorRegistry, GameFramework.World.EntityRegistry entityRegistry,
                                    GameFramework.World.IWorld world, EntityRenderClock renderClock,
                                    CosmeticCatalog catalog, AppearanceColorPalette palette, FlappyConfig config,
-                                   IWingMountAssets assets)
+                                   IWingMountAssets assets, FlappyCrashReactions crashes)
         {
             this.actorRegistry = actorRegistry;
             this.entityRegistry = entityRegistry;
@@ -171,6 +175,7 @@ namespace LOP
             this.palette = palette;
             this.config = config;
             this.assets = assets;
+            this.crashes = crashes;
         }
 
         public void LateTick() => LateTick(Time.deltaTime);
@@ -311,7 +316,13 @@ namespace LOP
             seat.Head = head;
             seat.Model.gameObject.SetActive(true);
             // 새·코스튬 렌더러가 늘었다 — 기절색·깜빡임이 전부에 걸리게 다시 모은다.
-            actor.GetComponent<StunAppearance>()?.InvalidateRenderers();
+            var appearance = actor.GetComponent<StunAppearance>();
+            if (appearance != null)
+            {
+                // 둥근 새는 몸짓·표정·별로 기절을 보여 준다 — 잿빛을 덮으면 표정이 안 보인다.
+                appearance.KeepColorsWhileStunned = seat.Round;
+                appearance.InvalidateRenderers();
+            }
             return true;
         }
 
@@ -369,13 +380,21 @@ namespace LOP
             var pivot = new Vector3(0f, config.BodyRadius, 0f);
             if (seat.Round)
             {
+                bool crashed = crashes.TryGet(entity.Id, out var kind, out float elapsed);
+                var crash = crashed ? FlappyCrashPose.At(kind, elapsed, config.StunTime) : FlappyCrashPose.Rest;
                 var center = seat.Visual.transform.TransformPoint(pivot);
                 if (seat.Bird != null)
                 {
-                    FlappyRoundMountPose.PlaceBird(seat.Bird, center, seat.Tilt);
+                    FlappyRoundMountPose.PlaceBird(seat.Bird, center, seat.Tilt, crash);
                 }
-                FlappyRoundMountPose.PoseRider(seat.Model, seat.RestRotation, seat.RestScale, seat.PoseHandler, ref seat.PoseBuffer,
-                                               seat.Animator, center, seat.Tilt);
+                FlappyRoundMountPose.PoseRider(seat.Model, seat.RestScale, seat.PoseHandler, ref seat.PoseBuffer,
+                                               seat.Animator, center, seat.Tilt, crash);
+                ShowBump(seat, crash.Bump);
+                if (crashed)
+                {
+                    SetWings(seat, 0f);
+                    return;   // 머리 높이는 부딪히기 전 값 그대로 — 별이 몸을 따라 널뛰지 않게
+                }
                 Flap(seat, vy, dt);
                 UpdateHeadTop(seat);
                 return;
@@ -439,9 +458,46 @@ namespace LOP
         {
             seat.WingPhase += dt * (vy > 1f ? 24f : 9f);
             float s = Mathf.Sin(seat.WingPhase);
-            float wing = s > 0f ? s * WingUp : s * WingDown;
+            SetWings(seat, s > 0f ? s * WingUp : s * WingDown);
+        }
+
+        private static void SetWings(Seat seat, float wing)
+        {
             if (seat.WingL != null) seat.WingL.localRotation = seat.WingLRest * Quaternion.Euler(0f, 0f, wing);
             if (seat.WingR != null) seat.WingR.localRotation = seat.WingRRest * Quaternion.Euler(0f, 0f, wing);
+        }
+
+        // 혹은 기수 머리 꼭대기에 솟는다. 처음 필요할 때 만든다.
+        private void ShowBump(Seat seat, float size)
+        {
+            bool show = size > 0.01f && seat.Crown != null;
+            if (show == false)
+            {
+                if (seat.Bump != null) seat.Bump.gameObject.SetActive(false);
+                return;
+            }
+            if (seat.Bump == null)
+            {
+                seat.Bump = MakeBump(seat.Crown);
+            }
+            seat.Bump.gameObject.SetActive(true);
+            seat.Bump.localPosition = new Vector3(0f, -0.01f + 0.03f * size, 0f);
+            seat.Bump.localScale = new Vector3(0.18f, 0.24f, 0.18f) * size;
+        }
+
+        private Transform MakeBump(Transform crown)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "CrashBump";
+            Object.DestroyImmediate(go.GetComponent<Collider>());   // 바로 지운다 — 한 프레임이라도 판정에 끼지 않게
+            go.AddComponent<StunAppearanceIgnore>();
+            if (bumpMaterial == null)
+            {
+                bumpMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = "FlappyCrashBump", color = new Color(1f, 0.5f, 0.55f) };
+            }
+            go.GetComponent<Renderer>().sharedMaterial = bumpMaterial;
+            go.transform.SetParent(crown, false);
+            return go.transform;
         }
 
         // 내 새의 시뮬 기울기를 그리는 시각(위치 보간과 같은 한 틱 뒤)에서 두 틱 사이로 보간한다. 저장된 틱이 없으면 지금 값.
@@ -501,6 +557,10 @@ namespace LOP
             foreach (var pair in seats)
             {
                 Release(pair.Value);
+                if (pair.Value.Bump != null)
+                {
+                    Object.DestroyImmediate(pair.Value.Bump.gameObject);
+                }
                 if (pair.Value.Bird == null)
                 {
                     continue;
@@ -509,6 +569,10 @@ namespace LOP
                 Object.DestroyImmediate(pair.Value.Bird.gameObject);
             }
             seats.Clear();
+            if (bumpMaterial != null)
+            {
+                Object.DestroyImmediate(bumpMaterial);
+            }
             assets.ReleaseAll();
         }
 

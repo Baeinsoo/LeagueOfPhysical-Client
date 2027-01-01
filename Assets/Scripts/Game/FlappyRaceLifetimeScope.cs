@@ -132,6 +132,9 @@ namespace LOP
             builder.RegisterEntryPoint<FlappyChaserView>().AsSelf();
             // 몸은 치비, 새는 꾸미기 칸 wing_mount의 그림 탈것(spec 2026-12-08-flappy-wing-mount).
             builder.Register<IWingMountAssets, AddressablesWingMountAssets>(Lifetime.Singleton);
+            //  무엇에 부딪혀 어떻게 당하는 중인가 — 자세·표정·글자가 읽으므로 그것들보다 먼저 돈다.
+            builder.RegisterEntryPoint<FlappyCrashReactions>().AsSelf();
+            builder.RegisterEntryPoint<FlappyCrashWordFx>();
             builder.RegisterEntryPoint<FlappyWingMountView>().AsSelf();
             builder.RegisterEntryPoint<FlappyMountFaceView>();   // 탈것 뷰가 새를 붙이고 자세를 잡은 뒤 표정
 

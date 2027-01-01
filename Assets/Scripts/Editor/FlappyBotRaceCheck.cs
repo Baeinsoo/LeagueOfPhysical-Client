@@ -23,14 +23,18 @@ namespace LOP.EditorTools
             public void PushMotion(Entity entity) { }
         }
 
-        public sealed class Result { public int Number, Stuns, Dashes; public float FinishSeconds = -1f, X; public List<int> StunAt = new List<int>(); }
+        public sealed class Result { public int Number, Stuns, Dashes; public float FinishSeconds = -1f, X; public List<int> StunAt = new List<int>(); public List<Crash> Crashes = new List<Crash>(); }
 
-        public static string Run(int seed, out List<Result> results, int bots = 3, float seconds = 150f)
+        /// <summary>한 번 부딪힌 기록: 언제(초) · 어디 · 무엇에.</summary>
+        public struct Crash { public float Seconds, X, Y; public string Into; }
+
+        public static string Run(int seed, out List<Result> results, int bots = 3, float seconds = 150f,
+                                 float? stunTime = null, float? invulnTime = null, FlappyBotSkill? everyone = null)
         {
             results = new List<Result>();
             if (FlappyClassicCourseBuilder.TryReadConfig(out LOP.MasterData.FlappyConfig cfg) == false) { return "[봇 경주] FlappyConfig를 못 읽었다."; }
             var config = new FlappyConfig(cfg.ForwardSpeed, cfg.FlapImpulse, cfg.Gravity, cfg.MaxFallSpeed, cfg.BodyRadius, cfg.BodyHeight, cfg.Restitution,
-                stunTime: cfg.StunTime, invulnTime: cfg.InvulnTime, dashMult: cfg.DashMult, dashDuration: cfg.DashDuration, dashChargeBase: cfg.DashChargeBase,
+                stunTime: stunTime ?? cfg.StunTime, invulnTime: invulnTime ?? cfg.InvulnTime, dashMult: cfg.DashMult, dashDuration: cfg.DashDuration, dashChargeBase: cfg.DashChargeBase,
                 dashChargeDive: cfg.DashChargeDive, finishBrake: cfg.FinishBrake, dashChargeMinFall: cfg.DashChargeMinFall, bodyLength: cfg.BodyLength,
                 headRadius: cfg.HeadRadius, headUp: cfg.HeadUp, headBack: cfg.HeadBack);
             FlappyMapRules marker = Object.FindFirstObjectByType<FlappyMapRules>();
@@ -74,7 +78,7 @@ namespace LOP.EditorTools
                 e.Add(new FlappyStun()); e.Add(new FlappyDash()); e.Add(new InputBuffer()); e.Add(new Simulated());
                 registry.Add(e);
                 birds.Add(e);
-                pilots.Add(new FlappyBotPilot(config, rules, sight, paths, FlappyBotSkill.ForNumber(i + 1), seed * 31 + i, Dt));
+                pilots.Add(new FlappyBotPilot(config, rules, sight, paths, everyone ?? FlappyBotSkill.ForNumber(i + 1), seed * 31 + i, Dt));
                 results.Add(new Result { Number = i + 1 });
             }
             FlappySceneMovers rest = FlappySceneMovers.Collect();   // 끝나면 장애물을 구운 자세로 되돌린다
@@ -105,7 +109,13 @@ namespace LOP.EditorTools
                 {
                     if (results[i].FinishSeconds >= 0f) { continue; }
                     results[i].X = birds[i].Get<GameFramework.World.Transform>().Position.X;
-                    if (birds[i].Get<FlappyStun>().StunRemaining > before[i]) { results[i].Stuns++; results[i].StunAt.Add((int)results[i].X); }
+                    if (birds[i].Get<FlappyStun>().StunRemaining > before[i])
+                    {
+                        results[i].Stuns++;
+                        results[i].StunAt.Add((int)results[i].X);
+                        float y = birds[i].Get<GameFramework.World.Transform>().Position.Y;
+                        results[i].Crashes.Add(new Crash { Seconds = (t - start) * Dt, X = results[i].X, Y = y, Into = Nearest(new Vector3(results[i].X, y + cfg.BodyHeight * 0.5f, 0f), mask) });
+                    }
                     if (results[i].X >= goal) { results[i].FinishSeconds = (t - start) * Dt; }
                 }
             }
@@ -117,6 +127,18 @@ namespace LOP.EditorTools
             return sb.ToString();
             }
             finally { rest.Restore(); }
+        }
+
+        private static string Nearest(Vector3 body, int mask)
+        {
+            Collider best = null;
+            float gap = float.MaxValue;
+            foreach (Collider c in Physics.OverlapSphere(body, 1.5f, mask))
+            {
+                float d = c is MeshCollider m && m.convex == false ? 0.6f : Vector3.Distance(c.ClosestPoint(body), body);
+                if (d < gap) { gap = d; best = c; }
+            }
+            return best == null ? "?" : $"{best.transform.parent?.name}/{best.name}";
         }
     }
 }

@@ -76,6 +76,21 @@ namespace LOP
                 }
                 r.gameObject.SetActive(r.name.Substring(split + 1) == want);
             }
+            MatchBrowsToHair(renderers, face, hair);
+        }
+
+        //  눈썹은 머리 재질이 칠한다 — 다른 캐릭터의 머리카락을 얹으면 그 머리카락 색으로 맞춘다. 색을 입히는 모드는 뒤이어 덮어쓴다.
+        private static void MatchBrowsToHair(SkinnedMeshRenderer[] renderers, string face, string hair)
+        {
+            if (!(DefaultHairColor(hair) is Color color)) return;
+            foreach (var r in renderers)
+            {
+                if (r.name != "Head_" + face) continue;
+                var block = new MaterialPropertyBlock();
+                r.GetPropertyBlock(block);
+                block.SetColor("_HairColor", color);
+                r.SetPropertyBlock(block);
+            }
         }
 
         private static bool Has(SkinnedMeshRenderer[] renderers, string name)

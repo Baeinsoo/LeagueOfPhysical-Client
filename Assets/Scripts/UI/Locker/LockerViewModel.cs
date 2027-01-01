@@ -145,9 +145,10 @@ namespace LOP.UI
         //  한 벌을 고른다 — 얼굴·머리 모양·고글까지 그 캐릭터의 원래 모습. 산 모자는 벗기지 않는다.
         private async UniTask ChooseCharacterAsync(ChibiBodyStyle style)
         {
-            bool sameParts = CurrentCharacter == style;
+            if (_busy.Value || !AppearanceKnown || !KnowsWornHat()) return;
+            bool sameParts = CurrentCharacter == style && !HidesUnknownPart;
             bool sameHat = !PicksOwnGoggles(WornHat);
-            if (_busy.Value || !AppearanceKnown || (sameParts && sameHat)) return;
+            if (sameParts && sameHat) return;
 
             _busy.Value = true;
             try
@@ -165,7 +166,7 @@ namespace LOP.UI
         //  몸만 바꾼다. "몸의 원래 것"으로 둔 얼굴·머리 모양·고글은 몸을 따라 바뀌므로, 지금 보이는 것을 고른 것으로 만들어 둔다.
         private async UniTask ChooseBodyAsync(ChibiBodyStyle style)
         {
-            if (_busy.Value || !AppearanceKnown || CurrentStyle == style) return;
+            if (_busy.Value || !AppearanceKnown || CurrentStyle == style || !KnowsWornHat()) return;
 
             _busy.Value = true;
             try
@@ -183,6 +184,16 @@ namespace LOP.UI
             }
         }
 
+        //  입은 것을 아직 못 받았으면 고글을 지킬 수도 벗길 수도 없다 — 바꾸지 않고, 다시 받아 온다.
+        private bool KnowsWornHat()
+        {
+            //  부위 칸이 없는 옛 백엔드에는 고글 품목도 없어 지킬 것이 없다.
+            if (_store.Progress.CurrentValue != null || !_appearance.KnowsParts) return true;
+            _message.Value = EconomyMessages.For(0);
+            RefreshStore();
+            return false;
+        }
+
         private async UniTask<bool> KeepGogglesAsync(ChibiBodyStyle next)
         {
             var hat = WornHat;
@@ -197,7 +208,7 @@ namespace LOP.UI
 
         private async UniTask ChoosePartAsync(string kind, int id)
         {
-            if (_busy.Value || !AppearanceKnown || ShownPartId(kind) == id) return;
+            if (_busy.Value || !AppearanceKnown || (ShownPartId(kind) == id && !IsUnknownPart(kind, StoredPartId(kind)))) return;
 
             _busy.Value = true;
             try
@@ -326,9 +337,8 @@ namespace LOP.UI
             if (response != null && response.code == ResponseCode.SUCCESS)
             {
                 _store.ApplyLoadout(response);
-                if (_disposed) return false;
-                _message.Value = string.Empty;
-                return true;
+                if (!_disposed) _message.Value = string.Empty;
+                return true;   // 닫혔어도 성공은 성공 — 이어서 보낼 요청이 남아 있으면 마저 보낸다
             }
 
             if (_disposed) return false;
@@ -363,8 +373,7 @@ namespace LOP.UI
             if (response != null && response.code == ResponseCode.SUCCESS)
             {
                 _appearance.Apply(response);
-                if (_disposed) return false;
-                _message.Value = string.Empty;
+                if (!_disposed) _message.Value = string.Empty;
                 return true;
             }
 
@@ -388,8 +397,25 @@ namespace LOP.UI
             get
             {
                 var original = ChibiBodyStyles.OriginalParts(CurrentStyle);
-                return ShownParts.Equals(original) ? CurrentStyle : (ChibiBodyStyle?)null;
+                var shapes = _appearanceCatalog.Parts(AppearanceCatalog.HeadShapePart);
+                bool ownShape = shapes.Count == 0 || ShownPartId(AppearanceCatalog.HeadShapePart) == shapes[0].Id;
+                return ownShape && ShownParts.Equals(original) ? CurrentStyle : (ChibiBodyStyle?)null;
             }
+        }
+
+        //  이 앱의 표에 없는 번호는 화면엔 몸의 원래 것으로 보이지만, 저장된 값은 그대로라 새 앱을 쓰는 남에게는 그것으로 보인다.
+        private bool HidesUnknownPart =>
+            IsUnknownPart(AppearanceCatalog.HeadShapePart, StoredPartId(AppearanceCatalog.HeadShapePart)) ||
+            IsUnknownPart(AppearanceCatalog.FacePart, StoredPartId(AppearanceCatalog.FacePart)) ||
+            IsUnknownPart(AppearanceCatalog.HairStylePart, StoredPartId(AppearanceCatalog.HairStylePart));
+
+        private bool IsUnknownPart(string kind, int id) => id != 0 && _appearanceCatalog.AssetOf(kind, id) == null;
+
+        private int StoredPartId(string kind)
+        {
+            var stored = _appearance.Current.CurrentValue;
+            return kind == AppearanceCatalog.FacePart ? stored.FaceStyleId
+                : kind == AppearanceCatalog.HairStylePart ? stored.HairStyleId : stored.HeadShapeId;
         }
 
         private LOP.MasterData.CosmeticSlot HatSlot => _catalog.SlotByCode(ChibiLookApplier.HatSlotCode);

@@ -37,6 +37,21 @@ namespace LOP.Tests
             Assert.AreEqual(new ChibiParts("Boy", "Boy", "Boy", "Boy"), ChibiLookApplier.PartsFor(null, null, null));
         }
 
+        //  옷 색을 입히지 않는 모드(넉백·카드 러시·말 활쏘기)는 몸만 고르고 색은 재질 그대로 둔다.
+        [TestCase("Boy", "Girl")]
+        [TestCase("Girl", "Boy")]
+        [TestCase("Boy", "Boy")]
+        public void 색을_안_입혀도_눈썹은_머리카락과_같은_색이다(string face, string hair)
+        {
+            ChibiBodyStyles.Apply(body, new ChibiParts("Boy", hair == "Boy" ? "Girl" : "Boy", face, null));
+            ChibiBodyStyles.Apply(body, new ChibiParts("Boy", face, hair, null));
+
+            var head = body.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "Head_" + face);
+            var block = new MaterialPropertyBlock();
+            head.GetPropertyBlock(block);
+            Assert.AreEqual((Color32)ChibiBodyStyles.DefaultHairColor(hair).Value, (Color32)block.GetColor("_HairColor"));
+        }
+
         [Test]
         public void 고른_얼굴과_머리_모양은_몸과_상관없다()
         {

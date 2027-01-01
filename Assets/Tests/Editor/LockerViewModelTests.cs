@@ -568,8 +568,9 @@ namespace LOP.Tests
         private sealed class Wardrobe
         {
             public readonly List<string> Sent = new List<string>();
-            public readonly LockerViewModel Vm;
+            public LockerViewModel Vm { get; private set; }
             public readonly CharacterAppearanceStore Appearance;
+            private readonly Func<LockerViewModel> open;
             public readonly EconomyStore Store;
             public bool RefuseLoadout, RefuseAppearance;
             /// <summary>있으면 첫 요청의 응답을 이것이 풀릴 때까지 붙든다.</summary>
@@ -599,7 +600,7 @@ namespace LOP.Tests
                 Appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(
                     AppearanceOk(start.SkinColorId, start.HairColorId, start.BodyStyleId, start.HeadShapeId, start.FaceStyleId, start.HairStyleId)));
                 Appearance.RefreshAsync(CancellationToken.None).Forget();
-                Vm = new LockerViewModel(Store, Catalog, users, Appearance, Palette, async (userId, request, ct) =>
+                open = () => new LockerViewModel(Store, Catalog, users, Appearance, Palette, async (userId, request, ct) =>
                 {
                     Sent.Add(request.userCosmeticId);
                     await WaitAsync();
@@ -616,6 +617,14 @@ namespace LOP.Tests
                     return RefuseAppearance ? new CharacterAppearanceResponse { code = ResponseCode.ACCOUNT_FROZEN }
                         : AppearanceOk(r.skinColorId, r.hairColorId, r.bodyStyleId ?? 0, r.headShapeId, r.faceStyleId, r.hairStyleId);
                 });
+                Vm = open();
+            }
+
+            /// <summary>화면을 닫았다 다시 연다 — 스토어는 그대로, ViewModel만 새로.</summary>
+            public void Reopen()
+            {
+                Vm.Dispose();
+                Vm = open();
             }
 
             public void Pick(int rowId, int id)
@@ -705,6 +714,38 @@ namespace LOP.Tests
 
             CollectionAssert.AreEqual(new[] { "2/0/0/0", "u-hat_none" }, w.Sent);
             Assert.AreEqual(new ChibiParts("Girl", "Girl", "Girl", null), w.Shown);
+        }
+
+        [Test]
+        public void 저장_중에_닫았다_다시_열면_끝날_때까지_기다렸다_고른다()
+        {
+            var hold = new UniTaskCompletionSource();
+            var w = new Wardrobe(Look(1), "hat_none") { Hold = hold };
+            w.Pick(LockerViewModel.FaceRowId, 402);
+
+            w.Reopen();
+            Assert.IsTrue(w.Vm.Busy.CurrentValue, "앞 화면의 저장이 안 끝났다");
+            w.Pick(LockerViewModel.HairStyleRowId, 502);
+            CollectionAssert.AreEqual(new[] { "1/0/402/0" }, w.Sent, "옛 값을 실어 보내면 앞 선택이 지워진다");
+
+            hold.TrySetResult();
+            Assert.IsFalse(w.Vm.Busy.CurrentValue);
+            w.Pick(LockerViewModel.HairStyleRowId, 502);
+            CollectionAssert.AreEqual(new[] { "1/0/402/0", "1/0/402/502" }, w.Sent);
+            Assert.AreEqual(Look(1, 402, 502), w.Appearance.Current.CurrentValue);
+        }
+
+        [Test]
+        public void 앞_화면의_저장이_실패해도_다시_연_화면은_풀린다()
+        {
+            var hold = new UniTaskCompletionSource();
+            var w = new Wardrobe(Look(1), "hat_none") { Hold = hold, RefuseAppearance = true };
+            w.Pick(LockerViewModel.FaceRowId, 402);
+            w.Reopen();
+
+            hold.TrySetException(new Exception("망 끊김"));
+
+            Assert.IsFalse(w.Vm.Busy.CurrentValue);
         }
 
         [TestCase(LockerViewModel.BodyRowId)]

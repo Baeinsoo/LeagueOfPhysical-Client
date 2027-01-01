@@ -21,6 +21,10 @@ namespace LOP
 
         public ReadOnlyReactiveProperty<CharacterAppearance> Current => _current;
 
+        /// <summary>라커룸이 고른 것을 저장하는 중인가. 화면을 닫아도 저장은 이어지므로 화면이 아니라 여기 둔다 —
+        /// 다시 연 화면이 끝나기 전의 낡은 값을 실어 보내 앞 선택을 지우지 않게.</summary>
+        public ReactiveProperty<bool> SavingLook { get; } = new(false);
+
         /// <summary>캐릭터를 직접 고른 적이 없다고 서버가 알려 줬나. 모르면(못 받음·옛 백엔드) false — 고르기 화면을 띄우지 않는다.</summary>
         public ReadOnlyReactiveProperty<bool> NeedsBodyStyleChoice => _needsBodyStyleChoice;
 
@@ -86,6 +90,7 @@ namespace LOP
         public void Dispose()
         {
             _current.Dispose();
+            SavingLook.Dispose();
             _needsBodyStyleChoice.Dispose();
         }
     }

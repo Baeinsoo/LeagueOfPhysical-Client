@@ -82,7 +82,6 @@ namespace LOP.UI
         private readonly ReactiveProperty<int> _selectedSlotId = new(0);
         private readonly ReactiveProperty<IReadOnlyList<LockerItem>> _owned = new(Array.Empty<LockerItem>());
         private readonly ReactiveProperty<string> _message = new(string.Empty);
-        private readonly ReactiveProperty<bool> _busy = new(false);
 
         public ReadOnlyReactiveProperty<IReadOnlyList<LockerRow>> Rows => _rows;
         public ReadOnlyReactiveProperty<int> SelectedSlotId => _selectedSlotId;
@@ -92,8 +91,8 @@ namespace LOP.UI
         /// <summary>고른 칸의 목록을 아는가. 옷은 조회가 끝나야 안다 — 그 전의 빈 목록은 "없음"이 아니라 "모름"이다.</summary>
         public bool ItemsKnown => _catalog.SlotById(_selectedSlotId.Value) == null || _store.Progress.CurrentValue != null;
 
-        /// <summary>로드아웃 요청이 응답을 기다리는 동안 true. 그동안 다른 요청은 무시한다.</summary>
-        public ReadOnlyReactiveProperty<bool> Busy => _busy;
+        /// <summary>저장 요청이 응답을 기다리는 동안 true. 그동안 다른 요청은 무시한다. 닫았다 다시 열어도 이어진다.</summary>
+        public ReadOnlyReactiveProperty<bool> Busy => _appearance.SavingLook;
 
         [VContainer.Inject]
         public LockerViewModel(EconomyStore store, CosmeticCatalog catalog, IUserDataStore users,
@@ -145,12 +144,12 @@ namespace LOP.UI
         //  한 벌을 고른다 — 얼굴·머리 모양·고글까지 그 캐릭터의 원래 모습. 산 모자는 벗기지 않는다.
         private async UniTask ChooseCharacterAsync(ChibiBodyStyle style)
         {
-            if (_busy.Value || !AppearanceKnown || !KnowsWornHat()) return;
+            if (_appearance.SavingLook.Value || !AppearanceKnown || !KnowsWornHat()) return;
             bool sameParts = CurrentCharacter == style && !HidesUnknownPart;
             bool sameHat = !PicksOwnGoggles(WornHat);
             if (sameParts && sameHat) return;
 
-            _busy.Value = true;
+            _appearance.SavingLook.Value = true;
             try
             {
                 var stored = _appearance.Current.CurrentValue;
@@ -159,16 +158,16 @@ namespace LOP.UI
             }
             finally
             {
-                if (!_disposed) _busy.Value = false;
+                _appearance.SavingLook.Value = false;
             }
         }
 
         //  몸만 바꾼다. "몸의 원래 것"으로 둔 얼굴·머리 모양·고글은 몸을 따라 바뀌므로, 지금 보이는 것을 고른 것으로 만들어 둔다.
         private async UniTask ChooseBodyAsync(ChibiBodyStyle style)
         {
-            if (_busy.Value || !AppearanceKnown || CurrentStyle == style || !KnowsWornHat()) return;
+            if (_appearance.SavingLook.Value || !AppearanceKnown || CurrentStyle == style || !KnowsWornHat()) return;
 
-            _busy.Value = true;
+            _appearance.SavingLook.Value = true;
             try
             {
                 if (!await KeepGogglesAsync(style)) return;
@@ -180,7 +179,7 @@ namespace LOP.UI
             }
             finally
             {
-                if (!_disposed) _busy.Value = false;
+                _appearance.SavingLook.Value = false;
             }
         }
 
@@ -208,9 +207,9 @@ namespace LOP.UI
 
         private async UniTask ChoosePartAsync(string kind, int id)
         {
-            if (_busy.Value || !AppearanceKnown || (ShownPartId(kind) == id && !IsUnknownPart(kind, StoredPartId(kind)))) return;
+            if (_appearance.SavingLook.Value || !AppearanceKnown || (ShownPartId(kind) == id && !IsUnknownPart(kind, StoredPartId(kind)))) return;
 
-            _busy.Value = true;
+            _appearance.SavingLook.Value = true;
             try
             {
                 var stored = _appearance.Current.CurrentValue;
@@ -221,17 +220,17 @@ namespace LOP.UI
             }
             finally
             {
-                if (!_disposed) _busy.Value = false;
+                _appearance.SavingLook.Value = false;
             }
         }
 
         public async UniTask ChooseColorAsync(string part, int colorId)
         {
-            if (_busy.Value || !AppearanceKnown) return;
+            if (_appearance.SavingLook.Value || !AppearanceKnown) return;
             var (shownSkin, shownHair) = CurrentAppearanceIds();
             if ((part == AppearanceCatalog.SkinPart ? shownSkin : shownHair) == colorId) return;
 
-            _busy.Value = true;
+            _appearance.SavingLook.Value = true;
             try
             {
                 //  안 바꾼 부위는 받은 값 그대로 보낸다 — 이 클라 색표에 없는 색(새 마스터데이터)이어도 지우지 않게.
@@ -243,7 +242,7 @@ namespace LOP.UI
             }
             finally
             {
-                if (!_disposed) _busy.Value = false;
+                _appearance.SavingLook.Value = false;
             }
         }
 
@@ -256,19 +255,19 @@ namespace LOP.UI
 
         public async UniTask EquipAsync(int cosmeticId)
         {
-            if (_busy.Value) return;
+            if (_appearance.SavingLook.Value) return;
 
             var item = _catalog.ById(cosmeticId);
             if (item == null || EquippedIdOf(item.SlotId) == cosmeticId) return;
 
-            _busy.Value = true;
+            _appearance.SavingLook.Value = true;
             try
             {
                 await SetSlotAsync(item.SlotId, cosmeticId);
             }
             finally
             {
-                if (!_disposed) _busy.Value = false;
+                _appearance.SavingLook.Value = false;
             }
         }
 
@@ -276,9 +275,9 @@ namespace LOP.UI
         /// 이미 바뀐 슬롯은 서버 응답대로 둔다.</summary>
         public async UniTask ResetAllAsync()
         {
-            if (_busy.Value) return;
+            if (_appearance.SavingLook.Value) return;
 
-            _busy.Value = true;
+            _appearance.SavingLook.Value = true;
             try
             {
                 if (AppearanceKnown)
@@ -301,7 +300,7 @@ namespace LOP.UI
             }
             finally
             {
-                if (!_disposed) _busy.Value = false;
+                _appearance.SavingLook.Value = false;
             }
         }
 
@@ -589,7 +588,6 @@ namespace LOP.UI
             _selectedSlotId.Dispose();
             _owned.Dispose();
             _message.Dispose();
-            _busy.Dispose();
         }
     }
 }

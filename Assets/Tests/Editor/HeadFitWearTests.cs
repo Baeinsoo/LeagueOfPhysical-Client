@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace LOP.Tests
 {
@@ -115,6 +116,81 @@ namespace LOP.Tests
             Assert.AreEqual(2, HeadFitMeshCache.Shared.Count);
         }
 
+        //  고글은 소년 머리카락에 맞춰 만들었다 — 기본 얼굴형이라도 다른 머리카락 위에서는 맞춰야 한다.
+        [Test]
+        public void 기본_얼굴형이라도_고글_밑_머리카락이_다르면_맞춘다()
+        {
+            var body = Body();
+            Assert.IsFalse(ChibiHeadFit.NeedsFit(body, default), "만든 그대로의 짝");
+            Part(body, "Hair_Boy").gameObject.SetActive(false);
+            Part(body, "Hair_Girl").gameObject.SetActive(true);
+            Assert.IsTrue(ChibiHeadFit.NeedsFit(body, default));
+            ChibiHeadFit.Apply(body, default, set);
+            Assert.AreNotSame(Part(prefab, "Goggles_Boy").sharedMesh, Part(body, "Goggles_Boy").sharedMesh);
+            Assert.AreSame(Part(prefab, "Hair_Girl").sharedMesh, Part(body, "Hair_Girl").sharedMesh);
+            Part(body, "Goggles_Boy").gameObject.SetActive(false);
+            Assert.IsFalse(ChibiHeadFit.NeedsFit(body, default));
+            Assert.IsTrue(ChibiHeadFit.NeedsFit(body, Small));
+        }
+
+        //  자료는 늦게 온다 — 이미 얹은 모자도 정수리를 따라가야 한다.
+        [Test]
+        public void 이미_얹은_모자가_정수리를_따라간다()
+        {
+            var body = Body();
+            var head = ChibiLookApplier.FindHead(body);
+            var spot = head.Find(ChibiHeadSpots.HatAnchorName);
+            var hat = new GameObject(ChibiLookApplier.HatChildName).transform;
+            hat.SetParent(head, false);
+            hat.localPosition = spot.localPosition + new Vector3(0f, 0.03f, 0f);
+            Vector3 gap = hat.localPosition - spot.localPosition, before = hat.localPosition;
+            ChibiHeadFit.Apply(body, default(HeadShape).With(HeadShapeItem.HeadHeight, 100), set);
+            Assert.Greater(Vector3.Distance(before, hat.localPosition), 1e-4f);
+            Assert.Less(Vector3.Distance(gap, hat.localPosition - spot.localPosition), 1e-6f);
+            ChibiHeadFit.Apply(body, default, set);
+            Assert.Less(Vector3.Distance(before, hat.localPosition), 1e-5f);
+        }
+
+        //  다시 입히면 켜지는 부위가 바뀐다. 입히기가 얼굴형 맞추기를 부르지 않으면 새 머리카락은 원본인데 흔들림 뼈만 옮겨져 있다.
+        [Test]
+        public void 입히기가_얼굴형도_다시_맞춘다()
+        {
+            var body = Body();
+            ChibiHeadFit.Apply(body, Wide, set);
+            ChibiDresser.Dress(body, null, null, null, null);
+            Assert.AreEqual(default(HeadShape), body.GetComponent<ChibiHeadFit>().Shape, "얼굴형을 안 고른 룩은 기본 얼굴이다");
+            Assert.AreSame(Part(prefab, "Head_Boy").sharedMesh, Part(body, "Head_Boy").sharedMesh);
+        }
+
+        //  묶은 자료가 메시와 어긋난 채 나가도 몸은 기본 얼굴로 온전히 보여야 하고, 잡았던 메시는 놓아야 한다.
+        [Test]
+        public void 묶은_자료가_안_맞으면_기본_얼굴로_둔다()
+        {
+            var body = Body();
+            ChibiHeadFit.Apply(body, Wide, set);
+            var broken = UnityEngine.Object.Instantiate(set);
+            broken.BindingOf("Hair_Boy").fingerprint++;
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("Hair_Boy"));
+            ChibiHeadFit.Apply(body, Small, broken);
+            foreach (var r in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true)) Assert.AreSame(r.sharedMesh, Part(body, r.name).sharedMesh, r.name);
+            Assert.AreEqual(0, HeadFitMeshCache.Shared.Count);
+            UnityEngine.Object.DestroyImmediate(broken);
+        }
+
+        //  에셋 묶음이 먼저 내려가 원본 메시가 사라진 뒤에 놓아도 만든 메시가 지워져야 한다.
+        [Test]
+        public void 원본_메시가_먼저_사라져도_나눠_쓴_메시를_지운다()
+        {
+            var cache = new HeadFitMeshCache();
+            var source = new Mesh();
+            var key = new HeadFitMeshCache.Key(source, null, Wide);
+            var built = cache.Acquire(key, () => new Mesh());
+            UnityEngine.Object.DestroyImmediate(source);
+            cache.Release(key);
+            Assert.AreEqual(0, cache.Count);
+            Assert.IsTrue(built == null);
+        }
+
         //  한계 돌파 연출은 몸을 통째로 복제한다 — 본인이 먼저 사라져도 복제본의 머리가 남아야 한다.
         [Test]
         public void 몸을_복제해도_복제본이_제_메시를_지닌다()
@@ -124,8 +200,8 @@ namespace LOP.Tests
             var want = Part(body, "Head_Boy").sharedMesh.vertices;
             var copy = UnityEngine.Object.Instantiate(body);
             made.Add(copy);
+            Remove(body);   // 복제본은 꺼진 채 만들어 나중에 켠다 — 본인이 먼저 사라진 뒤에야 Awake가 불릴 수 있다
             Call(copy.GetComponent<ChibiHeadFit>(), "Awake");
-            Remove(body);
             Assert.IsTrue(Part(copy, "Head_Boy").sharedMesh != null);
             CollectionAssert.AreEqual(want, Part(copy, "Head_Boy").sharedMesh.vertices);
             Assert.AreEqual(Wide, copy.GetComponent<ChibiHeadFit>().Shape);
@@ -153,13 +229,14 @@ namespace LOP.Tests
             }
         }
 
-        private static readonly string[] Styles = { "Boy", "Girl" };
+        private static string[] HeadNames => HeadFitSetTests.Parts("Head_");
+        private static string[] HairNames => HeadFitSetTests.Parts("Hair_");
 
         //  원래 머리카락에 깊이 가려진 두피가 얼굴형을 바꿨다고 드러나면 안 된다 — 여러 방향에서 그려서 센다.
         [Test]
-        public void 어느_머리와_머리카락과_얼굴형이든_가려진_두피가_비치지_않는다([ValueSource(nameof(Styles))] string head, [ValueSource(nameof(Styles))] string hair)
+        public void 어느_머리와_머리카락과_얼굴형이든_가려진_두피가_비치지_않는다([ValueSource(nameof(HeadNames))] string head, [ValueSource(nameof(HairNames))] string hair)
         {
-            Mesh headMesh = Part(prefab, "Head_" + head).sharedMesh, hairMesh = Part(prefab, "Hair_" + hair).sharedMesh;
+            Mesh headMesh = Part(prefab, head).sharedMesh, hairMesh = Part(prefab, hair).sharedMesh;
             Vector3[] h = headMesh.vertices, r = hairMesh.vertices;
             int[] hf = headMesh.GetTriangles(0), rf = hairMesh.GetTriangles(0);
             var buried = Buried(hf, set.BindingOf(headMesh.name).weld, Seen(h, hf, r, rf));

@@ -124,8 +124,12 @@ namespace LOP.Tests
     public class HeadFitSetTests
     {
         private const float GameMillimeters = 3000f;   // 메시 1 = 게임 3 m
-        private static readonly string[] Heads = { "Head_Boy", "Head_Girl" };
-        private static readonly string[] Hairs = { "Hair_Boy", "Hair_Girl" };
+        private static readonly string[] Heads = Parts("Head_");
+        private static readonly string[] Hairs = Parts("Hair_");
+
+        //  이름을 적어 두지 않는다 — 새 머리 모양을 넣으면 시험이 저절로 그것도 본다.
+        public static string[] Parts(string prefix) => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Characters/Chibi/Chibi.prefab")
+            .GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(r => r.name).Where(n => n.StartsWith(prefix)).OrderBy(n => n).ToArray();
 
         private HeadFitSet set;
         private GameObject prefab;
@@ -164,7 +168,28 @@ namespace LOP.Tests
         private static string Say(HeadShape shape)
             => string.Join(" ", Enum.GetValues(typeof(HeadShapeItem)).Cast<HeadShapeItem>().Where(i => shape[i] != 0).Select(i => i + "=" + shape[i]));
 
-        //  Player.fbx나 틀을 바꾸고 다시 묶지 않으면 여기서 걸린다.
+        //  틀(PlayerHeadCage.fbx)을 다시 빚고 묶지 않으면 게임은 옛 모양을 쓴다.
+        [Test]
+        public void 저장된_틀이_지금_틀_파일과_같다()
+        {
+            var now = ScriptableObject.CreateInstance<HeadFitSet>();
+            CharacterEditor.HeadFitBinder.ReadCage(now, prefab);
+            CollectionAssert.AreEqual(now.triangles, set.triangles);
+            Same(now.cage, set.cage);
+            Same(now.shapeMoves, set.shapeMoves);
+            CollectionAssert.AreEqual(now.hairCages.Select(h => h.hair), set.hairCages.Select(h => h.hair));
+            for (int i = 0; i < now.hairCages.Length; i++) Same(now.hairCages[i].points, set.hairCages[i].points);
+            Same(now.spots.Select(s => s.point).ToArray(), set.spots.Select(s => s.point).ToArray());
+            UnityEngine.Object.DestroyImmediate(now);
+
+            void Same(Vector3[] want, Vector3[] got)
+            {
+                Assert.AreEqual(want.Length, got.Length);
+                for (int i = 0; i < want.Length; i++) Assert.Less(Vector3.Distance(want[i], got[i]) * GameMillimeters, 0.01f, "LOP/Chibi/Bind Head Items를 다시 돌린다");
+            }
+        }
+
+        //  Player.fbx를 바꾸고 다시 묶지 않으면 여기서 걸린다.
         [Test]
         public void 머리에_붙는_메시가_모두_지금_모양으로_묶여_있다()
         {
@@ -278,13 +303,17 @@ namespace LOP.Tests
                 Vector3[] p = made.vertices;
                 Vector2[] u = made.uv2;
                 var faces = source.GetTriangles(0);
-                int seen = 0;
+                int seen = 0, mouths = 0;
                 for (int f = 0; f < faces.Length; f += 3)
                 {
                     int a = faces[f], b = faces[f + 1], c = faces[f + 2];
-                    var middle = (p0[a] + p0[b] + p0[c]) / 3f;
-                    bool eye = Mathf.Abs(Mathf.Abs(middle.x) - 0.035f) < 0.018f && Mathf.Min(p0[a].y, p0[b].y, p0[c].y) > 0.299f && middle.y < 0.335f && middle.z > 0.03f;
-                    if (!eye || u0[a].x < 0f || u0[b].x < 0f || u0[c].x < 0f) continue;
+                    var middle = (u[a] + u[b] + u[c]) / 3f;
+                    float low = Mathf.Min(u[a].y, u[b].y, u[c].y), high = Mathf.Max(u[a].y, u[b].y, u[c].y);
+                    bool front = (p[a].z + p[b].z + p[c].z) / 3f > 0.03f;
+                    bool eye = front && Mathf.Abs(Mathf.Abs(middle.x - 0.5f) - 0.219f) < 0.11f && low > 0.335f && middle.y < 0.563f;
+                    bool mouth = front && Mathf.Abs(middle.x - 0.5f) < 0.15f && low > 0.08f && high < 0.269f;   // 셰이더는 0.271 아래를 입으로 그린다
+                    if (mouth) mouths++;
+                    if (!eye && !mouth || u0[a].x < 0f || u0[b].x < 0f || u0[c].x < 0f) continue;
                     Vector2 ab = p[b] - p[a], ac = p[c] - p[a], ub = u[b] - u[a], uc = u[c] - u[a];
                     float det = ab.x * ac.y - ab.y * ac.x;
                     if (Mathf.Abs(det) < 1e-7f) continue;
@@ -293,6 +322,7 @@ namespace LOP.Tests
                     seen++;
                 }
                 Assert.Greater(seen, 30);
+                Assert.Greater(mouths, 10);
                 UnityEngine.Object.DestroyImmediate(made);
             }
         }
@@ -347,7 +377,7 @@ namespace LOP.Tests
                     var to = set.HairCageFor(hair, shape);
                     var moved = HeadFitter.Fit(points, binding, reference, to);
                     float off = strap.Average(i => Mathf.Abs(Height(moved[i], to) - Height(points[i], reference))) * GameMillimeters;
-                    Assert.Less(off, 6f, hair + " " + Say(shape));
+                    Assert.Less(off, 5f, hair + " " + Say(shape));
                 }
             }
         }

@@ -28,6 +28,10 @@ namespace LOP
             public Vector3 point;
         }
 
+        /// <summary>쓰는 물건(고글)을 만들 때 기준으로 삼은 머리카락. 이 위에 쓰면 맞출 것이 없다.</summary>
+        public const string ReferenceHair = "Hair_Boy";
+        public const string HairPrefix = "Hair_", OverHairPrefix = "Goggles_";
+
         public Vector3[] cage;
         public int[] triangles;
 

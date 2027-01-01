@@ -14,7 +14,6 @@ namespace LOP.CharacterEditor
     {
         public const string CagePath = "Assets/Art/Characters/Player/PlayerHeadCage.fbx";
         private const string HeadCage = "HeadCage";
-        private const string ReferenceHair = "Hair_Boy";
 
         private static readonly string[] OnHead = { "Head_Boy", "Head_Girl", "Hair_Boy", "Hair_Girl" };
         private static readonly string[] OverHair = { "Goggles_Boy" };
@@ -25,13 +24,26 @@ namespace LOP.CharacterEditor
         {
             ImportCage();
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ChibiPrefabBuilder.PrefabPath);
-            var head = Find(prefab, OnHead[0]);
-            var toMesh = MeshFromModel(prefab, head);
-
             var set = AssetDatabase.LoadAssetAtPath<LOP.HeadFitSet>(LOP.HeadFitSet.Address);
             bool isNew = set == null;
             if (isNew) set = ScriptableObject.CreateInstance<LOP.HeadFitSet>();
 
+            ReadCage(set, prefab);
+            set.bindings = OnHead.Select(n => Bind(set, prefab, n, false)).Concat(OverHair.Select(n => Bind(set, prefab, n, true))).ToArray();
+            set.spotBinding = Bind("자리", set.spots.Select(s => s.point).ToArray(), Array.Empty<int>(), set.cage, set.triangles, false);
+            set.faceBinding = Bind("눈·입", LOP.HeadFitMeshBuilder.FacePointsToBind, Array.Empty<int>(), set.cage, set.triangles, false);
+
+            if (isNew) AssetDatabase.CreateAsset(set, LOP.HeadFitSet.Address);
+            EditorUtility.SetDirty(set);
+            AssetDatabase.SaveAssetIfDirty(set);
+            Debug.Log("[HeadFit] 묶기 완료: " + string.Join(", ", set.bindings.Select(b => b.mesh + " " + b.weights.Length)));
+        }
+
+        /// <summary>틀 파일의 모양(머리 틀·겉틀·얼굴형)과 머리 뼈 아래 자리를 메시 좌표로 옮겨 적는다.</summary>
+        public static void ReadCage(LOP.HeadFitSet set, GameObject prefab)
+        {
+            var head = Find(prefab, OnHead[0]);
+            var toMesh = MeshFromModel(prefab, head);
             var cages = AssetDatabase.LoadAllAssetsAtPath(CagePath).OfType<Mesh>().ToDictionary(m => m.name);
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(CagePath);
             Matrix4x4 ToMesh(string name) => toMesh * model.GetComponentsInChildren<Transform>(true).First(t => t.name == name).localToWorldMatrix;
@@ -47,20 +59,11 @@ namespace LOP.CharacterEditor
                 var mesh = cages["HairCage" + hair.Substring("Hair".Length)];
                 return new LOP.HeadFitSet.HairCage { hair = hair, points = PointsOf(mesh, OrderOf(mesh), ToMesh(mesh.name)) };
             }).ToArray();
-            set.referenceHair = ReferenceHair;
-
-            set.bindings = OnHead.Select(n => Bind(set, prefab, n, false)).Concat(OverHair.Select(n => Bind(set, prefab, n, true))).ToArray();
+            set.referenceHair = LOP.HeadFitSet.ReferenceHair;
 
             var headBone = Array.Find(head.bones, b => b.name == "Head");
             var fromHeadBone = head.sharedMesh.bindposes[Array.IndexOf(head.bones, headBone)].inverse;
             set.spots = SpotNames.Select(n => new LOP.HeadFitSet.Spot { name = n, point = fromHeadBone.MultiplyPoint3x4(headBone.Find(n).localPosition) }).ToArray();
-            set.spotBinding = Bind("자리", set.spots.Select(s => s.point).ToArray(), Array.Empty<int>(), set.cage, set.triangles, false);
-            set.faceBinding = Bind("눈·입", LOP.HeadFitMeshBuilder.FacePointsToBind, Array.Empty<int>(), set.cage, set.triangles, false);
-
-            if (isNew) AssetDatabase.CreateAsset(set, LOP.HeadFitSet.Address);
-            EditorUtility.SetDirty(set);
-            AssetDatabase.SaveAssetIfDirty(set);
-            Debug.Log("[HeadFit] 묶기 완료: " + string.Join(", ", set.bindings.Select(b => b.mesh + " " + b.weights.Length)));
         }
 
         private static LOP.HeadFitBinding Bind(LOP.HeadFitSet set, GameObject prefab, string name, bool overHair)

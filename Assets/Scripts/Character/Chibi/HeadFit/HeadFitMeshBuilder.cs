@@ -10,7 +10,7 @@ namespace LOP
         public static readonly Vector2 FaceTexturePerUnit = new Vector2(-6.25f, 6.25f);
 
         //  눈·입 그림의 자리(메시 좌표).
-        private const float EyeHeight = 0.318f, MouthHeight = 0.275f, EyeBottom = 0.298f, EyeSide = 0.035f, FaceDepth = 0.06f;
+        private const float EyeHeight = 0.318f, MouthHeight = 0.275f, EyeBottom = 0.298f, MouthTop = 0.288f, EyeSide = 0.035f, FaceDepth = 0.06f, MinGap = 0.003f;
 
         private static readonly Vector3[] FacePoints =
         {
@@ -60,6 +60,7 @@ namespace LOP
             if (poses != null) mesh.bindposes = poses;
         }
 
+        //  입(볼 표시까지)과 눈 사이의 빈 살만 늘었다 줄었다 한다.
         //  눈과 입은 새 높이로 옮기되 가로세로를 고르게만 키운다 — 얼굴이 넓어져도 눈이 납작해지지 않는다.
         private static Vector2[] PlaceFace(Vector2[] face, Vector3[] points, Vector3[] moved, HeadFitSet set, HeadShape shape)
         {
@@ -68,13 +69,15 @@ namespace LOP
             float wider = (spots[2].x - spots[0].x) / EyeSide;
             float taller = (eye - mouth) / (EyeHeight - MouthHeight);
             float size = Mathf.Clamp(Mathf.Sqrt(wider * taller), 0.9f, 1.12f);
-            float bottom = eye - (EyeHeight - EyeBottom) * size;
+            //  눈 아래와 입 위 사이가 좁아지면 그만큼 작게 그린다 — 두 그림이 겹치지 않는다.
+            size = Mathf.Min(size, (eye - mouth - MinGap) / (EyeHeight - EyeBottom + MouthTop - MouthHeight));
+            float bottom = eye - (EyeHeight - EyeBottom) * size, top = mouth + (MouthTop - MouthHeight) * size;
 
             float Original(float y)
             {
                 if (y >= bottom) return EyeHeight + (y - eye) / size;
-                if (y <= mouth) return MouthHeight + (y - mouth) / size;
-                return Mathf.Lerp(MouthHeight, EyeBottom, (y - mouth) / (bottom - mouth));
+                if (y <= top) return MouthHeight + (y - mouth) / size;
+                return Mathf.Lerp(MouthTop, EyeBottom, (y - top) / (bottom - top));
             }
 
             var result = (Vector2[])face.Clone();

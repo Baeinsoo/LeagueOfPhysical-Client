@@ -247,7 +247,7 @@ namespace LOP
                     break;
                 }
                 case BrickWallSfx.Coins:
-                    for (int i = 0; i < 36; i++)
+                    for (int i = 0; i < 46; i++)
                     {
                         float at = Mathf.Pow((float)random.NextDouble(), 1.3f) * 1.2f;
                         mix.Add(Part.Tone(2300f + (float)random.NextDouble() * 2300f, 0.16f, Wave.Sine, 0.13f * (1.4f - at), at));

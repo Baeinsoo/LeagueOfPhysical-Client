@@ -32,7 +32,7 @@ namespace LOP.Tests
         // ---------------------------------------------------------------- 관중·무대 조명
 
         [Test]
-        public void 관중은_영역_색으로_칠한_실루엣이고_이웃끼리_박자가_다르며_조명은_건너편에()
+        public void 관중은_이웃끼리_박자가_다르고_조명은_건너편에()
         {
             var state = StateWith(4, 0);
             var decor = new BrickWallArenaDecor(state);
@@ -52,12 +52,6 @@ namespace LOP.Tests
                     Assert.IsNotNull(b0, group.name);
                     Assert.IsNotNull(b1, group.name);
                     Assert.AreNotEqual(b0.localPosition.y, b1.localPosition.y, group.name + " 두 패가 다른 박자");
-                    var mesh = b0.GetComponentInChildren<MeshFilter>().sharedMesh;
-                    var codes = new HashSet<int>();
-                    foreach (var c in mesh.colors) codes.Add(Mathf.RoundToInt(c.r * 5f));
-                    Assert.GreaterOrEqual(codes.Count, 4, group.name + " 옷·팔·피부·머리카락(+응원봉·플래카드)");
-                    var mat = b0.GetComponentInChildren<Renderer>().sharedMaterial;
-                    Assert.AreEqual(1f, mat.GetFloat("_UseRegions"), "영역 색을 쓴다");
                 }
                 Assert.AreEqual(decor.GroupCount, checkedGroups);
                 Assert.Greater(decor.CrowdCount, 100);

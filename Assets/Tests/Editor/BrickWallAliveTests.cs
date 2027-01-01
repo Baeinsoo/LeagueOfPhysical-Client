@@ -575,7 +575,7 @@ namespace LOP.Tests
             {
                 decor.Start();
                 decor.Refresh();
-                int Crowd() { int c = 0; foreach (var m in Resources.FindObjectsOfTypeAll<Material>()) if (m.name.StartsWith("BrickWall_Crowd")) c++; return c; }
+                int Crowd() { int c = 0; foreach (var m in Resources.FindObjectsOfTypeAll<Material>()) if (m.name.StartsWith("BrickStage_Crowd")) c++; return c; }
                 int before = Crowd();
                 Assert.Greater(before, 0, "준비: 관중 재질이 있다");
                 typeof(BrickWallArenaDecor).GetField("builtFor", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(decor, -1);

@@ -50,36 +50,6 @@ namespace LOP
             }
         }
 
-        /// <summary>낮은 다각형 공(관중 머리 같은 먼 것). <paramref name="paint"/>를 주면 (공 안 법선마다) 정점 색을 고른다.</summary>
-        private static void AddSphere(Builder b, Matrix4x4 m, float r, int lon, int lat, System.Func<Vector3, Color> paint = null)
-        {
-            int start = b.Count;
-            var keep = b.Paint;
-            for (int j = 0; j <= lat; j++)
-            {
-                float t = j * Mathf.PI / lat;
-                for (int i = 0; i <= lon; i++)
-                {
-                    float p = i * Mathf.PI * 2f / lon;
-                    var n = new Vector3(Mathf.Sin(t) * Mathf.Sin(p), Mathf.Cos(t), Mathf.Sin(t) * Mathf.Cos(p));
-                    if (paint != null) b.Paint = paint(n);
-                    b.Vertex(m.MultiplyPoint3x4(n * r), m.MultiplyVector(n).normalized, new Vector2(i / (float)lon, 1f - j / (float)lat));
-                }
-            }
-            for (int j = 0; j < lat; j++)
-            {
-                for (int i = 0; i < lon; i++)
-                {
-                    int a = start + j * (lon + 1) + i;
-                    int c = a + lon + 1;
-                    var mid = (b.Position(a) + b.Position(a + 1) + b.Position(c) + b.Position(c + 1)) * 0.25f - m.MultiplyPoint3x4(Vector3.zero);
-                    if (j > 0) b.Tri(a, a + 1, c + 1, mid);
-                    if (j < lat - 1) b.Tri(a, c + 1, c, mid);
-                }
-            }
-            if (paint != null) b.Paint = keep;
-        }
-
         /// <summary>
         /// 무대 조명 빛기둥: 꼭대기(원점, 반지름 <paramref name="top"/>)에서 아래(y = -1, 반지름 1)로 벌어지는 열린 원뿔. 크기로 길이·폭을 맞춘다.
         /// UV v는 꼭대기 1 → 바닥 0(<see cref="BeamTexture"/>가 아래로 갈수록 옅게).
@@ -161,60 +131,6 @@ namespace LOP
             }
             for (int i = 0; i < segments; i++) b.Tri(c, c + 1 + i, c + 2 + i, Vector3.up);
             return b.Build("BrickWall_Disc");
-        }
-
-        /// <summary>툰 재질 영역(정점 색 빨강 = 번호/5) — 관중 한 메시를 몇 가지 색으로 칠할 때. 셰이더의 LookDevRegions 규칙 그대로.</summary>
-        public enum Region { Skin = 0, Top = 1, Sleeve = 2, Bottom = 3, Shoe = 4, Hair = 5 }
-
-        public static Color RegionPaint(Region r) => new Color((int)r / 5f, 0f, 0f, 1f);
-
-        /// <summary>관중 자세: 팔 내림 / 두 팔 V자로 듦 / 한 팔 흔듦.</summary>
-        public enum CheerPose { ArmsDown, ArmsUp, OneUp }
-
-        /// <summary>관중이 든 것: 없음 / 응원봉 / 작은 플래카드(두 팔로 머리 위에).</summary>
-        public enum CheerProp { None, Stick, Placard }
-
-        /// <summary>
-        /// 관중 한 명의 실루엣(몸통·머리·머리카락·두 팔, 들면 응원봉·플래카드)을 <paramref name="at"/>에 크기 <paramref name="scale"/>로 쌓는다.
-        /// <paramref name="inward"/>는 경기장 가운데 쪽. 색은 영역 번호로 칠하고 재질(영역 색)이 고른다 — 사람 하나가 한 메시라 묶음째 그린다.
-        /// </summary>
-        public static void AddSpectator(Builder b, Vector3 at, Vector3 inward, float scale, CheerPose pose, CheerProp prop)
-        {
-            inward.y = 0f;
-            inward = inward.sqrMagnitude > 1e-6f ? inward.normalized : Vector3.forward;
-            var side = Vector3.Cross(Vector3.up, inward).normalized;
-            var face = Quaternion.LookRotation(inward, Vector3.up);
-            Matrix4x4 M(Vector3 local, Quaternion rot) => Matrix4x4.TRS(at + local * scale, rot, Vector3.one * scale);
-
-            b.Paint = RegionPaint(Region.Top);
-            AddCylinder(b, M(Vector3.up * 0.15f, face), 0.095f, 0.13f, 0.3f, 6);
-            //  머리: 위·뒤쪽은 머리카락 색.
-            AddSphere(b, M(Vector3.up * 0.4f, face), 0.1f, 7, 5,
-                n => RegionPaint(n.y > 0.35f || (n.y > -0.15f && n.z < -0.45f) ? Region.Hair : Region.Skin));
-
-            var shoulderY = Vector3.up * 0.27f;
-            for (int s = -1; s <= 1; s += 2)
-            {
-                bool up = pose == CheerPose.ArmsUp || (pose == CheerPose.OneUp && s > 0);
-                float spread = prop == CheerProp.Placard ? 0.18f : 0.5f;
-                var dir = up ? (Vector3.up * Mathf.Cos(spread) + side * (s * Mathf.Sin(spread))).normalized
-                             : (Vector3.down * Mathf.Cos(0.3f) + side * (s * Mathf.Sin(0.3f))).normalized;
-                var shoulder = shoulderY + side * (s * 0.11f);
-                const float arm = 0.2f;
-                b.Paint = RegionPaint(Region.Sleeve);
-                AddCylinder(b, M(shoulder + dir * (arm * 0.5f), Quaternion.FromToRotation(Vector3.up, dir)), 0.026f, 0.03f, arm, 4);
-                if (up && prop == CheerProp.Stick && (pose == CheerPose.OneUp || s > 0))
-                {
-                    b.Paint = RegionPaint(Region.Shoe);
-                    AddCylinder(b, M(shoulder + dir * (arm + 0.09f), Quaternion.FromToRotation(Vector3.up, dir)), 0.018f, 0.018f, 0.18f, 4);
-                }
-            }
-            if (prop == CheerProp.Placard && pose == CheerPose.ArmsUp)
-            {
-                b.Paint = RegionPaint(Region.Bottom);
-                AddBox(b, M(Vector3.up * 0.56f, face), new Vector3(0.3f, 0.17f, 0.014f));
-            }
-            b.Paint = Color.white;
         }
 
         internal static void AddBox(Builder b, Matrix4x4 m, Vector3 size)
@@ -353,7 +269,7 @@ namespace LOP
 
             public Vector3 Normal(int i) => n[i];
 
-            /// <summary>이제부터 넣는 정점의 색. 툰 재질의 영역 색(<see cref="Region"/>)을 고를 때 쓴다.</summary>
+            /// <summary>이제부터 넣는 정점의 색.</summary>
             public Color Paint
             {
                 get => paint;

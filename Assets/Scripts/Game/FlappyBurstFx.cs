@@ -36,7 +36,7 @@ namespace LOP
         internal float SizeOf(int i) => bits[i].Renderer.transform.localScale.x;
 
         /// <summary>center에서 count조각. 속력 speed × (0.4~1.2), 크기 size × (0.6~1.4) m, 수명 life초.</summary>
-        public void Burst(Vector3 center, Color color, int count, float speed, float life, float size)
+        public void Burst(Vector3 center, Color color, int count, float speed, float life, float size, float z = FrontZ)
         {
             EnsureRoot();
             for (int i = 0; i < count; i++)
@@ -50,7 +50,7 @@ namespace LOP
                 r.sprite = square;
                 r.color = color;
                 r.sortingOrder = 4;
-                go.transform.position = new Vector3(center.x, center.y, FrontZ);
+                go.transform.position = new Vector3(center.x, center.y, z);
                 go.transform.localScale = new Vector3(sz, sz, 1f);
                 bits.Add(new Bit { Renderer = r, Velocity = new Vector3(Mathf.Cos(angle) * s, Mathf.Sin(angle) * s, 0f), Life = life, Max = life });
             }

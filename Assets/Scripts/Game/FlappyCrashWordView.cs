@@ -62,11 +62,9 @@ namespace LOP
     {
         internal const float Life = 0.55f;
         private const float FadeSeconds = 0.15f;
-        private const float FontMeters = 0.62f, OthersScale = 0.6f;
+        private const float FontMeters = 0.85f, OthersScale = 0.6f;
         private const int Rays = 8;
-        private static readonly Vector2 WordOffset = new Vector2(-0.95f, 1.25f);   // 새 중심에서(m)
-        private static readonly Color WordColor = new Color32(0xff, 0xe1, 0x4d, 0xff);
-        private static readonly Color OutlineColor = new Color32(0x4a, 0x12, 0x30, 0xff);
+        private static readonly Vector2 WordOffset = new Vector2(-0.95f, 1.8f);   // 새 중심에서(m)
         private static readonly Color RayColor = new Color32(0xff, 0xf3, 0xc4, 0xff);
 
         private readonly List<FlappyBirdLook> buffer = new List<FlappyBirdLook>();
@@ -149,7 +147,7 @@ namespace LOP
             label.style.display = DisplayStyle.Flex;
             label.text = WordOf(kind);
             label.style.fontSize = font;
-            label.style.unityTextOutlineWidth = font * 0.13f;
+            label.style.unityTextOutlineWidth = font * 0.09f;
             //  화면 밖으로 잘리지 않게 왼쪽·위 여백을 지킨다.
             label.style.left = Mathf.Max(at.x + WordOffset.x * meter, font * 1.8f);
             label.style.top = Mathf.Max(at.y - WordOffset.y * meter, font * 1.1f);
@@ -169,11 +167,7 @@ namespace LOP
             {
                 var label = new Label { pickingMode = PickingMode.Ignore };
                 label.AddToClassList("combo-text");
-                label.style.translate = new Translate(Length.Percent(-50f), Length.Percent(-50f));
-                label.style.transformOrigin = new TransformOrigin(Length.Percent(50f), Length.Percent(50f));
-                label.style.rotate = new Rotate(-8f);
-                label.style.color = WordColor;
-                label.style.unityTextOutlineColor = OutlineColor;
+                label.AddToClassList("crash-text");
                 root.Add(label);
                 labels.Add(label);
             }

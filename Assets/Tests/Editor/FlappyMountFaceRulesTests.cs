@@ -36,7 +36,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 기절에_들어가면_충격_뒤_0점15초에_기절_얼굴()
+        public void 기절에_들어가면_충격_뒤_0점28초에_기절_얼굴()
         {
             var s = Fresh();
             Run(s, In(), 0.5f);
@@ -44,12 +44,24 @@ namespace LOP.Tests
             Assert.AreEqual(MountFace.Shock, first.Face);
             Assert.AreEqual(38f, first.JawDeg);
             Assert.AreEqual(ChibiExpression.Surprise, first.Chibi);
-            Assert.AreEqual(MountFace.Shock, Run(s, In(stunned: true), 0.1f).Face, "0.15초 전엔 아직 충격");
+            Assert.AreEqual(MountFace.Shock, Run(s, In(stunned: true), 0.2f).Face, "0.28초 전엔 아직 충격");
             var later = Run(s, In(stunned: true), 0.1f);
             Assert.AreEqual(MountFace.Dizzy, later.Face);
             Assert.AreEqual(24f, later.JawDeg);
             Assert.AreEqual(-16f, later.JawTwistDeg);
             Assert.AreEqual(ChibiExpression.Dizzy, later.Chibi);
+        }
+
+        //  열차에 매달려 펄럭이는 동안은 계속 놀란 얼굴이다.
+        [Test]
+        public void 놀란_얼굴을_더_끌_수_있다()
+        {
+            var s = Fresh();
+            Run(s, In(), 0.5f);
+            var hit = In(stunned: true);
+            hit.ExtraShock = 0.5f;
+            Assert.AreEqual(MountFace.Shock, Run(s, hit, 0.7f).Face);
+            Assert.AreEqual(MountFace.Dizzy, Run(s, hit, 0.2f).Face);
         }
 
         [Test]

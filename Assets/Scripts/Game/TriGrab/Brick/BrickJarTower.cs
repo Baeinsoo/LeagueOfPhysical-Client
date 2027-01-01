@@ -505,7 +505,7 @@ namespace LOP
             }
         }
 
-        /// <summary>큰 장독을 두드렸다: 맞은 쪽 앞 조각부터 떨어지고, 칠수록 크게 기울며 엽전이 많이 튄다.</summary>
+        /// <summary>큰 장독을 두드렸다: 맞은 쪽 앞 조각부터 떨어지고, 칠수록 크게 기운다. 엽전은 한두 개만 튄다.</summary>
         public void HitBig(int dir, float hurt)
         {
             int side = BrickJarShape.Side(dir);
@@ -528,7 +528,8 @@ namespace LOP
             var hit = new Vector3(side * BrickJarShape.BigRadius, Ped + BigH * 0.5f, -0.3f);
             fx.Clay(stage, hit, mine ? 5 + (int)(hurt * 9f) : 2, 0.9f + 0.9f * hurt, side);
             fx.Sparks(stage.TransformPoint(hit), mine ? 10 + (int)(hurt * 14f) : 3, 5f + 4f * hurt, BrickJarInk.Of(1));
-            fx.Coins(stage, mine, hit, side, mine ? 2 + (int)(hurt * 6f) : 1, 5f + 4f * hurt);
+            //  칠 때 많이 튀면 마지막에 쏟아지는 것이 덜 반갑다 — 치는 맛은 조각이 맡는다.
+            fx.Coins(stage, mine, hit, side, mine && hurt > 0.5f ? 2 : 1, 5f + 4f * hurt);
             if (mine) fx.Crumbs(stage, hit, side, 3 + (int)(hurt * 7f), 6f + 3f * hurt);
         }
 
@@ -564,7 +565,7 @@ namespace LOP
             var middle = new Vector3(0f, Ped + 0.8f, 0f);
             if (mine)
             {
-                fx.Coins(stage, true, middle, 0, 74, 14f);
+                fx.Coins(stage, true, middle, 0, 35, 14f);
                 fx.Crumbs(stage, middle, 0, 26, 11f);
             }
             fx.Clay(stage, middle, mine ? 46 : 14, 2.6f, 0);

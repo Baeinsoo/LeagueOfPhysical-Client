@@ -140,10 +140,11 @@ namespace LOP.UI
             var points = _viewModel.SetPoints;
             for (int i = 0; i < _shotViews.Count; i++)
             {
-                bool shot = i < points.Count;
-                _shotViews[i].text = shot ? points[i].ToString() : string.Empty;
-                _shotViews[i].EnableInClassList("is-shot", shot);
-                _shotViews[i].EnableInClassList("is-bull", shot && points[i] >= 10);
+                int at = i - _viewModel.SetUnknown;   // 나가기 전에 쏜 화살은 앞자리에 "?"로
+                bool shot = at >= 0 && at < points.Count;
+                _shotViews[i].text = shot ? ArcheryShootOffHudViewModel.NumberText(points[at]) : at < 0 ? "?" : string.Empty;
+                _shotViews[i].EnableInClassList("is-shot", shot || at < 0);
+                _shotViews[i].EnableInClassList("is-bull", shot && points[at] >= 10);
             }
             _sum.text = _viewModel.SetSum;
             _risk.text = _viewModel.Risk;

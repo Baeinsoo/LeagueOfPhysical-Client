@@ -244,21 +244,21 @@ namespace LOP
         //  세트 맵: 떨어졌거나 아직 안 선 사람의 과녁은 세우지 않는다 — 쏠 사람이 없다.
         private bool IsOwnerless(ArcheryTarget target)
         {
-            string owner = ArcheryLanes.OwnerOf(world.EntityRegistry, target.SlotIndex);
+            string owner = ArcheryLanes.OwnerOf(world.EntityRegistry, board.Ids, target.SlotIndex);
             return owner == null || board.IsOut(owner);
         }
 
         //  세트 맵: 과녁 테두리가 주인 색이다.
         private void PaintRim(GameObject drum, int slot)
         {
-            Color color = ArcheryPlankColors.Of(board.Ids, ArcheryLanes.OwnerOf(world.EntityRegistry, slot), playerContext.entityId);
+            Color color = ArcheryPlankColors.Of(board.Ids, ArcheryLanes.OwnerOf(world.EntityRegistry, board.Ids, slot), playerContext.entityId);
             if (_rimColors.TryGetValue(color, out var material) == false)
             {
                 _rimColors[color] = material = LOPToonMaterials.Create(color);
             }
             var renderer = drum.GetComponent<MeshRenderer>();
+            if (renderer.sharedMaterial == material) { return; }   // sharedMaterials는 부를 때마다 배열을 새로 만든다
             var used = renderer.sharedMaterials;
-            if (used[0] == material) { return; }
             used[0] = material;
             renderer.sharedMaterials = used;
         }

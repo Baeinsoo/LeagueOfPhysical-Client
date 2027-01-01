@@ -340,7 +340,7 @@ namespace LOP
             Star = null;
             headsUp = ArcheryHeadsUp.None;
             Show = IsSet ? SetShow(result, most, someoneFalls)
-                 : new ArcheryResultShow(result.placements.Count, most, someoneFalls, tenPush > 0,
+                 : new ArcheryResultShow(result.placements.Count, most, someoneFalls, tenPush,
                                          firstOrLast: lastRound || result.roundIndex == 0);
             opened = true;
         }
@@ -418,10 +418,10 @@ namespace LOP
             }
         }
 
-        //  판 중간에 나간 사람은 남은 사람으로 세지 않는다.
         /// <summary>판 도중에 끊겨 있나. 서버는 이 사람을 기다리지 않는다.</summary>
         public bool IsAway(string id) => presence != null && presence.IsAway(id);
 
+        //  판 중간에 나간 사람은 남은 사람으로 세지 않는다.
         private bool IsPresent(string id) => entityRegistry.Get(id) != null;
 
         private bool IsOver()

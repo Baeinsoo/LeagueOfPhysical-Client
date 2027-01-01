@@ -572,7 +572,7 @@ namespace LOP.Tests
             Run(0f, 1f);
             Round(1f, ("a", 10), ("b", 0), ("c", 10));   // b는 한 칸만 남았다
             board.Refresh(1f);
-            float length = new ArcheryResultShow(3, 1, someoneFalls: true, tenPush: false, firstOrLast: true).Length;
+            float length = new ArcheryResultShow(3, 1, someoneFalls: true, tenPush: 0, firstOrLast: true).Length;
             Run(1.02f, 1f + length - 0.03f);
             Assert.IsTrue(board.Showing);
             board.Refresh(1f + length + 0.01f);

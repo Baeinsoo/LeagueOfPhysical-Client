@@ -56,6 +56,8 @@ namespace LOP.UI
         public static string StepText(int steps) => steps >= 0 && steps < stepTexts.Length ? stepTexts[steps] : steps + "칸";
         private static readonly string[] lossTexts = Enumerable.Range(0, 21).Select(n => "-" + n + "칸").ToArray();
         private static string LossText(int steps) => steps < lossTexts.Length ? lossTexts[steps] : "-" + steps + "칸";
+        private static readonly string[] numberTexts = Enumerable.Range(0, 11).Select(n => n.ToString()).ToArray();
+        public static string NumberText(int n) => n >= 0 && n < numberTexts.Length ? numberTexts[n] : n.ToString();
         private static string PointText(int points) => points >= 0 && points < pointTexts.Length ? pointTexts[points] : points + "점";
 
         private readonly GameFramework.Runner.IRunner runner;
@@ -113,8 +115,11 @@ namespace LOP.UI
         public IList<int> SetPoints => hitView.Set.Round == labelledRound ? hitView.Set.Points : NoPoints;
         private static readonly int[] NoPoints = new int[0];
 
-        /// <summary>그 합계. 아직 안 쐈으면 빈 글자.</summary>
-        public string SetSum => SetPoints.Count > 0 ? PointText(hitView.Set.Sum) : string.Empty;
+        /// <summary>나갔다 돌아온 사람이 이번 세트에 나가기 전에 쏜 화살 수. 몇 점이었는지는 모른다.</summary>
+        public int SetUnknown { get; private set; }
+
+        /// <summary>그 합계. 아직 안 쐈거나 점수를 모르는 화살이 있으면 빈 글자.</summary>
+        public string SetSum => SetPoints.Count > 0 && SetUnknown == 0 ? PointText(hitView.Set.Sum) : string.Empty;
 
         /// <summary>지금 걸린 위험 한 줄. 없으면 빈 글자.</summary>
         public string Risk { get; private set; } = string.Empty;
@@ -265,15 +270,26 @@ namespace LOP.UI
                 return;   // 지난 결과 알림을 다 읽은 다음에
             }
             toastedRound = round;
-            if (board.IsSet && round == 0) { Say("세 발 합계로 겨뤄요. 1등보다 모자란 만큼 벌어져요!", 2.4f); }
-            else if (board.ExtraLoss > 0) { Say($"1등이 아니면 {board.ExtraLoss}칸 더!", 1.5f); }
-            else if (round == 0) { Say("1등보다 못 쏜 만큼 발판이 벌어져요!", 2.2f); }
-            else if (round == 1 && board.TenPushSteps > 0) { Say($"10점을 쏘면 남들 발판이 {board.TenPushSteps}칸 더!", 1.8f); }
-            else if (round == course.StepCount - 1) { Say("마지막 한 발!", 1.3f); }
-            else if (Rises(round) && Rises(round - 1) == false) { Say("과녁이 오르내려요", 1.2f); }
-            else if (Slides(round) && Slides(round - 1) == false) { Say("과녁이 움직여요", 1.2f); }
+            string rule = RuleToast(round, board.IsSet, board.ExtraLoss, board.TenPushSteps, round == course.StepCount - 1);
+            string move = round == 0 ? null : Rises(round) && Rises(round - 1) == false ? "과녁이 오르내려요"
+                        : Slides(round) && Slides(round - 1) == false ? "과녁이 움직여요" : null;
+            if (rule != null) { Say(move == null ? rule : $"{move}! {rule}", round == 0 || move != null ? 2.4f : 1.7f); }
+            else if (move != null) { Say(move, 1.2f); }
             else if (board.TryGet(gameDataStore.userEntityId, out var line) && line.Danger) { Say("침착해… 아직 괜찮아", 1.3f); }
         }
+
+        /// <summary>라운드가 시작할 때 알려 줄 규칙. 없으면 null.</summary>
+        public static string RuleToast(int round, bool set, int extraLoss, int tenPush, bool last)
+            => set && round == 0 ? "세 발 합계로 겨뤄요. 1등보다 모자란 만큼 벌어져요!"
+             : extraLoss > 0 ? $"1등이 아니면 {extraLoss}칸 더!"
+             : round == 0 ? "1등보다 못 쏜 만큼 발판이 벌어져요!"
+             : round == 1 && tenPush > 0 ? $"10점을 쏘면 남들 발판이 {tenPush}칸 더!"
+             : last ? "마지막 한 발!" : null;
+
+        /// <summary>다음 세트 예고. 둘만 남은 것과 막판이 겹치면 함께 알린다.</summary>
+        public static string HeadsUpToast(ArcheryHeadsUp headsUp, int extraLoss)
+            => headsUp != ArcheryHeadsUp.Duel ? $"막판! 1등이 아니면 {extraLoss}칸 더 벌어져요"
+             : extraLoss > 0 ? $"둘만 남았다! 이제 막판, 지면 {extraLoss}칸 더" : "둘만 남았다!";
 
         //  발판 차례가 되면 이번 화살로 내가 어떻게 됐는지 알린다.
         private void UpdateResultToast()
@@ -351,6 +367,8 @@ namespace LOP.UI
         }
 
         private int lastOneRound = -1;
+        private int riskExtra = -1;
+        private string riskText, riskDangerText;
         private int toastedStar, toastedHeadsUp;
 
         //  세트 맵에서만 나오는 알림과 위험 한 줄. round는 쏘는 중인 라운드, 아니면 −1.
@@ -365,9 +383,16 @@ namespace LOP.UI
             if (round >= 0 && board.TryGet(me, out var mine) && mine.Fallen == false)
             {
                 int extra = board.ExtraLoss;
-                Risk = extra > 0 ? mine.Danger ? $"1등이 아니면 {extra}칸 더 · 위험!" : $"1등이 아니면 {extra}칸 더"
+                if (riskExtra != extra)
+                {
+                    riskExtra = extra;
+                    riskText = $"1등이 아니면 {extra}칸 더";
+                    riskDangerText = riskText + " · 위험!";
+                }
+                Risk = extra > 0 ? mine.Danger ? riskDangerText : riskText
                      : mine.Danger ? "크게 지면 탈락!" : string.Empty;
             }
+            UpdateUnknown(round, me);
             if (board.OnStar && toastedStar != resultTracker.Version && board.TryGet(board.Star, out var star))
             {
                 toastedStar = resultTracker.Version;
@@ -376,12 +401,22 @@ namespace LOP.UI
             if (board.HeadsUp != ArcheryHeadsUp.None && toastedHeadsUp != resultTracker.Version)
             {
                 toastedHeadsUp = resultTracker.Version;
-                Say(board.HeadsUp == ArcheryHeadsUp.Duel ? "둘만 남았다!" : $"막판! 1등이 아니면 {board.ExtraLoss}칸 더 벌어져요", 1.6f, low: true);
+                Say(HeadsUpToast(board.HeadsUp, board.ExtraLoss), 1.6f, low: true);
             }
             if (round >= 0 && round != lastOneRound && TryFindLastShooter(round, out string last))
             {
                 lastOneRound = round;
                 if (last != me) { Say($"{NameOf(last)}만 남았다!", 1.2f, low: true); }
+            }
+        }
+
+        //  이 화면에서 이번 세트에 아직 한 발도 안 쐈는데 화살통이 줄어 있으면, 나가기 전에 쏜 것이다.
+        private void UpdateUnknown(int round, string me)
+        {
+            var quiver = entityRegistry.Get(me)?.Get<ArcheryQuiver>();
+            if (round < 0 || quiver == null || quiver.LastShotTick < course.RoundStartTick(round, world.GameplayStartTick))
+            {
+                SetUnknown = round < 0 ? 0 : ShotsOf(me, round);
             }
         }
 

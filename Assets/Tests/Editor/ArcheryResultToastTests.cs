@@ -16,6 +16,24 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 둘만_남으면서_막판이면_둘_다_알린다()
+        {
+            StringAssert.Contains("막판", ArcheryShootOffHudViewModel.HeadsUpToast(ArcheryHeadsUp.Duel, 2));
+            StringAssert.Contains("2칸", ArcheryShootOffHudViewModel.HeadsUpToast(ArcheryHeadsUp.Duel, 2));
+            Assert.AreEqual("둘만 남았다!", ArcheryShootOffHudViewModel.HeadsUpToast(ArcheryHeadsUp.Duel, 0));
+            StringAssert.StartsWith("막판!", ArcheryShootOffHudViewModel.HeadsUpToast(ArcheryHeadsUp.Final, 2));
+        }
+
+        [Test]
+        public void 라운드_규칙은_막판이_먼저고_10점_안내는_둘째에만_한다()
+        {
+            StringAssert.Contains("2칸 더", ArcheryShootOffHudViewModel.RuleToast(3, true, 2, 0, false));
+            StringAssert.Contains("10점", ArcheryShootOffHudViewModel.RuleToast(1, false, 0, 1, false));
+            Assert.IsNull(ArcheryShootOffHudViewModel.RuleToast(2, false, 0, 1, false));
+            Assert.AreEqual("마지막 한 발!", ArcheryShootOffHudViewModel.RuleToast(4, false, 0, 1, true));
+        }
+
+        [Test]
         public void 내_자리에_따라_다르게_말한다()
         {
             Assert.AreEqual("내가 1등! 못 따라온 사람은 큰일!", Say("a", 2, ("a", 9), ("b", 7)));

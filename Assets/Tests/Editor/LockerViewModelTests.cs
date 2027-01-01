@@ -572,13 +572,22 @@ namespace LOP.Tests
             public readonly CharacterAppearanceStore Appearance;
             public readonly EconomyStore Store;
             public bool RefuseLoadout, RefuseAppearance;
+            /// <summary>있으면 첫 요청의 응답을 이것이 풀릴 때까지 붙든다.</summary>
+            public UniTaskCompletionSource Hold;
 
-            public Wardrobe(CharacterAppearance start, string hat)
+            private async UniTask WaitAsync()
+            {
+                var hold = Hold;
+                Hold = null;
+                if (hold != null) await hold.Task;
+            }
+
+            public Wardrobe(CharacterAppearance start, string hat, bool economyKnown = true)
             {
                 var users = new FakeUserDataStore { user = new User { id = "me" } };
                 var owned = new List<OwnedCosmeticDto>();
                 foreach (var item in Catalog.ItemsOfSlot(Hat.Id)) owned.Add(Own("u-" + item.Code, item));
-                Store = new EconomyStore(users, Catalog, (userId, ct) => UniTask.FromResult(new GetEconomyResponse
+                Store = new EconomyStore(users, Catalog, (userId, ct) => !economyKnown ? UniTask.FromResult<GetEconomyResponse>(null) : UniTask.FromResult(new GetEconomyResponse
                 {
                     code = ResponseCode.SUCCESS,
                     wallets = new[] { new WalletDto { currencyId = Catalog.CoinCurrencyId, balance = 0 } },
@@ -590,20 +599,22 @@ namespace LOP.Tests
                 Appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(
                     AppearanceOk(start.SkinColorId, start.HairColorId, start.BodyStyleId, start.HeadShapeId, start.FaceStyleId, start.HairStyleId)));
                 Appearance.RefreshAsync(CancellationToken.None).Forget();
-                Vm = new LockerViewModel(Store, Catalog, users, Appearance, Palette, (userId, request, ct) =>
+                Vm = new LockerViewModel(Store, Catalog, users, Appearance, Palette, async (userId, request, ct) =>
                 {
                     Sent.Add(request.userCosmeticId);
-                    if (RefuseLoadout) return UniTask.FromResult(new SetLoadoutResponse { code = ResponseCode.ACCOUNT_FROZEN });
-                    return UniTask.FromResult(new SetLoadoutResponse
+                    await WaitAsync();
+                    if (RefuseLoadout) return new SetLoadoutResponse { code = ResponseCode.ACCOUNT_FROZEN };
+                    return new SetLoadoutResponse
                     {
                         code = ResponseCode.SUCCESS,
                         loadout = new[] { Wear(Hat, request.userCosmeticId, Catalog.ByCode(request.userCosmeticId.Substring(2))) },
-                    });
-                }, (userId, r, ct) =>
+                    };
+                }, async (userId, r, ct) =>
                 {
                     Sent.Add($"{r.bodyStyleId}/{r.headShapeId}/{r.faceStyleId}/{r.hairStyleId}");
-                    return UniTask.FromResult(RefuseAppearance ? new CharacterAppearanceResponse { code = ResponseCode.ACCOUNT_FROZEN }
-                        : AppearanceOk(r.skinColorId, r.hairColorId, r.bodyStyleId ?? 0, r.headShapeId, r.faceStyleId, r.hairStyleId));
+                    await WaitAsync();
+                    return RefuseAppearance ? new CharacterAppearanceResponse { code = ResponseCode.ACCOUNT_FROZEN }
+                        : AppearanceOk(r.skinColorId, r.hairColorId, r.bodyStyleId ?? 0, r.headShapeId, r.faceStyleId, r.hairStyleId);
                 });
             }
 
@@ -666,6 +677,57 @@ namespace LOP.Tests
             CollectionAssert.AreEqual(new[] { "u-hat_goggles" }, w.Sent);
             Assert.AreEqual(Look(1), w.Appearance.Current.CurrentValue);
             Assert.IsFalse(w.Vm.Busy.CurrentValue);
+        }
+
+        [Test]
+        public void 응답_전에_화면을_닫아도_몸_바꾸기는_끝까지_저장된다()
+        {
+            var hold = new UniTaskCompletionSource();
+            var w = new Wardrobe(Look(1), "hat_none") { Hold = hold };
+            w.Pick(LockerViewModel.BodyRowId, 2);
+
+            w.Vm.Dispose();
+            hold.TrySetResult();
+
+            CollectionAssert.AreEqual(new[] { "u-hat_goggles", "2/0/401/501" }, w.Sent);
+            Assert.AreEqual(Look(2, 401, 501), w.Appearance.Current.CurrentValue);
+        }
+
+        [Test]
+        public void 응답_전에_화면을_닫아도_캐릭터를_고르면_고글까지_풀린다()
+        {
+            var hold = new UniTaskCompletionSource();
+            var w = new Wardrobe(Look(1), "hat_goggles") { Hold = hold };
+            w.Pick(LockerViewModel.CharacterRowId, 2);
+
+            w.Vm.Dispose();
+            hold.TrySetResult();
+
+            CollectionAssert.AreEqual(new[] { "2/0/0/0", "u-hat_none" }, w.Sent);
+            Assert.AreEqual(new ChibiParts("Girl", "Girl", "Girl", null), w.Shown);
+        }
+
+        [TestCase(LockerViewModel.BodyRowId)]
+        [TestCase(LockerViewModel.CharacterRowId)]
+        public void 무엇을_썼는지_모르면_몸과_캐릭터를_바꾸지_않고_알린다(int row)
+        {
+            var w = new Wardrobe(Look(1), "hat_none", economyKnown: false);
+            w.Pick(row, 2);
+            CollectionAssert.IsEmpty(w.Sent, "고글이 말없이 사라지거나 생기면 안 된다");
+            Assert.IsNotEmpty(w.Vm.Message.CurrentValue);
+            Assert.IsFalse(w.Vm.Busy.CurrentValue);
+        }
+
+        [Test]
+        public void 이_앱이_모르는_번호가_저장돼_있어도_보이는_것을_누르면_정말_그것이_된다()
+        {
+            var face = new Wardrobe(Look(1, 499), "hat_none");
+            face.Pick(LockerViewModel.FaceRowId, 401);
+            CollectionAssert.AreEqual(new[] { "1/0/401/0" }, face.Sent);
+
+            var character = new Wardrobe(new CharacterAppearance(103, 202, 1, 399, 0, 0), "hat_none");
+            character.Pick(LockerViewModel.CharacterRowId, 1);
+            CollectionAssert.AreEqual(new[] { "1/0/0/0" }, character.Sent);
         }
 
         [Test]

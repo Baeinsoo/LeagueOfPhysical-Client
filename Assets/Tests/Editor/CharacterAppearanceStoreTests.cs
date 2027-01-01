@@ -45,6 +45,21 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 부위_번호를_받고_칸이_없는_옛_백엔드면_모른다고_한다()
+        {
+            var response = Ok(103, 202);
+            var store = NewStore((_, __) => UniTask.FromResult(response));
+            store.RefreshAsync(CancellationToken.None).Forget();
+            Assert.IsFalse(store.KnowsParts);
+
+            response = Ok(103, 202);
+            (response.characterAppearance.headShapeId, response.characterAppearance.faceStyleId, response.characterAppearance.hairStyleId) = (301, 402, 502);
+            store.RefreshAsync(CancellationToken.None).Forget();
+            Assert.IsTrue(store.KnowsParts);
+            Assert.AreEqual(new CharacterAppearance(103, 202, 0, 301, 402, 502), store.Current.CurrentValue);
+        }
+
+        [Test]
         public void 조회가_실패하면_이전_값을_유지한다()
         {
             var response = Ok(103, 202);

@@ -19,7 +19,7 @@ namespace LOP
         private readonly ArcheryComicFxView comicFx;
         private readonly ArcheryPlankCast cast;
         private readonly CosmeticCatalog catalog;
-        private readonly AppearanceColorPalette palette;
+        private readonly AppearanceCatalog appearanceCatalog;
 
         private readonly Dictionary<string, (GameObject visual, ArcheryReactionCue cue)> dressed =
             new Dictionary<string, (GameObject, ArcheryReactionCue)>();
@@ -29,7 +29,7 @@ namespace LOP
                                 GameFramework.World.EntityRegistry entityRegistry,
                                 ArcheryShootOffResultTracker resultTracker, ArcheryPlankCast cast,
                                 ArcheryComicFxView comicFx, CosmeticCatalog catalog,
-                                AppearanceColorPalette palette)
+                                AppearanceCatalog appearanceCatalog)
         {
             this.comicFx = comicFx;
             this.course = course;
@@ -38,7 +38,7 @@ namespace LOP
             this.resultTracker = resultTracker;
             this.cast = cast;
             this.catalog = catalog;
-            this.palette = palette;
+            this.appearanceCatalog = appearanceCatalog;
         }
 
         public void Start()
@@ -84,7 +84,7 @@ namespace LOP
                 }
                 if (dressed.TryGetValue(entity.Id, out var last) == false || last.visual != visual)
                 {
-                    ChibiDresser.Dress(visual, faceMaterial, entity.Get<PlayerLook>(), catalog, palette);
+                    ChibiDresser.Dress(visual, faceMaterial, entity.Get<PlayerLook>(), catalog, appearanceCatalog);
                     last = (visual, ArcheryReactionCue.None);
                 }
                 bool drawing = entity.Get<ArcheryAim>()?.Drawing ?? false;

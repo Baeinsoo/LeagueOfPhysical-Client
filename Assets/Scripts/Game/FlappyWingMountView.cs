@@ -139,7 +139,7 @@ namespace LOP
             public Animator Animator;
             public Transform Hips;
             public FlappyMountHead Head;
-            public Transform GirlHead;   // 켜져 있으면 소녀 — 머리 꼭대기 점을 고른다
+            public Transform GirlHair;   // 켜져 있으면 소녀 — 머리 꼭대기 점을 고른다
             public Transform Bump;   // 바위에 맞아 솟은 혹
             public Transform Crown;   // 몸의 정수리 자리. 없는 몸이면 머리 높이를 자세별 고정값으로
         }
@@ -149,7 +149,7 @@ namespace LOP
         private readonly GameFramework.World.IWorld world;
         private readonly EntityRenderClock renderClock;
         private readonly CosmeticCatalog catalog;
-        private readonly AppearanceColorPalette palette;
+        private readonly AppearanceCatalog appearanceCatalog;
         private readonly FlappyConfig config;
         private readonly IWingMountAssets assets;
         private readonly FlappyCrashReactions crashes;
@@ -164,7 +164,7 @@ namespace LOP
 
         public FlappyWingMountView(ActorRegistry actorRegistry, GameFramework.World.EntityRegistry entityRegistry,
                                    GameFramework.World.IWorld world, EntityRenderClock renderClock,
-                                   CosmeticCatalog catalog, AppearanceColorPalette palette, FlappyConfig config,
+                                   CosmeticCatalog catalog, AppearanceCatalog appearanceCatalog, FlappyConfig config,
                                    IWingMountAssets assets, FlappyCrashReactions crashes)
         {
             this.actorRegistry = actorRegistry;
@@ -172,7 +172,7 @@ namespace LOP
             this.world = world;
             this.renderClock = renderClock;
             this.catalog = catalog;
-            this.palette = palette;
+            this.appearanceCatalog = appearanceCatalog;
             this.config = config;
             this.assets = assets;
             this.crashes = crashes;
@@ -258,7 +258,7 @@ namespace LOP
             //  코스튬·색·표정. 얼굴 그림이 몸에 든 치비라 얼굴 판 재질은 필요 없다(null).
             if (ChibiDresser.IsChibi(visual))
             {
-                ChibiDresser.Dress(visual, null, entity.Get<PlayerLook>(), catalog, palette);
+                ChibiDresser.Dress(visual, null, entity.Get<PlayerLook>(), catalog, appearanceCatalog);
             }
 
             string chosen = WingMountResolver.AddressFor(entity.Get<PlayerLook>(), catalog);
@@ -304,7 +304,7 @@ namespace LOP
                 seat.Animator = animator;
                 seat.Hips = animator.GetBoneTransform(HumanBodyBones.Hips);
                 var headBone = animator.GetBoneTransform(HumanBodyBones.Head);
-                seat.GirlHead = ChibiBodyStyles.PartOf(animator.gameObject, "Head", ChibiBodyStyle.Girl);
+                seat.GirlHair = ChibiBodyStyles.PartOf(animator.gameObject, "Hair", ChibiBodyStyle.Girl);
                 seat.Crown = headBone != null ? headBone.Find(ChibiHeadSpots.HatAnchorName) : null;
             }
             //  별·내 새 화살표가 기수 머리 꼭대기에 맞춘다 — 새를 둘 다 못 불러와도 걸터앉은 자세라 그 높이.
@@ -445,7 +445,7 @@ namespace LOP
                 return;
             }
             float top = float.MinValue;
-            bool girl = seat.GirlHead != null && seat.GirlHead.gameObject.activeSelf;
+            bool girl = seat.GirlHair != null && seat.GirlHair.gameObject.activeSelf;
             foreach (var p in girl ? GirlCrownPoints : BoyCrownPoints)
             {
                 top = Mathf.Max(top, seat.Crown.TransformPoint(p).y);

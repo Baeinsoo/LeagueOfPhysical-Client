@@ -17,21 +17,21 @@ namespace LOP
         private readonly ActorRegistry actorRegistry;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly CosmeticCatalog catalog;
-        private readonly AppearanceColorPalette palette;
+        private readonly AppearanceCatalog appearanceCatalog;
         private readonly Dictionary<string, GameObject> dressed = new Dictionary<string, GameObject>();
         private Material faceMaterial;
         private readonly HashSet<string> players = new HashSet<string>();
 
         public DodgeChibiView(GameFramework.Runner.IRunner runner, DodgeClientState state, ActorRegistry actorRegistry,
                               GameFramework.World.EntityRegistry entityRegistry, CosmeticCatalog catalog,
-                              AppearanceColorPalette palette)
+                              AppearanceCatalog appearanceCatalog)
         {
             this.runner = runner;
             this.state = state;
             this.actorRegistry = actorRegistry;
             this.entityRegistry = entityRegistry;
             this.catalog = catalog;
-            this.palette = palette;
+            this.appearanceCatalog = appearanceCatalog;
         }
 
         public void Start()
@@ -66,7 +66,7 @@ namespace LOP
                 }
                 if (!dressed.TryGetValue(id, out var last) || last != visual)
                 {
-                    ChibiDresser.Dress(visual, faceMaterial, entityRegistry.Get(id)?.Get<PlayerLook>(), catalog, palette);
+                    ChibiDresser.Dress(visual, faceMaterial, entityRegistry.Get(id)?.Get<PlayerLook>(), catalog, appearanceCatalog);
                     dressed[id] = visual;
                 }
                 var face = visual.GetComponent<ChibiFace>();
@@ -84,7 +84,7 @@ namespace LOP
                 if (!ChibiDresser.IsChibi(visual)) continue;
                 if (!dressed.TryGetValue(actor.entityId, out var last) || last != visual)
                 {
-                    ChibiDresser.Dress(visual, faceMaterial, RefereeLook, catalog, palette);
+                    ChibiDresser.Dress(visual, faceMaterial, RefereeLook, catalog, appearanceCatalog);
                     dressed[actor.entityId] = visual;
                 }
             }

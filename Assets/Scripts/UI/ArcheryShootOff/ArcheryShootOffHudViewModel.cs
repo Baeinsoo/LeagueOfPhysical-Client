@@ -51,7 +51,7 @@ namespace LOP.UI
         private readonly ArcheryCourse course;
         private readonly IGameDataStore gameDataStore;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
-        private readonly AppearanceColorPalette palette;
+        private readonly AppearanceCatalog appearanceCatalog;
 
         private readonly ArcheryShootOffResultTracker resultTracker;
         private readonly ArcheryPlankBoard board;
@@ -114,9 +114,9 @@ namespace LOP.UI
                                            CameraController cameraController,
                                            ArcheryShootOffHitView hitView, ArcheryRevealView revealView,
                                            ArcheryFeelSettings feel,
-                                           ArcheryCutInFreeze freeze, AppearanceColorPalette palette)
+                                           ArcheryCutInFreeze freeze, AppearanceCatalog appearanceCatalog)
         {
-            this.palette = palette;
+            this.appearanceCatalog = appearanceCatalog;
             this.freeze = freeze;
             this.runner = runner;
             this.config = config;
@@ -402,7 +402,7 @@ namespace LOP.UI
             cutInAt = now;
             CutInShout = ArcheryGrandTitles.SurvivorShout;
             CutInName = ArcheryGrandTitles.SurvivorName(n => UnityEngine.Random.Range(0, n));
-            var colors = ChibiLookApplier.ColorsFor(entityRegistry.Get(champion)?.Get<PlayerLook>(), null, palette);
+            var colors = ChibiLookApplier.ColorsFor(entityRegistry.Get(champion)?.Get<PlayerLook>(), null, appearanceCatalog);
             CutInSkin = colors.Skin;
             CutInHair = colors.Hair;
         }

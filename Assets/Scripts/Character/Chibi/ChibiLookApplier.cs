@@ -10,7 +10,11 @@ namespace LOP
     /// </summary>
     public static class ChibiLookApplier
     {
-        private const string HatSlotCode = "hat";
+        public const string HatSlotCode = "hat";
+        /// <summary>모자 칸 품목의 종류 — 머리에 아무것도 쓰지 않는다.</summary>
+        public const string BareHatKind = "bare";
+        /// <summary>모자 칸 품목의 종류 — 몸에 든 고글. asset_key가 메시 이름의 뒷부분이다.</summary>
+        public const string GogglesHatKind = "part";
         private const string AccessorySlotCode = "accessory";
         private const string TopSlotCode = "top";
         private const string BottomSlotCode = "bottom";
@@ -91,22 +95,40 @@ namespace LOP
 
         /// <summary>
         /// 그 사람의 색 — 상·하의는 입은 틴트 품목, 피부·머리는 캐릭터 외형 번호. 기본 품목·기본 번호면(고르지 않았으면)
-        /// 그 캐릭터가 처음부터 가진 색(<see cref="ChibiBodyStyles.DefaultColors"/>)이다.
+        /// 그 캐릭터가 처음부터 가진 색(<see cref="ChibiBodyStyles.DefaultColors"/>)이다. 머리색은 쓰고 있는 머리 모양의 것.
         /// 사람마다 데이터로만 정해지므로 어느 화면·어느 판에서든 같은 사람은 같은 색이다.
         /// 룩이 없으면(사람이 아닌 몸·옛 서버) 전부 소년의 처음 색.
         /// </summary>
-        public static ChibiColors ColorsFor(PlayerLook look, CosmeticCatalog catalog, AppearanceColorPalette palette)
+        public static ChibiColors ColorsFor(PlayerLook look, CosmeticCatalog catalog, AppearanceCatalog appearanceCatalog)
         {
             var own = ChibiBodyStyles.DefaultColors(StyleFor(look));
             var chosen = look?.CharacterAppearance ?? default;
             return new ChibiColors(
                 top: WornTint(look, catalog, TopSlotCode) ?? own.Top,
-                skin: palette?.Chosen(AppearanceColorPalette.SkinPart, chosen.SkinColorId) ?? own.Skin,
-                hair: palette?.Chosen(AppearanceColorPalette.HairPart, chosen.HairColorId) ?? own.Hair,
+                skin: appearanceCatalog?.Chosen(AppearanceCatalog.SkinPart, chosen.SkinColorId) ?? own.Skin,
+                hair: appearanceCatalog?.Chosen(AppearanceCatalog.HairPart, chosen.HairColorId) ?? ChibiBodyStyles.DefaultHairColor(PartsFor(look, catalog, appearanceCatalog).Hair) ?? own.Hair,
                 bottom: WornTint(look, catalog, BottomSlotCode) ?? own.Bottom);
         }
 
         public static ChibiBodyStyle StyleFor(PlayerLook look) => ChibiBodyStyles.Resolve(look?.CharacterAppearance.BodyStyleId ?? 0);
+
+        /// <summary>그 사람의 몸에서 켤 부위. 안 골랐거나 표에 없는 번호는 몸의 원래 것이다.</summary>
+        public static ChibiParts PartsFor(PlayerLook look, CosmeticCatalog catalog, AppearanceCatalog appearanceCatalog)
+        {
+            var original = ChibiBodyStyles.OriginalParts(StyleFor(look));
+            var chosen = look?.CharacterAppearance ?? default;
+            return new ChibiParts(original.Body,
+                appearanceCatalog?.AssetOf(AppearanceCatalog.FacePart, chosen.FaceStyleId) ?? original.Face,
+                appearanceCatalog?.AssetOf(AppearanceCatalog.HairStylePart, chosen.HairStyleId) ?? original.Hair,
+                GogglesFor(catalog?.ByCode(look?.SlotOrNull(HatSlotCode)), original.Goggles));
+        }
+
+        /// <summary>모자 칸에 그 품목을 입었을 때 보이는 고글. 기본 품목·모르는 품목이면 몸의 원래 것이고, 다른 모자를 쓰면 벗는다.</summary>
+        public static string GogglesFor(LOP.MasterData.Cosmetic hat, string original)
+        {
+            if (hat == null || hat.IsDefault) return original;
+            return hat.AssetKind == GogglesHatKind ? hat.AssetKey : null;
+        }
 
         //  골라 입은 틴트 품목의 색. 기본 품목은 "고르지 않음"이라 색이 없다.
         private static Color? WornTint(PlayerLook look, CosmeticCatalog catalog, string slotCode)

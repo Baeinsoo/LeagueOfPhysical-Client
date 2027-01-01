@@ -150,7 +150,8 @@ namespace LOP.UI
                     item.Swatch.HasValue ? null : _viewModel.CosmeticById(id));
                 state.text = StateLine(item);
                 card.EnableInClassList("shop-card--picked", item.Equipped);
-                if (item.Swatch is UnityEngine.Color swatch) AddSwatch(card, swatch);
+                if (LockerPartArt.Load(item.Picture) is { } picture) AddPicture(card, picture);
+                else if (item.Swatch is UnityEngine.Color swatch) AddSwatch(card, swatch);
                 _grid.Add(card);
             }
 
@@ -160,6 +161,16 @@ namespace LOP.UI
         /// <summary>라커룸 카드 아래 한 줄 — 입은 것 / 기본 / 그 밖에 가진 것(외형 색은 고를 수 있음).</summary>
         public static string StateLine(LockerItem item) =>
             item.Equipped ? "★ 장착 중" : item.IsDefault ? "기본" : item.Swatch.HasValue ? "고르기" : "✓ 보유";
+
+        //  모양을 고르는 카드 — 실제 캐릭터를 찍은 그림을 깐다.
+        internal static void AddPicture(VisualElement card, UnityEngine.Texture2D picture)
+        {
+            var art = card.Q(className: "kit-card__art");
+            if (art == null) return;
+            art.Clear();
+            art.AddToClassList("locker-picture-art");
+            art.style.backgroundImage = picture;
+        }
 
         //  외형 색 카드 — 이름 첫 글자 자리를 그 색으로 칠한 칩으로 바꾼다.
         internal static void AddSwatch(UnityEngine.UIElements.VisualElement card, UnityEngine.Color color)

@@ -15,7 +15,7 @@ namespace LOP
         public static readonly Vector3 StandPosition = new Vector3(0f, 0f, 4f);
 
         private CosmeticCatalog _catalog;
-        private AppearanceColorPalette _palette;
+        private AppearanceCatalog _appearanceCatalog;
         private Material _face;
         private PlayerLook _look;
         private AsyncOperationHandle<GameObject> _bodyHandle;
@@ -54,10 +54,10 @@ namespace LOP
         private bool _celebrating;
         private float _celebrateTimer;
 
-        public void Init(CosmeticCatalog catalog, AppearanceColorPalette palette)
+        public void Init(CosmeticCatalog catalog, AppearanceCatalog appearanceCatalog)
         {
             _catalog = catalog;
-            _palette = palette;
+            _appearanceCatalog = appearanceCatalog;
             _faceHandle = Addressables.LoadAssetAsync<Material>(FaceKey);
             _faceHandle.Completed += h =>
             {
@@ -274,7 +274,7 @@ namespace LOP
         private void Dress()
         {
             if (Visual == null) return;
-            if (ChibiDresser.IsChibi(Visual)) ChibiDresser.Dress(Visual, _face, _look, _catalog, _palette);
+            if (ChibiDresser.IsChibi(Visual)) ChibiDresser.Dress(Visual, _face, _look, _catalog, _appearanceCatalog);
             AppliedLook = _look;
             ApplyShade();   // 입히기가 재질을 바꿔도 회색이 남게
             ApplyFace();

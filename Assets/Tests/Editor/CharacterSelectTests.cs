@@ -144,6 +144,23 @@ namespace LOP.Tests
             Assert.IsEmpty(_sent);
         }
 
+        //  앞서 라커룸에서 섞어 골랐어도 여기서 누른 것은 눈앞에 선 한 벌이다. 칸을 모르는 백엔드에는 보내지 않는다.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 고르면_부위를_그_캐릭터의_원래_것으로_저장한다(bool knowsParts)
+        {
+            using var vm = NewViewModel(false);
+            var mixed = Saved(103, 202, 1, false);
+            if (knowsParts) (mixed.characterAppearance.headShapeId, mixed.characterAppearance.faceStyleId, mixed.characterAppearance.hairStyleId) = (0, 402, 502);
+            _store.Apply(mixed);
+            _flow.Value = LobbyFlow.Idle;
+            vm.Choose(ChibiBodyStyle.Girl);
+            vm.ConfirmAsync().Forget();
+
+            int? want = knowsParts ? 0 : (int?)null;
+            Assert.AreEqual((want, want, want), (_sent[0].headShapeId, _sent[0].faceStyleId, _sent[0].hairStyleId));
+        }
+
         [Test]
         public void 고르고_시작하면_색은_그대로_저장하고_닫힌다()
         {

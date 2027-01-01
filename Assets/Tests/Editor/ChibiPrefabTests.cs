@@ -328,29 +328,48 @@ namespace LOP.Tests
             }
         }
 
-        //  깜박일 때 셰이더는 경계 위(눈)만 감은 눈 칸으로 바꾼다. 경계에 그림이 걸치면 뜬 눈 조각이 남거나 웃는 입이 잘린다.
+        //  깜박일 때 셰이더는 경계 위(눈)만 감은 눈 칸으로 바꾸고, 얼굴형은 눈과 입을 따로 옮긴다.
+        //  그림이 적어 둔 끝을 넘으면 뜬 눈 조각이 남거나 웃는 입이 잘린다.
         [Test]
-        public void 표정_그림의_눈과_입은_깜박임_경계에_걸치지_않는다([Values("Boy", "Girl")] string who)
+        public void 표정_그림의_눈과_입은_적어_둔_끝을_넘지_않는다([Values("Boy", "Girl")] string who)
         {
-            string shader = System.IO.File.ReadAllText("Assets/Shaders/LOP/LOPToonCharacter.shader");
-            var splits = System.Text.RegularExpressions.Regex.Matches(shader, @"f\.y > (0\.\d+) \? _FaceEyes_ST");
-            Assert.That(splits.Count, Is.EqualTo(1), "눈과 입을 가르는 경계는 하나다");
-            float split = float.Parse(splits[0].Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            float border = LOP.ChibiFacePlacement.For(default).eyes.w;
+            Assert.That(border, Is.InRange(LOP.ChibiFacePlacement.MouthTop, LOP.ChibiFacePlacement.EyeBottom));
 
             var face = new Texture2D(2, 2);
             try
             {
                 face.LoadImage(System.IO.File.ReadAllBytes($"Assets/Art/Characters/Player/Textures/Player_Face_{who}.png"));
                 float cell = face.width / 3f;
-                for (int i = 0; i < 9; i++)
-                for (float y = split - 0.001f; y < split + 0.0015f; y += 0.001f)
-                for (float x = 0.3f; x <= 0.7f; x += 0.001f)
+                void AssertEmpty(float bottom, float top, float left, float right)
                 {
-                    float alpha = face.GetPixel((int)((i % 3 + x) * cell), (int)((2 - i / 3 + y) * cell)).a;
-                    Assert.That(alpha, Is.LessThan(0.1f), $"{(LOP.ChibiExpression)i} ({x:F2}, {y:F3})");
+                    for (int i = 0; i < 9; i++)
+                    for (float y = bottom; y < top; y += 0.001f)
+                    for (float x = left; x <= right; x += 0.001f)
+                    {
+                        float alpha = face.GetPixel((int)((i % 3 + x) * cell), (int)((2 - i / 3 + y) * cell)).a;
+                        Assert.That(alpha, Is.LessThan(0.1f), $"{(LOP.ChibiExpression)i} ({x:F2}, {y:F3})");
+                    }
                 }
+                //  가운데(입이 있는 폭)는 입 위 끝과 눈 아래 끝 사이가 비어 있다.
+                AssertEmpty(LOP.ChibiFacePlacement.MouthTop, LOP.ChibiFacePlacement.EyeBottom - 0.001f, 0.3f, 0.7f);
+                //  옆쪽은 홍조 아래가 비어 있다 — 홍조가 통째로 눈을 따라간다.
+                AssertEmpty(0.05f, LOP.ChibiFacePlacement.BlushBottom, 0.1f, 0.299f);
+                AssertEmpty(0.05f, LOP.ChibiFacePlacement.BlushBottom, 0.701f, 0.9f);
             }
             finally { Object.DestroyImmediate(face); }
+        }
+
+        //  셰이더는 C# 상수를 못 읽어 같은 숫자를 따로 적는다.
+        [Test]
+        public void 셰이더의_눈과_입_경계가_코드와_같다()
+        {
+            string shader = System.IO.File.ReadAllText("Assets/Shaders/LOP/LOPToonCharacter.shader");
+            string Number(float v) => v.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture);
+            string border = Number(LOP.ChibiFacePlacement.For(default).eyes.w), blush = Number(LOP.ChibiFacePlacement.BlushBottom);
+            StringAssert.Contains($"(0, 0, 0, {border})", shader);
+            StringAssert.Contains($"? eye.y > {blush} : f.y > _EyeMove.w", shader);
+            StringAssert.Contains($"> 0.2 ? {blush} : {border})", shader);
         }
 
         //  깜박이는 동안 얼굴 위쪽은 감은 눈 칸, 아래쪽은 원래 칸을 읽는다. 볼 표시가 칸마다 다르면 깜박일 때마다 볼도 깜박인다.

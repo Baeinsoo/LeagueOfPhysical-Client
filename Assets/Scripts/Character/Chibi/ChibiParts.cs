@@ -10,10 +10,11 @@ namespace LOP
         public readonly string Hair;
         /// <summary>null이면 쓰지 않는다.</summary>
         public readonly string Goggles;
+        public readonly HeadShape Shape;
 
-        public ChibiParts(string body, string face, string hair, string goggles)
+        public ChibiParts(string body, string face, string hair, string goggles, HeadShape shape = default)
         {
-            Body = body; Face = face; Hair = hair; Goggles = goggles;
+            Body = body; Face = face; Hair = hair; Goggles = goggles; Shape = shape;
         }
 
         public override string ToString() => $"body {Body}, face {Face}, hair {Hair}, goggles {Goggles ?? "-"}";

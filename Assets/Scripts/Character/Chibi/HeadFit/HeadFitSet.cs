@@ -35,7 +35,7 @@ namespace LOP
         public Vector3[] cage;
         public int[] triangles;
 
-        /// <summary>항목 × (늘리는 끝, 줄이는 끝) × 틀 점.</summary>
+        /// <summary>머리 틀 항목 × (늘리는 끝, 줄이는 끝) × 틀 점.</summary>
         public Vector3[] shapeMoves;
 
         public HairCage[] hairCages;
@@ -63,7 +63,7 @@ namespace LOP
         private Vector3[] Move(Vector3[] points, HeadShape shape)
         {
             var result = (Vector3[])points.Clone();
-            for (int item = 0; item < HeadShape.ItemCount; item++)
+            for (int item = 0; item < HeadShape.CageItemCount; item++)
             {
                 int value = shape[(HeadShapeItem)item];
                 if (value == 0) continue;

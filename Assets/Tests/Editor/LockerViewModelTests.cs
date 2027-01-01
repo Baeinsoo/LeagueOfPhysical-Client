@@ -337,10 +337,10 @@ namespace LOP.Tests
 
             var rows = vm.Rows.CurrentValue;
             Assert.AreEqual(LockerViewModel.CharacterRowId, rows[0].SlotId);
-            CollectionAssert.AreEqual(new[] { "캐릭터", "눈코입", "머리 모양", "몸", "피부색", "머리색" },
-                System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(rows, 6), x => x.SlotName), "고를 것이 하나뿐인 얼굴형은 보이지 않는다");
-            CollectionAssert.AreEqual(new[] { "소녀", "동그란 눈", "묶음 머리", "소녀", "구릿빛", "기본" },
-                System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(rows, 6), x => x.EquippedName));
+            CollectionAssert.AreEqual(new[] { "캐릭터", "얼굴형", "눈코입", "머리 모양", "몸", "피부색", "머리색" },
+                System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(rows, 7), x => x.SlotName));
+            CollectionAssert.AreEqual(new[] { "소녀", "기본", "동그란 눈", "묶음 머리", "소녀", "구릿빛", "기본" },
+                System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(rows, 7), x => x.EquippedName));
             Assert.IsTrue(rows[0].IsAppearance);
             Assert.IsFalse(RowOf(vm, Hat.Id).IsAppearance);
         }
@@ -351,7 +351,7 @@ namespace LOP.Tests
             var (vm, _) = NewAppearanceViewModel(103, 202, SaveAppearance(new List<SetCharacterAppearanceRequest>()));
             var seen = new HashSet<UnityEngine.Texture2D>();
 
-            foreach (int row in new[] { LockerViewModel.CharacterRowId, LockerViewModel.FaceRowId, LockerViewModel.HairStyleRowId, LockerViewModel.BodyRowId })
+            foreach (int row in new[] { LockerViewModel.CharacterRowId, LockerViewModel.HeadShapeRowId, LockerViewModel.FaceRowId, LockerViewModel.HairStyleRowId, LockerViewModel.BodyRowId })
             {
                 vm.SelectSlot(row);
                 foreach (var item in vm.Owned.CurrentValue)
@@ -361,7 +361,7 @@ namespace LOP.Tests
                     Assert.IsTrue(seen.Add(picture), item.Picture);
                 }
             }
-            Assert.AreEqual(8, seen.Count);
+            Assert.AreEqual(8 + HeadShapes.Names.Length, seen.Count);
         }
 
         [Test]
@@ -568,10 +568,17 @@ namespace LOP.Tests
         private sealed class Wardrobe
         {
             public readonly List<string> Sent = new List<string>();
-            public readonly LockerViewModel Vm;
+            public LockerViewModel Vm { get; private set; }
             public readonly CharacterAppearanceStore Appearance;
+            private readonly Func<LockerViewModel> open;
             public readonly EconomyStore Store;
             public bool RefuseLoadout, RefuseAppearance;
+            /// <summary>서버는 저장했는데 응답만 잃어버린다.</summary>
+            public bool LoseAppearanceResponse;
+            /// <summary>서버에 저장돼 있는 외형 — 조회가 이것을 돌려준다.</summary>
+            private CharacterAppearance onServer;
+            private CharacterAppearanceResponse Saved() => AppearanceOk(onServer.SkinColorId, onServer.HairColorId, onServer.BodyStyleId,
+                onServer.HeadShapeId, onServer.FaceStyleId, onServer.HairStyleId);
             /// <summary>있으면 첫 요청의 응답을 이것이 풀릴 때까지 붙든다.</summary>
             public UniTaskCompletionSource Hold;
 
@@ -596,10 +603,10 @@ namespace LOP.Tests
                     owned = owned.ToArray(),
                 }));
                 Store.RefreshAsync(CancellationToken.None).Forget();
-                Appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(
-                    AppearanceOk(start.SkinColorId, start.HairColorId, start.BodyStyleId, start.HeadShapeId, start.FaceStyleId, start.HairStyleId)));
+                onServer = start;
+                Appearance = new CharacterAppearanceStore(users, (userId, ct) => UniTask.FromResult(Saved()));
                 Appearance.RefreshAsync(CancellationToken.None).Forget();
-                Vm = new LockerViewModel(Store, Catalog, users, Appearance, Palette, async (userId, request, ct) =>
+                open = () => new LockerViewModel(Store, Catalog, users, Appearance, Palette, async (userId, request, ct) =>
                 {
                     Sent.Add(request.userCosmeticId);
                     await WaitAsync();
@@ -613,9 +620,19 @@ namespace LOP.Tests
                 {
                     Sent.Add($"{r.bodyStyleId}/{r.headShapeId}/{r.faceStyleId}/{r.hairStyleId}");
                     await WaitAsync();
-                    return RefuseAppearance ? new CharacterAppearanceResponse { code = ResponseCode.ACCOUNT_FROZEN }
-                        : AppearanceOk(r.skinColorId, r.hairColorId, r.bodyStyleId ?? 0, r.headShapeId, r.faceStyleId, r.hairStyleId);
+                    if (RefuseAppearance) return new CharacterAppearanceResponse { code = ResponseCode.ACCOUNT_FROZEN };
+                    onServer = new CharacterAppearance(r.skinColorId, r.hairColorId, r.bodyStyleId ?? 0, r.headShapeId ?? 0, r.faceStyleId ?? 0, r.hairStyleId ?? 0);
+                    if (LoseAppearanceResponse) { LoseAppearanceResponse = false; throw new Exception("응답 유실"); }
+                    return Saved();
                 });
+                Vm = open();
+            }
+
+            /// <summary>화면을 닫았다 다시 연다 — 스토어는 그대로, ViewModel만 새로.</summary>
+            public void Reopen()
+            {
+                Vm.Dispose();
+                Vm = open();
             }
 
             public void Pick(int rowId, int id)
@@ -643,6 +660,22 @@ namespace LOP.Tests
             Assert.AreEqual(new ChibiParts("Boy", "Girl", "Girl", "Boy"), w.Shown);
             Assert.AreEqual(LockerViewModel.MixedName, RowOf(w.Vm, LockerViewModel.CharacterRowId).EquippedName);
             Assert.AreEqual("소년", RowOf(w.Vm, LockerViewModel.BodyRowId).EquippedName);
+        }
+
+        [Test]
+        public void 얼굴형을_고르면_섞은_모습이_되고_기본으로_되돌릴_수_있다()
+        {
+            var w = new Wardrobe(Look(1), "hat_none");
+            Assert.AreEqual("소년", RowOf(w.Vm, LockerViewModel.CharacterRowId).EquippedName);
+
+            w.Pick(LockerViewModel.HeadShapeRowId, 302);
+            Assert.AreEqual("찹쌀떡", RowOf(w.Vm, LockerViewModel.HeadShapeRowId).EquippedName);
+            Assert.AreEqual(LockerViewModel.MixedName, RowOf(w.Vm, LockerViewModel.CharacterRowId).EquippedName);
+            Assert.AreEqual(HeadShapes.Of("Mochi"), w.Shown.Shape);
+
+            w.Pick(LockerViewModel.HeadShapeRowId, 301);
+            CollectionAssert.AreEqual(new[] { "1/302/0/0", "1/301/0/0" }, w.Sent);
+            Assert.AreEqual("소년", RowOf(w.Vm, LockerViewModel.CharacterRowId).EquippedName);
         }
 
         [Test]
@@ -705,6 +738,53 @@ namespace LOP.Tests
 
             CollectionAssert.AreEqual(new[] { "2/0/0/0", "u-hat_none" }, w.Sent);
             Assert.AreEqual(new ChibiParts("Girl", "Girl", "Girl", null), w.Shown);
+        }
+
+        [Test]
+        public void 저장_중에_닫았다_다시_열면_끝날_때까지_기다렸다_고른다()
+        {
+            var hold = new UniTaskCompletionSource();
+            var w = new Wardrobe(Look(1), "hat_none") { Hold = hold };
+            w.Pick(LockerViewModel.FaceRowId, 402);
+
+            w.Reopen();
+            Assert.IsTrue(w.Vm.Busy.CurrentValue, "앞 화면의 저장이 안 끝났다");
+            w.Pick(LockerViewModel.HairStyleRowId, 502);
+            CollectionAssert.AreEqual(new[] { "1/0/402/0" }, w.Sent, "옛 값을 실어 보내면 앞 선택이 지워진다");
+
+            hold.TrySetResult();
+            Assert.IsFalse(w.Vm.Busy.CurrentValue);
+            w.Pick(LockerViewModel.HairStyleRowId, 502);
+            CollectionAssert.AreEqual(new[] { "1/0/402/0", "1/0/402/502" }, w.Sent);
+            Assert.AreEqual(Look(1, 402, 502), w.Appearance.Current.CurrentValue);
+        }
+
+        [Test]
+        public void 앞_화면의_저장이_실패해도_다시_연_화면은_풀린다()
+        {
+            var hold = new UniTaskCompletionSource();
+            var w = new Wardrobe(Look(1), "hat_none") { Hold = hold, RefuseAppearance = true };
+            w.Pick(LockerViewModel.FaceRowId, 402);
+            w.Reopen();
+
+            hold.TrySetException(new Exception("망 끊김"));
+
+            Assert.IsFalse(w.Vm.Busy.CurrentValue);
+        }
+
+        [Test]
+        public void 저장은_됐는데_응답을_잃고_화면까지_다시_열어도_앞_선택이_남는다()
+        {
+            var hold = new UniTaskCompletionSource();
+            var w = new Wardrobe(Look(1), "hat_none") { Hold = hold, LoseAppearanceResponse = true };
+            w.Pick(LockerViewModel.FaceRowId, 402);
+            w.Reopen();
+            hold.TrySetResult();
+
+            Assert.IsFalse(w.Vm.Busy.CurrentValue);
+            w.Pick(LockerViewModel.HairStyleRowId, 502);
+
+            Assert.AreEqual("1/0/402/502", w.Sent[w.Sent.Count - 1]);
         }
 
         [TestCase(LockerViewModel.BodyRowId)]

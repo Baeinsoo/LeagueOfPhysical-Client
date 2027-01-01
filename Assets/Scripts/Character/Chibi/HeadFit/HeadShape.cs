@@ -14,13 +14,21 @@ namespace LOP
         JawWidth = 6,
         ChinLength = 7,
         ChinForward = 8,
+        //  여기부터는 메시가 아니라 얼굴 그림의 자리를 옮긴다(ChibiFacePlacement).
+        EyeSize = 9,
+        EyeGap = 10,
+        EyeHeight = 11,
+        MouthSize = 12,
+        MouthHeight = 13,
     }
 
     /// <summary>얼굴형. 항목마다 −100~100이고 모두 0이면 지금 모습 그대로다. 값이 같으면 같은 얼굴형이다.</summary>
     public readonly struct HeadShape : IEquatable<HeadShape>
     {
         public const int Limit = 100;
-        public const int ItemCount = 9;
+        public const int ItemCount = 14;
+        /// <summary>머리 틀을 움직이는 항목의 수. 그 뒤는 눈·입 항목이다.</summary>
+        public const int CageItemCount = 9;
 
         private readonly sbyte[] values;
 
@@ -34,6 +42,18 @@ namespace LOP
             var next = values != null ? (sbyte[])values.Clone() : new sbyte[ItemCount];
             next[(int)item] = (sbyte)Math.Clamp(value, -Limit, Limit);
             return new HeadShape(next);
+        }
+
+        /// <summary>눈·입 항목을 뺀 얼굴형. 눈·입만 다르면 같은 메시를 쓴다.</summary>
+        public HeadShape CageOnly
+        {
+            get
+            {
+                if (values == null) return this;
+                var next = (sbyte[])values.Clone();
+                Array.Clear(next, CageItemCount, ItemCount - CageItemCount);
+                return new HeadShape(next);
+            }
         }
 
         public bool IsDefault => values == null || Array.TrueForAll(values, v => v == 0);

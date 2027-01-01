@@ -11,6 +11,8 @@ Shader "LOP/ToonCharacter"
         [Toggle] _UseFace ("Draw Face", Float) = 0
         _FaceMap ("Face Atlas (this cell draws the mouth)", 2D) = "black" {}
         [HideInInspector] _FaceEyes_ST ("Cell For The Eyes", Vector) = (0.3333333, 0.3333333, 0, 0.6666667)
+        [HideInInspector] _EyeMove ("Eye Scale, Gap, Up, Mouth Border", Vector) = (0, 0, 0, 0.2725)
+        [HideInInspector] _MouthMove ("Mouth Scale, -, Up, -", Vector) = (0, 0, 0, 0)
         [NoScaleOffset] _FaceMask ("Face Atlas Mask (R skin, G hair and brows)", 2D) = "black" {}
         _SkinColor ("Skin", Color) = (0.988, 0.729, 0.604, 1)
         _TopColor ("Top", Color) = (1, 1, 1, 1)
@@ -45,6 +47,8 @@ Shader "LOP/ToonCharacter"
             float4 _BaseMap_ST;
             float4 _FaceMap_ST;
             float4 _FaceEyes_ST;
+            float4 _EyeMove;
+            float4 _MouthMove;
             half4 _BaseColor;
             half4 _SkinColor;
             half4 _TopColor;
@@ -103,13 +107,27 @@ Shader "LOP/ToonCharacter"
         #define FACE_SHARPEN 0.25
 
         //  얼굴 그림판의 한 칸. 칸 경계에서 작은 밉이 섞이지 않게 기울기는 얼굴 좌표로 잰다.
-        half4 SampleFace(float2 f, float2 inFace, float4 st, out half2 mask)
+        half4 SampleFace(float2 f, float2 at, float4 st, out half2 mask)
         {
-            float2 uv = inFace * st.xy + st.zw;
+            float2 uv = saturate(at) * st.xy + st.zw;
             float2 dx = ddx(f) * st.xy * FACE_SHARPEN;
             float2 dy = ddy(f) * st.xy * FACE_SHARPEN;
             mask = SAMPLE_TEXTURE2D_GRAD(_FaceMask, sampler_FaceMask, uv, dx, dy).rg;
             return SAMPLE_TEXTURE2D_GRAD(_FaceMap, sampler_FaceMap, uv, dx, dy);
+        }
+        //  얼굴형의 눈·입 항목(ChibiFacePlacement)만큼 그림을 읽을 자리를 옮긴다. 돌려주는 값이 0이면 그 자리엔 그림이 없다.
+        //  눈은 눈마다 제 가운데에서 커지고, 볼의 홍조는 눈을 따라간다. 홍조는 눈과 입의 경계에 걸쳐 있어 얼굴 옆쪽의 경계만 낮다.
+        half PlaceFace(float2 f, out float2 at, out float4 st)
+        {
+            float side = f.x < 0.5 ? -1.0 : 1.0;
+            float2 eye = f + (f - float2(0.5 + side * 0.205, 0.4)) * _EyeMove.x - float2(side * _EyeMove.y, _EyeMove.z);
+            float2 mouth = f + (f - float2(0.5, 0.22)) * _MouthMove.x - float2(0.0, _MouthMove.z);
+            bool onEye = abs(eye.x - 0.5) > 0.2 ? eye.y > 0.235 : f.y > _EyeMove.w;
+            bool empty = onEye ? (eye.x - 0.5) * side < 0.0
+                               : mouth.y > (abs(mouth.x - 0.5) > 0.2 ? 0.235 : 0.2725);
+            at = onEye ? eye : mouth;
+            st = onEye ? _FaceEyes_ST : _FaceMap_ST;
+            return empty ? 0.0h : 1.0h;
         }
         ENDHLSL
 
@@ -159,12 +177,14 @@ Shader "LOP/ToonCharacter"
                 //  칸 경계를 넘나들지 않게 밉 단계는 칸으로 옮기기 전 좌표로 정한다.
                 //  얼굴 위쪽(눈)과 아래쪽(입)은 칸을 따로 고른다 — 웃는 입 그대로 눈만 깜박인다. 표정 그림은 이 경계에 걸치지 않게 그린다.
                 float2 f = i.uv.zw;
-                float2 inFace = saturate(f);
+                float2 at;
+                float4 cell;
+                half drawn = PlaceFace(f, at, cell);
                 half2 faceMask;
-                half4 face = SampleFace(f, inFace, f.y > 0.271 ? _FaceEyes_ST : _FaceMap_ST, faceMask);
+                half4 face = SampleFace(f, at, cell, faceMask);
                 half3 faceColor = face.rgb + faceMask.r * Swap(face.rgb, _OwnSkinColor.rgb, _SkinColor.rgb)
                                            + faceMask.g * Swap(face.rgb, _OwnHairColor.rgb, _HairColor.rgb);
-                half inside = (f.x > 0.0 && f.x < 1.0 && f.y > 0.0 && f.y < 1.0) ? _UseFace : 0.0h;
+                half inside = (f.x > 0.0 && f.x < 1.0 && f.y > 0.0 && f.y < 1.0) ? _UseFace * drawn : 0.0h;
                 albedo = lerp(albedo, faceColor * _BaseColor.rgb, face.a * inside);
 
                 half3 n = normalize(i.normalWS);

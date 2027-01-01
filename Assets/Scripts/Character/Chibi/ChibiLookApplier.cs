@@ -120,7 +120,8 @@ namespace LOP
             return new ChibiParts(original.Body,
                 appearanceCatalog?.AssetOf(AppearanceCatalog.FacePart, chosen.FaceStyleId) ?? original.Face,
                 appearanceCatalog?.AssetOf(AppearanceCatalog.HairStylePart, chosen.HairStyleId) ?? original.Hair,
-                GogglesFor(catalog?.ByCode(look?.SlotOrNull(HatSlotCode)), original.Goggles));
+                GogglesFor(catalog?.ByCode(look?.SlotOrNull(HatSlotCode)), original.Goggles),
+                HeadShapes.Of(appearanceCatalog?.AssetOf(AppearanceCatalog.HeadShapePart, chosen.HeadShapeId)));
         }
 
         /// <summary>모자 칸에 그 품목을 입었을 때 보이는 고글. 기본 품목·모르는 품목이면 몸의 원래 것이고, 다른 모자를 쓰면 벗는다.</summary>

@@ -60,6 +60,25 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 고른_얼굴형은_몸에_그대로_입혀진다()
+        {
+            var look = new PlayerLook(null, "테스터", 1, new CharacterAppearance(0, 0, 2, 303, 0, 0));
+            Assert.AreEqual(HeadShapes.Of("Egg"), Parts(look).Shape);
+
+            ChibiDresser.Dress(body, null, look, Cosmetics, Appearance);
+            Assert.AreEqual(HeadShapes.Of("Egg"), body.GetComponent<ChibiHeadFit>().Shape);
+            ChibiDresser.Dress(body, null, Look(2), Cosmetics, Appearance);
+            Assert.IsTrue(body.GetComponent<ChibiHeadFit>().Shape.IsDefault, "기본으로 되돌리면 남지 않는다");
+        }
+
+        //  표에만 있으면 고를 수 있는데 기본 모습으로 보이고, 코드에만 있으면 고를 수 없다.
+        [Test]
+        public void 표의_얼굴형과_코드의_얼굴형이_같다()
+        {
+            CollectionAssert.AreEquivalent(HeadShapes.Names, Appearance.Parts(AppearanceCatalog.HeadShapePart).Select(p => p.AssetName));
+        }
+
+        [Test]
         public void 표에_없거나_부위가_틀린_번호는_몸의_원래_것이다()
         {
             Assert.AreEqual(new ChibiParts("Girl", "Girl", "Girl", null), Parts(Look(2, face: 999, hair: 401)));

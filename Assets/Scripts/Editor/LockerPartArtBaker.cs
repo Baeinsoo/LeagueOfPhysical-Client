@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 namespace LOP.EditorTools
 {
     /// <summary>
-    /// 라커룸 외형 카드에 쓰는 그림을 실제 캐릭터를 찍어 만든다. 얼굴·머리 모양·몸을 더하거나 그림을 바꾸면 다시 돌린다.
+    /// 라커룸 외형 카드에 쓰는 그림을 실제 캐릭터를 찍어 만든다. 얼굴형·눈코입·머리 모양·몸을 더하거나 그림을 바꾸면 다시 돌린다.
     /// </summary>
     public static class LockerPartArtBaker
     {
@@ -21,6 +21,7 @@ namespace LOP.EditorTools
         public static void Bake()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            var fitSet = AssetDatabase.LoadAssetAtPath<HeadFitSet>(HeadFitSet.Address);
             Directory.CreateDirectory(OutFolder);
 
             var scene = EditorSceneManager.NewPreviewScene();
@@ -47,29 +48,36 @@ namespace LOP.EditorTools
                     switch (name[0])
                     {
                         case "Head":
-                            Shoot(new ChibiParts("Boy", asset, asset, null), new Vector3(0f, 0.97f, 0f), 1.4f, 0f, LockerPartArt.Face);
+                            Shoot(new ChibiParts("Boy", asset, asset, null), new Vector3(0f, 0.97f, 0f), 1.4f, 0f, LockerPartArt.Face, asset);
                             break;
                         case "Hair":
-                            Shoot(new ChibiParts("Boy", "Girl", asset, null), new Vector3(0f, 1.1f, 0f), 2.35f, 35f, LockerPartArt.Hair);
+                            Shoot(new ChibiParts("Boy", "Girl", asset, null), new Vector3(0f, 1.1f, 0f), 2.35f, 35f, LockerPartArt.Hair, asset);
                             break;
                         case "Skin":
-                            Shoot(new ChibiParts(asset, asset, asset, null), new Vector3(0f, 0.4f, 0f), 2.4f, 15f, LockerPartArt.Body);
+                            Shoot(new ChibiParts(asset, asset, asset, null), new Vector3(0f, 0.4f, 0f), 2.4f, 15f, LockerPartArt.Body, asset);
                             var style = asset == "Girl" ? ChibiBodyStyle.Girl : ChibiBodyStyle.Boy;
-                            Shoot(ChibiBodyStyles.OriginalParts(style), new Vector3(0f, 1.05f, 0f), 2.6f, 15f, LockerPartArt.Character);
+                            Shoot(ChibiBodyStyles.OriginalParts(style), new Vector3(0f, 1.05f, 0f), 2.6f, 15f, LockerPartArt.Character, asset);
                             break;
                     }
+                }
 
-                    void Shoot(ChibiParts parts, Vector3 center, float distance, float yaw, string kind)
-                    {
-                        var body = Object.Instantiate(prefab);
-                        SceneManager.MoveGameObjectToScene(body, scene);
-                        ChibiBodyStyles.Apply(body, parts);
-                        camera.transform.position = center + Quaternion.Euler(3f, yaw, 0f) * Vector3.forward * distance;
-                        camera.transform.LookAt(center);
-                        camera.Render();
-                        Object.DestroyImmediate(body);
-                        Save(target, $"{OutFolder}/{LockerPartArt.FileName(kind, asset)}.png");
-                    }
+                //  윤곽이 가장 잘 보이는 머리 모양을 씌운다.
+                foreach (string shape in HeadShapes.Names)
+                {
+                    Shoot(new ChibiParts("Boy", "Girl", "Boy", null, HeadShapes.Of(shape)), new Vector3(0f, 0.99f, 0f), 1.55f, 0f, LockerPartArt.HeadShape, shape);
+                }
+
+                void Shoot(ChibiParts parts, Vector3 center, float distance, float yaw, string kind, string asset)
+                {
+                    var body = Object.Instantiate(prefab);
+                    SceneManager.MoveGameObjectToScene(body, scene);
+                    ChibiBodyStyles.Apply(body, parts);
+                    ChibiHeadFit.Apply(body, parts.Shape, fitSet);
+                    camera.transform.position = center + Quaternion.Euler(3f, yaw, 0f) * Vector3.forward * distance;
+                    camera.transform.LookAt(center);
+                    camera.Render();
+                    Object.DestroyImmediate(body);
+                    Save(target, $"{OutFolder}/{LockerPartArt.FileName(kind, asset)}.png");
                 }
             }
             finally

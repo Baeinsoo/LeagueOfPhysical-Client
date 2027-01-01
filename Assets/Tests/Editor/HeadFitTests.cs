@@ -163,6 +163,8 @@ namespace LOP.Tests
                 foreach (HeadShapeItem item in Enum.GetValues(typeof(HeadShapeItem))) shape = shape.With(item, random.Next(-60, 61));
                 yield return shape;
             }
+            //  실제로 고를 수 있는 얼굴형도 모두 본다.
+            foreach (string name in HeadShapes.Names) yield return HeadShapes.Of(name);
         }
 
         private static string Say(HeadShape shape)
@@ -211,7 +213,7 @@ namespace LOP.Tests
         {
             Assert.AreEqual(HeadFitSet.CagePointCount, set.cage.Length);
             Assert.AreEqual(320 * 3, set.triangles.Length);
-            Assert.AreEqual(HeadShape.ItemCount * 2 * HeadFitSet.CagePointCount, set.shapeMoves.Length);
+            Assert.AreEqual(HeadShape.CageItemCount * 2 * HeadFitSet.CagePointCount, set.shapeMoves.Length);
             var center = new Vector3(0f, 0.325f, -0.012f);
             foreach (string hair in Hairs)
             {
@@ -224,7 +226,7 @@ namespace LOP.Tests
                 }
                 Assert.Greater(points.Max(p => p.x), set.cage.Max(p => p.x) + 0.02f);
             }
-            for (int s = 0; s < HeadShape.ItemCount * 2; s++)
+            for (int s = 0; s < HeadShape.CageItemCount * 2; s++)
             {
                 float most = Enumerable.Range(0, 162).Max(i => set.shapeMoves[s * 162 + i].magnitude) * GameMillimeters;
                 Assert.That(most, Is.InRange(10f, 80f), (HeadShapeItem)(s / 2) + " " + s % 2);
@@ -310,8 +312,8 @@ namespace LOP.Tests
                     var middle = (u[a] + u[b] + u[c]) / 3f;
                     float low = Mathf.Min(u[a].y, u[b].y, u[c].y), high = Mathf.Max(u[a].y, u[b].y, u[c].y);
                     bool front = (p[a].z + p[b].z + p[c].z) / 3f > 0.03f;
-                    bool eye = front && Mathf.Abs(Mathf.Abs(middle.x - 0.5f) - 0.219f) < 0.11f && low > 0.335f && middle.y < 0.563f;
-                    bool mouth = front && Mathf.Abs(middle.x - 0.5f) < 0.15f && low > 0.08f && high < 0.269f;   // 셰이더는 0.271 아래를 입으로 그린다
+                    bool eye = front && Mathf.Abs(Mathf.Abs(middle.x - 0.5f) - 0.219f) < 0.11f && low > 0.285f && middle.y < 0.563f;
+                    bool mouth = front && Mathf.Abs(middle.x - 0.5f) < 0.15f && low > 0.08f && high < 0.262f;   // 입 그림의 위 끝은 0.264
                     if (mouth) mouths++;
                     if (!eye && !mouth || u0[a].x < 0f || u0[b].x < 0f || u0[c].x < 0f) continue;
                     Vector2 ab = p[b] - p[a], ac = p[c] - p[a], ub = u[b] - u[a], uc = u[c] - u[a];

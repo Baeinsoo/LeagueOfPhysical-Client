@@ -21,7 +21,7 @@ namespace LOP
     {
         public readonly int Id;
         public readonly string Name;
-        /// <summary>메시 이름의 뒷부분 — "Boy"면 머리 모양은 Hair_Boy, 눈코입은 Head_Boy다.</summary>
+        /// <summary>메시 이름의 뒷부분 — "Boy"면 머리 모양은 Hair_Boy, 눈코입은 Head_Boy다. 얼굴형이면 <see cref="HeadShapes"/>의 이름.</summary>
         public readonly string AssetName;
 
         public AppearancePartOption(int id, string name, string assetName)

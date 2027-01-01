@@ -25,12 +25,12 @@ namespace LOP
             return false;
         }
 
-        /// <summary>고른 얼굴·머리 모양·몸·고글을 보인다. 옷을 입히지 않는 모드도 이것은 부른다.</summary>
+        /// <summary>고른 얼굴형·눈코입·머리 모양·몸·고글을 보인다. 옷을 입히지 않는 모드도 이것은 부른다.</summary>
         public static void ShowBody(GameObject visual, ChibiParts parts)
         {
             ChibiBodyStyles.Apply(visual, parts);
             ChibiShoulders.AttachTo(visual);
-            ChibiHeadFit.Apply(visual, default);   // 켜진 머리카락·고글이 바뀌었을 수 있다
+            ChibiHeadFit.Apply(visual, parts.Shape);   // 얼굴형이 그대로여도 켜진 머리카락·고글이 바뀌었을 수 있다
         }
 
         /// <summary>

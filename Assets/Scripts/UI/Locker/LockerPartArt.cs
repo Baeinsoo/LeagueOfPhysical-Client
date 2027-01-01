@@ -8,6 +8,7 @@ namespace LOP.UI
         public const string Folder = "LockerPartArt";
 
         public const string Character = "Character";
+        public const string HeadShape = "HeadShape";
         public const string Face = "Face";
         public const string Hair = "Hair";
         public const string Body = "Body";

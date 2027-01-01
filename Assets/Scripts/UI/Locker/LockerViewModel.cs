@@ -395,10 +395,7 @@ namespace LOP.UI
         {
             get
             {
-                var original = ChibiBodyStyles.OriginalParts(CurrentStyle);
-                var shapes = _appearanceCatalog.Parts(AppearanceCatalog.HeadShapePart);
-                bool ownShape = shapes.Count == 0 || ShownPartId(AppearanceCatalog.HeadShapePart) == shapes[0].Id;
-                return ownShape && ShownParts.Equals(original) ? CurrentStyle : (ChibiBodyStyle?)null;
+                return ShownParts.Equals(ChibiBodyStyles.OriginalParts(CurrentStyle)) ? CurrentStyle : (ChibiBodyStyle?)null;
             }
         }
 
@@ -427,6 +424,7 @@ namespace LOP.UI
 
         private static string PictureOf(string kind, string asset) => kind switch
         {
+            AppearanceCatalog.HeadShapePart => LockerPartArt.FileName(LockerPartArt.HeadShape, asset),
             AppearanceCatalog.FacePart => LockerPartArt.FileName(LockerPartArt.Face, asset),
             AppearanceCatalog.HairStylePart => LockerPartArt.FileName(LockerPartArt.Hair, asset),
             _ => null,

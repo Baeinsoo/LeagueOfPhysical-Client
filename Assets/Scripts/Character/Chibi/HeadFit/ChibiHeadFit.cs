@@ -32,6 +32,7 @@ namespace LOP
         /// <summary>자료를 불러와 맞춘다. 불러오는 동안은 원본 모습이다.</summary>
         public static void Apply(GameObject visual, HeadShape shape)
         {
+            ChibiFacePlacement.Apply(visual, shape);
             var fit = visual.GetComponent<ChibiHeadFit>();
             if (fit == null)
             {
@@ -46,7 +47,7 @@ namespace LOP
         /// <summary>만든 그대로 보여도 되는 몸이면 false — 자료를 불러올 필요도 없다.</summary>
         public static bool NeedsFit(GameObject visual, HeadShape shape)
         {
-            if (!shape.IsDefault) return true;
+            if (!shape.CageOnly.IsDefault) return true;
             bool overHair = false, otherHair = false;
             foreach (var r in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -81,6 +82,7 @@ namespace LOP
         {
             var fit = visual.GetComponent<ChibiHeadFit>();
             if (fit == null) fit = visual.AddComponent<ChibiHeadFit>();
+            ChibiFacePlacement.Apply(visual, shape);
             fit.set = set;
             fit.Remember(shape);
             fit.Refresh();
@@ -134,19 +136,20 @@ namespace LOP
         private void Wear(SkinnedMeshRenderer[] renderers)
         {
             string hair = Array.Find(renderers, r => r.gameObject.activeSelf && set.HairCageOf(r.name) != null)?.name;
+            var cageShape = Shape.CageOnly;
             foreach (var r in renderers)
             {
                 var binding = set.BindingOf(r.name);
                 if (binding == null) continue;
                 var source = SourceOf(r);
                 string under = binding.overHair ? hair : null;
-                bool same = Shape.IsDefault && (under == null || under == set.referenceHair);
+                bool same = cageShape.IsDefault && (under == null || under == set.referenceHair);
                 if (same || !r.gameObject.activeSelf)
                 {
                     r.sharedMesh = source;
                     continue;
                 }
-                var key = new HeadFitMeshCache.Key(source, under, Shape);
+                var key = new HeadFitMeshCache.Key(source, under, cageShape);
                 r.sharedMesh = HeadFitMeshCache.Shared.Acquire(key, () => BuildMesh(source, r.bones, under));
                 held.Add(key);
             }

@@ -10,7 +10,7 @@ namespace LOP
         public static readonly Vector2 FaceTexturePerUnit = new Vector2(-6.25f, 6.25f);
 
         //  눈·입 그림의 자리(메시 좌표).
-        private const float EyeHeight = 0.318f, MouthHeight = 0.275f, EyeBottom = 0.298f, MouthTop = 0.288f, EyeSide = 0.035f, FaceDepth = 0.06f, MinGap = 0.003f;
+        private const float EyeHeight = 0.318f, MouthHeight = 0.275f, EyeBottom = 0.2894f, MouthTop = 0.2872f, EyeSide = 0.035f, FaceDepth = 0.06f, MinGap = 0.0015f;
 
         private static readonly Vector3[] FacePoints =
         {

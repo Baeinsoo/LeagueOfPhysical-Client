@@ -161,9 +161,9 @@ namespace LOP.CharacterEditor
 
         private static Vector3[] ShapeMoves(Mesh mesh, int[] order, Matrix4x4 toMesh)
         {
-            var moves = new Vector3[LOP.HeadShape.ItemCount * 2 * LOP.HeadFitSet.CagePointCount];
+            var moves = new Vector3[LOP.HeadShape.CageItemCount * 2 * LOP.HeadFitSet.CagePointCount];
             var delta = new Vector3[mesh.vertexCount];
-            for (int item = 0; item < LOP.HeadShape.ItemCount; item++)
+            for (int item = 0; item < LOP.HeadShape.CageItemCount; item++)
             {
                 for (int end = 0; end < 2; end++)
                 {

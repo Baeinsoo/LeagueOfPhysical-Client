@@ -703,7 +703,7 @@ namespace LOP.Tests
             before = CoinsOut();
             s.Strike(me, true);
             s.Run(BrickJarTiming.BigHush + 0.06f);
-            Assert.That(CoinsOut() - before, Is.InRange(30, 40), "마지막");
+            Assert.That(CoinsOut() - before, Is.InRange(45, 55), "마지막");
         }
 
         [Test]

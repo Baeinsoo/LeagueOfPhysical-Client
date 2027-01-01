@@ -565,7 +565,7 @@ namespace LOP
             var middle = new Vector3(0f, Ped + 0.8f, 0f);
             if (mine)
             {
-                fx.Coins(stage, true, middle, 0, 35, 14f);
+                fx.Coins(stage, true, middle, 0, 50, 14f);
                 fx.Crumbs(stage, middle, 0, 26, 11f);
             }
             fx.Clay(stage, middle, mine ? 46 : 14, 2.6f, 0);

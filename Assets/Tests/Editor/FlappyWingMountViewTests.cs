@@ -98,6 +98,7 @@ namespace LOP.Tests
 
             birdMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Bird", color = Color.yellow };
             birdPrefab = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            UnityEngine.Object.DestroyImmediate(birdPrefab.GetComponent<Collider>());   // 새 발밑의 땅으로 잡히지 않게
             birdPrefab.name = "BirdPrefab";
             birdPrefab.GetComponent<Renderer>().sharedMaterial = birdMaterial;
             assets = new FakeAssets { Prefab = birdPrefab };

@@ -22,6 +22,7 @@ namespace LOP
             public bool Stunned;
             public bool Reacting;
             public FlappyCrashKind Kind;
+            public FlappyCrashSide Side;
             public float Elapsed;
         }
 
@@ -62,7 +63,7 @@ namespace LOP
                 {
                     bird.Reacting = true;
                     bird.Elapsed = 0f;
-                    bird.Kind = KindOfCrash(look);
+                    (bird.Kind, bird.Side) = CrashOf(look);
                     continue;
                 }
                 if (bird.Reacting == false)
@@ -89,36 +90,45 @@ namespace LOP
         }
 
         /// <summary>당하는 중이면 true. <paramref name="elapsed"/>는 부딪힌 뒤 지난 초(기절이 풀린 뒤 몸 터는 동안도 이어진다).</summary>
-        public bool TryGet(string id, out FlappyCrashKind kind, out float elapsed)
+        public bool TryGet(string id, out FlappyCrashKind kind, out float elapsed) => TryGet(id, out kind, out _, out elapsed);
+
+        public bool TryGet(string id, out FlappyCrashKind kind, out FlappyCrashSide side, out float elapsed)
         {
             if (birds.TryGetValue(id, out var bird) && bird.Reacting)
             {
                 kind = bird.Kind;
+                side = bird.Side;
                 elapsed = bird.Elapsed;
                 return true;
             }
             kind = default;
+            side = default;
             elapsed = 0f;
             return false;
         }
 
-        private FlappyCrashKind KindOfCrash(in FlappyBirdLook look)
+        private (FlappyCrashKind, FlappyCrashSide) CrashOf(in FlappyBirdLook look)
         {
             var entity = entityRegistry.Get(look.Id);
             var simulated = entity != null && entity.Has<GameFramework.World.Simulated>() ? entity.Get<GameFramework.World.Transform>() : null;
             var up = Vector3.up * config.BodyRadius;
-            return simulated != null
-                ? KindAt(simulated.Position.ToUnity() + up, MyTouchGap, MyWallGap)
-                : KindAt(look.Visual.position + up, TouchGap, WallGap);
+            if (simulated != null)
+            {
+                return CrashAt(simulated.Position.ToUnity() + up, MyTouchGap, MyWallGap);
+            }
+            var (kind, side) = CrashAt(look.Visual.position + up, TouchGap, WallGap);
+            //  남의 새를 친 바위는 벌써 몸 옆이나 발밑까지 내려가 있다. 지금 자리로 정하지 않는다 — 바위는 위에서 떨어진다.
+            return (kind, kind == FlappyCrashKind.Rock ? FlappyCrashSide.Above : side);
         }
 
-        private FlappyCrashKind KindAt(Vector3 center, float touchGap, float touchedWallGap)
+        private (FlappyCrashKind, FlappyCrashSide) CrashAt(Vector3 center, float touchGap, float touchedWallGap)
         {
             float radius = config.BodyRadius;
             int count = Physics.OverlapSphereNonAlloc(center, radius + LeftGap, touching,
                 LayerMask.GetMask("Default", FlappyHologram.LayerName), QueryTriggerInteraction.Ignore);
             float wallGap = float.MaxValue, moverGap = float.MaxValue;
             var mover = FlappyCrashKind.Wall;
+            FlappyCrashSide wallSide = FlappyCrashSide.Ahead, moverSide = FlappyCrashSide.Ahead;
             for (int i = 0; i < count; i++)
             {
                 var collider = touching[i];
@@ -129,19 +139,43 @@ namespace LOP
                 var kind = KindOf(collider);
                 if (kind == FlappyCrashKind.Wall)
                 {
-                    wallGap = Mathf.Min(wallGap, gap);
+                    if (gap < wallGap)
+                    {
+                        wallGap = gap;
+                        wallSide = SideOf(nearest, collider, center);
+                    }
                 }
                 else if (gap < moverGap)
                 {
                     moverGap = gap;
                     mover = kind;
+                    moverSide = SideOf(nearest, collider, center);
                 }
             }
             if (moverGap <= touchGap)
             {
-                return mover;
+                return (mover, moverSide);
             }
-            return wallGap <= touchedWallGap ? FlappyCrashKind.Wall : mover;
+            if (wallGap <= touchedWallGap)
+            {
+                return (FlappyCrashKind.Wall, wallSide);
+            }
+            return (mover, moverSide);
+        }
+
+        private static FlappyCrashSide SideOf(Vector3 nearest, Collider collider, Vector3 center)
+        {
+            Vector2 toward = nearest - center;
+            if (toward.sqrMagnitude < 1e-6f)
+            {
+                //  몸 가운데까지 파고들었으면 가장 가까운 점이 몸 가운데 그대로다.
+                toward = collider.bounds.center - center;
+            }
+            if (Mathf.Abs(toward.x) >= Mathf.Abs(toward.y))
+            {
+                return FlappyCrashSide.Ahead;
+            }
+            return toward.y > 0f ? FlappyCrashSide.Above : FlappyCrashSide.Below;
         }
 
         internal static FlappyCrashKind KindOf(Collider collider)

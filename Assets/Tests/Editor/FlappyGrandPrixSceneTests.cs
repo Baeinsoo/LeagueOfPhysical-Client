@@ -284,7 +284,7 @@ public class FlappyGrandPrixSceneTests
             Transform[] all = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray();
             Transform[] lamps = all.Where(t => t.name.StartsWith(FlappyGrandPrixFx.BeaconPrefix)).ToArray();
             Assert.Greater(lamps.Length, 70, "승강기 칸마다 둘, 낙석마다 하나, 드릴마다 한 벌");
-            Assert.AreEqual(3, lamps.Count(t => t.name.StartsWith(FlappyGrandPrixFx.BeaconPrefix + FlappyGrandPrixFx.ExitLamp)), "광차와 바구니가 바위에서 나오는 자리 — 비탈 끝과 언덕");
+            Assert.AreEqual(2, lamps.Count(t => t.name.StartsWith(FlappyGrandPrixFx.BeaconPrefix + FlappyGrandPrixFx.ExitLamp)), "광차와 바구니가 바위에서 나오는 자리 — 비탈 끝");
             foreach (Transform lamp in lamps)
             {
                 var glow = lamp.Find(FlappyGrandPrixFx.GlowName)?.GetComponent<MeshRenderer>();

@@ -119,6 +119,55 @@ namespace LOP.Tests
             Assert.AreEqual(FlappyCrashKind.Wall, Crash());
         }
 
+        //  닿은 쪽으로 눌린다: 앞이면 좌우로 홀쭉하게, 위아래면 위아래로 납작하게. 혹은 머리 위로 맞았을 때만.
+        [TestCase(false, 1f, 0f, FlappyCrashSide.Ahead)]
+        [TestCase(false, 0f, 1f, FlappyCrashSide.Above)]
+        [TestCase(false, 0f, -1f, FlappyCrashSide.Below)]
+        [TestCase(true, 1f, 0f, FlappyCrashSide.Ahead)]
+        [TestCase(true, 0f, 1f, FlappyCrashSide.Above)]
+        public void 닿은_쪽으로_눌린다(bool rock, float x, float y, FlappyCrashSide expected)
+        {
+            Mine();
+            var go = Box(0.05f);
+            go.transform.position = Far + new Vector3(0f, 0.45f, 0f) + new Vector3(x, y, 0f);
+            if (rock) go.AddComponent<FlappyRockfall>();
+            Physics.SyncTransforms();
+            Crash();
+            Assert.IsTrue(reactions.TryGet("a", out var kind, out var side, out _));
+            Assert.AreEqual(rock ? FlappyCrashKind.Rock : FlappyCrashKind.Wall, kind);
+            Assert.AreEqual(expected, side);
+
+            var pressed = FlappyCrashPose.At(kind, side, 0.15f, 1.2f);
+            bool flat = pressed.BirdStretch.y < 0.7f && pressed.RiderStretch.y < 0.7f, thin = pressed.BirdStretch.x < 0.7f && pressed.BirdStretch.y > 1f;
+            Assert.AreEqual(expected != FlappyCrashSide.Ahead, flat, "위아래로 눌림");
+            Assert.AreEqual(expected == FlappyCrashSide.Ahead, thin, "좌우로 눌림");
+            Assert.AreEqual(expected == FlappyCrashSide.Above, FlappyCrashPose.At(kind, side, 0.7f, 1.2f).Bump > 0.5f, "머리 혹");
+        }
+
+        private void Mine()
+        {
+            var me = new GameFramework.World.Entity("a");
+            me.Add(new GameFramework.World.Simulated());
+            me.Add(new GameFramework.World.Transform { Position = new System.Numerics.Vector3(Far.x, Far.y, Far.z) });
+            registry.Add(me);
+        }
+
+        //  남의 새는 늦은 화면이라 바위가 벌써 몸과 겹치거나 발밑으로 지나가 있다.
+        [TestCase(0f, -1.3f)]
+        [TestCase(0f, -1f)]
+        [TestCase(0f, -0.5f)]
+        [TestCase(0.9f, -0.3f)]
+        public void 남의_새를_친_바위는_늘_위에서_맞은_것이다(float x, float y)
+        {
+            var go = Box(1f);
+            go.transform.position = Far + new Vector3(x, 0.45f + y, 0f);
+            go.AddComponent<FlappyRockfall>();
+            Physics.SyncTransforms();
+            Assert.AreEqual(FlappyCrashKind.Rock, Crash());
+            reactions.TryGet("a", out _, out var side, out _);
+            Assert.AreEqual(FlappyCrashSide.Above, side);
+        }
+
         [Test]
         public void 기절이_풀리고_몸을_턴_뒤_끝난다()
         {

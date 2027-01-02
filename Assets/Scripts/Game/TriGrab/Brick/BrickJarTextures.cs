@@ -81,6 +81,14 @@ namespace LOP
             });
         }
 
+        /// <summary>굵은 빛살 여섯 줄기. 밖으로 갈수록 넓어지며 옅어진다.</summary>
+        public static Texture2D Beams() => Paint("JarBeams", 256, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + y * y), turn = Mathf.Repeat(Mathf.Atan2(y, x) / (Mathf.PI * 2f) * 6f, 1f);
+            float beam = 1f - Mathf.InverseLerp(0.06f, 0.11f, Mathf.Abs(turn - 0.5f));
+            return new Color(1f, 1f, 1f, beam * Mathf.Clamp01((1f - r) * 1.6f) * Mathf.Clamp01(r * 6f));
+        });
+
         /// <summary>가운데서 사방으로 뻗는 삐죽한 빛살.</summary>
         public static Texture2D Burst()
         {
@@ -142,27 +150,6 @@ namespace LOP
             float a = d < 0.88f ? Mathf.Pow(d / 0.88f, 13f) : Mathf.Clamp01(1f - (d - 0.88f) / 0.06f);
             return White(a * (0.55f + 0.6f * Mathf.PerlinNoise(Mathf.Cos(angle) * 3f + 7f, Mathf.Sin(angle) * 3f + 7f)));
         });
-
-        /// <summary>바깥 빨강에서 안쪽 보라까지 일곱 빛깔 띠. 반은 땅에 묻혀 무지개로 보인다.</summary>
-        public static Texture2D Rainbow()
-        {
-            var bands = new[] { "#ff4f5e", "#ff9638", "#ffdc3d", "#58d866", "#3fc6f2", "#5577f5", "#a35cf0" };
-            var colors = new Color[bands.Length];
-            for (int i = 0; i < bands.Length; i++) colors[i] = BrickWallLook.Hex(bands[i]);
-            return Paint("JarRainbow", 512, (x, y) => RainbowAt(x, y, colors));
-        }
-
-        private static Color RainbowAt(float x, float y, Color[] bands)
-        {
-            const float Inner = 0.66f, Outer = 0.97f, Soft = 0.035f;
-            float d = Mathf.Sqrt(x * x + y * y), across = Mathf.Clamp01((Outer - d) / (Outer - Inner));
-            //  띠마다 제 색을 지키고 경계에서만 섞인다.
-            float at = Mathf.Min(across * bands.Length, bands.Length - 0.001f) - 0.5f;
-            int band = Mathf.Clamp(Mathf.FloorToInt(at), 0, bands.Length - 2);
-            var c = Color.Lerp(bands[band], bands[band + 1], Mathf.SmoothStep(0f, 1f, (at - band - 0.2f) / 0.6f));
-            c.a = Mathf.Clamp01((d - Inner) / Soft) * Mathf.Clamp01((Outer - d) / Soft);
-            return c;
-        }
 
         // ── 콤보 표시(장독 뚜껑) ───────────────────────────
 

@@ -71,19 +71,28 @@ namespace LOP
         public Vector3 LampAim(int lamp) => lamps[lamp].Pool.localPosition;
 
         private const float FocusIn = 0.35f, FocusOut = 0.7f, FocusSpread = 0.075f, FocusBeamAlpha = 0.42f, FocusPoolAlpha = 0.38f;
-        private Vector3 focus;
-        private float focusStart = -100f, focusEnd = -100f;
+        private Vector3 focus, focusFrom;
+        private float focusStart = -100f, focusEnd = -100f, closeFrom;
 
         /// <summary>조명을 모두 한 자리로 모은다. <paramref name="seconds"/> 뒤 제자리로 돌아간다.</summary>
         public void Focus(Vector3 at, float seconds, float now)
         {
+            //  이미 모여 있었으면 그 자리, 그 세기에서 이어 간다.
+            float close = CloseAt(now);
+            focusFrom = close > 0f ? FocusAt(now) : at;
+            closeFrom = close;
             focus = at;
             focusStart = now;
             focusEnd = now + seconds;
         }
 
-        private float FocusAt(float now) =>
-            Mathf.SmoothStep(0f, 1f, Mathf.Min((now - focusStart) / FocusIn, (focusEnd - now) / FocusOut));
+        private float Arrived(float now) => Mathf.SmoothStep(0f, 1f, (now - focusStart) / FocusIn);
+
+        private Vector3 FocusAt(float now) => Vector3.Lerp(focusFrom, focus, Arrived(now));
+
+        //  얼마나 모였나(0 평소, 1 한 점).
+        private float CloseAt(float now) =>
+            Mathf.Min(Mathf.Lerp(closeFrom, 1f, Arrived(now)), Mathf.SmoothStep(0f, 1f, (focusEnd - now) / FocusOut));
 
         /// <summary>관중석 <paramref name="row"/>단 바닥 높이.</summary>
         public static float RowHeight(int row) => BrickWallArenaDecor.CourtY + StandBase + StandRise * (row + 1);
@@ -152,12 +161,12 @@ namespace LOP
         {
             for (int i = 0; i < flames.Length; i++)
                 if (flames[i] != null) flames[i].localScale = new Vector3(1f, 1f + 0.14f * Mathf.Sin(now * 5.3f + i * 2.1f) + 0.06f * Mathf.Sin(now * 11.7f + i), 1f);
-            float close = FocusAt(now), spread = Mathf.Lerp(BeamSpread, FocusSpread, close);
+            float close = CloseAt(now), spread = Mathf.Lerp(BeamSpread, FocusSpread, close);
             Fade(beam, Mathf.Lerp(BeamAlpha, FocusBeamAlpha, close));
             Fade(pool, Mathf.Lerp(PoolAlpha, FocusPoolAlpha, close));
             foreach (var l in lamps)
             {
-                var target = Vector3.Lerp(l.Target + l.Side * (Mathf.Sin(now * 0.45f + l.Phase) * LampSway), focus, close);
+                var target = Vector3.Lerp(l.Target + l.Side * (Mathf.Sin(now * 0.45f + l.Phase) * LampSway), FocusAt(now), close);
                 var d = target - l.Lens;
                 float length = d.magnitude, radius = length * spread;
                 l.Beam.localPosition = l.Lens;

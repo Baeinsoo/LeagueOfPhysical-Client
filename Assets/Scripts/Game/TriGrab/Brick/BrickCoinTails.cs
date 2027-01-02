@@ -68,9 +68,17 @@ namespace LOP
             next = (next + 1) % Limit;
         }
 
+        /// <summary>엽전이 다른 조각으로 다시 쓰인다 — 따라가지 않고 그 자리에서 사라진다.</summary>
+        public void Drop(Transform coin)
+        {
+            for (int i = 0; i < Limit; i++)
+                if (tails[i].Coin == coin && tails[i].Gone < 0f) tails[i].Gone = 0f;
+        }
+
         public void Clear()
         {
             System.Array.Clear(tails, 0, tails.Length);
+            System.Array.Clear(vertices, 0, vertices.Length);
             body.SetActive(false);
         }
 

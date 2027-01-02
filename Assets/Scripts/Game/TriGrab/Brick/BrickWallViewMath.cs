@@ -263,6 +263,8 @@ namespace LOP
 
         /// <summary>끝 카메라가 가는 자리와 보는 곳 — 1등 탑 틀에서 화면 오른쪽 위 앞. 받침대 앞에 선 1등의 온몸이 들어온다.</summary>
         public static readonly Vector3 FinaleCameraOffset = new Vector3(BrickWallLayout.LateralX(2.3f), 3.0f, 7.4f);
+        /// <summary>남이 1등이면 카메라가 관중석 위에 선다 — 환호하며 솟는 머리 너머로 내려다보는 높이.</summary>
+        public const float FinaleOverCrowd = 5.2f;
         public static readonly Vector3 FinaleLookOffset = new Vector3(0f, 1.35f, 1.2f);
 
         /// <summary>끝 카메라 진행(0~1, 빠르게 출발해 천천히 닿는다).</summary>
@@ -389,13 +391,17 @@ namespace LOP
             var tower = BrickWallSeats.TowerPos(firstSeat, n);
             var frame = BrickWallLayout.FrameRotation(firstSeat, n);
             var p1 = tower + frame * BrickWallAlive.FinaleCameraOffset;
+            bool overCrowd = firstSeat != mySeat;
+            if (overCrowd) p1.y = tower.y + BrickWallAlive.FinaleOverCrowd;
             var l1 = tower + frame * BrickWallAlive.FinaleLookOffset;
             float e = BrickWallAlive.FinaleEase(since);
             //  곧게 옮기면 건너편 1등에게 갈 때 가운데 트로피 위를 지나며 바닥을 내려다본다 — 경기장 바깥을 돌아서 간다.
             float a0 = Mathf.Atan2(p0.x, p0.z), a1 = Mathf.Atan2(p1.x, p1.z);
             float a = a0 + Mathf.DeltaAngle(a0 * Mathf.Rad2Deg, a1 * Mathf.Rad2Deg) * Mathf.Deg2Rad * e;
             float r = Mathf.Lerp(new Vector2(p0.x, p0.z).magnitude, new Vector2(p1.x, p1.z).magnitude, e);
-            position = new Vector3(Mathf.Sin(a) * r, Mathf.Lerp(p0.y, p1.y, e), Mathf.Cos(a) * r);
+            //  관중석에 들어서기 전에 먼저 올라간다.
+            float up = overCrowd ? 1f - (1f - e) * (1f - e) * (1f - e) : e;
+            position = new Vector3(Mathf.Sin(a) * r, Mathf.Lerp(p0.y, p1.y, up), Mathf.Cos(a) * r);
             rotation = Quaternion.LookRotation(Vector3.Lerp(l0, l1, e) - position, Vector3.up);
         }
 

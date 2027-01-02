@@ -50,6 +50,65 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 남이_1등이어도_끝_카메라와_1등_사이를_환호하는_관중이_가리지_않는다([Values(2, 3, 4, 8)] int n)
+        {
+            //  가장 높이 솟을 때: 막판 파도와 환호가 겹친다.
+            const float Tall = 1.1f, Lift = 0.55f, HalfWidth = 0.4f;
+            var seats = BrickStageCrowd.Plan(StandRadius(n));
+            var mine = BrickWallLayout.FrameRotation(0, n);
+            for (int first = 1; first < n; first++)
+            {
+                for (float since = 0f; since <= BrickWallAlive.FinaleCameraSeconds; since += 0.05f)
+                {
+                    BrickWallCameraPose.PlaceFinale(0, first, n, since, out var on, out _);
+                    foreach (var s in seats)
+                        if (Flat(At(s) - on).magnitude < 0.6f) Assert.Greater(on.y, At(s).y + Tall * s.Scale + Lift, $"{first}번 1등, {since:F2}초: 카메라가 관중 속을 지난다");
+                }
+                BrickWallCameraPose.PlaceFinale(0, first, n, 2f, out var eye, out _);
+                var stage = BrickJarLayout.StageRotation(first, n);
+                //  발은 환호가 가라앉으면 보이면 된다.
+                foreach (float height in new[] { 0f, BrickJarPath.Tall * 0.5f, BrickJarPath.Tall })
+                {
+                    var target = BrickWallSeats.TowerPos(first, n) + stage * new Vector3(0f, height, BrickJarPath.StandZ);
+                    foreach (var s in seats)
+                    {
+                        var way = Flat(target - eye);
+                        float k = Vector3.Dot(Flat(At(s) - eye), way) / way.sqrMagnitude;
+                        if (k <= 0f || k >= 1f || Flat(eye + (target - eye) * k - At(s)).magnitude > HalfWidth) continue;
+                        Assert.Greater(Mathf.Lerp(eye.y, target.y, k), At(s).y + Tall * s.Scale + (height > 0f ? Lift : 0.05f), $"{first}번 1등의 높이 {height}를 {s.Row}째 줄이 가린다");
+                    }
+                }
+            }
+            Vector3 At(BrickStageCrowd.Seat s) => mine * new Vector3(Mathf.Sin(s.Angle) * s.Radius, BrickStagePlace.RowHeight(s.Row), Mathf.Cos(s.Angle) * s.Radius);
+            static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+        }
+
+        [Test]
+        public void 효과를_끄면_관중은_그대로_앉되_삼각형이_3분의_1쯤_준다()
+        {
+            (int people, long triangles) Seated(bool rich)
+            {
+                var root = new GameObject("CrowdRoot");
+                var crowd = new BrickStageCrowd();
+                try
+                {
+                    crowd.Build(root.transform, StandRadius(4), rich);
+                    return (crowd.Count, root.GetComponentsInChildren<MeshFilter>().Sum(f => (long)f.sharedMesh.GetIndexCount(0)) / 3);
+                }
+                finally
+                {
+                    crowd.Dispose();
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+            var full = Seated(true);
+            var light = Seated(false);
+            Assert.AreEqual(full.people, light.people);
+            Assert.Less(light.triangles, full.triangles * 0.7f, $"{full.triangles} → {light.triangles}");
+            Assert.Less(full.triangles, 300000, "4명 판 합계");
+        }
+
+        [Test]
         public void 쓰는_모델이_모두_있고_발이_바닥에_키가_한_자리에_든다()
         {
             var models = Resources.LoadAll<Mesh>(BrickStageCrowd.Folder + "Crowd").ToDictionary(m => m.name);

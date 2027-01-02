@@ -52,6 +52,7 @@ namespace LOP
         private readonly List<Mesh> merged = new List<Mesh>();
         private readonly Dictionary<string, Mesh> models = new Dictionary<string, Mesh>();
         private Material material;
+        private int detail;
 
         public int Count { get; private set; }
         public int GroupCount => groups.Count;
@@ -99,7 +100,8 @@ namespace LOP
             }
         }
 
-        public void Build(Transform parent, float standRadius)
+        /// <param name="rich">끄면 앞줄만 중간 모델, 나머지는 단순한 모델로 앉힌다(설정의 효과 끄기).</param>
+        public void Build(Transform parent, float standRadius, bool rich = true)
         {
             Clear();
             if (material == null)
@@ -112,6 +114,7 @@ namespace LOP
                 if (material.HasProperty("_RimStrength")) material.SetFloat("_RimStrength", 0.12f);
                 foreach (var m in Resources.LoadAll<Mesh>(Folder + "Crowd")) models[m.name] = m;
             }
+            detail = rich ? 0 : 1;
             var seats = Plan(standRadius);
             Count = seats.Count;
             var people = new List<CombineInstance>[Groups * 2];
@@ -188,7 +191,7 @@ namespace LOP
 
         public static string ModelName(Kind kind, int row, string pose) => row == 0 ? $"{kind}_{pose}_Near" : row == 1 ? $"{kind}_{pose}_Mid" : $"{kind}_Up_Far";
 
-        private Mesh ModelOf(Seat s, string pose) => models.TryGetValue(ModelName(s.Kind, s.Row, pose), out var m) ? m : null;
+        private Mesh ModelOf(Seat s, string pose) => models.TryGetValue(ModelName(s.Kind, s.Kind == Kind.Reaper ? s.Row : s.Row + detail, pose), out var m) ? m : null;
 
         private static CombineInstance Place(Seat s, Mesh mesh)
         {

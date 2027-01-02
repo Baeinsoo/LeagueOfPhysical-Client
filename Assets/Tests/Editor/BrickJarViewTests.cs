@@ -222,6 +222,25 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 꼬리는_다른_조각으로_다시_쓰인_엽전을_따라가지_않는다()
+        {
+            using var s = new Stage();
+            s.Run(0.2f);
+            var fx = s.View.Shared.Fx;
+            var look = s.View.Look;
+            var root = s.View.Mine.Root;
+            fx.Release(root, true, 1);
+            s.Run(0.05f);
+            Assert.Greater(fx.TailsAlive, 0, "준비");
+            for (int i = 0; i < BrickJarFx.ShardLimit; i++)
+                fx.Throw(root, true, look.Coin, root.position + Vector3.right * 50f, look.Gold, Vector3.zero, 2f, 1f);
+            s.Run(0.05f);
+            foreach (var v in fx.TailDrawn.Item1.vertices) Assert.Less(v.x - root.position.x, 30f);
+            s.Run(0.4f);
+            Assert.AreEqual(0, fx.TailsAlive);
+        }
+
+        [Test]
         public void 큰_장독_속빛은_두드린_뒤에만_물들고_단계마다_색이_는다()
         {
             using var s = new Stage();

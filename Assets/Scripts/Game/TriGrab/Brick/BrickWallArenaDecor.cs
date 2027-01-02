@@ -124,7 +124,7 @@ namespace LOP
             Clear();
             builtFor = n;
             place.Build(root.transform, n);
-            crowd.Build(root.transform, BrickWallSeats.TowerRadius(Mathf.Max(1, n)) + BrickStagePlace.StandStart);
+            crowd.Build(root.transform, BrickWallSeats.TowerRadius(Mathf.Max(1, n)) + BrickStagePlace.StandStart, BrickWallStageLighting.HighFx);
         }
 
         private void Animate(float now, float dt)

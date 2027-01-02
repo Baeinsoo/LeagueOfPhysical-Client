@@ -370,6 +370,7 @@ namespace LOP
             if (!mine && othersAlive >= OthersShardLimit) return;
             ref var s = ref shards[nextShard];
             nextShard = (nextShard + 1) % shards.Length;
+            if (s.On) tails.Drop(s.Body);
             Hide(ref s);
             s.On = true;
             s.Mine = mine;

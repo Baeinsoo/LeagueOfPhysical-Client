@@ -71,6 +71,22 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 모이는_중에_다른_탑으로_또_모아도_조명이_튀지_않는다()
+        {
+            place.Build(root.transform, 4);
+            float r = BrickWallSeats.TowerRadius(4);
+            place.Focus(new Vector3(0f, BrickWallArenaDecor.CourtY, -r), 3f, 10f);
+            place.Animate(11f);
+            var before = place.LampAim(0);
+            var next = new Vector3(r, BrickWallArenaDecor.CourtY, 0f);
+            place.Focus(next, 3f, 11f);
+            place.Animate(11.01f);
+            Assert.Less(Vector3.Distance(before, place.LampAim(0)), 0.3f, "있던 자리에서 이어 간다");
+            place.Animate(12f);
+            Assert.Less(Vector3.Distance(next, place.LampAim(0)), 0.02f, "새 탑에 닿는다");
+        }
+
+        [Test]
         public void 소개_자리는_내_자리가_어디든_빈_입구에서_경기장을_등진다([Values(2, 4, 8)] int n)
         {
             place.Build(root.transform, n);

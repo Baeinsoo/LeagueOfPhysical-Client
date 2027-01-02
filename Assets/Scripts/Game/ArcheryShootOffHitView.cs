@@ -64,6 +64,7 @@ namespace LOP
         private readonly ArcheryTargetClock targetClock;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly ArcheryHaptics haptics;
+        private readonly ArcheryPlankBoard board;
 
         private readonly ArcheryShotScores scores = new ArcheryShotScores();
         private readonly ArcherySetScores set = new ArcherySetScores();
@@ -76,8 +77,9 @@ namespace LOP
                                       ArcheryCatapultHitFxView fx, ArcheryFeelSettings feel, ArcheryTargetWobble wobble,
                                       IGameDataStore gameDataStore, ISubscriber<WorldEventBatchToC> batchSubscriber,
                                       IArcherySound sound, ArcheryTargetClock targetClock,
-                                      GameFramework.World.EntityRegistry entityRegistry, ArcheryHaptics haptics)
+                                      GameFramework.World.EntityRegistry entityRegistry, ArcheryHaptics haptics, ArcheryPlankBoard board)
         {
+            this.board = board;
             this.haptics = haptics;
             this.targetClock = targetClock;
             this.entityRegistry = entityRegistry;
@@ -371,6 +373,7 @@ namespace LOP
             Record(fireTick, points);
             set.Hear(fireTick);
             scores.Show(shooterId, fireTick, course.IndexAt(fireTick, world.GameplayStartTick), points);
+            if (board.ResultIsOut) { return; }   // 이름표가 이미 말한 점수다 — 글자도 가려져 번쩍임만 남는다
             if (wasShown && points < 10)
             {
                 Big = new ArcheryBigHit(BigTextOf(points, offCenter, feel), ArcheryHitTone.Hit, now);

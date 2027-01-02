@@ -84,11 +84,13 @@ namespace LOP
 
         /// <summary>
         /// 지금 그릴 단계. 절벽 양궁은 결과 화면이 닫히면 다음 과녁을 미리 세워 둔다 — 지난 과녁이 남아 있으면
-        /// 거기에 맞춰 겨누다가 라운드가 열리는 순간 과녁이 바뀐다.
+        /// 거기에 맞춰 겨누다가 라운드가 열리는 순간 과녁이 바뀐다. 세트 맵은 결과 화면에서도 과녁이 보이므로,
+        /// 넓은 화면(<paramref name="onStage"/>)에서 물러나는 중에 바꿔 티가 안 나게 한다.
         /// </summary>
-        public static int DrawnStep(ArcheryCourse course, long tick, long start)
+        public static int DrawnStep(ArcheryCourse course, long tick, long start, bool onStage)
         {
             int step = course.IndexAt(tick, start);
+            if (course.IsSetLanes && onStage) { return step; }
             return course.IsShootOff && step >= 0 ? Mathf.Max(step, course.SeatRoundAt(tick, start)) : step;
         }
 
@@ -109,7 +111,7 @@ namespace LOP
             double renderTick = (runner.tickUpdater.elapsedTime - interval) / interval;
 
             //  어느 단계인지는 틱 단위 사실이라 여기는 정수로 묻는다.
-            int step = DrawnStep(course, (long)System.Math.Floor(renderTick), world.GameplayStartTick);
+            int step = DrawnStep(course, (long)System.Math.Floor(renderTick), world.GameplayStartTick, cameraRig.OnStage);
 
             targets.Clear();
             if (step >= 0 && (course.StepCount == 0 || step < course.StepCount) && board.HidesTarget(step) == false)

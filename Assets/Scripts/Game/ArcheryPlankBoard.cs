@@ -128,6 +128,9 @@ namespace LOP
         /// <summary>세트: 모두의 합계가 드러났나.</summary>
         public bool SumsShown => ShowTime >= Show.SumsDoneAt;
 
+        /// <summary>세트: 합계가 나온 결과를 보는 중인가.</summary>
+        public bool ResultIsOut => IsSet && Showing && SumsShown;
+
         /// <summary>세트: 1등 합계만 남기고 숨을 죽이는 순간(둘이 겨루는 중요한 세트에만).</summary>
         public bool AwaitsTop => Showing && story.OneByOne && ShowTime >= Show.SumsDoneAt - 0.24f && SumsShown == false;
 

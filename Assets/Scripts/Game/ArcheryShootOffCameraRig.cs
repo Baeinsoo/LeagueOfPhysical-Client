@@ -263,7 +263,7 @@ namespace LOP
             long tick = (long)System.Math.Floor(renderTick);
             long start = world.GameplayStartTick;
             bool watching = board.IsOut(playerContext.entityId);
-            int round = watching ? ArcheryTargetView.DrawnStep(course, tick, start) : course.IndexAt(tick, start);
+            int round = watching ? ArcheryTargetView.DrawnStep(course, tick, start, OnStage) : course.IndexAt(tick, start);
             if (round < 0 || round >= course.StepCount || (watching == false && (course.SeatRoundAt(tick, start) != round || board.HasSeen(round))))
             {
                 return false;

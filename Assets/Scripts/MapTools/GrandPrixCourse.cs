@@ -68,8 +68,10 @@ namespace LOP.MapTools
         public static double Floor(double x)
         {
             double y = OpenFloor(x);
-            foreach (Mouth m in Mouths) { if (m.Up == false && m.Covers(x)) { y = -Lower(-y, -m.Rock(x), MouthBlend); } }
-            return y;
+            //  언덕 하나를 두 입구가 나눠 덮는다. 만나는 점에서 두 번 섞이면 턱이 솟으므로 높은 쪽 하나만 섞는다.
+            double rock = double.NegativeInfinity;
+            foreach (Mouth m in Mouths) { if (m.Up == false && m.Covers(x)) { rock = Math.Max(rock, m.Rock(x)); } }
+            return double.IsNegativeInfinity(rock) ? y : -Lower(-y, -rock, MouthBlend);
         }
 
         //  갱도 입구의 바위를 붙이기 전 통로 선.
@@ -86,9 +88,9 @@ namespace LOP.MapTools
         private static double OpenFloor(double x)
         {
             //  마지막 입구는 비탈을 평평하게 파고들어 간다. 바위를 솟게 하면 그 위로 바구니가 지날 때 틈이 없다.
-            if (x > CutFrom && x < CutTo) { return CutY; }
             double y = Mid(x) + Curve(DownPoints, x, ease: false);
             y += (Rail(x) - 4.75 - y) * NearRail(x);
+            if (x > CutFrom && x < CutTo) { y = Lower(y, CutY, CutBlend); }
             double closed = Shut(BedClosed, x);
             return y + (Rail(x) - 0.55 - y) * closed;
         }
@@ -307,7 +309,8 @@ namespace LOP.MapTools
                 Face = face; Opens = opens; Up = up; Top = top; Foot = foot; Lead = lead; this.rock = rock;
             }
 
-            public float LampY => Up ? Foot - 0.45f : Top + 0.45f;
+            /// <summary>경고등이 붙은 기둥 위의 높이.</summary>
+            public float LampY => Foot + (Top - Foot) * 0.6f;
 
             public bool Covers(double x) => rock.Length > 0 && x >= rock[0] - 1e-3 && x <= rock[rock.Length - 2] + 1e-3;
             /// <summary>입구를 덮은 바위의 통로 쪽 높이(<see cref="Covers"/>인 x에서만).</summary>
@@ -316,13 +319,13 @@ namespace LOP.MapTools
 
         //  입구의 바위가 원래 바위와 만나는 골을 둥글게 잇는 폭(m).
         private const double MouthBlend = 1.4;
-        private const double CutFrom = 500.1, CutTo = 505, CutY = -52.5;
+        private const double CutFrom = 495, CutTo = 505, CutY = -52.5, CutBlend = 2;
 
         public static readonly Mouth[] Mouths =
         {
-            new Mouth(456.4f, 1, false, -65.5f, -69.1f, 0f, 451.4, -72.2, 452.8, -68.9, 454, -66.6, 455.2, -65.6, 456.4, -65.5),
-            new Mouth(466.3f, -1, false, -58.5f, -61.75f, 11f, 466.3, -58.5, 467.6, -58.5, 469, -58.8, 470.6, -60),
-            new Mouth(477.9f, 1, false, -61.75f, -64.8f, 0f, 473, -61, 475, -61.55, 476.5, -61.75, 477.9, -61.75),
+            new Mouth(459.2f, 1, false, -63.3f, -67f, 0f, 450.8, -72.5, 452.6, -69.8, 454.6, -67.2, 456.6, -64.9, 458, -63.6, 459.2, -63.3),
+            new Mouth(466.3f, -1, false, -58.5f, -61.75f, 11f, 466.3, -58.5, 467.6, -58.35, 469, -58, 470.2, -57.65, 471, -57.55, 472, -57.55),
+            new Mouth(477.9f, 1, false, -61.75f, -64.8f, 0f, 472, -57.55, 472.8, -57.75, 474, -58.7, 475.2, -60, 476.3, -61.1, 477.1, -61.6, 477.9, -61.75),
             new Mouth(505f, -1, false, -49.6f, -52.5f, 6f),
             new Mouth(485.7f, 1, true, -51.8f, -55.45f, 0f, 474, -44, 477, -53.6, 479, -55.3, 481, -55.45, 485.7, -55.45),
             new Mouth(504.3f, -1, true, -41.4f, -45.15f, 6f, 504.3, -45.15, 505.6, -44.85, 507, -43.9, 508.2, -42.4, 509, -40, 509.6, -35, 510.2, -29, 510.6, -24),
@@ -337,7 +340,7 @@ namespace LOP.MapTools
 
         /// <summary>광차가 구르는 레일 윗면.</summary>
         public static double TubRail(double x)
-            => x > CutFrom ? CutY + RailTop : Lower(OpenFloor(x) + RailTop - Sink(456.4 - x), Curve(HillRail, x, ease: false), 0.5);
+            => x >= CutTo ? CutY + RailTop : Lower(OpenFloor(x) + RailTop - Sink(459.2 - x), Curve(HillRail, x, ease: false), 0.5);
 
         /// <summary>바구니 도르래가 구르는 줄.</summary>
         public static double Cable(double x)
@@ -393,10 +396,10 @@ namespace LOP.MapTools
             return p[i - 1] + (p[i + 1] - p[i - 1]) * (ease ? Smooth(u) : u);
         }
 
-        //  꺾은선을 0.4 m 폭으로 살짝 둥글린다. 양 끝은 그대로 둔다 — 입구 면은 곧게 선다.
+        //  꺾은선을 1.6 m 폭으로 둥글린다. 양 끝은 그대로 둔다 — 입구 면은 곧게 선다.
         private static double Smoothed(double[] p, double x)
         {
-            double w = Math.Min(0.2, Math.Min(x - p[0], p[p.Length - 2] - x)), y = 0;
+            double w = Math.Min(0.8, Math.Min(x - p[0], p[p.Length - 2] - x)), y = 0;
             for (int k = -2; k < 3; k++) { y += Curve(p, x + k * w * 0.5, ease: false); }
             return y / 5;
         }

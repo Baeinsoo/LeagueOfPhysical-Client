@@ -113,17 +113,11 @@ namespace LOP.UI
         public int BowPointerId => controls.BowPointerId;
         public bool CancelActive => controls.CancelActive;
 
-        /// <summary>걷기 스틱을 보이나. 걷는 속도가 0인 코스(한 발 승부·투석기·원형)는 숨긴다 —
+        /// <summary>걷기 스틱을 보이나. 걷는 속도가 0인 코스(한 발 승부·원형)는 숨긴다 —
         /// 그 구석을 스틱이 가져가면 거기서 누른 손가락이 활을 못 든다.</summary>
         public bool ShowMoveStick => course.MoveSpeed > 0f;
 
-        /// <summary>오른쪽 아무 데나 눌러 당기나. 절벽 양궁은 활 버튼만 — 오른쪽 위를 끌어 둘러볼 수 있어야 한다.</summary>
-        public static bool RightSideDrawsFor(ArcheryCourseKind kind)
-            => kind == ArcheryCourseKind.Catapult;
-
-        public bool RightSideDraws => RightSideDrawsFor(config.CourseKind);
-
-        public bool HidesBowHandle => RightSideDraws || course.IsShootOff;
+        public bool HidesBowHandle => course.IsShootOff;
 
         public float BowDiameter => course.IsShootOff ? feel.bowDiameter : ArcheryButtonLayout.BowDiameterOfHeight;
         public float BowHitSlack => course.IsShootOff ? feel.bowHitSlack : ArcheryButtonLayout.HitSlack;
@@ -150,13 +144,13 @@ namespace LOP.UI
         /// <summary>맞은 자리에 띄우는 글.</summary>
         public string PopupText(int points) => "+" + points;
 
-        /// <summary>착탄 기록판을 보이나. 한 발 승부는 결과 화면의 큰 과녁이, 투석기는 띠가 없어 숨긴다.</summary>
+        /// <summary>착탄 기록판을 보이나. 한 발 승부는 결과 화면의 큰 과녁이 대신한다.</summary>
         public static bool ShowsImpactPlot(ArcheryCourseKind kind)
-            => kind.IsShootOff() == false && kind != ArcheryCourseKind.Catapult;
+            => kind.IsShootOff() == false;
 
-        /// <summary>맞은 자리에 "+N"을 띄우나. 투석기는 HUD가 누가 맞혔는지까지("OO +3"), 절벽 양궁은 HUD가 "10점!"을 크게 띄우므로 끈다.</summary>
+        /// <summary>맞은 자리에 "+N"을 띄우나. 절벽 양궁은 HUD가 "10점!"을 크게 띄우므로 끈다.</summary>
         public static bool ShowsHitPopups(ArcheryCourseKind kind)
-            => kind != ArcheryCourseKind.Catapult && kind.IsShootOff() == false;
+            => kind.IsShootOff() == false;
 
         public bool ShowImpactPlot => ShowsImpactPlot(config.CourseKind);
 

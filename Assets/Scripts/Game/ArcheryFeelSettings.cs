@@ -196,7 +196,7 @@ namespace LOP
             public Color32[] colors;
 
             public ArcheryFxBurst ToBurst()
-                => new ArcheryFxBurst(ArcheryFxChannel.Confetti, count, speedMin, speedMax, up, lifeMin, lifeMax, sizeMin, sizeMax, colors);
+                => new ArcheryFxBurst(count, speedMin, speedMax, up, lifeMin, lifeMax, sizeMin, sizeMax, colors);
         }
 
         [Serializable]
@@ -206,7 +206,7 @@ namespace LOP
             public float seconds;
             public Color32 color;
 
-            public ArcheryFxRing ToRing() => new ArcheryFxRing(0f, seconds, 0f, size, color);
+            public ArcheryFxRing ToRing() => new ArcheryFxRing(seconds, size, color);
         }
     }
 }

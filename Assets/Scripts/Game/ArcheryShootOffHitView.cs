@@ -55,7 +55,7 @@ namespace LOP
         private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryArrowStickSystem stickSystem;
         private readonly ArcheryArrowLandings landings;
-        private readonly ArcheryCatapultHitFxView fx;
+        private readonly ArcheryFxView fx;
         private readonly ArcheryFeelSettings feel;
         private readonly ArcheryTargetWobble wobble;
         private readonly IGameDataStore gameDataStore;
@@ -74,7 +74,7 @@ namespace LOP
 
         public ArcheryShootOffHitView(ArcheryCourse course, ArcheryWorld world, GameFramework.Runner.IRunner runner,
                                       ArcheryArrowStickSystem stickSystem, ArcheryArrowLandings landings,
-                                      ArcheryCatapultHitFxView fx, ArcheryFeelSettings feel, ArcheryTargetWobble wobble,
+                                      ArcheryFxView fx, ArcheryFeelSettings feel, ArcheryTargetWobble wobble,
                                       IGameDataStore gameDataStore, ISubscriber<WorldEventBatchToC> batchSubscriber,
                                       IArcherySound sound, ArcheryTargetClock targetClock,
                                       GameFramework.World.EntityRegistry entityRegistry, ArcheryHaptics haptics, ArcheryPlankBoard board)

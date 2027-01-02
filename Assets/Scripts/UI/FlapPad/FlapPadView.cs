@@ -124,7 +124,7 @@ namespace LOP.UI
             button.schedule.Execute(() => button.style.scale = new Scale(Vector3.one)).StartingIn(130);
         }
 
-        //  월드 자리에 글자를 띄워 위로 떠오르며 사라지게 한다(활쏘기 투석기 HUD의 팝업과 같은 방식).
+        //  월드 자리에 글자를 띄워 위로 떠오르며 사라지게 한다.
         private void SpawnMotePopup(FlappyMotePopup popup)
         {
             if (popup.Kind == FlappyMotePopupKind.Loss)

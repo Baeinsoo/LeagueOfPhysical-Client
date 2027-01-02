@@ -139,30 +139,7 @@ namespace LOP.UI
         }
 
         /// <summary>
-        /// 화면 오른쪽 절반 아무 데나 활 버튼인 조작(과녁 팡팡)의 판정. 왼쪽 절반은 <see cref="HitTest"/> 그대로라
-        /// 거기서 끌면 활을 안 들고 둘러보기만 한다.
-        /// </summary>
-        public Hit HitTestRightSideDraws(Vector2 p, bool drawing)
-        {
-            Hit hit = HitTest(p);
-            if (hit == Hit.BowHandle && BowHandleUseless)
-            {
-                hit = Hit.Bow;
-            }
-            if (OnRightSide(p) == false || hit == Hit.BowHandle)
-            {
-                return hit;
-            }
-            //  시위 풀기 버튼을 오른쪽으로 옮겨 둔 사람: 당기는 중에만 버튼이고, 안 보일 땐 여기서도 당긴다.
-            if (hit == Hit.CancelHandle || (hit == Hit.Cancel && drawing))
-            {
-                return hit;
-            }
-            return Hit.Bow;
-        }
-
-        /// <summary>
-        /// 활 버튼만 눌러 당기되, 버튼이 오른쪽에 있으면 옮기기 손잡이를 쓰지 않는 조작(절벽 양궁)의 판정. 손잡이가 살아 있으면
+        /// 버튼이 오른쪽에 있으면 옮기기 손잡이를 쓰지 않는 조작(절벽 양궁)의 판정. 손잡이가 살아 있으면
         /// 살짝 빗나간 엄지가 활 대신 손잡이를 잡고, 오래 쥐는 사이 버튼 자리가 바뀐다.
         /// </summary>
         public Hit HitTestFixedBow(Vector2 p)
@@ -172,10 +149,10 @@ namespace LOP.UI
         }
 
         /// <summary>버튼이 숨은 동안의 판정. 안 보이는 손잡이나 시위 풀기는 눌리지 않고, 활 자리만 미리 쥘 수 있다.</summary>
-        public Hit HitTestHidden(Vector2 p, bool rightSideDraws)
-            => OnBody(Which.Bow, p) || (rightSideDraws && OnRightSide(p)) ? Hit.Bow : Hit.None;
+        public Hit HitTestHidden(Vector2 p)
+            => OnBody(Which.Bow, p) ? Hit.Bow : Hit.None;
 
-        /// <summary>손잡이를 숨기는 조작(과녁 팡팡·절벽 양궁)에서 버튼이 오른쪽에 있으면 손잡이를 안 쓴다. 왼쪽에 옮겨 둔 버튼은 되돌릴 수 있어야 한다.</summary>
+        /// <summary>손잡이를 숨기는 조작(절벽 양궁)에서 버튼이 오른쪽에 있으면 손잡이를 안 쓴다. 왼쪽에 옮겨 둔 버튼은 되돌릴 수 있어야 한다.</summary>
         public bool BowHandleUseless => OnRightSide(Center(Which.Bow));
 
         public bool OnRightSide(Vector2 p) => p.x >= panel.x * 0.5f;

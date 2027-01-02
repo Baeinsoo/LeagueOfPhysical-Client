@@ -43,7 +43,6 @@ namespace LOP
             new Dictionary<(string, long), LineRenderer>();
         private readonly HashSet<(string, long)> trailLive = new HashSet<(string, long)>();
         private Material _trailMaterial;
-        private Material _cupMaterial;
 
         //  안 사라지는 과녁(사거리·한 발 승부)에 꽂힌 화살. 월드의 발사 목록은 3초 뒤 화살을 지우지만
         //  과녁은 그보다 오래 서 있다 — 여러 발이 한 과녁에 꽂혀 있는 것 자체가 보여 줄 내용이라,
@@ -285,12 +284,7 @@ namespace LOP
                     {
                         alive.Remove(key);
                         drawn.Remove(key);
-                        if (target.StaysOnHit)
-                        {
-                            AddSuctionCup(arrow);
-                        }
-                        //  몸에 나란히 붙은 두 발은 벌점이다 — 화살 쪼개기로 치면 관중이 환호한다.
-                        bool didSplit = target.StaysOnHit == false && (course.IsSetLanes == false || mine) && TrySplitEarlier(impact.Wave, impact.Slot, impact.OffsetFromTarget);
+                        bool didSplit = (course.IsSetLanes == false || mine) && TrySplitEarlier(impact.Wave, impact.Slot, impact.OffsetFromTarget);
                         stuck[key] = new StuckArrow(arrow, target, impact.Wave, impact.Slot, impact.OffsetFromTarget);
                         landings.Publish(new ArcheryArrowLanding(shots[i].ShooterId, shots[i].FireTick, ArcheryLandingKind.Target,
                                                                  arrow.transform.position, didSplit));
@@ -467,20 +461,6 @@ namespace LOP
             return gradient;
         }
 
-        //  사과맨에게 붙는 화살은 끝이 분홍 고무 흡착판이다 — 꽂힌 게 아니라 "뽁" 붙은 것으로 보여야 웃긴다.
-        private void AddSuctionCup(GameObject arrow)
-        {
-            var cup = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            cup.name = "SuctionCup";
-            var collider = cup.GetComponent<Collider>();
-            collider.enabled = false;   // Destroy는 프레임 끝까지 남는다 — 그 사이 다른 화살이 걸리지 않게
-            Object.Destroy(collider);
-            cup.transform.SetParent(arrow.transform, false);
-            cup.transform.localScale = new Vector3(0.2f, 0.2f, 0.09f);
-            if (_cupMaterial == null) { _cupMaterial = LOPToonMaterials.Create(new Color(1f, 0.45f, 0.6f)); }
-            cup.GetComponent<MeshRenderer>().sharedMaterial = _cupMaterial;
-        }
-
         //  같은 과녁에 먼저 꽂힌 화살과 거의 겹치면 그 화살을 두 쪽으로 가른다(로빈 후드) — 원래 화살을 숨기고
         //  반쪽 굵기 둘을 좌우로 벌려 세운다. 판정과는 상관없다.
         private bool TrySplitEarlier(int wave, int slot, Vector3 offset)
@@ -633,11 +613,6 @@ namespace LOP
                 _trailMaterial = null;
             }
 
-            if (_cupMaterial != null)
-            {
-                Object.Destroy(_cupMaterial);
-                _cupMaterial = null;
-            }
 
             foreach (var set in _ownerMaterials.Values)
             {

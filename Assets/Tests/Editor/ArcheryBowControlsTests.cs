@@ -94,7 +94,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 과녁_팡팡은_누르자마자_그은_만큼_다_겨눈다()
+        public void 밀림을_안_거르면_누르자마자_그은_만큼_다_겨눈다()
         {
             var cam = new FakeCamera();
             var controls = MakeFeel(cam, ignoreSlip: false);
@@ -272,7 +272,7 @@ namespace LOP.Tests
             Assert.AreEqual(MountedCameraZoom.WideFov, mounted.ReferenceFov);
         }
 
-        //  말 활쏘기는 과녁 팡팡의 새 감도·가속·설정과 상관없이 예전 손맛 그대로다.
+        //  말 활쏘기는 절벽 양궁의 감도·가속·설정과 상관없이 예전 손맛 그대로다.
         [Test]
         public void 말_활쏘기_조준은_설정_감도와_상관없이_예전_그대로다()
         {

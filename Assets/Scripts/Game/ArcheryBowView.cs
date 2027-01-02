@@ -6,7 +6,7 @@ namespace LOP
 {
     /// <summary>
     /// 내 화면에만 보이는 활과 손(1인칭). 당기면 활대가 휘고 시위 잡은 손이 물러나며, 놓으면 시위가 떨린다.
-    /// 판정은 읽기만 한다. 투석기는 평소 3인칭이라 당겨서 1인칭이 된 동안만, 절벽 양궁은 쏘기 전까지 늘 올라와 있다(생김새는 <see cref="ArcheryToyBow"/>).
+    /// 판정은 읽기만 한다. 절벽 양궁은 쏘기 전까지 올라와 있다(생김새는 <see cref="ArcheryToyBow"/>).
     /// </summary>
     public sealed class ArcheryBowView : ILateTickable, System.IDisposable
     {
@@ -23,7 +23,6 @@ namespace LOP
         private readonly CameraController cameraController;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly IPlayerContext playerContext;
-        private readonly GameFramework.Runner.IRunner runner;
         private readonly ArcheryShootOffCameraRig shootOffRig;
 
         private readonly List<Material> materials = new List<Material>();
@@ -42,10 +41,10 @@ namespace LOP
 
         public ArcheryBowView(ArcheryCourse course, CameraController cameraController,
                               GameFramework.World.EntityRegistry entityRegistry, IPlayerContext playerContext,
-                              GameFramework.Runner.IRunner runner, ArcheryShootOffCameraRig shootOffRig)
+                              ArcheryShootOffCameraRig shootOffRig)
         {
             this.course = course; this.cameraController = cameraController; this.entityRegistry = entityRegistry;
-            this.playerContext = playerContext; this.runner = runner; this.shootOffRig = shootOffRig;
+            this.playerContext = playerContext; this.shootOffRig = shootOffRig;
         }
 
         public void LateTick()
@@ -80,11 +79,7 @@ namespace LOP
             //  놓는 순간 시위는 바로 튕겨 돌아온다. 당김은 시뮬 값을 그대로 따라간다.
             draw = drawing ? aim.DrawRatio : 0f;
 
-            //  활을 못 드는 벌을 받는 동안은 활이 화면 아래로 내려간다.
-            var clock = runner?.tickUpdater;
-            bool stunned = clock != null && clock.interval > 0d
-                && (long)System.Math.Floor((clock.elapsedTime - clock.interval) / clock.interval) <= aim.StunnedUntilTick;
-            float goal = stunned ? 0f : course.UsesSharedLane ? shootOffRig.BowUp : 1f;
+            float goal = course.IsShootOff ? shootOffRig.BowUp : 1f;
             raised = Mathf.MoveTowards(raised, goal, RaisePerSecond * Time.deltaTime);
             bool visible = raised > 0.01f;
             if (root.activeSelf != visible) { root.SetActive(visible); }

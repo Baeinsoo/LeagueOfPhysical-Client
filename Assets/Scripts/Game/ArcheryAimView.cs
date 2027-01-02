@@ -18,20 +18,11 @@ namespace LOP
         /// </summary>
         public const float WideFov = 60f;
 
-        //  더 세게 좁힌다(기존 32도) — 90m 과녁이 화면 높이의 2.4%로 너무 작게 보였다는 피드백.
-        //  22도면 같은 거리에서 약 3.5%가 된다.
-        private const float DrawnFov = 22f;
-
-        //  투석기는 덜 좁힌다. 과녁이 좌우 ±30°·위로 25°까지 퍼져 있어 22°면 다음 과녁이 화면 밖이고,
-        //  엄지가 거기까지 갈 거리도 모자란다. 다만 난이도를 낮추려고 40°에서 30°로
-        //  더 좁혀 표적을 크게 보인다 — 표적이 더 오래 떠 있어(3.6초) 다음 과녁으로 옮겨 갈 여유가 있다.
-        private const float CatapultDrawnFov = 30f;
-
         /// <summary>
         /// 만작일 때의 화각(절벽 양궁은 <see cref="ArcheryFeelSettings"/>에 따로 있다). 화면만 바뀐다 — 조준은 카메라가 보는 방향(각도)이라 시뮬·판정은 화각을 모른다.
+        /// 90m 과녁이 화면 높이의 약 3.5%로 보인다.
         /// </summary>
-        public static float DrawnFovFor(ArcheryCourseKind kind)
-            => kind == ArcheryCourseKind.Catapult ? CatapultDrawnFov : DrawnFov;
+        public const float DrawnFov = 22f;
 
         /// <summary>반높이 <paramref name="halfHeight"/>(m)가 이 거리에서 화면에 꽉 차는 화각(도).</summary>
         public static float FovFor(float halfHeight, float distance)
@@ -125,7 +116,7 @@ namespace LOP
             bool shootOff = config.CourseKind.IsShootOff();
             float fov = shootOff
                 ? ShootOffFov(feel, shownDrawRatio, rig.Look, rig.LookFov, rig.Wide)
-                : Mathf.Lerp(WideFov, DrawnFovFor(config.CourseKind), shownDrawRatio);
+                : Mathf.Lerp(WideFov, DrawnFov, shownDrawRatio);
             camera.fieldOfView = Mathf.Lerp(
                 camera.fieldOfView,
                 fov,

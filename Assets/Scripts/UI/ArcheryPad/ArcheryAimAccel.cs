@@ -4,7 +4,7 @@ namespace LOP.UI
 {
     /// <summary>
     /// 조준 가속 — 손가락을 <b>빨리</b> 그을수록 같은 거리에 더 많이 돈다(마우스 가속과 같은 것).
-    /// 투석기 맵은 과녁이 좌우 ±30°·위로 25°까지 퍼져 있어, 당겨서 화면이 좁아지면 엄지가 갈 거리가 모자랐다.
+    /// 당겨서 화면이 좁아지면 1:1로는 엄지가 갈 거리가 모자란다.
     ///
     /// <para><b>천천히 움직이면 정확히 1배다.</b> 과녁 가운데를 노리는 미세 조준은 예전 그대로이고,
     /// 다음 과녁으로 휙 넘어갈 때만 배율이 붙는다.</para>
@@ -59,7 +59,7 @@ namespace LOP.UI
             return 1f + (gain - 1f) * (maxGain - 1f) / (CurveMaxGain - 1f);
         }
 
-        /// <summary>과녁 팡팡 이전의 곡선(초당 0.3 화면까지 1배, 2 화면에서 상한, S자). 말 활쏘기가 그대로 쓴다.</summary>
+        /// <summary>예전 곡선(초당 0.3 화면까지 1배, 2 화면에서 상한, S자). 말 활쏘기가 그대로 쓴다.</summary>
         public static float ClassicGain(float speedInHeightsPerSecond, float maxGain)
         {
             if (maxGain <= 1f)

@@ -44,29 +44,6 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 투석기_잔디는_표적이_나는_곳과_관중석을_덮고_땅보다_낮다()
-        {
-            var pad = ArcheryScenery.CatapultGrass(Vector3.zero, Vector3.forward, 0f);
-            //  3차: 표적은 ±12 m 안에서 나와 옆으로 날아 ±24 m 언저리까지 간다(수박 12 + 3.5 × 3.6) — 그 아래가 허공이면 안 된다.
-            Assert.LessOrEqual(pad.bounds.min.x, -24f);
-            Assert.GreaterOrEqual(pad.bounds.max.x, 24f);
-            Assert.LessOrEqual(pad.bounds.min.z, ArcheryCrowdLayout.BackFrom - 1f);
-            Assert.GreaterOrEqual(pad.bounds.max.z, 56f);
-            Assert.Less(pad.bounds.max.y, 0f, "씬 땅과 같은 높이면 깜빡인다");
-        }
-
-        [Test]
-        public void 투석기_판의_나무는_표적_길과_관중석_밖에_선다()
-        {
-            var pad = ArcheryScenery.CatapultGrass(Vector3.zero, Vector3.forward, 0f);
-            float crowdOuter = ArcheryCrowdLayout.CatapultSideOffset + ArcheryCrowdLayout.RowDepth * ArcheryCrowdLayout.Rows;
-            foreach (var t in ArcheryScenery.TreeSpots(pad.bounds))
-            {
-                Assert.Greater(Mathf.Abs(t.x) - 2.5f, crowdOuter, t.ToString());   // 잎 반지름까지 뺀다
-            }
-        }
-
-        [Test]
         public void 맵이_늦게_떠도_뜬_뒤에_한_번만_입힌다()
         {
             //  게임 스코프가 맵보다 먼저 시작한다(LOPRoom: 스코프 생성 → 러너가 맵 로드) — Start 때는 땅이 없다.

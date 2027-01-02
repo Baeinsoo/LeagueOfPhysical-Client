@@ -18,8 +18,6 @@ namespace LOP
         private readonly ArcheryCourse course;
         private readonly ArcheryConsumed consumed;
         private readonly IUserDataStore userDataStore;
-        private readonly LOP.MasterData.LOPMasterData md;
-        private readonly ArcheryFestivalKit kit;
         private readonly ArcheryPlankBoard board;
         private readonly ArcheryShootOffCameraRig cameraRig;
         private readonly ArcheryTargetWobble wobble;
@@ -34,8 +32,6 @@ namespace LOP
 
         private Material _targetMaterial;
         private Material _trapMaterial;
-        private Mesh _rimMesh;
-        private Material _rimMaterial;
 
         //  절벽 양궁 — 나무 통에 그림을 붙인 과녁과, 움직이는 과녁이 타는 받침 나무.
         private const string DrumName = "drum-face";
@@ -60,8 +56,6 @@ namespace LOP
                                  ArcheryCourse course,
                                  ArcheryConsumed consumed,
                                  IUserDataStore userDataStore,
-                                 LOP.MasterData.LOPMasterData md,
-                                 ArcheryFestivalKit kit,
                                  ArcheryPlankBoard board,
                                  ArcheryShootOffCameraRig cameraRig,
                                  ArcheryTargetWobble wobble, ArcheryTargetClock targetClock, ArcheryFeelSettings feel,
@@ -78,8 +72,6 @@ namespace LOP
             this.course = course;
             this.consumed = consumed;
             this.userDataStore = userDataStore;
-            this.md = md;
-            this.kit = kit;
         }
 
         /// <summary>
@@ -133,29 +125,13 @@ namespace LOP
                 {
                     continue;   // 아직 안 솟았거나 이미 떨어졌다
                 }
-                if (ArcheryCatapultLooks.IsAppleMan(CodeOf(targets[i])))
-                {
-                    continue;
-                }
                 alive.Add(key);
 
                 //  공만 있던 시절엔 이 변수가 늘 구(sphere)였다 — 이제 판도 그리므로 모양을
                 //  가리지 않는 이름을 쓴다(sphere라는 이름의 변수가 판을 들고 있으면 헷갈린다).
                 if (drawn.TryGetValue(key, out var visual) == false || visual == null)
                 {
-                    string code = CodeOf(targets[i]);
-                    if (code != null && ArcheryCatapultLooks.IsFestival(code))
-                    {
-                        if (kit.TryBuild(code, out var modeled))
-                        {
-                            visual = modeled;
-                        }
-                        else
-                        {
-                            visual = ArcheryCatapultLooks.BuildPlaceholder(code, targets[i].Radius);
-                        }
-                    }
-                    else if (targets[i].Shape == ArcheryTargetShape.Face)
+                    if (targets[i].Shape == ArcheryTargetShape.Face)
                     {
                         visual = course.IsShootOff && feel.targetFace != null ? BuildDrum(targets[i].Radius, legs: targets[i].BobAmplitude <= 0f) : BuildFace(targets[i]);
                     }
@@ -164,22 +140,7 @@ namespace LOP
                         visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                         Object.Destroy(visual.GetComponent<Collider>());   // 그림일 뿐이다 — 판정은 서버가 한다
                     }
-                    if (targets[i].PointsMultiplier > 1 && visual.name != DrumName)
-                    {
-                        AddGoldenRim(visual, targets[i].Radius);
-                    }
                     drawn[key] = visual;
-                }
-
-                //  투석기 그림은 색·크기를 스스로 정했다 — 자리와 방향만 준다.
-                bool festival = visual.name.StartsWith("catapult-");
-                if (festival)
-                {
-                    var target = targets[i];
-                    visual.transform.position = ArcheryTargetMotion.PositionAt(target, renderTick, (float)interval);
-                    //  접시는 판정과 같은 각으로 돌고 종·피냐타는 흔들린다 — 조합은 한 곳(RotationAt)에만 둔다.
-                    visual.transform.rotation = ArcheryCatapultLooks.RotationAt(target, CodeOf(target), renderTick, (float)interval);
-                    continue;
                 }
 
                 if (visual.name == DrumName)
@@ -232,7 +193,7 @@ namespace LOP
             }
             for (int i = 0; i < stale.Count; i++)
             {
-                DestroyDrawn(drawn[stale[i]]);
+                Object.Destroy(drawn[stale[i]]);
                 drawn.Remove(stale[i]);
             }
             bool shown = cameraRig.HidesTarget == false;
@@ -345,54 +306,6 @@ namespace LOP
 
         private static readonly Color WoodBrown = ArcheryShapeBuilder.Hex("#8A5A34");
 
-        //  표적 종류 id → 데이터 code. 투석기가 아니면 null(웨이브·사거리·한 발 승부 과녁은 생김새가 없다).
-        private string CodeOf(in ArcheryTarget target)
-            => course.IsCatapult ? md.Tables.TbArcheryTarget.GetOrDefault(target.KindId)?.Code : null;
-
-        //  황금 타임 과녁의 금빛 테두리. 사수를 보는 고리 하나다.
-        private void AddGoldenRim(GameObject visual, float radius)
-        {
-            if (_rimMesh == null)
-            {
-                const int points = 33;
-                var ring = new Vector3[points];
-                var thick = new float[points];
-                for (int i = 0; i < points; i++)
-                {
-                    float angle = i * 2f * Mathf.PI / (points - 1);
-                    ring[i] = new Vector3(0f, Mathf.Sin(angle), Mathf.Cos(angle));
-                    thick[i] = 0.07f;
-                }
-                var tube = new ArcheryTubeMesh("ArcheryGoldenRim", points);
-                tube.Set(ring, thick);
-                _rimMesh = tube.Mesh;
-                _rimMaterial = LOPToonMaterials.Create(new Color(1f, 0.78f, 0.1f));
-            }
-            var rim = new GameObject("golden-rim");
-            rim.transform.SetParent(visual.transform, false);
-            rim.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-            rim.transform.localScale = Vector3.one * (radius * 1.15f);
-            rim.AddComponent<MeshFilter>().sharedMesh = _rimMesh;
-            rim.AddComponent<MeshRenderer>().sharedMaterial = _rimMaterial;
-        }
-
-        //  재질을 스스로 만든 그림을 지울 때 여럿이 같이 쓰는 테두리 재질까지 지우지 않게 먼저 뗀다.
-        private static void DestroyDrawn(GameObject visual)
-        {
-            if (visual != null && visual.name == DrumName)
-            {
-                Object.Destroy(visual);
-                return;
-            }
-            var rim = visual != null ? visual.transform.Find("golden-rim") : null;
-            if (rim != null)
-            {
-                rim.SetParent(null, false);
-                Object.Destroy(rim.gameObject);
-            }
-            ArcheryCatapultLooks.DestroyVisual(visual);
-        }
-
         //  판은 띠마다 원판을 하나씩 겹쳐 그린다. 가장 바깥이 뒤, 가운데가 앞이다.
         //  유니티 실린더는 y축으로 2만큼 길고 반지름이 0.5라, 지름 배율은 (반경 x 2)이고
         //  y 배율이 곧 두께의 절반이다.
@@ -485,7 +398,7 @@ namespace LOP
         {
             foreach (var pair in drawn)
             {
-                DestroyDrawn(pair.Value);
+                Object.Destroy(pair.Value);
             }
             drawn.Clear();
 
@@ -499,14 +412,6 @@ namespace LOP
             {
                 Object.Destroy(_trapMaterial);
                 _trapMaterial = null;
-            }
-
-            if (_rimMesh != null)
-            {
-                Object.Destroy(_rimMesh);
-                Object.Destroy(_rimMaterial);
-                _rimMesh = null;
-                _rimMaterial = null;
             }
 
             if (_drumMesh != null)

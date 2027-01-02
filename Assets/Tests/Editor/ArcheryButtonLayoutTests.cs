@@ -47,34 +47,6 @@ namespace LOP.Tests
             Assert.LessOrEqual(h.y + hr, safe.yMax + eps, what + " 손잡이 아래");
         }
 
-        //  ── 오른쪽 아무 데나 당기기(과녁 팡팡) ──────────────────────
-
-        [Test]
-        public void 오른쪽_절반은_아무_데나_활이고_왼쪽은_둘러보기다()
-        {
-            var layout = new Layout(Wide, Full(Wide));
-
-            Assert.AreEqual(Hit.Bow, layout.HitTestRightSideDraws(new Vector2(1000f, 200f), drawing: false));
-            Assert.AreEqual(Hit.Bow, layout.HitTestRightSideDraws(new Vector2(1880f, 1040f), drawing: false));
-            Assert.AreEqual(Hit.Bow, layout.HitTestRightSideDraws(layout.HandleCenter(Which.Bow), drawing: false), "옮기기 손잡이가 누름을 먹었다");
-            Assert.AreEqual(Hit.None, layout.HitTestRightSideDraws(new Vector2(900f, 200f), drawing: false));
-            Assert.AreEqual(Hit.CancelHandle, layout.HitTestRightSideDraws(layout.HandleCenter(Which.Cancel), drawing: false));
-            Assert.AreEqual(Hit.Cancel, layout.HitTestRightSideDraws(layout.Center(Which.Cancel), drawing: true));
-            Assert.AreEqual(Hit.None, layout.HitTest(new Vector2(1000f, 200f)), "다른 코스까지 바뀌었다");
-        }
-
-        [Test]
-        public void 오른쪽으로_옮겨_둔_시위_풀기는_당기는_중에만_버튼이다()
-        {
-            var layout = new Layout(Wide, Full(Wide));
-            layout.MoveTo(Which.Cancel, new Vector2(1100f, 300f));
-            Vector2 at = layout.Center(Which.Cancel);
-
-            Assert.IsTrue(layout.OnRightSide(at));
-            Assert.AreEqual(Hit.Cancel, layout.HitTestRightSideDraws(at, drawing: true));
-            Assert.AreEqual(Hit.Bow, layout.HitTestRightSideDraws(at, drawing: false));
-        }
-
         [Test]
         public void 버튼이_숨은_동안에는_안_보이는_손잡이가_안_눌린다()
         {
@@ -82,19 +54,9 @@ namespace LOP.Tests
             layout.MoveTo(Which.Cancel, new Vector2(1100f, 300f));
             layout.MoveTo(Which.Bow, new Vector2(500f, 700f));
 
-            Assert.AreEqual(Hit.Bow, layout.HitTestHidden(layout.HandleCenter(Which.Cancel), rightSideDraws: true));
-            Assert.AreEqual(Hit.None, layout.HitTestHidden(layout.HandleCenter(Which.Cancel), rightSideDraws: false));
-            Assert.AreEqual(Hit.Bow, layout.HitTestHidden(layout.Center(Which.Bow), rightSideDraws: true), "왼쪽에 옮겨 둔 활 버튼");
-            Assert.AreEqual(Hit.None, layout.HitTestHidden(new Vector2(100f, 200f), rightSideDraws: true));
-        }
-
-        [Test]
-        public void 과녁_팡팡만_오른쪽_아무_데나_당긴다()
-        {
-            foreach (ArcheryCourseKind kind in System.Enum.GetValues(typeof(ArcheryCourseKind)))
-            {
-                Assert.AreEqual(kind == ArcheryCourseKind.Catapult, LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(kind), kind.ToString());
-            }
+            Assert.AreEqual(Hit.None, layout.HitTestHidden(layout.HandleCenter(Which.Cancel)));
+            Assert.AreEqual(Hit.Bow, layout.HitTestHidden(layout.Center(Which.Bow)), "왼쪽에 옮겨 둔 활 버튼");
+            Assert.AreEqual(Hit.None, layout.HitTestHidden(new Vector2(100f, 200f)));
         }
 
         //  버튼은 왼쪽, 손잡이는 가운데 선 너머인 자리 — 여기서 손잡이를 잃으면 버튼을 되돌릴 수 없다.
@@ -106,7 +68,7 @@ namespace LOP.Tests
 
             Assert.IsTrue(layout.OnRightSide(layout.HandleCenter(Which.Bow)));
             Assert.IsFalse(layout.BowHandleUseless);
-            Assert.AreEqual(Hit.BowHandle, layout.HitTestRightSideDraws(layout.HandleCenter(Which.Bow), drawing: false));
+            Assert.AreEqual(Hit.BowHandle, layout.HitTestFixedBow(layout.HandleCenter(Which.Bow)));
         }
 
         [Test]

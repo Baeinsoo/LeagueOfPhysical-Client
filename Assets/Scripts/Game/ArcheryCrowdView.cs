@@ -2,21 +2,17 @@ using System.Collections.Generic;
 using GameFramework;
 using MessagePipe;
 using UnityEngine;
-using UnityEngine.UIElements;
 using VContainer.Unity;
 
 namespace LOP
 {
     /// <summary>
-    /// 절벽 양궁·투석기 사냥의 관중석 — 양옆에 코드 인형 관중을 세우고, 경기에 반응하게 한다.
+    /// 절벽 양궁의 관중석 — 양옆에 코드 인형 관중을 세우고, 경기에 반응하게 한다.
     /// 화살이 관중석에 실제로 꽂히면 가장 가까운 관객 머리에 화살을 붙인다. 모두 연출이다(판정 무관).
     /// 맵 씬이 뜬 뒤(<see cref="ArcheryCourse.SharedLane"/>이 생긴 뒤) 처음 도는 프레임에 만든다.
     /// </summary>
     public class ArcheryCrowdView : IStartable, System.IDisposable
     {
-        private const string PanelSettingsResource = "UI/WorldSpaceNameplatePanelSettings";
-        private static readonly string[] SignTexts = { "{k}P 결혼해줘", "{k}P야 과녁은 저기", "10점!!", "{k}P 파이팅", "엄마 나 TV 나와" };
-
         private readonly ArcheryCourse course;
         private readonly ArcheryWorld world;
         private readonly GameFramework.Runner.IRunner runner;
@@ -32,7 +28,6 @@ namespace LOP
         private ArcheryCrowdLayout layout;
         private ArcheryCrowdDirector director;
         private Mesh arrowMesh;
-        private readonly List<ArcheryTarget> hitScratch = new List<ArcheryTarget>();
         private readonly List<Fan> fans = new List<Fan>();
         private readonly List<Vector3> heads = new List<Vector3>();
         private readonly List<Collider> colliders = new List<Collider>();
@@ -119,7 +114,7 @@ namespace LOP
 
         public void Apply()
         {
-            if (course.UsesSharedLane == false)
+            if (course.IsShootOff == false)
             {
                 return;
             }
@@ -146,9 +141,8 @@ namespace LOP
             int index = course.IndexAt(tick, start);
             bool inRound = index >= 0 && index < course.StepCount;
 
-            //  마지막 라운드는 결과가 나올 때까지만 조용하다. 한 발 승부만의 연출이다 —
-            //  투석기는 과녁 줄이 없어 MultiplierAt·RoundCloseTick을 부르면 안 된다.
-            bool hush = course.IsShootOff && inRound && course.MultiplierAt(index) >= 2 && tick < course.RoundCloseTick(index, start);
+            //  마지막 라운드는 결과가 나올 때까지만 조용하다.
+            bool hush = inRound && course.MultiplierAt(index) >= 2 && tick < course.RoundCloseTick(index, start);
             director.BaseMood = hush ? ArcheryCrowdMood.Hush : ArcheryCrowdMood.Idle;
 
             if (hasIndex && index != lastIndex && index >= course.StepCount && lastIndex >= 0 && lastIndex < course.StepCount)
@@ -169,7 +163,7 @@ namespace LOP
             var fan = fans[i];
             var seat = layout.Seats[i];
             var pose = ArcheryCrowdPose.At(director.MoodOf(i, now), now, seat.Phase);
-            fan.Root.position = seat.Position + Vector3.up * (pose.Lift * seat.Scale) + (seat.Facing * Vector3.right) * pose.Sway;
+            fan.Root.position = seat.Position + Vector3.up * pose.Lift + (seat.Facing * Vector3.right) * pose.Sway;
             fan.LeftArm.localRotation = Quaternion.AngleAxis(-pose.LeftArmDegrees, Vector3.forward);
             fan.RightArm.localRotation = Quaternion.AngleAxis(pose.RightArmDegrees, Vector3.forward);
             if (pose.Gray != fan.Gray)
@@ -186,16 +180,14 @@ namespace LOP
             {
                 return false;
             }
-            layout = course.IsShootOff
-                ? ArcheryCrowdLayout.BuildFestival(lane.Value.ShooterPosition, lane.Value.Forward)
-                : ArcheryCrowdLayout.Build(lane.Value.ShooterPosition, lane.Value.Forward, ArcheryCrowdLayout.CatapultSideOffset);
+            layout = ArcheryCrowdLayout.BuildFestival(lane.Value.ShooterPosition, lane.Value.Forward);
             director = new ArcheryCrowdDirector(layout.Seats.Count, () => Random.value);
             root = new GameObject("ArcheryCrowd");
 
             foreach (var step in layout.Steps)
             {
-                var box = Part(PrimitiveType.Cube, root.transform, step.Size, course.IsShootOff ? ArcheryShapeBuilder.Hex(step.Size.y > 2f && step.Size.y < 3f || step.Size.y < 1f ? "#B07A45" : "#C38C54")
-                               : new Color(0.55f, 0.47f, 0.4f), keepCollider: true);
+                var box = Part(PrimitiveType.Cube, root.transform, step.Size, ArcheryShapeBuilder.Hex(step.Size.y > 2f && step.Size.y < 3f || step.Size.y < 1f ? "#B07A45" : "#C38C54"),
+                               keepCollider: true);
                 box.SetPositionAndRotation(step.Center, step.Rotation);
                 var collider = box.GetComponent<Collider>();
                 colliders.Add(collider);
@@ -215,44 +207,13 @@ namespace LOP
 
             for (int i = 0; i < layout.Seats.Count; i++)
             {
-                fans.Add(course.IsShootOff ? BuildFestivalFan(layout.Seats[i], i) : BuildFan(layout.Seats[i], lane.Value.ShooterPosition));
-                heads.Add(layout.Seats[i].Position + Vector3.up * (HeadHeight * layout.Seats[i].Scale));
+                fans.Add(BuildFestivalFan(layout.Seats[i], i));
+                heads.Add(layout.Seats[i].Position + Vector3.up * HeadHeight);
             }
             return true;
         }
 
-        private Fan BuildFan(ArcheryCrowdSeat seat, Vector3 shooterPosition)
-        {
-            var fanRoot = new GameObject("Fan").transform;
-            fanRoot.SetParent(root.transform, false);
-            fanRoot.SetPositionAndRotation(seat.Position, seat.Facing);
-            fanRoot.localScale = Vector3.one * seat.Scale;
-
-            Color shirt = ArcheryCrowdLayout.Shirts[seat.Shirt];
-            Color skin = ArcheryCrowdLayout.Skins[seat.Skin];
-            var body = Part(PrimitiveType.Capsule, fanRoot, new Vector3(0.5f, 0.55f, 0.35f), shirt);
-            body.localPosition = new Vector3(0f, 0.55f, 0f);
-            var head = Part(PrimitiveType.Sphere, fanRoot, Vector3.one * 0.36f, skin);
-            head.localPosition = new Vector3(0f, 1.3f, 0f);
-
-            var fan = new Fan
-            {
-                Root = fanRoot,
-                LeftArm = Arm(fanRoot, -0.28f, skin),
-                RightArm = Arm(fanRoot, 0.28f, skin),
-                Body = body.GetComponent<Renderer>(),
-                Shirt = shirt,
-            };
-
-            if (seat.Sign >= 0)
-            {
-                Vector3 signWorldPosition = fanRoot.TransformPoint(0f, 2.0f, 0.1f);
-                BuildSign(fanRoot, signWorldPosition, shooterPosition, SignText(seat.Sign, course.RosterCount));
-            }
-            return fan;
-        }
-
-        private float HeadHeight => course.IsShootOff ? 1.65f : 1.3f;
+        private const float HeadHeight = 1.65f;
 
         //  동글동글한 몸에 모자를 쓴 관객.
         private Fan BuildFestivalFan(ArcheryCrowdSeat seat, int index)
@@ -312,73 +273,11 @@ namespace LOP
             return mat;
         }
 
-        private void BuildSign(Transform fanRoot, Vector3 signWorldPosition, Vector3 shooterPosition, string text)
-        {
-            var panelSettings = Resources.Load<PanelSettings>(PanelSettingsResource);
-            if (panelSettings == null)
-            {
-                Debug.LogError($"[ArcheryCrowdView] 리소스 로드 실패: {PanelSettingsResource}");
-                return;
-            }
-            //  패널 값이 세팅된 뒤 OnEnable이 패널을 빌드하도록 꺼 둔 채로 만들고 켠다(이름표와 같은 순서).
-            var go = new GameObject("Sign");
-            go.SetActive(false);
-            go.transform.SetParent(fanRoot, false);
-            go.transform.localPosition = new Vector3(0f, 2.0f, 0.1f);
-            //  월드 패널은 +Z가 보는 사람 반대쪽일 때 읽힌다 — +Z를 사수 자리 → 팻말 수평 방향으로.
-            Vector3 away = signWorldPosition - shooterPosition;
-            away.y = 0f;
-            go.transform.rotation = Quaternion.LookRotation(away.normalized);
-            var document = go.AddComponent<UIDocument>();
-            document.panelSettings = panelSettings;
-            document.worldSpaceSize = new Vector2(140f, 40f);   // 100px = 1m → 1.4m × 0.4m
-            go.SetActive(true);
-
-            var label = new Label(text);
-            label.style.flexGrow = 1f;
-            label.style.backgroundColor = new Color(1f, 0.99f, 0.96f);
-            label.style.color = new Color(0.17f, 0.12f, 0.23f);
-            label.style.fontSize = 22f;
-            label.style.unityTextAlign = TextAnchor.MiddleCenter;
-            document.rootVisualElement.Add(label);
-        }
-
-        //  팻말 번호는 판 시작 때 정한 참가자 수만큼 돌려 쓴다(HUD 이름 "{n}P"와 같은 번호).
-        private static string SignText(int sign, int rosterCount)
-        {
-            int k = rosterCount <= 0 ? 1 : sign % rosterCount + 1;
-            return SignTexts[sign % SignTexts.Length].Replace("{k}", k.ToString());
-        }
-
         private void OnWorldEventBatch(WorldEventBatchToC msg)
         {
             foreach (var rec in msg.Events)
             {
-                if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryHit)
-                {
-                    if (director == null)
-                    {
-                        continue;
-                    }
-                    var hit = (ArcheryTargetHitEvent)WorldEventWire.FromWire(rec);
-                    if (course.IsCatapult)
-                    {
-                        float now = Time.time;
-                        if (hit.stunUntilTick > 0)
-                        {
-                            director.React(ArcheryCrowdMood.Boo, 0.7f, 1.5f, now);   // 새 둥지·응원 깃발·어린이 풍선을 쏘다니
-                        }
-                        else if (runner?.tickUpdater != null
-                                 && ArcheryCatapultHits.TryLocate(course, world.GameplayStartTick, (float)runner.tickUpdater.interval,
-                                                                  hit, hitScratch, out var target, out _)
-                                 && ArcherySoundRules.IsBigHit(target))
-                        {
-                            director.React(ArcheryCrowdMood.Cheer, 0.8f, 1.6f, now); // 대박(황금 종·피냐타)과 사과맨의 사과
-                        }
-                        continue;   // 같은 묶음의 다음 사건도 봐야 한다
-                    }
-                }
-                else if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryRoundResult)
+                if (rec.EventCase == WorldEventToC.EventOneofCase.ArcheryRoundResult)
                 {
                     var result = (ArcheryRoundResultEvent)WorldEventWire.FromWire(rec);
                     //  해설과 같은 분류 — 해설은 "접전"인데 관중은 "대역전"으로 반응하는 어긋남이 없게.

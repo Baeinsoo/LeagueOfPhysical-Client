@@ -25,7 +25,7 @@ namespace LOP
         private readonly ArcheryShootOffReactionView reactionView;
         private readonly ArcheryShootOffCameraRig cameraRig;
         private readonly IPlayerContext playerContext;
-        private readonly ArcheryCatapultHitFxView fx;
+        private readonly ArcheryFxView fx;
         private readonly ArcheryFeelSettings feel;
 
         private readonly Dictionary<string, Rig> rigs = new Dictionary<string, Rig>();
@@ -74,7 +74,7 @@ namespace LOP
 
         public ArcheryPlankView(ArcheryCourse course, ActorRegistry actorRegistry, ArcheryPlankBoard board, ArcheryPlankCast cast,
                                 ArcheryShootOffReactionView reactionView, ArcheryShootOffCameraRig cameraRig,
-                                IPlayerContext playerContext, ArcheryCatapultHitFxView fx, ArcheryFeelSettings feel)
+                                IPlayerContext playerContext, ArcheryFxView fx, ArcheryFeelSettings feel)
         {
             this.fx = fx; this.feel = feel;
             this.course = course; this.actorRegistry = actorRegistry; this.board = board; this.cast = cast;

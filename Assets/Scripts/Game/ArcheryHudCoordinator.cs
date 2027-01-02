@@ -64,10 +64,6 @@ namespace LOP
             {
                 windowManager.Open<ArcheryShootOffHudView>().SetLeaveCallback(() => AskAndLeaveAsync().Forget());
             }
-            else if (course.IsCatapult)
-            {
-                windowManager.Open<ArcheryCatapultHudView>();
-            }
             CommonHudWindows.Open(windowManager);
             _opened = true;
         }

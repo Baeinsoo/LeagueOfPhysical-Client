@@ -74,7 +74,7 @@ namespace LOP.UI
         /// <param name="bodyRelativeMove">참이면 스틱을 카메라 기준으로 돌리지 않고 그대로 넘긴다(말 활쏘기: 위 = 말 앞, 좌우 = 돌리기).</param>
         /// <param name="feel">감도 숫자(말 활쏘기는 안 쓴다). null이면 기본값.</param>
         /// <param name="ignorePressSlip">누르는 순간 엄지가 밀린 작은 움직임을 조준에 쓰지 않는다(절벽 양궁).</param>
-        /// <param name="classicAim">참이면 과녁 팡팡의 새 감도·가속·설정을 쓰지 않는다(말 활쏘기 — 조준 도움이 옛 값에 맞춰져 있다).</param>
+        /// <param name="classicAim">참이면 절벽 양궁의 감도·가속·설정을 쓰지 않는다(말 활쏘기 — 조준 도움이 옛 값에 맞춰져 있다).</param>
         public ArcheryBowControls(IBowInput input, IAimCamera camera, System.Func<float> drawRatio, System.Action<bool> onRelease,
                                   float referenceFov = ArcheryAimView.WideFov, bool bodyRelativeMove = false,
                                   bool classicAim = false, ArcheryFeelSettings feel = null, bool ignorePressSlip = false)
@@ -459,7 +459,7 @@ namespace LOP.UI
         }
 
         //  데스크톱 편의: 스페이스를 누르고 있는 동안 활 버튼을 누른 것과 같다. 마우스로는 화면을
-        //  끌어 겨눈다(과녁 팡팡의 오른쪽 절반은 마우스도 활을 든다 — 스페이스를 먼저 누르면 겨누기만 한다) — 마우스 하나로 버튼을 누르면 겨누는 손이 없어지기 때문이다.
+        //  끌어 겨눈다 — 마우스 하나로 버튼을 누르면 겨누는 손이 없어지기 때문이다.
         //  Escape는 시위 풀기 버튼이다 — 당기는 중이면 안 쏘고 내려놓고, 그 뒤 스페이스를 떼도 안 쏜다.
         private void PollSpace(UnityEngine.InputSystem.Keyboard keyboard)
         {
@@ -580,7 +580,7 @@ namespace LOP.UI
         //  끈 만큼 시야를 돌린다. 화각으로 감도가 보정돼 당길수록 저절로 정밀해지고,
         //  빨리 그은 만큼 가속 배율이 위에 곱해진다(천천히 움직이면 1배).
         /// <summary>끈 거리 → 각도의 기본 배율. 1이면 손가락 밑 물체가 손가락을 그대로 따라온다(1:1).
-        /// 10-18 사람 판 "더 빠릿하게" — 투석기 표적이 넓게 흩어져 1:1로는 엄지가 못 따라간다.</summary>
+        /// 10-18 사람 판 "더 빠릿하게".</summary>
         public const float DragBaseGain = 1.8f;
         private const float ClassicDragBaseGain = 1.6f;
         /// <summary>위아래만 더 곱한다 — 엄지가 위아래로 움직일 수 있는 거리가 좌우보다 짧다.</summary>

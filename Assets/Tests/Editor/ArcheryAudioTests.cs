@@ -42,17 +42,17 @@ namespace LOP.Tests
         [Test]
         public void 한_프레임에_큰_소리부터_네_개까지_같은_소리는_한_번만()
         {
-            audio.Play(ArcherySfx.Pop, 0.3f);
-            audio.Play(ArcherySfx.Plate, 0.3f);
-            audio.Play(ArcherySfx.Melon, 0.3f);
-            audio.Play(ArcherySfx.Balloon, 0.3f);
+            audio.Play(ArcherySfx.Draw, 0.3f);
+            audio.Play(ArcherySfx.Wrong, 0.3f);
+            audio.Play(ArcherySfx.Thunk, 0.3f);
+            audio.Play(ArcherySfx.Heartbeat, 0.3f);
             audio.Play(ArcherySfx.Release, 0.3f);
             audio.Play(ArcherySfx.Release, 1f);
             audio.LateTick();
 
             Assert.AreEqual(ArcheryAudio.MaxPerFrame, played.Count);
             Assert.AreEqual(("ArcherySfx_Release", 1f), played[0]);
-            Assert.IsFalse(played.Exists(p => p.clip == "ArcherySfx_Pop"), "분위기 소리가 맞은 소리를 밀어냈다");
+            Assert.IsFalse(played.Exists(p => p.clip == "ArcherySfx_Draw"), "분위기 소리가 맞은 소리를 밀어냈다");
         }
 
         [Test]
@@ -62,40 +62,6 @@ namespace LOP.Tests
             audio.Play(ArcherySfx.Release);
             audio.LateTick();
             Assert.IsEmpty(played);
-        }
-
-        //  과녁 표에 새 종류가 생기면 여기 소리도 골라야 한다.
-        [TestCase("WaterBalloon", ArcherySfx.Balloon)]
-        [TestCase("Watermelon", ArcherySfx.Melon)]
-        [TestCase("Plate", ArcherySfx.Plate)]
-        [TestCase("Rocket", ArcherySfx.Rocket)]
-        [TestCase("GoldenBell", ArcherySfx.Bell)]
-        [TestCase("Pinata", ArcherySfx.Pinata)]
-        [TestCase("AppleManApple", ArcherySfx.Crunch)]
-        [TestCase(null, ArcherySfx.Thunk)]
-        public void 과녁마다_제_소리(string code, ArcherySfx expected)
-        {
-            Assert.AreEqual(expected, ArcherySoundRules.HitOf(code, isTrap: false));
-            Assert.AreEqual(ArcherySfx.Wrong, ArcherySoundRules.HitOf(code, isTrap: true));
-        }
-
-        [Test]
-        public void 이어_맞힐수록_음이_올라가고_다섯_번째에서_멈춘다()
-        {
-            Assert.IsNull(ArcherySoundRules.ComboOf(0));
-            Assert.IsNull(ArcherySoundRules.ComboOf(1));
-            Assert.AreEqual(ArcherySfx.Combo1, ArcherySoundRules.ComboOf(2));
-            Assert.AreEqual(ArcherySfx.Combo4, ArcherySoundRules.ComboOf(5));
-            Assert.AreEqual(ArcherySfx.Combo4, ArcherySoundRules.ComboOf(12));
-            Assert.AreEqual(ArcherySfx.Suction, ArcherySoundRules.HitOf("AppleManBody", isTrap: true));
-        }
-
-        [Test]
-        public void 관중은_대박에_환호하고_금지물에_야유한다()
-        {
-            Assert.IsNull(ArcherySoundRules.CrowdOf(false, false));
-            Assert.AreEqual(ArcherySfx.Cheer, ArcherySoundRules.CrowdOf(false, true));
-            Assert.AreEqual(ArcherySfx.Boo, ArcherySoundRules.CrowdOf(true, false));
         }
     }
 }

@@ -17,15 +17,12 @@ namespace LOP
         private readonly ArcheryArrowStickSystem stickSystem;
         private readonly ArcheryImpactLog impactLog;
         private readonly IPlayerContext playerContext;
-        private readonly ArcheryWorld world;
-        private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly ArcheryHaptics haptics;
         private readonly ArcheryCourse course;
 
         public ArcheryHitHandler(ArcheryConsumed consumed, ISubscriber<WorldEventBatchToC> batchSubscriber,
                                  ArcheryArrowStickSystem stickSystem, ArcheryImpactLog impactLog,
                                  IPlayerContext playerContext,
-                                 ArcheryWorld world, GameFramework.World.EntityRegistry entityRegistry,
                                  ArcheryHaptics haptics, ArcheryCourse course)
         {
             this.course = course;
@@ -34,8 +31,6 @@ namespace LOP
             this.stickSystem = stickSystem;
             this.impactLog = impactLog;
             this.playerContext = playerContext;
-            this.world = world;
-            this.entityRegistry = entityRegistry;
             this.haptics = haptics;
         }
 
@@ -56,7 +51,6 @@ namespace LOP
                 //  이 사건은 "어느 화살이 박혔나"와 "누가 몇 점을 먹었나"만 말해 준다.
                 consumed.MarkArrow(hit.shooterId, hit.fireTick);
                 RecordMyImpact(hit);
-                ApplyStun(hit);
                 //  내 적중만 손에 알린다 — 성한 과녁은 한 번, 함정은 짧게 두 번(ArcheryHapticRules).
                 //  절벽 양궁은 화면에서 꽂히는 순간 ArcheryShootOffHitView가 알린다.
                 if (course.IsShootOff == false) { haptics.Hit(hit, playerContext.entityId); }
@@ -92,27 +86,6 @@ namespace LOP
 
             var offset = ArcheryImpactLog.ToFaceOffset(impact.OffsetFromTarget, target.Facing, target.Radius);
             impactLog.Add(impact.Wave, new ArcheryImpactLog.Shot(offset, hit.points, world));
-        }
-
-        /// <summary>
-        /// 쏘면 안 되는 것을 맞힌 벌을 내 세계에도 건다. 서버는 이미 그 틱부터 활을 막았다 — 사건이 늦게 오므로
-        /// 그 사이 내가 예측으로 쏜 화살은 서버에 없다. 화면에서 지운다(<see cref="ArcheryWorld.CancelShots"/>).
-        /// </summary>
-        private void ApplyStun(ArcheryTargetHitEvent hit)
-        {
-            if (hit.stunUntilTick <= 0)
-            {
-                return;
-            }
-            var aim = entityRegistry.Get(hit.shooterId)?.Get<ArcheryAim>();
-            if (aim != null && aim.StunnedUntilTick < hit.stunUntilTick)
-            {
-                aim.StunnedUntilTick = hit.stunUntilTick;
-            }
-            if (hit.shooterId == playerContext.entityId)
-            {
-                world.CancelShots(hit.shooterId, hit.hitTick, hit.stunUntilTick);
-            }
         }
     }
 }

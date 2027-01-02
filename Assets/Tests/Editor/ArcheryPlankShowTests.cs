@@ -34,6 +34,36 @@ namespace LOP.Tests
             Assert.Less(surfaced + 1f, show.Length);
         }
 
+        [Test]
+        public void 세트에서_떨어져도_물_위로_솟은_다음에_넘어간다()
+        {
+            const float fallSpeed = 1.9f;
+            var story = new ArcherySetStory(new[] { new ArcherySetEnd("a", 28, 0, 8), new ArcherySetEnd("b", 20, 5, 0) }, 30, decided: true);
+            var show = new ArcheryResultShow(story);
+            float surfaced = ArcheryPlankShow.FallAt(5, 5, show) + ArcheryPlankShow.SurfaceAt / fallSpeed;
+            Assert.Less(surfaced + 0.2f, show.Length);
+        }
+
+        private static ArcheryPlankPose Hero(ArcherySetHero hero, float age)
+            => ArcheryPlankPoses.At(new ArcheryPlankMoment { Now = 1f + age, FallAge = -1f, SinceStep = 9f, Spread = 0.8f, Hero = hero, HeroAge = age });
+
+        [Test]
+        public void 벼랑_끝_1등은_만세를_하고_한_칸_남은_사람은_휘청이다_한숨을_쉰다()
+        {
+            Assert.AreEqual(ChibiExpression.Cheer, Hero(ArcherySetHero.Clutch, 0.8f).Face);
+            Assert.Less(Hero(ArcherySetHero.Clutch, 0.8f).ArmLeft, -40f);
+            Assert.AreEqual(ChibiExpression.Surprise, Hero(ArcherySetHero.NearMiss, 0.1f).Face);
+            Assert.AreEqual(ChibiExpression.Joy, Hero(ArcherySetHero.NearMiss, ArcheryPlankPoses.StaggerSeconds + 0.1f).Face);
+        }
+
+        [Test]
+        public void 벌어지기_직전에는_몸을_움츠린다()
+        {
+            var still = ArcheryPlankPoses.At(new ArcheryPlankMoment { FallAge = -1f, SinceStep = 9f, Pending = true });
+            var braced = ArcheryPlankPoses.At(new ArcheryPlankMoment { FallAge = -1f, SinceStep = 9f, Pending = true, Brace = 1f });
+            Assert.Less(braced.Stretch.y, still.Stretch.y);
+        }
+
         private static ArcheryPlankPose Falling(float age) => ArcheryPlankPoses.At(new ArcheryPlankMoment
         {
             Now = 3f + age, Spread = 1f, FallAge = age, SinceStep = age, Yaw = 180f,

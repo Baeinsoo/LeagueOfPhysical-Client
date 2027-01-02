@@ -10,6 +10,16 @@
     opacity: 0;
 }
 
+.shootoff-dim {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    background-color: rgb(12, 20, 44);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.15s;
+}
+.is-dim .shootoff-dim { opacity: 0.45; }
+
 /* 몇 번째 화살인지와 남은 시간. */
 .shootoff-top-row { position: absolute; left: 0; right: 0; top: 14px; align-items: center; }
 .shootoff-top {
@@ -112,6 +122,7 @@
     display: none;
 }
 .shootoff-big-hit.is-bull { font-size: 118px; color: rgb(255, 226, 90); }
+.shootoff-big-hit.is-perfect { font-size: 156px; color: rgb(255, 210, 62); }
 .shootoff-big-hit.is-miss { color: rgb(255, 179, 171); }
 
 /* 남의 화살이 꽂힌 자리의 "이름 9". */

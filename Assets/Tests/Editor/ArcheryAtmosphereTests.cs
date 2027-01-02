@@ -14,6 +14,15 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 세트가_지날수록_노을이_지고_둘만_남으면_더_진다()
+        {
+            Assert.AreEqual(0f, ArcheryAtmosphere.DuskAt(0, false));
+            Assert.Greater(ArcheryAtmosphere.DuskAt(2, false), ArcheryAtmosphere.DuskAt(1, false));
+            Assert.Greater(ArcheryAtmosphere.DuskAt(1, true), ArcheryAtmosphere.DuskAt(1, false));
+            Assert.AreEqual(1f, ArcheryAtmosphere.DuskAt(9, true));
+        }
+
+        [Test]
         public void 되돌리면_원래_값()
         {
             bool fog = RenderSettings.fog;

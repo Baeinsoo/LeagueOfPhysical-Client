@@ -245,7 +245,7 @@ namespace LOP
         private bool IsOwnerless(ArcheryTarget target)
         {
             string owner = ArcheryLanes.OwnerOf(world.EntityRegistry, board.Ids, target.SlotIndex);
-            return owner == null || board.IsOut(owner);
+            return owner == null || (board.IsOut(owner) && board.KeepsTarget(owner, target.WaveIndex) == false);
         }
 
         //  세트 맵: 과녁 테두리가 주인 색이다.

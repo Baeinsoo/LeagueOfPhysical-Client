@@ -38,11 +38,12 @@ namespace LOP
         private float look;
         private float lookFov;
         private Vector3 lookAt;
-        private float star;
-        private Vector3 starSeat;
+        private float focus;
+        private Vector3 focusSeat;
+        private float focusCount = 1f;
         private int doneRound = -1;
         private float doneAt;
-        private const float StarSeconds = 0.3f;
+        private const float FocusSeconds = 0.28f;
         /// <summary>세 발을 다 쏘고 제 과녁을 보는 시간(화살이 날아가는 시간 포함), 그 뒤 옆 레인까지 넓히는 시간.</summary>
         private const float OwnTargetSeconds = 1.3f;
         private const float SpreadSeconds = 0.5f;
@@ -82,7 +83,7 @@ namespace LOP
         /// 바다 쪽에서 모두의 얼굴과 발판을 담는 자리. 사람이 많을수록 물러나고, <paramref name="sea"/>(0→1)만큼 아래로
         /// 바다까지 넓혀 담는다. <paramref name="top"/>과 <paramref name="bottom"/>은 담을 위아래 끝(시안 치수). 화각 <paramref name="fov"/>, 화면 가로세로 비 <paramref name="aspect"/>에 맞춘다.
         /// </summary>
-        public static Pose StagePose(Vector3 center, Vector3 forward, int count, float sea, float fov, float aspect,
+        public static Pose StagePose(Vector3 center, Vector3 forward, float count, float sea, float fov, float aspect,
                                      float top = 4.4f, float bottom = -1.3f)
         {
             forward.y = 0f;
@@ -133,8 +134,11 @@ namespace LOP
         /// <summary>결과를 보는 넓은 화면에 얼마나 가 있나(0~1).</summary>
         public float Wide => course.IsShootOff ? wide : 0f;
 
-        /// <summary>사람들을 보는 중인가. 바로 뒤에 겹치는 큰 과녁과 꽂힌 화살은 이때 치운다.</summary>
-        public bool HidesTarget => Wide > 0.5f;
+        /// <summary>사람들을 보는 중인가.</summary>
+        public bool OnStage => Wide > 0.5f;
+
+        /// <summary>한 발 맵은 사람들 바로 뒤에 큰 과녁이 겹쳐 이때 치운다. 세트 맵은 레인이 나뉘어 있어 누가 잘 쐈는지 그대로 보인다.</summary>
+        public bool HidesTarget => OnStage && course.IsSetLanes == false;
 
         /// <summary>카메라가 내 머리 둘레를 지나는 중인가. 이때 내 몸을 그리면 머리카락 속이 보인다.</summary>
         public bool InsideMyHead => course.IsShootOff && movedBack < HeadDepth;
@@ -166,7 +170,7 @@ namespace LOP
         private void ApplyWide(bool drawing)
         {
             bool goal = drawing == false && WantsWide();
-            wide = Mathf.MoveTowards(wide, goal ? 1f : 0f, Time.deltaTime / feel.wideSeconds);
+            wide = Mathf.MoveTowards(wide, goal ? 1f : 0f, Time.deltaTime / (course.IsSetLanes ? feel.setWideSeconds : feel.wideSeconds));
             var lane = course.SharedLane;
             if (lane.HasValue)
             {
@@ -175,13 +179,13 @@ namespace LOP
                 var camera = cameraController.MainCamera;
                 Pose result = StagePose(lane.Value.ShooterPosition, lane.Value.Forward, board.RosterCount, Ease(sea), feel.stageFov,
                                         camera != null ? camera.aspect : 16f / 9f);
-                //  아슬아슬하게 버틴 한 명에게 다가갔다가 물러난다.
-                bool onStar = board.OnStar && reactionView.TryGetSeat(board.Star, out starSeat);
-                star = Mathf.MoveTowards(star, onStar ? 1f : 0f, Time.deltaTime / StarSeconds);
-                if (star > 0f)
+                //  아슬아슬하게 버틴 한 명이나 마주 보는 둘에게 다가갔다가 물러난다.
+                bool close = TryFocus(ref focusSeat, ref focusCount);
+                focus = Mathf.MoveTowards(focus, close ? 1f : 0f, Time.deltaTime / FocusSeconds);
+                if (focus > 0f)
                 {
-                    Pose near = StagePose(starSeat, lane.Value.Forward, 1, 0f, feel.stageFov, camera != null ? camera.aspect : 16f / 9f, 3.1f, -0.9f);
-                    float k = Ease(star);
+                    Pose near = StagePose(focusSeat, lane.Value.Forward, focusCount, 0f, feel.stageFov, camera != null ? camera.aspect : 16f / 9f, 3.1f, -0.9f);
+                    float k = Ease(focus);
                     result = new Pose(Vector3.Lerp(result.position, near.position, k), Quaternion.Slerp(result.rotation, near.rotation, k));
                 }
                 float w = Ease(wide);
@@ -198,6 +202,36 @@ namespace LOP
                                                  Quaternion.Slerp(Quaternion.LookRotation(toward), result.rotation, w));
                 cameraController.ShotWeight = Mathf.Max(Ease(look), w);
             }
+        }
+
+        //  비출 것이 없으면 있던 자리에서 물러나도록 값을 그대로 둔다.
+        private bool TryFocus(ref Vector3 seat, ref float count)
+        {
+            if (board.OnStar && reactionView.TryGetSeat(board.Star, out var star))
+            {
+                seat = star;
+                count = 1f;
+                return true;
+            }
+            if (board.OnDuel == false)
+            {
+                return false;
+            }
+            Vector3 first = default, last = default;
+            int found = 0;
+            foreach (var id in board.Ids)
+            {
+                if (board.IsOut(id) || reactionView.TryGetSeat(id, out var at) == false) { continue; }
+                last = at;
+                if (found++ == 0) { first = at; }
+            }
+            if (found == 0)
+            {
+                return false;
+            }
+            seat = (first + last) * 0.5f;
+            count = Vector3.Distance(first, last) / ArcheryShootOffSeats.SpacingMeters + 1f;
+            return true;
         }
 
         //  내 화살을 쏘고 나면 과녁을 크게 본다 — 내 화살이 어디 꽂혔고 남들이 어디 꽂는지가 다음 볼거리다.

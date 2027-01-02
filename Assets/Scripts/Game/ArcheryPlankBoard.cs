@@ -34,9 +34,6 @@ namespace LOP
         }
     }
 
-    /// <summary>다음 세트 앞에 보여 주는 예고.</summary>
-    public enum ArcheryHeadsUp { None, Duel, Final }
-
     /// <summary>
     /// 절벽 양궁 — 모두의 발판이 화면에서 몇 칸 남았는지 세고, 쭈욱·어라·풍덩이 일어나는 순간을 알린다.
     /// <para>칸을 깎는 값은 라운드 결과 사건에서 얻는다(점수 스냅샷은 따로 와서 연출보다 먼저 숫자가 줄어 버린다).
@@ -48,7 +45,7 @@ namespace LOP
         /// <summary>판 중간에 들어와 본 적 없는 탈락자 — 이미 바다에 떠 있는 것으로 그린다.</summary>
         private const float LongAgo = 60f;
         /// <summary>세트는 떨어지는 장면을 이만큼 빠르게 돌린다.</summary>
-        private const float SetFallSpeed = 1.5f;
+        private const float SetFallSpeed = 1.9f;
 
         private sealed class Entry
         {
@@ -75,7 +72,8 @@ namespace LOP
         private int stepsHeard;
         private int tenPush;        // 이번 라운드에 누가 10점을 쏘아 모두가 더 잃는 칸
         private int shownRound = -1;
-        private ArcheryHeadsUp headsUp;
+        private ArcherySetStory story;
+        private readonly List<ArcherySetEnd> ends = new List<ArcherySetEnd>();
         private float openedAt = float.NegativeInfinity;
         private bool opened;        // 결과를 하나라도 받았나
         private bool lastRound;
@@ -127,7 +125,44 @@ namespace LOP
         public bool IsDecided => decidedTold;
 
         /// <summary>세트: 모두의 합계가 드러났나.</summary>
-        public bool SumsShown => ShowTime >= ArcheryResultShow.SumAt(Show.Shooters - 1, Show.Shooters);
+        public bool SumsShown => ShowTime >= Show.SumsDoneAt;
+
+        /// <summary>세트: 1등 합계만 남기고 숨을 죽이는 순간(둘이 겨루는 중요한 세트에만).</summary>
+        public bool AwaitsTop => Showing && story.OneByOne && ShowTime >= Show.SumsDoneAt - 0.24f && SumsShown == false;
+
+        /// <summary>세트: 발판이 벌어지기 직전에 움찔하는 정도(0~1).</summary>
+        public float Brace
+        {
+            get
+            {
+                float left = Show.StepAt(0) - ShowTime;
+                return Showing && IsSet && Show.MostLost > 0 && left > 0f ? Mathf.Clamp01(1f - left / BraceSeconds) : 0f;
+            }
+        }
+        private const float BraceSeconds = 0.17f;
+
+        /// <summary>세트: 누가 떨어지거나 아슬아슬하게 버텨 크게 보여 주는 결과인가.</summary>
+        public bool IsKeySet => IsSet && story.IsKey;
+
+        /// <summary>세트: 이번 결과에서 떨어지는 사람 수.</summary>
+        public int Falls => IsSet ? story.Falls : 0;
+
+        /// <summary>절벽 위에 남은 사람 수.</summary>
+        public int AliveCount
+        {
+            get
+            {
+                int alive = 0;
+                foreach (var pair in entries)
+                {
+                    if (float.IsNaN(pair.Value.FellAt) && IsPresent(pair.Key)) { alive++; }
+                }
+                return alive;
+            }
+        }
+
+        /// <summary>여럿이 시작해 둘만 남았나.</summary>
+        public bool IsFinalTwo => RosterCount > 2 && decidedTold == false && AliveCount == 2;
 
         /// <summary>승부가 난 뒤의 우승자. 아직이거나, 비겼거나, 아무도 안 남았으면 null.</summary>
         public string Champion { get; private set; }
@@ -145,7 +180,7 @@ namespace LOP
         public bool IsSet => course != null && course.IsSetLanes;
 
         /// <summary>다음에 쏠(또는 지금 쏘는) 라운드. 막 끝나 결과를 기다리는 라운드는 아직 지금 라운드다.</summary>
-        private int ComingRound => shownRound >= 0 || course == null ? shownRound + 1 : course.ClosedTicks.Count;
+        public int ComingRound => shownRound >= 0 || course == null ? shownRound + 1 : course.ClosedTicks.Count;
 
         /// <summary>그 라운드에 한 사람이 잃을 수 있는 가장 많은 칸.</summary>
         private int MostLossAt(int round) => rules.MaxLoss + TenPushSteps + rules.ExtraAt(round);
@@ -162,14 +197,21 @@ namespace LOP
         private float FallAgeOf(Entry e) => (lastNow - e.FellAt) * FallSpeed;
 
         /// <summary>아슬아슬하게 버텨 카메라가 크게 비추는 한 명. 없으면 null.</summary>
-        public string Star { get; private set; }
+        public string Star => IsSet ? story.HeroId : null;
+        public ArcherySetHero Hero => IsSet ? story.Hero : ArcherySetHero.None;
 
-        /// <summary>그 한 명을 비추는 중인가. 발판이 다 벌어지고 잠깐 뒤부터 예고가 나오기 전까지.</summary>
-        public bool OnStar => Star != null && ShowTime >= Show.StepsDoneAt + 0.15f && ShowTime < StarEnd;
-        private float StarEnd => Show.Length - (headsUp == ArcheryHeadsUp.None ? 0f : ArcheryResultShow.HeadsUpSeconds);
+        /// <summary>그 한 명의 장면이 시작된 뒤 지난 시간(초). 아직이면 음수.</summary>
+        public float StarAge => Star == null || Showing == false ? -1f
+            : ShowTime - (Hero == ArcherySetHero.Clutch ? Show.StepAt(0) + 0.1f : Show.StepsDoneAt);
 
-        /// <summary>지금 보여 줄 다음 세트 예고.</summary>
-        public ArcheryHeadsUp HeadsUp => Showing && ShowTime >= Show.Length - ArcheryResultShow.HeadsUpSeconds ? headsUp : ArcheryHeadsUp.None;
+        public bool OnStar => StarAge >= 0f;
+
+        /// <summary>둘만 남아 서로 마주 보는 중인가. 떨어지는 장면 뒤에 온다.</summary>
+        public bool OnDuel => Showing && IsSet && story.Duel && ShowTime >= Show.Length - ArcheryResultShow.DuelSeconds;
+
+        /// <summary>이번 결과에서 떨어진 사람의 과녁은 그 결과를 다 볼 때까지 세워 둔다.</summary>
+        public bool KeepsTarget(string id, int round)
+            => Showing && round == shownRound && id != null && entries.TryGetValue(id, out var e) && e.InRound && e.Loss > 0;
 
         /// <summary>이 판에서 누가 10점을 쏘면 못 쏜 사람이 더 잃는 칸. 혼자 하는 판에는 없는 규칙이라 0이다.</summary>
         public int TenPushSteps => course != null && RosterCount > 1 ? rules.TenPush : 0;
@@ -337,40 +379,29 @@ namespace LOP
                 most = Mathf.Max(most, Mathf.Min(e.Loss, Before(e)));   // 서버도 남은 칸까지만 센다
                 someoneFalls |= e.Loss > 0 && e.Loss >= Before(e);
             }
-            Star = null;
-            headsUp = ArcheryHeadsUp.None;
-            Show = IsSet ? SetShow(result, most, someoneFalls)
+            story = default;
+            Show = IsSet ? SetShow(result)
                  : new ArcheryResultShow(result.placements.Count, most, someoneFalls, tenPush,
                                          firstOrLast: lastRound || result.roundIndex == 0);
             opened = true;
         }
 
         //  서버(ArcheryRoundSystem)와 같은 재료로 셈해야 다음 과녁이 서는 때와 연출이 끝나는 때가 맞는다.
-        private ArcheryResultShow SetShow(ArcheryRoundResultEvent result, int most, bool someoneFalls)
+        private ArcheryResultShow SetShow(ArcheryRoundResultEvent result)
         {
+            ends.Clear();
             int alive = 0;
-            int starLeft = 0, starLoss = 0;
-            string star = null;
             foreach (var p in result.placements)
             {
                 var e = entries[p.ShooterId];
                 int loss = Mathf.Min(e.Loss, Before(e));
                 int left = Before(e) - loss;
                 if (left > 0) { alive++; }
-                //  가장 적게 남은 사람, 같으면 더 많이 잃은 사람.
-                if (rules.IsCloseCall(left, loss) && (star == null || left < starLeft || (left == starLeft && loss > starLoss)))
-                {
-                    (star, starLeft, starLoss) = (p.ShooterId, left, loss);
-                }
+                ends.Add(new ArcherySetEnd(p.ShooterId, p.Points, loss, left));
             }
-            int shooters = result.placements.Count;
             bool decided = lastRound || alive == 0 || (RosterCount > 1 && alive <= 1);
-            if (decided == false && rules.NeedsHeadsUp(result.roundIndex, shooters, alive))
-            {
-                headsUp = alive == 2 && shooters > 2 ? ArcheryHeadsUp.Duel : ArcheryHeadsUp.Final;
-            }
-            if (someoneFalls == false) { Star = star; }   // 떨어지는 사람이 있으면 그쪽을 본다
-            return ArcheryResultShow.ForSet(shooters, most, someoneFalls, star != null, headsUp != ArcheryHeadsUp.None);
+            story = new ArcherySetStory(ends, course.PerfectSum, decided);
+            return new ArcheryResultShow(story);
         }
 
         //  첫 결과 전에는 지난 시간이 무한대라, 안 떨어지는 사람(무한대)과도 "지났다"가 돼 버린다.

@@ -16,21 +16,21 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 둘만_남으면서_막판이면_둘_다_알린다()
-        {
-            StringAssert.Contains("막판", ArcheryShootOffHudViewModel.HeadsUpToast(ArcheryHeadsUp.Duel, 2));
-            StringAssert.Contains("2칸", ArcheryShootOffHudViewModel.HeadsUpToast(ArcheryHeadsUp.Duel, 2));
-            Assert.AreEqual("둘만 남았다!", ArcheryShootOffHudViewModel.HeadsUpToast(ArcheryHeadsUp.Duel, 0));
-            StringAssert.StartsWith("막판!", ArcheryShootOffHudViewModel.HeadsUpToast(ArcheryHeadsUp.Final, 2));
-        }
-
-        [Test]
         public void 라운드_규칙은_막판이_먼저고_10점_안내는_둘째에만_한다()
         {
-            StringAssert.Contains("2칸 더", ArcheryShootOffHudViewModel.RuleToast(3, true, 2, 0, false));
             StringAssert.Contains("10점", ArcheryShootOffHudViewModel.RuleToast(1, false, 0, 1, false));
             Assert.IsNull(ArcheryShootOffHudViewModel.RuleToast(2, false, 0, 1, false));
             Assert.AreEqual("마지막 한 발!", ArcheryShootOffHudViewModel.RuleToast(4, false, 0, 1, true));
+        }
+
+        [Test]
+        public void 세트_맵은_처음과_막판이_시작할_때만_규칙을_말한다()
+        {
+            StringAssert.Contains("합계", ArcheryShootOffHudViewModel.RuleToast(0, true, 0, 0, false, 4));
+            Assert.IsNull(ArcheryShootOffHudViewModel.RuleToast(1, true, 0, 0, false, 4));
+            Assert.AreEqual("막판! 1등이 아니면 2칸 더!", ArcheryShootOffHudViewModel.RuleToast(3, true, 2, 0, false, 4));
+            Assert.IsNull(ArcheryShootOffHudViewModel.RuleToast(4, true, 4, 0, false, 4));
+            Assert.IsNull(ArcheryShootOffHudViewModel.RuleToast(11, true, 18, 0, true, 4));
         }
 
         [Test]
@@ -66,22 +66,14 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 세트는_합계와_벌어질_칸을_말한다()
+        public void 세트는_큰일만_말한다()
         {
-            string Set(string me, int roster, int round, params (string id, int points)[] sums)
-            {
-                var list = new List<ArcheryRoundPlacement>();
-                foreach (var s in sums) { list.Add(new ArcheryRoundPlacement(s.id, s.points > 0, Vector2.zero, 0f, 0, s.points)); }
-                return ArcheryShootOffHudViewModel.SetToast(list, me, roster, id => "[" + id + "]", new ArcherySteps(5, 5, 0, 4, 2, 27), round);
-            }
-            Assert.AreEqual("1등 28점, 나 26점 · 2칸 벌어져요", Set("b", 3, 0, ("a", 28), ("b", 26), ("c", 20)));
-            Assert.AreEqual("1등 28점, 나 26점 · 4칸 벌어져요", Set("b", 3, 3, ("a", 28), ("b", 26), ("c", 20)), "막판 벌칙까지");
-            Assert.AreEqual("내가 1등! 나는 무사해!", Set("a", 2, 0, ("a", 28), ("b", 26)));
-            Assert.AreEqual("공동 1등! 나는 무사해!", Set("a", 3, 0, ("a", 28), ("b", 28), ("c", 20)));
-            Assert.AreEqual("모두 같은 점수! 모두 무사해요", Set("a", 2, 0, ("a", 0), ("b", 0)));
-            Assert.AreEqual("[a] 1등!", Set("z", 3, 0, ("a", 28), ("b", 26)));
-            Assert.AreEqual("27점보다 3점 모자라서 3칸 벌어져요", Set("a", 1, 0, ("a", 24)));
-            Assert.AreEqual("좋아요! 발판이 그대로예요", Set("a", 1, 0, ("a", 29)));
+            Assert.AreEqual("민트 탈락!", ArcheryShootOffHudViewModel.FallToast(1, "민트"));
+            Assert.AreEqual("민트, 나 탈락!", ArcheryShootOffHudViewModel.FallToast(2, "민트, 나"));
+            Assert.AreEqual("3명 탈락!", ArcheryShootOffHudViewModel.FallToast(3, "민트, 나, 콩"));
+            Assert.AreEqual("벼랑 끝 1등!", ArcheryShootOffHudViewModel.HeroToast(ArcherySetHero.Clutch, "나", true));
+            Assert.AreEqual("민트, 벼랑 끝 1등!", ArcheryShootOffHudViewModel.HeroToast(ArcherySetHero.Clutch, "민트", false));
+            Assert.AreEqual("민트, 1칸 남기고 버텼다!", ArcheryShootOffHudViewModel.HeroToast(ArcherySetHero.NearMiss, "민트", false));
         }
 
         [Test]

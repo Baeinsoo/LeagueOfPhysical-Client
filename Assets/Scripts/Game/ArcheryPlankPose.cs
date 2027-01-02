@@ -50,10 +50,17 @@ namespace LOP
         public bool Champion;
         /// <summary>모두의 발판이 벌어지기 직전의 정적 — 10점을 쏜 사람은 씩 웃고, 못 쏜 사람은 제 발판을 내려다본다.</summary>
         public bool Smug, Dread;
-        /// <summary>합계가 드러나기 전 — 서로 눈치를 본다.</summary>
+        /// <summary>합계가 드러나기 전.</summary>
         public bool Waiting;
-        /// <summary>아슬아슬하게 버텨 카메라가 다가온 사람.</summary>
-        public bool Star;
+        /// <summary>졌다는 것을 알고 축 처졌다. 곧 제 발판이 벌어진다.</summary>
+        public bool Sad;
+        /// <summary>카메라가 다가와 비추는 사람의 사연과, 그 장면이 시작된 뒤 지난 시간(초).</summary>
+        public ArcherySetHero Hero;
+        public float HeroAge;
+        /// <summary>발판이 벌어지기 직전에 움찔하는 정도(0~1).</summary>
+        public float Brace;
+        /// <summary>많이 벌어질수록 가만히 있어도 불안해하나.</summary>
+        public bool Uneasy;
         /// <summary>둘만 남아 상대를 노려본다.</summary>
         public bool Duel;
     }
@@ -65,6 +72,9 @@ namespace LOP
         private const float ClosedGap = 0.31f, OpenGap = 0.86f;
         private const float HipDrop = 0.56f;
         private const float RiseInAir = 0.45f;
+        private const float UneasySpread = 0.28f, FlusteredSpread = 0.55f;
+        /// <summary>아슬아슬하게 버틴 사람이 휘청이는 시간.</summary>
+        public const float StaggerSeconds = 0.65f;
         private const float Gravity = 26f;
         private const float Rad = Mathf.Rad2Deg;
 
@@ -83,6 +93,7 @@ namespace LOP
                 Stretch = new Vector3(1f + (squash - lag) * 0.6f, 1f - squash + lag, 1f),
                 Face = ChibiExpression.Normal,
             };
+            if (m.Brace > 0f) { pose.Stretch = Vector3.Scale(pose.Stretch, new Vector3(1f + 0.12f * m.Brace, 1f - 0.16f * m.Brace, 1f)); }
             if (m.Champion)
             {
                 pose.OnPlanks = false;
@@ -106,11 +117,8 @@ namespace LOP
             }
             else if (m.Waiting)
             {
-                //  좌우를 힐끔거린다.
-                float look = Mathf.Sin(m.Now * 4.5f + m.Phase * 1.3f);
-                pose.Yaw += look * 32f;
-                pose.Face = look > 0f ? ChibiExpression.Normal : ChibiExpression.Surprise;
-                Raise(ref pose, 0.9f);
+                //  숨을 죽이고 안절부절. 몸은 과녁을 본 채다.
+                Raise(ref pose, 0.35f + Mathf.Sin(m.Now * 9f + m.Phase) * 0.06f);
             }
             else if (m.Duel)
             {
@@ -119,7 +127,24 @@ namespace LOP
                 pose.Roll = Mathf.Sin(m.Now * 6f + m.Phase) * 2f;
                 Raise(ref pose, 0.55f);
             }
-            else if (m.Star && m.SinceStep > 0.95f)
+            else if (m.Hero == ArcherySetHero.Clutch)
+            {
+                //  다리는 찢어진 채로 만세.
+                pose.Face = m.HeroAge < 0.4f ? ChibiExpression.Surprise : ChibiExpression.Cheer;
+                pose.Lift += Mathf.Abs(Mathf.Sin(m.Now * 11f)) * 0.07f * Scale;
+                Raise(ref pose, -1.25f + Mathf.Sin(m.Now * 15f) * 0.25f);
+            }
+            else if (m.Hero == ArcherySetHero.NearMiss && m.HeroAge < StaggerSeconds)
+            {
+                //  떨어질 듯 휘청휘청.
+                pose.Face = ChibiExpression.Surprise;
+                pose.Roll = Mathf.Sin(m.HeroAge * 19f) * 19f * Mathf.Exp(-1.6f * m.HeroAge);
+                pose.Arms = 1f;
+                float flap = Mathf.Sin(m.HeroAge * 38f) * 1.1f;
+                pose.ArmLeft = (-0.1f + flap) * Rad;
+                pose.ArmRight = (-0.1f - flap) * Rad;
+            }
+            else if (m.Hero == ArcherySetHero.NearMiss)
             {
                 //  휴… 이마를 쓸어내린다.
                 pose.Face = ChibiExpression.Joy;
@@ -127,6 +152,17 @@ namespace LOP
                 pose.Arms = 1f;
                 pose.ArmLeft = 0.9f * Rad;
                 pose.ArmRight = -0.95f * Rad;
+            }
+            else if (m.Sad)
+            {
+                pose.Nod = 14f;
+                Raise(ref pose, 0.9f);
+            }
+            else if (m.Brace > 0f)
+            {
+                pose.Face = ChibiExpression.Surprise;
+                pose.Nod = 20f * m.Brace;
+                Raise(ref pose, 0.3f);
             }
             else if (m.Dread)
             {
@@ -161,6 +197,16 @@ namespace LOP
                 pose.Face = ChibiExpression.Joy;
                 pose.Roll = Mathf.Sin(m.Now * 9f) * 0.09f * Rad;
                 Raise(ref pose, -1.1f + Mathf.Sin(m.Now * 9f) * 0.35f);
+            }
+            else if (m.Uneasy && k > FlusteredSpread)
+            {
+                pose.Face = ChibiExpression.Surprise;
+                pose.Roll = Mathf.Sin(m.Now * 4.2f + m.Phase) * 1.7f;
+                Raise(ref pose, 0.15f + Mathf.Sin(m.Now * 8f + m.Phase) * 0.22f);
+            }
+            else if (m.Uneasy && k > UneasySpread)
+            {
+                Raise(ref pose, 0.5f);
             }
             return pose;
         }

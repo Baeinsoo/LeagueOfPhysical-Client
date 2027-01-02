@@ -69,6 +69,7 @@ namespace LOP.UI
             _leave.style.display = _viewModel.CanLeave ? DisplayStyle.Flex : DisplayStyle.None;
 
             _shootOff.EnableInClassList("is-stage", _viewModel.OnStage);
+            _shootOff.EnableInClassList("is-dim", _viewModel.Dimmed);
             _top.style.visibility = string.IsNullOrEmpty(_viewModel.RoundLabel) ? Visibility.Hidden : Visibility.Visible;
             _round.text = _viewModel.RoundLabel;
             _timeFill.style.width = new StyleLength(new Length(_viewModel.TimeLeft01 * 100f, LengthUnit.Percent));
@@ -302,6 +303,7 @@ namespace LOP.UI
             }
             _bigHit.text = text;
             _bigHit.EnableInClassList("is-bull", tone == ArcheryHitTone.Bull);
+            _bigHit.EnableInClassList("is-perfect", tone == ArcheryHitTone.Perfect);
             _bigHit.EnableInClassList("is-miss", tone == ArcheryHitTone.Miss);
             _bigHit.style.scale = new Scale(new Vector3(scale, scale, 1f));
             _bigHit.style.opacity = alpha;

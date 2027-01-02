@@ -362,7 +362,7 @@ namespace LOP
                     feel.AddKick(1f);
                     feel.AddShake(1.2f);
                     feel.AddPunch(1f);
-                    feel.Pause(0.09f);
+                    feel.Pause(0.04f);
                     Crowd(p, 1.5f, 2.4f, now);
                     break;
                 case CueKind.Clang:

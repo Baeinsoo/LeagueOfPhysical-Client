@@ -80,7 +80,7 @@ namespace LOP.MapTools
             double y = Mid(x) + Curve(UpPoints, x, ease: false);
             //  광차 비탈: 앞은 조금 높여 숨 돌릴 틈을 주고, 마지막 오르막은 낮춰 위아래로 번갈아 피하게 한다.
             y += 0.6 * Smooth((x - 459) / 4) * (1 - Smooth((x - 476) / 6));
-            y -= 0.9 * Smooth((x - 480) / 6) * (1 - Smooth((x - 501) / 4));
+            y -= 1.05 * Smooth((x - 480) / 6) * (1 - Smooth((x - 501) / 4));
             if (x > 509) { y += Math.Min(30, (x - 509) * 6); }
             double over = Rail(x) + 6.9 + 1.5 * Smooth((x - 233) / 6) * (1 - Smooth((x - 256) / 8));
             y += (over - y) * NearRail(x);

@@ -140,7 +140,7 @@ namespace LOP.EditorTools
         //  사람이 이 검사를 보고 있나. 대화상자를 띄워도 되는지가 여기서 갈린다 — 자세한 이유는
         //  <see cref="LOP.MapTools.CheckBailout"/> 참고(사람 없을 때 띄우면 잡이 멎는다).
         //  <b>InternalEditorUtility.isHumanControllingUs로는 못 가른다</b>: 이 검사를 돌리는
-        //  백그라운드 잡(unity cmd eval_file --detach)도 <i>정상 실행된 에디터</i> 안에서 도는
+        //  백그라운드 잡(unity cmd script eval --file … --detach)도 <i>정상 실행된 에디터</i> 안에서 도는
         //  것이라 그 값이 참이다. 그래서 "부르는 쪽이 사람 없음을 밝히는" 플래그로 가른다 —
         //  메뉴로 들어오면 사람이 있는 것이고, RunHeadless로 들어오면 없는 것이다.
         private static bool humanWatching = true;
@@ -166,7 +166,7 @@ namespace LOP.EditorTools
         [MenuItem("LOP/Debug/Flappy 맵 검사 (빠름 — 위상 훑기 건너뜀)")]
         public static void CheckFast() => Run(humanWatching: true, skipPhaseSweep: true);
 
-        /// <summary>사람 없이 도는 백그라운드 잡(<c>unity cmd eval_file --detach</c>)에서 부른다 —
+        /// <summary>사람 없이 도는 백그라운드 잡(<c>unity cmd script eval --file … --detach</c>)에서 부른다 —
         /// 막혔을 때 대화상자로 멎지 않고 에러 로그를 남기고 끝난다.</summary>
         public static void RunHeadless() => Run(humanWatching: false, skipPhaseSweep: false);
 

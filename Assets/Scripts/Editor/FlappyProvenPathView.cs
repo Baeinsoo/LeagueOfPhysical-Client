@@ -151,7 +151,7 @@ namespace LOP.EditorTools
             SceneView.RepaintAll();
         }
 
-        /// <summary>백그라운드 잡(<c>unity cmd eval_file --detach</c>)에서 켤 때 — 메뉴 없이 부른다.
+        /// <summary>백그라운드 잡(<c>unity cmd script eval --file … --detach</c>)에서 켤 때 — 메뉴 없이 부른다.
         /// 씬은 부르는 쪽이 이미 열어 둔 것을 쓴다.</summary>
         public static void ShowProvenPathsHeadless()
         {

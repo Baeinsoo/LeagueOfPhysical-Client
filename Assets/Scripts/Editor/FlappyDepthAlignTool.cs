@@ -50,7 +50,7 @@ namespace LOP.EditorTools
         [MenuItem("LOP/Debug/Flappy 판정면 정렬")]
         public static void Align() => Run();
 
-        /// <summary>사람 없이 도는 백그라운드 잡(<c>unity cmd eval_file --detach</c>)에서 부른다.</summary>
+        /// <summary>사람 없이 도는 백그라운드 잡(<c>unity cmd script eval --file … --detach</c>)에서 부른다.</summary>
         public static void RunHeadless() => Run();
 
         //  옮기기 전 콜라이더 하나의 자리. 트랜프롬 위치까지 같이 적는 이유는 <b>꺼진</b>

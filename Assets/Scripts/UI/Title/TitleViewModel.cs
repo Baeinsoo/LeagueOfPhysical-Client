@@ -19,7 +19,8 @@ namespace LOP.UI
 
         public TitleViewModel(EntranceProgress progress)
         {
-            Ratio = progress.Step.Select(RatioOf).ToReadOnlyReactiveProperty().AddTo(_disposables);
+            //  받다가 끊기면 받던 파일의 양이 빠진다 — 그래도 막대는 뒤로 가지 않는다.
+            Ratio = progress.Step.Select(RatioOf).Scan(0f, Math.Max).ToReadOnlyReactiveProperty().AddTo(_disposables);
             StepText = progress.Step.Select(TextOf).ToReadOnlyReactiveProperty().AddTo(_disposables);
             ShowProgress = progress.AwaitingInput.Select(w => !w).ToReadOnlyReactiveProperty().AddTo(_disposables);
             TickerText = progress.AwaitingInput.Select(w => w ? TickerAwaiting : TickerBooting).ToReadOnlyReactiveProperty().AddTo(_disposables);
@@ -28,7 +29,7 @@ namespace LOP.UI
         //  앞 절반은 준비, 뒤 절반은 파일 받기. 받을 게 없는 날은 절반쯤에서 바로 로비로 넘어간다.
         private const float PrepareShare = 0.5f;
 
-        /// <summary>부팅 전체에서 지금 어디쯤인지. 단계가 바뀌어도 줄지 않고, 끝났을 때만 1이다.</summary>
+        /// <summary>부팅 전체에서 지금 어디쯤인지. 끝났을 때만 1이다.</summary>
         public static float RatioOf(EntranceStep step)
         {
             if (step.Done) return 1f;

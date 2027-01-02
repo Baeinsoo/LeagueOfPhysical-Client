@@ -18,7 +18,10 @@ namespace LOP.EditorTools
             BoulderArt = Prop(1436, 612, 340, 340), WheelSteelArt = Prop(1792, 612, 240, 240), StandArt = Prop(8, 830, 330, 66), InkArt = Prop(360, 836, 40, 40),
             PipeArt = Prop(8, 921, 230, 308), LipArt = Prop(8, 1250, 230, 73), PostArt = Prop(21, 406, 241, 335),   // PostArt는 옆 여백 없이 꽉 찬 자리(발판 나무 틀 한 칸)
             FinishTowerArt = Prop(690, 1230, 150, 702), FinishClothArt = Prop(1580, 1540, 460, 136), FinishFlagArt = Prop(1580, 1690, 140, 100), WheelWoodArt = Prop(1790, 1690, 240, 240), HeadframeArt = Prop(1140, 1230, 420, 600),
-            BigBaseArt = Prop(8, 1500, 672, 427), SmallBaseArt = Prop(1590, 980, 300, 383), TitleArt = Prop(690, 1940, 800, 100), BoardArt = Prop(1590, 1380, 440, 147);
+            BigBaseArt = Prop(8, 1500, 672, 427), SmallBaseArt = Prop(1590, 980, 300, 383), TitleArt = Prop(690, 1940, 800, 100), BoardArt = Prop(1590, 1380, 440, 147),
+            GateArt = Prop(840, 1195, 269, 560), GateFarArt = Prop(1975, 847, 65, 520);
+        //  GateArt(오른쪽으로 열린 갱도 틀)는 바위에 지는 그늘 몫으로 둘레에 20화소를 비웠다. 틀 높이는 520화소, 기둥의 열린 쪽 모서리는 왼쪽에서 152화소.
+        private const float GatePixels = 520f, GatePad = 20f, GatePost = 152f, GateInset = 40f;
         private const int FanCount = 5;
         private static Rect FanArt(int i) => Prop(690 + i * 170, 980, 156, 208);
 

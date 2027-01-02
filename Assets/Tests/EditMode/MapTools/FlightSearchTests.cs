@@ -57,6 +57,26 @@ public class FlightSearchTests
         Assert.AreEqual(112, r.Flaps.Length, 1);
     }
 
+    //  비스듬히 떨어지며 턱 모서리를 스치는 몸. 같은 턱을 통로 선으로 주든 상자로 주든 판정이 같아야 한다.
+    [Test]
+    public void 통로_선의_곧은_턱은_상자와_똑같이_잰다([Values(1, -1)] int up)
+    {
+        var faller = new FlightBody(4.5f, -11.25f * up, 0f, 11.25f, 0.02f, 0.45f, 0f, 0f, 0f);
+        HeightTable Edge(float side, bool step) => new HeightTable(x => step && x < 7.001f ? 0f : side * 40f, -2f, 16f);
+        FlightShape box = FlightShape.Box(-3f, -5f * up, 10f, 5f);
+        int hit = 0, clear = 0;
+        for (float y = 14f; y < 21f; y += 0.03f)
+        {
+            bool Passes(bool asLine) => FlightSearch.Run(faller, 0f, 7.6f, new[] { y * up }, 1, _ => asLine ? new FlightShape[0] : new[] { box },
+                Edge(-1f, asLine && up > 0), Edge(1f, asLine && up < 0), null, 0f, 0.001f, 1).Passed;
+            bool real = Passes(asLine: false);
+            if (real) { clear++; } else { hit++; }
+            Assert.AreEqual(real, Passes(asLine: true), $"시작 높이 {y:F2}");
+        }
+        Assert.Greater(hit, 10);
+        Assert.Greater(clear, 10);
+    }
+
     [Test]
     public void 기운_상자와_둥근_막대()
     {

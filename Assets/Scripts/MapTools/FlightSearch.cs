@@ -18,12 +18,22 @@ namespace LOP.MapTools
     {
         private readonly float from, step;
         private readonly float[] ys;
+        /// <summary>곧게 선 턱의 모서리들(x, y) — 높이 표본 사이로 빠지는 자리라 따로 잰다.</summary>
+        public readonly (float x, float y)[] Corners;
 
         public HeightTable(Func<float, float> heightAt, float from, float to, float step = 0.05f)
         {
             this.from = from; this.step = step;
             ys = new float[(int)Math.Ceiling((to - from) / step) + 2];
             for (int i = 0; i < ys.Length; i++) { ys[i] = heightAt(from + i * step); }
+            var corners = new List<(float, float)>();
+            for (int i = 1; i < ys.Length; i++)
+            {
+                if (Math.Abs(ys[i] - ys[i - 1]) < step * 6f) { continue; }
+                corners.Add((from + (i - 1) * step, ys[i - 1]));
+                corners.Add((from + i * step, ys[i]));
+            }
+            Corners = corners.ToArray();
         }
 
         public float At(float x)
@@ -92,6 +102,8 @@ namespace LOP.MapTools
                     foreach (FlightShape q in shapesAt(t)) { if (q.MaxX > lo - reach && q.MinX < hi + ahead + reach) { near.Add(q); } }
                 }
                 nearby = near.ToArray();
+                var lowCorners = Array.FindAll(floor.Corners, c => c.x > lo - reach && c.x < hi + ahead + reach);
+                var highCorners = Array.FindAll(ceiling.Corners, c => c.x > lo - reach && c.x < hi + ahead + reach);
                 var next = new List<Node>(cur.Length);
                 seen.Clear();
                 for (int i = 0; i < cur.Length; i++)
@@ -142,6 +154,8 @@ namespace LOP.MapTools
                         float o = offsets[i] * radius, h = heights[i] * radius;
                         if (py - h < floor.At(px + o) || py + h > ceiling.At(px + o)) { return true; }
                     }
+                    foreach (var (x, y) in lowCorners) { if (Math.Abs(x - px) < radius && py - Math.Sqrt(radius * radius - (x - px) * (x - px)) < y) { return true; } }
+                    foreach (var (x, y) in highCorners) { if (Math.Abs(x - px) < radius && py + Math.Sqrt(radius * radius - (x - px) * (x - px)) > y) { return true; } }
                     for (int i = 0; i < nearby.Length; i++) { if (nearby[i].Touches(px, py, radius)) { return true; } }
                     return false;
                 }

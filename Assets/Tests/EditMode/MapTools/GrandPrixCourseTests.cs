@@ -112,6 +112,9 @@ public class GrandPrixCourseTests
             //  열차는 바위 속 끝(297)까지만 다닌다 — 그 뒤 레일 값은 쓰는 곳이 없다.
             if (x < 300) { Assert.AreEqual(Golden[i + 2], GrandPrixCourse.Rail(x), Tol, $"레일 x={x}"); }
             bool roof = Near(x, 185.5, 199), bed = Near(x, 219.5, 233);
+            //  갱도 입구가 덮은 자리는 시안 뒤에 붙인 바위다 — 아래 입구 시험이 따로 본다.
+            bed |= GrandPrixCourse.Mouths.Any(m => m.Up == false && m.Covers(x)) || Near(x, 500, 505.1);
+            roof |= GrandPrixCourse.Mouths.Any(m => m.Up && m.Covers(x));
             if (!bed) { Assert.AreEqual(Golden[i + 3], GrandPrixCourse.Floor(x), Tol, $"바닥 x={x}"); }
             if (!roof) { Assert.AreEqual(Golden[i + 4], GrandPrixCourse.Ceil(x), Tol, $"천장 x={x}"); }
         }
@@ -194,7 +197,8 @@ public class GrandPrixCourseTests
         for (double x = 461; x <= 499; x += 0.25)
         {
             bool underHill = x > 464.5 && x < 485.5;
-            if (underHill == false) { Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}"); }
+            bool atGate = x > 498.5;   // 마지막 입구 앞은 평평하게 판 자리다
+            if (underHill == false && atGate == false) { Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}"); }
             if (x > 469.5 && x < 480) { continue; }   // 바구니가 바위 속이라 안 보인다
             //  핀은 바구니 바로 위에 있고, 거기서 막대를 따라 줄까지의 거리는 늘 같다.
             double pin = GrandPrixCourse.TubY(basket, x) + GrandPrixCourse.BasketDrop, near = double.MaxValue;
@@ -204,28 +208,55 @@ public class GrandPrixCourseTests
                 near = Math.Min(near, Math.Sqrt(d * d + Math.Pow(pin - (a + b) / 2, 2)));
             }
             Assert.AreEqual(GrandPrixCourse.TrolleyPin, near, 0.02, $"바구니 x={x}");
-            if (x <= 462 || x >= 485.5) { Assert.Less(GrandPrixCourse.Cable(x), GrandPrixCourse.Ceil(x) - 0.5, "줄은 천장 바위 아래에 있다"); }
+            if (x > 488.5 && x < 502.5) { Assert.Less(GrandPrixCourse.Cable(x), GrandPrixCourse.Ceil(x) - 0.5, "줄은 천장 바위 아래에 있다"); }   // 입구에 닿기 3 m 안에서는 줄이 바위로 들어간다
         }
     }
 
     //  내리막에 나와 있으면 1~2초 앞서 피해야 살 수 있었다(2027-01-02 사용자 "위에서 내려오는 걸 피할 길이 없다").
     [Test]
-    public void 급한_내리막에서는_광차와_바구니가_바위_속에_있다()
+    public void 입구로_들어간_광차와_바구니는_바위_밖으로_비어져_나오지_않는다()
     {
+        int checkedSpots = 0;
         for (int i = 0; i < GrandPrixCourse.TubCount; i++)
         {
-            for (double x = 470.5; x <= 477; x += 0.1)
+            bool up = GrandPrixCourse.TubHangs(i);
+            bool Inside(double at) => up ? at < 485.7 || at > 504.3 : at < 456.4 || (at > 466.3 && at < 477.9) || at > 505;
+            for (double x = GrandPrixCourse.TubStartX; x <= GrandPrixCourse.TubStartX + GrandPrixCourse.TubLoop; x += 0.1)
             {
                 double y = GrandPrixCourse.TubY(i, x);
-                if (GrandPrixCourse.TubHangs(i))
+                if (up)
                 {
-                    foreach (double side in new[] { -1.28, 0, 1.28 }) { Assert.Greater(y - 1.4, GrandPrixCourse.Ceil(x + side), $"바구니 {i} x={x:F1}"); }
+                    //  바구니는 가운데까지 들어간 뒤로 본다 — 그 전에는 몸이 반 넘게 밖에 있어 밑 모서리가 보이는 게 맞다.
+                    if (Inside(x) == false) { continue; }
+                    checkedSpots++;
+                    Assert.Greater(y - 1.4, GrandPrixCourse.Ceil(x) - 0.05, $"바구니 {i} x={x:F1}");
+                    continue;
                 }
-                else
+                //  광차는 레일을 따라 기운다. 지붕 선의 점들을 기운 대로 옮겨 본다.
+                double a = Math.Atan2(GrandPrixCourse.TubY(i, x + GrandPrixCourse.CarAxle) - GrandPrixCourse.TubY(i, x - GrandPrixCourse.CarAxle), GrandPrixCourse.CarAxle * 2);
+                for (double d = -1.5; d <= 1.5; d += 0.15)
                 {
-                    foreach (double side in new[] { -1.5, 0, 1.5 }) { Assert.Less(y + GrandPrixCourse.CarHeight, GrandPrixCourse.Floor(x + side), $"광차 {i} x={x:F1}"); }
+                    double px = x + d * Math.Cos(a) - GrandPrixCourse.CarHeight * Math.Sin(a), py = y + d * Math.Sin(a) + GrandPrixCourse.CarHeight * Math.Cos(a);
+                    if (Inside(px) == false) { continue; }
+                    checkedSpots++;
+                    Assert.Less(py, GrandPrixCourse.Floor(px) + 0.05, $"광차 {i} x={x:F1} {d:F1}");
                 }
             }
+        }
+        Assert.Greater(checkedSpots, 3000);
+    }
+
+    [Test]
+    public void 갱도_입구는_통로를_4_4m보다_좁히지_않는다()
+    {
+        for (double x = 452; x < 510; x += 0.05)
+        {
+            Assert.Greater(GrandPrixCourse.Ceil(x) - GrandPrixCourse.Floor(x), 4.4, $"x={x:F2}");
+        }
+        foreach (var m in GrandPrixCourse.Mouths)
+        {
+            double At(double x) => m.Up ? GrandPrixCourse.Ceil(x) : GrandPrixCourse.Floor(x);
+            Assert.Greater(Math.Abs(At(m.Face + m.Opens * 0.15) - At(m.Face - m.Opens * 0.15)), 2.2, $"입구 {m.Face}는 곧게 선다");
         }
     }
 

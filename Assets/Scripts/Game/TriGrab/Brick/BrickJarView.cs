@@ -65,8 +65,6 @@ namespace LOP
         /// <summary>카메라가 읽는 한 방의 무게.</summary>
         public BrickJarFeel Feel => shared.Feel;
         public BrickJarLook Look => shared.Look;
-        /// <summary>지금 도는 이펙트(시험용).</summary>
-        public BrickJarStage Shared => shared;
         public BrickJarFx Pieces => shared.Fx;
         public BrickWallStunFx Stun { get; private set; }
         internal BrickJarWarmUp WarmUp => warmUp;

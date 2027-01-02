@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LOP.TriGrab.Brick;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Random = UnityEngine.Random;
@@ -21,7 +22,6 @@ namespace LOP
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly Color Gold = BrickWallLook.Hex("#ffc531"), Cream = BrickWallLook.Hex("#fff3d6"), Navy = BrickWallLook.Hex("#5a68e0");
         private static readonly Color Hot = new Color(2.6f, 2.1f, 1.3f, 1f);
-        private static readonly Color Amber = new Color(2.2f, 0.78f, 0.16f, 0.75f);
         private static readonly Color SparkYellow = BrickWallLook.Hex("#ffd070");
         private static readonly Color SparkOrange = BrickWallLook.Hex("#ff8a2a");
         private static readonly Color SmokeLight = BrickWallLook.Hex("#fff6ea"), SmokeWarm = BrickWallLook.Hex("#f3d3b8");
@@ -56,7 +56,6 @@ namespace LOP
         private readonly BrickJarLook look;
         private readonly GameObject root;
         private readonly Shard[] shards = new Shard[ShardLimit];
-        private readonly BrickCoinTails tails;
         private readonly Glint[] glints = new Glint[GlintLimit];
         private readonly ParticleSystem dust, sparks, chips, confetti;
         private readonly List<ParticleSystem> unseen;
@@ -90,7 +89,6 @@ namespace LOP
                 glints[i].Body = go.transform;
                 glints[i].Renderer = go.GetComponent<MeshRenderer>();
             }
-            tails = new BrickCoinTails(parent, look.Tail);
             dust = Particles("Dust", look.Dust, -0.02f);
             ShapeDust(dust);
             sparks = Particles("Sparks", look.Spark, 1.1f);
@@ -111,7 +109,6 @@ namespace LOP
         public void Dispose()
         {
             Clacked = null;
-            tails.Dispose();
             BrickWallLook.Kill(root);
         }
 
@@ -130,7 +127,6 @@ namespace LOP
         public void Clear()
         {
             for (int i = 0; i < shards.Length; i++) Hide(ref shards[i]);
-            tails.Clear();
             for (int i = 0; i < glints.Length; i++)
             {
                 glints[i].Age = glints[i].Life;
@@ -161,9 +157,7 @@ namespace LOP
                 eyeUp = t.up;
                 eyeRotation = t.rotation;
             }
-            float shardTime = dt * Slowness(dt);
-            StepShards(shardTime, camera, myRoot, clearNearEye);
-            tails.Step(shardTime, eye);
+            StepShards(dt * Slowness(dt), camera, myRoot, clearNearEye);
             StepGlints(dt);
             StepLines(dt, camera);
         }
@@ -370,7 +364,6 @@ namespace LOP
             if (!mine && othersAlive >= OthersShardLimit) return;
             ref var s = ref shards[nextShard];
             nextShard = (nextShard + 1) % shards.Length;
-            if (s.On) tails.Drop(s.Body);
             Hide(ref s);
             s.On = true;
             s.Mine = mine;
@@ -470,25 +463,27 @@ namespace LOP
         {
             float y = BrickJarShape.Pedestal + (layer + 0.5f) * BrickJarShape.JarHeight;
             var middle = root.TransformPoint(new Vector3(0f, y, 0f));
-            Light(look.Ring, middle, 1.4f, 7.5f, 0.34f, new Color(2.3f, 1.25f, 0.35f, 0.95f), 0f, true);
-            Light(look.Glow, middle + eyeForward * 1.1f, 3f, 5.5f, 0.20f, new Color(1.8f, 0.8f, 0.2f, 0.75f));
+            //  아래층부터 빨주노초파남 — 층을 많이 깰수록 무지개가 위까지 찬다.
+            var hue = Rainbow(layer / (float)BrickConfig.MaxSmashFloors * 0.85f, 1f);
+            Light(look.HueRing, middle, 1.4f, 7.5f, 0.38f, hue, 0f, true);
+            Light(look.Glow, middle + eyeForward * 1.1f, 3f, 5.5f, 0.20f, new Color(hue.r, hue.g, hue.b, 0.6f));
             for (int side = -1; side < 2; side += 2)
             {
                 var end = root.TransformPoint(new Vector3(side * 1.15f, y, -0.4f));
-                Light(look.Burst, end, 1f, 2.8f, 0.16f, Hot, 50f);
+                Light(look.Burst, end, 1f, 2.2f, 0.12f, Hot, 50f);
                 for (int k = 0; k < 4; k++)
                     Puff(end, root.TransformDirection(new Vector3(side * (13f - k * 3.2f), Random.Range(-0.2f, 0.9f), Random.Range(0.3f, 1.8f))),
-                        1.45f - k * 0.27f, Random.Range(0.55f, 0.8f));
+                        1.45f - k * 0.27f, Random.Range(0.55f, 0.8f), Pastel(hue));
                 for (int k = 0; k < 16; k++)
                     Emit(sparks, end, root.TransformDirection(new Vector3(side * Random.Range(3f, 15f), Random.Range(-2f, 5f), Random.Range(-3f, 1f))),
-                        Random.Range(0.06f, 0.11f), Random.Range(0.25f, 0.5f), k % 2 == 0 ? SparkYellow : SparkOrange);
+                        Random.Range(0.06f, 0.11f), Random.Range(0.25f, 0.5f), k % 4 == 0 ? Color.white : hue);
             }
         }
 
         /// <summary>
         /// 여러 층이 함께 터지는 큰 한 방. 빛은 탑 뒤에서 비춰 깨지는 장독이 까맣게 도드라지게 하고, 가운데를 하얗게 덮지 않는다.
         /// </summary>
-        /// <param name="tier">콤보를 이은 채 몇 번째인가(1~3). 둘째는 고리와 금빛 비, 셋째는 양옆 불기둥·바닥 충격파·무지개 불꽃까지. 깨지는 층이 많을수록 조각도 많다.</param>
+        /// <param name="tier">콤보를 이은 채 몇 번째인가(1~3). 무지갯빛 빛살·고리·불꽃이 단계마다 늘고, 둘째는 꽃가루, 셋째는 양옆 불기둥까지. 깨지는 층이 많을수록 조각도 많다.</param>
         public void Blast(Transform root, int floors, int tier = 1)
         {
             const float Ped = BrickJarShape.Pedestal, H = BrickJarShape.JarHeight;
@@ -507,21 +502,21 @@ namespace LOP
                 Throw(root, true, look.JarPieces[i * 3 % look.JarPieces.Length].Mesh, from, look.CenterGlaze,
                     (to - from) / time + Vector3.up * (ShardGravity * 0.5f * time), 0.75f, 1f);
             }
-            Light(look.Glow, behind, 7f, 11f, 0.45f, new Color(1.4f, 0.5f, 0.12f, 0.6f));
-            Light(look.Burst, behind, 6f, 14f, 0.45f, new Color(1.9f, 0.9f, 0.3f, 0.75f), 26f);
-            Light(look.Ring, behind, 2f, 12f, 0.42f, Amber);
-            Light(look.Ring, behind, 1f, 9f, 0.5f, new Color(1.6f, 1.2f, 0.8f, 0.5f), 0f, false, 0.07f);
+            Light(look.Glow, behind, 5f, 7f, 0.25f, new Color(1.4f, 0.8f, 0.4f, 0.5f));
+            Light(look.Burst, behind, 4f, 8f, 0.3f, new Color(1.9f, 0.9f, 0.3f, 0.6f), 26f);
+            Light(look.RainbowRays, behind, 6f, 11f + 3f * tier, 0.45f + 0.06f * tier, new Color(1.25f, 1.25f, 1.25f, 0.75f + 0.1f * tier), 40f);
+            for (int i = 0; i < tier; i++)
+                Light(look.RainbowRing, behind, 2f, 9f + 3.5f * tier - 3f * i, 0.42f + 0.04f * i, new Color(1.25f, 1.25f, 1.25f, 1f), i % 2 == 0 ? 70f : -70f, false, 0.06f * i);
             var foot = root.TransformPoint(new Vector3(0f, 0.07f, 0f));
-            Light(look.Ring, root.TransformPoint(new Vector3(0f, Ped + 0.06f, 0f)), 1.5f, 8f, 0.38f, Hot, 0f, true);
-            Light(look.Ring, foot, 2f, 14f, 0.62f, Amber, 0f, true, 0.05f);
-            Light(look.Glow, foot, 6f, 9f, 0.5f, new Color(1.5f, 0.7f, 0.2f, 0.6f), 0f, true);
+            for (int i = 0; i < tier; i++)
+                Light(look.RainbowRing, foot, 2f, 12f + 2f * tier - 3f * i, 0.5f + 0.05f * i, Color.white, i % 2 == 0 ? 60f : -60f, true, 0.06f * i);
 
             for (int i = 0; i < 14; i++)
             {
                 float side = i % 2 == 0 ? 1f : -1f, y = Ped + (i / 2 + 0.5f) / 7f * floors * H;
                 Puff(root.TransformPoint(new Vector3(side * 0.8f, y, Random.Range(0.5f, 1.1f))),
                     root.TransformDirection(new Vector3(side * Random.Range(5f, 13f), Random.Range(0f, 1.8f), Random.Range(0.4f, 2f))),
-                    Random.Range(1.1f, 1.8f), Random.Range(0.55f, 0.9f));
+                    Random.Range(1.1f, 1.8f), Random.Range(0.55f, 0.9f), Pastel(Rainbow(i / 2 / 7f * 0.85f, 1f)));
             }
             //  바닥을 훑으며 퍼지는 먼지 고리
             for (int i = 0; i < 26; i++)
@@ -545,7 +540,7 @@ namespace LOP
                 float angle = Random.value * Mathf.PI * 2f, speed = Random.Range(4f, 17f);
                 Emit(sparks, center + Vector3.up * Random.Range(-1.3f, 1.3f),
                     root.TransformDirection(new Vector3(Mathf.Cos(angle) * speed, Mathf.Sin(angle) * speed * 0.7f + 2f, Random.Range(-5f, 1f))),
-                    Random.Range(0.06f, 0.13f), Random.Range(0.35f, 0.85f), SparkColor(i, 5));
+                    Random.Range(0.06f, 0.13f), Random.Range(0.35f, 0.85f), i % 4 <= tier ? Rainbow(angle / (Mathf.PI * 2f), 1.2f) : SparkColor(i, 5));
             }
         }
 
@@ -553,20 +548,14 @@ namespace LOP
         private void Encore(Transform root, Vector3 center, Vector3 behind, int tier)
         {
             if (tier < 2) return;
-            Light(look.Ring, behind, 2f, 17f, 0.6f, new Color(2.4f, 1.6f, 0.5f, 0.85f), 0f, false, 0.12f);
-            Light(look.Burst, behind, 8f, 17f, 0.55f, new Color(2.2f, 1.3f, 0.45f, 0.7f), -22f, false, 0.05f);
             for (int i = 0; i < 40 + 30 * (tier - 2); i++)
             {
                 float side = i % 2 == 0 ? 1f : -1f;
                 Emit(confetti, root.TransformPoint(new Vector3(side * Random.Range(0.9f, 1.8f), BrickJarShape.Pedestal + Random.Range(0.4f, 2.2f), 0.6f)),
                     root.TransformDirection(new Vector3(side * Random.Range(1.5f, 6f), Random.Range(4f, 9.5f), Random.Range(-0.5f, 2.5f))),
-                    Random.Range(0.09f, 0.17f), Random.Range(1.1f, 1.9f), i % 4 == 0 ? Color.white : i % 2 == 0 ? SparkYellow : SparkOrange);
+                    Random.Range(0.09f, 0.17f), Random.Range(1.1f, 1.9f), i % 5 == 0 ? Color.white : Rainbow(i * 0.13f, 1f));
             }
             if (tier < 3) return;
-            Light(look.Ring, behind, 1f, 21f, 0.7f, new Color(2.6f, 2.1f, 1.2f, 0.8f), 0f, false, 0.2f);
-            var ground = root.TransformPoint(new Vector3(0f, 0.08f, 0f));
-            for (int i = 0; i < 3; i++)
-                Light(look.Ring, ground, 2f, 17f - i * 3f, 0.55f + i * 0.12f, new Color(2.6f, 1.7f, 0.7f, 0.95f), 0f, true, i * 0.06f);
             for (int i = 0; i < 90; i++)
             {
                 float side = i % 2 == 0 ? 1f : -1f;
@@ -577,67 +566,16 @@ namespace LOP
             for (int side = -1; side < 2; side += 2)
             {
                 var foot = root.TransformPoint(new Vector3(side * 2.9f, 0.1f, 0.8f));
-                Light(look.Glow, foot + Vector3.up * 1.2f, 2f, 5f, 0.5f, new Color(2f, 0.9f, 0.25f, 0.8f), 0f, false, 0.05f);
-                Light(look.Flare, foot + Vector3.up * 1.6f, 6f, 2f, 0.35f, Hot, 0f, false, 0.05f);
+                Light(look.Flare, foot + Vector3.up * 1.6f, 5f, 2f, 0.3f, Hot, 0f, false, 0.05f);
                 for (int i = 0; i < 55; i++)
                     Emit(sparks, foot + root.right * Random.Range(-0.25f, 0.25f),
                         new Vector3(Random.Range(-1.4f, 1.4f), Random.Range(6f, 15f), Random.Range(-1.4f, 1.4f)),
-                        Random.Range(0.08f, 0.16f), Random.Range(0.4f, 0.9f), SparkColor(i, 3));
+                        Random.Range(0.08f, 0.16f), Random.Range(0.4f, 0.9f), Rainbow(i / 55f, 1.2f));
             }
         }
 
-        //  큰 장독에 갇혀 있던 도깨비 빛의 색. 단계가 오를수록 앞에서부터 더 쓴다.
-        private static readonly Color[] Hues = { BrickWallLook.Hex("#0094ff"), BrickWallLook.Hex("#8a1fff"), BrickWallLook.Hex("#ff9d00"), BrickWallLook.Hex("#ff1f4f"), BrickWallLook.Hex("#00c84e") };
-        private static readonly int[] HueCounts = { 1, 2, 4, 5 };
-        private static readonly int[] TailCounts = { 6, 12, 24, 36 };
-
-        public static int HueCount(int grade) => HueCounts[Mathf.Clamp(grade, 1, HueCounts.Length) - 1];
-
-        public static Color Hue(int i, int grade) => Hues[i % HueCount(grade)];
-
-        /// <summary>지금 끌리는 엽전 꼬리 수(시험용).</summary>
-        public int TailsAlive => tails.Alive;
-
-        /// <summary>미리 그려 둘 꼬리의 모양과 재질.</summary>
-        public (Mesh, Material) TailDrawn => (tails.Mesh, look.Tail);
-
-        /// <summary>큰 장독을 두드릴 때 틈에서 튀는 도깨비 빛.</summary>
-        public void Leak(Vector3 at, int grade, float hurt)
-        {
-            for (int i = 0; i < 4 + (int)(hurt * 12f); i++)
-                Emit(sparks, at, Random.onUnitSphere * Random.Range(3f, 7f) + Vector3.up * 2f, Random.Range(0.08f, 0.15f), Random.Range(0.3f, 0.55f), Hue(i, grade));
-        }
-
-        /// <summary>
-        /// 큰 장독이 터져 갇혀 있던 빛이 나온다: 색색의 빛살이 탑 뒤에서 퍼지고, 엽전이 같은 색 꼬리를 끌며 양옆으로 난다.
-        /// 단계가 오를수록 색·빛살·꼬리가 는다. 상대의 것은 빛살 하나만.
-        /// </summary>
-        /// <returns>꼬리를 단 엽전 수.</returns>
-        public int Release(Transform root, bool mine, int grade)
-        {
-            var center = root.TransformPoint(new Vector3(0f, BrickJarShape.Pedestal + 0.8f, 0f)) + eyeForward * 1.4f;
-            int hues = mine ? HueCount(grade) : 1;
-            for (int i = 0; i < hues; i++)
-            {
-                var color = Hue(i, grade);
-                float size = mine ? 8f + 2f * grade - 0.8f * i : 4.5f;
-                Light(look.Ray, center, size * 0.4f, size, 0.5f + 0.06f * grade, color, i % 2 == 0 ? 25f : -25f, false, 0.03f * i);
-            }
-            if (!mine) return 0;
-            Light(look.Glow, root.TransformPoint(new Vector3(0f, 0.07f, 0f)), 5f, 8f + 2f * grade, 0.7f, Hue(0, grade), 0f, true);
-            int count = TailCounts[Mathf.Clamp(grade, 1, TailCounts.Length) - 1];
-            for (int i = 0; i < count; i++)
-            {
-                float side = i % 2 == 0 ? 1f : -1f;
-                //  탑 뒤에서 내보낸다 — 앞으로 나오면 꼬리가 보기 글자를 덮는다.
-                var coin = shards[nextShard].Body;
-                Throw(root, true, look.Coin, root.TransformPoint(new Vector3(side * 0.7f, BrickJarShape.Pedestal + Random.Range(0.4f, 1.3f), 0.9f)), look.Gold,
-                    root.TransformDirection(new Vector3(side * Random.Range(3f, 9.5f), Random.Range(4f, 13f), Random.Range(0.2f, 2f))),
-                    2.4f, Random.Range(1f, 1.25f));
-                tails.Add(coin, Hue(i / 2, grade), 0.16f + 0.05f * grade);
-            }
-            return count;
-        }
+        //  연기에 입힐 옅은 색.
+        private static Color Pastel(Color c) => Color.Lerp(Color.white, new Color(c.r, c.g, c.b, 1f), 0.2f);
 
         private static Color Rainbow(float hue, float bright)
         {
@@ -732,7 +670,9 @@ namespace LOP
         }
 
         public void Puff(Vector3 at, Vector3 velocity, float size, float life) =>
-            Emit(dust, at, velocity, size, life, Color.Lerp(SmokeLight, SmokeWarm, Random.value));
+            Puff(at, velocity, size, life, Color.Lerp(SmokeLight, SmokeWarm, Random.value));
+
+        private void Puff(Vector3 at, Vector3 velocity, float size, float life, Color color) => Emit(dust, at, velocity, size, life, color);
 
         /// <summary>좌우로 뿜는 흙먼지. <paramref name="side"/>가 0이 아니면 그쪽으로 더.</summary>
         public void Clay(Transform root, Vector3 at, int count, float power, int side)

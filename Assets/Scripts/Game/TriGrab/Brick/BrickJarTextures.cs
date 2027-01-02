@@ -81,14 +81,6 @@ namespace LOP
             });
         }
 
-        /// <summary>굵은 빛살 여섯 줄기. 밖으로 갈수록 넓어지며 옅어진다.</summary>
-        public static Texture2D Beams() => Paint("JarBeams", 256, (x, y) =>
-        {
-            float r = Mathf.Sqrt(x * x + y * y), turn = Mathf.Repeat(Mathf.Atan2(y, x) / (Mathf.PI * 2f) * 6f, 1f);
-            float beam = 1f - Mathf.InverseLerp(0.06f, 0.11f, Mathf.Abs(turn - 0.5f));
-            return new Color(1f, 1f, 1f, beam * Mathf.Clamp01((1f - r) * 1.6f) * Mathf.Clamp01(r * 6f));
-        });
-
         /// <summary>가운데서 사방으로 뻗는 삐죽한 빛살.</summary>
         public static Texture2D Burst()
         {
@@ -150,6 +142,29 @@ namespace LOP
             float a = d < 0.88f ? Mathf.Pow(d / 0.88f, 13f) : Mathf.Clamp01(1f - (d - 0.88f) / 0.06f);
             return White(a * (0.55f + 0.6f * Mathf.PerlinNoise(Mathf.Cos(angle) * 3f + 7f, Mathf.Sin(angle) * 3f + 7f)));
         });
+
+        /// <summary>한 바퀴 돌며 무지갯빛으로 바뀌는 굵은 빛살.</summary>
+        public static Texture2D RainbowRays() => Paint("JarRainbowRays", 256, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + y * y), turn = Mathf.Repeat(Mathf.Atan2(y, x) / (Mathf.PI * 2f), 1f);
+            float ray = 1f - Mathf.InverseLerp(0.13f, 0.24f, Mathf.Abs(Mathf.Repeat(turn * 14f, 1f) - 0.5f));
+            return Hued(turn, ray * Mathf.Clamp01((1f - r) * 1.7f) * Mathf.Clamp01(r * 5f));
+        });
+
+        /// <summary>한 바퀴 돌며 무지갯빛으로 바뀌는 고리.</summary>
+        public static Texture2D RainbowRing() => Paint("JarRainbowRing", 256, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + y * y);
+            float band = r < 0.86f ? Mathf.Pow(r / 0.86f, 9f) : Mathf.Clamp01(1f - (r - 0.86f) / 0.07f);
+            return Hued(Mathf.Atan2(y, x) / (Mathf.PI * 2f), band);
+        });
+
+        private static Color Hued(float turn, float alpha)
+        {
+            var c = Color.HSVToRGB(Mathf.Repeat(turn, 1f), 0.82f, 1f);
+            c.a = alpha;
+            return c;
+        }
 
         // ── 콤보 표시(장독 뚜껑) ───────────────────────────
 

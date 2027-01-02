@@ -17,10 +17,6 @@ namespace LOP
         public const float FirstPop = Hit + 0.07f, PopGap = 0.035f, Boom = 0.255f, OthersBoom = 0.15f;
         /// <summary>콤보를 이은 채 터뜨릴 때마다 연출이 커지는 마지막 단계.</summary>
         public const int TopTier = 3;
-        /// <summary>큰 장독 속 도깨비 빛의 가장 센 단계.</summary>
-        public const int TopGlow = 4;
-        /// <summary>도깨비 빛 단계(1~<see cref="TopGlow"/>). 콤보를 이은 채 터뜨린 횟수만큼 오른다.</summary>
-        public static int GlowAt(int combo) => Mathf.Min(BrickConfig.FuseStage(combo) + 1, TopGlow);
         /// <summary>한 번 이을 때마다 망치에 쇠테가 두 줄씩, 여기까지.</summary>
         public const int TopWeight = 2;
         /// <summary>둘째부터는 쾅 직전에 이만큼 숨을 멈춘다 — 조용했다 터져서 더 크게 느껴진다.</summary>

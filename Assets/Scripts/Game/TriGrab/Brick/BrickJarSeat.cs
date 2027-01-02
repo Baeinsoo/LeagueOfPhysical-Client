@@ -84,7 +84,7 @@ namespace LOP
         private BrickSwingTracker.Swing swing;
         private readonly Color seatColor;
         private bool swung, swungBig, wasFull, wasWarm, wasDone, airborne, first = true;
-        private float swingAt = -Never, blastAt = -Never, fullAt = Never * 1000f, swellAt = -Never, doneAt = -Never, frontAt = -Never, bigAt = -Never;
+        private float swingAt = -Never, blastAt = -Never, fullAt = Never * 1000f, swellAt = -Never, swellUntil = -Never, doneAt = -Never, frontAt = -Never, bigAt = -Never;
         private int swellFloors, restSide = 1, tapped, clock, weight;
         private long clockFuse;
         private float bleed, hop, reveal, lastBurstAt = -Never;
@@ -183,7 +183,7 @@ namespace LOP
             lastBurstAt = boom;
             swellAt = hit;
             swellFloors = Mathf.Min(s.Broken, BrickConfig.MaxSmashFloors);
-            blastAt = boom;
+            blastAt = swellUntil = boom;
             if (mine)
             {
                 Say(now, BrickWallSfx.Suck, 0.5f, 1f);
@@ -362,7 +362,7 @@ namespace LOP
                     feel.AddKick(1f);
                     feel.AddShake(1.2f);
                     feel.AddPunch(1f);
-                    feel.Pause(0.09f);
+                    feel.Pause(0.04f);
                     Crowd(p, 1.5f, 2.4f, now);
                     break;
                 case CueKind.Clang:
@@ -549,7 +549,7 @@ namespace LOP
             {
                 Time = f.Now, Dt = f.Dt, Sky = f.Sky,
                 GlowFrom = full ? fullAt + BrickJarTiming.FullDelay : Never * 1000f,
-                SwellFrom = swellAt, SwellFloors = swellFloors, GlowFloors = full ? BrickConfig.SmashFloorsAt(p.Combo) : 0,
+                SwellFrom = swellAt, SwellUntil = swellUntil, SwellFloors = swellFloors, GlowFloors = full ? BrickConfig.SmashFloorsAt(p.Combo) : 0,
                 ShowWords = mine && !p.Done,
                 Fuse = BrickJarRead.Combo(p, f.Tick) > 0 && p.FuseUntilTick >= 0 ? BrickJarRead.FuseLeft(p, f.Tick) : 0f,
                 Rush = BrickJarRead.Rush(left), Stage = BrickConfig.FuseStage(BrickJarRead.Combo(p, f.Tick)),

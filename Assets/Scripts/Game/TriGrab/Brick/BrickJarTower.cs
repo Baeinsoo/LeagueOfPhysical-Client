@@ -37,7 +37,7 @@ namespace LOP
             /// <summary>망치가 다 찼고 깨질 층들이 달아오른 정도의 기준 시각(없으면 큰 값).</summary>
             public float GlowFrom;
             /// <summary>깨질 층이 속에서부터 환해지기 시작한 때와 층 수.</summary>
-            public float SwellFrom;
+            public float SwellFrom, SwellUntil;
             public int SwellFloors;
             /// <summary>별이 다 찼을 때 달아오를 층 수.</summary>
             public int GlowFloors;
@@ -331,9 +331,8 @@ namespace LOP
             bool glows = i < m.GlowFloors && since > 0f && !BigBelow(i);
             if (glows) Glowing++;
             float pop = glows ? Mathf.Clamp01(1f - since / 0.14f) : 0f;
-            float swellFor = mine ? 0.22f : BrickJarTiming.OthersBoom - BrickJarTiming.Hit + 0.02f;
             float swellSince = m.Time - m.SwellFrom;
-            float swell = i < m.SwellFloors && swellSince >= 0f && swellSince < swellFor ? Mathf.Clamp01((swellSince - i * 0.012f) / 0.04f) : 0f;
+            float swell = i < m.SwellFloors && swellSince >= 0f && m.Time < m.SwellUntil ? Mathf.Clamp01((swellSince - i * 0.012f) / 0.04f) : 0f;
 
             var glow = swell > 0f ? new Color(1.9f, 0.55f, 0.06f) * swell
                 : glows ? new Color(1.1f, 0.5f, 0.06f) * (0.8f + 0.35f * Mathf.Sin(m.Time * 13f - i) + 2.2f * pop) : Color.clear;
@@ -573,7 +572,7 @@ namespace LOP
             fx.Sparks(stage.TransformPoint(middle + Vector3.back * 0.6f), mine ? 60 : 12, 10f, BrickJarInk.Of(1));
             fx.Shock(stage.TransformPoint(middle), mine);
             bigShown = false;
-            StartDrop(BigH + 0.02f, 0.2f, 0f, true);
+            StartDrop(BigH + 0.02f, 0.13f, 0f, true);
         }
 
         // ── 깨기 ─────────────────────────────────────────
@@ -629,7 +628,7 @@ namespace LOP
             else fx.Clay(stage, new Vector3(0f, Ped + H * 0.5f, 0f), mine ? 9 : 5, 1f, away);
             fx.Sparks(stage.TransformPoint(new Vector3(-away * BrickJarShape.JarRadius, Ped + H * 0.5f, -0.3f)),
                 mega ? (mine ? 60 : 16) : mine ? 12 : 5, mega ? 11f : 5f, seatColor);
-            StartDrop(floors * H, mega ? 0.165f : 0.105f, mega ? 0.06f : 0f, mega);
+            StartDrop(floors * H, mega ? 0.12f : 0.105f, mega ? 0.02f : 0f, mega);
         }
 
         private static Vector3 SmallJarLocal(int k, int side) =>

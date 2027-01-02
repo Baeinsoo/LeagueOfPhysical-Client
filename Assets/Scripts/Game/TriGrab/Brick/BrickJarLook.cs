@@ -43,8 +43,6 @@ namespace LOP
     /// <summary>장독 와장창의 메시·재질·그림을 한 벌 만들어 모든 자리가 나눠 쓴다. 다 쓰면 <see cref="Dispose"/>.</summary>
     public sealed class BrickJarLook : IDisposable
     {
-        /// <summary>큰 장독 속 도깨비 빛 — 단계마다 색이 늘어 소용돌이친다.</summary>
-        public Mesh[] CoreHues;
         public Mesh Jar, SmallJar, Plate, SmallPlate, Core, Quad, Rays;
         public Mesh PedestalBase, PedestalStep, PedestalColumn, PedestalBand, PedestalTop, PedestalRim, Cube;
         public Mesh HammerBody, HammerBellows, HammerCap, HammerBand, Stick, Grip, Knob, Star;
@@ -59,7 +57,7 @@ namespace LOP
         public Material BigGlaze, SmallGlaze, CenterGlaze;
         public Material Iron, Gold, CoreGlow, PlateFrame, SmallPlateFrame, Halo, RayGlow, Trail;
         /// <summary>카메라를 보는 빛 판의 재질.</summary>
-        public Material Glow, Burst, Flare, Ring, Ray, Tail, CoreHue, CoreHeat, Lines;
+        public Material Glow, Burst, Flare, Ring, RainbowRays, RainbowRing, HueRing, Lines;
         public Material Dust, Spark, Chip, Confetti;
 
         private readonly List<Object> owned = new List<Object>();
@@ -128,8 +126,6 @@ namespace LOP
             var white = new Color[Core.vertexCount];
             for (int i = 0; i < white.Length; i++) white[i] = Color.white;
             Core.colors = white;
-            CoreHues = new Mesh[BrickJarTiming.TopGlow];
-            for (int grade = 1; grade <= CoreHues.Length; grade++) CoreHues[grade - 1] = Own(Swirl(Core, grade));
 
             Cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             PedestalBase = Own(Drum("PedestalBase", 1.05f, 0.17f, 0.05f));
@@ -195,8 +191,6 @@ namespace LOP
 
             CoreGlow = Fx(new Color(1.15f, 0.30f, 0.05f, 1f), false, null, 2450);
             CoreGlow.SetFloat("_Cull", 2f);
-            CoreHue = Fx(Color.white, false, null, 2451);
-            CoreHue.SetFloat("_Cull", 2f);
 
             var dot = Own(BrickJarTextures.Dot());
             var burst = Own(BrickJarTextures.Burst());
@@ -204,13 +198,14 @@ namespace LOP
             RayGlow = Fx(new Color(1.7f, 1.0f, 0.3f, 0.55f), true, burst, 2960);
             Trail = Fx(new Color(1.7f, 1.0f, 0.3f, 0.55f), true, null, 3020);
             Glow = Fx(Color.white, true, Own(BrickJarTextures.Glow()), 3040);
-            CoreHeat = Fx(new Color(1.7f, 1.35f, 0.9f, 1f), true, dot, 2452);
             Burst = Fx(Color.white, true, burst, 3040);
             Flare = Fx(Color.white, true, Own(BrickJarTextures.Flare()), 3040);
-            Ring = Fx(Color.white, true, Own(BrickJarTextures.Ring()), 3040);
-            //  색이 하얗게 날아가지 않게 더하지 않고 덮는다.
-            Ray = Fx(Color.white, false, Own(BrickJarTextures.Beams()), 2990);
-            Tail = Fx(Color.white, false, null, 2995);
+            var ring = Own(BrickJarTextures.Ring());
+            Ring = Fx(Color.white, true, ring, 3040);
+            //  빛을 더하면 색이 하얗게 날아가서 덮어 그린다. 연기(3005) 다음에 그려 연기를 뚫고 비친다.
+            RainbowRays = Fx(Color.white, false, Own(BrickJarTextures.RainbowRays()), 3006);
+            RainbowRing = Fx(Color.white, false, Own(BrickJarTextures.RainbowRing()), 3007);
+            HueRing = Fx(Color.white, false, ring, 3007);
             Lines = Fx(Color.white, true, Own(BrickJarTextures.Lines()), 3050);
             Dust = Fx(Color.white, false, Own(BrickJarTextures.Cloud()), 3005);
             Dust.SetFloat("_Erode", 1f);
@@ -270,23 +265,6 @@ namespace LOP
             if (m.HasProperty("_ShadowColor")) m.SetColor("_ShadowColor", BrickWallLook.Hex("#8f7fae"));
             tints[key] = m;
             return m;
-        }
-
-        private static Mesh Swirl(Mesh core, int grade)
-        {
-            var mesh = Object.Instantiate(core);
-            mesh.name = "JarCoreHue" + grade;
-            var at = mesh.vertices;
-            var colors = new Color[at.Length];
-            int hues = BrickJarFx.HueCount(grade);
-            for (int i = 0; i < at.Length; i++)
-            {
-                float turn = Mathf.Repeat(Mathf.Atan2(at[i].x, at[i].z) / (Mathf.PI * 2f) + at[i].y * 0.18f, 1f) * hues;
-                int k = Mathf.FloorToInt(turn);
-                colors[i] = Color.Lerp(BrickJarFx.Hue(k, grade), BrickJarFx.Hue(k + 1, grade), Mathf.SmoothStep(0f, 1f, turn - k));
-            }
-            mesh.colors = colors;
-            return mesh;
         }
 
         private Material Fx(Color color, bool additive, Texture2D map, int queue)

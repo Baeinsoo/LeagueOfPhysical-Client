@@ -393,7 +393,6 @@ namespace LOP
             }
         }
 
-        //  발판이 벌어질 때마다 숨을 들이켜고, 떨어지면 배꼽을 잡는다.
         //  내 만점은 쏜 순간 이미 크게 환호했다.
         private bool HasRivalPerfect(ArcheryRoundResultEvent result)
         {
@@ -404,6 +403,7 @@ namespace LOP
             return false;
         }
 
+        //  발판이 벌어질 때마다 숨을 들이켜고, 떨어지면 배꼽을 잡는다.
         private void OnStepped(int index)
         {
             if (board.IsSet && index > 0) { return; }   // 세트는 한 번에 벌어진다

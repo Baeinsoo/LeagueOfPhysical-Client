@@ -13,17 +13,17 @@ namespace LOP
         public const float Fly = 0.155f, Bonk = 0.36f, Grab = 0.74f;
         /// <summary>곧 또 틀렸을 때 머리를 두 번째로 치는 때.</summary>
         public const float SecondBonk = 0.66f;
-        /// <summary>여러 층 깨기: 닿은 뒤 0.07초부터 0.035초마다 한 층, 0.255초에 쾅. 남의 것은 한 번에.</summary>
-        public const float FirstPop = Hit + 0.07f, PopGap = 0.035f, Boom = 0.255f, OthersBoom = 0.15f;
+        /// <summary>여러 층 깨기: 닿은 뒤 0.03초부터 0.02초마다 한 층, 0.16초에 쾅. 남의 것은 한 번에. 더 늘리면 다음 문제가 늦게 떠 맥이 끊긴다.</summary>
+        public const float FirstPop = Hit + 0.03f, PopGap = 0.02f, Boom = 0.16f, OthersBoom = 0.15f;
         /// <summary>콤보를 이은 채 터뜨릴 때마다 연출이 커지는 마지막 단계.</summary>
         public const int TopTier = 3;
         /// <summary>한 번 이을 때마다 망치에 쇠테가 두 줄씩, 여기까지.</summary>
         public const int TopWeight = 2;
         /// <summary>둘째부터는 쾅 직전에 이만큼 숨을 멈춘다 — 조용했다 터져서 더 크게 느껴진다.</summary>
-        public const float HoldPerTier = 0.04f;
+        public const float HoldPerTier = 0.02f;
         public static float BoomAt(int tier) => Boom + HoldPerTier * Mathf.Clamp(tier - 1, 0, TopTier - 1);
         /// <summary>큰 장독의 마지막 한 대가 닿고 터지기까지. 잠깐 조용했다가 터진다.</summary>
-        public const float BigHush = 0.11f;
+        public const float BigHush = 0.06f;
         /// <summary>콤보가 식기 직전이라고 치는 때(초). 이때부터 글자판이 달아오르고 똑딱거린다.</summary>
         public const float RushSeconds = 0.6f, ClockSeconds = 0.45f, ClockStep = 0.15f;
         /// <summary>보통 기절 길이(초). 긴 기절은 그만큼 더 바닥에 앉아 있는다.</summary>

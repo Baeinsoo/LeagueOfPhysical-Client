@@ -59,8 +59,13 @@ namespace LOP.UI
         private Vector2 bowCenter;
         private Vector2 cancelCenter;
 
-        public ArcheryButtonLayout(Vector2 panelSize, Rect safeArea)
+        private readonly float bowDiameter;
+        private readonly float bowHitSlack;
+
+        public ArcheryButtonLayout(Vector2 panelSize, Rect safeArea, float bowDiameter = BowDiameterOfHeight, float bowHitSlack = HitSlack)
         {
+            this.bowDiameter = bowDiameter;
+            this.bowHitSlack = bowHitSlack;
             SetGeometry(panelSize, safeArea);
         }
 
@@ -78,29 +83,42 @@ namespace LOP.UI
         //  ── 크기 ───────────────────────────────────────────────────
 
         public float FaceRadius(Which w) =>
+            panel.y * (w == Which.Bow ? bowDiameter : CancelDiameterOfHeight) * 0.5f;
+
+        public float HitRadius(Which w) => FaceRadius(w) * (w == Which.Bow ? bowHitSlack : HitSlack);
+
+        //  자리를 정할 때(가두기·버튼 사이 간격) 쓰는 버튼 크기. 저장한 자리는 모든 활쏘기 맵이 같이 쓰므로,
+        //  활 버튼을 키운 맵도 같은 크기로 재야 다른 맵에서 고른 자리가 밀리지 않는다.
+        private float PlacementRadius(Which w) =>
             panel.y * (w == Which.Bow ? BowDiameterOfHeight : CancelDiameterOfHeight) * 0.5f;
 
-        public float HitRadius(Which w) => FaceRadius(w) * HitSlack;
+        private Vector2 PlacementHandleOffset(Which w) => HandleOffsetFrom(PlacementRadius(w));
 
         public float HandleRadius => panel.y * HandleDiameterOfHeight * 0.5f;
 
         public float HandleHitRadius => HandleRadius * HandleHitSlack;
 
         //  버튼 한가운데에서 손잡이 한가운데까지. 오른쪽 위 45°(패널은 위가 −y).
-        private Vector2 HandleOffset(Which w)
+        private Vector2 HandleOffset(Which w) => HandleOffsetFrom(FaceRadius(w));
+
+        private Vector2 HandleOffsetFrom(float faceRadius)
         {
-            float d = (FaceRadius(w) + HandleRadius * HandleOutset) * 0.70710678f;
+            float d = (faceRadius + HandleRadius * HandleOutset) * 0.70710678f;
             return new Vector2(d, -d);
         }
 
         /// <summary>버튼과 손잡이를 다 덮는 원의 반지름. 두 버튼은 이 원끼리 안 겹친다.</summary>
-        public float Footprint(Which w) => Mathf.Max(HitRadius(w), HandleOffset(w).magnitude + HandleHitRadius);
+        public float Footprint(Which w) => Mathf.Max(PlacementRadius(w) * HitSlack, PlacementHandleOffset(w).magnitude + HandleHitRadius);
 
         //  ── 자리·판정 ───────────────────────────────────────────────
 
         public Vector2 Center(Which w) => w == Which.Bow ? bowCenter : cancelCenter;
 
         public Vector2 HandleCenter(Which w) => Center(w) + HandleOffset(w);
+
+        /// <summary>보이는 버튼을 누른 것인가. 넓혀 둔 바깥 자리를 눌렀으면 거짓이다.</summary>
+        public bool OnBowFace(Vector2 p) =>
+            (p - bowCenter).sqrMagnitude <= Sq(FaceRadius(Which.Bow) * HitSlack);
 
         public bool OnBody(Which w, Vector2 p) => (p - Center(w)).sqrMagnitude <= Sq(HitRadius(w));
 
@@ -121,7 +139,7 @@ namespace LOP.UI
         }
 
         /// <summary>
-        /// 화면 오른쪽 절반 아무 데나 활 버튼인 조작(과녁 팡팡·절벽 양궁)의 판정. 왼쪽 절반은 <see cref="HitTest"/> 그대로라
+        /// 화면 오른쪽 절반 아무 데나 활 버튼인 조작(과녁 팡팡)의 판정. 왼쪽 절반은 <see cref="HitTest"/> 그대로라
         /// 거기서 끌면 활을 안 들고 둘러보기만 한다.
         /// </summary>
         public Hit HitTestRightSideDraws(Vector2 p, bool drawing)
@@ -143,11 +161,21 @@ namespace LOP.UI
             return Hit.Bow;
         }
 
+        /// <summary>
+        /// 활 버튼만 눌러 당기되, 버튼이 오른쪽에 있으면 옮기기 손잡이를 쓰지 않는 조작(절벽 양궁)의 판정. 손잡이가 살아 있으면
+        /// 살짝 빗나간 엄지가 활 대신 손잡이를 잡고, 오래 쥐는 사이 버튼 자리가 바뀐다.
+        /// </summary>
+        public Hit HitTestFixedBow(Vector2 p)
+        {
+            Hit hit = HitTest(p);
+            return hit == Hit.BowHandle && BowHandleUseless ? Hit.Bow : hit;
+        }
+
         /// <summary>버튼이 숨은 동안의 판정. 안 보이는 손잡이나 시위 풀기는 눌리지 않고, 활 자리만 미리 쥘 수 있다.</summary>
         public Hit HitTestHidden(Vector2 p, bool rightSideDraws)
             => OnBody(Which.Bow, p) || (rightSideDraws && OnRightSide(p)) ? Hit.Bow : Hit.None;
 
-        /// <summary>오른쪽 어디나 활 버튼인 조작에서 버튼이 오른쪽에 있으면 옮길 일이 없다. 왼쪽에 옮겨 둔 버튼은 되돌릴 수 있어야 한다.</summary>
+        /// <summary>손잡이를 숨기는 조작(과녁 팡팡·절벽 양궁)에서 버튼이 오른쪽에 있으면 손잡이를 안 쓴다. 왼쪽에 옮겨 둔 버튼은 되돌릴 수 있어야 한다.</summary>
         public bool BowHandleUseless => OnRightSide(Center(Which.Bow));
 
         public bool OnRightSide(Vector2 p) => p.x >= panel.x * 0.5f;
@@ -172,8 +200,8 @@ namespace LOP.UI
         //  안전 영역 안으로 가둔다. 손잡이가 오른쪽 위로 튀어나와 있어 그쪽 두 변은 손잡이까지 잰다.
         private Vector2 ClampToSafe(Which w, Vector2 c)
         {
-            float hit = HitRadius(w);
-            Vector2 off = HandleOffset(w);
+            float hit = PlacementRadius(w) * HitSlack;
+            Vector2 off = PlacementHandleOffset(w);
             float hh = HandleHitRadius;
             float right = Mathf.Max(hit, off.x + hh);
             float top = Mathf.Max(hit, -off.y + hh);
@@ -189,7 +217,8 @@ namespace LOP.UI
 
         private float MinApart => Footprint(Which.Bow) + Footprint(Which.Cancel) + ButtonGap;
 
-        private bool Apart(Vector2 a, Vector2 b) => (a - b).magnitude >= MinApart - 1e-3f;
+        //  저장할 때 소수점을 잘라 자리가 살짝 달라진다 — 여유가 없으면 바짝 붙인 두 버튼을 다시 열 때 겹쳤다고 본다.
+        private bool Apart(Vector2 a, Vector2 b) => (a - b).magnitude >= MinApart - 0.5f;
 
         //  가둔 뒤 다른 버튼과 겹치면 그 버튼에서 바깥쪽으로 밀고 다시 가둔다. 벽에 밀려 도로 겹칠 수
         //  있어 몇 번 되풀이하고, 그래도 겹치면 fallback(겹치지 않던 마지막 자리)에 선다.

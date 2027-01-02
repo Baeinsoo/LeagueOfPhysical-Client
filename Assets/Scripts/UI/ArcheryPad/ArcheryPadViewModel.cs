@@ -47,7 +47,7 @@ namespace LOP.UI
             this.aimView = aimView;
             this.haptics = haptics;
             this.cameraRig = cameraRig;
-            controls = new ArcheryBowControls(input, cameraController, ReadDrawRatio, armed => haptics?.Released(armed, ArrowsLeft), feel: feel);
+            controls = new ArcheryBowControls(input, cameraController, ReadDrawRatio, armed => haptics?.Released(armed, ArrowsLeft), feel: feel, ignorePressSlip: course.IsShootOff);
         }
 
         private float ReadDrawRatio()
@@ -117,11 +117,16 @@ namespace LOP.UI
         /// 그 구석을 스틱이 가져가면 거기서 누른 손가락이 활을 못 든다.</summary>
         public bool ShowMoveStick => course.MoveSpeed > 0f;
 
-        /// <summary>오른쪽 아무 데나 눌러 당기나. 살짝 닿았다 떼면 안 나가므로 한 발씩 쏘는 절벽 양궁도 괜찮다.</summary>
+        /// <summary>오른쪽 아무 데나 눌러 당기나. 절벽 양궁은 활 버튼만 — 오른쪽 위를 끌어 둘러볼 수 있어야 한다.</summary>
         public static bool RightSideDrawsFor(ArcheryCourseKind kind)
-            => kind == ArcheryCourseKind.Catapult || kind.IsShootOff();
+            => kind == ArcheryCourseKind.Catapult;
 
         public bool RightSideDraws => RightSideDrawsFor(config.CourseKind);
+
+        public bool HidesBowHandle => RightSideDraws || course.IsShootOff;
+
+        public float BowDiameter => course.IsShootOff ? feel.bowDiameter : ArcheryButtonLayout.BowDiameterOfHeight;
+        public float BowHitSlack => course.IsShootOff ? feel.bowHitSlack : ArcheryButtonLayout.HitSlack;
 
         /// <summary>
         /// 지금 화면을 그리는 카메라. 화면이 "+10"을 맞은 자리에 띄우려면 월드→화면 투영이 필요하다.

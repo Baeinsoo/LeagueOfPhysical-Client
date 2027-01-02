@@ -73,10 +73,11 @@ namespace LOP.UI
         /// <param name="referenceFov">겨누는 속도의 기준 화각 = 그 모드의 당기지 않은 화각(도).</param>
         /// <param name="bodyRelativeMove">참이면 스틱을 카메라 기준으로 돌리지 않고 그대로 넘긴다(말 활쏘기: 위 = 말 앞, 좌우 = 돌리기).</param>
         /// <param name="feel">감도 숫자(말 활쏘기는 안 쓴다). null이면 기본값.</param>
+        /// <param name="ignorePressSlip">누르는 순간 엄지가 밀린 작은 움직임을 조준에 쓰지 않는다(절벽 양궁).</param>
         /// <param name="classicAim">참이면 과녁 팡팡의 새 감도·가속·설정을 쓰지 않는다(말 활쏘기 — 조준 도움이 옛 값에 맞춰져 있다).</param>
         public ArcheryBowControls(IBowInput input, IAimCamera camera, System.Func<float> drawRatio, System.Action<bool> onRelease,
                                   float referenceFov = ArcheryAimView.WideFov, bool bodyRelativeMove = false,
-                                  bool classicAim = false, ArcheryFeelSettings feel = null)
+                                  bool classicAim = false, ArcheryFeelSettings feel = null, bool ignorePressSlip = false)
         {
             this.feel = feel;
             ReferenceFov = referenceFov;
@@ -87,6 +88,7 @@ namespace LOP.UI
             this.onRelease = onRelease;
             AimAccel = ArcheryAimAccel.LoadStrength();
             this.classicAim = classicAim;
+            this.ignorePressSlip = ignorePressSlip && feel != null;
             sensitivity = classicAim ? 1f : ArcheryAimPrefs.Sensitivity;
         }
 
@@ -94,6 +96,7 @@ namespace LOP.UI
         public ArcheryAimAccel.Strength AimAccel { get; private set; }
 
         private readonly bool classicAim;
+        private readonly bool ignorePressSlip;
         private readonly ArcheryFeelSettings feel;
         //  설정에서 고른 감도. 설정은 로비에서만 열리므로 판이 시작될 때 한 번 읽는다.
         private readonly float sensitivity;
@@ -236,6 +239,10 @@ namespace LOP.UI
         {
             public readonly ArcheryAimAccel.FingerSpeed Speed = new ArcheryAimAccel.FingerSpeed();
             public float SecondsSinceMove;
+            public float SecondsSincePress;
+            //  누르는 동안 엄지가 밀린 거리(화면 세로 대비). 조준에 쓰지 않는다.
+            public Vector2 Slip;
+            public bool SlipOver;
             public bool OnCancelButton;
         }
         private readonly System.Collections.Generic.Dictionary<int, Finger> fingers =
@@ -350,6 +357,21 @@ namespace LOP.UI
                 return;
             }
 
+            if (router.RoleOf(pointerId) == ArcheryPointerRouter.Role.Bow)
+            {
+                //  시위 풀기 버튼 위인지는 **화면에 알려 주기 위해서만** 본다. 활을 내리지도, 조준을
+                //  멈추지도 않는다 — 그래야 버튼 위를 지나 더 겨눌 수 있다.
+                bowLeftCancelButton |= overCancelButton == false;
+                OverCancelButton = overCancelButton && bowLeftCancelButton;
+
+                deltaFraction *= ShareAfterPressSlip(finger, deltaFraction);
+                if (deltaFraction == Vector2.zero)
+                {
+                    finger.SecondsSinceMove = 0f;
+                    return;
+                }
+            }
+
             //  빠르기는 세로를 1로 본 같은 자로 잰다 — 가로를 가로 길이로 나눈 값을 그대로 쓰면
             //  같은 빠르기라도 가로로 그을 때 느리게 읽힌다.
             Vector2 moveInHeights = new Vector2(deltaFraction.x * screenWidthInHeights, deltaFraction.y);
@@ -359,17 +381,33 @@ namespace LOP.UI
                 ? ArcheryAimAccel.ClassicGain(speed, ArcheryAimAccel.ClassicMaxGainOf(AimAccel))
                 : ArcheryAimAccel.Gain(speed, ArcheryAimAccel.MaxGainOf(AimAccel), feel != null ? feel.aimAccelCurve : null);
 
-            if (router.RoleOf(pointerId) == ArcheryPointerRouter.Role.Bow)
-            {
-                //  시위 풀기 버튼 위인지는 **화면에 알려 주기 위해서만** 본다. 활을 내리지도, 조준을
-                //  멈추지도 않는다 — 그래야 버튼 위를 지나 더 겨눌 수 있다.
-                bowLeftCancelButton |= overCancelButton == false;
-                OverCancelButton = overCancelButton && bowLeftCancelButton;
-            }
-
             //  내려놓은 뒤 조준이 되돌아가는 중에 다른 손가락이 겨누면, 그 손가락이 이긴다.
             returningAim = false;
             AimByDrag(deltaFraction, gain);
+        }
+
+        //  이번 움직임 가운데 조준에 쓸 몫(0~1). 버튼을 누르는 순간 엄지가 눌리며 좌표가 밀리는데,
+        //  줌인과 겹쳐 조준점이 튄다 — 누른 직후의 작은 움직임은 버리고, 크게 끌면 넘친 만큼만 쓴다.
+        private float ShareAfterPressSlip(Finger finger, Vector2 deltaFraction)
+        {
+            if (ignorePressSlip == false || finger.SlipOver)
+            {
+                return 1f;
+            }
+            if (finger.SecondsSincePress >= feel.pressSettleSeconds)
+            {
+                finger.SlipOver = true;
+                return 1f;
+            }
+            var move = new Vector2(deltaFraction.x * screenWidthInHeights, deltaFraction.y);
+            finger.Slip += move;
+            float over = finger.Slip.magnitude - feel.pressSettleSlop;
+            if (over <= 0f)
+            {
+                return 0f;
+            }
+            finger.SlipOver = true;
+            return Mathf.Clamp01(over / move.magnitude);
         }
 
         /// <summary>손가락을 뗐다. 활을 든 손가락일 때만 쏘거나 내린다 — 겨누던 손가락은 아무 일 없다.</summary>
@@ -421,7 +459,7 @@ namespace LOP.UI
         }
 
         //  데스크톱 편의: 스페이스를 누르고 있는 동안 활 버튼을 누른 것과 같다. 마우스로는 화면을
-        //  끌어 겨눈다(과녁 팡팡·절벽 양궁의 오른쪽 절반은 마우스도 활을 든다 — 스페이스를 먼저 누르면 겨누기만 한다) — 마우스 하나로 버튼을 누르면 겨누는 손이 없어지기 때문이다.
+        //  끌어 겨눈다(과녁 팡팡의 오른쪽 절반은 마우스도 활을 든다 — 스페이스를 먼저 누르면 겨누기만 한다) — 마우스 하나로 버튼을 누르면 겨누는 손이 없어지기 때문이다.
         //  Escape는 시위 풀기 버튼이다 — 당기는 중이면 안 쏘고 내려놓고, 그 뒤 스페이스를 떼도 안 쏜다.
         private void PollSpace(UnityEngine.InputSystem.Keyboard keyboard)
         {
@@ -490,6 +528,7 @@ namespace LOP.UI
             foreach (var finger in fingers.Values)
             {
                 finger.SecondsSinceMove += unscaledDeltaSeconds;
+                finger.SecondsSincePress += unscaledDeltaSeconds;
             }
         }
 

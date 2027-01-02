@@ -21,6 +21,16 @@ namespace LOP
         [Tooltip("x = 손가락 빠르기(화면 세로/초), y = 곱할 배율. 느린 것부터 차례로")]
         public Vector2[] aimAccelCurve = LOP.UI.ArcheryAimAccel.DefaultCurve();
 
+        [Header("절벽 양궁 — 활 버튼")]
+        [Tooltip("지름(화면 세로의 몇 배)")]
+        [Range(0.1f, 0.28f)] public float bowDiameter = 0.27f;
+        [Tooltip("누르는 자리가 보이는 원의 몇 배인가")]
+        [Range(1f, 2.5f)] public float bowHitSlack = 1.5f;
+        [Tooltip("활을 누른 직후 이 시간(초) 동안은 엄지가 눌리며 밀린 것으로 보고 조준하지 않는다")]
+        [Min(0f)] public float pressSettleSeconds = 0.08f;
+        [Tooltip("그 시간 안에도 이보다 크게 끌면(화면 세로의 몇 배) 바로 조준한다. 아이폰 17 Pro에서 약 2.5mm")]
+        [Min(0f)] public float pressSettleSlop = 0.035f;
+
         [Header("절벽 양궁 — 화각과 카메라")]
         [Range(20f, 90f)] public float wideFov = 54f;
         [Range(5f, 90f)] public float drawnFov = 28f;

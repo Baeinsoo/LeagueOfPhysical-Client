@@ -59,8 +59,13 @@ namespace LOP.UI
         private Vector2 bowCenter;
         private Vector2 cancelCenter;
 
-        public ArcheryButtonLayout(Vector2 panelSize, Rect safeArea)
+        private readonly float bowDiameter;
+        private readonly float bowHitSlack;
+
+        public ArcheryButtonLayout(Vector2 panelSize, Rect safeArea, float bowDiameter = BowDiameterOfHeight, float bowHitSlack = HitSlack)
         {
+            this.bowDiameter = bowDiameter;
+            this.bowHitSlack = bowHitSlack;
             SetGeometry(panelSize, safeArea);
         }
 
@@ -78,9 +83,9 @@ namespace LOP.UI
         //  ── 크기 ───────────────────────────────────────────────────
 
         public float FaceRadius(Which w) =>
-            panel.y * (w == Which.Bow ? BowDiameterOfHeight : CancelDiameterOfHeight) * 0.5f;
+            panel.y * (w == Which.Bow ? bowDiameter : CancelDiameterOfHeight) * 0.5f;
 
-        public float HitRadius(Which w) => FaceRadius(w) * HitSlack;
+        public float HitRadius(Which w) => FaceRadius(w) * (w == Which.Bow ? bowHitSlack : HitSlack);
 
         public float HandleRadius => panel.y * HandleDiameterOfHeight * 0.5f;
 
@@ -102,6 +107,10 @@ namespace LOP.UI
 
         public Vector2 HandleCenter(Which w) => Center(w) + HandleOffset(w);
 
+        /// <summary>보이는 버튼을 누른 것인가. 넓혀 둔 바깥 자리를 눌렀으면 거짓이다.</summary>
+        public bool OnBowFace(Vector2 p) =>
+            (p - bowCenter).sqrMagnitude <= Sq(FaceRadius(Which.Bow) * HitSlack);
+
         public bool OnBody(Which w, Vector2 p) => (p - Center(w)).sqrMagnitude <= Sq(HitRadius(w));
 
         public bool OnHandle(Which w, Vector2 p) => (p - HandleCenter(w)).sqrMagnitude <= Sq(HandleHitRadius);
@@ -121,7 +130,7 @@ namespace LOP.UI
         }
 
         /// <summary>
-        /// 화면 오른쪽 절반 아무 데나 활 버튼인 조작(과녁 팡팡·절벽 양궁)의 판정. 왼쪽 절반은 <see cref="HitTest"/> 그대로라
+        /// 화면 오른쪽 절반 아무 데나 활 버튼인 조작(과녁 팡팡)의 판정. 왼쪽 절반은 <see cref="HitTest"/> 그대로라
         /// 거기서 끌면 활을 안 들고 둘러보기만 한다.
         /// </summary>
         public Hit HitTestRightSideDraws(Vector2 p, bool drawing)
@@ -172,7 +181,8 @@ namespace LOP.UI
         //  안전 영역 안으로 가둔다. 손잡이가 오른쪽 위로 튀어나와 있어 그쪽 두 변은 손잡이까지 잰다.
         private Vector2 ClampToSafe(Which w, Vector2 c)
         {
-            float hit = HitRadius(w);
+            //  활 버튼의 누르는 자리를 더 넓혀도 그 바깥은 안 보이므로 화면 밖으로 나가도 된다.
+            float hit = FaceRadius(w) * HitSlack;
             Vector2 off = HandleOffset(w);
             float hh = HandleHitRadius;
             float right = Mathf.Max(hit, off.x + hh);

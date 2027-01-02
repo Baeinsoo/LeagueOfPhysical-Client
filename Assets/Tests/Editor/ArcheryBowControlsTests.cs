@@ -32,6 +32,67 @@ namespace LOP.Tests
         static LOP.UI.ArcheryBowControls Make(FakeInput input, FakeCamera cam, float[] draw, List<bool> released)
             => new LOP.UI.ArcheryBowControls(input, cam, () => draw[0], armed => released?.Add(armed));
 
+        //  feel을 주면 누른 직후의 밀림을 거른다(0.08초, 화면 세로의 3.5%).
+        static LOP.UI.ArcheryBowControls MakeFeel(FakeCamera cam, bool classic = false)
+            => new LOP.UI.ArcheryBowControls(new FakeInput(), cam, () => 1f, null, classicAim: classic,
+                                             feel: ScriptableObject.CreateInstance<ArcheryFeelSettings>());
+
+        [Test]
+        public void 누르며_엄지가_살짝_밀린_것은_조준하지_않고_나중에_한꺼번에_튀지도_않는다()
+        {
+            var cam = new FakeCamera();
+            var controls = MakeFeel(cam);
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            for (int i = 0; i < 4; i++)
+            {
+                controls.AdvanceFingerClock(0.016f);
+                controls.PointerMove(1, new Vector2(0f, 0.008f), false);
+            }
+            Assert.AreEqual(0f, cam.Pitch, "0.064초 동안 3.2% 밀렸다");
+
+            controls.AdvanceFingerClock(0.02f);
+            controls.PointerMove(1, new Vector2(0f, 0.001f), false);
+            Assert.Less(cam.Pitch, 0f, "그 뒤로는 작은 움직임도 조준이다");
+            Assert.Greater(cam.Pitch, -0.5f, "버린 만큼이 되살아나 튀었다");
+        }
+
+        [Test]
+        public void 누르자마자_크게_끌면_넘친_만큼만_바로_조준한다()
+        {
+            var cam = new FakeCamera();
+            var controls = MakeFeel(cam);
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            controls.AdvanceFingerClock(0.016f);
+            controls.PointerMove(1, new Vector2(0f, 0.045f), false);
+            float first = cam.Pitch;
+            Assert.Less(first, 0f);
+
+            var free = new FakeCamera();
+            var look = MakeFeel(free);
+            look.PointerDown(1, Hit.None, 1.78f);
+            look.AdvanceFingerClock(0.016f);
+            look.PointerMove(1, new Vector2(0f, 0.01f), false);
+            Assert.AreEqual(free.Pitch, first, 1e-3f, "4.5% 가운데 3.5%를 넘긴 1%만");
+
+            controls.AdvanceFingerClock(0.016f);
+            controls.PointerMove(1, new Vector2(0f, 0.001f), false);
+            Assert.Less(cam.Pitch, first, "한 번 풀리면 계속 조준이다");
+        }
+
+        [Test]
+        public void 둘러보는_손가락과_말_활쏘기는_밀림을_거르지_않는다()
+        {
+            foreach (bool classic in new[] { false, true })
+            {
+                var cam = new FakeCamera();
+                var controls = MakeFeel(cam, classic);
+                controls.PointerDown(1, classic ? Hit.Bow : Hit.None, 1.78f);
+                controls.AdvanceFingerClock(0.016f);
+                controls.PointerMove(1, new Vector2(0f, 0.005f), false);
+                Assert.Less(cam.Pitch, 0f, classic ? "말 활쏘기" : "둘러보기");
+            }
+        }
+
         [Test]
         public void 활을_치우면_들고_있던_활은_안_쏘고_내려간다()
         {

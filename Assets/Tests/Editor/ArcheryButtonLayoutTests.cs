@@ -89,11 +89,11 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 과녁_팡팡과_물풍선_양궁은_오른쪽_아무_데나_당긴다()
+        public void 과녁_팡팡만_오른쪽_아무_데나_당긴다()
         {
             foreach (ArcheryCourseKind kind in System.Enum.GetValues(typeof(ArcheryCourseKind)))
             {
-                Assert.AreEqual(kind == ArcheryCourseKind.Catapult || kind.IsShootOff(), LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(kind), kind.ToString());
+                Assert.AreEqual(kind == ArcheryCourseKind.Catapult, LOP.UI.ArcheryPadViewModel.RightSideDrawsFor(kind), kind.ToString());
             }
         }
 
@@ -107,6 +107,38 @@ namespace LOP.Tests
             Assert.IsTrue(layout.OnRightSide(layout.HandleCenter(Which.Bow)));
             Assert.IsFalse(layout.BowHandleUseless);
             Assert.AreEqual(Hit.BowHandle, layout.HitTestRightSideDraws(layout.HandleCenter(Which.Bow), drawing: false));
+        }
+
+        [Test]
+        public void 절벽_양궁은_버튼_둘레까지_활이고_오른쪽_위는_둘러보기다()
+        {
+            foreach (var size in new[] { Wide, Tablet })
+            {
+                foreach (var safe in SafeAreas(size))
+                {
+                    var layout = new Layout(size, safe, 0.27f, 1.5f);
+                    Vector2 c = layout.Center(Which.Bow);
+                    float face = size.y * 0.27f * 0.5f;
+
+                    Assert.AreEqual(face, layout.FaceRadius(Which.Bow), 0.01f);
+                    Assert.AreEqual(Hit.Bow, layout.HitTest(c));
+                    Assert.AreEqual(Hit.Bow, layout.HitTest(c + Vector2.down * face * 1.45f), "살짝 빗나간 누름");
+                    Assert.AreEqual(Hit.None, layout.HitTest(c + Vector2.left * face * 1.55f));
+                    Assert.AreEqual(Hit.None, layout.HitTest(new Vector2(size.x * 0.8f, size.y * 0.15f)), "오른쪽 위");
+                    Assert.IsTrue(layout.OnBowFace(c + Vector2.left * face * 1.1f));
+                    Assert.IsFalse(layout.OnBowFace(c + Vector2.left * face * 1.3f), "바깥을 누르면 버튼이 손가락 밑으로 온다");
+                }
+            }
+        }
+
+        [Test]
+        public void 누르는_자리를_넓혀도_버튼은_구석까지_옮길_수_있다()
+        {
+            var layout = new Layout(Wide, Full(Wide), 0.24f, 1.5f);
+            var before = new Layout(Wide, Full(Wide));
+            layout.MoveTo(Which.Bow, Wide);
+            before.MoveTo(Which.Bow, Wide);
+            Assert.AreEqual(before.Center(Which.Bow), layout.Center(Which.Bow));
         }
 
         static void AssertApart(Layout layout, string what)

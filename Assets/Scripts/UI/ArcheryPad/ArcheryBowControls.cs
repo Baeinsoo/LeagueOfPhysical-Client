@@ -236,6 +236,10 @@ namespace LOP.UI
         {
             public readonly ArcheryAimAccel.FingerSpeed Speed = new ArcheryAimAccel.FingerSpeed();
             public float SecondsSinceMove;
+            public float SecondsSincePress;
+            //  누르는 동안 엄지가 밀린 거리(화면 세로 대비). 조준에 쓰지 않는다.
+            public Vector2 Slip;
+            public bool SlipOver;
             public bool OnCancelButton;
         }
         private readonly System.Collections.Generic.Dictionary<int, Finger> fingers =
@@ -350,6 +354,21 @@ namespace LOP.UI
                 return;
             }
 
+            if (router.RoleOf(pointerId) == ArcheryPointerRouter.Role.Bow)
+            {
+                //  시위 풀기 버튼 위인지는 **화면에 알려 주기 위해서만** 본다. 활을 내리지도, 조준을
+                //  멈추지도 않는다 — 그래야 버튼 위를 지나 더 겨눌 수 있다.
+                bowLeftCancelButton |= overCancelButton == false;
+                OverCancelButton = overCancelButton && bowLeftCancelButton;
+
+                deltaFraction *= ShareAfterPressSlip(finger, deltaFraction);
+                if (deltaFraction == Vector2.zero)
+                {
+                    finger.SecondsSinceMove = 0f;
+                    return;
+                }
+            }
+
             //  빠르기는 세로를 1로 본 같은 자로 잰다 — 가로를 가로 길이로 나눈 값을 그대로 쓰면
             //  같은 빠르기라도 가로로 그을 때 느리게 읽힌다.
             Vector2 moveInHeights = new Vector2(deltaFraction.x * screenWidthInHeights, deltaFraction.y);
@@ -359,17 +378,33 @@ namespace LOP.UI
                 ? ArcheryAimAccel.ClassicGain(speed, ArcheryAimAccel.ClassicMaxGainOf(AimAccel))
                 : ArcheryAimAccel.Gain(speed, ArcheryAimAccel.MaxGainOf(AimAccel), feel != null ? feel.aimAccelCurve : null);
 
-            if (router.RoleOf(pointerId) == ArcheryPointerRouter.Role.Bow)
-            {
-                //  시위 풀기 버튼 위인지는 **화면에 알려 주기 위해서만** 본다. 활을 내리지도, 조준을
-                //  멈추지도 않는다 — 그래야 버튼 위를 지나 더 겨눌 수 있다.
-                bowLeftCancelButton |= overCancelButton == false;
-                OverCancelButton = overCancelButton && bowLeftCancelButton;
-            }
-
             //  내려놓은 뒤 조준이 되돌아가는 중에 다른 손가락이 겨누면, 그 손가락이 이긴다.
             returningAim = false;
             AimByDrag(deltaFraction, gain);
+        }
+
+        //  이번 움직임 가운데 조준에 쓸 몫(0~1). 버튼을 누르는 순간 엄지가 눌리며 좌표가 밀리는데,
+        //  줌인과 겹쳐 조준점이 튄다 — 누른 직후의 작은 움직임은 버리고, 크게 끌면 넘친 만큼만 쓴다.
+        private float ShareAfterPressSlip(Finger finger, Vector2 deltaFraction)
+        {
+            if (classicAim || feel == null || finger.SlipOver)
+            {
+                return 1f;
+            }
+            if (finger.SecondsSincePress >= feel.pressSettleSeconds)
+            {
+                finger.SlipOver = true;
+                return 1f;
+            }
+            var move = new Vector2(deltaFraction.x * screenWidthInHeights, deltaFraction.y);
+            finger.Slip += move;
+            float over = finger.Slip.magnitude - feel.pressSettleSlop;
+            if (over <= 0f)
+            {
+                return 0f;
+            }
+            finger.SlipOver = true;
+            return Mathf.Clamp01(over / move.magnitude);
         }
 
         /// <summary>손가락을 뗐다. 활을 든 손가락일 때만 쏘거나 내린다 — 겨누던 손가락은 아무 일 없다.</summary>
@@ -490,6 +525,7 @@ namespace LOP.UI
             foreach (var finger in fingers.Values)
             {
                 finger.SecondsSinceMove += unscaledDeltaSeconds;
+                finger.SecondsSincePress += unscaledDeltaSeconds;
             }
         }
 

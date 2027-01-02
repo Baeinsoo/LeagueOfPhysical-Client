@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace LOP.UI
 {
     /// <summary>
-    /// Archery 조작 화면. 화면을 끌면 <b>겨누기만</b> 한다(과녁 팡팡과 절벽 양궁은 왼쪽 절반만 — 오른쪽 절반은
+    /// Archery 조작 화면. 화면을 끌면 <b>겨누기만</b> 한다(과녁 팡팡은 왼쪽 절반만 — 오른쪽 절반은
     /// 아무 데나 활 버튼이다). 오른쪽 <b>활 버튼</b>을 누르면 활이
     /// 올라오고, 쥔 채 끌면 그 손가락도 겨누고, 떼면 쏜다. 왼쪽 아래 <b>시위 풀기 버튼</b>은 활을 든
     /// 동안만 보이고, 당기는 중에 다른 손가락으로 누르거나 활 손가락을 끌어와 그 위에서 떼면
@@ -460,7 +460,7 @@ namespace LOP.UI
         private void PutBowUnder(int pointerId, Vector2 at)
         {
             _bowUnder = pointerId;
-            if (_layout.OnBody(ArcheryButtonLayout.Which.Bow, at)) { UnfloatBow(); }
+            if (_layout.OnBowFace(at)) { UnfloatBow(); }
             else { FloatBowTo(at); }
         }
 
@@ -585,9 +585,9 @@ namespace LOP.UI
             PlayerPrefs.Save();
         }
 
-        private static ArcheryButtonLayout LoadLayout(Vector2 panelSize, Rect safe)
+        private static ArcheryButtonLayout LoadLayout(Vector2 panelSize, Rect safe, float bowDiameter, float bowHitSlack)
         {
-            var layout = new ArcheryButtonLayout(panelSize, safe);
+            var layout = new ArcheryButtonLayout(panelSize, safe, bowDiameter, bowHitSlack);
             layout.Load(PlayerPrefs.GetString(ArcheryButtonLayout.PrefsKey(ArcheryButtonLayout.Which.Bow), ""),
                 PlayerPrefs.GetString(ArcheryButtonLayout.PrefsKey(ArcheryButtonLayout.Which.Cancel), ""));
             return layout;
@@ -611,7 +611,7 @@ namespace LOP.UI
 
             if (_layout == null)
             {
-                _layout = LoadLayout(size, safe);
+                _layout = LoadLayout(size, safe, _viewModel.BowDiameter, _viewModel.BowHitSlack);
             }
             else
             {

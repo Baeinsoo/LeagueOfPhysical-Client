@@ -192,6 +192,15 @@ public class GrandPrixCourseTests
     }
 
     [Test]
+    public void 비탈에서는_광차와_바구니가_번갈아_온다()
+    {
+        for (int i = 0; i < GrandPrixCourse.TubCount; i++)
+        {
+            Assert.AreNotEqual(GrandPrixCourse.TubHangs(i), GrandPrixCourse.TubHangs((i + 1) % GrandPrixCourse.TubCount), $"{i}번째와 다음");
+        }
+    }
+
+    [Test]
     public void 비탈의_광차는_레일에_얹히고_바구니는_줄에_매달려_있다()
     {
         int cart = Enumerable.Range(0, GrandPrixCourse.TubCount).First(i => GrandPrixCourse.TubHangs(i) == false), basket = Enumerable.Range(0, GrandPrixCourse.TubCount).First(GrandPrixCourse.TubHangs);

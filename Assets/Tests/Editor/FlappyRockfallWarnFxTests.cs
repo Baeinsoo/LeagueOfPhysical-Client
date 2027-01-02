@@ -237,6 +237,31 @@ public class FlappyRockfallWarnFxTests
         Assert.AreEqual(1f, FlappyRockfallWarnFx.BandLevel(2f, 0f, 80, Dt));
     }
 
+    //  경고등과 함께 깜박여 한 가지 경고로 읽힌다. 넓은 면이라 꺼지지는 않고 옅어지기만 한다.
+    [Test]
+    public void 붉은_띠는_경고등과_같은_박자로_옅어진다()
+    {
+        var rf = MakeRockfall(10f, 5f, withLook: true);
+        var band = new GameObject(FlappyRockfallWarnFx.BandName).AddComponent<MeshRenderer>();
+        band.transform.SetParent(rf.transform, false);
+        var red = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = new Color(1f, 0.25f, 0.2f, 1f) };
+        band.sharedMaterial = red;
+        fx = new FlappyRockfallWarnFx(() => tick, () => Dt, () => new[] { rf });
+        var block = new MaterialPropertyBlock();
+        int dim = 0;
+        for (tick = 70; tick < 100; tick++)
+        {
+            fx.Tick(0.016f);
+            band.GetPropertyBlock(block);
+            bool lit = FlappyGrandPrixFx.Blink(tick, Dt);
+            if (lit == false) { dim++; }
+            Assert.AreEqual(lit ? 1f : FlappyRockfallWarnFx.BandDim, block.GetColor("_BaseColor").a, 1e-3f, $"틱 {tick}");
+            Assert.AreEqual(0.25f, block.GetColor("_BaseColor").g, 1e-3f, "재질의 붉은색을 지킨다");
+        }
+        Object.DestroyImmediate(red);
+        Assert.That(dim, Is.InRange(8, 20), "켜짐과 옅어짐이 섞인다");
+    }
+
     [Test]
     public void 떨어지는_둥근_바위는_그림만_돌고_다음_박자엔_처음_자세로_돌아온다()
     {

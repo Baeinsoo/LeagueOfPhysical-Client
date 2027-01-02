@@ -128,7 +128,7 @@ namespace LOP.EditorTools
                 float seed = up ? 91f : 0f;
                 for (float x = p[0].x + 1.5f; x < p[p.Count - 1].x - 1.5f; x += 3.1f)
                 {
-                    if (Hash(x * 5.3f + seed) > 0.42f) { continue; }
+                    if (Hash(x * 5.3f + seed) > 0.42f || InMouth(x + 1.2f, up)) { continue; }
                     float size = 1.5f + 0.8f * Hash(x * 7f + seed), cx = x + 1.2f, cy = Edge(cx, size * 0.6f, up) + side * (size * 0.55f + 0.5f + Hash(x + seed) * 1.6f);
                     float turn = ((up ? 180f : 0f) + (Hash(x * 1.3f + seed) - 0.5f) * 50f) * Mathf.Deg2Rad;
                     Vector3 c = new Vector3(cx, cy, RockFront - 0.05f) - origin, r = new Vector3(Mathf.Cos(turn), Mathf.Sin(turn)) * size * 0.5f, u = new Vector3(-r.y, r.x);
@@ -219,8 +219,50 @@ namespace LOP.EditorTools
             for (float x = 452.5f; x < 509f; x += 1.2f) { Put("Tie", t, new Vector3(x, (float)GP.TubRail(x) - 0.06f, Near(x)), Vector3.one, Slope(GP.TubRail, x)); }
             Cableway(t);
             //  바위에서 나오는 자리의 경고등 — 나오기 전부터 깜박여, 그 위를 날던 선수가 갑자기 맞지 않게 한다.
-            Beacon(t, $"{LOP.FlappyGrandPrixFx.ExitLamp}Tub_{GP.TubExitLead:F0}", new Vector3(GP.TubExitX, (float)GP.Floor(GP.TubExitX) - 0.6f, RockFront - 0.2f));
-            Beacon(t, $"{LOP.FlappyGrandPrixFx.ExitLamp}TubHanging_{GP.TubExitLead:F0}", new Vector3(GP.TubExitX, (float)GP.Ceil(GP.TubExitX) + 0.6f, RockFront - 0.2f));
+            ExitLamp("Tub", GP.TubExitX, GP.TubExitLead, up: false);
+            ExitLamp("TubHanging", GP.TubExitX, GP.TubExitLead, up: true);
+            ExitLamp("Tub", GP.CartOut.from - 0.7f, GP.CartExitLead, up: false);
+            ExitLamp("TubHanging", GP.BasketOut.from - 0.7f, GP.BasketExitLead, up: true);
+            Mouth(t, "CartIn", GP.CartIn, up: false);
+            Mouth(t, "CartOut", GP.CartOut, up: false);
+            Mouth(t, "BasketIn", GP.BasketIn, up: true);
+            Mouth(t, "BasketOut", GP.BasketOut, up: true);
+
+            void ExitLamp(string coming, float x, float lead, bool up)
+                => Beacon(t, $"{LOP.FlappyGrandPrixFx.ExitLamp}{coming}_{lead:F0}", new Vector3(x, up ? (float)GP.Ceil(x) + 0.6f : (float)GP.Floor(x) - 0.6f, RockFront - 0.2f));
+        }
+
+        //  갱도 틀 뒤로 광맥이 비치지 않게 비워 둘 자리.
+        private static bool InMouth(float x, bool up)
+            => (up ? new[] { GP.BasketIn, GP.BasketOut } : new[] { GP.CartIn, GP.CartOut }).Any(m => x > m.from - 1.3f && x < m.to + 1.3f);
+
+        //  비탈의 광차와 바구니가 바위로 드나드는 갱도. 꺼지는 발판과 같은 나무 틀을 바위에 박고, 열린 쪽에 널빤지 한 줄을 댄다.
+        private static void Mouth(Transform parent, string name, (float from, float to) span, bool up)
+        {
+            const float deep = 2.5f, plank = 0.42f, over = 0.25f;
+            float Edge(float x) => (float)(up ? GP.Ceil(x) : GP.Floor(x));
+            int cells = Mathf.Max(2, Mathf.RoundToInt((span.to - span.from) / (deep * 0.72f)));
+            var frame = new Quads();
+            var lintel = new Quads();
+            for (int i = 0; i < cells; i++)
+            {
+                float a = Mathf.Lerp(span.from, span.to, i / (float)cells), b = Mathf.Lerp(span.from, span.to, (i + 1f) / cells);
+                float low = up ? 0.1f : -deep - 0.1f;
+                Card(frame, PostArt, new Vector2(a, Edge(a) + low), new Vector2(b, Edge(b) + low), deep, HoleFront);
+                float left = i == 0 ? a - over : a, right = i == cells - 1 ? b + over : b;
+                float at = up ? 0f : -plank;
+                //  휜 자리에서는 곧은 널빤지가 통로로 나오므로 나온 만큼 바위 쪽으로 물린다.
+                float outside = 0f;
+                for (int s = 1; s < 8; s++)
+                {
+                    float gap = Edge(Mathf.Lerp(left, right, s / 8f)) - Mathf.Lerp(Edge(left), Edge(right), s / 8f);
+                    outside = Mathf.Max(outside, up ? gap : -gap);
+                }
+                at += up ? outside : -outside;
+                Card(lintel, StandArt, new Vector2(left, Edge(left) + at), new Vector2(right, Edge(right) + at), plank, HoleFront - 0.05f);
+            }
+            Painted(parent, $"{name}Frame", frame);
+            Painted(parent, $"{name}Lintel", lintel);
         }
 
         private static void Rail(Transform parent, string name, System.Func<double, double> y, float from, float to, System.Func<float, float> shift = null)
@@ -250,6 +292,7 @@ namespace LOP.EditorTools
             }
             for (float x = 461f; x < 500f; x += 6f)
             {
+                if (GP.Cable(x) > GP.Ceil(x) - 0.5) { continue; }   // 바위 속을 지나는 자리
                 float y = (float)GP.Cable(x), lean = Slope(GP.Cable, x) * Mathf.Deg2Rad;
                 Box(steel, new Vector3(x, (y + (float)GP.Ceil(x)) * 0.5f + 0.1f, 0.14f), 0.11f, ((float)GP.Ceil(x) - y) * 0.5f + 0.25f);
                 Vector3 along = new Vector3(Mathf.Cos(lean), Mathf.Sin(lean)) * 0.33f, up = new Vector3(-along.y, along.x) * 0.3f, c = new Vector3(x, y, 0.08f) - up * 1.4f;
@@ -384,7 +427,7 @@ namespace LOP.EditorTools
             double Top(float side) => GP.Ceil(x + side * r.Size * 0.5f);
             double Low(float side) => GP.Floor(x + side * r.Size * 0.5f);
             band.Add(P(-1f, Low(-1f)), P(1f, Low(1f)), P(1f, Top(1f)), P(-1f, Top(-1f)), Vector3.back, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f));
-            Mesh(r.transform, LOP.FlappyRockfallWarnFx.BandName, band, r.Size > 2f ? "RockBandWide" : "RockBand", Vector3.zero).GetComponent<MeshRenderer>().enabled = false;
+            Mesh(r.transform, LOP.FlappyRockfallWarnFx.BandName, band, "RockBand", Vector3.zero).GetComponent<MeshRenderer>().enabled = false;
             float half = r.Size * 0.5f + 0.35f;
             var rim = new Quads();
             foreach (float s in new[] { -1f, 1f })
@@ -452,7 +495,7 @@ namespace LOP.EditorTools
             Arrow(207f, (float)GP.Rail(207) - 3.4f, upward, 0.3f);
             Arrow(300f, (float)GP.Mid(300) + 3.6f, down);
             Arrow(325f, (float)GP.Mid(325) + 4.6f, upward);
-            Arrow(463f, (float)GP.Ceil(463) + 2.6f, dive, RockFront - 0.22f);
+            Arrow(458.4f, (float)GP.Ceil(458.4) + 2.6f, dive, RockFront - 0.22f);
             Board("TitleBoard", TitleArt, 5.2f, 4.6f, 6.4f, 1.35f, 2.42f);
             Quad(t, "Title", "Signs", new Vector3(5.2f, 4.6f, 2.4f), new Vector2(10f, 1.875f), Cell(0, 0, 1024, 192));
 
@@ -563,15 +606,13 @@ namespace LOP.EditorTools
             Unlit("PropHanger", Color.white, props, order: 3);
             Unlit("BeaconBulb", BeaconDark, Paint(TextureDir + "/grand_prix_bulb.png", 64, 64, (u, v) => new Color(1f, 1f, 1f, Mathf.Clamp01((0.5f - Vector2.Distance(new Vector2(u, v), Vector2.one * 0.5f)) * 24f))), order: 4);
             Unlit("BeaconGlow", Hex("ff4038", 0.85f), glow, order: 5);
-            //  낙석이 지나갈 폭의 붉은 띠. 가장자리 줄은 두 폭에서 같은 굵기(약 9 cm)로 보이게 따로 그린다.
-            Unlit("RockBand", Color.white, Band("grand_prix_band.png", 0.064f), order: -2);
-            Unlit("RockBandWide", Color.white, Band("grand_prix_band_wide.png", 0.027f), order: -2);
+            //  낙석이 지나갈 폭의 붉은 빛기둥. 경고등의 빛무리와 같은 색이고, 테두리 없이 가장자리만 살짝 옅어진다.
+            Unlit("RockBand", Hex("ff4038"), Paint(TextureDir + "/grand_prix_band.png", 128, 64, (u, v) =>
+                new Color(1f, 1f, 1f, Mathf.SmoothStep(0.15f, 1f, Mathf.Min(u, 1f - u) / 0.16f) * Mathf.Lerp(0.2f, 0.62f, v * v))), order: -2);
         }
 
         private static readonly Color BeaconDark = new Color(0.48f, 0.16f, 0.19f);
 
-        private static Texture2D Band(string file, float edge) => Paint(TextureDir + "/" + file, 128, 64, (u, v) =>
-            Mathf.Min(u, 1f - u) < edge ? new Color(1f, 0.44f, 0.31f, 0.85f) : new Color(1f, 0.27f, 0.18f, Mathf.Lerp(0.14f, 0.4f, v)));
 
         private static Color AirAt(float u, float v)
         {

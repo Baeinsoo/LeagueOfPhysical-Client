@@ -193,7 +193,9 @@ public class GrandPrixCourseTests
         int cart = Enumerable.Range(0, GrandPrixCourse.TubCount).First(i => GrandPrixCourse.TubHangs(i) == false), basket = Enumerable.Range(0, GrandPrixCourse.TubCount).First(GrandPrixCourse.TubHangs);
         for (double x = 461; x <= 499; x += 0.25)
         {
-            Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}");
+            bool underHill = x > 464.5 && x < 485.5;
+            if (underHill == false) { Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}"); }
+            if (x > 469.5 && x < 480) { continue; }   // 바구니가 바위 속이라 안 보인다
             //  핀은 바구니 바로 위에 있고, 거기서 막대를 따라 줄까지의 거리는 늘 같다.
             double pin = GrandPrixCourse.TubY(basket, x) + GrandPrixCourse.BasketDrop, near = double.MaxValue;
             for (double d = -1; d <= 1; d += 0.01)
@@ -202,7 +204,28 @@ public class GrandPrixCourseTests
                 near = Math.Min(near, Math.Sqrt(d * d + Math.Pow(pin - (a + b) / 2, 2)));
             }
             Assert.AreEqual(GrandPrixCourse.TrolleyPin, near, 0.02, $"바구니 x={x}");
-            Assert.Less(GrandPrixCourse.Cable(x), GrandPrixCourse.Ceil(x) - 0.5, "줄은 천장 바위 아래에 있다");
+            if (x <= 462 || x >= 485.5) { Assert.Less(GrandPrixCourse.Cable(x), GrandPrixCourse.Ceil(x) - 0.5, "줄은 천장 바위 아래에 있다"); }
+        }
+    }
+
+    //  내리막에 나와 있으면 1~2초 앞서 피해야 살 수 있었다(2027-01-02 사용자 "위에서 내려오는 걸 피할 길이 없다").
+    [Test]
+    public void 급한_내리막에서는_광차와_바구니가_바위_속에_있다()
+    {
+        for (int i = 0; i < GrandPrixCourse.TubCount; i++)
+        {
+            for (double x = 470.5; x <= 477; x += 0.1)
+            {
+                double y = GrandPrixCourse.TubY(i, x);
+                if (GrandPrixCourse.TubHangs(i))
+                {
+                    foreach (double side in new[] { -1.28, 0, 1.28 }) { Assert.Greater(y - 1.4, GrandPrixCourse.Ceil(x + side), $"바구니 {i} x={x:F1}"); }
+                }
+                else
+                {
+                    foreach (double side in new[] { -1.5, 0, 1.5 }) { Assert.Less(y + GrandPrixCourse.CarHeight, GrandPrixCourse.Floor(x + side), $"광차 {i} x={x:F1}"); }
+                }
+            }
         }
     }
 

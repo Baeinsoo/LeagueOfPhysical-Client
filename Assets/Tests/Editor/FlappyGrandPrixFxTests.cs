@@ -133,7 +133,7 @@ public class FlappyGrandPrixFxTests
             return m;
         }
         FlappyPathMover cart = Runner("Tub_0"), basket = Runner("TubHanging_1");
-        int Lit() { int n = 0; for (int i = 0; i < 50; i++) { fx.Tick(Dt); n += fx.LitBeacons; } return n; }
+        int Lit() { int n = 0; for (int i = 0; i < 50; i++) { tick++; fx.Tick(Dt); n += fx.LitBeacons; } return n; }
         Assert.AreEqual(0, Lit(), "멀리 있을 때");
         basket.transform.position = new Vector3(Far + 3f, 0f, 0f);
         Assert.AreEqual(0, Lit(), "다른 길의 바구니가 올 때");

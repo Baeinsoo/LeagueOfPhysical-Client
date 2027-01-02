@@ -95,6 +95,7 @@ namespace LOP
             BuildDuck();
             board.Splashed += OnSplashed;
             board.Decided += OnDecided;
+            board.Stepped += OnStepped;
             driver = new GameObject(nameof(ArcheryPlankViewDriver)).AddComponent<ArcheryPlankViewDriver>();
             driver.View = this;
             //  물방울 수십 개를 빠지는 그 프레임에 만들면 폰이 버벅일 수 있다 — 시작할 때 몇 벌 만들어 둔다.
@@ -109,6 +110,7 @@ namespace LOP
             }
             board.Splashed -= OnSplashed;
             board.Decided -= OnDecided;
+            board.Stepped -= OnStepped;
             driver.View = null;
             Object.Destroy(driver.gameObject);
             driver = null;
@@ -177,6 +179,7 @@ namespace LOP
                 }
             }
             TickSplashes(now);
+            Sweat(now);
         }
 
         private void PosePlanks(Rig rig, in ArcheryPlankPose pose, Vector3 seat, Quaternion facing, bool visible)
@@ -323,6 +326,42 @@ namespace LOP
             splash.BornAt = Time.time;
             splash.Root.gameObject.SetActive(true);
             splashes.Add(splash);
+        }
+
+        //  세트 맵: 벌어지는 순간 잃는 사람의 발판에서 나무 조각이 튄다.
+        private void OnStepped(int index)
+        {
+            if (board.IsSet == false || index > 0)
+            {
+                return;
+            }
+            foreach (var id in board.Ids)
+            {
+                if (board.IsStepping(id, 0) && reactionView.TryGetSeat(id, out var seat)) { fx.Burst(feel.plankChips.ToBurst(), seat); }
+            }
+        }
+
+        /// <summary>몇 칸 안 남았나. 막판 벌칙까지 따지면 모두가 흘려서 누가 위험한지 안 보인다.</summary>
+        public static bool Sweats(int left, bool fallen) => fallen == false && left <= 3;
+
+        private const float SweatEvery = 0.22f;
+        private float nextSweat;
+
+        //  세트 맵: 결과 화면에서 몇 칸 안 남은 사람은 식은땀을 흘린다.
+        private void Sweat(float now)
+        {
+            if (board.IsSet == false || board.Showing == false || cameraRig.OnStage == false || now < nextSweat)
+            {
+                return;
+            }
+            nextSweat = now + SweatEvery;
+            foreach (var id in board.Ids)
+            {
+                if (board.TryGet(id, out var line) && Sweats(line.Count, line.Fallen) && TryGetTagPoint(id, out var head))
+                {
+                    fx.Burst(feel.sweat.ToBurst(), head + Vector3.right * (Random.value < 0.5f ? -0.25f : 0.25f) + Vector3.down * 0.3f);
+                }
+            }
         }
 
         private void OnDecided(string champion)

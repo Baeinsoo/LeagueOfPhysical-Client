@@ -31,6 +31,7 @@ namespace LOP
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private float nextHeartbeat;
         private bool hushed;
+        private bool summed;
         private bool listening;
 
         public ArcheryPlankSound(ArcheryCourse course, ArcheryPlankBoard board, IArcherySound sound, IHaptics haptics,
@@ -73,6 +74,7 @@ namespace LOP
             }
             board.Refresh(Time.time);
             HearHeart(Time.time);
+            HearSums();
             if (falling.Count == 0)
             {
                 return;
@@ -95,11 +97,20 @@ namespace LOP
             done.Clear();
         }
 
+        //  합계가 뜨는 작은 소리.
+        private void HearSums()
+        {
+            bool shown = board.IsSet && board.Showing && board.SumsShown;
+            if (shown && summed == false) { sound.Play(ArcherySfx.Nice, 0.35f); }
+            summed = shown;
+        }
+
         //  모두의 발판이 벌어지기 직전의 정적에 한 번, 그리고 한 발이면 떨어질 수 있을 때 활을 당기는 동안 두근거린다.
         private void HearHeart(float now)
         {
-            if (board.Hush && hushed == false) { sound.Play(ArcherySfx.Heartbeat); }
-            hushed = board.Hush;
+            bool hush = board.Hush || board.AwaitsTop;
+            if (hush && hushed == false) { sound.Play(ArcherySfx.Heartbeat); }
+            hushed = hush;
 
             string me = gameDataStore.userEntityId;
             bool drawing = me != null && entityRegistry.Get(me)?.Get<ArcheryAim>()?.Drawing == true;
@@ -128,6 +139,15 @@ namespace LOP
                 sound.Play(ArcherySfx.Snap);
                 sound.Play(ArcherySfx.Stretch3);
                 if (mine) { haptics.Play(HapticPulse.DoubleTap); }
+                return;
+            }
+            if (board.IsSet)
+            {
+                //  세트는 모든 칸이 한 번에 벌어진다 — "쩍" 한 번이면 된다.
+                if (index > 0) { return; }
+                sound.Play(ArcherySfx.Snap, board.IsKeySet ? 1f : 0.6f);
+                sound.Play(ArcherySfx.Stretch3, mine ? 1f : OthersVolume);
+                if (mine) { haptics.Play(board.IsKeySet ? HapticPulse.DoubleTap : HapticPulse.Light); }
                 return;
             }
             sound.Play(Stretches[Mathf.Min(index, Stretches.Length - 1)], mine ? 1f : OthersVolume);

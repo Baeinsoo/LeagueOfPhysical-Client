@@ -68,6 +68,7 @@ namespace LOP
         private readonly ArcheryShootOffHitView hitView;
         private ArcheryLine resultLine;
         private bool resultIsFinal;
+        private bool rivalPerfect;
         private float reactAt = float.PositiveInfinity;
 
         public void Start()
@@ -132,10 +133,12 @@ namespace LOP
             }
 
             float now = Time.time;
-            if (now >= reactAt)
+            //  세트는 합계가 화면에 뜬 다음에 — 만점이 나오거나 둘이 겨루면 더 늦게 뜬다.
+            if (now >= reactAt && (course.IsSetLanes == false || board.SumsShown || board.Showing == false))
             {
                 reactAt = float.PositiveInfinity;
                 director?.OnResult(resultLine, resultIsFinal, now);
+                if (rivalPerfect) { director?.React(ArcheryCrowdMood.Cheer, 0.6f, 1.2f, now); }
             }
             double interval = runner.tickUpdater.interval;
             long tick = (long)System.Math.Floor((runner.tickUpdater.elapsedTime - interval) / interval);
@@ -383,14 +386,32 @@ namespace LOP
                     var line = narrator.LineFor(result, playerContext.entityId, out _, out _);
                     //  화살이 다 공개되기 전에 반응하면 결과가 샌다.
                     resultLine = line;
+                    rivalPerfect = course.IsSetLanes && HasRivalPerfect(result);
                     resultIsFinal = result.multiplier >= 2;
-                    reactAt = Time.time + ArcheryResultShow.RevealedAt(result.placements.Count) + 0.4f;
+                    reactAt = Time.time + (course.IsSetLanes ? SetReactAfter : ArcheryResultShow.RevealedAt(result.placements.Count) + 0.4f);
                 }
             }
         }
 
+        //  내 만점은 쏜 순간 이미 크게 환호했다.
+        private bool HasRivalPerfect(ArcheryRoundResultEvent result)
+        {
+            foreach (var p in result.placements)
+            {
+                if (p.Points >= course.PerfectSum && p.ShooterId != playerContext.entityId) { return true; }
+            }
+            return false;
+        }
+
         //  발판이 벌어질 때마다 숨을 들이켜고, 떨어지면 배꼽을 잡는다.
-        private void OnStepped(int index) => director?.React(ArcheryCrowdMood.Gasp, board.IsTenPush(index) ? 0.9f : 0.35f, 0.6f, Time.time);
+        private void OnStepped(int index)
+        {
+            if (board.IsSet && index > 0) { return; }   // 세트는 한 번에 벌어진다
+            director?.React(ArcheryCrowdMood.Gasp, board.IsTenPush(index) || board.IsKeySet ? 0.9f : 0.35f, 0.6f, Time.time);
+        }
+
+        //  세트는 합계가 한꺼번에 뜬다.
+        private const float SetReactAfter = 0.45f;
 
         //  화면에 내 점수가 뜨는 순간 같이 반응한다.
         private void OnMyScore(int points) => director?.OnBandHit(points, Time.time);

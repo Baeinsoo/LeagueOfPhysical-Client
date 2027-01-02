@@ -109,9 +109,32 @@ namespace LOP
                 .Bake("ArcheryToyArrow");
         }
 
-        /// <summary>멀리서도 누구 화살인지 보이게 꽁무니에 다는 공.</summary>
-        public static Mesh BuildToyTail()
-            => new ArcheryShapeBuilder().Add(ArcheryShape.Ball, Color.white, new Vector3(0f, 0f, -ToyLength), Vector3.one * 0.2f).Bake("ArcheryToyTail");
+        /// <summary>세트 맵의 화살 — 가늘고 밝은 대에 먹선을 둘러 과녁 그림에 안 묻힌다. 촉 끝이 기준점이라 그 끝이 곧 맞은 자리다.</summary>
+        public static Mesh BuildSet()
+        {
+            const float line = 0.012f;
+            return new ArcheryShapeBuilder()
+                .Lined(ArcheryShape.Drum, SetShaft, new Vector3(0f, 0f, SetTipEmbed - SetLength * 0.5f), new Vector3(0.02f, SetLength, 0.02f), line, Quaternion.Euler(90f, 0f, 0f))
+                .Lined(ArcheryShape.Box, Color.white, new Vector3(0f, 0f, SetTipEmbed - SetLength + 0.1f), new Vector3(0.17f, 0.014f, 0.2f), line)
+                .Lined(ArcheryShape.Box, Color.white, new Vector3(0f, 0f, SetTipEmbed - SetLength + 0.1f), new Vector3(0.014f, 0.17f, 0.2f), line)
+                .Bake("ArcherySetArrow");
+        }
+
+        public const float SetLength = 1f;
+        public const float SetTipEmbed = 0.02f;
+
+        /// <summary><see cref="BuildSet"/>의 부분 순서(대, 먹선, 깃)대로.</summary>
+        public static Material[] BuildSetMaterials(Color fletch)
+            => new[] { LOPToonMaterials.Create(SetShaft), LOPToonMaterials.Create(ArcheryShapeBuilder.Ink), LOPToonMaterials.Create(fletch) };
+
+        private static readonly Color SetShaft = ArcheryShapeBuilder.Hex("#FFF3DC");
+
+        /// <summary>세트 맵에서 과녁에 꽂힌 방향. 꽁무니를 조금 들어 어디에 꽂혔는지 보이고, 화살마다 살짝 다르게 기운다.</summary>
+        public static Quaternion StuckRotation(Vector3 facing, long fireTick)
+        {
+            float a = Mathf.Repeat(fireTick * 0.618f, 1f) * 2f - 1f, b = Mathf.Repeat(fireTick * 0.377f, 1f) * 2f - 1f;
+            return Quaternion.LookRotation(-facing) * Quaternion.Euler(17f + 4f * a, 12.5f * b, 0f);
+        }
 
         public static Material[] BuildToyMaterials(Color fletch)
             => new[] { LOPToonMaterials.Create(ToyShaft), LOPToonMaterials.Create(ToyHead), LOPToonMaterials.Create(fletch) };

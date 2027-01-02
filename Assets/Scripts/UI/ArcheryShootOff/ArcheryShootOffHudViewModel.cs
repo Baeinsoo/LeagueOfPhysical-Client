@@ -83,6 +83,8 @@ namespace LOP.UI
         private float now;
         private float splashedAt = float.NegativeInfinity;
         private float steppedAt = float.NegativeInfinity;
+        private float crackedAt = float.NegativeInfinity;
+        private float crackSeconds;
         private float tenPushedAt = float.NegativeInfinity;
         private const float HurtSeconds = 0.45f;
         private const float FallTagSeconds = 0.9f;
@@ -128,7 +130,10 @@ namespace LOP.UI
         public float TimeLeft01 { get; private set; }
 
         /// <summary>결과 화면인가 — 위 막대와 순위표를 감추고 알림을 아래로 내린다.</summary>
-        public bool OnStage => cameraRig.HidesTarget;
+        public bool OnStage => cameraRig.OnStage;
+
+        /// <summary>1등 합계를 기다리며 화면을 어둡게 하나.</summary>
+        public bool Dimmed => board.AwaitsTop;
 
         /// <summary>과녁을 가리지 않게 아래에 띄우는 알림인가.</summary>
         public bool ToastLow { get; private set; }
@@ -195,7 +200,7 @@ namespace LOP.UI
             text = big.Text;
             tone = big.Tone;
             bool showing = ArcheryShootOffHitView.BigTextAt(now - big.At, feel, out scale, out alpha);
-            return showing && text != null && OnStage == false;
+            return showing && text != null && (OnStage == false || tone == ArcheryHitTone.Perfect && board.SumsShown == false);
         }
 
         public void Tick(float now)
@@ -208,7 +213,7 @@ namespace LOP.UI
             {
                 //  모두 내가 쏜 뒤의 일이라 조준을 안 흔든다.
                 cameraController.ShakeRollDegrees = Roll(hitView.ShakeAt, feel.shakeBullSeconds)
-                                                    + Roll(steppedAt, feel.shakeStepSeconds)
+                                                    + Roll(steppedAt, feel.shakeStepSeconds) + Roll(crackedAt, crackSeconds)
                                                     + Roll(tenPushedAt, feel.shakeTenPushSeconds) + Roll(splashedAt, feel.shakeSplashSeconds);
             }
             if (runner?.tickUpdater == null || runner.tickUpdater.interval <= 0d)
@@ -231,11 +236,13 @@ namespace LOP.UI
             int index = course.IndexAt(tick, start);
             bool inRound = index >= 0 && index < course.StepCount && board.IsDecided == false;
             int shown = inRound ? Mathf.Max(index, course.SeatRoundAt(tick, start)) : -1;
-            if (shown != labelledRound)
+            bool finalTwo = board.IsSet && board.IsFinalTwo;
+            if (shown != labelledRound || finalTwo != labelledFinalTwo)
             {
                 labelledRound = shown;
+                labelledFinalTwo = finalTwo;
                 RoundLabel = shown < 0 ? string.Empty
-                    : board.IsSet ? $"{shown + 1}세트 · {Mathf.RoundToInt(course.StandDistanceAt(shown))}m{(Slides(shown) ? " · 좌우" : Rises(shown) ? " · 위아래" : string.Empty)}"
+                    : board.IsSet ? $"{(finalTwo ? "결승 · 2명 생존" : shown + 1 + "세트")} · {Mathf.RoundToInt(course.StandDistanceAt(shown))}m{(Slides(shown) ? " · 좌우" : Rises(shown) ? " · 위아래" : string.Empty)}"
                     : $"{shown + 1} / {course.StepCount}발 · {Mathf.RoundToInt(course.StandDistanceAt(shown))}m{(Moves(shown) ? " · 움직임" : string.Empty)}";
             }
             UpdateRows(index);
@@ -248,6 +255,7 @@ namespace LOP.UI
         private readonly Dictionary<string, string> shortNames = new Dictionary<string, string>();
         private int lastSeatRound = -1;
         private int labelledRound = -1;
+        private bool labelledFinalTwo;
 
         private bool Moves(int round) => Slides(round) || Rises(round);
         private bool Slides(int round) => course.RoundStandAt(round).LateralSpan > 0f;
@@ -270,39 +278,33 @@ namespace LOP.UI
                 return;   // 지난 결과 알림을 다 읽은 다음에
             }
             toastedRound = round;
-            string rule = RuleToast(round, board.IsSet, board.ExtraLoss, board.TenPushSteps, round == course.StepCount - 1);
+            string rule = RuleToast(round, board.IsSet, board.ExtraLoss, board.TenPushSteps, round == course.StepCount - 1, course.Steps.FinalFrom);
             string move = round == 0 ? null : Rises(round) && Rises(round - 1) == false ? "과녁이 오르내려요"
                         : Slides(round) && Slides(round - 1) == false ? "과녁이 움직여요" : null;
             if (rule != null) { Say(move == null ? rule : $"{move}! {rule}", round == 0 || move != null ? 2.4f : 1.7f); }
             else if (move != null) { Say(move, 1.2f); }
-            else if (board.TryGet(gameDataStore.userEntityId, out var line) && line.Danger) { Say("침착해… 아직 괜찮아", 1.3f); }
+            else if (board.IsSet == false && board.TryGet(gameDataStore.userEntityId, out var line) && line.Danger) { Say("침착해… 아직 괜찮아", 1.3f); }
         }
 
-        /// <summary>라운드가 시작할 때 알려 줄 규칙. 없으면 null.</summary>
-        public static string RuleToast(int round, bool set, int extraLoss, int tenPush, bool last)
-            => set && round == 0 ? "세 발 합계로 겨뤄요. 1등보다 모자란 만큼 벌어져요!"
+        /// <summary>라운드가 시작할 때 알려 줄 규칙. 없으면 null. 세트 맵의 막판 벌칙은 막판이 시작할 때 한 번만 말하고, 그 뒤로는 위 막대의 한 줄이 맡는다.</summary>
+        public static string RuleToast(int round, bool set, int extraLoss, int tenPush, bool last, int finalFrom = 0)
+            => set ? round == 0 ? "세 발 합계로 겨뤄요. 1등보다 모자란 만큼 벌어져요!"
+                   : extraLoss > 0 && round + 1 == finalFrom ? $"막판! 1등이 아니면 {extraLoss}칸 더!" : null
              : extraLoss > 0 ? $"1등이 아니면 {extraLoss}칸 더!"
              : round == 0 ? "1등보다 못 쏜 만큼 발판이 벌어져요!"
              : round == 1 && tenPush > 0 ? $"10점을 쏘면 남들 발판이 {tenPush}칸 더!"
              : last ? "마지막 한 발!" : null;
 
-        /// <summary>다음 세트 예고. 둘만 남은 것과 막판이 겹치면 함께 알린다.</summary>
-        public static string HeadsUpToast(ArcheryHeadsUp headsUp, int extraLoss)
-            => headsUp != ArcheryHeadsUp.Duel ? $"막판! 1등이 아니면 {extraLoss}칸 더 벌어져요"
-             : extraLoss > 0 ? $"둘만 남았다! 막판이라 지면 {extraLoss}칸 더" : "둘만 남았다!";
-
         //  발판 차례가 되면 이번 화살로 내가 어떻게 됐는지 알린다.
         private void UpdateResultToast()
         {
-            if (resultTracker.Version == toastedResult || board.CountsSteps == false || (board.IsSet && board.SumsShown == false))
+            if (board.IsSet || resultTracker.Version == toastedResult || board.CountsSteps == false)
             {
                 return;
             }
             toastedResult = resultTracker.Version;
             int round = resultTracker.Current.roundIndex;
-            string text = board.IsSet
-                ? SetToast(resultTracker.ByRank, gameDataStore.userEntityId, board.RosterCount, NameOf, course.Steps, round)
-                : ResultToast(resultTracker.ByRank, gameDataStore.userEntityId, board.RosterCount, NameOf, course.Steps, round);
+            string text = ResultToast(resultTracker.ByRank, gameDataStore.userEntityId, board.RosterCount, NameOf, course.Steps, round);
             if (text != null) { Say(text, 1.6f, low: true); }
         }
 
@@ -340,38 +342,16 @@ namespace LOP.UI
             return $"1등보다 {best - mine}점 모자라서 {rules.LossOf(mine, best, round)}칸 벌어져요";
         }
 
-        /// <summary>세트 합계를 한 줄로.</summary>
-        public static string SetToast(IReadOnlyList<ArcheryRoundPlacement> placements, string me, int rosterCount, Func<string, string> nameOf,
-                                      ArcherySteps rules, int round)
-        {
-            if (placements.Count == 0)
-            {
-                return null;
-            }
-            int best = rules.BestOf(placements, rosterCount);
-            int mine = -1, tops = 0;
-            string top = null;
-            foreach (var p in placements)
-            {
-                if (p.ShooterId == me) { mine = p.Points; }
-                if (p.Points == best) { tops++; top ??= p.ShooterId; }
-            }
-            if (rosterCount <= 1)
-            {
-                return mine >= best ? "좋아요! 발판이 그대로예요" : $"{best}점보다 {best - mine}점 모자라서 {rules.LossOf(mine, best, round)}칸 벌어져요";
-            }
-            if (tops == placements.Count) { return "모두 같은 점수! 모두 무사해요"; }
-            if (mine < 0) { return tops == 1 ? $"{nameOf(top)} 1등!" : $"공동 1등이 {tops}명!"; }
-            if (mine == best) { return tops == 1 ? "내가 1등! 나는 무사해!" : "공동 1등! 나는 무사해!"; }
-            return $"1등 {best}점, 나 {mine}점 · {rules.LossOf(mine, best, round)}칸 벌어져요";
-        }
+        /// <summary>떨어진 사람들을 한 줄로.</summary>
+        public static string FallToast(int falls, string names) => falls > 2 ? $"{falls}명 탈락!" : $"{names} 탈락!";
 
-        private const float LastOneAfter = 0.6f;
-        private float lastOneSince;
-        private int lastOneRound = -1;
+        /// <summary>크게 비추는 한 명을 한 줄로. <paramref name="name"/>은 나면 "나".</summary>
+        public static string HeroToast(ArcherySetHero hero, string name, bool mine)
+            => hero == ArcherySetHero.Clutch ? mine ? "벼랑 끝 1등!" : $"{name}, 벼랑 끝 1등!" : $"{name}, 1칸 남기고 버텼다!";
+
         private int riskExtra = -1;
         private string riskText, riskDangerText;
-        private int toastedStar, toastedHeadsUp;
+        private int toastedFall, toastedStar, toastedDuel;
 
         //  세트 맵에서만 나오는 알림과 위험 한 줄. round는 쏘는 중인 라운드, 아니면 −1.
         private void UpdateSet(int round)
@@ -394,44 +374,36 @@ namespace LOP.UI
                 Risk = extra > 0 ? mine.Danger ? riskDangerText : riskText
                      : mine.Danger ? "크게 지면 탈락!" : string.Empty;
             }
-            if (board.OnStar && toastedStar != resultTracker.Version && board.TryGet(board.Star, out var star))
+            int version = resultTracker.Version;
+            if (board.Showing && board.Falls > 0 && toastedFall != version && board.ShowTime >= board.Show.StepsDoneAt)
             {
-                toastedStar = resultTracker.Version;
-                Say(star.Count <= 2 ? $"{NameOf(board.Star)}, {star.Count}칸 남기고 버텼다!" : $"{NameOf(board.Star)}, 한 번에 {star.Losing}칸!", 1.5f, low: true);
+                toastedFall = version;
+                Say(FallToast(board.Falls, FallenNames()), 1.4f, low: true);
             }
-            if (board.HeadsUp != ArcheryHeadsUp.None && toastedHeadsUp != resultTracker.Version)
+            //  휘청이는 동안은 떨어질 것처럼 두고, 버틴 것이 보일 때 말한다.
+            if (toastedStar != version && board.StarAge >= (board.Hero == ArcherySetHero.NearMiss ? ArcheryPlankPoses.StaggerSeconds : 0f) && board.OnStar)
             {
-                toastedHeadsUp = resultTracker.Version;
-                Say(HeadsUpToast(board.HeadsUp, board.ExtraLoss), 1.6f, low: true);
+                toastedStar = version;
+                Say(HeroToast(board.Hero, NameOf(board.Star), board.Star == me), 1.2f, low: true);
             }
-            if (round < 0 || round == lastOneRound || TryFindLastShooter(round, out string last) == false)
+            if (board.OnDuel && toastedDuel != version)
             {
-                lastOneSince = now;
-            }
-            //  안 들어온 사람은 여기서는 모른다. 서버가 안 기다리고 곧 닫으므로 잠깐 두고 본다.
-            else if (now - lastOneSince >= LastOneAfter)
-            {
-                lastOneRound = round;
-                if (last != me) { Say($"{NameOf(last)}만 남았다!", 1.2f, low: true); }
+                toastedDuel = version;
+                Say("둘만 남았다!", 1.2f, low: true);
             }
         }
 
-        //  셋 넘게 남은 판에서 한 사람만 아직 덜 쐈나.
-        private bool TryFindLastShooter(int round, out string last)
+        private string FallenNames()
         {
-            last = null;
-            int alive = 0, unfinished = 0;
-            foreach (var row in rows)
+            string names = string.Empty;
+            foreach (var id in board.Ids)
             {
-                if (row.Out) { continue; }
-                alive++;
-                if (board.IsAway(row.Id) == false && ShotsOf(row.Id, round) < course.ArrowsPerStand)
+                if (board.TryGet(id, out var line) && line.InShow && line.Loss > 0 && line.Fallen)
                 {
-                    unfinished++;
-                    last = row.Id;
+                    names += names.Length > 0 ? ", " + NameOf(id) : NameOf(id);
                 }
             }
-            return alive > 2 && unfinished == 1;
+            return names;
         }
 
         private void Say(string text, float seconds, bool low = false)
@@ -492,12 +464,13 @@ namespace LOP.UI
         {
             tags.Clear();
             //  쏘는 동안은 과녁만 보인다. 이름표는 모두를 보는 화면에서만.
-            if (cameraRig.Wide <= (board.Showing ? 0.85f : 0.6f))
+            if (cameraRig.Wide <= (board.Showing && board.IsSet == false ? 0.85f : 0.6f))
             {
                 return;
             }
             //  벌어지기 전에는 점수와 잃을 칸, 벌어지기 시작하면 남은 칸.
-            bool scores = board.OnStage && board.ShowTime < board.Show.StepAt(0);
+            //  세트는 한 번에 벌어지므로, 다 벌어질 때까지 합계와 잃을 칸을 그대로 둔다.
+            bool scores = board.OnStage && board.ShowTime < (board.IsSet ? board.Show.StepsDoneAt : board.Show.StepAt(0));
             int best = 0;
             foreach (var p in resultTracker.ByRank) { best = Mathf.Max(best, p.Points); }
             bool sumsShown = board.IsSet == false || board.SumsShown;
@@ -522,25 +495,26 @@ namespace LOP.UI
             }
         }
 
-        //  세트: 낮은 합계부터 하나씩 드러나고("…" → 점수), 벌어지는 동안은 비명, 그다음 남은 칸.
+        //  세트: 합계가 드러나고("…" → 점수), 다 벌어지면 남은 칸.
         private string SetValueOf(string id, in ArcheryPlankLine line, bool scores)
         {
-            if (line.Fallen) { return "어라?"; }
-            if (scores && line.InShow)
+            if (line.Fallen) { return "으악!"; }
+            if (id == board.Star && board.OnStar)
             {
-                int count = resultTracker.ByRank.Count;
-                for (int i = 0; i < count; i++)
-                {
-                    if (resultTracker.ByRank[i].ShooterId == id)
-                    {
-                        return board.ShowTime >= ArcheryResultShow.SumAt(count - 1 - i, count) ? PointText(line.Points) : "…";
-                    }
-                }
+                return board.Hero == ArcherySetHero.Clutch ? "살았다!" : board.StarAge < ArcheryPlankPoses.StaggerSeconds ? "휘청!" : StepText(line.Count);
             }
-            if (line.InShow && line.Loss > 0 && line.SinceStep < 0.45f) { return line.Losing >= 3 ? "쭈우욱!" : "휘청!"; }
-            if (board.OnStar && id == board.Star) { return line.SinceStep < 0.95f ? "휘청휘청" : "휴…"; }
+            if (scores == false || line.InShow == false) { return StepText(line.Count); }
+            int count = resultTracker.ByRank.Count;
+            for (int i = 0; i < count; i++)
+            {
+                if (resultTracker.ByRank[i].ShooterId != id) { continue; }
+                if (board.ShowTime < board.Show.SumAt(count - 1 - i)) { return "…"; }
+                return line.Points >= course.PerfectSum ? PerfectText : PointText(line.Points);
+            }
             return StepText(line.Count);
         }
+
+        private const string PerfectText = "30점 PERFECT";
 
         private static readonly string[] shotMarks = { "○○○", "●○○", "●●○", "●●●" };
 
@@ -602,6 +576,15 @@ namespace LOP.UI
         private void OnStepped(int index)
         {
             if (board.IsTenPush(index)) { tenPushedAt = now; }
+            else if (board.IsSet)
+            {
+                if (index == 0 && board.IsKeySet)
+                {
+                    crackedAt = now;
+                    crackSeconds = feel.shakeCrackSeconds + feel.shakeCrackPerStep * board.Show.MostLost;
+                }
+                else if (index == 0 && board.IsStepping(gameDataStore.userEntityId, 0)) { steppedAt = now; }
+            }
             else if (board.IsStepping(gameDataStore.userEntityId, index)) { steppedAt = now; }
         }
 

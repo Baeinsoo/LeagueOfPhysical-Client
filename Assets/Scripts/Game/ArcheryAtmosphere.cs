@@ -36,8 +36,9 @@ namespace LOP
         private Material sky;
         private bool applied;
 
-        //  막판 세트의 노을.
-        private const float DuskSeconds = 1.2f;
+        //  세트 맵은 세트가 지날수록 노을이 진다.
+        private const float DuskPerSecond = 0.25f;
+        private const float DuskPerSet = 0.22f, DuskForFinalTwo = 0.35f;
         private readonly ArcheryPlankBoard board;
         private float dusk;
 
@@ -109,20 +110,22 @@ namespace LOP
             applied = true;
         }
 
-        //  막판 예고가 뜨거나 막판 세트에 들어서면 하늘이 노을로 물들고, 그대로 끝까지 간다.
         public void Tick()
         {
-            if (applied == false || board == null || board.IsSet == false || dusk >= 1f)
+            if (applied == false || board == null || board.IsSet == false || dusk >= 1f || board.Showing)
             {
                 return;
             }
-            bool final = board.HeadsUp == ArcheryHeadsUp.Final || (board.ExtraLoss > 0 && board.Showing == false);
-            if (final || dusk > 0f)
+            float goal = DuskAt(board.ComingRound, board.IsFinalTwo);
+            if (goal > dusk)
             {
-                dusk = Mathf.MoveTowards(dusk, 1f, Time.deltaTime / DuskSeconds);
+                dusk = Mathf.MoveTowards(dusk, goal, Time.deltaTime * DuskPerSecond);
                 PaintFestivalSky(dusk);
             }
         }
+
+        /// <summary>그 세트(0부터)에 노을이 얼마나 졌나(0~1).</summary>
+        public static float DuskAt(int round, bool finalTwo) => Mathf.Clamp01(round * DuskPerSet + (finalTwo ? DuskForFinalTwo : 0f));
 
         private void PaintFestivalSky(float t)
         {

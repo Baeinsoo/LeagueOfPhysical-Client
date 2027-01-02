@@ -7,7 +7,7 @@ using VContainer.Unity;
 
 namespace LOP
 {
-    public enum ArcheryHitTone { Bull, Hit, Miss }
+    public enum ArcheryHitTone { Bull, Hit, Miss, Perfect }
 
     /// <summary>내 화살 결과를 알리는 큰 글자.</summary>
     public readonly struct ArcheryBigHit
@@ -64,6 +64,7 @@ namespace LOP
         private readonly ArcheryTargetClock targetClock;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
         private readonly ArcheryHaptics haptics;
+        private readonly ArcheryPlankBoard board;
 
         private readonly ArcheryShotScores scores = new ArcheryShotScores();
         private readonly ArcherySetScores set = new ArcherySetScores();
@@ -76,8 +77,9 @@ namespace LOP
                                       ArcheryCatapultHitFxView fx, ArcheryFeelSettings feel, ArcheryTargetWobble wobble,
                                       IGameDataStore gameDataStore, ISubscriber<WorldEventBatchToC> batchSubscriber,
                                       IArcherySound sound, ArcheryTargetClock targetClock,
-                                      GameFramework.World.EntityRegistry entityRegistry, ArcheryHaptics haptics)
+                                      GameFramework.World.EntityRegistry entityRegistry, ArcheryHaptics haptics, ArcheryPlankBoard board)
         {
+            this.board = board;
             this.haptics = haptics;
             this.targetClock = targetClock;
             this.entityRegistry = entityRegistry;
@@ -116,7 +118,7 @@ namespace LOP
             leftShots = course.ArrowsPerStand - quiver.Remaining;
         }
 
-        /// <summary>내 10점이 터지는 시각. 번쩍임이 여기서 시작한다.</summary>
+        /// <summary>내 10점(세트 맵은 세 발 모두 10점)이 터지는 시각. 번쩍임이 여기서 시작한다.</summary>
         public float BullAt { get; private set; } = float.NegativeInfinity;
 
         /// <summary>내 10점에 화면이 떨기 시작하는 시각 — 굳었던 과녁이 풀려날 때.</summary>
@@ -371,6 +373,7 @@ namespace LOP
             Record(fireTick, points);
             set.Hear(fireTick);
             scores.Show(shooterId, fireTick, course.IndexAt(fireTick, world.GameplayStartTick), points);
+            if (board.ResultIsOut) { return; }   // 이름표가 이미 말한 점수다 — 글자도 가려져 번쩍임만 남는다
             if (wasShown && points < 10)
             {
                 Big = new ArcheryBigHit(BigTextOf(points, offCenter, feel), ArcheryHitTone.Hit, now);
@@ -390,19 +393,22 @@ namespace LOP
                 ShowMiss();
                 return;
             }
-            Big = new ArcheryBigHit(BigTextOf(points, offCenter, feel), bull ? ArcheryHitTone.Bull : ArcheryHitTone.Hit, now);
+            bool perfect = course.IsSetLanes && set.IsPerfect(course.ArrowsPerStand);
+            Big = perfect ? new ArcheryBigHit("PERFECT!", ArcheryHitTone.Perfect, now)
+                          : new ArcheryBigHit(BigTextOf(points, offCenter, feel), bull ? ArcheryHitTone.Bull : ArcheryHitTone.Hit, now);
             if (bull)
             {
-                BullAt = now;
+                if (perfect || course.IsSetLanes == false) { BullAt = now; }
                 ShakeAt = now + stop;
                 sound.Play(ArcherySfx.CliffBull);
-                sound.Play(ArcherySfx.CliffRoar, 0.8f);
+                if (perfect) { sound.Play(ArcherySfx.TaDa); }
+                sound.Play(ArcherySfx.CliffRoar, perfect || course.IsSetLanes == false ? 0.8f : 0.4f);
             }
             Told?.Invoke(points);
-            Burst(shooterId, fireTick, points);
+            Burst(shooterId, fireTick, points, perfect);
         }
 
-        private void Burst(string shooterId, long fireTick, int points)
+        private void Burst(string shooterId, long fireTick, int points, bool perfect)
         {
             if ((points < 10 && points < feel.goodPoints) || TryStuckPoint(shooterId, fireTick, out var at) == false)
             {
@@ -415,8 +421,8 @@ namespace LOP
                 fx.Burst(feel.goodConfetti.ToBurst(), at);
                 return;
             }
-            fx.Burst(feel.bullConfetti.ToBurst(), at);
-            foreach (var ring in feel.bullRings)
+            fx.Burst((perfect ? feel.perfectConfetti : course.IsSetLanes ? feel.setBullConfetti : feel.bullConfetti).ToBurst(), at);
+            foreach (var ring in perfect ? feel.perfectRings : course.IsSetLanes ? feel.setBullRings : feel.bullRings)
             {
                 fx.Ring(ring.ToRing(), at);
             }

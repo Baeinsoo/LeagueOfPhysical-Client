@@ -22,7 +22,6 @@ namespace LOP
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly Color Gold = BrickWallLook.Hex("#ffc531"), Cream = BrickWallLook.Hex("#fff3d6"), Navy = BrickWallLook.Hex("#5a68e0");
         private static readonly Color Hot = new Color(2.6f, 2.1f, 1.3f, 1f);
-        private static readonly Color Amber = new Color(2.2f, 0.78f, 0.16f, 0.75f);
         private static readonly Color SparkYellow = BrickWallLook.Hex("#ffd070");
         private static readonly Color SparkOrange = BrickWallLook.Hex("#ff8a2a");
         private static readonly Color SmokeLight = BrickWallLook.Hex("#fff6ea"), SmokeWarm = BrickWallLook.Hex("#f3d3b8");

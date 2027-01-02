@@ -334,20 +334,25 @@ namespace LOP.Tests
             }
         }
 
-        [Test]
-        public void 큰_장독과_한_층은_무지갯빛이_없다()
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 큰_장독과_한_층은_무지갯빛이_없다(bool big)
         {
             using var s = new Stage();
             var me = s.State.Me;
-            me.Idx = 20;
-            me.BigHp = 1;
-            me.Combo = 18;
-            s.Run(0.5f);
+            if (big)
+            {
+                me.Idx = 20;
+                me.BigHp = 1;
+                me.Combo = 18;
+                s.Run(0.5f);
+            }
             s.Strike(me, true);
             s.Run(0.3f);
-            Assert.AreEqual(1, s.Count(BrickJarHappening.BigBreak), "준비");
+            Assert.AreEqual(1, s.Count(big ? BrickJarHappening.BigBreak : BrickJarHappening.Break), "준비");
+            var look = s.View.Look;
             foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
-                Assert.IsFalse(r.sharedMaterial == s.View.Look.RainbowRays || r.sharedMaterial == s.View.Look.RainbowRing);
+                Assert.IsFalse(r.sharedMaterial == look.RainbowRays || r.sharedMaterial == look.RainbowRing || r.sharedMaterial == look.HueRing);
         }
 
         [TestCase(0, 4)]

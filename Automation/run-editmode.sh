@@ -25,7 +25,7 @@ export MSYS_NO_PATHCONV=1
 
 ucmd() { timeout 60 unity command "$@" --project-path "$ROOT" 2>&1; }
 # eval의 반환값 한 줄. --json이면 문자열이 따옴표로 싸여 나온다.
-evaluate() { ucmd script eval --code "$1" --json | grep '^"' | head -1 | sed 's/^"//; s/"$//'; }
+evaluate() { ucmd script eval --code="$1" --json | grep '^"' | head -1 | sed 's/^"//; s/"$//'; }
 
 # 수정됨 판정 — "clean" / "discardable <경로>" / "keep <이유>"
 SCENE_CHECK='var s=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
@@ -75,29 +75,24 @@ r=$(evaluate 'return UnityEditor.EditorApplication.isPlaying+" "+UnityEditor.Edi
 [ "$r" = "False False" ] || { echo "재생 중이거나 컴파일 중이다($r) — 시험을 시작하지 않는다"; exit 3; }
 clean_scene || exit 4
 
-started=$(ucmd test run --mode editor --async-tests true --timeout 1800 ${FILTER:+--filter "$FILTER"} --json)
+started=$(ucmd test run --mode editor --async-tests true --timeout 1800 ${FILTER:+--filter="$FILTER"} --json)
 RUN_ID=$(printf '%s' "$started" | grep -oE '"id": *"[0-9a-f]+"' | head -1 | grep -oE '[0-9a-f]{8,}')
 [ -n "$RUN_ID" ] || { echo "시험을 시작하지 못했다: $started"; exit 7; }
 
 # 결과는 에디터에게 직접 묻는다 — TestResults.xml은 다른 체크아웃(LOP-2)의 에디터도 같은 자리에 써서 섞인다.
-summary=""
-for i in $(seq 180); do   # 최대 30분
+deadline=$((SECONDS + 1800)); silent=0
+while [ $SECONDS -lt $deadline ]; do
   sleep 10
   handle_modal || exit 5
-  summary=$(ucmd test status --id "$RUN_ID" --detail failures --json | python -I -X utf8 -c '
-import json, sys
-text = sys.stdin.buffer.read().decode("utf-8", "replace")
-try: run = json.JSONDecoder().raw_decode(text[text.index("{"):])[0]
-except ValueError: sys.exit()   # 아직 답이 없다
-if run.get("status") in (None, "pending", "running", "in_progress"): sys.exit()
-s = run.get("summary") or {}
-print("status=\"%s\" total=\"%s\" passed=\"%s\" failed=\"%s\"" % (run["status"], s.get("total"), s.get("passed"), s.get("failed")))
-for t in run.get("results") or []:
-    if t["status"] == "Failed": print("FAILED " + t["fullName"])')
-  [ -n "$summary" ] && break
+  answer=$(timeout 60 unity command test status --id "$RUN_ID" --detail failures --json --project-path "$ROOT" 2>/dev/null)
+  # 도는 중에도 바로 답하는 명령이라, 3분 내리 답이 없으면 에디터가 꺼졌거나 멈춘 것이다.
+  if [ -n "$answer" ]; then silent=0; answered=$SECONDS; else silent=$((SECONDS - ${answered:-$((deadline - 1800))})); fi
+  [ $silent -lt 180 ] || { echo "3분 동안 에디터가 답하지 않는다 — 꺼졌는지 확인할 것"; exit 2; }
+  summary=$(printf '%s' "$answer" | python -I -X utf8 "$HERE/test_verdict.py"); verdict=$?
+  [ $verdict -eq 75 ] && continue
+  sleep 2
+  handle_modal   # 끝나고 원래 씬으로 돌아갈 때 뜨는 창
+  printf '%s\n' "$summary"
+  exit $verdict
 done
-[ -n "$summary" ] || { echo "30분 안에 결과가 안 나왔다"; exit 6; }
-sleep 2
-handle_modal   # 끝나고 원래 씬으로 돌아갈 때 뜨는 창
-printf '%s\n' "$summary"
-case "$summary" in *FAILED*) exit 1 ;; status=\"completed\"*) exit 0 ;; *) exit 8 ;; esac
+echo "30분 안에 결과가 안 나왔다"; exit 6

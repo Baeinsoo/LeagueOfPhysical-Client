@@ -1,6 +1,6 @@
 {
   "name": "skydive-poses",
-  "description": "스카이다이브 자세 셋(낙하·다이브·패러세일)과 패러세일 글라이더 확인(2인 매치, local-k8s). 전제: 메인·MPPM 클론(Player 2) 둘 다 env local-k8s, 클론도 로비에서 스카이다이브(8)를 골라 PLAY. 출발대에서 왼쪽·아래로 걸어 떨어진 뒤 자세 슬라이더(트랙 x 0.71~0.92, y 0.70)를 왼쪽(패러세일)·가운데(낙하)·오른쪽(다이브)으로 각 4초 끈다. 끄는 도중 모습은 drag가 끝나야 다음 단계가 돌므로 automation_step으로 긴 drag를 걸고 그 사이 unity cmd screenshot으로 찍는다(게임 뷰). 남의 몸은 클론에서 Glider 오브젝트 활성·크기로 읽는다.",
+  "description": "스카이다이브 자세 셋(낙하·다이브·패러세일)과 패러세일 글라이더 확인(2인 매치, local-k8s). 전제: 메인·MPPM 클론(Player 2) 둘 다 env local-k8s, 클론도 로비에서 스카이다이브(8)를 골라 PLAY. 출발대에서 왼쪽·아래로 걸어 떨어진 뒤 자세 슬라이더(트랙 x 0.71~0.92, y 0.70)를 왼쪽(패러세일)·가운데(낙하)·오른쪽(다이브)으로 각 4초 끈다. 끄는 도중 모습은 drag가 끝나야 다음 단계가 돌므로 automation_step으로 긴 drag를 걸고 그 사이 unity cmd capture game_view --output-path으로 찍는다(게임 뷰). 남의 몸은 클론에서 Glider 오브젝트 활성·크기로 읽는다.",
   "repeat": 1,
   "setup": [
     {

@@ -242,7 +242,7 @@ namespace LOP.EditorTools.Automation
         {
             try
             {
-                //  재생 중엔 합성된 화면(UI Toolkit 포함), 아니면 카메라 그림. 파이프라인의 save_path는 Assets 아래로 묶여 있어 바이트로 받는다.
+                //  재생 중엔 합성된 화면(UI Toolkit 포함), 아니면 카메라 그림. 파일로 쓰는 일은 우리가 하므로 바이트로 받는다.
                 //  캡처 함수가 internal이라 리플렉션으로 부른다(capture game_view 명령과 같은 그림).
                 if (_captureGameView == null)
                 {

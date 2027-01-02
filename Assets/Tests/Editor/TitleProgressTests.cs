@@ -9,16 +9,42 @@ namespace LOP.Tests
     public class TitleProgressTests
     {
         [Test]
-        public void 단계가_시작되면_그_칸까지_찬다()
+        public void 준비_단계는_막대의_앞부분만_나눠_채운다()
         {
             var p = new EntranceProgress();
             using var vm = new TitleViewModel(p);
             p.Begin(0, 5, "서버 확인 중");
-            Assert.AreEqual(0.2f, vm.Ratio.CurrentValue, 1e-6);
-            Assert.AreEqual("서버 확인 중 · 1 / 5", vm.StepText.CurrentValue);
+            Assert.AreEqual(0.1f, vm.Ratio.CurrentValue, 1e-6);
+            Assert.AreEqual("서버 확인 중", vm.StepText.CurrentValue);
             p.Begin(2, 5, "선수 기록 불러오는 중");
-            Assert.AreEqual(0.6f, vm.Ratio.CurrentValue, 1e-6);
-            Assert.AreEqual("선수 기록 불러오는 중 · 3 / 5", vm.StepText.CurrentValue);
+            Assert.AreEqual(0.3f, vm.Ratio.CurrentValue, 1e-6);
+            Assert.AreEqual("선수 기록 불러오는 중", vm.StepText.CurrentValue);
+        }
+
+        [Test]
+        public void 막대는_처음부터_끝까지_한_번만_찬다()
+        {
+            var p = new EntranceProgress();
+            using var vm = new TitleViewModel(p);
+            float last = 0f;
+            void Grew(string when)
+            {
+                Assert.GreaterOrEqual(vm.Ratio.CurrentValue, last, when);
+                last = vm.Ratio.CurrentValue;
+            }
+            for (int i = 0; i < 7; i++)
+            {
+                p.Begin(i, 7, "준비");
+                Grew($"{i}단계 시작");
+            }
+            for (int mb = 0; mb <= 27; mb++)
+            {
+                p.ReportDownload(mb * 1024L * 1024L, 27 * 1024L * 1024L);
+                Grew($"{mb}MB 받음");
+            }
+            Assert.Less(last, 1f);
+            p.Complete();
+            Assert.AreEqual(1f, vm.Ratio.CurrentValue, 1e-6);
         }
 
         [Test]

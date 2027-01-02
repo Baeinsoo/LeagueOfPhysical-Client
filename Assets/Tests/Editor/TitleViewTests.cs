@@ -25,8 +25,8 @@ namespace LOP.Tests
         {
             var (view, progress, root) = Open();
             progress.Begin(2, 5, "선수 기록 불러오는 중");
-            Assert.AreEqual("선수 기록 불러오는 중 · 3 / 5", root.Q<Label>("title-step").text);
-            Assert.AreEqual(60f, root.Q("title-progress-fill").style.width.value.value, 1e-4);
+            Assert.AreEqual("선수 기록 불러오는 중", root.Q<Label>("title-step").text);
+            Assert.AreEqual(30f, root.Q("title-progress-fill").style.width.value.value, 1e-4);
             view.Dispose();
         }
 

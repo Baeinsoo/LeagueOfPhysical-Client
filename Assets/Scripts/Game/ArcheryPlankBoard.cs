@@ -209,9 +209,12 @@ namespace LOP
         /// <summary>둘만 남아 서로 마주 보는 중인가. 떨어지는 장면 뒤에 온다.</summary>
         public bool OnDuel => Showing && IsSet && story.Duel && ShowTime >= Show.Length - ArcheryResultShow.DuelSeconds;
 
-        /// <summary>이번 결과에서 떨어진 사람의 과녁은 그 결과를 다 볼 때까지 세워 둔다.</summary>
+        /// <summary>이번 결과에서 떨어진 사람의 과녁은 꽂힌 화살과 함께 그 라운드가 그려지는 동안 세워 둔다.</summary>
         public bool KeepsTarget(string id, int round)
-            => Showing && round == shownRound && id != null && entries.TryGetValue(id, out var e) && e.InRound && e.Loss > 0;
+            => round == shownRound && id != null && entries.TryGetValue(id, out var e) && e.InRound && e.Loss > 0;
+
+        /// <summary>세트: 그 라운드의 결과를 이미 다 봤나.</summary>
+        public bool HasSeen(int round) => IsSet && round == shownRound && Showing == false;
 
         /// <summary>이 판에서 누가 10점을 쏘면 못 쏜 사람이 더 잃는 칸. 혼자 하는 판에는 없는 규칙이라 0이다.</summary>
         public int TenPushSteps => course != null && RosterCount > 1 ? rules.TenPush : 0;

@@ -219,7 +219,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 떨어진_사람의_과녁은_그_결과를_보는_동안만_남는다()
+        public void 떨어진_사람의_과녁은_그_라운드만_남는다()
         {
             Listen(Course(3, 12, set: true));
             Add("a"); Add("b", lost: 7); Add("c");
@@ -230,7 +230,41 @@ namespace LOP.Tests
             Assert.IsTrue(board.KeepsTarget("b", 0));
             Assert.IsFalse(board.KeepsTarget("b", 1), "다음 과녁은 안 선다");
             board.Refresh(1f + board.Show.Length + 0.1f);
-            Assert.IsFalse(board.KeepsTarget("b", 0));
+            Assert.IsTrue(board.KeepsTarget("b", 0), "그 라운드의 화살이 그려지는 동안은 과녁도 같이 있어야 한다");
+        }
+
+        [Test]
+        public void 승부가_나도_떨어진_사람의_과녁은_화살과_함께_끝까지_남는다()
+        {
+            Listen(Course(3, 12, set: true));
+            Add("a"); Add("b", lost: 7); Add("c", lost: 7);
+            board.Refresh(0.5f);
+            SetRound(1f, 2, ("a", 28), ("b", 20), ("c", 20));
+            Run(1f, 1f + board.Show.Length + 0.5f);
+            Assert.IsTrue(board.IsDecided);
+            Assert.IsTrue(board.KeepsTarget("b", 2));
+        }
+
+        [Test]
+        public void 결과를_다_본_라운드의_과녁은_다시_보러_가지_않는다()
+        {
+            Listen(Course(3, 12, set: true));
+            Add("a"); Add("b"); Add("c");
+            board.Refresh(0.5f);
+            Assert.IsFalse(board.HasSeen(0));
+            SetRound(1f, 0, ("a", 28), ("b", 27), ("c", 26));
+            Assert.IsFalse(board.HasSeen(0), "아직 보는 중");
+            board.Refresh(1f + board.Show.Length + 0.05f);
+            Assert.IsTrue(board.HasSeen(0));
+            Assert.IsFalse(board.HasSeen(1));
+        }
+
+        [Test]
+        public void 식은땀은_막판_벌칙과_상관없이_몇_칸_안_남은_사람만_흘린다()
+        {
+            Assert.IsTrue(ArcheryPlankView.Sweats(3, false));
+            Assert.IsFalse(ArcheryPlankView.Sweats(4, false));
+            Assert.IsFalse(ArcheryPlankView.Sweats(0, true));
         }
 
         [Test]

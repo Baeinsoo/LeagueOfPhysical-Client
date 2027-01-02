@@ -341,6 +341,9 @@ namespace LOP
             }
         }
 
+        /// <summary>몇 칸 안 남았나. 막판 벌칙까지 따지면 모두가 흘려서 누가 위험한지 안 보인다.</summary>
+        public static bool Sweats(int left, bool fallen) => fallen == false && left <= 3;
+
         private const float SweatEvery = 0.22f;
         private float nextSweat;
 
@@ -354,7 +357,7 @@ namespace LOP
             nextSweat = now + SweatEvery;
             foreach (var id in board.Ids)
             {
-                if (board.TryGet(id, out var line) && line.Danger && TryGetTagPoint(id, out var head))
+                if (board.TryGet(id, out var line) && Sweats(line.Count, line.Fallen) && TryGetTagPoint(id, out var head))
                 {
                     fx.Burst(feel.sweat.ToBurst(), head + Vector3.right * (Random.value < 0.5f ? -0.25f : 0.25f) + Vector3.down * 0.3f);
                 }

@@ -726,6 +726,7 @@ namespace LOP.Tests
             Assert.AreEqual(BrickStrikeResult.BigBreak, s.Strike(me, true));
             s.Run(0.28f);
             Assert.AreEqual(0f, s.View.Mine.Tower.Drop);
+            Assert.LessOrEqual(me.LockUntilTick, s.Tick, "보이면 바로 밀어 답할 수 있다");
             Assert.IsTrue(s.View.Mine.Tower.WordsInSight);
         }
 

@@ -35,6 +35,8 @@ namespace LOP
         [Tooltip("바다 쪽에서 모두를 보는 결과 화면의 화각과, 떨어지는 사람을 따라 바다까지 넓히는 시간(초)")]
         [Range(20f, 70f)] public float stageFov = 36f;
         [Min(0.01f)] public float seaSeconds = 0.5f;
+        [Tooltip("세트 맵: 결과 화면으로 물러나고 돌아오는 시간(초)")]
+        [Min(0.01f)] public float setWideSeconds = 0.34f;
 
         [Header("절벽 양궁 — 벌어지는 발판")]
         [Tooltip("고무줄처럼 벌어지는 세기와 잦아드는 빠르기")]
@@ -43,6 +45,11 @@ namespace LOP
         [Tooltip("몸이 벌어진 발판을 뒤늦게 따라가는 세기. 작을수록 늦게 따라간다")]
         [Min(1f)] public float bodyStiffness = 210f;
         [Min(0f)] public float bodyDamping = 11f;
+        [Tooltip("세트 맵: 한 번에 여러 칸이 벌어지므로 발판은 더 세게, 몸은 더 늦게")]
+        [Min(1f)] public float setPlankStiffness = 760f;
+        [Min(0f)] public float setPlankDamping = 15f;
+        [Min(1f)] public float setBodyStiffness = 130f;
+        [Min(0f)] public float setBodyDamping = 9f;
 
         [Header("절벽 양궁 — 그림")]
         [Tooltip("과녁 면 그림. 비면 띠 색만 칠한 과녁이 선다")]
@@ -96,6 +103,38 @@ namespace LOP
             new Ring { size = 1.8f, seconds = 0.5f, color = Rgb(0xFF, 0xFF, 0xFF) },
         };
 
+        [Header("절벽 양궁 — 세트 맵에서 터지는 것들")]
+        [Tooltip("10점 한 발은 작게 — 세 발 모두 10점일 때 크게 터지게")]
+        public Confetti setBullConfetti = new Confetti
+        {
+            count = 34, speedMin = 3f, speedMax = 9f, up = 1f, lifeMin = 0.7f, lifeMax = 1.5f, sizeMin = 0.12f, sizeMax = 0.24f,
+            colors = new[] { Rgb(0xFF, 0xD4, 0x2E), Rgb(0xFF, 0xF3, 0xC0), Rgb(0xEE, 0x44, 0x38), Rgb(0x3F, 0xA9, 0xE8) },
+        };
+        public Ring[] setBullRings = { new Ring { size = 1.8f, seconds = 0.5f, color = Rgb(0xFF, 0xE2, 0x5A) } };
+        public Confetti perfectConfetti = new Confetti
+        {
+            count = 200, speedMin = 7f, speedMax = 16f, up = 2f, lifeMin = 0.8f, lifeMax = 1.7f, sizeMin = 0.18f, sizeMax = 0.38f,
+            colors = new[] { Rgb(0xFF, 0xD2, 0x3E), Rgb(0xFF, 0x5A, 0x4E), Rgb(0x2F, 0x8D, 0xF0), Rgb(0x36, 0xB8, 0x6A),
+                             Rgb(0xA4, 0x63, 0xE8), Rgb(0xFF, 0x8A, 0x2B), Rgb(0x19, 0xC3, 0xC9), Rgb(0xFF, 0x6F, 0xB0) },
+        };
+        public Ring[] perfectRings =
+        {
+            new Ring { size = 3.4f, seconds = 0.5f, color = Rgb(0xFF, 0xE2, 0x5A) },
+            new Ring { size = 5f, seconds = 0.6f, color = Rgb(0xFF, 0xFF, 0xFF) },
+        };
+        [Tooltip("벌어지는 순간 발판에서 튀는 나무 조각")]
+        public Confetti plankChips = new Confetti
+        {
+            count = 8, speedMin = 1f, speedMax = 3f, up = 1.2f, lifeMin = 0.4f, lifeMax = 0.8f, sizeMin = 0.05f, sizeMax = 0.12f,
+            colors = new[] { Rgb(0xD9, 0xB3, 0x6A), Rgb(0xA8, 0x74, 0x3A), Rgb(0xFF, 0xE7, 0xB0) },
+        };
+        [Tooltip("몇 칸 안 남은 사람의 식은땀")]
+        public Confetti sweat = new Confetti
+        {
+            count = 1, speedMin = 0.5f, speedMax = 1.3f, up = 0.8f, lifeMin = 0.4f, lifeMax = 0.7f, sizeMin = 0.06f, sizeMax = 0.1f,
+            colors = new[] { Rgb(0x7F, 0xD0, 0xFA), Rgb(0xBF, 0xEA, 0xFF) },
+        };
+
         [Header("절벽 양궁 — 화면 떨림과 번쩍임")]
         [Tooltip("화면이 좌우로 갸웃거리며 떠는 시간(초) — 내 10점, 내 발판이 벌어질 때, 내가 바다에 빠질 때. 길수록 크게 떤다")]
         [Min(0f)] public float shakeBullSeconds = 0.16f;
@@ -103,6 +142,9 @@ namespace LOP
         [Tooltip("누가 10점을 쏴서 못 쏜 사람 발판이 한꺼번에 벌어질 때")]
         [Min(0f)] public float shakeTenPushSeconds = 0.3f;
         [Min(0f)] public float shakeSplashSeconds = 0.25f;
+        [Tooltip("세트 맵: 큰일이 난 세트에서 발판이 벌어지는 순간(가장 많이 잃은 칸 1개당 더하는 시간)")]
+        [Min(0f)] public float shakeCrackSeconds = 0.1f;
+        [Min(0f)] public float shakeCrackPerStep = 0.03f;
         [Tooltip("남은 시간 1초당 기우는 각(도)")]
         [Min(0f)] public float shakeRollDegrees = 2.9f;
         [Min(0f)] public float flashSeconds = 0.5f;

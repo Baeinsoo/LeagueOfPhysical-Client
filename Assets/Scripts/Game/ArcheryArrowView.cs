@@ -136,7 +136,7 @@ namespace LOP
         {
             if (_arrowMesh == null)
             {
-                _arrowMesh = course.IsShootOff ? ArcheryArrowMesh.BuildToy() : ArcheryArrowMesh.Build();
+                _arrowMesh = course.IsSetLanes ? ArcheryArrowMesh.BuildSet() : course.IsShootOff ? ArcheryArrowMesh.BuildToy() : ArcheryArrowMesh.Build();
             }
             return _arrowMesh;
         }
@@ -151,20 +151,17 @@ namespace LOP
             return _arrowMaterials;
         }
 
-        //  세트 맵은 모두의 화살이 나란한 레인에 바로 보인다. 누구 것인지는 깃과 꽁무니 공의 색으로 안다.
+        //  세트 맵은 모두의 화살이 나란한 레인에 바로 보인다. 누구 것인지는 깃 색으로 안다.
         private readonly Dictionary<Color, Material[]> _ownerMaterials = new Dictionary<Color, Material[]>();
-        private Mesh _tailMesh;
 
-        private void DressByOwner(GameObject arrow, MeshRenderer renderer, string shooterId)
+        private Material[] OwnerMaterials(string shooterId)
         {
             Color color = ArcheryPlankColors.Of(board.Ids, shooterId, playerContext.entityId);
             if (_ownerMaterials.TryGetValue(color, out var materials) == false)
             {
-                _ownerMaterials[color] = materials = ArcheryArrowMesh.BuildToyMaterials(color);
+                _ownerMaterials[color] = materials = ArcheryArrowMesh.BuildSetMaterials(color);
             }
-            renderer.sharedMaterials = materials;
-            _tailMesh = _tailMesh != null ? _tailMesh : ArcheryArrowMesh.BuildToyTail();
-            ArcheryShapeBuilder.Place("tail", arrow.transform, _tailMesh, materials[materials.Length - 1]);
+            return materials;
         }
 
         public void LateTick()
@@ -251,9 +248,8 @@ namespace LOP
                     arrow = new GameObject("Arrow");
                     arrow.AddComponent<MeshFilter>().sharedMesh = ArrowMesh();
                     var renderer = arrow.AddComponent<MeshRenderer>();
-                    renderer.sharedMaterials = ArrowMaterials();
+                    renderer.sharedMaterials = course.IsSetLanes ? OwnerMaterials(shots[i].ShooterId) : ArrowMaterials();
                     renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    if (course.IsSetLanes) { DressByOwner(arrow, renderer, shots[i].ShooterId); }
                     drawn[key] = arrow;
                 }
 
@@ -276,7 +272,11 @@ namespace LOP
 
                     //  회전은 꽂힌 순간의 방향으로 고정한다 — 과녁을 따라 움직인다고 화살이 돌지는 않는다.
                     var stuckVelocity = ArcheryTrajectory.VelocityAt(shots[i], impact.Seconds);
-                    if (stuckVelocity.sqrMagnitude > 1e-6f)
+                    if (course.IsSetLanes)
+                    {
+                        arrow.transform.rotation = ArcheryArrowMesh.StuckRotation(target.Facing, shots[i].FireTick);
+                    }
+                    else if (stuckVelocity.sqrMagnitude > 1e-6f)
                     {
                         arrow.transform.rotation = Quaternion.LookRotation(stuckVelocity);
                     }
@@ -515,7 +515,7 @@ namespace LOP
                 half.transform.localScale = new Vector3(0.5f, 1f, 1f);
                 half.AddComponent<MeshFilter>().sharedMesh = ArrowMesh();
                 var renderer = half.AddComponent<MeshRenderer>();
-                renderer.sharedMaterials = ArrowMaterials();
+                renderer.sharedMaterials = old.GetComponent<MeshRenderer>().sharedMaterials;
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             return true;
@@ -644,7 +644,6 @@ namespace LOP
                 foreach (var material in set) { Object.Destroy(material); }
             }
             _ownerMaterials.Clear();
-            if (_tailMesh != null) { Object.Destroy(_tailMesh); _tailMesh = null; }
 
             if (_arrowMaterials != null)
             {

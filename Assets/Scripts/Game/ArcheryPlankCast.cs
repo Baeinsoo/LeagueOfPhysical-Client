@@ -58,26 +58,34 @@ namespace LOP
             {
                 actors[id] = a = new Actor { Spread = goal, Body = goal };
             }
+            bool set = board.IsSet;
+            float plankStiffness = set ? feel.setPlankStiffness : feel.plankStiffness, plankDamping = set ? feel.setPlankDamping : feel.plankDamping;
+            float bodyStiffness = set ? feel.setBodyStiffness : feel.bodyStiffness, bodyDamping = set ? feel.setBodyDamping : feel.bodyDamping;
             for (float left = dt; left > 0f; left -= MaxStep)
             {
                 float h = Mathf.Min(left, MaxStep);
-                a.Speed += ((goal - a.Spread) * feel.plankStiffness - a.Speed * feel.plankDamping) * h;
+                a.Speed += ((goal - a.Spread) * plankStiffness - a.Speed * plankDamping) * h;
                 a.Spread += a.Speed * h;
-                a.BodySpeed += ((a.Spread - a.Body) * feel.bodyStiffness - a.BodySpeed * feel.bodyDamping) * h;
+                a.BodySpeed += ((a.Spread - a.Body) * bodyStiffness - a.BodySpeed * bodyDamping) * h;
                 a.Body += a.BodySpeed * h;
             }
             bool hush = board.Hush && board.StageTime > TurnAfter;
-            bool faces = (board.OnStage && board.StageTime > TurnAfter) || board.IsDecided;
-            float yaw = faces == false ? 0f : board.HeadsUp == ArcheryHeadsUp.Duel && line.Fallen == false ? 180f + TowardRival(index) * 65f : 180f;
+            bool duel = board.OnDuel && line.Fallen == false;
+            float starAge = id == board.Star ? board.StarAge : -1f;
+            //  세트 맵: 모두 과녁을 보고 선다. 떨어지는 사람과 크게 비추는 사람만 돌아본다.
+            bool faces = set ? line.Fallen || duel || starAge >= 0f : (board.OnStage && board.StageTime > TurnAfter) || board.IsDecided;
+            float yaw = faces == false ? 0f : duel ? 180f + TowardRival(index) * 65f : 180f;
             a.Yaw = Mathf.Lerp(a.Yaw, yaw, 1f - Mathf.Exp(-TurnPerSecond * dt));
             a.Pose = ArcheryPlankPoses.At(new ArcheryPlankMoment
             {
                 Now = now, Phase = index, Spread = a.Spread, SpreadSpeed = a.BodySpeed, BodyLag = a.Spread - a.Body, Yaw = a.Yaw,
                 SinceStep = line.SinceStep, FallAge = line.FallAge, Danger = line.Danger, Champion = champion, Pending = line.Pending,
                 Smug = hush && line.InShow && line.Loss == 0, Dread = hush && line.Losing > 0,
-                Safe = line.InShow && line.Loss == 0 && board.OnStage && hush == false && board.StageTime > DanceAfter,
-                Waiting = board.IsSet && line.InShow && board.OnStage && board.StageTime > TurnAfter && board.SumsShown == false,
-                Star = id == board.Star, Duel = board.HeadsUp == ArcheryHeadsUp.Duel && line.Fallen == false,
+                Safe = line.InShow && line.Loss == 0 && board.OnStage && hush == false && (set ? board.SumsShown : board.StageTime > DanceAfter),
+                Sad = set && line.Pending && board.SumsShown && board.Brace <= 0f && float.IsInfinity(line.SinceStep),
+                Waiting = set && line.InShow && board.OnStage && board.SumsShown == false,
+                Hero = starAge >= 0f ? board.Hero : ArcherySetHero.None, HeroAge = starAge, Duel = duel,
+                Brace = line.Pending ? board.Brace : 0f, Uneasy = set,
             });
         }
 

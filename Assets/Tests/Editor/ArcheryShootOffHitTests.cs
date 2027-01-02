@@ -219,6 +219,19 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 세_발_모두_10점일_때만_만점이다()
+        {
+            var perfect = new ArcherySetScores();
+            perfect.Put(0, 1, 10);
+            perfect.Put(0, 2, 10);
+            Assert.IsFalse(perfect.IsPerfect(3), "아직 한 발 남았다");
+            perfect.Put(0, 3, 9);
+            Assert.IsFalse(perfect.IsPerfect(3));
+            perfect.Put(0, 3, 10);
+            Assert.IsTrue(perfect.IsPerfect(3), "서버가 고쳐 주면 만점이 된다");
+        }
+
+        [Test]
         public void 세_발의_점수를_쏜_순서대로_모으고_고친다()
         {
             var set = new ArcherySetScores();

@@ -49,5 +49,26 @@ namespace LOP.Tests
             Assert.LessOrEqual(mesh.bounds.max.x, half + 1e-4f);
             Assert.LessOrEqual(mesh.bounds.max.y, half + 1e-4f);
         }
+
+        [Test]
+        public void 세트_화살은_촉_끝이_맞은_자리에_있다()
+        {
+            var set = ArcheryArrowMesh.BuildSet();
+            Assert.AreEqual(ArcheryArrowMesh.SetTipEmbed, set.bounds.max.z, 0.01f);
+            Assert.AreEqual(3, set.subMeshCount, "대, 먹선, 깃");
+            Assert.Less(set.bounds.extents.x, 0.1f, "꽁무니에 큰 공이 없다");
+            Object.DestroyImmediate(set);
+        }
+
+        [Test]
+        public void 세트_화살은_꽁무니를_든_채로_꽂힌다()
+        {
+            for (long tick = 100; tick < 140; tick++)
+            {
+                Vector3 tail = ArcheryArrowMesh.StuckRotation(Vector3.back, tick) * Vector3.back;
+                Assert.Less(tail.z, -0.8f, "쏜 사람 쪽으로");
+                Assert.Greater(tail.y, 0.15f, "위로");
+            }
+        }
     }
 }

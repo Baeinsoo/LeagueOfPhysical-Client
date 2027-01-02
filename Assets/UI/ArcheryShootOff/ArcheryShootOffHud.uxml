@@ -3,6 +3,8 @@
     <!-- 보여 주기만 한다 — 아래 조작 패드의 입력을 막지 않게 전부 picking-mode="Ignore". -->
     <ui:VisualElement name="shootoff-root" class="shootoff-root" picking-mode="Ignore">
         <ui:VisualElement name="flash" class="shootoff-flash" picking-mode="Ignore" />
+        <!-- 둘이 겨루는 중요한 세트에서 1등 합계가 뜨기 직전 — 이름표만 밝게 남는다. -->
+        <ui:VisualElement name="dim" class="shootoff-dim" picking-mode="Ignore" />
         <ui:VisualElement name="tags" class="shootoff-layer" picking-mode="Ignore" />
         <ui:VisualElement class="shootoff-top-row" picking-mode="Ignore">
             <ui:VisualElement name="top" class="shootoff-top" picking-mode="Ignore">

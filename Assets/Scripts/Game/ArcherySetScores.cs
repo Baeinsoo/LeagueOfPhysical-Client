@@ -27,6 +27,9 @@ namespace LOP
             }
         }
 
+        /// <summary>한 세트의 화살 <paramref name="arrows"/>발이 모두 10점인가.</summary>
+        public bool IsPerfect(int arrows) => points.Count == arrows && Sum == arrows * ArcherySteps.TopPoints;
+
         /// <summary>새 세트의 화살이면 지난 세트를 지운다. 늦게 온 지난 세트 소식은 버린다.</summary>
         public void Put(int round, long fireTick, int value, float now = 0f)
         {

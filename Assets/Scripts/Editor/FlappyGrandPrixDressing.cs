@@ -109,7 +109,7 @@ namespace LOP.EditorTools
                     Vector3 lift = Vector3.back * 0.02f;
                     float slant = 1f / Mathf.Max(0.35f, Mathf.Abs(n.y));
                     Vector3 w = Vector3.up * side * RimWidth * Mathf.Min(2f, slant);
-                    bool wall = Mathf.Abs(b.y - a.y) > 4f * (b.x - a.x);     // 갱도 입구의 선 면 — 기둥이 가장자리라 밝은 띠를 두르지 않는다
+                    bool wall = Mathf.Abs(b.y - a.y) > 4f * (b.x - a.x) && GP.Mouths.Any(m => m.Up == up && Mathf.Abs((p[i].x + p[i + 1].x) * 0.5f - m.Face) < 0.15f);     // 갱도 입구의 선 면 — 기둥이 가장자리라 밝은 띠를 두르지 않는다
                     if (wall == false) { rim.Add(a + z + lift, b + z + lift, b + z + lift + w, a + z + lift + w, Vector3.back); }
                     ledge.Add(a + z, b + z, b, a, -n);
                     //  가장자리 바로 안쪽의 그늘 — 테두리가 바위에서 떠 보이게 한다.
@@ -245,12 +245,13 @@ namespace LOP.EditorTools
         //  갱도 입구의 통나무 틀. 바위는 통로 선이 이미 입구 모양이라, 그 면에 기둥과 들보만 박는다.
         private static void Gate(Transform parent, GP.Mouth m)
         {
-            //  광차 바퀴와 바구니 테두리가 바위보다 앞으로 나와 있어 그보다 앞에 세운다.
+            //  앞으로 당겨 놓은 레일(Near)보다도 앞에 세운다.
             const float z = RockFront - 0.55f;
             string name = $"Gate_{m.Face:F0}";
-            float tall = m.Top - m.Foot, pixel = tall / GatePixels, pad = GatePad * pixel, post = (GatePost - GatePad) * pixel, wide = 269f * pixel;
-            //  기둥의 열린 쪽 모서리가 바위 면과 맞는다.
-            float x0 = m.Opens > 0 ? m.Face - GatePost * pixel : m.Face + GatePost * pixel - wide;
+            float tall = m.Top - m.Foot, pixel = tall / GatePixels, pad = GatePad * pixel, wide = 269f * pixel;
+            //  기둥의 열린 쪽 모서리를 바위 면에 맞춘다. 선수가 마주 날아오는 입구(왼쪽으로 열림)는 조금 물려, 충돌 없는 들보 끝이 덜 나오게 한다.
+            //  들보에 충돌을 주면 그 밑에 낀 새가 빠져나오지 못한다.
+            float x0 = m.Opens > 0 ? m.Face - GatePost * pixel : m.Face + (GatePost + GateInset) * pixel - wide;
             var far = new Quads();
             float thin = 65f * pixel, back = m.Face + m.Opens * thin * 0.35f;
             Face(far, GateFarArt, back - thin * 0.5f, m.Foot, back + thin * 0.5f, m.Top - tall * 0.06f, 0.5f);
@@ -260,7 +261,7 @@ namespace LOP.EditorTools
             Painted(parent, name, wood);
             if (m.Lead > 0f)
             {
-                Beacon(parent, $"{LOP.FlappyGrandPrixFx.ExitLamp}{(m.Up ? "TubHanging" : "Tub")}_{m.Lead:F0}", new Vector3(m.Face - m.Opens * post * 0.5f, m.LampY, z - 0.05f));
+                Beacon(parent, $"{LOP.FlappyGrandPrixFx.ExitLamp}{(m.Up ? "TubHanging" : "Tub")}_{m.Lead:F0}", new Vector3(x0 + wide * 0.5f, m.LampY, z - 0.05f));
             }
         }
 

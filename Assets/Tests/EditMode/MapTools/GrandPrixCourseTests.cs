@@ -113,8 +113,8 @@ public class GrandPrixCourseTests
             if (x < 300) { Assert.AreEqual(Golden[i + 2], GrandPrixCourse.Rail(x), Tol, $"레일 x={x}"); }
             bool roof = Near(x, 185.5, 199), bed = Near(x, 219.5, 233);
             //  갱도 입구가 덮은 자리는 시안 뒤에 붙인 바위다 — 아래 입구 시험이 따로 본다.
-            bed |= GrandPrixCourse.Mouths.Any(m => m.Up == false && Near((m.Face - x) * m.Opens, -5, 5.5));
-            roof |= GrandPrixCourse.Mouths.Any(m => m.Up && Near((m.Face - x) * m.Opens, -0.1, 12));
+            bed |= GrandPrixCourse.Mouths.Any(m => m.Up == false && m.Covers(x)) || Near(x, 500, 505.1);
+            roof |= GrandPrixCourse.Mouths.Any(m => m.Up && m.Covers(x));
             if (!bed) { Assert.AreEqual(Golden[i + 3], GrandPrixCourse.Floor(x), Tol, $"바닥 x={x}"); }
             if (!roof) { Assert.AreEqual(Golden[i + 4], GrandPrixCourse.Ceil(x), Tol, $"천장 x={x}"); }
         }

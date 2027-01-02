@@ -309,7 +309,7 @@ namespace LOP.MapTools
 
             public float LampY => Up ? Foot - 0.45f : Top + 0.45f;
 
-            public bool Covers(double x) => rock.Length > 0 && x >= rock[0] && x <= rock[rock.Length - 2];
+            public bool Covers(double x) => rock.Length > 0 && x >= rock[0] - 1e-3 && x <= rock[rock.Length - 2] + 1e-3;
             /// <summary>입구를 덮은 바위의 통로 쪽 높이(<see cref="Covers"/>인 x에서만).</summary>
             public double Rock(double x) => Smoothed(rock, x);
         }
@@ -328,7 +328,7 @@ namespace LOP.MapTools
             new Mouth(504.3f, -1, true, -41.4f, -45.15f, 6f, 504.3, -45.15, 505.6, -44.85, 507, -43.9, 508.2, -42.4, 509, -40, 509.6, -35, 510.2, -29, 510.6, -24),
         };
 
-        private static readonly double[] HillRail = { 440, -30, 465.7, -61.68, 470, -61.68, 473, -64.6, 479.2, -64.6, 481, -50, 500, -30, 640, -30 };
+        private static readonly double[] HillRail = { 440, -30, 465.7, -61.45, 467.3, -61.55, 473, -64.4, 479.4, -64.4, 481, -50, 500, -30, 640, -30 };
         private static readonly double[] HillCable = { 440, -40, 472, -40, 479, -51.9, 491, -51.9, 495, -65, 640, -90 };
         private const double RailTop = 0.12, CableGap = 0.85;
 
@@ -342,7 +342,7 @@ namespace LOP.MapTools
         /// <summary>바구니 도르래가 구르는 줄.</summary>
         public static double Cable(double x)
         {
-            //  마지막 입구에서는 줄이 천장 쪽으로 조금 붙어, 바구니 밑이 기둥 발 아래로 나오지 않는다.
+            //  마지막 입구에서는 줄이 천장 쪽으로 조금 붙어, 가운데까지 들어간 바구니는 밑이 바위에 가린다.
             double near = 0.4 * Smooth((x - 500.5) / 3);
             return -Lower(-(OpenCeil(x) - CableGap + near + Sink(x - 504.6)), -Curve(HillCable, x, ease: false), 1.6);
         }

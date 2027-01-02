@@ -21,7 +21,7 @@ namespace LOP.EditorTools
             BigBaseArt = Prop(8, 1500, 672, 427), SmallBaseArt = Prop(1590, 980, 300, 383), TitleArt = Prop(690, 1940, 800, 100), BoardArt = Prop(1590, 1380, 440, 147),
             GateArt = Prop(840, 1195, 269, 560), GateFarArt = Prop(1975, 847, 65, 520);
         //  GateArt(오른쪽으로 열린 갱도 틀)는 바위에 지는 그늘 몫으로 둘레에 20화소를 비웠다. 틀 높이는 520화소, 기둥의 열린 쪽 모서리는 왼쪽에서 152화소.
-        private const float GatePixels = 520f, GatePad = 20f, GatePost = 152f;
+        private const float GatePixels = 520f, GatePad = 20f, GatePost = 152f, GateInset = 40f;
         private const int FanCount = 5;
         private static Rect FanArt(int i) => Prop(690 + i * 170, 980, 156, 208);
 

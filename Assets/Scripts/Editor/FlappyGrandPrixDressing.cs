@@ -221,12 +221,10 @@ namespace LOP.EditorTools
             //  바위에서 나오는 자리의 경고등 — 나오기 전부터 깜박여, 그 위를 날던 선수가 갑자기 맞지 않게 한다.
             ExitLamp("Tub", GP.TubExitX, GP.TubExitLead, up: false);
             ExitLamp("TubHanging", GP.TubExitX, GP.TubExitLead, up: true);
-            ExitLamp("Tub", GP.CartOut.from - 0.7f, GP.CartExitLead, up: false);
-            ExitLamp("TubHanging", GP.BasketOut.from - 0.7f, GP.BasketExitLead, up: true);
-            Mouth(t, "CartIn", GP.CartIn, up: false);
-            Mouth(t, "CartOut", GP.CartOut, up: false);
-            Mouth(t, "BasketIn", GP.BasketIn, up: true);
-            Mouth(t, "BasketOut", GP.BasketOut, up: true);
+            Portal(t, "CartIn", GP.CartIn.to, GP.CartIn.from, (float)GP.TubRail(GP.CartIn.to) + PortalHeight, up: false);
+            Portal(t, "CartOut", GP.CartOut.from, GP.CartOut.to, (float)GP.TubRail(GP.CartOut.from) + PortalHeight, up: false);
+            Portal(t, "BasketIn", GP.BasketIn.to, GP.BasketIn.from, -55.3f, up: true);
+            Beacon(t, $"{LOP.FlappyGrandPrixFx.ExitLamp}Tub_{GP.CartExitLead:F0}", new Vector3(GP.CartOut.from + 0.1f, (float)GP.TubRail(GP.CartOut.from) + PortalHeight + 0.62f, RockFront - 0.3f));
 
             void ExitLamp(string coming, float x, float lead, bool up)
                 => Beacon(t, $"{LOP.FlappyGrandPrixFx.ExitLamp}{coming}_{lead:F0}", new Vector3(x, up ? (float)GP.Ceil(x) + 0.6f : (float)GP.Floor(x) - 0.6f, RockFront - 0.2f));
@@ -234,7 +232,54 @@ namespace LOP.EditorTools
 
         //  갱도 틀 뒤로 광맥이 비치지 않게 비워 둘 자리.
         private static bool InMouth(float x, bool up)
-            => (up ? new[] { GP.BasketIn, GP.BasketOut } : new[] { GP.CartIn, GP.CartOut }).Any(m => x > m.from - 1.3f && x < m.to + 1.3f);
+            => up == false && new[] { GP.CartIn, GP.CartOut }.Any(m => x > m.from - 1.3f && x < m.to + 1.3f);
+
+        private const float PortalHeight = 2.75f;
+
+        //  바위에 붙은 나무 터널. 옆면을 널빤지로 막아, 입구로 들어간 것이 그대로 가려진다. 널빤지는 비탈 모양대로 잘린다.
+        //  바닥에 서면 edge가 지붕 높이, 천장에 매달리면 edge가 밑판 높이다.
+        private static void Portal(Transform parent, string name, float front, float back, float edge, bool up)
+        {
+            //  광차 바퀴와 바구니 테두리가 바위보다 앞으로 나와 있어 그보다 앞에 세운다.
+            const float thick = 0.46f, board = 0.5f, z = RockFront - 0.55f;
+            float dir = Mathf.Sign(front - back), rock = up ? 1f : -1f, left = Mathf.Min(front, back), right = Mathf.Max(front, back);
+            float Edge(float x) => (float)(up ? GP.Ceil(x) : GP.Floor(x));
+            float foot = Edge(front) + rock * 0.5f;
+            var far = new Quads();
+            Beam(far, new Vector2(front + dir * 0.3f, edge), new Vector2(front + dir * 0.3f, foot), thick * 0.8f, 1.5f);
+            Painted(parent, $"{name}FarPost", far);
+            var side = new Quads();
+            const int strips = 24;
+            for (int i = 0; i < strips; i++)
+            {
+                float u0 = i / (float)strips, u1 = (i + 1f) / strips, x0 = Mathf.Lerp(left, right, u0), x1 = Mathf.Lerp(left, right, u1);
+                for (int n = 0; n < 12; n++)
+                {
+                    float y = up ? edge + n * board : edge - (n + 1) * board, end = y + board;
+                    float a0 = up ? y : Mathf.Clamp(Edge(x0), y, end), a1 = up ? y : Mathf.Clamp(Edge(x1), y, end);
+                    float b0 = up ? Mathf.Clamp(Edge(x0), y, end) : end, b1 = up ? Mathf.Clamp(Edge(x1), y, end) : end;
+                    if (b0 - a0 < 1e-3f && b1 - a1 < 1e-3f) { break; }
+                    Vector2 Uv(float u, float at) => new Vector2(StandArt.x + StandArt.width * Mathf.Lerp(0.2f, 0.8f, u), StandArt.y + StandArt.height * (at - y) / board);
+                    side.Add(new Vector3(x0, a0, z), new Vector3(x1, a1, z), new Vector3(x1, b1, z), new Vector3(x0, b0, z), Vector3.back,
+                        Uv(u0, a0), Uv(u1, a1), Uv(u1, b1), Uv(u0, b0));
+                }
+            }
+            Painted(parent, $"{name}Side", side);
+            var wood = new Quads();
+            Beam(wood, new Vector2(front, edge), new Vector2(front, foot), thick, z - 0.02f);
+            Beam(wood, new Vector2(front + dir * 0.6f, edge), new Vector2(back - dir * 0.9f, edge), thick, z - 0.04f);
+            Painted(parent, $"{name}Frame", wood);
+        }
+
+        private static void Beam(Quads q, Vector2 a, Vector2 b, float thick, float z)
+        {
+            if (b.x < a.x) { (a, b) = (b, a); }
+            Vector2 side = new Vector2(a.y - b.y, b.x - a.x).normalized * thick * 0.5f;
+            Vector3 P(Vector2 p) => new Vector3(p.x, p.y, z);
+            Rect art = StandArt;
+            q.Add(P(a - side), P(b - side), P(b + side), P(a + side), Vector3.back,
+                new Vector2(art.xMin, art.yMin), new Vector2(art.xMax, art.yMin), new Vector2(art.xMax, art.yMax), new Vector2(art.xMin, art.yMax));
+        }
 
         //  비탈의 광차와 바구니가 바위로 드나드는 갱도. 꺼지는 발판과 같은 나무 틀을 바위에 박고, 열린 쪽에 널빤지 한 줄을 댄다.
         private static void Mouth(Transform parent, string name, (float from, float to) span, bool up)

@@ -275,11 +275,11 @@ namespace LOP.MapTools
         public const float TubExitX = 500.5f, TubExitLead = 6f;
         /// <summary>급한 내리막에서는 광차와 바구니를 못 피한다(1~2초 앞서 자리를 잡아야 했다). 그래서 레일은 언덕 속을, 줄은 천장 바위 속을 지난다.
         /// 들어가는 자리와 다시 나오는 자리의 (왼쪽, 오른쪽) x.</summary>
-        public static readonly (float from, float to) CartIn = (478f, 484.5f), CartOut = (466.5f, 470f), BasketIn = (480f, 484f), BasketOut = (462.3f, 470f);
+        public static readonly (float from, float to) CartIn = (475.4f, 477.9f), CartOut = (466.4f, 470.3f), BasketIn = (480.7f, 486.6f), BasketOut = (462.3f, 470f);
         /// <summary>언덕에서 다시 나오는 자리의 경고등이 미리 깜박이기 시작하는 거리(m) — 나오기 1.5~2초 전이다.</summary>
         public const float CartExitLead = 11f, BasketExitLead = 13f;
-        private static readonly double[] HillRail = { 440, -30, 465.9, -61.3, 470, -61.3, 475.5, -68.6, 484.3, -61.6, 500, -30, 640, -30 };
-        private static readonly double[] HillCable = { 440, -90, 458.5, -61.5, 470, -46.2, 473, -45.3, 484.3, -54.3, 490, -70, 640, -90 };
+        private static readonly double[] HillRail = { 440, -30, 465.9, -61.3, 470, -61.3, 473, -64.6, 479.2, -64.6, 481, -50, 500, -30, 640, -30 };
+        private static readonly double[] HillCable = { 440, -40, 472, -40, 479, -51.9, 488, -51.9, 494, -65, 640, -90 };
         private const double RailTop = 0.12, CableGap = 0.85;
 
         /// <summary>양 끝에서 레일은 땅속으로, 줄은 천장 속으로 들어가는 깊이 — 되돌아가는 순간이 바위에 가린다.</summary>

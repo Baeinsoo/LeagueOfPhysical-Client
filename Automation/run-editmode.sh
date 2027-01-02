@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# EditMode 시험을 사람 손 없이 끝까지 돌린다 — 에디터가 뒤에 있어 명령을 못 받거나, 씬이 "수정됨"이라
-# "Scene(s) Have Been Modified" 창이 떠서 메인 스레드가 멈추는 일을 미리·도중에 처리한다.
+# EditMode 시험을 사람 손 없이 끝까지 돌린다 — 씬이 "수정됨"이라 "Scene(s) Have Been Modified" 창이 떠서
+# 메인 스레드가 멈추는 일을 미리·도중에 처리한다. 에디터 창은 뒤에 있어도 되고, 앞으로 올리지 않는다.
 #
 #   Automation/run-editmode.sh [--project LeagueOfPhysical-Server] [--filter 이름]
 #
@@ -21,12 +21,11 @@ done
 
 HERE="$(cd "$(dirname "$0")" && pwd -W)"
 ROOT="C:/Users/re5na/workspace/LOP/$PROJECT"
-RESULTS="$USERPROFILE/AppData/LocalLow/BSGames/$PROJECT/TestResults.xml"
 export MSYS_NO_PATHCONV=1
 
-ucmd() { timeout 60 unity command "$@" --project-path "$ROOT" 2>&1 | tail -1; }
-result_of() { grep -o '"result":"[^"]*"' | head -1 | sed 's/"result":"//; s/"$//'; }
-focus() { powershell -NoProfile -ExecutionPolicy Bypass -File "$HERE/focus-editor.ps1" -Project "$PROJECT" >/dev/null 2>&1; }
+ucmd() { timeout 60 unity command "$@" --project-path "$ROOT" 2>&1; }
+# eval의 반환값 한 줄. --json이면 문자열이 따옴표로 싸여 나온다.
+evaluate() { ucmd script eval --code="$1" --json | grep '^"' | head -1 | sed 's/^"//; s/"$//'; }
 
 # 수정됨 판정 — "clean" / "discardable <경로>" / "keep <이유>"
 SCENE_CHECK='var s=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
@@ -39,20 +38,19 @@ return "keep "+s.path+" undo="+undo;'
 
 ensure_alive() {
   for i in 1 2 3; do
-    r=$(ucmd eval --code='return "alive";')
-    echo "$r" | grep -q '"result":"alive"' && return 0
-    focus; sleep 5
+    [ "$(evaluate 'return "alive";')" = "alive" ] && { ucmd editor set_auto_tick --enabled true >/dev/null; return 0; }
+    sleep 5
   done
-  echo "에디터가 명령을 받지 않는다(창 올리기 3번 실패) — 사람이 다시 켜야 한다"; return 1
+  echo "에디터가 명령을 받지 않는다 — 떠 있는 창이 있는지 보고, 없으면 에디터를 다시 켜야 한다"; return 1
 }
 
 clean_scene() {
-  state=$(ucmd eval --code "$SCENE_CHECK" | result_of)
+  state=$(evaluate "$SCENE_CHECK")
   case "$state" in
     clean) return 0 ;;
     discardable*)
       echo "씬 정리: $state → Entrance를 저장 없이 다시 연다"
-      ucmd eval --code 'UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Entrance.unity", UnityEditor.SceneManagement.OpenSceneMode.Single); return "ok";' >/dev/null
+      evaluate 'UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Entrance.unity", UnityEditor.SceneManagement.OpenSceneMode.Single); return "ok";' >/dev/null
       return 0 ;;
     *) echo "씬이 수정됨($state) — 사람의 작업일 수 있어 시험을 시작하지 않는다"; return 1 ;;
   esac
@@ -73,22 +71,28 @@ handle_modal() {
 }
 
 ensure_alive || exit 2
-r=$(ucmd eval --code 'return UnityEditor.EditorApplication.isPlaying+" "+UnityEditor.EditorApplication.isCompiling;' | result_of)
+r=$(evaluate 'return UnityEditor.EditorApplication.isPlaying+" "+UnityEditor.EditorApplication.isCompiling;')
 [ "$r" = "False False" ] || { echo "재생 중이거나 컴파일 중이다($r) — 시험을 시작하지 않는다"; exit 3; }
 clean_scene || exit 4
 
-before=$(stat -c %Y "$RESULTS" 2>/dev/null || echo 0)
-if [ -n "$FILTER" ]; then ucmd run_tests --mode EditMode --filter "$FILTER" >/dev/null; else ucmd run_tests --mode EditMode >/dev/null; fi
+started=$(ucmd test run --mode editor --async-tests true --timeout 1800 ${FILTER:+--filter="$FILTER"} --json)
+RUN_ID=$(printf '%s' "$started" | grep -oE '"id": *"[0-9a-f]+"' | head -1 | grep -oE '[0-9a-f]{8,}')
+[ -n "$RUN_ID" ] || { echo "시험을 시작하지 못했다: $started"; exit 7; }
 
-for i in $(seq 180); do   # 최대 30분
+# 결과는 에디터에게 직접 묻는다 — TestResults.xml은 다른 체크아웃(LOP-2)의 에디터도 같은 자리에 써서 섞인다.
+deadline=$((SECONDS + 1800)); silent=0
+while [ $SECONDS -lt $deadline ]; do
   sleep 10
-  [ "$(stat -c %Y "$RESULTS" 2>/dev/null || echo 0)" != "$before" ] && break
   handle_modal || exit 5
+  answer=$(timeout 60 unity command test status --id "$RUN_ID" --detail failures --json --project-path "$ROOT" 2>/dev/null)
+  # 도는 중에도 바로 답하는 명령이라, 3분 내리 답이 없으면 에디터가 꺼졌거나 멈춘 것이다.
+  if [ -n "$answer" ]; then silent=0; answered=$SECONDS; else silent=$((SECONDS - ${answered:-$((deadline - 1800))})); fi
+  [ $silent -lt 180 ] || { echo "3분 동안 에디터가 답하지 않는다 — 꺼졌는지 확인할 것"; exit 2; }
+  summary=$(printf '%s' "$answer" | python -I -X utf8 "$HERE/test_verdict.py"); verdict=$?
+  [ $verdict -eq 75 ] && continue
+  sleep 2
+  handle_modal   # 끝나고 원래 씬으로 돌아갈 때 뜨는 창
+  printf '%s\n' "$summary"
+  exit $verdict
 done
-[ "$(stat -c %Y "$RESULTS" 2>/dev/null || echo 0)" != "$before" ] || { echo "30분 안에 결과가 안 나왔다"; exit 6; }
-sleep 2
-handle_modal   # 끝나고 원래 씬으로 돌아갈 때 뜨는 창
-
-head -c 800 "$RESULTS" | grep -o 'total="[0-9]*"\|passed="[0-9]*"\|failed="[0-9]*"' | head -3 | tr '\n' ' '; echo
-grep -o '<test-case [^>]*result="Failed"' "$RESULTS" | grep -o 'fullname="[^"]*"' | sed 's/^/FAILED /'
-exit 0
+echo "30분 안에 결과가 안 나왔다"; exit 6

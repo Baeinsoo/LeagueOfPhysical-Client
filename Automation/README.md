@@ -5,12 +5,14 @@
 에디터 틱마다 한 단계씩 돌리고, 도메인 다시 불러오기·재생 진입을 건너 이어 돈다. 실행 상태·기록은
 `Logs/automation/<run-id>/`에.
 
+필요한 버전: 패키지 `com.unity.pipeline` 1.2.0과 유니티 CLI 1.4.0 이상(`unity upgrade --channel stable`).
+
 ```bash
 export PATH="$HOME/.unity/bin:$PATH"
 P=/Users/insoobae/workspace/LOP/LeagueOfPhysical-Client
 
 # 0) 준비 — 한 번(에디터 세션 동안 유지): 에디터가 뒤에 있어도 틱이 돈다
-unity cmd set_autotick --project-path $P --enable true
+unity cmd editor set_auto_tick --project-path $P --enabled true
 #    전제: 로컬 클러스터·백엔드가 떠 있고, 손으로 Flappy 한 판이 된다. 클라 에디터는 재생 중이 아니다.
 
 # 1) 시나리오 반복
@@ -54,7 +56,7 @@ unity cmd automation_step --project-path $P --step '{"op":"snapshot_compare","ba
 unity cmd automation_record_start  --project-path $P --name lobby-tour --overwrite true --max_wait 8   # Game 뷰에서 손으로. F9 스크린샷, F10 체크포인트
 unity cmd automation_record_status --project-path $P                                                   # 녹화 중인지, 이름·초·이벤트 수
 unity cmd automation_record_stop   --project-path $P
-unity cmd editor_stop              --project-path $P
+unity cmd editor.playmode stop     --project-path $P
 unity cmd automation_start         --project-path $P --scenario lobby-tour
 
 # 화면 비교 기준
@@ -131,5 +133,5 @@ unity cmd automation_baseline --project-path $P --run 20261101-153005-lobby-tour
   `Automation/Scenarios/`에서 찾는다.
 - 실행 동안(`EnsureGameInput`이 입력 모드를 바꾼 뒤)엔 Game 뷰 초점과 상관없이 모든 장치 입력이 게임으로 간다 — 다른 창에 친 키·마우스도
   게임이 받을 수 있다는 뜻이니, 자동화가 도는 동안은 다른 작업을 자제한다.
-- **`--`로 시작하는 인자 값은 값으로 읽히지 않는다**(파이프라인 0.6 인자 해석 — "값 없는 깃발"로 보고 거절한다).
-  예: `eval --code '--x; return x;'`. 그럴 땐 `=`로 붙여 넘긴다: `--code='--x; return x;'`. 스크립트(`run-editmode.sh`)는 늘 `=` 형태로 쓴다.
+- **`--`로 시작하는 인자 값은 값으로 읽히지 않는다**(파이프라인 인자 해석 — "값 없는 깃발"로 보고 거절한다).
+  예: `script eval --code '--x; return x;'`. 그럴 땐 `=`로 붙여 넘긴다: `--code='--x; return x;'`. 스크립트(`run-editmode.sh`)는 늘 `=` 형태로 쓴다.

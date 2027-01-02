@@ -82,10 +82,10 @@ namespace LOP.Tests
             var course = Course(4, 3, layout);
             Object.DestroyImmediate(root);
             long shown = course.ResultEndTick(0, 0);
-            Assert.AreEqual(0, ArcheryTargetView.DrawnStep(course, shown - 1, 0));
-            Assert.AreEqual(1, ArcheryTargetView.DrawnStep(course, shown, 0));
+            Assert.AreEqual(0, ArcheryTargetView.DrawnStep(course, shown - 1, 0, onStage: true));
+            Assert.AreEqual(1, ArcheryTargetView.DrawnStep(course, shown, 0, onStage: true));
             Assert.AreEqual(0, course.IndexAt(shown, 0), "아직 쏠 수는 없다");
-            Assert.AreEqual(-1, ArcheryTargetView.DrawnStep(course, 0, long.MaxValue));
+            Assert.AreEqual(-1, ArcheryTargetView.DrawnStep(course, 0, long.MaxValue, onStage: true));
         }
 
         private sealed class Seed : IMatchSeed { public ulong Value => 1UL; }
@@ -101,6 +101,35 @@ namespace LOP.Tests
             var course = new ArcheryCourse(config, new Seed(), new string[0], 0.02f, () => layout);
             course.SetRosterCount(players);
             return course;
+        }
+
+        [Test]
+        public void 세트_맵은_넓은_화면을_보는_동안_과녁을_바꾸지_않는다()
+        {
+            var root = new GameObject("lane");
+            var lane = root.AddComponent<ArcheryLane>();
+            lane.Stands = new[] { root.transform };
+            var course = Course(3, 12, ArcheryRangeLayout.From(new List<ArcheryLane> { lane }), set: true);
+            Object.DestroyImmediate(root);
+            long swap = course.ResultEndTick(0, 0), next = course.RoundStartTick(1, 0);
+            Assert.AreEqual(1, ArcheryTargetView.DrawnStep(course, swap, 0, onStage: false));
+            Assert.AreEqual(0, ArcheryTargetView.DrawnStep(course, swap, 0, onStage: true));
+            Assert.AreEqual(1, ArcheryTargetView.DrawnStep(course, next, 0, onStage: true), "쏠 때가 되면 무조건 새 과녁");
+        }
+
+        [Test]
+        public void 합계가_나온_뒤에_고쳐진_점수는_조용히_적기만_한다()
+        {
+            Listen(Course(3, 12, set: true));
+            Add("a"); Add("b"); Add("c");
+            board.Refresh(0.5f);
+            SetRound(1f, 0, ("a", 28), ("b", 27), ("c", 26));
+            board.Refresh(1f + board.Show.SumsDoneAt - 0.05f);
+            Assert.IsFalse(board.ResultIsOut);
+            board.Refresh(1f + board.Show.SumsDoneAt + 0.05f);
+            Assert.IsTrue(board.ResultIsOut);
+            board.Refresh(1f + board.Show.Length + 0.1f);
+            Assert.IsFalse(board.ResultIsOut, "다음 세트의 점수는 크게 알린다");
         }
 
         private void SetRound(float at, int round, params (string id, int points)[] sums)

@@ -183,7 +183,7 @@ namespace LOP
 
             RemoveExpiredLandedArrows();
             UpdateStuckArrows(renderTick, (float)interval);
-            int drawnStep = ArcheryTargetView.DrawnStep(course, (long)System.Math.Floor(renderTick), world.GameplayStartTick);
+            int drawnStep = ArcheryTargetView.DrawnStep(course, (long)System.Math.Floor(renderTick), world.GameplayStartTick, cameraRig.OnStage);
             foreach (var s in stuck.Values)
             {
                 //  과녁과 같이 치운다 — 지난 라운드 과녁이 내려가면 거기 꽂힌 화살도.

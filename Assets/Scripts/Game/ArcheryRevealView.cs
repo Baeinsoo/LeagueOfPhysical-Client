@@ -104,7 +104,7 @@ namespace LOP
                 return;
             }
             bool visible = cameraRig.HidesTarget == false
-                && wave >= ArcheryTargetView.DrawnStep(course, (long)System.Math.Floor(renderTick), start);
+                && wave >= ArcheryTargetView.DrawnStep(course, (long)System.Math.Floor(renderTick), start, cameraRig.OnStage);
             Vector3 center = ArcheryTargetMotion.PositionAt(targets[0], targetClock.At(wave, renderTick), (float)interval);
             bool late = tracker.IsShowing(renderTick) == false;   // 다음 라운드가 섰다 — 못 보여 준 화살은 소리도 점수도 내지 않는다
             foreach (var a in arrows)

@@ -206,8 +206,8 @@ public class GrandPrixCourseTests
     {
         for (double x = 466.5; x <= 502; x += 0.25)
         {
-            Assert.Greater(GrandPrixCourse.TubY(1, x) - 1.4 - GrandPrixCourse.Floor(x), x < 478 ? 4.9 : 3.4, $"바구니 밑 x={x}");
-            Assert.Greater(GrandPrixCourse.Ceil(x) - GrandPrixCourse.TubY(0, x) - GrandPrixCourse.CarHeight, x < 478 ? 5.9 : 4.8, $"광차 위 x={x}");
+            Assert.Greater(GrandPrixCourse.TubY(1, x) - 1.4 - GrandPrixCourse.Floor(x), x < 478 ? 5.8 : 5.0, $"바구니 밑 x={x}");
+            Assert.Greater(GrandPrixCourse.Ceil(x) - GrandPrixCourse.TubY(0, x) - GrandPrixCourse.CarHeight, x < 478 ? 6.9 : 6.4, $"광차 위 x={x}");
         }
     }
 

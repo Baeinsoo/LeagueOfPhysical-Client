@@ -246,6 +246,19 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 서버가_남은_칸까지만_깎아_보내도_떨어진_사람의_과녁은_남는다()
+        {
+            Listen(Course(3, 12, set: true));
+            Add("a"); var b = Add("b", lost: 7); Add("c");
+            board.Refresh(0.5f);
+            SetRound(1f, 0, ("a", 28), ("b", 10), ("c", 28));
+            b.Lost = new ArcherySteps().StartSteps(3);
+            Run(1f, 1f + board.Show.Length + 3f);
+            Assert.IsTrue(board.IsOut("b"));
+            Assert.IsTrue(board.KeepsTarget("b", 0));
+        }
+
+        [Test]
         public void 결과를_다_본_라운드의_과녁은_다시_보러_가지_않는다()
         {
             Listen(Course(3, 12, set: true));

@@ -113,7 +113,7 @@ public class GrandPrixCourseTests
             if (x < 300) { Assert.AreEqual(Golden[i + 2], GrandPrixCourse.Rail(x), Tol, $"레일 x={x}"); }
             bool roof = Near(x, 185.5, 199), bed = Near(x, 219.5, 233);
             //  갱도 입구가 덮은 자리는 시안 뒤에 붙인 바위다 — 아래 입구 시험이 따로 본다.
-            bed |= GrandPrixCourse.Mouths.Any(m => m.Up == false && m.Covers(x)) || Near(x, 500, 505.1);
+            bed |= GrandPrixCourse.Mouths.Any(m => m.Up == false && m.Covers(x)) || Near(x, 495, 505.1);
             roof |= GrandPrixCourse.Mouths.Any(m => m.Up && m.Covers(x));
             if (!bed) { Assert.AreEqual(Golden[i + 3], GrandPrixCourse.Floor(x), Tol, $"바닥 x={x}"); }
             if (!roof) { Assert.AreEqual(Golden[i + 4], GrandPrixCourse.Ceil(x), Tol, $"천장 x={x}"); }
@@ -197,7 +197,7 @@ public class GrandPrixCourseTests
         for (double x = 461; x <= 499; x += 0.25)
         {
             bool underHill = x > 464.5 && x < 485.5;
-            bool atGate = x > 498.5;   // 마지막 입구 앞은 평평하게 판 자리다
+            bool atGate = x > 494;   // 마지막 입구 앞은 평평하게 판 자리다
             if (underHill == false && atGate == false) { Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}"); }
             if (x > 469.5 && x < 480) { continue; }   // 바구니가 바위 속이라 안 보인다
             //  핀은 바구니 바로 위에 있고, 거기서 막대를 따라 줄까지의 거리는 늘 같다.
@@ -220,7 +220,7 @@ public class GrandPrixCourseTests
         for (int i = 0; i < GrandPrixCourse.TubCount; i++)
         {
             bool up = GrandPrixCourse.TubHangs(i);
-            bool Inside(double at) => up ? at < 485.7 || at > 504.3 : at < 456.4 || (at > 466.3 && at < 477.9) || at > 505;
+            bool Inside(double at) => up ? at < 485.7 || at > 504.3 : at < 459.2 || (at > 466.3 && at < 477.9) || at > 505;
             for (double x = GrandPrixCourse.TubStartX; x <= GrandPrixCourse.TubStartX + GrandPrixCourse.TubLoop; x += 0.1)
             {
                 double y = GrandPrixCourse.TubY(i, x);

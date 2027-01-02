@@ -32,7 +32,7 @@ namespace LOP.MapTools
         {
             -60, 0, 27, 0, 76, -22, 122, -24, 236, -24, 258, -37, 282, -31, 299, -31, 314, -36, 335.5, -27, 364, -53, 433, -53, 448, -67, 453, -67, 600, -67,
         };
-        private static readonly double[] HillPoints = { 446, -67, 454, -67, 471.5, -55, 480, -60.5, 511, -43, 640, -43 };
+        private static readonly double[] HillPoints = { 446, -67, 454, -67, 471.5, -55, 480, -58.4, 505, -46.39, 511, -43, 640, -43 };
         private static readonly double[] UpPoints =
         {
             -60, 8, 24, 8, 30, 7.4, 78, 7.4, 82, 7.2, 118, 7.2, 123, 4.4, 145, 4.4, 148, 6, 300, 6, 304, 7, 307, 11, 322, 11, 327, 8, 341, 8, 349, 4.2,
@@ -80,7 +80,7 @@ namespace LOP.MapTools
             double y = Mid(x) + Curve(UpPoints, x, ease: false);
             //  광차 비탈: 앞은 조금 높여 숨 돌릴 틈을 주고, 마지막 오르막은 낮춰 위아래로 번갈아 피하게 한다.
             y += 0.6 * Smooth((x - 459) / 4) * (1 - Smooth((x - 476) / 6));
-            y -= 0.5 * Smooth((x - 480) / 6) * (1 - Smooth((x - 499.5) / 4));
+            y -= 0.9 * Smooth((x - 480) / 6) * (1 - Smooth((x - 501) / 4));
             if (x > 509) { y += Math.Min(30, (x - 509) * 6); }
             double over = Rail(x) + 6.9 + 1.5 * Smooth((x - 233) / 6) * (1 - Smooth((x - 256) / 8));
             y += (over - y) * NearRail(x);

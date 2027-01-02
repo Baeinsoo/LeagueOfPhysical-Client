@@ -27,7 +27,10 @@ namespace LOP
         private static readonly string[] UpperArms = { "Left_Arm", "RightArm" };
         private static readonly string[] ForeArms = { "Left_ForeArm", "RightForeArm" };
         private static readonly string[] Hands = { "Left_Hand", "RightHand" };
-        private static readonly int Happy = Animator.StringToHash("Happy"), Sad = Animator.StringToHash("Sad"), Idle = Animator.StringToHash("Idle");
+        /// <summary>깬 뒤의 기쁨 동작. 두 손이 망치에 붙어 있어 몸이 도는 보통 기쁨 동작은 못 쓴다.</summary>
+        public const string CheerState = "HappyHop";
+
+        private static readonly int Happy = Animator.StringToHash(CheerState), Sad = Animator.StringToHash("Sad"), Idle = Animator.StringToHash("Idle");
 
         private readonly Transform[] arm = new Transform[2], fore = new Transform[2], hand = new Transform[2], palm = new Transform[2];
         private Transform model;

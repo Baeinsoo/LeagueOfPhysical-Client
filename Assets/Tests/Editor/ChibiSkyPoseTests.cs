@@ -34,7 +34,7 @@ namespace LOP.Tests
         public void 기존_상태와_파라미터는_그대로다()
         {
             var names = Controller().layers[0].stateMachine.states.Select(s => s.state.name).OrderBy(n => n).ToArray();
-            CollectionAssert.AreEqual(new[] { "Fall", "Glide", "Happy", "Idle", "Run", "Sad", "SkyPose" }, names);
+            CollectionAssert.AreEqual(new[] { "Fall", "Glide", "Happy", "HappyHop", "Idle", "Run", "Sad", "SkyPose" }, names);
             var ps = Controller().parameters.Select(p => p.name).ToArray();
             foreach (var old in new[] { "Run", "Hit", "Happy", "Sad", "Falling", LOP.KnockbackRunFxView.RunSpeedParameter })
             {

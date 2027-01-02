@@ -8,7 +8,7 @@ namespace LOP.CharacterEditor
     /// <summary>
     /// 선수 몸 프리팹을 처음부터 만든다(몇 번 돌려도 같은 결과). 스크립트는 붙이지 않는다 — 서버도 로드한다.
     /// 모델 파일 하나에 뼈대 하나와 두 캐릭터의 부위(머리·머리카락·살·윗옷·바지·신발·고글)가 들어 있고, 이름 끝(_Boy/_Girl)으로 가른다(<see cref="LOP.ChibiBodyStyles"/>).
-    /// 동작(Idle·Run·Happy·Sad·Fall)은 이 몸에 맞춰 손본 클립이 Anim 폴더에 있다 — 여기서는 꽂기만 한다. 하늘 자세만 <see cref="ChibiSkyPoses"/>가 만든다.
+    /// 동작(Idle·Run·Happy·HappyHop·Sad·Fall)은 이 몸에 맞춰 손본 클립이 Anim 폴더에 있다 — 여기서는 꽂기만 한다. 하늘 자세만 <see cref="ChibiSkyPoses"/>가 만든다.
     /// </summary>
     public static class ChibiPrefabBuilder
     {
@@ -278,6 +278,8 @@ namespace LOP.CharacterEditor
             AddRunSpeed(c, run);
             var happy = sm.AddState("Happy");
             happy.motion = Clip("Happy");
+            var hop = sm.AddState("HappyHop");   // 돌지 않는 기쁨 — 망치를 쥔 브레인 러시가 이름으로 튼다
+            hop.motion = Clip("HappyHop");
             var sad = sm.AddState("Sad");
             sad.motion = Clip("Sad");
             var fall = sm.AddState("Fall");
@@ -301,6 +303,9 @@ namespace LOP.CharacterEditor
                 enter.AddCondition(AnimatorConditionMode.If, 0, trigger);
                 enter.canTransitionToSelf = false;
                 enter.duration = 0.1f;
+            }
+            foreach (var state in new[] { happy, hop, sad })
+            {
                 var back = state.AddTransition(idle);
                 back.hasExitTime = true;
                 back.exitTime = 1f;

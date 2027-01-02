@@ -57,7 +57,7 @@ namespace LOP
         public Material BigGlaze, SmallGlaze, CenterGlaze;
         public Material Iron, Gold, CoreGlow, PlateFrame, SmallPlateFrame, Halo, RayGlow, Trail;
         /// <summary>카메라를 보는 빛 판의 재질.</summary>
-        public Material Glow, Burst, Flare, Ring, Lines;
+        public Material Glow, Burst, Flare, Ring, Rainbow, Lines;
         public Material Dust, Spark, Chip, Confetti;
 
         private readonly List<Object> owned = new List<Object>();
@@ -201,6 +201,7 @@ namespace LOP
             Burst = Fx(Color.white, true, burst, 3040);
             Flare = Fx(Color.white, true, Own(BrickJarTextures.Flare()), 3040);
             Ring = Fx(Color.white, true, Own(BrickJarTextures.Ring()), 3040);
+            Rainbow = Fx(Color.white, false, Own(BrickJarTextures.Rainbow()), 2990);
             Lines = Fx(Color.white, true, Own(BrickJarTextures.Lines()), 3050);
             Dust = Fx(Color.white, false, Own(BrickJarTextures.Cloud()), 3005);
             Dust.SetFloat("_Erode", 1f);

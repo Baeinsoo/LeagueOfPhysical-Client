@@ -356,6 +356,7 @@ namespace LOP
                     break;
                 case CueKind.BigBreak:
                     Tower.BreakBig();
+                    shared.Fx.Rainbow(Root, mine, BrickJarTiming.RainbowAt(p.Combo));
                     ShowFloor(c.From + c.Count, sequence, height, p, now);
                     Tell(BrickJarHappening.BigBreak);
                     if (!mine) break;

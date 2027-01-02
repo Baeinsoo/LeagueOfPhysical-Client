@@ -194,6 +194,44 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 큰_장독이_터지면_무지개가_뜨고_콤보가_높을수록_커진다()
+        {
+            (int count, float size) Burst(int combo)
+            {
+                using var s = new Stage();
+                var me = s.State.Me;
+                me.Idx = 20;
+                me.BigHp = 1;
+                me.Combo = combo;
+                s.Run(0.5f);
+                (int, float) Seen()
+                {
+                    int count = 0;
+                    float size = 0f;
+                    foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                    {
+                        if (r.sharedMaterial != s.View.Look.Rainbow) continue;
+                        count++;
+                        size = Mathf.Max(size, r.transform.localScale.x);
+                    }
+                    return (count, size);
+                }
+                Assert.AreEqual(0, Seen().Item1, "준비: 터지기 전엔 없다");
+                s.Strike(me, true);
+                s.Run(0.9f);
+                return Seen();
+            }
+            var steps = new[] { Burst(0), Burst(5), Burst(11), Burst(18) };
+            Assert.Greater(steps[0].count, 0, "콤보가 없어도 작은 무지개는 뜬다");
+            for (int i = 1; i < steps.Length; i++)
+            {
+                Assert.Greater(steps[i].count, steps[i - 1].count, $"{i + 1}단계 겹");
+                Assert.Greater(steps[i].size, steps[i - 1].size, $"{i + 1}단계 크기");
+            }
+            Assert.AreEqual(BrickJarTiming.TopRainbow, BrickJarTiming.RainbowAt(99), "더 오르지 않는다");
+        }
+
+        [Test]
         public void 큰_장독은_열여섯_번에_깨지고_앞에_있는_동안_글자가_없다()
         {
             using var s = new Stage();

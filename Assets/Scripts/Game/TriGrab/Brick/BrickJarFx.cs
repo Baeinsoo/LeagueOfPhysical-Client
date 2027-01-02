@@ -579,6 +579,40 @@ namespace LOP
             }
         }
 
+        /// <summary>
+        /// 큰 장독이 터질 때 탑 뒤 바닥에서 솟는 무지개. 단계가 오를수록 크고 오래가며,
+        /// 2단계부터 바닥 무지개, 3단계부터 겹무지개와 무지개 불꽃, 4단계는 세 겹에 색종이까지.
+        /// </summary>
+        public void Rainbow(Transform root, bool mine, int grade)
+        {
+            float size = (8.5f + 2.2f * grade) * (mine ? 1f : 0.6f), life = 1.2f + 0.2f * grade;
+            var foot = root.TransformPoint(new Vector3(0f, 0.05f, 2f));
+            var bright = new Color(1.25f, 1.25f, 1.25f, mine ? 1f : 0.8f);
+            const float Rise = 0.12f;
+            //  터지는 먼지가 걷힐 무렵 솟는다.
+            Light(look.Rainbow, foot, size * 0.45f, size, life, bright, 0f, false, Rise);
+            if (!mine) return;
+            if (grade >= 2) Light(look.Rainbow, root.TransformPoint(new Vector3(0f, 0.09f, 0f)), 2f, 8f + 2f * grade, 0.9f, bright, 0f, true, Rise);
+            for (int echo = 1; echo <= grade - 2; echo++)
+                Light(look.Rainbow, foot, size * 0.2f, size * (1f - 0.34f * echo), life, bright, 0f, false, Rise + 0.14f * echo);
+            if (grade < 3) return;
+            for (int i = 0; i < 50 * (grade - 2); i++)
+            {
+                float side = i % 2 == 0 ? 1f : -1f;
+                Emit(sparks, root.TransformPoint(new Vector3(side * 1.2f, BrickJarShape.Pedestal + Random.Range(0.3f, 1.6f), 0.2f)),
+                    root.TransformDirection(new Vector3(side * Random.Range(3f, 13f), Random.Range(3f, 11f), Random.Range(-1f, 2f))),
+                    Random.Range(0.09f, 0.16f), Random.Range(0.5f, 0.9f), Rainbow(i / 50f, 1.4f));
+            }
+            if (grade < 4) return;
+            for (int i = 0; i < 90; i++)
+            {
+                float side = i % 2 == 0 ? 1f : -1f;
+                Emit(confetti, root.TransformPoint(new Vector3(side * Random.Range(0.9f, 1.8f), BrickJarShape.Pedestal + Random.Range(0.4f, 1.8f), 0.6f)),
+                    root.TransformDirection(new Vector3(side * Random.Range(1.5f, 6f), Random.Range(5f, 10f), Random.Range(-0.5f, 2.5f))),
+                    Random.Range(0.10f, 0.18f), Random.Range(1.4f, 2.2f), Color.HSVToRGB(i / 90f, 0.7f, 1f));
+            }
+        }
+
         private static Color Rainbow(float hue, float bright)
         {
             var c = Color.HSVToRGB(Mathf.Repeat(hue, 1f), 0.85f, 1f);

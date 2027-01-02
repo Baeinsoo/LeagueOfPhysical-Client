@@ -45,7 +45,7 @@ namespace LOP
         /// <summary>반응 트리거를 건 횟수(기뻐하는 선수는 되풀이한다).</summary>
         public int ReactionTriggers { get; private set; }
 
-        /// <summary>기뻐하는 선수가 기쁨 동작을 다시 하는 간격(동작 2초 + 쉼).</summary>
+        /// <summary>기뻐하는 선수가 기쁨 동작을 다시 하는 간격(동작 약 2.6초 + 쉼).</summary>
         public const float CelebrateEverySeconds = 3f;
 
         /// <summary>로비에 선 선수는 웃고 있다. 시상대에서는 켜지 않는다 — 진 사람이 웃다가 우는 일이 없게.</summary>

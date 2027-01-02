@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace LOP.Tests
 {
-    /// <summary>이긴 동작 — 한 바퀴 돌고 팔을 편다. 망치를 쥔 브레인 러시만 안 도는 동작을 따로 쓴다.</summary>
+    /// <summary>이긴 동작 — "Happy" 신호를 받으면 한 바퀴 돌고 팔을 편다.</summary>
     public class ChibiWinMotionTests
     {
         private const string Anim = "Assets/Characters/Chibi/Anim/";
@@ -48,19 +48,19 @@ namespace LOP.Tests
         [Test]
         public void 이긴_동작은_한_바퀴_돌아_다시_앞을_본다()
         {
-            Assert.AreEqual(360f, Mathf.Abs(Turned(Clip("Happy"))), 15f);
+            Assert.AreEqual(360f, Mathf.Abs(Turned(Clip("HappyTwirl"))), 15f);
         }
 
         [Test]
         public void 이긴_동작은_다음_환호가_오기_전에_끝난다()
         {
-            Assert.Less(Clip("Happy").length + 0.2f, LOP.LobbyPlayer.CelebrateEverySeconds);
+            Assert.Less(Clip("HappyTwirl").length + 0.2f, LOP.LobbyPlayer.CelebrateEverySeconds);
         }
 
         [Test]
         public void 이긴_동작은_제자리에서_하고_발이_바닥을_뚫지_않는다()
         {
-            var clip = Clip("Happy");
+            var clip = Clip("HappyTwirl");
             var feet = new[] { HumanBodyBones.LeftToes, HumanBodyBones.RightToes }.Select(animator.GetBoneTransform).ToArray();
             clip.SampleAnimation(animator.gameObject, 0f);
             float ground = feet.Min(f => f.position.y);
@@ -78,33 +78,40 @@ namespace LOP.Tests
         [Test]
         public void 이긴_동작은_사람형_근육_값만_담는다()
         {
-            foreach (var curve in AnimationUtility.GetCurveBindings(Clip("Happy")))
+            foreach (var curve in AnimationUtility.GetCurveBindings(Clip("HappyTwirl")))
                 Assert.AreEqual(typeof(Animator), curve.type, curve.path + "/" + curve.propertyName);
         }
 
+        //  한 바퀴를 다 돈 몸을 서기로 섞을 때 거꾸로 되감기거나 뒤집히면 안 된다.
         [Test]
-        public void 이긴_동작이_끝나면_서_있는_동작으로_돌아간다()
+        public void 이긴_동작이_끝나면_앞을_본_채로_서_있는_동작으로_돌아간다()
         {
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             animator.Rebind();
             animator.Update(0f);
+            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            var rest = Quaternion.Inverse(hips.rotation);
             animator.SetTrigger("Happy");
-            for (float t = 0f; t < 1f; t += Step) animator.Update(Step);
-            Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName("Happy"));
-            for (float t = 0f; t < 2f; t += Step) animator.Update(Step);
+            for (float t = 0f; t < 1.2f; t += Step) animator.Update(Step);
+            Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName("HappyTwirl"));
+            for (float t = 1.2f; t < 3f; t += Step)
+            {
+                animator.Update(Step);
+                Assert.Less(Vector3.Angle(hips.rotation * rest * Vector3.forward, Vector3.forward), 35f, $"{t:F2}초");
+                Assert.Less(Vector3.Angle(hips.rotation * rest * Vector3.up, Vector3.up), 35f, $"{t:F2}초");
+            }
             Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName("Idle"));
         }
 
-        //  두 손이 망치에 붙어 있어 몸이 돌면 팔이 꼬인다.
+        //  망치를 쥔 브레인 러시는 "Happy" 상태를 이름으로 틀고, 선수 소개는 그 클립을 직접 쓴다.
         [Test]
-        public void 망치를_쥔_이긴_동작은_돌지_않는다()
+        public void 이름이_Happy인_상태와_클립은_돌지_않는다()
         {
             var states = ((AnimatorController)animator.runtimeAnimatorController).layers[0].stateMachine.states;
-            var hop = states.Select(s => s.state).SingleOrDefault(s => s.name == BrickJarBody.CheerState);
-            Assert.IsNotNull(hop);
-            Assert.AreEqual(Anim + "HappyHop.anim", AssetDatabase.GetAssetPath(hop.motion));
-            Assert.Less(Mathf.Abs(Turned((AnimationClip)hop.motion)), 30f);
-            Assert.AreEqual("Idle", hop.transitions.Single().destinationState.name);
+            var happy = states.Select(s => s.state).Single(s => s.name == "Happy");
+            Assert.AreEqual(Anim + "Happy.anim", AssetDatabase.GetAssetPath(happy.motion));
+            Assert.Less(Mathf.Abs(Turned((AnimationClip)happy.motion)), 30f);
+            Assert.AreEqual("Idle", happy.transitions.Single().destinationState.name);
         }
     }
 }

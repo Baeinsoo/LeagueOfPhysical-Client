@@ -37,7 +37,7 @@
     },
     {
       "op": "wait",
-      "seconds": 8
+      "seconds": 17.5
     },
     {
       "op": "screenshot",

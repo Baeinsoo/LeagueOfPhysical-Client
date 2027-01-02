@@ -47,7 +47,7 @@ namespace LOP.UI
             this.aimView = aimView;
             this.haptics = haptics;
             this.cameraRig = cameraRig;
-            controls = new ArcheryBowControls(input, cameraController, ReadDrawRatio, armed => haptics?.Released(armed, ArrowsLeft), feel: feel);
+            controls = new ArcheryBowControls(input, cameraController, ReadDrawRatio, armed => haptics?.Released(armed, ArrowsLeft), feel: feel, ignorePressSlip: course.IsShootOff);
         }
 
         private float ReadDrawRatio()
@@ -122,6 +122,8 @@ namespace LOP.UI
             => kind == ArcheryCourseKind.Catapult;
 
         public bool RightSideDraws => RightSideDrawsFor(config.CourseKind);
+
+        public bool HidesBowHandle => RightSideDraws || course.IsShootOff;
 
         public float BowDiameter => course.IsShootOff ? feel.bowDiameter : ArcheryButtonLayout.BowDiameterOfHeight;
         public float BowHitSlack => course.IsShootOff ? feel.bowHitSlack : ArcheryButtonLayout.HitSlack;

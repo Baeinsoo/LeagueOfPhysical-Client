@@ -90,6 +90,7 @@ namespace LOP.UI
         public Camera Camera => cameraController.MainCamera;
         public bool ShowMoveStick => true;
         public bool RightSideDraws => false;
+        public bool HidesBowHandle => false;
         public float BowDiameter => ArcheryButtonLayout.BowDiameterOfHeight;
         public float BowHitSlack => ArcheryButtonLayout.HitSlack;
         public float ShakeLevel => 0f;

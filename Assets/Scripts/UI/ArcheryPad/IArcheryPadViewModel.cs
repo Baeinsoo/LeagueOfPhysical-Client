@@ -33,6 +33,8 @@ namespace LOP.UI
         bool ShowMoveStick { get; }
         /// <summary>화면 오른쪽 절반 아무 데나 누르면 활을 드나. 아니면 활 버튼만이다.</summary>
         bool RightSideDraws { get; }
+        /// <summary>오른쪽에 둔 활 버튼의 옮기기 손잡이를 숨기나 — 오래 쥐는 조작에서 손잡이가 누름을 가로채지 않게.</summary>
+        bool HidesBowHandle { get; }
         /// <summary>활 버튼 지름(화면 세로의 몇 배)과, 누르는 자리가 보이는 원의 몇 배인가.</summary>
         float BowDiameter { get; }
         float BowHitSlack { get; }

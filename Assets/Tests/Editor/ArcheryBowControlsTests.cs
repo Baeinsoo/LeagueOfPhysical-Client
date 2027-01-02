@@ -33,9 +33,9 @@ namespace LOP.Tests
             => new LOP.UI.ArcheryBowControls(input, cam, () => draw[0], armed => released?.Add(armed));
 
         //  feel을 주면 누른 직후의 밀림을 거른다(0.08초, 화면 세로의 3.5%).
-        static LOP.UI.ArcheryBowControls MakeFeel(FakeCamera cam, bool classic = false)
+        static LOP.UI.ArcheryBowControls MakeFeel(FakeCamera cam, bool classic = false, bool ignoreSlip = true)
             => new LOP.UI.ArcheryBowControls(new FakeInput(), cam, () => 1f, null, classicAim: classic,
-                                             feel: ScriptableObject.CreateInstance<ArcheryFeelSettings>());
+                                             feel: ScriptableObject.CreateInstance<ArcheryFeelSettings>(), ignorePressSlip: ignoreSlip);
 
         [Test]
         public void 누르며_엄지가_살짝_밀린_것은_조준하지_않고_나중에_한꺼번에_튀지도_않는다()
@@ -85,12 +85,23 @@ namespace LOP.Tests
             foreach (bool classic in new[] { false, true })
             {
                 var cam = new FakeCamera();
-                var controls = MakeFeel(cam, classic);
+                var controls = MakeFeel(cam, classic, ignoreSlip: classic == false);
                 controls.PointerDown(1, classic ? Hit.Bow : Hit.None, 1.78f);
                 controls.AdvanceFingerClock(0.016f);
                 controls.PointerMove(1, new Vector2(0f, 0.005f), false);
                 Assert.Less(cam.Pitch, 0f, classic ? "말 활쏘기" : "둘러보기");
             }
+        }
+
+        [Test]
+        public void 과녁_팡팡은_누르자마자_그은_만큼_다_겨눈다()
+        {
+            var cam = new FakeCamera();
+            var controls = MakeFeel(cam, ignoreSlip: false);
+            controls.PointerDown(1, Hit.Bow, 1.78f);
+            controls.AdvanceFingerClock(0.016f);
+            controls.PointerMove(1, new Vector2(0f, 0.005f), false);
+            Assert.Less(cam.Pitch, 0f);
         }
 
         [Test]

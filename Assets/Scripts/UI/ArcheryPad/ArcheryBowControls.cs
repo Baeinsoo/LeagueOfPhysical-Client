@@ -73,10 +73,11 @@ namespace LOP.UI
         /// <param name="referenceFov">겨누는 속도의 기준 화각 = 그 모드의 당기지 않은 화각(도).</param>
         /// <param name="bodyRelativeMove">참이면 스틱을 카메라 기준으로 돌리지 않고 그대로 넘긴다(말 활쏘기: 위 = 말 앞, 좌우 = 돌리기).</param>
         /// <param name="feel">감도 숫자(말 활쏘기는 안 쓴다). null이면 기본값.</param>
+        /// <param name="ignorePressSlip">누르는 순간 엄지가 밀린 작은 움직임을 조준에 쓰지 않는다(절벽 양궁).</param>
         /// <param name="classicAim">참이면 과녁 팡팡의 새 감도·가속·설정을 쓰지 않는다(말 활쏘기 — 조준 도움이 옛 값에 맞춰져 있다).</param>
         public ArcheryBowControls(IBowInput input, IAimCamera camera, System.Func<float> drawRatio, System.Action<bool> onRelease,
                                   float referenceFov = ArcheryAimView.WideFov, bool bodyRelativeMove = false,
-                                  bool classicAim = false, ArcheryFeelSettings feel = null)
+                                  bool classicAim = false, ArcheryFeelSettings feel = null, bool ignorePressSlip = false)
         {
             this.feel = feel;
             ReferenceFov = referenceFov;
@@ -87,6 +88,7 @@ namespace LOP.UI
             this.onRelease = onRelease;
             AimAccel = ArcheryAimAccel.LoadStrength();
             this.classicAim = classicAim;
+            this.ignorePressSlip = ignorePressSlip && feel != null;
             sensitivity = classicAim ? 1f : ArcheryAimPrefs.Sensitivity;
         }
 
@@ -94,6 +96,7 @@ namespace LOP.UI
         public ArcheryAimAccel.Strength AimAccel { get; private set; }
 
         private readonly bool classicAim;
+        private readonly bool ignorePressSlip;
         private readonly ArcheryFeelSettings feel;
         //  설정에서 고른 감도. 설정은 로비에서만 열리므로 판이 시작될 때 한 번 읽는다.
         private readonly float sensitivity;
@@ -387,7 +390,7 @@ namespace LOP.UI
         //  줌인과 겹쳐 조준점이 튄다 — 누른 직후의 작은 움직임은 버리고, 크게 끌면 넘친 만큼만 쓴다.
         private float ShareAfterPressSlip(Finger finger, Vector2 deltaFraction)
         {
-            if (classicAim || feel == null || finger.SlipOver)
+            if (ignorePressSlip == false || finger.SlipOver)
             {
                 return 1f;
             }
@@ -456,7 +459,7 @@ namespace LOP.UI
         }
 
         //  데스크톱 편의: 스페이스를 누르고 있는 동안 활 버튼을 누른 것과 같다. 마우스로는 화면을
-        //  끌어 겨눈다(과녁 팡팡·절벽 양궁의 오른쪽 절반은 마우스도 활을 든다 — 스페이스를 먼저 누르면 겨누기만 한다) — 마우스 하나로 버튼을 누르면 겨누는 손이 없어지기 때문이다.
+        //  끌어 겨눈다(과녁 팡팡의 오른쪽 절반은 마우스도 활을 든다 — 스페이스를 먼저 누르면 겨누기만 한다) — 마우스 하나로 버튼을 누르면 겨누는 손이 없어지기 때문이다.
         //  Escape는 시위 풀기 버튼이다 — 당기는 중이면 안 쏘고 내려놓고, 그 뒤 스페이스를 떼도 안 쏜다.
         private void PollSpace(UnityEngine.InputSystem.Keyboard keyboard)
         {

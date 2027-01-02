@@ -447,7 +447,7 @@ namespace LOP.UI
             }
             return _viewModel.RightSideDraws
                 ? _layout.HitTestRightSideDraws(at, _viewModel.Holding)
-                : _layout.HitTest(at);
+                : _viewModel.HidesBowHandle ? _layout.HitTestFixedBow(at) : _layout.HitTest(at);
         }
 
         //  버튼 밖을 눌러 활을 들었으면 버튼 그림이 손가락 밑으로 온다. 놓으면 제자리로 돌아간다.
@@ -527,7 +527,7 @@ namespace LOP.UI
             {
                 return;
             }
-            bool hidden = _viewModel.RightSideDraws && _layout.BowHandleUseless;
+            bool hidden = _viewModel.HidesBowHandle && _layout.BowHandleUseless;
             _bowHandleFace.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
         }
 

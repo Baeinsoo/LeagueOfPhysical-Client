@@ -141,6 +141,50 @@ namespace LOP.Tests
             Assert.AreEqual(before.Center(Which.Bow), layout.Center(Which.Bow));
         }
 
+        static Layout Cliff(Vector2 size, Rect safe) => new Layout(size, safe, 0.27f, 1.5f);
+
+        [Test]
+        public void 다른_맵에서_고른_자리는_절벽_양궁에서도_그_자리다()
+        {
+            foreach (var size in new[] { Wide, Tablet })
+            {
+                foreach (var safe in SafeAreas(size))
+                {
+                    //  시위 풀기를 구석에 두고 활 버튼을 그 둘레에 바짝 붙인다.
+                    for (int degrees = 0; degrees <= 90; degrees += 15)
+                    {
+                        var saved = new Layout(size, safe);
+                        saved.MoveTo(Which.Cancel, new Vector2(0f, size.y));
+                        Vector2 toward = Quaternion.Euler(0f, 0f, -degrees) * Vector3.right;
+                        saved.MoveTo(Which.Bow, saved.Center(Which.Cancel) + toward * 10f);
+
+                        var cliff = Cliff(size, safe);
+                        cliff.Load(saved.Serialize(Which.Bow), saved.Serialize(Which.Cancel));
+                        string what = size + " " + safe + " " + degrees + "도";
+                        Assert.Less((saved.Center(Which.Bow) - cliff.Center(Which.Bow)).magnitude, 1f, what + " 활");
+                        Assert.Less((saved.Center(Which.Cancel) - cliff.Center(Which.Cancel)).magnitude, 1f, what + " 시위 풀기");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void 절벽_양궁은_버튼_오른쪽_위를_눌러도_손잡이가_아니라_활이다()
+        {
+            var cliff = Cliff(Wide, Full(Wide));
+            float face = cliff.FaceRadius(Which.Bow);
+            for (float r = 0f; r < 1.45f; r += 0.05f)
+            {
+                Vector2 at = cliff.Center(Which.Bow) + new Vector2(0.7071f, -0.7071f) * face * r;
+                Assert.AreEqual(Hit.Bow, cliff.HitTestFixedBow(at), "반지름의 " + r + "배");
+            }
+            Assert.AreEqual(Hit.None, cliff.HitTestFixedBow(new Vector2(1536f, 160f)), "오른쪽 위");
+            Assert.AreEqual(Hit.Cancel, cliff.HitTestFixedBow(cliff.Center(Which.Cancel)));
+
+            cliff.MoveTo(Which.Bow, new Vector2(600f, 400f));
+            Assert.AreEqual(Hit.BowHandle, cliff.HitTestFixedBow(cliff.HandleCenter(Which.Bow)), "왼쪽에 둔 버튼은 되돌릴 수 있어야 한다");
+        }
+
         static void AssertApart(Layout layout, string what)
         {
             float d = (layout.Center(Which.Bow) - layout.Center(Which.Cancel)).magnitude;

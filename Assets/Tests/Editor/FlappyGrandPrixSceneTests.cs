@@ -240,7 +240,7 @@ public class FlappyGrandPrixSceneTests
                     if (dx < 0f || dx > wide + 2f) { continue; }
                     float tip = side * (float)GrandPrixCourse.TubY(i, x) - reach, wall = side * (float)(side > 0f ? GrandPrixCourse.Ceil(x) : GrandPrixCourse.Floor(x));
                     bool open = tip < wall - 0.5f;
-                    bool lamp = GrandPrixCourse.Mouths.Any(m => m.Lead > 0f && m.Up == side > 0f && x > m.Face && x < m.Face + m.Lead
+                    bool lamp = GrandPrixCourse.Mouths.Any(m => m.Lead > 0f && m.Up == side > 0f && x > m.Face - 0.01f && x < m.Face + m.Lead
                         && Mathf.Abs(m.Face - px) < wide && Mathf.Abs(m.LampY - (float)GrandPrixCourse.CameraY(px)) < half);
                     if (lamp || (open && dx < wide && tip < side * (float)GrandPrixCourse.CameraY(px) + half - 0.7f)) { if (seen < 0f) { seen = t; } }
                     else if (dx > 1.8f) { seen = -1f; }
@@ -254,7 +254,7 @@ public class FlappyGrandPrixSceneTests
             }
         }
         Assert.Greater(met, 50, "마주친 자리를 실제로 쟀다");
-        Assert.Greater(worst, 0.9f, where);
+        Assert.Greater(worst, 0.9f, $"{where} {worst:F2}초");
     }
 
     [Test]

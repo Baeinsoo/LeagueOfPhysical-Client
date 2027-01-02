@@ -94,7 +94,9 @@ namespace LOP
                 }
                 var hit = (ArcheryTargetHitEvent)WorldEventWire.FromWire(rec);
                 bool mine = hit.shooterId == gameDataStore.userEntityId;
-                sound.Play(hit.points < 0 ? ArcherySfx.Wrong : ArcherySfx.Thunk, ArcherySoundRules.VolumeOf(mine));
+                bool isTrap = hit.points < 0;
+                sound.Play(isTrap ? ArcherySfx.Wrong : ArcherySfx.Thunk, ArcherySoundRules.VolumeOf(mine));
+                if (isTrap) { sound.Play(ArcherySfx.Boo, mine ? 0.8f : 0.4f); }
             }
         }
     }

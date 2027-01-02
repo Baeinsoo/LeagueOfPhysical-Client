@@ -5,6 +5,9 @@ namespace LOP
     /// <summary>무엇에 부딪혔나 — 당하는 모습만 다르고 기절 시간은 모두 같다.</summary>
     public enum FlappyCrashKind { Wall, Drill, Rock, Cart, Lift }
 
+    /// <summary>몸의 어느 쪽이 닿았나. 벽과 바위는 닿은 쪽으로 눌린다 — 앞이면 좌우로, 위아래면 위아래로.</summary>
+    public enum FlappyCrashSide { Ahead, Above, Below }
+
     /// <summary>
     /// 부딪힌 새와 기수의 한 순간 모습(2027-01-01 시안). 그림만 바꾼다 — 위치·판정은 그대로다.
     /// 거리는 m, 각은 도. 자리 값은 몸통 중심 기준 진행 방향 +x, 위 +y.
@@ -38,7 +41,7 @@ namespace LOP
         };
 
         /// <param name="elapsed">부딪힌 뒤 지난 시간(초).</param>
-        public static FlappyCrashPose At(FlappyCrashKind kind, float elapsed, float stunTime)
+        public static FlappyCrashPose At(FlappyCrashKind kind, FlappyCrashSide side, float elapsed, float stunTime)
         {
             float s = stunTime > 0f ? elapsed * DesignStun / stunTime : DesignStun + Tail;
             if (s < 0f || s >= DesignStun + Tail)
@@ -54,14 +57,13 @@ namespace LOP
             switch (kind)
             {
                 case FlappyCrashKind.Drill: return Spin(s, back);
-                case FlappyCrashKind.Rock: return Squash(s, back);
                 case FlappyCrashKind.Cart: return Flutter(s, back);
                 case FlappyCrashKind.Lift: return Bounce(s, back);
-                default: return Splat(s, back);
+                default: return side == FlappyCrashSide.Ahead ? Splat(s, back) : Squash(s, back, side == FlappyCrashSide.Above);
             }
         }
 
-        // 벽: 새는 벽에 납작, 기수는 앞으로 쏠려 발이 번쩍 들렸다가 털썩.
+        // 앞이 막힘: 새는 벽에 납작, 기수는 앞으로 쏠려 발이 번쩍 들렸다가 털썩.
         private static FlappyCrashPose Splat(float s, float back)
         {
             var p = Rest;
@@ -102,16 +104,18 @@ namespace LOP
             return p;
         }
 
-        // 바위: 둘 다 빈대떡처럼 눌렸다가 펴지고, 기수 머리에 혹이 뿅.
-        private static FlappyCrashPose Squash(float s, float back)
+        // 위아래가 막힘: 둘 다 빈대떡처럼 눌렸다가 펴진다. 위에서 맞았으면 기수 머리에 혹이 뿅.
+        private static FlappyCrashPose Squash(float s, float back, bool onHead)
         {
             var p = Rest;
             float flat = Smooth(s / 0.07f + 0.35f) * (1f - Smooth((s - 0.34f) / 0.09f));
             float after = Mathf.Max(0f, s - 0.38f);
             float wobble = Mathf.Exp(-after * 6f) * Mathf.Sin(after * 22f);
             p.BirdStretch = new Vector2(1f + 0.34f * flat - 0.12f * wobble, 1f - 0.5f * flat + 0.22f * wobble);
-            p.BirdShift = new Vector2(0f, -0.13f * flat);
-            p.RiderShift = new Vector2(0f, -0.20f * flat + 0.10f * wobble);
+            //  밑에서 눌렸으면 납작해진 몸이 바닥에 붙어 있게 더 내린다.
+            float drop = onHead ? 0f : 0.1f * flat;
+            p.BirdShift = new Vector2(0f, -0.13f * flat - drop);
+            p.RiderShift = new Vector2(0f, -0.20f * flat + 0.10f * wobble - drop);
             p.RiderStretch = new Vector2(1f + 0.25f * flat - 0.1f * wobble, 1f - 0.45f * flat + 0.18f * wobble);
             p.HeadYaw = 12f * flat;
             float sitUp = Smooth((s - 0.42f) / 0.16f) * back;
@@ -119,7 +123,7 @@ namespace LOP
             p.HeadRoll = (8f + 6f * Mathf.Sin(s * 11f)) * sitUp;
             p.NearHand = new Vector3(-0.03f, 0.26f, -0.02f) * sitUp;
             p.FarHand = new Vector3(-0.08f, 0.18f, 0f) * sitUp;
-            p.Bump = Smooth((s - 0.46f) / 0.1f) * (1f + 0.35f * Mathf.Sin(Mathf.Clamp01((s - 0.46f) / 0.3f) * Mathf.PI)) * back;
+            p.Bump = onHead == false ? 0f : Smooth((s - 0.46f) / 0.1f) * (1f + 0.35f * Mathf.Sin(Mathf.Clamp01((s - 0.46f) / 0.3f) * Mathf.PI)) * back;
             return p;
         }
 

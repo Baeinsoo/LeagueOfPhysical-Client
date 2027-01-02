@@ -160,14 +160,14 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 당하는_동안에도_기절_별은_카메라_쪽에_있다([Values] FlappyCrashKind kind)
+        public void 당하는_동안에도_기절_별은_카메라_쪽에_있다([Values] FlappyCrashKind kind, [Values] FlappyCrashSide side)
         {
             var model = rider.transform.Find(ChibiRig.ModelChildName);
             var pose = new HumanPose();
             float nearest = float.MaxValue;
             for (float t = 0f; t < 1.2f; t += 0.1f)
             {
-                var crash = FlappyCrashPose.At(kind, t, 1.2f);
+                var crash = FlappyCrashPose.At(kind, side, t, 1.2f);
                 FlappyRoundMountPose.PlaceBird(bird.transform, Center, 0f, crash);
                 FlappyRoundMountPose.PoseRider(model, modelRest, handler, ref pose, animator, Center, 0f, crash);
                 nearest = Mathf.Min(nearest, MountSilhouette.NearestZ(new[] { rider }) - Center.z);
@@ -177,7 +177,7 @@ namespace LOP.Tests
         }
 
         [Test]
-        public void 부딪혀_요동친_뒤에도_처음_자세로_돌아온다([Values] FlappyCrashKind kind)
+        public void 부딪혀_요동친_뒤에도_처음_자세로_돌아온다([Values] FlappyCrashKind kind, [Values] FlappyCrashSide side)
         {
             Pose(0f);
             var model = rider.transform.Find(ChibiRig.ModelChildName);
@@ -189,7 +189,7 @@ namespace LOP.Tests
             float moved = 0f;
             for (float t = 0f; t < 1.5f; t += 1f / 30f)
             {
-                var crash = FlappyCrashPose.At(kind, t, 1.2f);
+                var crash = FlappyCrashPose.At(kind, side, t, 1.2f);
                 FlappyRoundMountPose.PlaceBird(bird.transform, Center, 0f, crash);
                 FlappyRoundMountPose.PoseRider(model, modelRest, handler, ref pose, animator, Center, 0f, crash);
                 var hips = animator.GetBoneTransform(HumanBodyBones.Hips).position;

@@ -380,8 +380,8 @@ namespace LOP
             var pivot = new Vector3(0f, config.BodyRadius, 0f);
             if (seat.Round)
             {
-                bool crashed = crashes.TryGet(entity.Id, out var kind, out float elapsed);
-                var crash = crashed ? FlappyCrashPose.At(kind, elapsed, config.StunTime) : FlappyCrashPose.Rest;
+                bool crashed = crashes.TryGet(entity.Id, out var kind, out var side, out float elapsed);
+                var crash = crashed ? FlappyCrashPose.At(kind, side, elapsed, config.StunTime) : FlappyCrashPose.Rest;
                 var center = seat.Visual.transform.TransformPoint(pivot);
                 if (seat.Bird != null)
                 {

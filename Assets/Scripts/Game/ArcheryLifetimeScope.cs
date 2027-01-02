@@ -15,7 +15,7 @@ namespace LOP
         private const float TickInterval = 0.02f;
 
         [SerializeField] private CameraController cameraController;
-        //  투석기 축제 소품. 비어 있으면 표적이 회색 도형으로 그려진다(슬라이스 1 모양).
+        //  절벽 양궁 색종이·고리의 재질. 비어 있으면 색종이가 안 나온다.
         [SerializeField] private ArcheryFestivalKit festivalKit;
         //  조준·카메라·과녁 연출 숫자. 비어 있으면 코드에 적힌 기본값이다.
         [SerializeField] private ArcheryFeelSettings feelSettings;
@@ -120,12 +120,12 @@ namespace LOP
             builder.RegisterEntryPoint<ArcheryPlankView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryPlankSound>();
             builder.RegisterEntryPoint<ArcheryRevealView>().AsSelf();
-            //  사대 한 줄 코스 카메라 — 투석기는 당기는 동안만 1인칭, 절벽 양궁은 쏠 때까지 늘 1인칭.
+            //  절벽 양궁 카메라 — 쏠 때까지 1인칭, 그 뒤엔 과녁과 사람들을 본다.
             builder.RegisterEntryPoint<ArcheryShootOffCameraRig>().AsSelf();
             builder.RegisterEntryPoint<ArcheryBowView>().AsSelf();   // 내 화면에만 보이는 활과 손
             builder.RegisterEntryPoint<ArcheryAudio>().As<IArcherySound>();
             builder.RegisterEntryPoint<ArcherySoundDirector>().AsSelf();
-            //  한 발 승부·투석기 관중석(다른 모드에선 아무것도 안 만든다).
+            //  절벽 양궁 관중석(다른 모드에선 아무것도 안 만든다).
             builder.RegisterEntryPoint<ArcheryCrowdView>().AsSelf();
             //  새 룩(슬라이스 2): 한 발 승부 치비 표정·애니, 활쏘기 원경·하늘.
             builder.RegisterEntryPoint<ArcheryComicFxView>().AsSelf();   // 머리 옆 만화 그림(치비 놀람 표정의 출처)
@@ -139,13 +139,10 @@ namespace LOP
             builder.RegisterEntryPoint<ArcheryChickenView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryArrowView>().AsSelf();
             builder.RegisterEntryPoint<ArcheryTargetView>().AsSelf();
-            builder.RegisterEntryPoint<ArcheryCatapultHitFxView>().AsSelf();   // 투석기 표적이 맞으면 표적마다 다르게 터진다
+            builder.RegisterEntryPoint<ArcheryFxView>().AsSelf();   // 색종이와 커지는 고리
             builder.Register<ArcheryTargetWobble>(Lifetime.Singleton);
             builder.Register<ArcheryTargetClock>(Lifetime.Singleton);
             builder.RegisterEntryPoint<ArcheryShootOffHitView>().AsSelf();   // 절벽 양궁: 과녁이 휘청이고 점수가 크게 뜬다
-            builder.Register<ArcheryShouts>(Lifetime.Singleton);
-            builder.RegisterEntryPoint<ArcheryAppleManView>().AsSelf();   // 머리에 사과를 인 스턴트 선수
-            builder.RegisterEntryPoint<ArcheryCatapultSpawnPopView>().AsSelf();   // 표적이 나오는 자리의 "뿅"(투석기 없이 — 3차)
             builder.RegisterEntryPoint<ArcheryRemoteShotHandler>();
             builder.RegisterEntryPoint<ArcheryHitHandler>();
             builder.RegisterEntryPoint<ArcheryStateHandler>();
@@ -155,8 +152,6 @@ namespace LOP
             builder.Register<ArcheryPadView>(Lifetime.Transient);
             builder.Register<ArcheryShootOffHudViewModel>(Lifetime.Transient);
             builder.Register<ArcheryShootOffHudView>(Lifetime.Transient);
-            builder.Register<ArcheryCatapultHudViewModel>(Lifetime.Transient);
-            builder.Register<ArcheryCatapultHudView>(Lifetime.Transient);
             builder.Register<LeaveMatchConfirmViewModel>(Lifetime.Transient);
             builder.Register<LeaveMatchConfirmView>(Lifetime.Transient);
             builder.Register(c => new MatchLeaveRequester(c.Resolve<ISubscriber<LeaveMatchToC>>(),
@@ -177,8 +172,6 @@ namespace LOP
                 () => container.Resolve<ArcheryPadView>()));
             sink.Add(windowManager.RegisterViewFactory<ArcheryShootOffHudView>(
                 () => container.Resolve<ArcheryShootOffHudView>()));
-            sink.Add(windowManager.RegisterViewFactory<ArcheryCatapultHudView>(
-                () => container.Resolve<ArcheryCatapultHudView>()));
             sink.Add(windowManager.RegisterViewFactory<LeaveMatchConfirmView>(
                 () => container.Resolve<LeaveMatchConfirmView>()));
         }

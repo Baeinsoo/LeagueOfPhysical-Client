@@ -5,7 +5,7 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 사대 한 줄 코스(한 발 승부·투석기)에서 보이는 몸이 치비면 얼굴 판·저지를 입히고, 리액션 신호에 맞춰 애니·표정을 바꾼다.
+    /// 절벽 양궁에서 보이는 몸이 치비면 얼굴 판·저지를 입히고, 리액션 신호에 맞춰 애니·표정을 바꾼다.
     /// 치비가 아닌 몸(기사)은 건드리지 않는다. 몸 튕김은 <see cref="ArcheryShootOffReactionView"/>가 따로 얹는다.
     /// </summary>
     public class ArcheryChibiView : IStartable, ILateTickable, System.IDisposable
@@ -43,7 +43,7 @@ namespace LOP
 
         public void Start()
         {
-            if (course.UsesSharedLane == false)
+            if (course.IsShootOff == false)
             {
                 return;
             }
@@ -61,15 +61,12 @@ namespace LOP
 
         public void LateTick()
         {
-            if (course.UsesSharedLane == false)
+            if (course.IsShootOff == false)
             {
                 return;
             }
             float now = Time.time;
-            if (course.IsShootOff)
-            {
-                cast.Refresh(now);
-            }
+            cast.Refresh(now);
             foreach (var entity in entityRegistry.All)
             {
                 if (entity.Has<ArcheryScore>() == false

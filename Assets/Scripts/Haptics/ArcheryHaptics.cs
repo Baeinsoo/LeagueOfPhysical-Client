@@ -15,16 +15,15 @@ namespace LOP
             => armed && arrowsLeft != 0 ? HapticPulse.Light : HapticPulse.None;
 
         /// <summary>
-        /// 서버가 확정한 적중. <b>내 화살일 때만</b> 울린다. 함정은 서버가 잃은 점수를 음수로 싣고,
-        /// 사격 금지가 있으면 그 끝 틱도 싣는다 — 둘 중 하나라도 있으면 함정이다.
+        /// 서버가 확정한 적중. <b>내 화살일 때만</b> 울린다. 함정은 서버가 잃은 점수를 음수로 싣는다.
         /// </summary>
-        public static HapticPulse OnHit(string shooterId, string myId, int points, long stunUntilTick)
+        public static HapticPulse OnHit(string shooterId, string myId, int points)
         {
             if (string.IsNullOrEmpty(myId) || shooterId != myId)
             {
                 return HapticPulse.None;
             }
-            return points < 0 || stunUntilTick > 0 ? HapticPulse.DoubleTap : HapticPulse.Medium;
+            return points < 0 ? HapticPulse.DoubleTap : HapticPulse.Medium;
         }
     }
 
@@ -52,7 +51,7 @@ namespace LOP
             {
                 return;
             }
-            Play(ArcheryHapticRules.OnHit(hit.shooterId, myId, hit.points, hit.stunUntilTick));
+            Play(ArcheryHapticRules.OnHit(hit.shooterId, myId, hit.points));
         }
 
         private void Play(HapticPulse pulse)

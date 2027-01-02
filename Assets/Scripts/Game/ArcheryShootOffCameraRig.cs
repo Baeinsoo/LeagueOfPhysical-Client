@@ -5,18 +5,13 @@ using VContainer.Unity;
 namespace LOP
 {
     /// <summary>
-    /// 사대 한 줄 코스의 카메라. 투석기는 평소 내 캐릭터 뒤 3인칭, 활을 당기는 동안만 눈 앞 1인칭으로 들어간다.
-    /// 절벽 양궁은 쏠 때까지 늘 1인칭이고, 쏘고 나면 과녁을 크게 바라보며 남의 화살까지 본다. 그다음 바다 쪽으로
+    /// 절벽 양궁의 카메라. 쏠 때까지 늘 1인칭이고, 쏘고 나면 과녁을 크게 바라보며 남의 화살까지 본다. 그다음 바다 쪽으로
     /// 물러나 모두의 얼굴과 발판을 담고, 누가 떨어지면 바다까지 한 번 더 물러난다. 세트 맵은 세 발을 다 쏘면 제 과녁을 잠깐 본 뒤
-    /// 넓어져 옆 레인을 구경하고, 결과에서 아슬아슬하게 버틴 한 명에게 다가간다. 조준은 카메라의 각도만 읽으므로(위치 아님) 3인칭이어도
-    /// 조준 감각은 그대로다. 내 몸의 리액션(튕김)은 카메라 중심에서 빼서 시야가 출렁이지 않게 한다.
+    /// 넓어져 옆 레인을 구경하고, 결과에서 아슬아슬하게 버틴 한 명에게 다가간다. 내 몸의 리액션(튕김)은 카메라 중심에서 빼서 시야가 출렁이지 않게 한다.
     /// <para>리액션을 얹은 뒤(2900)·카메라가 그리기 전(3000)에 돈다 — <see cref="ArcheryShootOffCameraRigDriver"/>.</para>
     /// </summary>
     public class ArcheryShootOffCameraRig : IStartable, System.IDisposable
     {
-        public const float BlendSeconds = 0.25f;
-        public const float ThirdPersonDistance = 3f;
-        public const float ThirdPersonRaise = 0.8f;
         private readonly ArcheryCourse course;
         private readonly CameraController cameraController;
         private readonly GameFramework.World.EntityRegistry entityRegistry;
@@ -29,7 +24,6 @@ namespace LOP
         private readonly ArcheryTargetClock targetClock;
 
         private ArcheryShootOffCameraRigDriver driver;
-        private float blend;
         private float wide = 1f;
         private float sea;
         private float movedBack;
@@ -69,15 +63,6 @@ namespace LOP
             this.world = world;
             this.runner = runner;
         }
-
-        /// <summary>0 = 3인칭, 1 = 1인칭. 당기는 동안 1로, 아니면 0으로 <see cref="BlendSeconds"/>에 걸쳐 간다.</summary>
-        public static float StepBlend(float current, bool drawing, float deltaTime)
-            => Mathf.MoveTowards(current, drawing ? 1f : 0f, deltaTime / BlendSeconds);
-
-        public static float DistanceAt(float blend, float firstPersonDistance)
-            => Mathf.Lerp(ThirdPersonDistance, firstPersonDistance, Ease(blend));
-
-        public static float RaiseAt(float blend) => Mathf.Lerp(ThirdPersonRaise, 0f, Ease(blend));
 
         /// <summary>
         /// 바다 쪽에서 모두의 얼굴과 발판을 담는 자리. 사람이 많을수록 물러나고, <paramref name="sea"/>(0→1)만큼 아래로
@@ -124,7 +109,7 @@ namespace LOP
         }
 
         /// <summary>화면 속 활이 얼마나 올라와 있나(0~1).</summary>
-        public float BowUp => course.IsShootOff ? (look <= 0f && wide <= 0f ? 1f : 0f) : blend;
+        public float BowUp => look <= 0f && wide <= 0f ? 1f : 0f;
 
         /// <summary>절벽 양궁: 내 화살을 쏘고 과녁을 바라보며 기다리는 정도(0~1).</summary>
         public float Look => course.IsShootOff ? look : 0f;
@@ -145,7 +130,7 @@ namespace LOP
 
         public void Apply()
         {
-            if (course.UsesSharedLane == false || cameraController == null)
+            if (course.IsShootOff == false || cameraController == null)
             {
                 return;
             }
@@ -156,15 +141,11 @@ namespace LOP
 
             var aim = MyAim();
             bool drawing = aim != null && aim.Drawing;
-            blend = course.IsShootOff ? 1f : StepBlend(blend, drawing, Time.deltaTime);
-            cameraController.DistanceOverride = DistanceAt(blend, firstPersonDistance);
-            cameraController.PivotOffset = Vector3.up * RaiseAt(blend) - reactionView.LocalOffset;
-            if (course.IsShootOff)
-            {
-                board.Refresh(Time.time);
-                StepLook(drawing);
-                ApplyWide(drawing);
-            }
+            cameraController.DistanceOverride = firstPersonDistance;
+            cameraController.PivotOffset = -reactionView.LocalOffset;
+            board.Refresh(Time.time);
+            StepLook(drawing);
+            ApplyWide(drawing);
         }
 
         private void ApplyWide(bool drawing)

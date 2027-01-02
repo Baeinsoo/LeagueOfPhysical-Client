@@ -22,7 +22,7 @@ namespace LOP.Tests
             int Count() => Resources.FindObjectsOfTypeAll<Mesh>().Count(m => m.name.StartsWith("ArcheryBow"));
             int before = Count();
             var camera = new GameObject("camera").transform;
-            var view = new ArcheryBowView(null, null, null, null, null, null);
+            var view = new ArcheryBowView(null, null, null, null, null);
             view.Build(camera);
             Assert.Greater(Count(), before);
             Object.DestroyImmediate(camera.gameObject);
@@ -38,9 +38,9 @@ namespace LOP.Tests
             Assert.AreEqual(0f, ArcheryBowPose.WobbleAt(-1f));
         }
 
-        //  활이 조준점과 그 둘레(화면 높이의 12%)를 가리면 노릴 수가 없다. 화각 셋(안 당김·투석기 만작·한 발 승부 만작) 모두 본다.
+        //  활이 조준점과 그 둘레(화면 높이의 12%)를 가리면 노릴 수가 없다. 화각 셋(안 당김·절벽 양궁 만작·다른 맵 만작)을 본다.
         [TestCase(60f, 0f)]
-        [TestCase(30f, 1f)]
+        [TestCase(28f, 1f)]
         [TestCase(22f, 1f)]
         public void 활대와_시위가_조준점을_안_가린다(float fov, float draw)
         {

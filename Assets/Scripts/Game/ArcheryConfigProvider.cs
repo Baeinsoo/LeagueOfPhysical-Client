@@ -34,32 +34,14 @@ namespace LOP
             }
 
             var kinds = new List<ArcheryTargetKind>();
-            //  사과맨의 사과와 몸은 뽑기에 안 들어간다 — 정해진 무리에 짝으로만 나온다.
-            ArcheryTargetKind? apple = null, body = null;
             //  뽑기가 이 목록 순서에 기대므로 id로 정렬해 클·서가 같은 순서를 보게 못박는다
             //  (DataList는 테이블에 적힌 순서라 지금도 맞지만, 누가 엑셀 줄을 옮기면 조용히 갈린다).
             //  타입 이름을 쓰지 않고 정렬한다 — 생성된 LOP.MasterData.ArcheryTargetKind가 Shared의
             //  같은 이름과 겹쳐서, 이름을 적는 순간 늘 풀네임으로 구분해야 한다.
             foreach (var row in System.Linq.Enumerable.OrderBy(md.Tables.TbArcheryTarget.DataList, x => x.Id))
             {
-                var kind = new ArcheryTargetKind(row.Radius, row.Points, row.Weight, row.IsTrap,
-                    (ArcheryTargetShape)row.Shape, BandsOf(md, row.Id),
-                    id: row.Id, distanceMinM: row.DistanceMinM, distanceMaxM: row.DistanceMaxM,
-                    driftMinMps: row.DriftMinMps, driftMaxMps: row.DriftMaxMps, stunTicks: row.StunTicks,
-                    isJackpot: row.IsJackpot,
-                    //  이름 있는 인수로만 옮긴다 — float 칸이 열 넷이라 자리로 넘기면 둘을 바꿔 적어도 컴파일된다.
-                    motion: new ArcheryCatapultMotion(
-                        heightMinM: row.HeightMinM, heightMaxM: row.HeightMaxM,
-                        arcMinM: row.ArcMinM, arcMaxM: row.ArcMaxM,
-                        climbMinMps: row.ClimbMinMps, climbMaxMps: row.ClimbMaxMps,
-                        bobAmplitudeM: row.BobAmpM, bobHz: row.BobHz,
-                        spinHz: row.SpinHz, lateralHalfM: row.LateralHalfM,
-                        spawnSideMinM: row.SpawnSideMinM, spawnSideMaxM: row.SpawnSideMaxM,
-                        lifeTicks: row.LifeTicks,
-                        swingAmplitudeM: row.SwingAmpM, swingDipM: row.SwingDipM));
-                if (row.Code == ArcheryAppleMan.AppleCode) { apple = kind; }
-                else if (row.Code == ArcheryAppleMan.BodyCode) { body = kind; }
-                else { kinds.Add(kind); }
+                kinds.Add(new ArcheryTargetKind(row.Radius, row.Points, row.Weight, row.IsTrap,
+                    (ArcheryTargetShape)row.Shape, BandsOf(md, row.Id)));
             }
             if (kinds.Count == 0)
             {
@@ -71,10 +53,10 @@ namespace LOP
             //  모르는 값을 그냥 두면 캐스트가 조용히 통과해 웨이브로 굴러간다 — 사거리 맵이
             //  원형처럼 돌면서 에러는 하나도 안 난다. 여기서 크게 터뜨린다.
             if (courseKind != ArcheryCourseKind.Wave && courseKind != ArcheryCourseKind.Range
-                && courseKind.IsShootOff() == false && courseKind != ArcheryCourseKind.Catapult)
+                && courseKind.IsShootOff() == false)
             {
                 throw new System.InvalidOperationException(
-                    $"맵 {mapId}의 course_kind({r.CourseKind})를 모른다 — 0(웨이브)·1(사거리)·2(한 발 승부)·3(투석기)·4(세 발 세트)여야 한다");
+                    $"맵 {mapId}의 course_kind({r.CourseKind})를 모른다 — 0(웨이브)·1(사거리)·2(한 발 승부)·4(세 발 세트)여야 한다");
             }
 
             var range = ArcheryRangeSettings.None;
@@ -116,22 +98,6 @@ namespace LOP
                     r.BoxHalfWidthM, r.BoxHalfDepthM, r.MoveSpeedMps);
             }
 
-            var catapult = ArcheryCatapultSettings.None;
-            if (courseKind == ArcheryCourseKind.Catapult)
-            {
-                //  투석기는 거리대가 적힌 종류만 쓴다 — 한 발 승부 판(RangeFace)은 거리대가 0이라 빠진다.
-                kinds = kinds.FindAll(k => k.DistanceMaxM > 0f);
-                if (kinds.Count == 0)
-                {
-                    throw new System.InvalidOperationException(
-                        $"맵 {mapId}은 투석기 코스인데 거리대(distance_max_m)가 적힌 표적 종류가 없다 — 표적이 영영 안 뜬다");
-                }
-                catapult = new ArcheryCatapultSettings(
-                    r.RoundCount, r.RoundIntroTicks, r.RoundHuntTicks, r.RoundResultTicks,
-                    r.VolleyPeriodTicks, r.VolleyCueTicks, r.VolleyQuietTicks, r.TargetLifeTicks,
-                    r.TrapChance, r.SpawnRadius, jackpotChance: r.JackpotChance);
-            }
-
             return new ArcheryConfig(
                 r.WavePeriodTicks, r.MinTargets, r.MaxTargets,
                 r.SpawnRadius, r.SpawnMinY, r.SpawnMaxY, r.MinSeparation,
@@ -144,9 +110,7 @@ namespace LOP
                 //  (C# 제약 — 위 주석 참고) — 여기서도 그 자리에 맞춰 마지막에 넘긴다.
                 r.ShakeBaseRatio,
                 //  0이면 예전 화살 속도(ArcheryAimSystem.MinSpeed/MaxSpeed)다 — 한 발 승부만 느리게 적는다.
-                r.ArrowMinSpeedMps, r.ArrowMaxSpeedMps, catapult,
-                courseKind == ArcheryCourseKind.Catapult && apple.HasValue && body.HasValue
-                    ? new ArcheryAppleMan(apple.Value, body.Value) : null,
+                r.ArrowMinSpeedMps, r.ArrowMaxSpeedMps,
                 r.ShakeSettleDegrees, r.ShakeSettleFromS, r.ShakeSettleEndS,
                 r.ShakeYawHz, r.ShakePitchHz, r.ShakePitchRatio, r.ShakeFaceDegrees,
                 new ArcherySteps(r.StartStepsBase, r.MaxLossSteps, r.TenPushSteps, r.FinalFromRound, r.FinalExtraSteps,

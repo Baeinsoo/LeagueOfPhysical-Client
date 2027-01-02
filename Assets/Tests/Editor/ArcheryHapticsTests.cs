@@ -76,19 +76,16 @@ namespace LOP.Tests
         [Test]
         public void 내가_함정을_맞히면_짧게_두_번()
         {
-            //  서버는 함정 적중을 음수 점수(잃은 만큼)로, 사격 금지가 있으면 금지 끝 틱까지 싣는다.
-            haptics.Hit(new ArcheryTargetHitEvent(Me, 100, -3, 0, 1, 120, 270), Me);
-            haptics.Hit(new ArcheryTargetHitEvent(Me, 101, -3), Me);
-            haptics.Hit(new ArcheryTargetHitEvent(Me, 102, 0, 0, 1, 120, 270), Me);
-            CollectionAssert.AreEqual(
-                new[] { HapticPulse.DoubleTap, HapticPulse.DoubleTap, HapticPulse.DoubleTap }, fake.Played);
+            //  서버는 함정 적중을 음수 점수(잃은 만큼)로 싣는다.
+            haptics.Hit(new ArcheryTargetHitEvent(Me, 100, -3), Me);
+            CollectionAssert.AreEqual(new[] { HapticPulse.DoubleTap }, fake.Played);
         }
 
         [Test]
         public void 남의_적중은_안_울린다()
         {
             haptics.Hit(new ArcheryTargetHitEvent(Other, 100, 3), Me);
-            haptics.Hit(new ArcheryTargetHitEvent(Other, 101, -3, 0, 1, 120, 270), Me);
+            haptics.Hit(new ArcheryTargetHitEvent(Other, 101, -3), Me);
             CollectionAssert.IsEmpty(fake.Played);
         }
 
@@ -104,9 +101,9 @@ namespace LOP.Tests
         {
             Assert.AreEqual(HapticPulse.Light, ArcheryHapticRules.OnRelease(true, 5));
             Assert.AreEqual(HapticPulse.None, ArcheryHapticRules.OnRelease(false, 5));
-            Assert.AreEqual(HapticPulse.Medium, ArcheryHapticRules.OnHit(Me, Me, 10, 0));
-            Assert.AreEqual(HapticPulse.DoubleTap, ArcheryHapticRules.OnHit(Me, Me, -3, 0));
-            Assert.AreEqual(HapticPulse.None, ArcheryHapticRules.OnHit(Other, Me, 10, 0));
+            Assert.AreEqual(HapticPulse.Medium, ArcheryHapticRules.OnHit(Me, Me, 10));
+            Assert.AreEqual(HapticPulse.DoubleTap, ArcheryHapticRules.OnHit(Me, Me, -3));
+            Assert.AreEqual(HapticPulse.None, ArcheryHapticRules.OnHit(Other, Me, 10));
         }
 
         [Test]

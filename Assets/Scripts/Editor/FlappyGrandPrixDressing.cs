@@ -255,14 +255,34 @@ namespace LOP.EditorTools
             var far = new Quads();
             float thin = 65f * pixel, back = m.Face + m.Opens * thin * 0.35f;
             Face(far, GateFarArt, back - thin * 0.5f, m.Foot, back + thin * 0.5f, m.Top - tall * 0.06f, 0.5f);
+            //  안쪽은 어둡게 막고, 앞뒤 기둥 사이에 들보를 걸친다 — 비스듬히 볼 때 안쪽 기둥이 혼자 떠 보이지 않게.
+            Across(far, InkArt, m.Face + m.Opens * 0.01f, m.Foot, m.Top - 0.1f, RockFront, 0.5f);
+            Across(far, StandArt, m.Face + m.Opens * 0.03f, m.Top - tall * 0.17f, m.Top - tall * 0.02f, z, 0.5f);
             Painted(parent, name + "Far", far);
             var wood = new Quads();
             Face(wood, m.Opens > 0 ? GateArt : Mirrored(GateArt), x0, m.Foot - pad, x0 + wide, m.Top + pad, z);
             Painted(parent, name, wood);
-            if (m.Lead > 0f)
-            {
-                Beacon(parent, $"{LOP.FlappyGrandPrixFx.ExitLamp}{(m.Up ? "TubHanging" : "Tub")}_{m.Lead:F0}", new Vector3(x0 + wide * 0.5f, m.LampY, z - 0.05f));
-            }
+            if (m.Lead > 0f) { Signal(parent, m, x0 + wide - GatePostMiddle * pixel, z - 0.05f); }
+        }
+
+        //  기둥 앞면에 붙은 신호등. 그림의 유리 자리에 경고등 전구를 겹친다.
+        private static void Signal(Transform parent, GP.Mouth m, float x, float z)
+        {
+            const float half = 0.48f, high = half * 221f / 160f, glass = half * 2f * 0.66f;
+            var look = new Quads();
+            Face(look, SignalArt, x - half, m.LampY - high, x + half, m.LampY + high, z);
+            Painted(parent, $"Signal_{m.Face:F0}", look, "PropSign");
+            GameObject bulb = Quad(parent, $"{BeaconPrefix}{LOP.FlappyGrandPrixFx.ExitLamp}{(m.Up ? "TubHanging" : "Tub")}_{m.Lead:F0}", "BeaconBulb", new Vector3(x, m.LampY, z - 0.02f), Vector2.one * glass, new Rect(0f, 0f, 1f, 1f));
+            Glow(bulb.transform, 1.5f, Vector3.zero);
+        }
+
+        //  깊이(z) 쪽으로 세운 판. 왼쪽에서든 오른쪽에서든 보이게 양면이다.
+        private static void Across(Quads q, Rect art, float x, float y0, float y1, float z0, float z1)
+        {
+            Vector3 a = new Vector3(x, y0, z0), b = new Vector3(x, y0, z1), c = new Vector3(x, y1, z1), d = new Vector3(x, y1, z0);
+            Vector2 ua = new Vector2(art.xMin, art.yMin), ub = new Vector2(art.xMax, art.yMin), uc = new Vector2(art.xMax, art.yMax), ud = new Vector2(art.xMin, art.yMax);
+            q.Add(a, b, c, d, Vector3.left, ua, ub, uc, ud);
+            q.Add(b, a, d, c, Vector3.right, ub, ua, ud, uc);
         }
 
         private static Rect Mirrored(Rect art) => new Rect(art.xMax, art.y, -art.width, art.height);
@@ -606,6 +626,7 @@ namespace LOP.EditorTools
             Unlit("PropRoll", Color.white, props, order: 1);      // 구르는 바퀴 → 도르래 막대 → 걸이 차례로 덮는다
             Unlit("PropBar", Color.white, props, order: 2);
             Unlit("PropHanger", Color.white, props, order: 3);
+            Unlit("PropSign", Color.white, props, order: 4);      // 기둥과 들어가는 바구니보다 앞
             Unlit("BeaconBulb", BeaconDark, Paint(TextureDir + "/grand_prix_bulb.png", 64, 64, (u, v) => new Color(1f, 1f, 1f, Mathf.Clamp01((0.5f - Vector2.Distance(new Vector2(u, v), Vector2.one * 0.5f)) * 24f))), order: 4);
             Unlit("BeaconGlow", Hex("ff4038", 0.85f), glow, order: 5);
             //  낙석이 지나갈 폭의 붉은 빛기둥. 경고등의 빛무리와 같은 색이고, 테두리 없이 가장자리만 살짝 옅어진다.

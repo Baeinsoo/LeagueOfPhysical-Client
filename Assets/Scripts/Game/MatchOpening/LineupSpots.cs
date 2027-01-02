@@ -24,6 +24,7 @@ namespace LOP
     /// <summary>
     /// 맵마다 소개 줄이 설 자리. 뒤로 그 경기장다운 것이 보이고, 실제 선수들과 겹치지 않는 곳을 화면으로 보고 골랐다.
     /// 넉백은 경기장 크기가 맵마다 달라 <see cref="KnockbackLineupStage"/>가 따로 계산한다.
+    /// 장독 와장창(맵 24)은 경기장이 내 자리에 맞춰 돌아 <see cref="BrickWallLineupStage"/>가 따로 계산한다.
     /// </summary>
     public static class LineupSpots
     {
@@ -42,7 +43,6 @@ namespace LOP
             14 => new LineupSpot(new Vector3(-11.6f, 0f, 25.6f), 90f),     // 들판
             20 => new LineupSpot(new Vector3(0f, 0f, -4f), 180f),          // 출발선과 첫 울타리
             23 => new LineupSpot(new Vector3(0f, 0f, -8.5f), 180f),        // 트랙과 회전판
-            24 => new LineupSpot(new Vector3(0f, 0f, -14f), 180f),         // 장독 탑과 응원석
             27 => new LineupSpot(new Vector3(0f, 0f, 0f), 180f),           // 수련장 매트
             _ => null,
         };

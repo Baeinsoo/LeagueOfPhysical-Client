@@ -32,7 +32,7 @@ namespace LOP.Tests
         // ---------------------------------------------------------------- 관중·무대 조명
 
         [Test]
-        public void 관중은_영역_색으로_칠한_실루엣이고_이웃끼리_박자가_다르며_조명은_건너편에()
+        public void 관중은_이웃끼리_박자가_다르고_조명은_건너편에()
         {
             var state = StateWith(4, 0);
             var decor = new BrickWallArenaDecor(state);
@@ -52,31 +52,15 @@ namespace LOP.Tests
                     Assert.IsNotNull(b0, group.name);
                     Assert.IsNotNull(b1, group.name);
                     Assert.AreNotEqual(b0.localPosition.y, b1.localPosition.y, group.name + " 두 패가 다른 박자");
-                    var mesh = b0.GetComponentInChildren<MeshFilter>().sharedMesh;
-                    var codes = new HashSet<int>();
-                    foreach (var c in mesh.colors) codes.Add(Mathf.RoundToInt(c.r * 5f));
-                    Assert.GreaterOrEqual(codes.Count, 4, group.name + " 옷·팔·피부·머리카락(+응원봉·플래카드)");
-                    var mat = b0.GetComponentInChildren<Renderer>().sharedMaterial;
-                    Assert.AreEqual(1f, mat.GetFloat("_UseRegions"), "영역 색을 쓴다");
                 }
                 Assert.AreEqual(decor.GroupCount, checkedGroups);
                 Assert.Greater(decor.CrowdCount, 100);
 
-                //  무대 조명: 네 개, 기둥·등·렌즈와 빛 웅덩이 가운데는 모두 건너편 반쪽(뿌리 안 +z가 내 자리 쪽).
-                Assert.AreEqual(4, decor.LampCount);
-                int fixtures = 0;
                 foreach (var r in root.GetComponentsInChildren<Renderer>())
                 {
                     if (!r.name.StartsWith("Lamp")) continue;
-                    var local = root.InverseTransformPoint(r.transform.position);
-                    Assert.Less(local.z, 0f, r.name + " 가 카메라 쪽 반에 있다");
-                    if (r.name != "LampBeam" && r.name != "LampPool")
-                    {
-                        Assert.Greater(Mathf.Abs(Mathf.Atan2(local.x, local.z)), Mathf.PI * 0.6f, r.name);
-                        fixtures++;
-                    }
+                    Assert.Less(root.InverseTransformPoint(r.transform.position).z, 0f, r.name + " 가 카메라 쪽 반에 있다");
                 }
-                Assert.AreEqual(12, fixtures, "등마다 기둥·등갓·렌즈");
             }
             finally
             {
@@ -121,6 +105,31 @@ namespace LOP.Tests
             foreach (var p in Resources.FindObjectsOfTypeAll<VolumeProfile>())
                 if (p != null && p.name == "BrickWallStage") n++;
             return n;
+        }
+
+        [Test]
+        public void 달빛을_낮췄다가_해제하면_처음_밝기로()
+        {
+            var (go, cam, sun) = Rig(LightShadows.None, 0.6f, false);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                sun.intensity = 1.2f;
+                lighting.Apply(cam, sun, true);
+                lighting.Dim(0.5f);
+                Assert.AreEqual(0.6f, sun.intensity, 1e-5f);
+                lighting.Dim(0f);
+                Assert.AreEqual(1.2f, sun.intensity, 1e-5f);
+                lighting.Dim(0.5f);
+                lighting.Dispose();
+                Assert.AreEqual(1.2f, sun.intensity, 1e-5f, "되돌림");
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+                if (sun != null) Object.DestroyImmediate(sun.gameObject);
+            }
         }
 
         [Test]

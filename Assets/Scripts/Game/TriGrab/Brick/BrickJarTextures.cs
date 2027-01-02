@@ -81,6 +81,14 @@ namespace LOP
             });
         }
 
+        /// <summary>굵은 빛살 여섯 줄기. 밖으로 갈수록 넓어지며 옅어진다.</summary>
+        public static Texture2D Beams() => Paint("JarBeams", 256, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + y * y), turn = Mathf.Repeat(Mathf.Atan2(y, x) / (Mathf.PI * 2f) * 6f, 1f);
+            float beam = 1f - Mathf.InverseLerp(0.06f, 0.11f, Mathf.Abs(turn - 0.5f));
+            return new Color(1f, 1f, 1f, beam * Mathf.Clamp01((1f - r) * 1.6f) * Mathf.Clamp01(r * 6f));
+        });
+
         /// <summary>가운데서 사방으로 뻗는 삐죽한 빛살.</summary>
         public static Texture2D Burst()
         {
@@ -167,9 +175,34 @@ namespace LOP
         public static Texture2D Cord() => Paint("JarCord", 256, (x, y) =>
         {
             float d = Mathf.Sqrt(x * x + y * y), angle = Mathf.Atan2(y, x);
-            float half = 0.055f * (1f + 0.22f * Mathf.Cos(angle * 34f + (d - 0.92f) * 60f));
-            return White(Sharp(half - Mathf.Abs(d - 0.92f)));
+            //  비스듬히 꼰 가닥마다 가운데가 밝고 사이 골이 어둡다.
+            float strand = Mathf.Abs(Mathf.Repeat(angle * 30f / (Mathf.PI * 2f) + (d - 0.92f) * 7f, 1f) - 0.5f) * 2f;
+            float half = 0.066f * (1f - 0.16f * strand * strand), bright = Mathf.Lerp(1f, 0.55f, strand * strand * strand);
+            return new Color(bright, bright, bright, Sharp(half - Mathf.Abs(d - 0.92f)));
         });
+
+        /// <summary>뚜껑 테두리에 붙이는 금빛 구름 장식.</summary>
+        public static Texture2D LidCloud()
+        {
+            Color ink = BrickWallLook.Hex("#4a2a08"), low = BrickWallLook.Hex("#d9952a"), high = BrickWallLook.Hex("#ffe08a");
+            //  뭉치 하나 = (x, y, 반지름)
+            var lumps = new[] { new Vector3(-0.48f, -0.12f, 0.34f), new Vector3(0f, 0.16f, 0.46f), new Vector3(0.48f, -0.12f, 0.34f) };
+            return Paint("JarLidCloud", 128, (x, y) =>
+            {
+                float edge = -9f, curl = 9f;
+                foreach (var lump in lumps)
+                {
+                    float dx = x - lump.x, dy = y - lump.y, d = Mathf.Sqrt(dx * dx + dy * dy) / lump.z;
+                    edge = Mathf.Max(edge, (1f - d) * lump.z);
+                    //  소라처럼 말린 줄
+                    float turn = Mathf.Repeat(Mathf.Atan2(dy, dx) / (Mathf.PI * 2f) - d * 1.5f + 0.25f, 1f);
+                    if (d < 0.72f) curl = Mathf.Min(curl, Mathf.Abs(turn - 0.5f));
+                }
+                var c = edge < 0.07f || curl < 0.11f ? ink : Color.Lerp(low, high, Mathf.Clamp01(y * 0.9f + 0.55f));
+                c.a = Sharp(edge);
+                return c;
+            });
+        }
 
         /// <summary>심지가 타고 남은 자리.</summary>
         public static Texture2D CordBed() => Paint("JarCordBed", 128, (x, y) =>

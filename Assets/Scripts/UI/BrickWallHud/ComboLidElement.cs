@@ -33,8 +33,11 @@ namespace LOP.UI
         private static readonly Color CrackDim = BrickWallLook.Hex("#f0a24a"), CrackBright = BrickWallLook.Hex("#fff0c8");
         private static readonly Color Dead = new Color(0.62f, 0.60f, 0.70f, 1f);
 
+        //  장식 하나 = (가로, 세로, 크기, 기울기). 심지를 가리지 않게 테두리 안쪽에 둔다.
+        private static readonly (float X, float Y, float Radius, float Turn)[] Clouds = { (6f, 60f, 27f, -6f), (-57f, -24f, 20f, -62f) };
+
         private readonly Texture2D[] cracks = new Texture2D[CrackSteps];
-        private Texture2D lid, cord, bed, glow;
+        private Texture2D lid, cord, bed, glow, cloud;
         private Look look = new Look { Broken = 1f };
         private Vector2 middle;
         private float size = 1f;
@@ -60,14 +63,15 @@ namespace LOP.UI
             cord = BrickJarTextures.Cord();
             bed = BrickJarTextures.CordBed();
             glow = BrickJarTextures.Glow();
+            cloud = BrickJarTextures.LidCloud();
             for (int i = 0; i < CrackSteps; i++) cracks[i] = BrickJarTextures.LidCrack(i);
         }
 
         private void DropArt()
         {
-            foreach (var t in new[] { lid, cord, bed, glow }) BrickWallLook.Kill(t);
+            foreach (var t in new[] { lid, cord, bed, glow, cloud }) BrickWallLook.Kill(t);
             foreach (var t in cracks) BrickWallLook.Kill(t);
-            lid = cord = bed = glow = null;
+            lid = cord = bed = glow = cloud = null;
             System.Array.Clear(cracks, 0, CrackSteps);
         }
 
@@ -93,6 +97,7 @@ namespace LOP.UI
             Disc(context, lid, LidRadius, Color.white);
             var glint = Color.Lerp(CrackDim, CrackBright, Mathf.Max(look.Slam, look.Hot ? 0.55f + 0.45f * beat : 0.15f + 0.2f * look.Hit));
             for (int i = 0; i < Mathf.Min(CrackSteps, look.Cracks); i++) Disc(context, cracks[i], LidRadius, glint);
+            foreach (var (x, y, radius, turn) in Clouds) Pie(context, cloud, radius, 0f, FullTurn, Color.white, new Vector2(x, y), turn);
 
             //  칠 때마다 옅게 한 번 퍼지는 고리. 진하면 문제를 읽는 눈이 끌려간다.
             float spread = 1f - Mathf.Sqrt(look.Hit);

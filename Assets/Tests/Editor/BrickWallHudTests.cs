@@ -340,6 +340,24 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 점수판과_알림은_공용_틀_위에_있고_틀은_누르기를_가로채지_않는다()
+        {
+            var tree = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/BrickWallHud/BrickWallHud.uxml").Instantiate();
+            foreach (var board in new[] { "stats", "rank-box", "notice", "help", "end-pill", "intro-sub-plate" })
+            {
+                var frame = tree.Q(board).Q<ScoreFrame>();
+                Assert.IsNotNull(frame, board);
+                Assert.AreEqual(PickingMode.Ignore, frame.pickingMode, board);
+                Assert.AreEqual(0, frame.parent.IndexOf(frame), board + ": 틀은 글씨 뒤에 깔린다");
+            }
+            Assert.IsNotNull(tree.Q<JarIconElement>());
+        }
+
+        [TestCase(40f, 5.6f)]
+        [TestCase(400f, 18f)]
+        public void 점수판_틀은_높아져도_많이_눕지_않는다(float height, float lean) => Assert.AreEqual(lean, ScoreFrame.LeanOf(height), 1e-4f);
+
+        [Test]
         public void 안_정한_요소에_불투명도_0을_원하면_실제로_쓴다_입장_제목은_처음부터_투명()
         {
             var e = new Label("x");

@@ -30,16 +30,20 @@ namespace LOP
         public void Step(Camera camera, BrickJarStage stage, Transform world, BrickJarSeat mine)
         {
             if (Done || camera == null) return;
-            if (left > 0) DrawAll(camera, stage.Look, world);
+            if (left > 0) DrawAll(camera, stage, world);
             if (!wordsReady) wordsReady = mine == null || mine.Tower.PrepareWords(Letters());
             //  알갱이는 범위를 못 바꾸니 화면에 잡힐 때까지 눈앞에 띄운다.
             if (!bitsReady) bitsReady = stage.Fx.WarmUp(camera.transform.position + camera.transform.forward * Ahead, Size);
         }
 
-        private void DrawAll(Camera camera, BrickJarLook look, Transform world)
+        private void DrawAll(Camera camera, BrickJarStage stage, Transform world)
         {
             left--;
-            if (pairs.Count == 0) Collect(look, world);
+            if (pairs.Count == 0)
+            {
+                Collect(stage.Look, world);
+                pairs.Add(stage.Fx.TailDrawn);
+            }
             foreach (var (mesh, material) in pairs)
             {
                 if (mesh == null || material == null) continue;

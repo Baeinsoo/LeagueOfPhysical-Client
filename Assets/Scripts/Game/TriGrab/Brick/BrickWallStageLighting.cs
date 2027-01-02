@@ -57,7 +57,7 @@ namespace LOP
 
         private Light sun;
         private LightShadows sunShadows;
-        private float sunStrength;
+        private float sunStrength, sunIntensity, dim;
         private Quaternion sunRotation;
         private float? facing;
         private UniversalAdditionalCameraData camData;
@@ -140,6 +140,7 @@ namespace LOP
             sunShadows = light.shadows;
             sunStrength = light.shadowStrength;
             sunRotation = light.transform.rotation;
+            sunIntensity = light.intensity;
             TurnSun();
             //  연출을 꺼도 맵 원래의 그림자는 그대로 둔다 — 이 판이 더하는 것(그림자 켜기·진하기)만 끈다.
             if (!Enabled) return;
@@ -159,6 +160,14 @@ namespace LOP
             if (disposed || (facing.HasValue && Mathf.Approximately(facing.Value, stageYaw))) return;
             facing = stageYaw;
             TurnSun();
+        }
+
+        /// <summary>조명이 한 탑으로 모이는 동안 달빛을 낮춰 그 탑을 도드라지게 한다(0 = 평소, 1 = 꺼짐).</summary>
+        public void Dim(float amount)
+        {
+            if (disposed || sun == null || Mathf.Approximately(dim, amount)) return;
+            dim = amount;
+            sun.intensity = sunIntensity * (1f - amount);
         }
 
         private void TurnSun()
@@ -232,6 +241,7 @@ namespace LOP
                 sun.shadows = sunShadows;
                 sun.shadowStrength = sunStrength;
                 sun.transform.rotation = sunRotation;
+                sun.intensity = sunIntensity;
             }
             sun = null;
             if (camData != null)

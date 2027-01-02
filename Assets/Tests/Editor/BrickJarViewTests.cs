@@ -194,6 +194,78 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 큰_장독이_터지면_엽전이_빛_꼬리를_끌고_콤보가_높을수록_많다()
+        {
+            int Burst(int combo)
+            {
+                using var s = new Stage();
+                var me = s.State.Me;
+                me.Idx = 20;
+                me.BigHp = 1;
+                me.Combo = combo;
+                s.Run(0.5f);
+                Assert.AreEqual(0, s.View.Shared.Fx.TailsAlive, "준비: 터지기 전엔 없다");
+                s.Strike(me, true);
+                s.Run(0.3f);
+                int tails = s.View.Shared.Fx.TailsAlive;
+                var root = s.View.Mine.Root;
+                foreach (var v in s.View.Shared.Fx.TailDrawn.Item1.vertices)
+                    if (v != Vector3.zero) Assert.Greater(root.InverseTransformPoint(v).z, 0f, "꼬리는 글자보다 뒤에서만 난다");
+                s.Run(2.6f);
+                Assert.AreEqual(0, s.View.Shared.Fx.TailsAlive, "엽전이 떨어지면 꼬리도 사라진다");
+                return tails;
+            }
+            var steps = new[] { Burst(0), Burst(5), Burst(11), Burst(18) };
+            Assert.Greater(steps[0], 0, "콤보가 없어도 조금은 끈다");
+            for (int i = 1; i < steps.Length; i++) Assert.Greater(steps[i], steps[i - 1], $"{i + 1}단계");
+            Assert.AreEqual(BrickJarTiming.TopGlow, BrickJarTiming.GlowAt(99), "더 오르지 않는다");
+        }
+
+        [Test]
+        public void 꼬리는_다른_조각으로_다시_쓰인_엽전을_따라가지_않는다()
+        {
+            using var s = new Stage();
+            s.Run(0.2f);
+            var fx = s.View.Shared.Fx;
+            var look = s.View.Look;
+            var root = s.View.Mine.Root;
+            fx.Release(root, true, 1);
+            s.Run(0.05f);
+            Assert.Greater(fx.TailsAlive, 0, "준비");
+            for (int i = 0; i < BrickJarFx.ShardLimit; i++)
+                fx.Throw(root, true, look.Coin, root.position + Vector3.right * 50f, look.Gold, Vector3.zero, 2f, 1f);
+            s.Run(0.05f);
+            foreach (var v in fx.TailDrawn.Item1.vertices) Assert.Less(v.x - root.position.x, 30f);
+            s.Run(0.4f);
+            Assert.AreEqual(0, fx.TailsAlive);
+        }
+
+        [Test]
+        public void 큰_장독_속빛은_두드린_뒤에만_물들고_단계마다_색이_는다()
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            me.Idx = 20;
+            me.BigHp = BrickConfig.BigHits;
+            s.Run(0.5f);
+            bool Hued()
+            {
+                foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                    if (r.sharedMaterial == s.View.Look.CoreHue) return true;
+                return false;
+            }
+            Assert.IsFalse(Hued(), "멀쩡할 땐 아직");
+            for (int i = 0; i < 4; i++)
+            {
+                s.Strike(me, true);
+                s.Run(0.12f);
+            }
+            Assert.IsTrue(Hued(), "두드리면 물든다");
+            for (int grade = 2; grade <= BrickJarTiming.TopGlow; grade++)
+                Assert.Greater(BrickJarFx.HueCount(grade), BrickJarFx.HueCount(grade - 1));
+        }
+
+        [Test]
         public void 큰_장독은_열여섯_번에_깨지고_앞에_있는_동안_글자가_없다()
         {
             using var s = new Stage();
@@ -703,7 +775,7 @@ namespace LOP.Tests
             before = CoinsOut();
             s.Strike(me, true);
             s.Run(BrickJarTiming.BigHush + 0.06f);
-            Assert.That(CoinsOut() - before, Is.InRange(45, 55), "마지막");
+            Assert.That(CoinsOut() - before, Is.InRange(85, 95), "마지막");
         }
 
         [Test]

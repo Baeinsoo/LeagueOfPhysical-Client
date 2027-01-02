@@ -11,8 +11,8 @@ namespace LOP
     /// <list type="bullet">
     /// <item>막판 긴장: 내 남은 장독이 3개 이하면 긴장 값(<see cref="Tension"/>)이 1로 오르고 심장 박자(3·2·1 → 0.6·0.5·0.42초)에 맞춰 관중이 박수로 들썩인다.
     /// 카메라 다가감은 <see cref="BrickWallCameraRig"/>, 가장자리 어둠은 HUD가 이 값을 읽는다.</item>
-    /// <item>판 중 누가 다 깨면 그 자리 관중석에서 짧은 파도(2.2초).</item>
-    /// <item>판 끝: 1등 자리에 은은한 스포트라이트, 관중 파도(5초)·환호. 카메라는 <see cref="FinaleSeat"/>를 보고 1등 탑 앞으로 간다. 판이 끝나는 걸 본 사람에게만(끝난 뒤 들어오면 없음).</item>
+    /// <item>판 중 누가 다 깨면 경기장 조명이 그 탑으로 모이고 그 자리 관중석에서 짧은 파도(2.2초).</item>
+    /// <item>판 끝: 1등 자리에 은은한 스포트라이트와 경기장 조명, 관중 파도(5초)·환호. 카메라는 <see cref="FinaleSeat"/>를 보고 1등 탑 앞으로 간다. 판이 끝나는 걸 본 사람에게만(끝난 뒤 들어오면 없음).</item>
     /// <item>선수 입장이 시작될 때 관중 환호 한 번(입장 뒤 들어온 사람에겐 없음).</item>
     /// </list>
     /// </summary>
@@ -27,6 +27,7 @@ namespace LOP
         private readonly BrickJarView towers;
         private readonly BrickWallArenaDecor decor;
         private readonly IBrickWallSound sound;
+        private readonly BrickWallStageLighting lighting;
         private readonly BrickTension tension = new BrickTension();
         private readonly List<BrickPlayer> players = new List<BrickPlayer>();
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
@@ -39,16 +40,19 @@ namespace LOP
         private BrickPhase? lastPhase;
         private float lastIntro = 1f;
         private bool crowdPlayed, finaleDone;
+        private const float MyFinishSeconds = 3.2f, MyFinishDim = 0.3f, FinaleDim = 0.45f;
+        private float finishedAt = -100f;
         private float now;
 
         public BrickWallAliveFx(BrickWallClientState state, GameFramework.Runner.IRunner runner = null, BrickJarView towers = null,
-            BrickWallArenaDecor decor = null, IBrickWallSound sound = null)
+            BrickWallArenaDecor decor = null, IBrickWallSound sound = null, BrickWallStageLighting lighting = null)
         {
             this.state = state;
             this.runner = runner;
             this.towers = towers;
             this.decor = decor;
             this.sound = sound;
+            this.lighting = lighting;
         }
 
         /// <summary>막판 긴장(0~1). 막판이 아니면 0으로 내려간다.</summary>
@@ -107,6 +111,15 @@ namespace LOP
             if (phase == BrickPhase.Over && lastPhase == BrickPhase.Live && !finaleDone) StartFinale(n, at);
             lastPhase = phase;
             StepSpotlight(at, n);
+            StepDim(at);
+        }
+
+        //  내가 다 깬 순간엔 잠깐, 판 끝엔 계속 어둡게.
+        private void StepDim(float at)
+        {
+            float mine = MyFinishDim * Mathf.Clamp01(Mathf.Min((at - finishedAt) / 0.3f, (finishedAt + MyFinishSeconds - at) / 0.7f));
+            float last = FinaleDim * Mathf.Clamp01((at - FinaleStart) / 0.5f) * (FinaleSeat >= 0 ? 1f : 0f);
+            lighting?.Dim(Mathf.Max(mine, last));
         }
 
         private bool OtherTense(BrickMatch match)
@@ -121,7 +134,10 @@ namespace LOP
             var match = state.Match;
             if (match == null || worldRoot == null || e.Kind != BrickJarHappening.Finish || match.Phase != BrickPhase.Live) return;
             var p = e.Mine && state.Me != null ? state.Me : match.Get(e.EntityId);
-            if (p != null) decor?.StartWave(p.Seat, match.Players.Count, e.Mine ? 3f : BrickWallAlive.WaveFinishSeconds, now);
+            if (p == null) return;
+            decor?.StartWave(p.Seat, match.Players.Count, e.Mine ? 3f : BrickWallAlive.WaveFinishSeconds, now);
+            decor?.LightUp(p.Seat, match.Players.Count, e.Mine ? MyFinishSeconds : BrickWallAlive.WaveFinishSeconds, now);
+            if (e.Mine) finishedAt = now;
         }
 
         // ---------------------------------------------------------------- 끝 연출
@@ -137,8 +153,9 @@ namespace LOP
             EnsureSpotlight();
             CardRushDraw.SetActive(cone, true);
             CardRushDraw.SetActive(disc, true);
-            if (decor != null) decor.FlagsHidden = true;
+            decor?.ClearViewOf(seat, n);
             decor?.StartWave(seat, n, BrickWallAlive.WaveFinaleSeconds, at);
+            decor?.LightUp(seat, n, 60f, at);
             decor?.CheerAtLeast(1.5f);
             sound?.PlayCrowd();
         }
@@ -173,6 +190,7 @@ namespace LOP
             if (coneMat.HasProperty("_BaseMap")) coneMat.SetTexture("_BaseMap", coneTex);
             coneMat.mainTexture = coneTex;
             if (coneMat.HasProperty("_Cull")) coneMat.SetFloat("_Cull", 0f);   //  원뿔 안쪽도 보이게
+            BrickStagePlace.Additive(coneMat);
             discMat = CardRushDraw.Transparent("BrickWallAlive_SpotDisc", DiscColor);
             coneMesh = ConeMesh();
             discMesh = BrickWallLook.DiscMesh(SpotDisc, 32);

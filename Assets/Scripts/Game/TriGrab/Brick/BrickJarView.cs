@@ -32,11 +32,10 @@ namespace LOP
         private readonly List<BrickPlayer> players = new List<BrickPlayer>();
         private readonly HashSet<string> alive = new HashSet<string>();
         private readonly List<string> gone = new List<string>();
-        private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private BrickPhase? lastPhase;
         private GameObject world;
-        private Material padMaterial;
-        private Mesh padRing;
+        private Material numberMaterial;
+        private readonly List<Mesh> numbers = new List<Mesh>();
         private readonly BrickJarWarmUp warmUp = new BrickJarWarmUp();
         private KnockbackLateUpdateDriver driver;
 
@@ -66,6 +65,8 @@ namespace LOP
         /// <summary>카메라가 읽는 한 방의 무게.</summary>
         public BrickJarFeel Feel => shared.Feel;
         public BrickJarLook Look => shared.Look;
+        /// <summary>지금 도는 이펙트(시험용).</summary>
+        public BrickJarStage Shared => shared;
         public BrickJarFx Pieces => shared.Fx;
         public BrickWallStunFx Stun { get; private set; }
         internal BrickJarWarmUp WarmUp => warmUp;
@@ -97,8 +98,7 @@ namespace LOP
             shared.Fx = new BrickJarFx(shared.Look);
             shared.Fx.Clacked += OnClacked;
             Stun = new BrickWallStunFx(world.transform);
-            padMaterial = CardRushDraw.Opaque("BrickJar_Pad", Color.white);
-            padRing = BrickWallLook.RingMesh(0.875f, 0.95f, 40);
+            numberMaterial = BrickStagePlace.Calm("BrickJar_Number", BrickStagePlace.Picture("Seats"), new Color(1.05f, 1.08f, 1.16f));
             driver = KnockbackLateUpdateDriver.Create("BrickJarDriver", Refresh);
         }
 
@@ -156,6 +156,12 @@ namespace LOP
                 Stun.Set(p.EntityId, mine, seat.Stunned, seat.LongStun, left, seat.Root.TransformPoint(seat.Body.At),
                     BrickWallLayout.FrameRotation(p.Seat, n), now);
             }
+            if (now < rainUntil && rainOn != null)
+            {
+                rainOwed += drawn * RainPerSecond;
+                shared.Fx.Rain(rainOn.Root, rainColor, (int)rainOwed);
+                rainOwed -= (int)rainOwed;
+            }
             shared.Fx.Step(drawn, camera, my != null ? my.Root : null, state.Me != null && state.Me.Done);
             RemoveGone();
             if (players.Count > 0) warmUp.Step(camera, shared, world.transform, Mine);
@@ -168,23 +174,38 @@ namespace LOP
         {
             bool mine = p.EntityId == state.MyEntityId;
             var seat = new BrickJarSeat(shared, world.transform, p, mine, true);
-            AddPad(seat.Root, TriGrabPalette.Seat(p.Seat));
+            AddNumber(seat.Root, p.Seat);
             return new Place { Seat = seat, WasDone = p.Done };
         }
 
-        //  선수가 서는 바닥의 자리 색 판과 고리.
-        private void AddPad(Transform root, Color color)
+        internal const float NumberRadius = 0.42f;
+        internal static readonly Vector3 NumberAt = new Vector3(1.05f, BrickWallArenaDecor.CourtY + 0.02f, BrickJarPath.StandZ + 0.72f);
+
+        //  선수 옆 바닥의 자리 번호 판. 선수 쪽에서 바로 읽힌다.
+        private void AddNumber(Transform root, int seat)
         {
-            var pad = CardRushDraw.Primitive(PrimitiveType.Cylinder, "Pad", root, padMaterial);
-            pad.transform.localPosition = new Vector3(0f, BrickWallArenaDecor.CourtY + 0.01f, BrickJarPath.StandZ);
-            pad.transform.localScale = new Vector3(1.9f, 0.01f, 1.9f);
-            CardRushDraw.Tint(pad.GetComponent<Renderer>(), block, color * 0.5f, 1f);
-            var ring = BrickWallLook.MeshObject("PadRing", root, padRing, padMaterial,
-                new Vector3(0f, BrickWallArenaDecor.CourtY + 0.022f, BrickJarPath.StandZ), Quaternion.identity, Vector3.one);
-            CardRushDraw.Tint(ring.GetComponent<Renderer>(), block, color, 1f);
-            BrickWallLook.ShadowsOn(pad, false, true);
-            BrickWallLook.ShadowsOn(ring, false, true);
+            const int Sides = 36;
+            var cell = BrickStagePlace.SeatCell(seat);
+            var b = new BrickWallLook.Builder();
+            int c = b.Vertex(Vector3.zero, Vector3.up, cell.center);
+            for (int i = 0; i <= Sides; i++)
+            {
+                float a = i * 2f * Mathf.PI / Sides;
+                var d = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
+                b.Vertex(new Vector3(d.x, 0f, d.y) * NumberRadius, Vector3.up, cell.center + Vector2.Scale(d, cell.size) * 0.49f);
+            }
+            for (int i = 0; i < Sides; i++) b.Tri(c, c + 1 + i, c + 2 + i, Vector3.up);
+            var mesh = b.Build("BrickJar_Number");
+            numbers.Add(mesh);
+            var go = BrickWallLook.MeshObject("Number", root, mesh, numberMaterial, NumberAt, Quaternion.identity, Vector3.one);
+            BrickWallLook.ShadowsOn(go, false, true);
         }
+
+        //  1등 탑 위에 내리는 색종이.
+        private const float RainSeconds = 2.6f, RainPerSecond = 150f;
+        private BrickJarSeat rainOn;
+        private Color rainColor;
+        private float rainUntil = -1f, rainOwed;
 
         // ── 쳐다보기 ──────────────────────────────────────
 
@@ -193,6 +214,12 @@ namespace LOP
         {
             int winner = BrickWallAlive.FinaleSeat(players);
             if (winner < 0) return;
+            foreach (var p in players)
+            {
+                if (p.Seat == winner && places.TryGetValue(p.EntityId, out var place)) rainOn = place.Seat;
+            }
+            rainColor = TriGrabPalette.Seat(winner);
+            rainUntil = now + RainSeconds;
             foreach (var p in players)
                 if (p.Seat != winner) TurnTo(p, winner, now + 0.1f + Random.value * 0.25f, BrickWallAlive.LookFinaleSeconds);
         }
@@ -245,8 +272,9 @@ namespace LOP
             Stun?.Dispose();
             shared.Look?.Dispose();
             BrickWallLook.Kill(world);
-            BrickWallLook.Kill(padMaterial);
-            BrickWallLook.Kill(padRing);
+            BrickWallLook.Kill(numberMaterial);
+            foreach (var m in numbers) BrickWallLook.Kill(m);
+            numbers.Clear();
         }
     }
 }

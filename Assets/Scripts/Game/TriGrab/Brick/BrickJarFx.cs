@@ -19,6 +19,7 @@ namespace LOP
         private const float ShardGravity = 21f, ShardFloor = 0.06f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly Color Gold = BrickWallLook.Hex("#ffc531"), Cream = BrickWallLook.Hex("#fff3d6"), Navy = BrickWallLook.Hex("#5a68e0");
         private static readonly Color Hot = new Color(2.6f, 2.1f, 1.3f, 1f);
         private static readonly Color Amber = new Color(2.2f, 0.78f, 0.16f, 0.75f);
         private static readonly Color SparkYellow = BrickWallLook.Hex("#ffd070");
@@ -55,6 +56,7 @@ namespace LOP
         private readonly BrickJarLook look;
         private readonly GameObject root;
         private readonly Shard[] shards = new Shard[ShardLimit];
+        private readonly BrickCoinTails tails;
         private readonly Glint[] glints = new Glint[GlintLimit];
         private readonly ParticleSystem dust, sparks, chips, confetti;
         private readonly List<ParticleSystem> unseen;
@@ -88,6 +90,7 @@ namespace LOP
                 glints[i].Body = go.transform;
                 glints[i].Renderer = go.GetComponent<MeshRenderer>();
             }
+            tails = new BrickCoinTails(parent, look.Tail);
             dust = Particles("Dust", look.Dust, -0.02f);
             ShapeDust(dust);
             sparks = Particles("Sparks", look.Spark, 1.1f);
@@ -108,6 +111,7 @@ namespace LOP
         public void Dispose()
         {
             Clacked = null;
+            tails.Dispose();
             BrickWallLook.Kill(root);
         }
 
@@ -126,6 +130,7 @@ namespace LOP
         public void Clear()
         {
             for (int i = 0; i < shards.Length; i++) Hide(ref shards[i]);
+            tails.Clear();
             for (int i = 0; i < glints.Length; i++)
             {
                 glints[i].Age = glints[i].Life;
@@ -156,7 +161,9 @@ namespace LOP
                 eyeUp = t.up;
                 eyeRotation = t.rotation;
             }
-            StepShards(dt * Slowness(dt), camera, myRoot, clearNearEye);
+            float shardTime = dt * Slowness(dt);
+            StepShards(shardTime, camera, myRoot, clearNearEye);
+            tails.Step(shardTime, eye);
             StepGlints(dt);
             StepLines(dt, camera);
         }
@@ -363,6 +370,7 @@ namespace LOP
             if (!mine && othersAlive >= OthersShardLimit) return;
             ref var s = ref shards[nextShard];
             nextShard = (nextShard + 1) % shards.Length;
+            if (s.On) tails.Drop(s.Body);
             Hide(ref s);
             s.On = true;
             s.Mine = mine;
@@ -578,31 +586,106 @@ namespace LOP
             }
         }
 
+        //  큰 장독에 갇혀 있던 도깨비 빛의 색. 단계가 오를수록 앞에서부터 더 쓴다.
+        private static readonly Color[] Hues = { BrickWallLook.Hex("#0094ff"), BrickWallLook.Hex("#8a1fff"), BrickWallLook.Hex("#ff9d00"), BrickWallLook.Hex("#ff1f4f"), BrickWallLook.Hex("#00c84e") };
+        private static readonly int[] HueCounts = { 1, 2, 4, 5 };
+        private static readonly int[] TailCounts = { 6, 12, 24, 36 };
+
+        public static int HueCount(int grade) => HueCounts[Mathf.Clamp(grade, 1, HueCounts.Length) - 1];
+
+        public static Color Hue(int i, int grade) => Hues[i % HueCount(grade)];
+
+        /// <summary>지금 끌리는 엽전 꼬리 수(시험용).</summary>
+        public int TailsAlive => tails.Alive;
+
+        /// <summary>미리 그려 둘 꼬리의 모양과 재질.</summary>
+        public (Mesh, Material) TailDrawn => (tails.Mesh, look.Tail);
+
+        /// <summary>큰 장독을 두드릴 때 틈에서 튀는 도깨비 빛.</summary>
+        public void Leak(Vector3 at, int grade, float hurt)
+        {
+            for (int i = 0; i < 4 + (int)(hurt * 12f); i++)
+                Emit(sparks, at, Random.onUnitSphere * Random.Range(3f, 7f) + Vector3.up * 2f, Random.Range(0.08f, 0.15f), Random.Range(0.3f, 0.55f), Hue(i, grade));
+        }
+
+        /// <summary>
+        /// 큰 장독이 터져 갇혀 있던 빛이 나온다: 색색의 빛살이 탑 뒤에서 퍼지고, 엽전이 같은 색 꼬리를 끌며 양옆으로 난다.
+        /// 단계가 오를수록 색·빛살·꼬리가 는다. 상대의 것은 빛살 하나만.
+        /// </summary>
+        /// <returns>꼬리를 단 엽전 수.</returns>
+        public int Release(Transform root, bool mine, int grade)
+        {
+            var center = root.TransformPoint(new Vector3(0f, BrickJarShape.Pedestal + 0.8f, 0f)) + eyeForward * 1.4f;
+            int hues = mine ? HueCount(grade) : 1;
+            for (int i = 0; i < hues; i++)
+            {
+                var color = Hue(i, grade);
+                float size = mine ? 8f + 2f * grade - 0.8f * i : 4.5f;
+                Light(look.Ray, center, size * 0.4f, size, 0.5f + 0.06f * grade, color, i % 2 == 0 ? 25f : -25f, false, 0.03f * i);
+            }
+            if (!mine) return 0;
+            Light(look.Glow, root.TransformPoint(new Vector3(0f, 0.07f, 0f)), 5f, 8f + 2f * grade, 0.7f, Hue(0, grade), 0f, true);
+            int count = TailCounts[Mathf.Clamp(grade, 1, TailCounts.Length) - 1];
+            for (int i = 0; i < count; i++)
+            {
+                float side = i % 2 == 0 ? 1f : -1f;
+                //  탑 뒤에서 내보낸다 — 앞으로 나오면 꼬리가 보기 글자를 덮는다.
+                var coin = shards[nextShard].Body;
+                Throw(root, true, look.Coin, root.TransformPoint(new Vector3(side * 0.7f, BrickJarShape.Pedestal + Random.Range(0.4f, 1.3f), 0.9f)), look.Gold,
+                    root.TransformDirection(new Vector3(side * Random.Range(3f, 9.5f), Random.Range(4f, 13f), Random.Range(0.2f, 2f))),
+                    2.4f, Random.Range(1f, 1.25f));
+                tails.Add(coin, Hue(i / 2, grade), 0.16f + 0.05f * grade);
+            }
+            return count;
+        }
+
         private static Color Rainbow(float hue, float bright)
         {
             var c = Color.HSVToRGB(Mathf.Repeat(hue, 1f), 0.85f, 1f);
             return new Color(c.r * bright, c.g * bright, c.b * bright, 0.9f);
         }
 
-        /// <summary>내가 다 깬 순간: 탑이 있던 자리에서 일곱 빛깔 고리가 두 번 번진다.</summary>
-        public void Finale(Transform root)
+        private const float FinaleHeight = 3.9f;
+
+        /// <summary>내가 다 깬 순간: 금색과 내 자리 색 고리가 두 번 번지고 바닥으로도 퍼진다. 선 고리는 바닥에 닿지 않는 크기까지만 커진다.</summary>
+        public void Finale(Transform root, Color seat)
         {
-            var center = root.TransformPoint(new Vector3(0f, 2.4f, 0.6f));
+            var center = root.TransformPoint(new Vector3(0f, FinaleHeight, -0.8f));
+            var ground = root.TransformPoint(new Vector3(0f, 0.08f, 0f));
+            Color gold = new Color(2.1f, 1.45f, 0.45f, 0.9f), mine = new Color(seat.r * 1.7f, seat.g * 1.7f, seat.b * 1.7f, 0.9f);
+            Light(look.Burst, center, 3f, 9f, 0.6f, new Color(2f, 1.4f, 0.6f, 0.75f), 24f);
             for (int wave = 0; wave < 2; wave++)
-                for (int i = 0; i < 7; i++)
-                    Light(look.Ring, center, 1.2f, 13.5f - i * 1.15f, 1.5f, Rainbow(i / 8.4f, 1.1f), 0f, false, wave * 0.45f);
+            {
+                float delay = wave * 0.4f;
+                Light(look.Ring, center, 1.2f, FinaleHeight * 1.9f, 0.9f, gold, 0f, false, delay);
+                Light(look.Ring, center, 1f, FinaleHeight * 1.5f, 1f, mine, 0f, false, delay + 0.08f);
+                Light(look.Ring, ground, 2f, 15f, 1f, gold, 0f, true, delay);
+                Light(look.Ring, ground, 2f, 11.5f, 1.1f, mine, 0f, true, delay + 0.08f);
+            }
         }
 
+        //  축하 종이 색: 리그의 금색·크림색·남색에 그 선수의 자리 색.
+        private static Color Paper(int i, Color seat) => (i % 5) switch { 0 => Cream, 1 or 3 => Gold, 2 => Navy, _ => seat };
+
         /// <summary>양옆에서 솟는 색종이 한 번.</summary>
-        public void Shower(Transform root)
+        public void Shower(Transform root, Color seat)
         {
             for (int i = 0; i < 60; i++)
             {
                 float side = i % 2 == 0 ? 1f : -1f;
                 Emit(confetti, root.TransformPoint(new Vector3(side * Random.Range(0.8f, 2.2f), 0.8f, Random.Range(-0.6f, 0.8f))),
                     root.TransformDirection(new Vector3(side * Random.Range(-0.6f, 2.4f), Random.Range(6f, 10f), Random.Range(-1f, 1f))),
-                    Random.Range(0.09f, 0.15f), 2.4f, Color.HSVToRGB(i / 60f, 0.8f, 1f));
+                    Random.Range(0.10f, 0.17f), 2.4f, Paper(i, seat));
             }
+        }
+
+        /// <summary>1등 탑 위 하늘에서 내리는 색종이 한 줌.</summary>
+        public void Rain(Transform root, Color seat, int count)
+        {
+            for (int i = 0; i < count; i++)
+                Emit(confetti, root.TransformPoint(new Vector3(Random.Range(-5f, 5f), Random.Range(4.6f, 6.8f), Random.Range(-3f, 4f))),
+                    new Vector3(Random.Range(-0.7f, 0.7f), Random.Range(-1.2f, -0.2f), Random.Range(-0.7f, 0.7f)),
+                    Random.Range(0.15f, 0.27f), Random.Range(2.2f, 3.2f), Paper(Random.Range(0, 5), seat));
         }
 
         /// <summary>콤보가 끊겨 망치의 쇠테가 튕겨 나간다.</summary>
@@ -684,12 +767,12 @@ namespace LOP
             }
         }
 
-        public void Confetti(Vector3 at, int count)
+        public void Confetti(Vector3 at, int count, Color seat)
         {
             for (int i = 0; i < count; i++)
                 Emit(confetti, at + Random.insideUnitSphere * 0.6f,
                     new Vector3(Random.Range(-4f, 4f), Random.Range(3f, 9f), Random.Range(-4f, 4f)), Random.Range(0.08f, 0.16f),
-                    Random.Range(1.6f, 2.8f), Color.HSVToRGB(Random.value, 0.65f, 1f));
+                    Random.Range(1.6f, 2.8f), Paper(i, seat));
         }
 
         private static Color SparkColor(int i, int whiteEvery) => i % whiteEvery == 0 ? Color.white : i % 2 == 0 ? SparkYellow : SparkOrange;
@@ -768,7 +851,11 @@ namespace LOP
             size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.8f));
             var turn = system.rotationOverLifetime;
             turn.enabled = true;
-            turn.z = new ParticleSystem.MinMaxCurve(-7f, 7f);
+            //  앞뒤로 뒤집히며 팔랑인다.
+            turn.separateAxes = true;
+            turn.x = new ParticleSystem.MinMaxCurve(-9f, 9f);
+            turn.y = new ParticleSystem.MinMaxCurve(-5f, 5f);
+            turn.z = new ParticleSystem.MinMaxCurve(-3f, 3f);
         }
     }
 }

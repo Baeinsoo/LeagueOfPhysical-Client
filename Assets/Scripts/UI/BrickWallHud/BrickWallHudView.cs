@@ -21,6 +21,7 @@ namespace LOP.UI
         //  이보다 좁으면 세로 화면으로 보고, 가운데 글을 양쪽 상자 아래로 내린다.
         private const float NarrowWidth = 860f;
         private const float TagScale = 0.75f;
+        private const int ManyRanks = 6;
         private float unit = 1f;
         private int shownCombo = -1;
 
@@ -32,7 +33,7 @@ namespace LOP.UI
 
         private sealed class RankRowUi
         {
-            public VisualElement Row, Dot, Fill;
+            public VisualElement Row, Dot;
             public Label Num, Name, Count, Star;
         }
 
@@ -44,7 +45,7 @@ namespace LOP.UI
         private readonly List<Label> tagLabels = new List<Label>();
 
         private VisualElement root, stats, rankBox, rankRowsLayer, progressFill, endPill, tagsLayer, vignette;
-        private VisualElement comboBox, intro, introChipsLayer, lesson, lessonImage, help;
+        private VisualElement comboBox, intro, introChipsLayer, lesson, lessonImage, help, notice, introSubPlate;
         private Label remainingText, totalText, timeText, rankText, endText, comboText, comboWord, helpText, helpExtra;
         private Label noticeText, countText, overtakeText, introTitle, introSub;
         private Label lost;
@@ -88,6 +89,7 @@ namespace LOP.UI
             help = Root.Q<VisualElement>("help");
             helpText = Root.Q<Label>("help-text");
             helpExtra = Root.Q<Label>("help-extra");
+            notice = Root.Q<VisualElement>("notice");
             noticeText = Root.Q<Label>("notice-text");
             countText = Root.Q<Label>("count-text");
             tagsLayer = Root.Q<VisualElement>("tags");
@@ -95,6 +97,7 @@ namespace LOP.UI
             intro = Root.Q<VisualElement>("intro");
             introTitle = Root.Q<Label>("intro-title");
             introSub = Root.Q<Label>("intro-sub");
+            introSubPlate = Root.Q<VisualElement>("intro-sub-plate");
             introChipsLayer = Root.Q<VisualElement>("intro-chips");
             lesson = Root.Q<VisualElement>("lesson");
             lessonImage = Root.Q<VisualElement>("lesson-image");
@@ -133,7 +136,7 @@ namespace LOP.UI
             bool narrow = w / unit < NarrowWidth;
             Fit(intro, w, h);
             Fit(help, w, 0f);
-            Fit(noticeText, w, 0f);
+            Fit(notice, w, 0f);
             SetScale(stats, unit);
             SetScale(rankBox, unit);
             SetScale(comboBox, unit);
@@ -300,6 +303,7 @@ namespace LOP.UI
                 lessonImage.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(image));
             SetOpacity(introTitle, viewModel.IntroTitleAlpha);
             SetOpacity(introSub, viewModel.IntroTitleAlpha);
+            SetOpacity(introSubPlate, viewModel.IntroTitleAlpha);
             SetScale(introTitle, Mathf.Round(viewModel.IntroTitleScale * 40f) / 40f);
             var chips = viewModel.IntroChips;
             for (int i = 0; i < chips.Count; i++)
@@ -364,6 +368,9 @@ namespace LOP.UI
         private void RefreshRanks()
         {
             var rows = viewModel.Ranks;
+            bool many = rows.Count >= ManyRanks;
+            if (rankBox.ClassListContains("rank-box--many") != many) rankBox.EnableInClassList("rank-box--many", many);
+            float rowHeight = many ? 18f : 26f;
             for (int i = 0; i < rows.Count; i++)
             {
                 while (rankUis.Count <= i) rankUis.Add(MakeRankRow());
@@ -373,8 +380,8 @@ namespace LOP.UI
                 SetText(ui.Num, BrickWallHudViewModel.Num(r.Rank));
                 if (ui.Num.ClassListContains("rank-num--first") != (i == 0)) ui.Num.EnableInClassList("rank-num--first", i == 0);
                 if (ui.Row.ClassListContains("rank-row--me") != r.Mine) ui.Row.EnableInClassList("rank-row--me", r.Mine);
-                //  바뀐 자리로 미끄러져 간다(줄 높이 22).
-                float slide = Mathf.Round(r.Slide * 22f * 2f) / 2f;
+                //  바뀐 자리로 미끄러져 간다.
+                float slide = Mathf.Round(r.Slide * rowHeight * 2f) / 2f;
                 if (!Mathf.Approximately(ui.Row.style.translate.value.y.value, slide)) ui.Row.style.translate = new Translate(0f, slide);
                 float flash = r.Mine ? Mathf.Round(viewModel.RankFlash * 20f) / 20f : 0f;
                 if (flash > 0f)
@@ -384,12 +391,11 @@ namespace LOP.UI
                 }
                 else if (ui.Row.style.backgroundColor.keyword != StyleKeyword.Null) ui.Row.style.backgroundColor = StyleKeyword.Null;
                 var seatColor = TriGrabPalette.Seat(r.Seat);
-                if (ui.Dot.style.backgroundColor.value != seatColor) { ui.Dot.style.backgroundColor = seatColor; ui.Fill.style.backgroundColor = seatColor; }
+                if (ui.Dot.style.backgroundColor.value != seatColor) ui.Dot.style.backgroundColor = seatColor;
                 SetName(ui.Name, r.Name);
-                float pct = Mathf.Round(r.Progress * 100f);
-                if (!Mathf.Approximately(ui.Fill.style.width.value.value, pct)) ui.Fill.style.width = Length.Percent(pct);
-                string count = r.Done ? "🏁" : BrickWallHudViewModel.Num(r.Remaining);
+                string count = r.Done ? "완주" : BrickWallHudViewModel.Num(r.Remaining);
                 if (ui.Count.text != count) ui.Count.text = count;
+                if (ui.Count.ClassListContains("rank-count--done") != r.Done) ui.Count.EnableInClassList("rank-count--done", r.Done);
                 Show(ui.Star, r.Stunned);
             }
             for (int i = rows.Count; i < rankUis.Count; i++) Show(rankUis[i].Row, false);
@@ -401,23 +407,18 @@ namespace LOP.UI
             {
                 Row = new VisualElement { pickingMode = PickingMode.Ignore },
                 Dot = new VisualElement { pickingMode = PickingMode.Ignore },
-                Fill = new VisualElement { pickingMode = PickingMode.Ignore },
                 Num = new Label { pickingMode = PickingMode.Ignore },
                 Name = new Label { pickingMode = PickingMode.Ignore },
                 Count = new Label { pickingMode = PickingMode.Ignore },
                 Star = new Label("★") { pickingMode = PickingMode.Ignore },
             };
-            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
             ui.Row.AddToClassList("rank-row");
             ui.Num.AddToClassList("rank-num");
             ui.Dot.AddToClassList("rank-dot");
             ui.Name.AddToClassList("rank-name");
-            bar.AddToClassList("rank-bar");
-            ui.Fill.AddToClassList("rank-bar-fill");
             ui.Count.AddToClassList("rank-count");
             ui.Star.AddToClassList("rank-star");
-            bar.Add(ui.Fill);
-            ui.Row.Add(ui.Num); ui.Row.Add(ui.Dot); ui.Row.Add(ui.Name); ui.Row.Add(bar); ui.Row.Add(ui.Count); ui.Row.Add(ui.Star);
+            ui.Row.Add(ui.Num); ui.Row.Add(ui.Dot); ui.Row.Add(ui.Name); ui.Row.Add(ui.Star); ui.Row.Add(ui.Count);
             rankRowsLayer.Add(ui.Row);
             return ui;
         }
@@ -502,12 +503,13 @@ namespace LOP.UI
         private void RefreshNotice(bool narrow)
         {
             string text = viewModel.Notice;
-            Show(noticeText, text.Length > 0);
+            Show(notice, text.Length > 0);
             if (text.Length == 0) return;
             if (noticeText.text != text) noticeText.text = text;
-            SetTop(noticeText, (narrow ? 340f : 100f) * unit);
-            var c = viewModel.NoticeColor;
-            SetColor(noticeText, new Color(c.r, c.g, c.b, Mathf.Round(viewModel.NoticeAlpha * 20f) / 20f));
+            SetTop(notice, (narrow ? 340f : 100f) * unit);
+            //  짙은 남색 판 위라 자리 색을 밝게 섞어 읽히게 한다.
+            SetColor(noticeText, Color.Lerp(viewModel.NoticeColor, Color.white, 0.4f));
+            SetOpacity(notice, viewModel.NoticeAlpha);
         }
 
         /// <summary>치기 영역(뿌리) 자신이 눌렸을 때만 받는다 — 나가기 버튼 같은 자식 누름을 가로채 캡처하면 버튼이 안 눌린다.</summary>

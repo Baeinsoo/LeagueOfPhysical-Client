@@ -58,7 +58,10 @@ namespace LOP
 
         private readonly BrickJarLook look;
         private readonly BrickJarFx fx;
-        private readonly Transform stage, stack, big, core, bigWhole, bigSplit;
+        private readonly Transform stage, stack, big, core, bigWhole, bigSplit, hue, heat;
+        private readonly MeshFilter hueFilter;
+        private readonly MeshRenderer hueRenderer;
+        private static readonly int HueId = Shader.PropertyToID("_BaseColor");
         private readonly bool mine;
         private readonly Color seatColor;
         private readonly Row[] rows = new Row[BrickJarShape.VisibleJars];
@@ -110,6 +113,12 @@ namespace LOP
                 for (int i = 0; i < bigPieces.Length; i++)
                     bigPieces[i] = Part("Piece", bigSplit, look.BigPieces[i].Mesh, look.BigGlaze, shadows);
                 Split(false);
+                hue = Part("CoreHue", big, look.CoreHues[0], look.CoreHue, false);
+                hueFilter = hue.GetComponent<MeshFilter>();
+                hueRenderer = hue.GetComponent<MeshRenderer>();
+                hue.gameObject.SetActive(false);
+                heat = Part("CoreHeat", big, look.Quad, look.CoreHeat, false);
+                heat.gameObject.SetActive(false);
             }
             core = Part("Core", big, look.Core, look.CoreGlow, false);
             big.gameObject.SetActive(false);
@@ -175,10 +184,10 @@ namespace LOP
             return face;
         }
 
-        //  나무 평상 + 돌 받침. 자리 색 띠를 두른다.
+        //  나무 평상 + 구름 무늬 돌 받침. 자리 색 띠를 두른다.
         private void BuildStand(bool shadows)
         {
-            Material stone = look.Toon(BrickWallLook.Hex("#8d8798")), stoneDark = look.Toon(BrickWallLook.Hex("#6f6a80"));
+            Material stone = look.Toon(BrickWallLook.Hex("#8b95bf") * BrickStagePlace.MoonlitStone), stoneLight = look.Toon(BrickWallLook.Hex("#a4add2") * BrickStagePlace.MoonlitStone);
             Material wood = look.Toon(BrickWallLook.Hex("#c98b52")), woodDark = look.Toon(BrickWallLook.Hex("#8a5630"));
             void Put(Mesh mesh, Material material, Vector3 at, Vector3 scale, float roll = 0f)
             {
@@ -187,8 +196,9 @@ namespace LOP
                 t.localRotation = Quaternion.Euler(0f, 0f, roll);
                 t.localScale = scale;
             }
-            Put(look.PedestalBase, stoneDark, Vector3.zero, Vector3.one);
-            Put(look.PedestalColumn, stone, new Vector3(0f, 0.16f, 0f), new Vector3(1f, (Ped - 0.30f) / 0.82f, 1f));
+            Put(look.PedestalBase, stone, Vector3.zero, Vector3.one);
+            Put(look.PedestalStep, stoneLight, new Vector3(0f, 0.17f, 0f), Vector3.one);
+            Put(look.PedestalColumn, look.Carved(), new Vector3(0f, 0.30f, 0f), new Vector3(1f, Ped - 0.46f, 1f));
             Put(look.PedestalBand, look.Toon(seatColor), new Vector3(0f, Ped - 0.50f, 0f), Vector3.one);
             Put(look.PedestalTop, wood, new Vector3(0f, Ped - 0.16f, 0f), Vector3.one);
             Put(look.PedestalRim, woodDark, new Vector3(0f, Ped - 0.19f, 0f), Vector3.one);
@@ -462,10 +472,18 @@ namespace LOP
 
         // ── 큰 장독 ───────────────────────────────────────
 
+        //  빛 꼬리를 단 것까지 합친 수.
+        private const int BigCoins = 90;
         private float bigHurt;
+        private int bigGrade = 1;
 
         /// <summary>큰 장독이 얼마나 깨졌나(0 멀쩡, 1 마지막 한 대). 칠수록 틈이 벌어져 속이 비친다.</summary>
-        public void SetBigHurt(float hurt) => bigHurt = hurt;
+        /// <param name="grade">속에 갇힌 도깨비 빛의 단계. 콤보를 오래 이을수록 높다.</param>
+        public void SetBigHurt(float hurt, int grade)
+        {
+            bigHurt = hurt;
+            bigGrade = grade;
+        }
 
         /// <summary>큰 장독이 한 번 움찔한다.</summary>
         public void ShakeBig(float amount) => bigShake = Mathf.Max(bigShake, amount);
@@ -494,6 +512,7 @@ namespace LOP
             core.localPosition = Vector3.up * BigMiddle;
             core.localScale = new Vector3(BrickJarShape.BigRadius, BigH * 0.55f, BrickJarShape.BigRadius) * swell;
             if (bigPieces == null) return;
+            GlowBig(core.localScale, hurt, time);
             if (!bigSplit.gameObject.activeSelf && (hurt > 0f || bigShake > 0f)) Split(true);
             for (int i = 0; bigSplit.gameObject.activeSelf && i < bigPieces.Length; i++)
             {
@@ -503,6 +522,25 @@ namespace LOP
                 float gap = hurt * (0.03f + 0.05f * (i * 7 % 5) / 4f) + bigShake * 0.02f;
                 bigPieces[i].localPosition = at + outward * gap;
             }
+        }
+
+        //  주황 속빛 위에 도깨비 빛을 덮는다. 두드릴수록 진해지고 돌면서 밝아진다.
+        private void GlowBig(Vector3 size, float hurt, float time)
+        {
+            hue.gameObject.SetActive(hurt > 0f);
+            heat.gameObject.SetActive(hurt > 0f);
+            if (hurt <= 0f) return;
+            hueFilter.sharedMesh = look.CoreHues[Mathf.Clamp(bigGrade, 1, look.CoreHues.Length) - 1];
+            hue.localPosition = core.localPosition;
+            hue.localScale = size * 1.01f;
+            hue.localRotation = Quaternion.Euler(0f, time * (60f + 160f * hurt), 0f);
+            float bright = 0.75f + 0.35f * hurt + 0.1f * Mathf.Sin(time * 22f) * hurt;
+            block.Clear();
+            block.SetColor(HueId, new Color(bright, bright, bright, Mathf.Clamp01(0.35f + hurt * 1.1f)));
+            hueRenderer.SetPropertyBlock(block);
+            //  가운데는 하얗게 뜨겁고 가장자리로 갈수록 색이 짙다 — 이게 없으면 색칠한 알처럼 납작하다.
+            heat.localPosition = core.localPosition + Vector3.back * size.z * 1.02f;
+            heat.localScale = Vector3.one * (size.x * (1.2f + 0.5f * hurt + 0.08f * Mathf.Sin(time * 27f)));
         }
 
         /// <summary>큰 장독을 두드렸다: 맞은 쪽 앞 조각부터 떨어지고, 칠수록 크게 기운다. 엽전은 한두 개만 튄다.</summary>
@@ -528,6 +566,7 @@ namespace LOP
             var hit = new Vector3(side * BrickJarShape.BigRadius, Ped + BigH * 0.5f, -0.3f);
             fx.Clay(stage, hit, mine ? 5 + (int)(hurt * 9f) : 2, 0.9f + 0.9f * hurt, side);
             fx.Sparks(stage.TransformPoint(hit), mine ? 10 + (int)(hurt * 14f) : 3, 5f + 4f * hurt, BrickJarInk.Of(1));
+            if (mine) fx.Leak(stage.TransformPoint(hit), bigGrade, hurt);
             //  칠 때 많이 튀면 마지막에 쏟아지는 것이 덜 반갑다 — 치는 맛은 조각이 맡는다.
             fx.Coins(stage, mine, hit, side, mine && hurt > 0.5f ? 2 : 1, 5f + 4f * hurt);
             if (mine) fx.Crumbs(stage, hit, side, 3 + (int)(hurt * 7f), 6f + 3f * hurt);
@@ -563,9 +602,10 @@ namespace LOP
                     Mathf.Sign(at.x + 0.01f) * (4f + Mathf.Abs(at.x) * 6f), 3.5f + up * 4f + Random.value * 3f, Mathf.Abs(at.z) * 2.5f + 1.5f)), 4f, 1f);
             }
             var middle = new Vector3(0f, Ped + 0.8f, 0f);
+            int lit = fx.Release(stage, mine, bigGrade);
             if (mine)
             {
-                fx.Coins(stage, true, middle, 0, 50, 14f);
+                fx.Coins(stage, true, middle, 0, BigCoins - lit, 14f);
                 fx.Crumbs(stage, middle, 0, 26, 11f);
             }
             fx.Clay(stage, middle, mine ? 46 : 14, 2.6f, 0);

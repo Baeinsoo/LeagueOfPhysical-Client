@@ -78,9 +78,9 @@ namespace LOP.MapTools
         private static double OpenCeil(double x)
         {
             double y = Mid(x) + Curve(UpPoints, x, ease: false);
-            //  광차 비탈: 앞은 조금 높여 숨 돌릴 틈을 주고, 마지막 오르막은 낮춰 위아래로 번갈아 피하게 한다.
-            y += 0.6 * Smooth((x - 459) / 4) * (1 - Smooth((x - 476) / 6));
-            y -= 1.05 * Smooth((x - 480) / 6) * (1 - Smooth((x - 501) / 4));
+            //  광차 비탈: 광차와 바구니가 촘촘해서, 위아래로 피할 길이 늘 남게 천장을 높인다.
+            y += 1.6 * Smooth((x - 459) / 4) * (1 - Smooth((x - 476) / 6));
+            y += 0.6 * Smooth((x - 476) / 6) * (1 - Smooth((x - 501) / 4));
             if (x > 509) { y += Math.Min(30, (x - 509) * 6); }
             double over = Rail(x) + 6.9 + 1.5 * Smooth((x - 233) / 6) * (1 - Smooth((x - 256) / 8));
             y += (over - y) * NearRail(x);
@@ -283,11 +283,11 @@ namespace LOP.MapTools
 
         // ── 광차 비탈 ──
         //  바닥의 광차는 열차 칸과 같은 것이 같은 레일 위를 구르고, 바구니는 천장 아래 줄에 걸린 두 바퀴 도르래에 매달려 간다.
-        public const float TubSpeed = -3.5f, TubGap = 10.5f, TubStartX = 449f;
-        public const int TubCount = 6;
+        public const float TubSpeed = -4.2f, TubGap = 4.5f, TubStartX = 449f;
+        public const int TubCount = 14;
         public const float TubLoop = TubGap * TubCount;
-        private static readonly bool[] TubPattern = { false, true, false, true, false, true };
-        public static bool TubHangs(int i) => TubPattern[i];
+        /// <summary>바닥 광차와 매달린 바구니가 하나씩 번갈아 온다.</summary>
+        public static bool TubHangs(int i) => i % 2 == 1;
 
         /// <summary>광차의 앞뒤 바퀴 · 도르래의 앞뒤 바퀴가 가운데에서 떨어진 거리(m).</summary>
         public const float CarAxle = 0.71f, TrolleyAxle = 0.52f;
@@ -329,12 +329,12 @@ namespace LOP.MapTools
         {
             new Mouth(459.2f, 1, false, -63.3f, -67f, 0f, 450.8, -72.5, 452.6, -69.8, 454.6, -67.2, 456.6, -64.9, 458, -63.6, 459.2, -63.3),
             new Mouth(505f, -1, false, -49.6f, -52.5f, 8f),
-            new Mouth(463.5f, 1, true, -54.35f, -58f, 0f, 455.5, -58, 463.5, -58),
+            new Mouth(463.5f, 1, true, -53.35f, -57f, 0f, 455.5, -57, 463.5, -57),
             new Mouth(504.3f, -1, true, -41.4f, -45.15f, 8f, 504.3, -45.15, 505.6, -44.85, 507, -43.9, 508.2, -42.4, 509, -40, 509.6, -35, 510.2, -29, 510.6, -24),
         };
 
         private static readonly double[] HillRail = { 440, -30, 640, -30 };
-        private static readonly double[] HillCable = { 440, -40, 457, -40, 461, -54, 463.5, -54.7, 465.5, -56.00, 468, -64, 480, -90, 640, -90 };
+        private static readonly double[] HillCable = { 440, -40, 457, -40, 461, -53, 463.5, -53.7, 465.5, -55, 468, -64, 480, -90, 640, -90 };
         private const double RailTop = 0.12, CableGap = 0.85;
 
         //  입구로 들어간 뒤에는 점점 깊이 숨는다 — 되돌아가는 순간이 바위에 가린다.

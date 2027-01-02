@@ -112,7 +112,7 @@ namespace LOP.Tests
         {
             var step = new EntranceStep(6, 7, "경기장 내려받는 중", false, 12 * MB, 27 * MB);
             Assert.AreEqual("경기장 내려받는 중 · 12 / 27MB", TitleViewModel.TextOf(step));
-            Assert.AreEqual(12f / 27f, TitleViewModel.RatioOf(step), 0.001f);
+            Assert.AreEqual(0.5f + 0.5f * 12f / 27f, TitleViewModel.RatioOf(step), 0.001f);
         }
 
         [Test]
@@ -126,7 +126,7 @@ namespace LOP.Tests
         public void 다_받아도_단계가_끝나기_전엔_가득_차_보이지_않는다()
         {
             var step = new EntranceStep(6, 7, "경기장 내려받는 중", false, 27 * MB, 27 * MB);
-            Assert.AreEqual(0.95f, TitleViewModel.RatioOf(step), 0.001f);
+            Assert.AreEqual(0.99f, TitleViewModel.RatioOf(step), 0.001f);
         }
 
         [TestCase(UnityWebRequest.Result.ProtocolError, 403, "HTTP/1.1 403 Forbidden", true)]

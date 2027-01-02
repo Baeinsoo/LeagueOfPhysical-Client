@@ -19,28 +19,33 @@ namespace LOP.UI
 
         public TitleViewModel(EntranceProgress progress)
         {
-            Ratio = progress.Step.Select(RatioOf).ToReadOnlyReactiveProperty().AddTo(_disposables);
+            //  받다가 끊기면 받던 파일의 양이 빠진다 — 그래도 막대는 뒤로 가지 않는다.
+            Ratio = progress.Step.Select(RatioOf).Scan(0f, Math.Max).ToReadOnlyReactiveProperty().AddTo(_disposables);
             StepText = progress.Step.Select(TextOf).ToReadOnlyReactiveProperty().AddTo(_disposables);
             ShowProgress = progress.AwaitingInput.Select(w => !w).ToReadOnlyReactiveProperty().AddTo(_disposables);
             TickerText = progress.AwaitingInput.Select(w => w ? TickerAwaiting : TickerBooting).ToReadOnlyReactiveProperty().AddTo(_disposables);
         }
 
-        /// <summary>시작한 단계 수 / 전체. 파일을 받는 단계는 받은 비율. 끝났을 때만 1.</summary>
+        //  앞 절반은 준비, 뒤 절반은 파일 받기. 받을 게 없는 날은 절반쯤에서 바로 로비로 넘어간다.
+        private const float PrepareShare = 0.5f;
+
+        /// <summary>부팅 전체에서 지금 어디쯤인지. 끝났을 때만 1이다.</summary>
         public static float RatioOf(EntranceStep step)
         {
             if (step.Done) return 1f;
-            if (step.TotalBytes > 0) return Math.Min(0.95f, step.DownloadedBytes / (float)step.TotalBytes);
             if (step.Count <= 0 || step.Index < 0) return 0f;
-            float r = (step.Index + 1) / (float)step.Count;
-            //  마지막 단계가 진행 중일 때 100%로 보이면 끝난 것처럼 보인다 — 끝나기 전엔 조금 덜 채운다.
-            return r >= 1f ? 0.95f : r;
+            float prepared = PrepareShare * (step.Index + 1) / step.Count;
+            if (step.TotalBytes <= 0) return prepared;
+            float downloaded = step.DownloadedBytes / (float)step.TotalBytes;
+            //  다 받아도 끝났다고 알리기 전엔 가득 채우지 않는다.
+            return Math.Min(0.99f, prepared + (1f - PrepareShare) * downloaded);
         }
 
         public static string TextOf(EntranceStep step)
         {
             if (step.Count <= 0 || step.Index < 0) return NotStarted;
             if (step.TotalBytes > 0) return $"{step.Label} · {MegabytesText(step.DownloadedBytes, step.TotalBytes)}";
-            return $"{step.Label} · {step.Index + 1} / {step.Count}";
+            return step.Label;
         }
 
         private static string MegabytesText(long downloaded, long total)

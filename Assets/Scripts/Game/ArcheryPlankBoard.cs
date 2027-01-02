@@ -54,6 +54,7 @@ namespace LOP
             public int Points;
             public bool Hit;
             public bool InRound;    // 이번 결과에 들어 있나
+            public bool WasUp;      // 이번 결과를 볼 때까지는 절벽 위에 있었나
             public float FellAt = float.NaN;
             public bool Splashed;
             public float DiffersSince = float.NaN;
@@ -211,7 +212,7 @@ namespace LOP
 
         /// <summary>이번 결과에서 떨어진 사람의 과녁은 꽂힌 화살과 함께 그 라운드가 그려지는 동안 세워 둔다.</summary>
         public bool KeepsTarget(string id, int round)
-            => round == shownRound && id != null && entries.TryGetValue(id, out var e) && e.InRound && e.Loss > 0;
+            => round == shownRound && id != null && entries.TryGetValue(id, out var e) && e.InRound && e.WasUp;
 
         /// <summary>세트: 그 라운드의 결과를 이미 다 봤나.</summary>
         public bool HasSeen(int round) => IsSet && round == shownRound && Showing == false;
@@ -367,6 +368,7 @@ namespace LOP
                     Enlist(p.ShooterId, e = new Entry());
                 }
                 e.InRound = true;
+                e.WasUp = float.IsNaN(e.FellAt);
                 e.Hit = p.Hit;
                 e.Points = p.Points;
                 e.Loss = float.IsNaN(e.FellAt) ? rules.LossOf(p.Points, best, shownRound, tenPush) : 0;

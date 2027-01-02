@@ -19,10 +19,10 @@ namespace LOP
         /// <summary>볼을 꼬집고 있는 시간. 이 뒤에 제자가 비켜난다.</summary>
         public const float PinchHold = 0.22f;
         public const float PinchSeconds = 0.32f;
-        /// <summary>긴 멈춤: 연속 뺨이 끝나고 볼 당기기가 시작되는 때, 당기는 길이.</summary>
-        public const float PullStart = 0.95f;
-        public const float PullSeconds = 0.5f;
-        public const float SlapEvery = 0.13f;
+        /// <summary>틀렸을 때 제자가 내 볼을 잡고 있는 시간. 이 뒤에 놓아서 출렁인다.</summary>
+        public const float MissHold = 0.34f, LongMissHold = 1.3f;
+        /// <summary>길게 당길 때 이 간격으로 한 번씩 더 잡아 늘인다.</summary>
+        public const float TugEvery = 0.4f;
         public const float AsideSeconds = 0.74f;
 
         public static float MissSeconds(bool longStun) =>
@@ -42,10 +42,25 @@ namespace LOP
         /// <summary>당겼다 놓은 볼의 출렁임.</summary>
         public static float Boing(float t) => Mathf.Exp(-t * 7f) * Mathf.Cos(t * 34f);
 
-        public static float Pull(float t) => 0.25f + 0.42f * Out(t / 0.5f) + 0.1f * Mathf.Sin(t * 16f);
+        public static float HoldSeconds(bool longMiss) => longMiss ? LongMissHold : MissHold;
 
-        /// <summary>연속 뺨에서 지금 때리는 쪽. 1 또는 -1.</summary>
-        public static int SlapSide(float missAge) => Mathf.FloorToInt(missAge / SlapEvery) % 2 == 1 ? 1 : -1;
+        /// <summary>잡힌 볼이 늘어난 정도(0 = 그대로). 짧으면 한 번 쭉, 길면 세 번에 나눠 점점 더. 놓으면 출렁이다 돌아온다.</summary>
+        public static float CheekStretch(float missAge, bool longMiss)
+        {
+            float hold = HoldSeconds(longMiss);
+            if (missAge >= hold) return Boing(missAge - hold) * (longMiss ? 0.3f : 0.18f);
+            if (!longMiss) return 0.45f * Out(missAge / 0.16f);
+            int tug = Mathf.Min(2, Mathf.FloorToInt(missAge / TugEvery));
+            return 0.3f * (tug + Out((missAge - tug * TugEvery) / 0.16f));
+        }
+
+        /// <summary>길게 당기는 동안 두 볼이 엇갈려 위아래로 흔들리는 양.</summary>
+        public static float Wiggle(float missAge, bool longMiss, int side) =>
+            longMiss && missAge < LongMissHold ? Mathf.Sin(missAge * 19f) * 0.12f * side : 0f;
+
+        /// <summary>벌주는 제자의 손이 가는 자리(제자 좌표). 카메라를 돌아본 선수의 볼 끝이다.</summary>
+        public static Vector3 CheekGrip(int side, float stretch, float wiggle) =>
+            new Vector3(side * (0.42f + stretch * 0.75f), 1.12f + wiggle, 2.35f);
 
         public static float CameraBack(float aspect) => aspect < 1.5f ? 1f + (1.5f - aspect) * 1.25f : 1f;
     }

@@ -28,6 +28,7 @@ namespace LOP
             public bool Mine;
             public Transform Root;
             public PalmRacer Racer;
+            public GameObject Dressed;
             public float Shown;
             public bool Placed;
             public readonly List<PalmPupil> Queue = new List<PalmPupil>();
@@ -43,6 +44,9 @@ namespace LOP
         private readonly GameFramework.Runner.IRunner runner;
         private readonly ActorRegistry actors;
         private readonly CameraController cameraController;
+        private readonly GameFramework.World.EntityRegistry entityRegistry;
+        private readonly CosmeticCatalog catalog;
+        private readonly AppearanceColorPalette colors;
         private readonly PalmFxTracker tracker = new PalmFxTracker();
         private readonly List<PalmFxEvent> events = new List<PalmFxEvent>();
         private readonly List<PalmPlayer> players = new List<PalmPlayer>();
@@ -70,8 +74,12 @@ namespace LOP
         /// <summary>그림에서 방금 일어난 일. 소리와 HUD가 듣는다.</summary>
         public event Action<PalmFxEvent> Fx;
 
-        public PalmStage(PalmClientState state, GameFramework.Runner.IRunner runner, ActorRegistry actors, CameraController cameraController)
+        public PalmStage(PalmClientState state, GameFramework.Runner.IRunner runner, ActorRegistry actors, CameraController cameraController,
+                         GameFramework.World.EntityRegistry entityRegistry, CosmeticCatalog catalog, AppearanceColorPalette colors)
         {
+            this.entityRegistry = entityRegistry;
+            this.catalog = catalog;
+            this.colors = colors;
             this.state = state;
             this.runner = runner;
             this.actors = actors;
@@ -208,9 +216,21 @@ namespace LOP
                 lane.Aside.RemoveAt(i);
             }
 
-            if (actors != null && actors.TryGet(lane.EntityId, out var actor)) lane.Racer.Borrow(actor.visualGameObject);
+            if (actors != null && actors.TryGet(lane.EntityId, out var actor))
+            {
+                Dress(lane, actor.visualGameObject);
+                lane.Racer.Borrow(actor.visualGameObject);
+            }
             lane.Racer.Pose(now, p.Done);
             DrawFaces(lane, p, open, tick, now);
+        }
+
+        //  고른 옷·머리·살색·모자·표정을 입힌다. 이 맵에는 그 일을 하는 다른 그림 코드가 없다.
+        private void Dress(Lane lane, GameObject visual)
+        {
+            if (visual == null || lane.Dressed == visual) return;
+            lane.Dressed = visual;
+            if (ChibiDresser.IsChibi(visual)) ChibiDresser.Dress(visual, null, entityRegistry?.Get(lane.EntityId)?.Get<PlayerLook>(), catalog, colors);
         }
 
         /// <summary>지금 보여 줄 문제. 벌을 받는 동안엔 방금 틀린 문제를 그대로 둔다(HUD가 그 정답을 알려 준다).</summary>

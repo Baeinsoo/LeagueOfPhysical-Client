@@ -42,7 +42,7 @@ namespace LOP.UI
         private int soundedCount = -1;
         private bool soundedGo;
         private float now, popAt = -100f, popSeconds = 1f, missAt = -100f;
-        private int longStage;
+        private bool released = true;
 
         public PalmHudViewModel(PalmClientState state, GameFramework.Runner.IRunner runner, GameFramework.World.EntityRegistry entityRegistry,
             BrickWallSwipeInput swipeInput, PalmStage stage, CameraController cameraController, MatchStartState startState, PalmAudio sound)
@@ -160,7 +160,7 @@ namespace LOP.UI
         private void OnFx(PalmFxEvent e)
         {
             if (!e.Mine) return;
-            if (e.Kind != PalmFxKind.Finish) longStage = 0;
+            if (e.Kind != PalmFxKind.Finish) released = true;
             switch (e.Kind)
             {
                 case PalmFxKind.Clap:
@@ -168,21 +168,22 @@ namespace LOP.UI
                     if (e.Streak == 5 || (e.Streak > 0 && e.Streak % 10 == 0)) Pop(e.Streak + "연속!", Sand, 0.6f);
                     else if (e.Kind == PalmFxKind.Pinch) Pop("쭈욱!", Sand, 0.45f);
                     break;
-                case PalmFxKind.Miss: Pop("짝!", Cream, 0.5f); break;
+                case PalmFxKind.Miss: Pop("꼬집!", Cream, 0.5f); break;
                 case PalmFxKind.LongMiss:
-                    Pop("따다다닥!", Blush, 0.9f);
+                    Pop("쭈우우욱", Blush, PalmMotion.LongMissHold);
                     missAt = Time.time;
-                    longStage = 1;
+                    released = false;
                     break;
                 case PalmFxKind.Finish: Pop("돌파!", Sand, 1.4f); break;
             }
         }
 
-        //  연속 뺨 → 볼 당기기 → 놓기에 맞춰 외침을 바꾼다.
+        //  길게 당기던 볼을 놓을 때 외침을 바꾼다.
         private void StepLongMiss()
         {
-            if (longStage == 1 && now - missAt >= PalmMotion.PullStart) { longStage = 2; Pop("쭈우욱", Blush, 0.5f); }
-            else if (longStage == 2 && now - missAt >= PalmMotion.PullStart + PalmMotion.PullSeconds) { longStage = 0; Pop("뽀용!", Sand, 0.6f); }
+            if (released || now - missAt < PalmMotion.LongMissHold) return;
+            released = true;
+            Pop("뽀용!", Sand, 0.5f);
         }
 
         private void Pop(string text, Color color, float seconds)

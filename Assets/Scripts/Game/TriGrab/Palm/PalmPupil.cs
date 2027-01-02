@@ -108,25 +108,19 @@ namespace LOP
             }
         }
 
-        //  짧게 틀리면 그쪽 손으로 한 번. 연달아 틀리면 두 손을 번갈아 0.95초, 그다음 두 볼을 잡아당긴다.
+        //  짧게 틀리면 그쪽 손으로 한 볼만, 연달아 틀리면 두 손으로 두 볼을 잡아 늘인다.
         private static void Punish(int s, float m, bool longMiss, int missSide, ref Vector3 at, ref float scale, ref float yaw, ref float roll)
         {
-            if (longMiss && m >= PalmMotion.PullStart)
-            {
-                float t = m - PalmMotion.PullStart;
-                if (t >= PalmMotion.PullSeconds) return;
-                float a = Mathf.Clamp01(t / 0.09f);
-                var grip = new Vector3(s * (0.42f + PalmMotion.Pull(t)), 1.08f + FaceLift + Mathf.Sin(t * 19f + (s > 0 ? Mathf.PI : 0f)) * 0.17f, 2.35f);
-                at = Vector3.Lerp(at, grip, a);
-                scale = Mathf.Lerp(scale, 0.42f, a);
-                yaw = -s * 1.35f * a;
-                roll = s * -1.2f * a;
-                return;
-            }
-            float slap = longMiss ? (PalmMotion.SlapSide(m) == s ? 1f : 0.35f)
-                : s == missSide ? Mathf.Sin(Mathf.Clamp01(m / 0.24f) * Mathf.PI) : 0f;
-            at = Vector3.Lerp(at, new Vector3(s * 0.35f, 1.1f + FaceLift, 1.75f), slap);
-            yaw = -s * 1.2f * slap;
+            float hold = PalmMotion.HoldSeconds(longMiss);
+            if (!longMiss && s != missSide) return;
+            //  다가가 잡고, 놓으면 돌아온다.
+            float a = PalmMotion.Out(m / 0.08f) * (1f - Mathf.Clamp01((m - hold) / 0.12f));
+            if (a <= 0f) return;
+            var grip = PalmMotion.CheekGrip(s, PalmMotion.CheekStretch(Mathf.Min(m, hold - 0.001f), longMiss), PalmMotion.Wiggle(m, longMiss, s));
+            at = Vector3.Lerp(at, grip, a);
+            scale = Mathf.Lerp(scale, 0.42f, a);
+            yaw = -s * 1.35f * a;
+            roll = s * -1.2f * a;
         }
 
         public void StartAside(int side, bool pinched, float now)

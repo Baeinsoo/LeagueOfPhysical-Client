@@ -127,6 +127,7 @@ namespace LOP.Tests
         [TestCase(true, 0f, 1f, FlappyCrashSide.Above)]
         public void 닿은_쪽으로_눌린다(bool rock, float x, float y, FlappyCrashSide expected)
         {
+            Mine();
             var go = Box(0.05f);
             go.transform.position = Far + new Vector3(0f, 0.45f, 0f) + new Vector3(x, y, 0f);
             if (rock) go.AddComponent<FlappyRockfall>();
@@ -143,12 +144,23 @@ namespace LOP.Tests
             Assert.AreEqual(expected == FlappyCrashSide.Above, FlappyCrashPose.At(kind, side, 0.7f, 1.2f).Bump > 0.5f, "머리 혹");
         }
 
-        //  남의 새는 늦은 화면이라 바위가 벌써 발밑으로 지나가 있다.
-        [Test]
-        public void 이미_지나간_바위는_위에서_맞은_것이다()
+        private void Mine()
+        {
+            var me = new GameFramework.World.Entity("a");
+            me.Add(new GameFramework.World.Simulated());
+            me.Add(new GameFramework.World.Transform { Position = new System.Numerics.Vector3(Far.x, Far.y, Far.z) });
+            registry.Add(me);
+        }
+
+        //  남의 새는 늦은 화면이라 바위가 벌써 몸과 겹치거나 발밑으로 지나가 있다.
+        [TestCase(0f, -1.3f)]
+        [TestCase(0f, -1f)]
+        [TestCase(0f, -0.5f)]
+        [TestCase(0.9f, -0.3f)]
+        public void 남의_새를_친_바위는_늘_위에서_맞은_것이다(float x, float y)
         {
             var go = Box(1f);
-            go.transform.position = Far + new Vector3(0f, 0.45f - 0.45f - 0.8f - 0.5f, 0f);
+            go.transform.position = Far + new Vector3(x, 0.45f + y, 0f);
             go.AddComponent<FlappyRockfall>();
             Physics.SyncTransforms();
             Assert.AreEqual(FlappyCrashKind.Rock, Crash());

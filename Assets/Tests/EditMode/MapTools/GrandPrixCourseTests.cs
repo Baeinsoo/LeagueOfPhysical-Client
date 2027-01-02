@@ -200,6 +200,17 @@ public class GrandPrixCourseTests
         }
     }
 
+    //  더 좁히면 천천히(초당 2.5번) 누르는 사람에게 길이 없는 박자가 생긴다 — 바꾸면 통과 검사를 다시 돌린다.
+    [Test]
+    public void 비탈의_바구니_밑과_광차_위는_정한_만큼_비어_있다()
+    {
+        for (double x = 466.5; x <= 502; x += 0.25)
+        {
+            Assert.Greater(GrandPrixCourse.TubY(1, x) - 1.4 - GrandPrixCourse.Floor(x), x < 478 ? 4.9 : 3.4, $"바구니 밑 x={x}");
+            Assert.Greater(GrandPrixCourse.Ceil(x) - GrandPrixCourse.TubY(0, x) - GrandPrixCourse.CarHeight, x < 478 ? 5.9 : 4.8, $"광차 위 x={x}");
+        }
+    }
+
     [Test]
     public void 비탈의_광차는_레일에_얹히고_바구니는_줄에_매달려_있다()
     {
@@ -207,7 +218,7 @@ public class GrandPrixCourseTests
         for (double x = 461; x <= 499; x += 0.25)
         {
             Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}");
-            if (x < 466) { continue; }   // 들어가는 입구 앞에서는 줄이 휜다
+            if (x < 463.5) { continue; }   // 바구니가 바위 속이다
             //  핀은 바구니 바로 위에 있고, 거기서 막대를 따라 줄까지의 거리는 늘 같다.
             double pin = GrandPrixCourse.TubY(basket, x) + GrandPrixCourse.BasketDrop, near = double.MaxValue;
             for (double d = -1; d <= 1; d += 0.01)
@@ -216,7 +227,7 @@ public class GrandPrixCourseTests
                 near = Math.Min(near, Math.Sqrt(d * d + Math.Pow(pin - (a + b) / 2, 2)));
             }
             Assert.AreEqual(GrandPrixCourse.TrolleyPin, near, 0.02, $"바구니 x={x}");
-            if (x < 502.5) { Assert.Less(GrandPrixCourse.Cable(x), GrandPrixCourse.Ceil(x) - 0.5, "줄은 천장 바위 아래에 있다"); }   // 입구에 닿기 3 m 안에서는 줄이 바위로 들어간다
+            if (x > 466 && x < 502.5) { Assert.Less(GrandPrixCourse.Cable(x), GrandPrixCourse.Ceil(x) - 0.5, "줄은 천장 바위 아래에 있다"); }   // 입구에 닿기 3 m 안에서는 줄이 바위로 들어간다
         }
     }
 

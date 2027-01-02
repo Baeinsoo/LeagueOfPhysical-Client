@@ -112,9 +112,13 @@ namespace LOP
             var entity = entityRegistry.Get(look.Id);
             var simulated = entity != null && entity.Has<GameFramework.World.Simulated>() ? entity.Get<GameFramework.World.Transform>() : null;
             var up = Vector3.up * config.BodyRadius;
-            return simulated != null
-                ? CrashAt(simulated.Position.ToUnity() + up, MyTouchGap, MyWallGap)
-                : CrashAt(look.Visual.position + up, TouchGap, WallGap);
+            if (simulated != null)
+            {
+                return CrashAt(simulated.Position.ToUnity() + up, MyTouchGap, MyWallGap);
+            }
+            var (kind, side) = CrashAt(look.Visual.position + up, TouchGap, WallGap);
+            //  남의 새를 친 바위는 벌써 몸 옆이나 발밑까지 내려가 있다. 지금 자리로 정하지 않는다 — 바위는 위에서 떨어진다.
+            return (kind, kind == FlappyCrashKind.Rock ? FlappyCrashSide.Above : side);
         }
 
         private (FlappyCrashKind, FlappyCrashSide) CrashAt(Vector3 center, float touchGap, float touchedWallGap)
@@ -156,8 +160,7 @@ namespace LOP
             {
                 return (FlappyCrashKind.Wall, wallSide);
             }
-            //  벌써 떠난 바위의 지금 자리는 맞은 쪽이 아니다 — 바위는 위에서 떨어진다.
-            return (mover, mover == FlappyCrashKind.Rock ? FlappyCrashSide.Above : moverSide);
+            return (mover, moverSide);
         }
 
         private static FlappyCrashSide SideOf(Vector3 nearest, Collider collider, Vector3 center)

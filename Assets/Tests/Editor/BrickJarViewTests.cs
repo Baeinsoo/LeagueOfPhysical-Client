@@ -690,6 +690,31 @@ namespace LOP.Tests
             Assert.IsTrue(s.View.Mine.Asks(s.State.Me));
         }
 
+        //  빨라진 만큼 읽을 시간이 늘면 콤보 잇기가 쉬워진다. 글자가 내려앉을 때 남은 덤은 0.48~0.56초 걸리던 때와 같아야 한다.
+        [TestCase(4, 0.04f)]
+        [TestCase(10, 0f)]
+        [TestCase(17, -0.04f)]
+        [TestCase(-1, 0.37f)]
+        public void 글자가_내려앉은_뒤_읽을_시간은_빨라지기_전과_같다(int combo, float spare)
+        {
+            using var s = new Stage();
+            var me = s.State.Me;
+            if (combo >= 0) Mega(s, combo);
+            else
+            {
+                me.Idx = 20;
+                me.BigHp = 1;
+                me.Combo = 3;
+                s.Run(0.5f);
+                s.Strike(me, true);
+            }
+            s.Run(0.1f);
+            for (int i = 0; i < 60 && (s.View.Mine.Tower.Drop > 0f || !s.View.Mine.Asks(me)); i++) s.Run(Dt);
+            bool levelUp = me.FuseUntilTick - me.LastTick > BrickConfig.FuseTicks(me.Combo) + BrickConfig.LevelUpTicks;
+            float extra = BrickJarRead.FuseSeconds(me, s.Tick) - BrickConfig.FuseTicks(me.Combo) * Dt - (levelUp ? BrickConfig.LevelUpTicks * Dt : 0f);
+            Assert.AreEqual(spare, extra, 0.05f);
+        }
+
         [Test]
         public void 큰_장독을_깨도_다음_글자가_금방_내려앉는다()
         {

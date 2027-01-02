@@ -37,7 +37,7 @@ namespace LOP
             /// <summary>망치가 다 찼고 깨질 층들이 달아오른 정도의 기준 시각(없으면 큰 값).</summary>
             public float GlowFrom;
             /// <summary>깨질 층이 속에서부터 환해지기 시작한 때와 층 수.</summary>
-            public float SwellFrom;
+            public float SwellFrom, SwellUntil;
             public int SwellFloors;
             /// <summary>별이 다 찼을 때 달아오를 층 수.</summary>
             public int GlowFloors;
@@ -331,9 +331,8 @@ namespace LOP
             bool glows = i < m.GlowFloors && since > 0f && !BigBelow(i);
             if (glows) Glowing++;
             float pop = glows ? Mathf.Clamp01(1f - since / 0.14f) : 0f;
-            float swellFor = mine ? BrickJarTiming.BoomAt(BrickJarTiming.TopTier) - BrickJarTiming.Hit : BrickJarTiming.OthersBoom - BrickJarTiming.Hit + 0.02f;
             float swellSince = m.Time - m.SwellFrom;
-            float swell = i < m.SwellFloors && swellSince >= 0f && swellSince < swellFor ? Mathf.Clamp01((swellSince - i * 0.012f) / 0.04f) : 0f;
+            float swell = i < m.SwellFloors && swellSince >= 0f && m.Time < m.SwellUntil ? Mathf.Clamp01((swellSince - i * 0.012f) / 0.04f) : 0f;
 
             var glow = swell > 0f ? new Color(1.9f, 0.55f, 0.06f) * swell
                 : glows ? new Color(1.1f, 0.5f, 0.06f) * (0.8f + 0.35f * Mathf.Sin(m.Time * 13f - i) + 2.2f * pop) : Color.clear;

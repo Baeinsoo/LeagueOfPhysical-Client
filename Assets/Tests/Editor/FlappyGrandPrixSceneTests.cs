@@ -240,11 +240,8 @@ public class FlappyGrandPrixSceneTests
                     if (dx < 0f || dx > wide + 2f) { continue; }
                     float tip = side * (float)GrandPrixCourse.TubY(i, x) - reach, wall = side * (float)(side > 0f ? GrandPrixCourse.Ceil(x) : GrandPrixCourse.Floor(x));
                     bool open = tip < wall - 0.5f;
-                    bool Lamp(float at, float lead)
-                        => x > at && x < at + lead && Mathf.Abs(at - px) < wide
-                           && Mathf.Abs((float)(side > 0f ? GrandPrixCourse.Ceil(at) : GrandPrixCourse.Floor(at)) + side * 0.6f - (float)GrandPrixCourse.CameraY(px)) < half;
-                    bool lamp = Lamp(GrandPrixCourse.TubExitX, GrandPrixCourse.TubExitLead)
-                        || (side > 0f ? Lamp(GrandPrixCourse.BasketOut.from - 0.7f, GrandPrixCourse.BasketExitLead) : Lamp(GrandPrixCourse.CartOut.from - 0.7f, GrandPrixCourse.CartExitLead));
+                    bool lamp = GrandPrixCourse.Mouths.Any(m => m.Lead > 0f && m.Up == side > 0f && x > m.Face && x < m.Face + m.Lead
+                        && Mathf.Abs(m.Face - px) < wide && Mathf.Abs(m.LampY - (float)GrandPrixCourse.CameraY(px)) < half);
                     if (lamp || (open && dx < wide && tip < side * (float)GrandPrixCourse.CameraY(px) + half - 0.7f)) { if (seen < 0f) { seen = t; } }
                     else if (dx > 1.8f) { seen = -1f; }
                     if (open && dx <= 1.8f && dx > 1.35f)
@@ -271,7 +268,7 @@ public class FlappyGrandPrixSceneTests
             Transform[] all = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray();
             Transform[] lamps = all.Where(t => t.name.StartsWith(FlappyGrandPrixFx.BeaconPrefix)).ToArray();
             Assert.Greater(lamps.Length, 70, "승강기 칸마다 둘, 낙석마다 하나, 드릴마다 한 벌");
-            Assert.AreEqual(4, lamps.Count(t => t.name.StartsWith(FlappyGrandPrixFx.BeaconPrefix + FlappyGrandPrixFx.ExitLamp)), "광차와 바구니가 바위에서 나오는 자리 — 비탈 끝과 언덕");
+            Assert.AreEqual(3, lamps.Count(t => t.name.StartsWith(FlappyGrandPrixFx.BeaconPrefix + FlappyGrandPrixFx.ExitLamp)), "광차와 바구니가 바위에서 나오는 자리 — 비탈 끝과 언덕");
             foreach (Transform lamp in lamps)
             {
                 var glow = lamp.Find(FlappyGrandPrixFx.GlowName)?.GetComponent<MeshRenderer>();

@@ -60,6 +60,21 @@ namespace LOP.MapTools
 
         public static double Ceil(double x)
         {
+            double y = OpenCeil(x);
+            foreach (Mouth m in Mouths) { if (m.Up && m.Covers(x)) { y = Lower(y, m.Rock(x), MouthBlend); } }
+            return y;
+        }
+
+        public static double Floor(double x)
+        {
+            double y = OpenFloor(x);
+            foreach (Mouth m in Mouths) { if (m.Up == false && m.Covers(x)) { y = -Lower(-y, -m.Rock(x), MouthBlend); } }
+            return y;
+        }
+
+        //  갱도 입구의 바위를 붙이기 전 통로 선.
+        private static double OpenCeil(double x)
+        {
             double y = Mid(x) + Curve(UpPoints, x, ease: false);
             if (x > 509) { y += Math.Min(30, (x - 509) * 6); }
             double over = Rail(x) + 6.9 + 1.5 * Smooth((x - 233) / 6) * (1 - Smooth((x - 256) / 8));
@@ -68,8 +83,10 @@ namespace LOP.MapTools
             return y + (Rail(x) + 3.2 - y) * closed;
         }
 
-        public static double Floor(double x)
+        private static double OpenFloor(double x)
         {
+            //  마지막 입구는 비탈을 평평하게 파고들어 간다. 바위를 솟게 하면 그 위로 바구니가 지날 때 틈이 없다.
+            if (x > CutFrom && x < CutTo) { return CutY; }
             double y = Mid(x) + Curve(DownPoints, x, ease: false);
             y += (Rail(x) - 4.75 - y) * NearRail(x);
             double closed = Shut(BedClosed, x);
@@ -261,7 +278,7 @@ namespace LOP.MapTools
 
         // ── 광차 비탈 ──
         //  바닥의 광차는 열차 칸과 같은 것이 같은 레일 위를 구르고, 바구니는 천장 아래 줄에 걸린 두 바퀴 도르래에 매달려 간다.
-        public const float TubSpeed = -3.5f, TubGap = 10.5f, TubStartX = 446f;
+        public const float TubSpeed = -3.5f, TubGap = 10.5f, TubStartX = 449f;
         public const int TubCount = 6;
         public const float TubLoop = TubGap * TubCount;
         private static readonly bool[] TubPattern = { false, true, false, true, true, false };
@@ -271,25 +288,64 @@ namespace LOP.MapTools
         public const float CarAxle = 0.71f, TrolleyAxle = 0.52f;
         /// <summary>도르래 회전 핀이 줄에서 올라간 높이, 핀에서 바구니 가운데까지의 길이(m).</summary>
         public const float TrolleyPin = 0.36f, BasketDrop = 2.08f;
-        /// <summary>광차와 바구니가 바위에서 나오는 자리(경고등이 서는 x)와, 등이 미리 깜박이기 시작하는 거리(m) — 1.1~1.3초 전이다.</summary>
-        public const float TubExitX = 500.5f, TubExitLead = 6f;
-        /// <summary>급한 내리막에서는 광차와 바구니를 못 피한다(1~2초 앞서 자리를 잡아야 했다). 그래서 레일은 언덕 속을, 줄은 천장 바위 속을 지난다.
-        /// 들어가는 자리와 다시 나오는 자리의 (왼쪽, 오른쪽) x.</summary>
-        public static readonly (float from, float to) CartIn = (475.4f, 477.9f), CartOut = (466.4f, 470.3f), BasketIn = (480.7f, 486.6f), BasketOut = (462.3f, 470f);
-        /// <summary>언덕에서 다시 나오는 자리의 경고등이 미리 깜박이기 시작하는 거리(m) — 나오기 1.5~2초 전이다.</summary>
-        public const float CartExitLead = 11f, BasketExitLead = 13f;
-        private static readonly double[] HillRail = { 440, -30, 465.9, -61.3, 470, -61.3, 473, -64.6, 479.2, -64.6, 481, -50, 500, -30, 640, -30 };
-        private static readonly double[] HillCable = { 440, -40, 472, -40, 479, -51.9, 488, -51.9, 494, -65, 640, -90 };
+        //  급한 내리막에서는 광차와 바구니를 못 피한다(1~2초 앞서 자리를 잡아야 했다). 그래서 레일은 언덕 속을, 줄은 천장 바위 속을 지나고,
+        //  드나드는 자리마다 통나무로 받친 갱도 입구가 있다. 입구의 바위는 통로 선 자체라 부딪히는 면과 그림이 같다.
+        /// <summary>갱도 입구 하나.</summary>
+        public readonly struct Mouth
+        {
+            /// <summary>입구 면의 x와, 들보 윗면·기둥 발의 높이.</summary>
+            public readonly float Face, Top, Foot;
+            /// <summary>입구가 열린 쪽(-1 왼쪽, +1 오른쪽). 천장에 달렸으면 <see cref="Up"/>.</summary>
+            public readonly int Opens;
+            public readonly bool Up;
+            /// <summary>나오는 입구의 경고등이 미리 깜박이기 시작하는 거리(m). 들어가는 입구는 0.</summary>
+            public readonly float Lead;
+            private readonly double[] rock;
+
+            public Mouth(float face, int opens, bool up, float top, float foot, float lead, params double[] rock)
+            {
+                Face = face; Opens = opens; Up = up; Top = top; Foot = foot; Lead = lead; this.rock = rock;
+            }
+
+            public float LampY => Up ? Foot - 0.45f : Top + 0.45f;
+
+            public bool Covers(double x) => rock.Length > 0 && x >= rock[0] && x <= rock[rock.Length - 2];
+            /// <summary>입구를 덮은 바위의 통로 쪽 높이(<see cref="Covers"/>인 x에서만).</summary>
+            public double Rock(double x) => Smoothed(rock, x);
+        }
+
+        //  입구의 바위가 원래 바위와 만나는 골을 둥글게 잇는 폭(m).
+        private const double MouthBlend = 1.4;
+        private const double CutFrom = 500.1, CutTo = 505, CutY = -52.5;
+
+        public static readonly Mouth[] Mouths =
+        {
+            new Mouth(456.4f, 1, false, -65.5f, -69.1f, 0f, 451.4, -72.2, 452.8, -68.9, 454, -66.6, 455.2, -65.6, 456.4, -65.5),
+            new Mouth(466.3f, -1, false, -58.5f, -61.75f, 11f, 466.3, -58.5, 467.6, -58.5, 469, -58.8, 470.6, -60),
+            new Mouth(477.9f, 1, false, -61.75f, -64.8f, 0f, 473, -61, 475, -61.55, 476.5, -61.75, 477.9, -61.75),
+            new Mouth(505f, -1, false, -49.6f, -52.5f, 6f),
+            new Mouth(485.7f, 1, true, -51.8f, -55.45f, 0f, 474, -44, 477, -53.6, 479, -55.3, 481, -55.45, 485.7, -55.45),
+            new Mouth(504.3f, -1, true, -41.4f, -45.15f, 6f, 504.3, -45.15, 505.6, -44.85, 507, -43.9, 508.2, -42.4, 509, -40, 509.6, -35, 510.2, -29, 510.6, -24),
+        };
+
+        private static readonly double[] HillRail = { 440, -30, 465.7, -61.68, 470, -61.68, 473, -64.6, 479.2, -64.6, 481, -50, 500, -30, 640, -30 };
+        private static readonly double[] HillCable = { 440, -40, 472, -40, 479, -51.9, 491, -51.9, 495, -65, 640, -90 };
         private const double RailTop = 0.12, CableGap = 0.85;
 
-        /// <summary>양 끝에서 레일은 땅속으로, 줄은 천장 속으로 들어가는 깊이 — 되돌아가는 순간이 바위에 가린다.</summary>
-        private static double TubHide(double x) => 9 * (1 - Smooth((x - 454) / 6)) + 9 * Smooth((x - 500) / 6);
+        //  입구로 들어간 뒤에는 점점 깊이 숨는다 — 되돌아가는 순간이 바위에 가린다.
+        private static double Sink(double past) => past > 0 ? past * past * 0.6 : 0;
 
         /// <summary>광차가 구르는 레일 윗면.</summary>
-        public static double TubRail(double x) => Lower(Floor(x) + RailTop - TubHide(x), Curve(HillRail, x, ease: false), 0.5);
+        public static double TubRail(double x)
+            => x > CutFrom ? CutY + RailTop : Lower(OpenFloor(x) + RailTop - Sink(456.4 - x), Curve(HillRail, x, ease: false), 0.5);
 
         /// <summary>바구니 도르래가 구르는 줄.</summary>
-        public static double Cable(double x) => -Lower(-(Ceil(x) - CableGap + TubHide(x)), -Curve(HillCable, x, ease: false), 0.8);
+        public static double Cable(double x)
+        {
+            //  마지막 입구에서는 줄이 천장 쪽으로 조금 붙어, 바구니 밑이 기둥 발 아래로 나오지 않는다.
+            double near = 0.4 * Smooth((x - 500.5) / 3);
+            return -Lower(-(OpenCeil(x) - CableGap + near + Sink(x - 504.6)), -Curve(HillCable, x, ease: false), 1.6);
+        }
 
         /// <summary>i번째 길의 높이: 광차는 레일 윗면, 바구니는 바구니 가운데.</summary>
         public static double TubY(int i, double x) => TubHangs(i) ? BasketY(x) : TubRail(x);
@@ -335,6 +391,14 @@ namespace LOP.MapTools
             while (i < p.Length - 2 && p[i] < x) { i += 2; }
             double u = Math.Max(0, Math.Min(1, (x - p[i - 2]) / (p[i] - p[i - 2])));
             return p[i - 1] + (p[i + 1] - p[i - 1]) * (ease ? Smooth(u) : u);
+        }
+
+        //  꺾은선을 0.4 m 폭으로 살짝 둥글린다. 양 끝은 그대로 둔다 — 입구 면은 곧게 선다.
+        private static double Smoothed(double[] p, double x)
+        {
+            double w = Math.Min(0.2, Math.Min(x - p[0], p[p.Length - 2] - x)), y = 0;
+            for (int k = -2; k < 3; k++) { y += Curve(p, x + k * w * 0.5, ease: false); }
+            return y / 5;
         }
 
         private static double Smooth(double u)

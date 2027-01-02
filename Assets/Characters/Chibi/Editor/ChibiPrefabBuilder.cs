@@ -8,7 +8,7 @@ namespace LOP.CharacterEditor
     /// <summary>
     /// 선수 몸 프리팹을 처음부터 만든다(몇 번 돌려도 같은 결과). 스크립트는 붙이지 않는다 — 서버도 로드한다.
     /// 모델 파일 하나에 뼈대 하나와 두 캐릭터의 부위(머리·머리카락·살·윗옷·바지·신발·고글)가 들어 있고, 이름 끝(_Boy/_Girl)으로 가른다(<see cref="LOP.ChibiBodyStyles"/>).
-    /// 동작(Idle·Run·Happy·Sad·Fall)은 이 몸에 맞춰 손본 클립이 Anim 폴더에 있다 — 여기서는 꽂기만 한다. 하늘 자세만 <see cref="ChibiSkyPoses"/>가 만든다.
+    /// 동작(Idle·Run·Happy·HappyTwirl·Sad·Fall)은 이 몸에 맞춰 손본 클립이 Anim 폴더에 있다 — 여기서는 꽂기만 한다. 하늘 자세만 <see cref="ChibiSkyPoses"/>가 만든다.
     /// </summary>
     public static class ChibiPrefabBuilder
     {
@@ -278,6 +278,9 @@ namespace LOP.CharacterEditor
             AddRunSpeed(c, run);
             var happy = sm.AddState("Happy");
             happy.motion = Clip("Happy");
+            //  Happy 상태는 이름과 클립을 그대로 둔다 — 브레인 러시가 이름으로 틀고, 선수 소개가 클립을 쓴다(둘 다 돌면 안 된다).
+            var twirl = sm.AddState("HappyTwirl");
+            twirl.motion = Clip("HappyTwirl");
             var sad = sm.AddState("Sad");
             sad.motion = Clip("Sad");
             var fall = sm.AddState("Fall");
@@ -295,12 +298,15 @@ namespace LOP.CharacterEditor
             AddSkyPoses(c, sm, fall);
             idle.AddTransition(run).AddCondition(AnimatorConditionMode.If, 0, "Run");
             run.AddTransition(idle).AddCondition(AnimatorConditionMode.IfNot, 0, "Run");
-            foreach (var (state, trigger) in new[] { (happy, "Happy"), (sad, "Sad") })
+            foreach (var (state, trigger) in new[] { (twirl, "Happy"), (sad, "Sad") })
             {
                 var enter = sm.AddAnyStateTransition(state);
                 enter.AddCondition(AnimatorConditionMode.If, 0, trigger);
                 enter.canTransitionToSelf = false;
                 enter.duration = 0.1f;
+            }
+            foreach (var state in new[] { happy, twirl, sad })
+            {
                 var back = state.AddTransition(idle);
                 back.hasExitTime = true;
                 back.exitTime = 1f;

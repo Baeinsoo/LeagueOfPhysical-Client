@@ -78,6 +78,9 @@ namespace LOP.MapTools
         private static double OpenCeil(double x)
         {
             double y = Mid(x) + Curve(UpPoints, x, ease: false);
+            //  광차 비탈: 첫 오르막은 광차와 바구니가 잇달아 오므로 조금 높이고, 마지막 오르막은 바구니 밑 틈이 파이프만큼 좁게 낮춘다.
+            y += 0.7 * Smooth((x - 459) / 4) * (1 - Smooth((x - 473) / 3));
+            y -= 1.3 * Smooth((x - 487) / 4) * (1 - Smooth((x - 499.5) / 4));
             if (x > 509) { y += Math.Min(30, (x - 509) * 6); }
             double over = Rail(x) + 6.9 + 1.5 * Smooth((x - 233) / 6) * (1 - Smooth((x - 256) / 8));
             y += (over - y) * NearRail(x);
@@ -280,10 +283,10 @@ namespace LOP.MapTools
 
         // ── 광차 비탈 ──
         //  바닥의 광차는 열차 칸과 같은 것이 같은 레일 위를 구르고, 바구니는 천장 아래 줄에 걸린 두 바퀴 도르래에 매달려 간다.
-        public const float TubSpeed = -5f, TubGap = 9f, TubStartX = 449f;
-        public const int TubCount = 7;
+        public const float TubSpeed = -5f, TubGap = 10.5f, TubStartX = 449f;
+        public const int TubCount = 6;
         public const float TubLoop = TubGap * TubCount;
-        private static readonly bool[] TubPattern = { false, true, false, true, true, false, true };
+        private static readonly bool[] TubPattern = { false, true, false, true, true, false };
         public static bool TubHangs(int i) => TubPattern[i];
 
         /// <summary>광차의 앞뒤 바퀴 · 도르래의 앞뒤 바퀴가 가운데에서 떨어진 거리(m).</summary>
@@ -327,12 +330,14 @@ namespace LOP.MapTools
             new Mouth(466.3f, -1, false, -58.5f, -61.75f, 13f, 466.3, -58.5, 467.6, -58.35, 469, -58, 470.2, -57.65, 471, -57.55, 472, -57.55),
             new Mouth(477.9f, 1, false, -61.75f, -64.8f, 0f, 472, -57.55, 472.8, -57.75, 474, -58.7, 475.2, -60, 476.3, -61.1, 477.1, -61.6, 477.9, -61.75),
             new Mouth(505f, -1, false, -49.6f, -52.5f, 8f),
+            new Mouth(463.5f, 1, true, -54.25f, -57.9f, 0f, 455.5, -57.9, 463.5, -57.9),
+            new Mouth(472f, -1, true, -48.7f, -52.65f, 8f, 472, -52.65, 477, -52.65),
             new Mouth(485.7f, 1, true, -51.8f, -55.45f, 0f, 474, -44, 477, -53.6, 479, -55.3, 481, -55.45, 485.7, -55.45),
             new Mouth(504.3f, -1, true, -41.4f, -45.15f, 8f, 504.3, -45.15, 505.6, -44.85, 507, -43.9, 508.2, -42.4, 509, -40, 509.6, -35, 510.2, -29, 510.6, -24),
         };
 
         private static readonly double[] HillRail = { 440, -30, 465.7, -61.45, 467.3, -61.55, 473, -64.4, 479.4, -64.4, 481, -50, 500, -30, 640, -30 };
-        private static readonly double[] HillCable = { 440, -40, 472, -40, 479, -51.9, 491, -51.9, 495, -65, 640, -90 };
+        private static readonly double[] HillCable = { 440, -40, 457, -40, 461, -54.3, 463.6, -54.3, 468, -59, 470.5, -65, 473.3, -46, 476, -44, 479, -51.9, 486.6, -51.9, 491, -55.5, 495, -65, 640, -90 };
         private const double RailTop = 0.12, CableGap = 0.85;
 
         //  입구로 들어간 뒤에는 점점 깊이 숨는다 — 되돌아가는 순간이 바위에 가린다.
@@ -345,8 +350,8 @@ namespace LOP.MapTools
         /// <summary>바구니 도르래가 구르는 줄.</summary>
         public static double Cable(double x)
         {
-            //  마지막 입구에서는 줄이 천장 쪽으로 조금 붙어, 가운데까지 들어간 바구니는 밑이 바위에 가린다.
-            double near = 0.4 * Smooth((x - 500.5) / 3);
+            //  나오는 입구에서는 줄이 천장 쪽으로 조금 붙어, 가운데까지 들어간 바구니는 밑이 바위에 가린다.
+            double near = 0.4 * (Smooth((x - 500.5) / 3) + Smooth((x - 468.5) / 3) * (1 - Smooth((x - 474) / 2)));
             return -Lower(-(OpenCeil(x) - CableGap + near + Sink(x - 504.6)), -Curve(HillCable, x, ease: false), 1.6);
         }
 

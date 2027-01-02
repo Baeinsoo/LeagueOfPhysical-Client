@@ -72,7 +72,7 @@ namespace LOP.Tests
             try
             {
                 var animator = ChibiRig.AnimatorOf(visual);
-                AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Characters/Chibi/Anim/" + (done ? "Happy" : "Idle") + ".anim")
+                AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Characters/Chibi/Anim/" + (done ? BrickJarBody.CheerState : "Idle") + ".anim")
                     .SampleAnimation(animator.gameObject, done ? 0.6f : 0f);
                 var body = new BrickJarBody();
                 body.Attach(visual);

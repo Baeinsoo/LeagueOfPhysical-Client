@@ -32,7 +32,7 @@ namespace LOP.MapTools
         {
             -60, 0, 27, 0, 76, -22, 122, -24, 236, -24, 258, -37, 282, -31, 299, -31, 314, -36, 335.5, -27, 364, -53, 433, -53, 448, -67, 453, -67, 600, -67,
         };
-        private static readonly double[] HillPoints = { 446, -67, 454, -67, 472, -54, 478, -62, 511, -43, 640, -43 };
+        private static readonly double[] HillPoints = { 446, -67, 454, -67, 471.5, -55, 480, -60.5, 511, -43, 640, -43 };
         private static readonly double[] UpPoints =
         {
             -60, 8, 24, 8, 30, 7.4, 78, 7.4, 82, 7.2, 118, 7.2, 123, 4.4, 145, 4.4, 148, 6, 300, 6, 304, 7, 307, 11, 322, 11, 327, 8, 341, 8, 349, 4.2,
@@ -78,9 +78,6 @@ namespace LOP.MapTools
         private static double OpenCeil(double x)
         {
             double y = Mid(x) + Curve(UpPoints, x, ease: false);
-            //  광차 비탈: 두 오르막 모두 천장을 높여, 언제 들어와도 바구니 밑으로 지나갈 수 있게 한다.
-            y += 2 * Smooth((x - 459) / 4) * (1 - Smooth((x - 473) / 3));
-            y += Smooth((x - 487) / 4) * (1 - Smooth((x - 499.5) / 4));
             if (x > 509) { y += Math.Min(30, (x - 509) * 6); }
             double over = Rail(x) + 6.9 + 1.5 * Smooth((x - 233) / 6) * (1 - Smooth((x - 256) / 8));
             y += (over - y) * NearRail(x);
@@ -283,7 +280,7 @@ namespace LOP.MapTools
 
         // ── 광차 비탈 ──
         //  바닥의 광차는 열차 칸과 같은 것이 같은 레일 위를 구르고, 바구니는 천장 아래 줄에 걸린 두 바퀴 도르래에 매달려 간다.
-        public const float TubSpeed = -5f, TubGap = 10.5f, TubStartX = 449f;
+        public const float TubSpeed = -3.5f, TubGap = 10.5f, TubStartX = 449f;
         public const int TubCount = 6;
         public const float TubLoop = TubGap * TubCount;
         private static readonly bool[] TubPattern = { false, true, false, true, true, false };
@@ -293,8 +290,9 @@ namespace LOP.MapTools
         public const float CarAxle = 0.71f, TrolleyAxle = 0.52f;
         /// <summary>도르래 회전 핀이 줄에서 올라간 높이, 핀에서 바구니 가운데까지의 길이(m).</summary>
         public const float TrolleyPin = 0.36f, BasketDrop = 2.08f;
-        //  급한 내리막에서는 광차와 바구니를 못 피한다(1~2초 앞서 자리를 잡아야 했다). 그래서 레일은 언덕 속을, 줄은 천장 바위 속을 지나고,
-        //  드나드는 자리마다 통나무로 받친 갱도 입구가 있다. 입구의 바위는 통로 선 자체라 부딪히는 면과 그림이 같다.
+        //  비탈 처음부터 끝까지 위아래로 끊김 없이 달리고, 양 끝의 통나무로 받친 갱도 입구로만 드나든다.
+        //  가운데 내리막이 급하면 못 피하는 순간이 생긴다(1~2초 앞서 자리를 잡아야 했다) — 그래서 완만하게 두었다.
+        //  입구의 바위는 통로 선 자체라 부딪히는 면과 그림이 같다.
         /// <summary>갱도 입구 하나.</summary>
         public readonly struct Mouth
         {
@@ -327,17 +325,13 @@ namespace LOP.MapTools
         public static readonly Mouth[] Mouths =
         {
             new Mouth(459.2f, 1, false, -63.3f, -67f, 0f, 450.8, -72.5, 452.6, -69.8, 454.6, -67.2, 456.6, -64.9, 458, -63.6, 459.2, -63.3),
-            new Mouth(466.3f, -1, false, -58.5f, -61.75f, 13f, 466.3, -58.5, 467.6, -58.35, 469, -58, 470.2, -57.65, 471, -57.55, 472, -57.55),
-            new Mouth(477.9f, 1, false, -61.75f, -64.8f, 0f, 472, -57.55, 472.8, -57.75, 474, -58.7, 475.2, -60, 476.3, -61.1, 477.1, -61.6, 477.9, -61.75),
             new Mouth(505f, -1, false, -49.6f, -52.5f, 8f),
-            new Mouth(463.5f, 1, true, -52.95f, -56.6f, 0f, 455.5, -56.6, 463.5, -56.6),
-            new Mouth(472f, -1, true, -47.4f, -51.38f, 8f, 472, -51.38, 477, -51.38),
-            new Mouth(485.7f, 1, true, -51.8f, -55.45f, 0f, 474, -44, 477, -53.6, 479, -55.3, 481, -55.45, 485.7, -55.45),
+            new Mouth(463.5f, 1, true, -54.95f, -58.6f, 0f, 455.5, -58.6, 463.5, -58.6),
             new Mouth(504.3f, -1, true, -41.4f, -45.15f, 8f, 504.3, -45.15, 505.6, -44.85, 507, -43.9, 508.2, -42.4, 509, -40, 509.6, -35, 510.2, -29, 510.6, -24),
         };
 
-        private static readonly double[] HillRail = { 440, -30, 465.7, -61.45, 467.3, -61.55, 473, -64.4, 479.4, -64.4, 481, -50, 500, -30, 640, -30 };
-        private static readonly double[] HillCable = { 440, -40, 457, -40, 461, -53, 463.6, -53, 468, -59, 470.5, -65, 473.3, -44.7, 476, -42.7, 479, -51.9, 486.6, -51.9, 491, -55.5, 495, -65, 640, -90 };
+        private static readonly double[] HillRail = { 440, -30, 640, -30 };
+        private static readonly double[] HillCable = { 440, -40, 457, -40, 461, -54.6, 463.5, -55.3, 465.5, -56.6, 468, -64, 480, -90, 640, -90 };
         private const double RailTop = 0.12, CableGap = 0.85;
 
         //  입구로 들어간 뒤에는 점점 깊이 숨는다 — 되돌아가는 순간이 바위에 가린다.
@@ -351,7 +345,7 @@ namespace LOP.MapTools
         public static double Cable(double x)
         {
             //  나오는 입구에서는 줄이 천장 쪽으로 조금 붙어, 가운데까지 들어간 바구니는 밑이 바위에 가린다.
-            double near = 0.4 * (Smooth((x - 500.5) / 3) + Smooth((x - 468.5) / 3) * (1 - Smooth((x - 474) / 2)));
+            double near = 0.4 * Smooth((x - 500.5) / 3);
             return -Lower(-(OpenCeil(x) - CableGap + near + Sink(x - 504.6)), -Curve(HillCable, x, ease: false), 1.6);
         }
 

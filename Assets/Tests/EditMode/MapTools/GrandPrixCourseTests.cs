@@ -108,13 +108,14 @@ public class GrandPrixCourseTests
         for (int i = 0; i < Golden.Length; i += 5)
         {
             double x = Golden[i];
+            if (Near(x, 454, 511)) { continue; }   // 광차 비탈은 가운데 내리막을 완만하게 고쳐 시안과 다르다
             Assert.AreEqual(Golden[i + 1], GrandPrixCourse.Mid(x), Tol, $"가운데 x={x}");
             //  열차는 바위 속 끝(297)까지만 다닌다 — 그 뒤 레일 값은 쓰는 곳이 없다.
             if (x < 300) { Assert.AreEqual(Golden[i + 2], GrandPrixCourse.Rail(x), Tol, $"레일 x={x}"); }
             bool roof = Near(x, 185.5, 199), bed = Near(x, 219.5, 233);
             //  갱도 입구가 덮은 자리는 시안 뒤에 붙인 바위다 — 아래 입구 시험이 따로 본다.
-            bed |= GrandPrixCourse.Mouths.Any(m => m.Up == false && m.Covers(x)) || Near(x, 495, 505.1);
-            roof |= GrandPrixCourse.Mouths.Any(m => m.Up && m.Covers(x)) || Near(x, 459, 476) || Near(x, 487, 503.5);   // 비탈 천장은 난이도에 맞춰 시안에서 옮겼다
+            bed |= GrandPrixCourse.Mouths.Any(m => m.Up == false && m.Covers(x));
+            roof |= GrandPrixCourse.Mouths.Any(m => m.Up && m.Covers(x));
             if (!bed) { Assert.AreEqual(Golden[i + 3], GrandPrixCourse.Floor(x), Tol, $"바닥 x={x}"); }
             if (!roof) { Assert.AreEqual(Golden[i + 4], GrandPrixCourse.Ceil(x), Tol, $"천장 x={x}"); }
         }
@@ -196,9 +197,8 @@ public class GrandPrixCourseTests
         int cart = Enumerable.Range(0, GrandPrixCourse.TubCount).First(i => GrandPrixCourse.TubHangs(i) == false), basket = Enumerable.Range(0, GrandPrixCourse.TubCount).First(GrandPrixCourse.TubHangs);
         for (double x = 461; x <= 499; x += 0.25)
         {
-            bool underHill = x > 464.5 && x < 485.5;
-            if (underHill == false) { Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}"); }
-            if (x < 465 || (x > 471.5 && x < 486)) { continue; }   // 바구니가 바위 속이라 안 보인다
+            Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}");
+            if (x < 466) { continue; }   // 들어가는 입구 앞에서는 줄이 휜다
             //  핀은 바구니 바로 위에 있고, 거기서 막대를 따라 줄까지의 거리는 늘 같다.
             double pin = GrandPrixCourse.TubY(basket, x) + GrandPrixCourse.BasketDrop, near = double.MaxValue;
             for (double d = -1; d <= 1; d += 0.01)
@@ -207,11 +207,10 @@ public class GrandPrixCourseTests
                 near = Math.Min(near, Math.Sqrt(d * d + Math.Pow(pin - (a + b) / 2, 2)));
             }
             Assert.AreEqual(GrandPrixCourse.TrolleyPin, near, 0.02, $"바구니 x={x}");
-            if (x > 488.5 && x < 502.5) { Assert.Less(GrandPrixCourse.Cable(x), GrandPrixCourse.Ceil(x) - 0.5, "줄은 천장 바위 아래에 있다"); }   // 입구에 닿기 3 m 안에서는 줄이 바위로 들어간다
+            if (x < 502.5) { Assert.Less(GrandPrixCourse.Cable(x), GrandPrixCourse.Ceil(x) - 0.5, "줄은 천장 바위 아래에 있다"); }   // 입구에 닿기 3 m 안에서는 줄이 바위로 들어간다
         }
     }
 
-    //  내리막에 나와 있으면 1~2초 앞서 피해야 살 수 있었다(2027-01-02 사용자 "위에서 내려오는 걸 피할 길이 없다").
     [Test]
     public void 입구로_들어간_광차와_바구니는_바위_밖으로_비어져_나오지_않는다()
     {
@@ -219,7 +218,7 @@ public class GrandPrixCourseTests
         for (int i = 0; i < GrandPrixCourse.TubCount; i++)
         {
             bool up = GrandPrixCourse.TubHangs(i);
-            bool Inside(double at) => up ? at < 463.5 || (at > 472 && at < 485.7) || at > 504.3 : at < 459.2 || (at > 466.3 && at < 477.9) || at > 505;
+            bool Inside(double at) => up ? at < 463.5 || at > 504.3 : at < 459.2 || at > 505;
             for (double x = GrandPrixCourse.TubStartX; x <= GrandPrixCourse.TubStartX + GrandPrixCourse.TubLoop; x += 0.1)
             {
                 double y = GrandPrixCourse.TubY(i, x);
@@ -242,16 +241,16 @@ public class GrandPrixCourseTests
                 }
             }
         }
-        Assert.Greater(checkedSpots, 3000);
+        Assert.Greater(checkedSpots, 1500);
     }
 
     [Test]
     public void 비탈의_바닥에는_턱이나_꺾임이_없다()
     {
         //  바위 선이 0.05 m 사이에 꺾이는 정도. 두 입구가 만나는 점에서 두 번 섞이면 여기서 크게 튄다.
-        //  입구 면(459.2·466.3·477.9·505)은 곧게 선 벽이라 뺀다.
+        //  입구 면(459.2·505)은 곧게 선 벽이라 뺀다.
         const double step = 0.05;
-        foreach (var (from, to) in new[] { (451.0, 459.0), (466.5, 477.7), (478.2, 504.8) })
+        foreach (var (from, to) in new[] { (451.0, 459.0), (459.4, 504.8) })
         for (double x = from; x < to; x += step)
         {
             double bend = GrandPrixCourse.Floor(x + step) - 2 * GrandPrixCourse.Floor(x) + GrandPrixCourse.Floor(x - step);

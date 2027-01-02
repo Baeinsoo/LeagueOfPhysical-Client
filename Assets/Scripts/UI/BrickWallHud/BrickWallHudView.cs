@@ -507,7 +507,8 @@ namespace LOP.UI
             if (text.Length == 0) return;
             if (noticeText.text != text) noticeText.text = text;
             SetTop(notice, (narrow ? 340f : 100f) * unit);
-            SetColor(noticeText, viewModel.NoticeColor);
+            //  짙은 남색 판 위라 자리 색을 밝게 섞어 읽히게 한다.
+            SetColor(noticeText, Color.Lerp(viewModel.NoticeColor, Color.white, 0.4f));
             SetOpacity(notice, viewModel.NoticeAlpha);
         }
 

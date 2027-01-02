@@ -82,6 +82,7 @@ namespace LOP
         private readonly bool mine;
         private readonly string id;
         private BrickSwingTracker.Swing swing;
+        private readonly Color seatColor;
         private bool swung, swungBig, wasFull, wasWarm, wasDone, airborne, first = true;
         private float swingAt = -Never, blastAt = -Never, fullAt = Never * 1000f, swellAt = -Never, doneAt = -Never, frontAt = -Never, bigAt = -Never;
         private int swellFloors, restSide = 1, tapped, clock, weight;
@@ -96,8 +97,8 @@ namespace LOP
             id = player.EntityId;
             Root = new GameObject("JarSeat_" + player.Seat).transform;
             Root.SetParent(parent, false);
-            var color = TriGrabPalette.Seat(player.Seat);
-            Tower = new BrickJarTower(shared.Look, shared.Fx, Root, color, mine, shadows);
+            seatColor = TriGrabPalette.Seat(player.Seat);
+            Tower = new BrickJarTower(shared.Look, shared.Fx, Root, seatColor, mine, shadows);
             Maul = new BrickJarMaul(shared.Look, Root, mine, shadows);
             Body = new BrickJarBody();
             Tower.Landed += OnTowerLanded;
@@ -375,7 +376,7 @@ namespace LOP
                     feel.AddPunch(0.5f);
                     break;
                 case CueKind.Shower:
-                    shared.Fx.Shower(Root);
+                    shared.Fx.Shower(Root, seatColor);
                     break;
                 case CueKind.FullPop:
                     if (!wasFull) break;
@@ -480,10 +481,10 @@ namespace LOP
         {
             wasDone = true;
             doneAt = now;
-            shared.Fx.Confetti(Root.position + Vector3.up * 2f, mine ? 130 : 40);
+            shared.Fx.Confetti(Root.position + Vector3.up * 2f, mine ? 130 : 60, seatColor);
             if (mine)
             {
-                shared.Fx.Finale(Root);
+                shared.Fx.Finale(Root, seatColor);
                 for (int k = 0; k < 4; k++) Add(new Cue { At = now + 0.15f + k * 0.28f, Kind = CueKind.Shower });
             }
             shared.Decor?.Cheer(mine ? 1.5f : 0.4f);

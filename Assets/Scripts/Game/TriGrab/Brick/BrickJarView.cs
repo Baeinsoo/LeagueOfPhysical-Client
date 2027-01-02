@@ -154,6 +154,12 @@ namespace LOP
                 Stun.Set(p.EntityId, mine, seat.Stunned, seat.LongStun, left, seat.Root.TransformPoint(seat.Body.At),
                     BrickWallLayout.FrameRotation(p.Seat, n), now);
             }
+            if (now < rainUntil && rainOn != null)
+            {
+                rainOwed += drawn * RainPerSecond;
+                shared.Fx.Rain(rainOn.Root, rainColor, (int)rainOwed);
+                rainOwed -= (int)rainOwed;
+            }
             shared.Fx.Step(drawn, camera, my != null ? my.Root : null, state.Me != null && state.Me.Done);
             RemoveGone();
             if (players.Count > 0) warmUp.Step(camera, shared, world.transform, Mine);
@@ -193,6 +199,12 @@ namespace LOP
             BrickWallLook.ShadowsOn(go, false, true);
         }
 
+        //  1등 탑 위에 내리는 색종이.
+        private const float RainSeconds = 2.6f, RainPerSecond = 150f;
+        private BrickJarSeat rainOn;
+        private Color rainColor;
+        private float rainUntil = -1f, rainOwed;
+
         // ── 쳐다보기 ──────────────────────────────────────
 
         //  판이 끝나는 순간을 본 사람에게만: 모두 1등 탑을 본다.
@@ -200,6 +212,12 @@ namespace LOP
         {
             int winner = BrickWallAlive.FinaleSeat(players);
             if (winner < 0) return;
+            foreach (var p in players)
+            {
+                if (p.Seat == winner && places.TryGetValue(p.EntityId, out var place)) rainOn = place.Seat;
+            }
+            rainColor = TriGrabPalette.Seat(winner);
+            rainUntil = now + RainSeconds;
             foreach (var p in players)
                 if (p.Seat != winner) TurnTo(p, winner, now + 0.1f + Random.value * 0.25f, BrickWallAlive.LookFinaleSeconds);
         }

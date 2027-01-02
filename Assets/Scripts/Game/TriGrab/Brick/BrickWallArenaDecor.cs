@@ -72,6 +72,17 @@ namespace LOP
             waveDuration = duration;
         }
 
+        /// <summary>경기장 조명을 자리 <paramref name="seat"/>의 탑으로 모은다.</summary>
+        public void LightUp(int seat, int n, float seconds, float now)
+        {
+            if (n <= 0) return;
+            float a = AngleOf(seat, n), r = BrickWallSeats.TowerRadius(n);
+            place.Focus(new Vector3(Mathf.Sin(a) * r, CourtY, Mathf.Cos(a) * r), seconds, now);
+        }
+
+        /// <summary>조명이 지금 비추는 자리(월드, 시험용).</summary>
+        public Vector3 LampAim(int lamp) => root.transform.TransformPoint(place.LampAim(lamp));
+
         /// <summary>묶음 <paramref name="g"/>(부채꼴)의 지금 들썩 높이(m, 시험용 — 쉼 들썩·환호 빼고 박수·파도만).</summary>
         public float LiftOf(int g, float now) => g < 0 || g >= crowd.GroupCount ? 0f : Clap + WaveAt(crowd.GroupAngle(g), now);
 
@@ -120,7 +131,8 @@ namespace LOP
         {
             excite = Mathf.Max(0f, excite - dt * 0.6f);
             crowd.Animate(now, Mathf.Min(1f, excite), Clap, angle => WaveAt(angle, now));
-            place.Animate(now);
+            var camera = Camera.main;
+            place.Animate(now, camera != null ? camera.transform.position : (Vector3?)null);
         }
 
         //  원판 판의 울타리·벽은 그림만 끈다(콜라이더는 건드리지 않는다). 맵 씬이 늦게 열릴 수 있어 찾을 때까지 가끔 본다.

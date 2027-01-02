@@ -108,6 +108,31 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 달빛을_낮췄다가_해제하면_처음_밝기로()
+        {
+            var (go, cam, sun) = Rig(LightShadows.None, 0.6f, false);
+            var lighting = new BrickWallStageLighting();
+            try
+            {
+                sun.intensity = 1.2f;
+                lighting.Apply(cam, sun, true);
+                lighting.Dim(0.5f);
+                Assert.AreEqual(0.6f, sun.intensity, 1e-5f);
+                lighting.Dim(0f);
+                Assert.AreEqual(1.2f, sun.intensity, 1e-5f);
+                lighting.Dim(0.5f);
+                lighting.Dispose();
+                Assert.AreEqual(1.2f, sun.intensity, 1e-5f, "되돌림");
+            }
+            finally
+            {
+                lighting.Dispose();
+                Object.DestroyImmediate(go);
+                if (sun != null) Object.DestroyImmediate(sun.gameObject);
+            }
+        }
+
+        [Test]
         public void 해는_어느_자리에서나_내_탑을_같은_쪽에서_비추고_해제하면_처음대로()
         {
             var (go, cam, sun) = Rig(LightShadows.None, 0.6f, false);

@@ -51,36 +51,42 @@ namespace LOP
         }
 
         /// <summary>
-        /// 무대 조명 빛기둥: 꼭대기(원점, 반지름 <paramref name="top"/>)에서 아래(y = -1, 반지름 1)로 벌어지는 열린 원뿔. 크기로 길이·폭을 맞춘다.
-        /// UV v는 꼭대기 1 → 바닥 0(<see cref="BeamTexture"/>가 아래로 갈수록 옅게).
+        /// 무대 조명 빛기둥: 꼭대기(원점, 반폭 <paramref name="top"/>)에서 아래(y = -1, 반폭 1)로 벌어지는 납작한 띠. 쓰는 쪽이 띠 앞면을 카메라로 돌린다.
+        /// UV v는 꼭대기 1 → 바닥 0, u는 좌우(<see cref="BeamTexture"/>가 가장자리를 부드럽게 지운다).
         /// </summary>
-        public static Mesh BeamMesh(float top, int segments = 24)
+        public static Mesh BeamMesh(float top)
         {
+            const int Columns = 8, Rows = 8;
             var b = new Builder();
-            for (int i = 0; i < segments; i++)
-            {
-                float a0 = i * Mathf.PI * 2f / segments, a1 = (i + 1) * Mathf.PI * 2f / segments;
-                var d0 = new Vector3(Mathf.Sin(a0), 0f, Mathf.Cos(a0));
-                var d1 = new Vector3(Mathf.Sin(a1), 0f, Mathf.Cos(a1));
-                int s = b.Vertex(d0 * top, d0, new Vector2(i / (float)segments, 1f));
-                b.Vertex(d1 * top, d1, new Vector2((i + 1) / (float)segments, 1f));
-                b.Vertex(d1 + Vector3.down, d1, new Vector2((i + 1) / (float)segments, 0f));
-                b.Vertex(d0 + Vector3.down, d0, new Vector2(i / (float)segments, 0f));
-                b.Quad(s, s + 1, s + 2, s + 3, (d0 + d1) * 0.5f);
-            }
+            for (int y = 0; y <= Rows; y++)
+                for (int x = 0; x <= Columns; x++)
+                {
+                    float down = y / (float)Rows, across = x / (float)Columns;
+                    b.Vertex(new Vector3((across * 2f - 1f) * Mathf.Lerp(top, 1f, down), -down, 0f), Vector3.forward, new Vector2(across, 1f - down));
+                }
+            for (int y = 0; y < Rows; y++)
+                for (int x = 0; x < Columns; x++)
+                {
+                    int s = y * (Columns + 1) + x;
+                    b.Quad(s, s + 1, s + Columns + 2, s + Columns + 1, Vector3.forward);
+                }
             return b.Build("BrickWall_Beam");
         }
 
-        /// <summary>빛기둥 무늬: 꼭대기(v=1)가 가장 진하고 아래로 갈수록 옅어지다 바닥 끝에서 사라진다. 흰색 — 재질 색·알파와 곱해진다.</summary>
+        /// <summary>빛기둥 무늬: 꼭대기(v=1)가 가장 진하고 바닥 끝과 좌우 가장자리에서 사라진다. 흰색 — 재질 색·알파와 곱해진다.</summary>
         public static Texture2D BeamTexture()
         {
-            const int w = 4, h = 64;
+            const int w = 48, h = 64;
             var px = new Color[w * h];
             for (int y = 0; y < h; y++)
             {
                 float v = y / (h - 1f);
                 float a = (0.45f + 0.55f * v) * Mathf.Clamp01(v * 7f);
-                for (int x = 0; x < w; x++) px[y * w + x] = new Color(1f, 1f, 1f, a);
+                for (int x = 0; x < w; x++)
+                {
+                    float off = Mathf.Abs(x / (w - 1f) * 2f - 1f), soft = 1f - off * off;
+                    px[y * w + x] = new Color(1f, 1f, 1f, a * soft * soft);
+                }
             }
             return Texture(px, w, h, "BrickWall_BeamFade", TextureWrapMode.Clamp);
         }

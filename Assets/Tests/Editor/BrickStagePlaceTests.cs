@@ -54,6 +54,23 @@ namespace LOP.Tests
         }
 
         [Test]
+        public void 조명을_한_탑에_모았다가_제자리로_돌려_놓는다([Values(2, 4, 8)] int n)
+        {
+            place.Build(root.transform, n);
+            var tower = new Vector3(0f, BrickWallArenaDecor.CourtY, -BrickWallSeats.TowerRadius(n));
+            place.Animate(10f);
+            Assert.Greater(Enumerable.Range(0, place.LampCount).Count(i => Vector3.Distance(place.LampAim(i), tower) > 1f), 0, "준비: 평소엔 흩어져 있다");
+            place.Focus(tower, 2f, 10f);
+            place.Animate(11f);
+            for (int i = 0; i < place.LampCount; i++) Assert.Less(Vector3.Distance(place.LampAim(i), tower), 0.02f, "모였다");
+            place.Animate(13f);
+            var after = place.LampAim(0);
+            place.Focus(tower, 0f, -100f);
+            place.Animate(13f);
+            Assert.Less(Vector3.Distance(after, place.LampAim(0)), 1e-4f, "끝나면 평소 자리");
+        }
+
+        [Test]
         public void 소개_자리는_내_자리가_어디든_빈_입구에서_경기장을_등진다([Values(2, 4, 8)] int n)
         {
             place.Build(root.transform, n);

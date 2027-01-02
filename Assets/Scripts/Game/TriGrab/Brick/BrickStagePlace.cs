@@ -28,7 +28,7 @@ namespace LOP
 
         private static readonly float[] TowerAngles = { 2.02f, 2.86f, -2.75f, -1.72f };
         private const float TowerOut = 9.2f, TowerHeight = 3.3f, PanelY = 4.2f;
-        private const float BeamAlpha = 0.035f, PoolAlpha = 0.10f, BeamSpread = 0.14f, LampSway = 0.35f;
+        private const float BeamAlpha = 0.07f, PoolAlpha = 0.10f, BeamSpread = 0.14f, LampSway = 0.35f;
 
         private const float SkyRadius = 30f, SkyBottom = -2.2f, SkyTop = 21.8f, FloorTile = 8f;
         //  선수 소개 때 카메라와 선수가 관중석 바깥까지 물러나므로 그 발밑까지 깐다.
@@ -66,6 +66,24 @@ namespace LOP
         private Mesh beamMesh, poolMesh, gateMesh;
 
         public int LampCount => lamps.Count;
+
+        /// <summary>조명이 지금 비추는 바닥 자리(장식 뿌리 안, 시험용).</summary>
+        public Vector3 LampAim(int lamp) => lamps[lamp].Pool.localPosition;
+
+        private const float FocusIn = 0.35f, FocusOut = 0.7f, FocusSpread = 0.075f, FocusBeamAlpha = 0.42f, FocusPoolAlpha = 0.38f;
+        private Vector3 focus;
+        private float focusStart = -100f, focusEnd = -100f;
+
+        /// <summary>조명을 모두 한 자리로 모은다. <paramref name="seconds"/> 뒤 제자리로 돌아간다.</summary>
+        public void Focus(Vector3 at, float seconds, float now)
+        {
+            focus = at;
+            focusStart = now;
+            focusEnd = now + seconds;
+        }
+
+        private float FocusAt(float now) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.Min((now - focusStart) / FocusIn, (focusEnd - now) / FocusOut));
 
         /// <summary>관중석 <paramref name="row"/>단 바닥 높이.</summary>
         public static float RowHeight(int row) => BrickWallArenaDecor.CourtY + StandBase + StandRise * (row + 1);
@@ -130,21 +148,36 @@ namespace LOP
         }
 
         /// <summary>도깨비불이 일렁이고 조명이 천천히 흔들린다.</summary>
-        public void Animate(float now)
+        public void Animate(float now, Vector3? eye = null)
         {
             for (int i = 0; i < flames.Length; i++)
                 if (flames[i] != null) flames[i].localScale = new Vector3(1f, 1f + 0.14f * Mathf.Sin(now * 5.3f + i * 2.1f) + 0.06f * Mathf.Sin(now * 11.7f + i), 1f);
+            float close = FocusAt(now), spread = Mathf.Lerp(BeamSpread, FocusSpread, close);
+            Fade(beam, Mathf.Lerp(BeamAlpha, FocusBeamAlpha, close));
+            Fade(pool, Mathf.Lerp(PoolAlpha, FocusPoolAlpha, close));
             foreach (var l in lamps)
             {
-                var target = l.Target + l.Side * (Mathf.Sin(now * 0.45f + l.Phase) * LampSway);
+                var target = Vector3.Lerp(l.Target + l.Side * (Mathf.Sin(now * 0.45f + l.Phase) * LampSway), focus, close);
                 var d = target - l.Lens;
-                float length = d.magnitude, radius = length * BeamSpread;
+                float length = d.magnitude, radius = length * spread;
                 l.Beam.localPosition = l.Lens;
-                l.Beam.localRotation = Quaternion.FromToRotation(Vector3.down, d);
-                l.Beam.localScale = new Vector3(radius, length, radius);
+                var face = eye.HasValue ? Vector3.ProjectOnPlane(node.InverseTransformPoint(eye.Value) - l.Lens, d) : Vector3.zero;
+                l.Beam.localRotation = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face, -d) : Quaternion.FromToRotation(Vector3.down, d);
+                l.Beam.localScale = new Vector3(radius * 1.3f, length, 1f);
                 l.Pool.localPosition = target + Vector3.up * 0.008f;
-                l.Pool.localScale = new Vector3(radius * 1.05f, 1f, radius * 1.05f);
+                float wide = radius * Mathf.Lerp(1.05f, 2.1f, close);
+                l.Pool.localScale = new Vector3(wide, 1f, wide);
             }
+        }
+
+        private static void Fade(Material material, float alpha)
+        {
+            if (material == null) return;
+            var c = material.color;
+            if (Mathf.Approximately(c.a, alpha)) return;
+            c.a = alpha;
+            material.color = c;
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", c);
         }
 
         // ── 재질 ─────────────────────────────────────────
@@ -169,10 +202,17 @@ namespace LOP
             moon = Glowing("BrickStage_Moon", Color.white, MoonPicture());
             beam = Glowing("BrickStage_Beam", new Color(1f, 0.95f, 0.84f, BeamAlpha), BrickWallLook.BeamTexture());
             if (beam.HasProperty("_Cull")) beam.SetFloat("_Cull", 0f);
+            Additive(beam);
             pool = Glowing("BrickStage_Pool", new Color(1f, 0.93f, 0.78f, PoolAlpha), BrickWallLook.PoolTexture());
-            beamMesh = Own(BrickWallLook.BeamMesh(0.3f, 24));
+            beamMesh = Own(BrickWallLook.BeamMesh(0.3f));
             poolMesh = Own(BrickWallLook.DiscMesh(1f, 32));
             gateMesh = Resources.Load<Mesh>(Folder + "Gate");
+        }
+
+        //  겹친 빛이 회색 막이 되지 않고 더 밝아지게 한다.
+        internal static void Additive(Material material)
+        {
+            if (material.HasProperty("_DstBlend")) material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
         }
 
         private Material Glowing(string name, Color color, Texture2D map)

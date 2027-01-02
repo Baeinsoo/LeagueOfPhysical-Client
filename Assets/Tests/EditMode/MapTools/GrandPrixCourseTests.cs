@@ -197,8 +197,7 @@ public class GrandPrixCourseTests
         for (double x = 461; x <= 499; x += 0.25)
         {
             bool underHill = x > 464.5 && x < 485.5;
-            bool atGate = x > 494;   // 마지막 입구 앞은 평평하게 판 자리다
-            if (underHill == false && atGate == false) { Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}"); }
+            if (underHill == false) { Assert.AreEqual(GrandPrixCourse.Floor(x) + 0.12, GrandPrixCourse.TubY(cart, x), 1e-6, $"광차 x={x}"); }
             if (x > 469.5 && x < 480) { continue; }   // 바구니가 바위 속이라 안 보인다
             //  핀은 바구니 바로 위에 있고, 거기서 막대를 따라 줄까지의 거리는 늘 같다.
             double pin = GrandPrixCourse.TubY(basket, x) + GrandPrixCourse.BasketDrop, near = double.MaxValue;
@@ -244,6 +243,20 @@ public class GrandPrixCourseTests
             }
         }
         Assert.Greater(checkedSpots, 3000);
+    }
+
+    [Test]
+    public void 비탈의_바닥에는_턱이나_꺾임이_없다()
+    {
+        //  바위 선이 0.05 m 사이에 꺾이는 정도. 두 입구가 만나는 점에서 두 번 섞이면 여기서 크게 튄다.
+        //  입구 면(459.2·466.3·477.9·505)은 곧게 선 벽이라 뺀다.
+        const double step = 0.05;
+        foreach (var (from, to) in new[] { (451.0, 459.0), (466.5, 477.7), (478.2, 504.8) })
+        for (double x = from; x < to; x += step)
+        {
+            double bend = GrandPrixCourse.Floor(x + step) - 2 * GrandPrixCourse.Floor(x) + GrandPrixCourse.Floor(x - step);
+            Assert.Less(System.Math.Abs(bend), 0.03, $"x {x:F2}");
+        }
     }
 
     [Test]

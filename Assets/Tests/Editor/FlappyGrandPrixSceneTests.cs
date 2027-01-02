@@ -258,6 +258,22 @@ public class FlappyGrandPrixSceneTests
     }
 
     [Test]
+    public void 입구의_뒤쪽_기둥은_드나드는_광차보다_먼저_그린다()
+    {
+        //  반투명끼리는 깊이를 안 보고 그리는 차례대로 덮는다. 차례가 같거나 늦으면 뒤 기둥이 광차 몸통 위에 그려진다.
+        Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+        try
+        {
+            MeshRenderer[] all = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<MeshRenderer>(true)).ToArray();
+            MeshRenderer[] backs = all.Where(r => r.name.StartsWith("Gate_") && r.name.EndsWith("Far")).ToArray();
+            Assert.AreEqual(GrandPrixCourse.Mouths.Length, backs.Length);
+            int tub = all.Where(r => r.GetComponentsInParent<Transform>(true).Any(t => t.name.StartsWith("Tub_") || t.name.StartsWith("TubHanging"))).Min(r => r.sharedMaterial.renderQueue);
+            foreach (MeshRenderer r in backs) { Assert.Less(r.sharedMaterial.renderQueue, tub, r.name); }
+        }
+        finally { EditorSceneManager.CloseScene(scene, true); }
+    }
+
+    [Test]
     public void 경고등은_모두_빛무리를_달고_꺼진_채로_저장되고_낙석마다_붉은_띠가_있다()
     {
         Scene scene = SceneManager.GetSceneByPath(ScenePath);

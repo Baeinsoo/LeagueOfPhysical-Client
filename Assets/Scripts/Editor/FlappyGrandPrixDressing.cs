@@ -256,9 +256,12 @@ namespace LOP.EditorTools
             float thin = 65f * pixel, back = m.Face + m.Opens * thin * 0.35f;
             Face(far, GateFarArt, back - thin * 0.5f, m.Foot, back + thin * 0.5f, m.Top - tall * 0.06f, 0.5f);
             //  안쪽은 어둡게 막고, 앞뒤 기둥 사이에 들보를 걸친다 — 비스듬히 볼 때 안쪽 기둥이 혼자 떠 보이지 않게.
-            Across(far, InkArt, m.Face + m.Opens * 0.01f, m.Foot, m.Top - 0.1f, RockFront, 0.5f);
-            Across(far, StandArt, m.Face + m.Opens * 0.03f, m.Top - tall * 0.17f, m.Top - tall * 0.02f, z, 0.5f);
-            Painted(parent, name + "Far", far);
+            //  바위 면은 선을 0.1 m마다 이은 것이라 그만큼 기울어 있다. 그보다 앞에 세워야 바위에 안 묻힌다.
+            Across(far, InkArt, m.Face + m.Opens * 0.11f, m.Foot, m.Top - 0.1f, RockFront, 0.5f);
+            Painted(parent, name + "Far", far, "PropBack");   // 드나드는 광차보다 먼저 그려야 그 뒤에 놓인다
+            var beam = new Quads();
+            Across(beam, StandArt, m.Face + m.Opens * 0.13f, m.Top - tall * 0.17f, m.Top - tall * 0.02f, z, 0.5f);
+            Painted(parent, name + "Beam", beam);
             var wood = new Quads();
             Face(wood, m.Opens > 0 ? GateArt : Mirrored(GateArt), x0, m.Foot - pad, x0 + wide, m.Top + pad, z);
             Painted(parent, name, wood);
@@ -627,11 +630,20 @@ namespace LOP.EditorTools
             Unlit("PropBar", Color.white, props, order: 2);
             Unlit("PropHanger", Color.white, props, order: 3);
             Unlit("PropSign", Color.white, props, order: 4);      // 기둥과 들어가는 바구니보다 앞
-            Unlit("BeaconBulb", BeaconDark, Paint(TextureDir + "/grand_prix_bulb.png", 64, 64, (u, v) => new Color(1f, 1f, 1f, Mathf.Clamp01((0.5f - Vector2.Distance(new Vector2(u, v), Vector2.one * 0.5f)) * 24f))), order: 4);
+            Unlit("BeaconBulb", BeaconDark, Paint(TextureDir + "/grand_prix_bulb.png", 64, 64, BulbAt), order: 4);
             Unlit("BeaconGlow", Hex("ff4038", 0.85f), glow, order: 5);
             //  낙석이 지나갈 폭의 붉은 빛기둥. 경고등의 빛무리와 같은 색이고, 테두리 없이 가장자리만 살짝 옅어진다.
             Unlit("RockBand", Hex("ff4038"), Paint(TextureDir + "/grand_prix_band.png", 128, 64, (u, v) =>
                 new Color(1f, 1f, 1f, Mathf.SmoothStep(0.15f, 1f, Mathf.Min(u, 1f - u) / 0.16f) * Mathf.Lerp(0.2f, 0.62f, v * v))), order: -2);
+        }
+
+        //  유리알처럼 가장자리가 어둡고 왼쪽 위에 반사광이 있는 동그라미. 켜고 끄는 색은 재질이 곱한다.
+        private static Color BulbAt(float u, float v)
+        {
+            float r = Vector2.Distance(new Vector2(u, v), Vector2.one * 0.5f) * 2f;
+            float shine = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.1f, 0.2f, Vector2.Distance(new Vector2(u, v), new Vector2(0.34f, 0.7f))));
+            float lit = Mathf.Max(Mathf.Lerp(0.72f, 0.45f, r * r), shine);
+            return new Color(lit, lit, lit, Mathf.Clamp01((1f - r) * 12f));
         }
 
         private static readonly Color BeaconDark = new Color(0.48f, 0.16f, 0.19f);

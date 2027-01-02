@@ -5,12 +5,14 @@
 에디터 틱마다 한 단계씩 돌리고, 도메인 다시 불러오기·재생 진입을 건너 이어 돈다. 실행 상태·기록은
 `Logs/automation/<run-id>/`에.
 
+필요한 버전: 패키지 `com.unity.pipeline` 1.2.0과 유니티 CLI 1.4.0 이상(`unity upgrade --channel stable`).
+
 ```bash
 export PATH="$HOME/.unity/bin:$PATH"
 P=/Users/insoobae/workspace/LOP/LeagueOfPhysical-Client
 
 # 0) 준비 — 한 번(에디터 세션 동안 유지): 에디터가 뒤에 있어도 틱이 돈다
-unity cmd set_autotick --project-path $P --enable true
+unity cmd editor set_auto_tick --project-path $P --enabled true
 #    전제: 로컬 클러스터·백엔드가 떠 있고, 손으로 Flappy 한 판이 된다. 클라 에디터는 재생 중이 아니다.
 
 # 1) 시나리오 반복
@@ -54,7 +56,7 @@ unity cmd automation_step --project-path $P --step '{"op":"snapshot_compare","ba
 unity cmd automation_record_start  --project-path $P --name lobby-tour --overwrite true --max_wait 8   # Game 뷰에서 손으로. F9 스크린샷, F10 체크포인트
 unity cmd automation_record_status --project-path $P                                                   # 녹화 중인지, 이름·초·이벤트 수
 unity cmd automation_record_stop   --project-path $P
-unity cmd editor_stop              --project-path $P
+unity cmd editor.playmode stop     --project-path $P
 unity cmd automation_start         --project-path $P --scenario lobby-tour
 
 # 화면 비교 기준

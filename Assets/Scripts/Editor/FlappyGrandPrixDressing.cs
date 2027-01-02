@@ -221,8 +221,8 @@ namespace LOP.EditorTools
             //  바위에서 나오는 자리의 경고등 — 나오기 전부터 깜박여, 그 위를 날던 선수가 갑자기 맞지 않게 한다.
             ExitLamp("Tub", GP.TubExitX, GP.TubExitLead, up: false);
             ExitLamp("TubHanging", GP.TubExitX, GP.TubExitLead, up: true);
-            ExitLamp("Tub", GP.CartOut.from - 0.7f, GP.HillExitLead, up: false);
-            ExitLamp("TubHanging", GP.BasketOut.from - 0.7f, GP.HillExitLead, up: true);
+            ExitLamp("Tub", GP.CartOut.from - 0.7f, GP.CartExitLead, up: false);
+            ExitLamp("TubHanging", GP.BasketOut.from - 0.7f, GP.BasketExitLead, up: true);
             Mouth(t, "CartIn", GP.CartIn, up: false);
             Mouth(t, "CartOut", GP.CartOut, up: false);
             Mouth(t, "BasketIn", GP.BasketIn, up: true);
@@ -251,6 +251,14 @@ namespace LOP.EditorTools
                 Card(frame, PostArt, new Vector2(a, Edge(a) + low), new Vector2(b, Edge(b) + low), deep, HoleFront);
                 float left = i == 0 ? a - over : a, right = i == cells - 1 ? b + over : b;
                 float at = up ? 0f : -plank;
+                //  휜 자리에서는 곧은 널빤지가 통로로 나오므로 나온 만큼 바위 쪽으로 물린다.
+                float outside = 0f;
+                for (int s = 1; s < 8; s++)
+                {
+                    float gap = Edge(Mathf.Lerp(left, right, s / 8f)) - Mathf.Lerp(Edge(left), Edge(right), s / 8f);
+                    outside = Mathf.Max(outside, up ? gap : -gap);
+                }
+                at += up ? outside : -outside;
                 Card(lintel, StandArt, new Vector2(left, Edge(left) + at), new Vector2(right, Edge(right) + at), plank, HoleFront - 0.05f);
             }
             Painted(parent, $"{name}Frame", frame);
@@ -487,7 +495,7 @@ namespace LOP.EditorTools
             Arrow(207f, (float)GP.Rail(207) - 3.4f, upward, 0.3f);
             Arrow(300f, (float)GP.Mid(300) + 3.6f, down);
             Arrow(325f, (float)GP.Mid(325) + 4.6f, upward);
-            Arrow(460.6f, (float)GP.Ceil(460.6) + 2.6f, dive, RockFront - 0.22f);
+            Arrow(458.4f, (float)GP.Ceil(458.4) + 2.6f, dive, RockFront - 0.22f);
             Board("TitleBoard", TitleArt, 5.2f, 4.6f, 6.4f, 1.35f, 2.42f);
             Quad(t, "Title", "Signs", new Vector3(5.2f, 4.6f, 2.4f), new Vector2(10f, 1.875f), Cell(0, 0, 1024, 192));
 

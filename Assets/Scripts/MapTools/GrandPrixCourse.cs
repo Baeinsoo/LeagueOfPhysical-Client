@@ -271,13 +271,13 @@ namespace LOP.MapTools
         public const float CarAxle = 0.71f, TrolleyAxle = 0.52f;
         /// <summary>도르래 회전 핀이 줄에서 올라간 높이, 핀에서 바구니 가운데까지의 길이(m).</summary>
         public const float TrolleyPin = 0.36f, BasketDrop = 2.08f;
-        /// <summary>광차와 바구니가 바위에서 나오는 자리(경고등이 서는 x)와, 등이 미리 깜박이기 시작하는 거리(m) — 1.7초 전이다.</summary>
+        /// <summary>광차와 바구니가 바위에서 나오는 자리(경고등이 서는 x)와, 등이 미리 깜박이기 시작하는 거리(m) — 1.1~1.3초 전이다.</summary>
         public const float TubExitX = 500.5f, TubExitLead = 6f;
         /// <summary>급한 내리막에서는 광차와 바구니를 못 피한다(1~2초 앞서 자리를 잡아야 했다). 그래서 레일은 언덕 속을, 줄은 천장 바위 속을 지난다.
         /// 들어가는 자리와 다시 나오는 자리의 (왼쪽, 오른쪽) x.</summary>
-        public static readonly (float from, float to) CartIn = (478f, 483f), CartOut = (466.5f, 470f), BasketIn = (480f, 484f), BasketOut = (464.5f, 470f);
-        /// <summary>언덕에서 다시 나오는 자리의 경고등이 미리 깜박이기 시작하는 거리(m) — 나오기 1.6초쯤 전이다.</summary>
-        public const float HillExitLead = 11f;
+        public static readonly (float from, float to) CartIn = (478f, 484.5f), CartOut = (466.5f, 470f), BasketIn = (480f, 484f), BasketOut = (462.3f, 470f);
+        /// <summary>언덕에서 다시 나오는 자리의 경고등이 미리 깜박이기 시작하는 거리(m) — 나오기 1.5~2초 전이다.</summary>
+        public const float CartExitLead = 11f, BasketExitLead = 13f;
         private static readonly double[] HillRail = { 440, -30, 465.9, -61.3, 470, -61.3, 475.5, -68.6, 484.3, -61.6, 500, -30, 640, -30 };
         private static readonly double[] HillCable = { 440, -90, 458.5, -61.5, 470, -46.2, 473, -45.3, 484.3, -54.3, 490, -70, 640, -90 };
         private const double RailTop = 0.12, CableGap = 0.85;

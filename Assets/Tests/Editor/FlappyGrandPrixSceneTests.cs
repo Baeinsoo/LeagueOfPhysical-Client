@@ -244,7 +244,7 @@ public class FlappyGrandPrixSceneTests
                         => x > at && x < at + lead && Mathf.Abs(at - px) < wide
                            && Mathf.Abs((float)(side > 0f ? GrandPrixCourse.Ceil(at) : GrandPrixCourse.Floor(at)) + side * 0.6f - (float)GrandPrixCourse.CameraY(px)) < half;
                     bool lamp = Lamp(GrandPrixCourse.TubExitX, GrandPrixCourse.TubExitLead)
-                        || Lamp((side > 0f ? GrandPrixCourse.BasketOut.from : GrandPrixCourse.CartOut.from) - 0.7f, GrandPrixCourse.HillExitLead);
+                        || (side > 0f ? Lamp(GrandPrixCourse.BasketOut.from - 0.7f, GrandPrixCourse.BasketExitLead) : Lamp(GrandPrixCourse.CartOut.from - 0.7f, GrandPrixCourse.CartExitLead));
                     if (lamp || (open && dx < wide && tip < side * (float)GrandPrixCourse.CameraY(px) + half - 0.7f)) { if (seen < 0f) { seen = t; } }
                     else if (dx > 1.8f) { seen = -1f; }
                     if (open && dx <= 1.8f && dx > 1.35f)

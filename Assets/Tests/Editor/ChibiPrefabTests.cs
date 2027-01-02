@@ -303,7 +303,7 @@ namespace LOP.Tests
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path);
             var controller = (UnityEditor.Animations.AnimatorController)ChibiRig.AnimatorOf(prefab).runtimeAnimatorController;
-            foreach (var name in new[] { "Idle", "Run", "Happy", "HappyHop", "Sad", "Fall" })
+            foreach (var name in new[] { "Idle", "Run", "Happy", "HappyTwirl", "Sad", "Fall" })
             {
                 var state = controller.layers[0].stateMachine.states.Select(s => s.state).Single(s => s.name == name);
                 Assert.AreEqual("Assets/Characters/Chibi/Anim/" + name + ".anim", AssetDatabase.GetAssetPath(state.motion));

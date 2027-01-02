@@ -46,7 +46,7 @@ namespace LOP.Tests
             }
         }
 
-        private static readonly string[] Motions = { "Idle", "Run", "Happy", "HappyHop", "Sad", "Fall", "SkySpread", "SkyDive", "SkyGlide" };
+        private static readonly string[] Motions = { "Idle", "Run", "Happy", "HappyTwirl", "Sad", "Fall", "SkySpread", "SkyDive", "SkyGlide" };
 
         private SkinnedMeshRenderer[] Parts => go.GetComponentsInChildren<SkinnedMeshRenderer>(true);
 

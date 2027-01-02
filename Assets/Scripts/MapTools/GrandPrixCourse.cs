@@ -270,19 +270,26 @@ namespace LOP.MapTools
         /// <summary>광차의 앞뒤 바퀴 · 도르래의 앞뒤 바퀴가 가운데에서 떨어진 거리(m).</summary>
         public const float CarAxle = 0.71f, TrolleyAxle = 0.52f;
         /// <summary>도르래 회전 핀이 줄에서 올라간 높이, 핀에서 바구니 가운데까지의 길이(m).</summary>
-        public const float TrolleyPin = 0.36f, BasketDrop = 2.88f;
+        public const float TrolleyPin = 0.36f, BasketDrop = 2.08f;
         /// <summary>광차와 바구니가 바위에서 나오는 자리(경고등이 서는 x)와, 등이 미리 깜박이기 시작하는 거리(m) — 1.7초 전이다.</summary>
         public const float TubExitX = 500.5f, TubExitLead = 6f;
+        /// <summary>급한 내리막에서는 광차와 바구니를 못 피한다(1~2초 앞서 자리를 잡아야 했다). 그래서 레일은 언덕 속을, 줄은 천장 바위 속을 지난다.
+        /// 들어가는 자리와 다시 나오는 자리의 (왼쪽, 오른쪽) x.</summary>
+        public static readonly (float from, float to) CartIn = (478f, 483f), CartOut = (466.5f, 470f), BasketIn = (480f, 484f), BasketOut = (464.5f, 470f);
+        /// <summary>언덕에서 다시 나오는 자리의 경고등이 미리 깜박이기 시작하는 거리(m) — 나오기 1.6초쯤 전이다.</summary>
+        public const float HillExitLead = 11f;
+        private static readonly double[] HillRail = { 440, -30, 465.9, -61.3, 470, -61.3, 475.5, -68.6, 484.3, -61.6, 500, -30, 640, -30 };
+        private static readonly double[] HillCable = { 440, -90, 458.5, -61.5, 470, -46.2, 473, -45.3, 484.3, -54.3, 490, -70, 640, -90 };
         private const double RailTop = 0.12, CableGap = 0.85;
 
         /// <summary>양 끝에서 레일은 땅속으로, 줄은 천장 속으로 들어가는 깊이 — 되돌아가는 순간이 바위에 가린다.</summary>
         private static double TubHide(double x) => 9 * (1 - Smooth((x - 454) / 6)) + 9 * Smooth((x - 500) / 6);
 
         /// <summary>광차가 구르는 레일 윗면.</summary>
-        public static double TubRail(double x) => Floor(x) + RailTop - TubHide(x);
+        public static double TubRail(double x) => Lower(Floor(x) + RailTop - TubHide(x), Curve(HillRail, x, ease: false), 0.5);
 
         /// <summary>바구니 도르래가 구르는 줄.</summary>
-        public static double Cable(double x) => Ceil(x) - CableGap + TubHide(x);
+        public static double Cable(double x) => -Lower(-(Ceil(x) - CableGap + TubHide(x)), -Curve(HillCable, x, ease: false), 0.8);
 
         /// <summary>i번째 길의 높이: 광차는 레일 윗면, 바구니는 바구니 가운데.</summary>
         public static double TubY(int i, double x) => TubHangs(i) ? BasketY(x) : TubRail(x);
@@ -300,6 +307,13 @@ namespace LOP.MapTools
         }
 
         // ── 식 ──
+        /// <summary>둘 중 낮은 쪽. 만나는 자리는 폭 <paramref name="round"/>만큼 둥글게 잇는다.</summary>
+        private static double Lower(double a, double b, double round)
+        {
+            double h = Math.Max(round - Math.Abs(a - b), 0) / round;
+            return Math.Min(a, b) - h * h * round / 4;
+        }
+
         private static double HillMid(double x)
         {
             //  꺾은선을 0.4 m 간격 아홉 점의 평균으로 살짝 둥글린다(시안과 같은 격자 0.1 m).

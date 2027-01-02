@@ -28,7 +28,7 @@ namespace LOP
         public const float WarnSeconds = 0.8f;
         /// <summary>맵에 구워 둔 붉은 띠의 이름(낙석 마커의 자식). 없는 맵에서는 먼지만 난다.</summary>
         public const string BandName = "DangerBand";
-        internal const float BandInSeconds = 0.12f, BandOutSeconds = 0.2f;
+        internal const float BandInSeconds = 0.12f, BandOutSeconds = 0.2f, BandDim = 0.68f;
         /// <summary>떨어지는 바위 그림이 도는 빠르기(도/초).</summary>
         internal const float RockSpin = 43f;
         /// <summary>그림용 바위가 비집고 나와 떠는 시간(떨어지기 직전 몇 초).</summary>
@@ -352,7 +352,10 @@ namespace LOP
             band.enabled = level > 0f;
             if (band.enabled == false) { return; }
             block ??= new MaterialPropertyBlock();
-            block.SetColor(BaseColor, new Color(1f, 1f, 1f, level));
+            //  경고등과 같은 박자로 밝아졌다 옅어진다. 넓은 면이라 완전히 끄면 눈이 부시므로 조금만 옅게 한다.
+            if (FlappyGrandPrixFx.Blink(tick, tickSeconds) == false) { level *= BandDim; }
+            Color color = band.sharedMaterial != null ? band.sharedMaterial.GetColor(BaseColor) : Color.white;
+            block.SetColor(BaseColor, new Color(color.r, color.g, color.b, color.a * level));
             band.SetPropertyBlock(block);
         }
 

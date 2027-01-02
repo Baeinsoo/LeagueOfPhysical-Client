@@ -223,9 +223,12 @@ namespace LOP
             }
         }
 
+        /// <summary>모든 경고가 함께 깜박이는 박자 — 경고등과 낙석의 붉은 띠가 같이 읽는다.</summary>
+        internal static bool Blink(long tick, float secondsPerTick) => (float)(tick * (double)secondsPerTick * BlinkHz % 1.0) < 0.55f;
+
         private void UpdateBeacons(float view, long tick, float spt)
         {
-            bool blink = Mathf.Repeat(clock * BlinkHz, 1f) < 0.55f;
+            bool blink = Blink(tick, spt);
             foreach (Beacon b in beacons)
             {
                 if (Mathf.Abs(b.Renderer.transform.position.x - view) > ViewHalf) { continue; }
